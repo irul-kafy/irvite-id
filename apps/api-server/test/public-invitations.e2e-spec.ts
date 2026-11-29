@@ -358,6 +358,7 @@ describe('PublicInvitationsController (e2e)', () => {
             'mediaBySlot',
             'rsvp',
             'template',
+            'wishes',
           ]);
 
           // 2. Assert Invitation shape EXACTLY
