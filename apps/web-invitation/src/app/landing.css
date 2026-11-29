@@ -790,6 +790,72 @@ h1 em {
   width: fit-content;
 }
 
+/* ── Catalog Carousel (Center-Peeking Coverflow Horizontal Scroll) ────────── */
+.catalog-carousel {
+  --card-width: clamp(285px, 28vw, 360px);
+  margin-top: 14px;
+  position: relative;
+  width: 100%;
+}
+
+.catalog-carousel-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.catalog-carousel-arrow--prev {
+  left: max(4px, calc(50% - (var(--card-width) / 2) - 62px));
+}
+
+.catalog-carousel-arrow--next {
+  right: max(4px, calc(50% - (var(--card-width) / 2) - 62px));
+}
+
+.catalog-carousel-track {
+  gap: 24px;
+  padding-top: 16px;
+  padding-bottom: 24px;
+}
+
+.catalog-carousel-slide {
+  flex: 0 0 var(--card-width);
+  width: var(--card-width);
+  min-width: 270px;
+  height: auto;
+  display: flex;
+}
+
+.catalog-carousel-slide .cat-card {
+  width: 100%;
+  height: 100%;
+  margin-top: 0 !important;
+  box-shadow: 0 4px 20px rgba(24, 30, 27, 0.06);
+}
+
+.catalog-carousel-slide.is-center .cat-card {
+  box-shadow: 0 12px 34px rgba(25, 56, 44, 0.14);
+  border-color: rgba(25, 56, 44, 0.22);
+}
+
+.catalog-carousel-slide.is-center .cat-card:hover {
+  transform: translateY(-6px);
+}
+
+.catalog-carousel-slide.is-side .cat-card:hover {
+  transform: none;
+}
+
+.catalog-carousel-markers {
+  margin-top: 12px;
+  margin-bottom: 20px;
+}
+
+#view-all-templates-btn {
+  margin: 10px auto 0;
+}
+
 /* ── Packages Section ─────────────────────────────────────────────────────── */
 .packages {
   position: relative;
@@ -1718,6 +1784,14 @@ h1 em {
     gap: 20px;
   }
 
+  .catalog-carousel {
+    --card-width: clamp(275px, 46vw, 340px);
+  }
+
+  .catalog-carousel-track {
+    gap: 20px;
+  }
+
   .packages-custom-builder-grid {
     grid-template-columns: 1fr;
   }
@@ -1750,6 +1824,18 @@ h1 em {
   }
 
   .packages-carousel-track {
+    gap: 14px;
+  }
+
+  .catalog-carousel {
+    --card-width: min(84vw, 320px);
+  }
+
+  .catalog-carousel-arrow--floating {
+    display: none;
+  }
+
+  .catalog-carousel-track {
     gap: 14px;
   }
 
