@@ -999,6 +999,17 @@ async function runSchemaSync({
 async function main(argv = process.argv.slice(2)) {
   loadEnvironment();
 
+  if (process.env.DATABASE_URL) {
+    let cleanUrl = process.env.DATABASE_URL.trim();
+    if (
+      (cleanUrl.startsWith('"') && cleanUrl.endsWith('"')) ||
+      (cleanUrl.startsWith("'") && cleanUrl.endsWith("'"))
+    ) {
+      cleanUrl = cleanUrl.slice(1, -1).trim();
+    }
+    process.env.DATABASE_URL = cleanUrl;
+  }
+
   if (!process.env.DATABASE_URL) {
     console.error('❌ DATABASE_URL is not set. Please provide it in .env or environment variables.');
     process.exit(1);
@@ -1011,14 +1022,15 @@ async function main(argv = process.argv.slice(2)) {
   const withGuestUnique = argv.includes('--with-guest-unique');
 
   const url = process.env.DATABASE_URL;
+  const allowProdSync = (process.env.ALLOW_PROD_SCHEMA_SYNC || '').trim() === 'true';
   const isLocalOrDirect =
     url.includes('localhost') ||
     url.includes('127.0.0.1') ||
-    process.env.ALLOW_PROD_SCHEMA_SYNC === 'true';
+    allowProdSync;
 
   if (!isLocalOrDirect && apply) {
     console.warn('⚠ Note: Non-localhost database detected. Operator confirmation required via ALLOW_PROD_SCHEMA_SYNC=true.');
-    if (process.env.ALLOW_PROD_SCHEMA_SYNC !== 'true') {
+    if (!allowProdSync) {
       console.error('❌ Refusing to run --apply on non-localhost database without ALLOW_PROD_SCHEMA_SYNC=true.');
       process.exit(1);
     }
