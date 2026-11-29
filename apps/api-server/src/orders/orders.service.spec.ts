@@ -4,6 +4,7 @@ import {
   ConflictException,
   ForbiddenException,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { OrderStatus, Role } from 'database';
@@ -11,10 +12,8 @@ import { ROLES_KEY } from '../auth/decorators/roles.decorator';
 import { PrismaService } from '../database/prisma.service';
 import { OrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
-import {
-  resetMasterPricingCacheForTests,
-  resolveOrderMaxGuests,
-} from './packages';
+import { resolveOrderMaxGuests } from './packages';
+import { resetMasterPricingCacheForTests } from '../../test/test-utils';
 
 describe('OrdersService', () => {
   let service: OrdersService;
@@ -76,11 +75,19 @@ describe('OrdersService', () => {
       },
       order: {
         findFirst: jest.fn(),
-        findMany: jest.fn(),
-        count: jest.fn(),
-        groupBy: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
+        count: jest.fn().mockResolvedValue(0),
+        groupBy: jest.fn().mockResolvedValue([]),
         create: jest.fn(),
         update: jest.fn(),
+      },
+      masterPricingConfig: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({ id: 'mpc-1', version: 1 }),
+      },
+      activityLog: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({ id: 'log-1' }),
       },
       guest: {
         count: jest.fn().mockResolvedValue(0),
@@ -165,6 +172,37 @@ describe('OrdersService', () => {
         }),
       ).rejects.toThrow(ConflictException);
     });
+
+    it('fails clearly with ServiceUnavailableException (503) when master pricing cannot be read', async () => {
+      prisma.masterPricingConfig.findFirst.mockRejectedValue(
+        new Error('Database cluster unavailable'),
+      );
+      prisma.activityLog.findFirst.mockRejectedValue(
+        new Error('Database cluster unavailable'),
+      );
+
+      await expect(
+        service.createOrder({
+          eventId: 'evt-123',
+          clientName: 'Test Client',
+          clientWhatsapp: '081234567890',
+          packageCode: 'GOLD',
+        }),
+      ).rejects.toThrow(ServiceUnavailableException);
+
+      await expect(
+        service.createOrder({
+          eventId: 'evt-123',
+          clientName: 'Test Client',
+          clientWhatsapp: '081234567890',
+          packageCode: 'GOLD',
+        }),
+      ).rejects.toThrow(
+        /konfigurasi harga master tidak dapat dibaca \(Gagal membaca konfigurasi harga master dari database: Database cluster unavailable\)/,
+      );
+
+      expect(prisma.order.create).not.toHaveBeenCalled();
+    });
   });
 
   describe('getOrder', () => {
@@ -194,6 +232,67 @@ describe('OrdersService', () => {
     });
   });
 
+  describe('listOrders', () => {
+    it('returns orders list, pagination metadata, and status counts', async () => {
+      prisma.order.count.mockResolvedValue(1);
+      prisma.order.findMany.mockResolvedValue([mockOrder]);
+      prisma.order.groupBy.mockResolvedValue([
+        { status: OrderStatus.DRAFT, _count: { _all: 1 } },
+      ]);
+
+      const result = await service.listOrders({ page: 1, limit: 10 });
+      expect(result.data).toHaveLength(1);
+      expect(result.meta.total).toBe(1);
+      expect(result.counts.DRAFT).toBe(1);
+      expect(result.counts.TOTAL).toBe(1);
+    });
+
+    it('propagates error without swallowing when order query fails', async () => {
+      prisma.order.count.mockRejectedValue(
+        new Error('Database query connection timeout'),
+      );
+
+      await expect(service.listOrders({})).rejects.toThrow(
+        'Database query connection timeout',
+      );
+    });
+
+    it('scopes orders to tenant events for ADMIN role', async () => {
+      prisma.order.count.mockResolvedValue(1);
+      prisma.order.findMany.mockResolvedValue([mockOrder]);
+      prisma.order.groupBy.mockResolvedValue([]);
+
+      await service.listOrders({}, { id: 'adm-tenant-1', role: Role.ADMIN });
+
+      expect(prisma.order.count).toHaveBeenCalledWith({
+        where: expect.objectContaining({
+          event: { userId: 'adm-tenant-1' },
+        }),
+      });
+      expect(prisma.order.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            event: { userId: 'adm-tenant-1' },
+          }),
+        }),
+      );
+    });
+
+    it('does not scope orders for SUPER_ADMIN role (sees all tenants)', async () => {
+      prisma.order.count.mockResolvedValue(1);
+      prisma.order.findMany.mockResolvedValue([mockOrder]);
+      prisma.order.groupBy.mockResolvedValue([]);
+
+      await service.listOrders({}, { id: 'super-1', role: Role.SUPER_ADMIN });
+
+      expect(prisma.order.count).toHaveBeenCalledWith({
+        where: expect.not.objectContaining({
+          event: expect.anything(),
+        }),
+      });
+    });
+  });
+
   describe('updateOrder', () => {
     it('allows valid status transition and sets paidAt on payment', async () => {
       prisma.order.findFirst.mockResolvedValue({
@@ -220,6 +319,24 @@ describe('OrdersService', () => {
         }),
       );
       expect(updated.status).toBe(OrderStatus.PAID);
+    });
+
+    it('rejects ADMIN updating an order belonging to another tenant', async () => {
+      prisma.order.findFirst.mockResolvedValue({
+        ...mockOrder,
+        event: {
+          ...mockEvent,
+          userId: 'other-user-999',
+        },
+      });
+
+      await expect(
+        service.updateOrder(
+          'ord-123',
+          { status: OrderStatus.AWAITING_PAYMENT },
+          { id: 'adm-user-1', role: Role.ADMIN },
+        ),
+      ).rejects.toThrow(ForbiddenException);
     });
 
     it('publishes event when order becomes LIVE', async () => {
@@ -605,6 +722,25 @@ describe('OrdersService', () => {
       expect(saved.serviceRates.petugasUnit).toBe(95_000);
       expect(saved.presetPackages.SIGNATURE.price).toBe(2_100_000);
       expect(saved.presetPackages.SIGNATURE.originalPrice).toBe(2_390_000);
+      expect(prisma.masterPricingConfig.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            version: 1,
+            createdBy: 'super-1',
+          }),
+        }),
+      );
+      expect(prisma.activityLog.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            action: 'PRICING_MASTER_CONFIG',
+            metadata: expect.objectContaining({
+              version: 1,
+              action: 'UPDATE_MASTER_PRICING',
+            }),
+          }),
+        }),
+      );
 
       const loaded = await service.getMasterPricingConfig();
       expect(loaded.presetPackages.SIGNATURE.price).toBe(2_100_000);
@@ -653,6 +789,57 @@ describe('OrdersService', () => {
         OrdersController.prototype.updatePricingConfig,
       );
       expect(putRoles).toEqual([Role.SUPER_ADMIN]);
+    });
+
+    it('throws error directly when masterPricingConfig.create fails to persist (does not swallow)', async () => {
+      prisma.masterPricingConfig.create.mockRejectedValue(
+        new Error('Database disk full or write failed'),
+      );
+
+      await expect(
+        service.saveMasterPricingConfig(
+          { serviceRates: { petugasUnit: 50_000 } },
+          { id: 'super-1', role: Role.SUPER_ADMIN },
+        ),
+      ).rejects.toThrow('Database disk full or write failed');
+    });
+
+    it('getPublicPricingConfig sets X-Pricing-Source: default when falling back to default', async () => {
+      prisma.masterPricingConfig.findFirst.mockResolvedValue(null);
+      prisma.activityLog.findFirst.mockResolvedValue(null);
+
+      const controller = new OrdersController(service);
+      const headers: Record<string, string> = {};
+      const mockRes = {
+        setHeader: (name: string, val: string) => {
+          headers[name] = val;
+        },
+      } as any;
+
+      const result = await controller.getPublicPricingConfig(mockRes);
+      expect(result).toBeDefined();
+      expect(headers['X-Pricing-Source']).toBe('default');
+    });
+
+    it('getPublicPricingConfig sets X-Pricing-Source: database when config loaded from database', async () => {
+      prisma.masterPricingConfig.findFirst.mockResolvedValue({
+        id: 'mpc-1',
+        version: 1,
+        config: { rates: { petugasUnit: 70_000 } },
+        createdAt: new Date(),
+      });
+
+      const controller = new OrdersController(service);
+      const headers: Record<string, string> = {};
+      const mockRes = {
+        setHeader: (name: string, val: string) => {
+          headers[name] = val;
+        },
+      } as any;
+
+      const result = await controller.getPublicPricingConfig(mockRes);
+      expect(result).toBeDefined();
+      expect(headers['X-Pricing-Source']).toBe('database');
     });
   });
 

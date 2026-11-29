@@ -6,6 +6,7 @@ import {
   Logger,
   NotFoundException,
   Optional,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { OrderStatus, Prisma, Role } from 'database';
@@ -24,6 +25,8 @@ import {
   calculateActiveUntil,
   getPackageDefinition,
   loadMasterPricingConfigFromPrisma,
+  loadMasterPricingConfigWithSource,
+  type LoadMasterPricingOptions,
   resolveOrderMaxGuests,
   saveMasterPricingConfigToPrisma,
 } from './packages';
@@ -82,14 +85,30 @@ export class OrdersService {
   ) {}
 
   /**
+   * Read active Master Pricing Configuration with source info ('database' | 'cache' | 'default').
+   */
+  async getMasterPricingConfigWithSource(
+    options?: LoadMasterPricingOptions,
+  ): Promise<{
+    config: MasterPricingConfig;
+    source: 'database' | 'cache' | 'default';
+  }> {
+    return loadMasterPricingConfigWithSource(
+      this.prisma as unknown as Parameters<
+        typeof loadMasterPricingConfigWithSource
+      >[0],
+      options,
+    );
+  }
+
+  /**
    * Read active Master Pricing Configuration (service rates, strikethrough catalog prices, custom presets).
    */
-  async getMasterPricingConfig(): Promise<MasterPricingConfig> {
-    return loadMasterPricingConfigFromPrisma(
-      this.prisma as unknown as Parameters<
-        typeof loadMasterPricingConfigFromPrisma
-      >[0],
-    );
+  async getMasterPricingConfig(
+    options?: LoadMasterPricingOptions,
+  ): Promise<MasterPricingConfig> {
+    const { config } = await this.getMasterPricingConfigWithSource(options);
+    return config;
   }
 
   /**
@@ -116,13 +135,24 @@ export class OrdersService {
 
   /**
    * List orders with optional status filter, search, and pagination.
+   * Regular ADMINs are restricted to orders of events belonging to their tenant account.
    */
-  async listOrders(query: OrderQueryDto) {
+  async listOrders(
+    query: OrderQueryDto,
+    actor?: { userId?: string; id?: string; role?: Role },
+  ) {
     const page = Math.max(1, Number(query.page) || 1);
     const limit = Math.min(100, Math.max(1, Number(query.limit) || 20));
     const skip = (page - 1) * limit;
 
     const where: Prisma.OrderWhereInput = {};
+
+    if (actor?.role === Role.ADMIN) {
+      const adminUserId = actor.userId || actor.id;
+      if (adminUserId) {
+        where.event = { userId: adminUserId };
+      }
+    }
 
     if (query.status) {
       where.status = query.status;
@@ -138,62 +168,50 @@ export class OrdersService {
       ];
     }
 
-    let total = 0;
-    let orders: unknown[] = [];
-    let counts: Array<{
-      status?: string;
-      _count?: { _all?: number } | number;
-    }> = [];
+    const countWhere: Prisma.OrderWhereInput = { ...where };
+    delete countWhere.status;
 
-    try {
-      const [fetchedTotal, fetchedOrders, fetchedCounts] = await Promise.all([
-        this.prisma.order.count({ where }),
-        this.prisma.order.findMany({
-          where,
-          skip,
-          take: limit,
-          orderBy: { createdAt: 'desc' },
-          include: {
-            event: {
-              select: {
-                id: true,
-                title: true,
-                slug: true,
-                eventDate: true,
-                activeUntil: true,
-                status: true,
-                template: {
-                  select: {
-                    id: true,
-                    name: true,
-                    themeCode: true,
-                  },
+    // Do not swallow database errors; propagate to caller with clear reporting.
+    const [total, orders, fetchedCounts] = await Promise.all([
+      this.prisma.order.count({ where }),
+      this.prisma.order.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          event: {
+            select: {
+              id: true,
+              title: true,
+              slug: true,
+              eventDate: true,
+              activeUntil: true,
+              status: true,
+              template: {
+                select: {
+                  id: true,
+                  name: true,
+                  themeCode: true,
                 },
               },
             },
           },
-        }),
-        this.prisma.order
-          .groupBy({
-            by: ['status'],
-            _count: { _all: true },
-          })
-          .catch(() => []),
-      ]);
-      total = fetchedTotal;
-      orders = fetchedOrders;
-      counts = fetchedCounts as Array<{
-        status?: string;
-        _count?: { _all?: number } | number;
-      }>;
-    } catch (queryErr) {
-      this.logger.warn(
-        `[OrdersService.listOrders] Query error: ${queryErr instanceof Error ? queryErr.message : String(queryErr)}`,
-      );
-      total = 0;
-      orders = [];
-      counts = [];
-    }
+        },
+      }),
+      this.prisma.order
+        .groupBy({
+          by: ['status'],
+          where: countWhere,
+          _count: { _all: true },
+        })
+        .catch(() => []),
+    ]);
+
+    const counts = fetchedCounts as Array<{
+      status?: string;
+      _count?: { _all?: number } | number;
+    }>;
 
     const statusCounts: Record<string, number> = {
       TOTAL: 0,
@@ -239,12 +257,25 @@ export class OrdersService {
 
   /**
    * Get single order by id or reference code.
+   * Regular ADMINs are restricted to orders belonging to their own tenant events.
    */
-  async getOrder(id: string) {
+  async getOrder(
+    id: string,
+    actor?: { userId?: string; id?: string; role?: Role },
+  ) {
+    const where: Prisma.OrderWhereInput = {
+      OR: [{ id }, { referenceCode: id }],
+    };
+
+    if (actor?.role === Role.ADMIN) {
+      const adminUserId = actor.userId || actor.id;
+      if (adminUserId) {
+        where.event = { userId: adminUserId };
+      }
+    }
+
     const order = await this.prisma.order.findFirst({
-      where: {
-        OR: [{ id }, { referenceCode: id }],
-      },
+      where,
       include: {
         event: {
           include: {
@@ -258,6 +289,15 @@ export class OrdersService {
       throw new NotFoundException(`Order '${id}' not found`);
     }
 
+    if (actor?.role === Role.ADMIN) {
+      const adminUserId = actor.userId || actor.id;
+      if (adminUserId && order.event?.userId !== adminUserId) {
+        throw new ForbiddenException(
+          'Akses ditolak: Anda tidak memiliki akses ke pesanan untuk acara ini.',
+        );
+      }
+    }
+
     return order;
   }
 
@@ -265,6 +305,19 @@ export class OrdersService {
    * Create an order for an event.
    */
   async createOrder(dto: CreateOrderDto) {
+    try {
+      await loadMasterPricingConfigFromPrisma(
+        this.prisma as unknown as Parameters<
+          typeof loadMasterPricingConfigFromPrisma
+        >[0],
+        { strict: true },
+      );
+    } catch (pricingErr) {
+      throw new ServiceUnavailableException(
+        `Gagal memproses pesanan: konfigurasi harga master tidak dapat dibaca (${pricingErr instanceof Error ? pricingErr.message : String(pricingErr)})`,
+      );
+    }
+
     const event = await this.prisma.event.findUnique({
       where: { id: dto.eventId },
       include: { order: true },
@@ -389,6 +442,15 @@ export class OrdersService {
 
     if (!order) {
       throw new NotFoundException(`Order '${id}' not found`);
+    }
+
+    if (actor?.role === Role.ADMIN) {
+      const adminUserId = actor.userId || actor.id;
+      if (adminUserId && order.event?.userId !== adminUserId) {
+        throw new ForbiddenException(
+          'Akses ditolak: Anda tidak memiliki akses ke pesanan untuk acara ini.',
+        );
+      }
     }
 
     // Validate status transition if status is being updated

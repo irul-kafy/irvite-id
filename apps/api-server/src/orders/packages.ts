@@ -201,26 +201,97 @@ let inMemoryMasterPricingCache: {
   fetchedAt: number;
 } | null = null;
 
-export function resetMasterPricingCacheForTests(): void {
-  inMemoryMasterPricingCache = null;
+export interface LoadMasterPricingOptions {
+  strict?: boolean;
+  bypassCache?: boolean;
+  resetCache?: boolean;
+  logger?: {
+    warn: (message: string, ...args: unknown[]) => void;
+    error?: (message: string, ...args: unknown[]) => void;
+  };
 }
 
-export async function loadMasterPricingConfigFromPrisma(prisma?: {
+export interface MasterPricingLoadResult {
+  config: MasterPricingConfig;
+  source: 'database' | 'cache' | 'default';
+}
+
+export type PrismaPricingReader = {
+  masterPricingConfig?: {
+    findFirst?: (args: unknown) => Promise<{
+      id?: string;
+      version?: number;
+      config?: unknown;
+      createdBy?: string | null;
+      createdAt?: Date | string;
+    } | null>;
+  };
   activityLog?: {
     findFirst?: (args: unknown) => Promise<{
       metadata?: unknown;
       createdAt?: Date | string;
     } | null>;
   };
-}): Promise<MasterPricingConfig> {
+};
+
+export async function loadMasterPricingConfigWithSource(
+  prisma?: PrismaPricingReader,
+  options?: LoadMasterPricingOptions,
+): Promise<MasterPricingLoadResult> {
+  if (options?.resetCache) {
+    inMemoryMasterPricingCache = null;
+  }
   const now = Date.now();
+  const logger = options?.logger ?? console;
+
   if (
+    !options?.bypassCache &&
+    !options?.strict &&
     inMemoryMasterPricingCache &&
     now - inMemoryMasterPricingCache.fetchedAt < 5_000
   ) {
-    return inMemoryMasterPricingCache.config;
+    return {
+      config: inMemoryMasterPricingCache.config,
+      source: 'cache',
+    };
   }
 
+  let dbReadError: Error | null = null;
+
+  // 1. Primary storage: dedicated masterPricingConfig table
+  if (prisma?.masterPricingConfig?.findFirst) {
+    try {
+      const latest = await prisma.masterPricingConfig.findFirst({
+        orderBy: [{ version: 'desc' }, { createdAt: 'desc' }],
+      });
+      if (latest?.config) {
+        const normalized = normalizeMasterPricingConfig(latest.config);
+        const withTs: MasterPricingConfig = {
+          ...normalized,
+          ...(typeof latest.version === 'number'
+            ? { version: latest.version }
+            : {}),
+          updatedAt:
+            normalized.updatedAt ||
+            (latest.createdAt instanceof Date
+              ? latest.createdAt.toISOString()
+              : typeof latest.createdAt === 'string'
+                ? latest.createdAt
+                : undefined),
+        };
+        inMemoryMasterPricingCache = { config: withTs, fetchedAt: now };
+        return { config: withTs, source: 'database' };
+      }
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      logger.warn(
+        `[MasterPricing] Gagal membaca konfigurasi dari tabel master_pricing_configs: ${errMsg}`,
+      );
+      dbReadError = err instanceof Error ? err : new Error(errMsg);
+    }
+  }
+
+  // 2. Legacy fallback: activityLog
   if (prisma?.activityLog?.findFirst) {
     try {
       const latest = await prisma.activityLog.findFirst({
@@ -244,19 +315,62 @@ export async function loadMasterPricingConfigFromPrisma(prisma?: {
                 : undefined),
         };
         inMemoryMasterPricingCache = { config: withTs, fetchedAt: now };
-        return withTs;
+        return { config: withTs, source: 'database' };
       }
-    } catch {
-      // Fallback safely to cached or default config if DB is unavailable
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      logger.warn(
+        `[MasterPricing] Gagal membaca konfigurasi harga legacy dari activity_logs: ${errMsg}`,
+      );
+      if (!dbReadError) {
+        dbReadError = err instanceof Error ? err : new Error(errMsg);
+      }
     }
   }
 
-  return inMemoryMasterPricingCache?.config ?? createDefaultMasterPricingConfig();
+  // If reading threw an error and strict mode is requested, fail immediately
+  if (dbReadError) {
+    if (options?.strict) {
+      throw new Error(
+        `Gagal membaca konfigurasi harga master dari database: ${dbReadError.message}`,
+      );
+    }
+  }
+
+  // If strict mode is requested and neither database model is available
+  if (
+    options?.strict &&
+    !prisma?.masterPricingConfig?.findFirst &&
+    !prisma?.activityLog?.findFirst
+  ) {
+    throw new Error(
+      'Gagal membaca konfigurasi harga master: model database tidak tersedia',
+    );
+  }
+
+  // Fallback to cache if available, or default
+  if (inMemoryMasterPricingCache?.config) {
+    return { config: inMemoryMasterPricingCache.config, source: 'cache' };
+  }
+
+  return { config: createDefaultMasterPricingConfig(), source: 'default' };
+}
+
+export async function loadMasterPricingConfigFromPrisma(
+  prisma?: PrismaPricingReader,
+  options?: LoadMasterPricingOptions,
+): Promise<MasterPricingConfig> {
+  const result = await loadMasterPricingConfigWithSource(prisma, options);
+  return result.config;
 }
 
 export async function saveMasterPricingConfigToPrisma(
   prisma:
     | {
+        masterPricingConfig?: {
+          findFirst?: (args: unknown) => Promise<{ version?: number } | null>;
+          create: (args: unknown) => Promise<unknown>;
+        };
         activityLog?: {
           create?: (args: unknown) => Promise<unknown>;
         };
@@ -265,18 +379,46 @@ export async function saveMasterPricingConfigToPrisma(
   rawConfig: unknown,
   actor?: { userId?: string; id?: string; role?: unknown },
 ): Promise<MasterPricingConfig> {
+  if (!prisma?.masterPricingConfig?.create) {
+    throw new Error('Master pricing database model is unavailable');
+  }
+
   const normalized = normalizeMasterPricingConfig(rawConfig);
   const saved: MasterPricingConfig = {
     ...normalized,
     updatedAt: new Date().toISOString(),
   };
 
+  let nextVersion = 1;
+  if (typeof prisma.masterPricingConfig.findFirst === 'function') {
+    try {
+      const latest = await prisma.masterPricingConfig.findFirst({
+        orderBy: [{ version: 'desc' }, { createdAt: 'desc' }],
+      });
+      if (typeof latest?.version === 'number') {
+        nextVersion = latest.version + 1;
+      }
+    } catch {
+      nextVersion = 1;
+    }
+  }
+
+  // Must throw if create fails - do NOT swallow error!
+  await prisma.masterPricingConfig.create({
+    data: {
+      version: nextVersion,
+      config: saved,
+      createdBy: actor?.userId ?? actor?.id ?? null,
+    },
+  });
+
   inMemoryMasterPricingCache = {
     config: saved,
     fetchedAt: Date.now(),
   };
 
-  if (prisma?.activityLog?.create) {
+  // ActivityLog records ONLY an audit of the modification event
+  if (prisma.activityLog?.create) {
     try {
       await prisma.activityLog.create({
         data: {
@@ -285,11 +427,16 @@ export async function saveMasterPricingConfigToPrisma(
           action: PRICING_MASTER_LOG_ACTION,
           entityType: PRICING_MASTER_ENTITY_TYPE,
           entityId: PRICING_MASTER_ENTITY_ID,
-          metadata: saved,
+          metadata: {
+            version: nextVersion,
+            updatedAt: saved.updatedAt,
+            actorId: actor?.userId ?? actor?.id ?? null,
+            action: 'UPDATE_MASTER_PRICING',
+          },
         },
       });
     } catch {
-      // Ignore transient DB write failure in unit-test mocks without activityLog
+      // Audit log failures do not invalidate the successfully persisted pricing config
     }
   }
 
@@ -307,12 +454,17 @@ export function buildOrderPricingSnapshot(
   pricingVersion: number;
   options: OrderOptionsSnapshot;
 } {
+  const resolvedPricingVersion =
+    typeof masterConfig?.version === 'number' && masterConfig.version > 0
+      ? masterConfig.version
+      : 1;
+
   const normalized = (packageCode || '').trim().toUpperCase();
   if (!normalized || normalized === 'UNSELECTED') {
     return {
       packageCode: 'UNSELECTED',
       priceAmount: 0,
-      pricingVersion: 1,
+      pricingVersion: resolvedPricingVersion,
       options: {
         input: options ?? {},
         lineItems: [],
@@ -349,7 +501,7 @@ export function buildOrderPricingSnapshot(
     return {
       packageCode: calculated.packageCode,
       priceAmount: calculated.total,
-      pricingVersion: 1,
+      pricingVersion: resolvedPricingVersion,
       options: {
         input: calculated.normalizedOptions,
         lineItems: calculated.lineItems,
@@ -370,7 +522,7 @@ export function buildOrderPricingSnapshot(
   return {
     packageCode: legacyDef.code,
     priceAmount: legacyDef.priceAmount,
-    pricingVersion: 1,
+    pricingVersion: resolvedPricingVersion,
     options: {
       input: options ?? {},
       lineItems: [
