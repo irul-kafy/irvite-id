@@ -859,19 +859,19 @@ async function runSchemaSync({
   const { existingTables, existingColumns, columnNullability } = await inspectSchemaState(prisma, logger);
 
   for (const step of SCHEMA_STATEMENTS) {
-    if (!apply) {
-      let alreadyExists = false;
-      if (step.checkNullable && step.column && step.table) {
-        const isNull = columnNullability.get(`${step.table.toLowerCase()}.${step.column.toLowerCase()}`);
-        if (isNull === true) {
-          alreadyExists = true;
-        }
-      } else if (step.column && step.table) {
-        alreadyExists = existingColumns.has(`${step.table.toLowerCase()}.${step.column.toLowerCase()}`);
-      } else if (step.table && !step.column) {
-        alreadyExists = existingTables.has(step.table.toLowerCase());
+    let alreadyExists = false;
+    if (step.checkNullable && step.column && step.table) {
+      const isNull = columnNullability.get(`${step.table.toLowerCase()}.${step.column.toLowerCase()}`);
+      if (isNull === true) {
+        alreadyExists = true;
       }
+    } else if (step.column && step.table) {
+      alreadyExists = existingColumns.has(`${step.table.toLowerCase()}.${step.column.toLowerCase()}`);
+    } else if (step.table && !step.column) {
+      alreadyExists = existingTables.has(step.table.toLowerCase());
+    }
 
+    if (!apply) {
       if (alreadyExists) {
         results.push({ name: step.name, status: 'SKIPPED', message: 'Already present in database' });
         logger.log(`  [DRY-RUN: ALREADY EXIST] ${step.name}`);
@@ -880,17 +880,22 @@ async function runSchemaSync({
         logger.log(`  [DRY-RUN: WOULD APPLY]   ${step.name}`);
       }
     } else {
-      try {
-        await prisma.$executeRawUnsafe(step.sql);
-        results.push({ name: step.name, status: 'APPLIED', message: 'Executed successfully' });
-        logger.log(`  [APPLIED]       ${step.name}`);
-      } catch (err) {
-        if (isAlreadyAppliedError(err)) {
-          results.push({ name: step.name, status: 'SKIPPED', message: 'Already present/created' });
-          logger.log(`  [ALREADY EXIST] ${step.name}`);
-        } else {
-          results.push({ name: step.name, status: 'FAILED', message: err.message });
-          logger.error(`  [FAILED]        ${step.name}: ${err.message}`);
+      if (alreadyExists) {
+        results.push({ name: step.name, status: 'SKIPPED', message: 'Already present in database' });
+        logger.log(`  [ALREADY EXIST] ${step.name}`);
+      } else {
+        try {
+          await prisma.$executeRawUnsafe(step.sql);
+          results.push({ name: step.name, status: 'APPLIED', message: 'Executed successfully' });
+          logger.log(`  [APPLIED]       ${step.name}`);
+        } catch (err) {
+          if (isAlreadyAppliedError(err)) {
+            results.push({ name: step.name, status: 'SKIPPED', message: 'Already present/created' });
+            logger.log(`  [ALREADY EXIST] ${step.name}`);
+          } else {
+            results.push({ name: step.name, status: 'FAILED', message: err.message });
+            logger.error(`  [FAILED]        ${step.name}: ${err.message}`);
+          }
         }
       }
     }

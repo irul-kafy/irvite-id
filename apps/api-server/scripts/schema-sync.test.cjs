@@ -121,6 +121,52 @@ test('runSchemaSync with apply=true executes statements', async () => {
   assert.ok(outcome.success);
 });
 
+test('runSchemaSync with apply=true skips statements that already exist in database', async () => {
+  let executedSql = [];
+  const mockPrisma = {
+    $queryRawUnsafe: async (sql) => {
+      if (sql.includes('TABLES')) {
+        return [{ TABLE_NAME: 'events' }, { TABLE_NAME: 'wishes' }, { TABLE_NAME: 'orders' }];
+      }
+      if (sql.includes('COLUMNS')) {
+        return [
+          { TABLE_NAME: 'guests', COLUMN_NAME: 'table_number', IS_NULLABLE: 'YES' },
+          { TABLE_NAME: 'orders', COLUMN_NAME: 'event_id', IS_NULLABLE: 'YES' },
+        ];
+      }
+      if (sql.includes('REFERENTIAL_CONSTRAINTS')) {
+        return [{ CONSTRAINT_NAME: 'orders_event_id_fkey', DELETE_RULE: 'SET NULL' }];
+      }
+      if (sql.includes('FROM `orders` WHERE `event_id` IS NOT NULL')) {
+        return [];
+      }
+      if (sql.includes('master_pricing_configs')) return [{ cnt: 1 }];
+      return [];
+    },
+    $executeRawUnsafe: async (sql) => {
+      executedSql.push(sql);
+      return 1;
+    },
+  };
+
+  const outcome = await runSchemaSync({
+    prisma: mockPrisma,
+    apply: true,
+    cleanOrphans: false,
+    logger: silentLogger,
+  });
+
+  assert.equal(outcome.mode, 'APPLY');
+  const wishesStep = outcome.results.find((r) => r.name === 'wishes table');
+  assert.ok(wishesStep);
+  assert.equal(wishesStep.status, 'SKIPPED');
+  const guestColStep = outcome.results.find((r) => r.name.includes('guests.table_number'));
+  assert.ok(guestColStep);
+  assert.equal(guestColStep.status, 'SKIPPED');
+  assert.ok(!executedSql.some((s) => s.includes('CREATE TABLE IF NOT EXISTS `wishes`')));
+  assert.ok(outcome.success);
+});
+
 test('ORPHAN_CLEANUP_STEPS excludes orders (orders are never deleted)', () => {
   assert.equal(ORPHAN_CLEANUP_STEPS.length, 2);
   const tables = ORPHAN_CLEANUP_STEPS.map((s) => s.table);
