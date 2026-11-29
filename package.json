@@ -9,7 +9,7 @@
     "build": "turbo run build",
     "dev": "turbo run dev",
     "lint": "turbo run lint",
-    "test:unit": "npm run test --workspace packages/pricing && npm run test --workspace apps/api-server -- --runInBand && npm run test --workspace apps/web-admin && npm run test --workspace apps/web-invitation && npm run test:smoke:unit && npm run test:tooling && node --test apps/api-server/scripts/schema-sync.test.cjs",
+    "test:unit": "npm run build --workspace packages/pricing && npm run test --workspace packages/pricing && npm run test --workspace apps/api-server -- --runInBand && npm run test --workspace apps/web-admin && npm run test --workspace apps/web-invitation && npm run test:smoke:unit && npm run test:tooling && node --test apps/api-server/scripts/schema-sync.test.cjs",
     "verify": "npm run test:unit && npm run build",
     "schema:sync": "node scripts/schema-sync.cjs",
     "schema:report": "node scripts/schema-sync.cjs --report",
