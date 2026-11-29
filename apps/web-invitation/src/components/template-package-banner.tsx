@@ -88,7 +88,6 @@ export function TemplatePackageBanner({
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-        <span aria-hidden="true">✨</span>
         <span>
           Paket <strong>{label}</strong> dipilih{' '}
           <span style={{ opacity: 0.85 }}>

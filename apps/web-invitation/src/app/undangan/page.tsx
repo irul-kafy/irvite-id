@@ -45,10 +45,10 @@ const MSG_GENERAL = 'Halo IRVITE, saya tertarik dengan layanan undangan digitaln
 const MSG_ASK_PACKAGES = 'Halo IRVITE, saya ingin bertanya tentang pilihan paket undangan digital pernikahan.';
 
 const HERO_FEATURES = [
-  { icon: '✨', label: 'Desain Eksklusif' },
-  { icon: '💌', label: 'Tautan Personal' },
-  { icon: '⚡', label: 'RSVP Real-Time' },
-  { icon: '📱', label: 'Check-in QR Tamu' },
+  'Desain Eksklusif',
+  'Tautan Personal',
+  'RSVP Real-Time',
+  'Check-in QR Tamu',
 ];
 
 // ── SVG Icons ──────────────────────────────────────────────────────────────────
@@ -115,9 +115,9 @@ function HeroSection() {
         </svg>
         <p className="eyebrow">PLATFORM UNDANGAN DIGITAL &amp; KELOLA TAMU</p>
         <h1>
-          Sambut setiap tamu,
+          Sambut setiap tamu,{' '}
           <br className="hero-br" />
-          <em>rayakan setiap momen</em>
+          <em>rayakan setiap momen</em>{' '}
           <br className="hero-br" />
           dengan sempurna.
         </h1>
@@ -156,12 +156,9 @@ function HeroSection() {
           )}
         </div>
         <div className="hero-features" aria-label="Keunggulan layanan">
-          {HERO_FEATURES.map((item) => (
-            <span key={item.label} className="hero-feature-item">
-              <span className="hero-feature-icon" aria-hidden="true">
-                {item.icon}
-              </span>
-              <span>{item.label}</span>
+          {HERO_FEATURES.map((label) => (
+            <span key={label} className="hero-feature-item">
+              <span>{label}</span>
             </span>
           ))}
         </div>

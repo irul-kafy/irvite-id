@@ -302,7 +302,7 @@ function CenterPeekingCarousel({
                 >
                   {card.badgeText && (
                     <span className="recommended">
-                      <span aria-hidden="true">✨</span> {card.badgeText}
+                      {card.badgeText}
                     </span>
                   )}
                   <div className="package-card-header">
@@ -864,7 +864,7 @@ export function PackagesCarousel({
               data-testid="package-card-CUSTOM"
             >
               <span className="recommended recommended--custom">
-                <span aria-hidden="true">⚙️</span> Rakit Sendiri
+                Rakit Sendiri
               </span>
               <div className="package-card-header">
                 <span className="package-label">Ringkasan Rakitanmu</span>

@@ -368,8 +368,8 @@
 }
 
 .irv-music-disc {
-  font-size: 11px;
   display: block;
+  transform-origin: center;
   animation: irv-disc-spin 5s linear infinite;
 }
 

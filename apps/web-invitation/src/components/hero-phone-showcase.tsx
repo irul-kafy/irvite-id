@@ -245,7 +245,21 @@ export function HeroPhoneShowcase() {
 
           {/* Mini Floating Music Disc */}
           <div className="irv-screen-music" title={`Musik: ${current.musicTitle}`}>
-            <span className="irv-music-disc">🎵</span>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#d8b87e"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="irv-music-disc"
+              width="13"
+              height="13"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
             <span className="irv-music-note">♪</span>
           </div>
         </div>
