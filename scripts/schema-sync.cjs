@@ -332,7 +332,7 @@ function isAlreadyAppliedError(err) {
   );
 }
 
-async function inspectSchemaState(prisma) {
+async function inspectSchemaState(prisma, logger = console) {
   const existingTables = new Set();
   const existingColumns = new Set();
   const columnNullability = new Map();
@@ -363,8 +363,10 @@ async function inspectSchemaState(prisma) {
         }
       }
     }
-  } catch {
-    // If information_schema is not accessible, inspection set remains empty
+  } catch (err) {
+    if (logger && typeof logger.warn === 'function') {
+      logger.warn(`  [WARN] Unable to inspect information_schema (${err && err.message ? err.message : String(err)}). Dry-run may display existing elements as WOULD APPLY.`);
+    }
   }
 
   return { existingTables, existingColumns, columnNullability };
@@ -854,7 +856,7 @@ async function runSchemaSync({
   logger.log('====================================================\n');
 
   const results = [];
-  const { existingTables, existingColumns, columnNullability } = await inspectSchemaState(prisma);
+  const { existingTables, existingColumns, columnNullability } = await inspectSchemaState(prisma, logger);
 
   for (const step of SCHEMA_STATEMENTS) {
     if (!apply) {
@@ -891,6 +893,16 @@ async function runSchemaSync({
           logger.error(`  [FAILED]        ${step.name}: ${err.message}`);
         }
       }
+    }
+  }
+
+  let orphanResult = null;
+  if (cleanOrphans) {
+    logger.log('\n--- Orphaned Records Safety & Cleanup ---');
+    try {
+      orphanResult = await cleanOrphansWithSafety({ prisma, apply, force, logger });
+    } catch (err) {
+      results.push({ name: 'clean_orphans', status: 'FAILED', message: err.message });
     }
   }
 
@@ -943,31 +955,28 @@ async function runSchemaSync({
     }
   }
 
-  let orphanResult = null;
-  if (cleanOrphans) {
-    logger.log('\n--- Orphaned Records Safety & Cleanup ---');
-    try {
-      orphanResult = await cleanOrphansWithSafety({ prisma, apply, force, logger });
-    } catch (err) {
-      results.push({ name: 'clean_orphans', status: 'FAILED', message: err.message });
-    }
-  }
-
   logger.log('\n====================================================');
   logger.log(` Synchronization Summary (${mode}):`);
   const appliedCount = results.filter((r) => r.status === 'APPLIED').length;
   const wouldApplyCount = results.filter((r) => r.status === 'WOULD_APPLY').length;
   const skippedCount = results.filter((r) => r.status === 'SKIPPED').length;
+  const blockedCount = results.filter((r) => r.status === 'BLOCKED').length;
   const failedCount = results.filter((r) => r.status === 'FAILED').length;
 
   logger.log(`  Total Statements : ${SCHEMA_STATEMENTS.length}`);
   if (!apply) {
     logger.log(`  Would Apply      : ${wouldApplyCount}`);
     logger.log(`  Already Existing : ${skippedCount}`);
+    if (blockedCount > 0) {
+      logger.log(`  Blocked          : ${blockedCount}`);
+    }
     logger.log('  * No mutations were written to database (DRY-RUN).');
   } else {
     logger.log(`  Applied          : ${appliedCount}`);
     logger.log(`  Already Existing : ${skippedCount}`);
+    if (blockedCount > 0) {
+      logger.log(`  Blocked          : ${blockedCount}`);
+    }
     logger.log(`  Failed           : ${failedCount}`);
   }
   logger.log('====================================================');
@@ -978,7 +987,7 @@ async function runSchemaSync({
     fkResult,
     pricingImportResult,
     orphanResult,
-    success: failedCount === 0,
+    success: failedCount === 0 && (apply ? blockedCount === 0 : true),
   };
 }
 

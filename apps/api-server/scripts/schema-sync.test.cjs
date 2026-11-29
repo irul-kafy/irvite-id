@@ -5,6 +5,7 @@ const {
   SCHEMA_STATEMENTS,
   ORPHAN_CLEANUP_STEPS,
   CANONICAL_GUEST_CATEGORIES,
+  inspectSchemaState,
   syncOrdersForeignKey,
   syncGuestUniqueIndex,
   importLegacyMasterPricingConfig,
@@ -93,7 +94,15 @@ test('runSchemaSync defaults to dry-run mode and executes no DDL statements', as
 test('runSchemaSync with apply=true executes statements', async () => {
   let executedSql = [];
   const mockPrisma = {
-    $queryRawUnsafe: async () => [{ cnt: 1 }],
+    $queryRawUnsafe: async (sql) => {
+      if (sql.includes('REFERENTIAL_CONSTRAINTS')) {
+        return [{ CONSTRAINT_NAME: 'orders_event_id_fkey', DELETE_RULE: 'SET NULL' }];
+      }
+      if (sql.includes('FROM `orders` WHERE `event_id` IS NOT NULL')) {
+        return [];
+      }
+      return [{ cnt: 1 }];
+    },
     $executeRawUnsafe: async (sql) => {
       executedSql.push(sql);
       return 1;
@@ -578,4 +587,120 @@ test('runSchemaReport executes read-only count queries for all 4 data integrity 
   assert.ok(outputText.includes('guests with category outside canonical enum'));
   assert.ok(outputText.includes('guests ON_THE_SPOT without attendance_check_ins'));
   assert.ok(outputText.includes('orders with event_id IS NULL'));
+});
+
+test('runSchemaSync with apply=true fails (success=false) and logs blocked count when FK sync is BLOCKED', async () => {
+  const loggedLines = [];
+  const captureLogger = {
+    log: (msg) => loggedLines.push(msg),
+    warn: (msg) => loggedLines.push(msg),
+    error: (msg) => loggedLines.push(msg),
+  };
+
+  const mockPrismaBlocked = {
+    $queryRawUnsafe: async (sql) => {
+      if (sql.includes('TABLES')) return [{ TABLE_NAME: 'events' }, { TABLE_NAME: 'orders' }];
+      if (sql.includes('COLUMNS')) return [{ TABLE_NAME: 'orders', COLUMN_NAME: 'event_id', IS_NULLABLE: 'YES' }];
+      if (sql.includes('REFERENTIAL_CONSTRAINTS')) {
+        return [{ CONSTRAINT_NAME: 'orders_event_id_fkey', DELETE_RULE: 'RESTRICT' }];
+      }
+      if (sql.includes('FROM `orders` WHERE `event_id` IS NOT NULL')) {
+        return [{ id: 'ord-1', reference_code: 'REF1', event_id: 'ev-deleted' }];
+      }
+      if (sql.includes('master_pricing_configs')) return [{ cnt: 1 }];
+      return [];
+    },
+    $executeRawUnsafe: async () => 1,
+  };
+
+  const outcome = await runSchemaSync({
+    prisma: mockPrismaBlocked,
+    apply: true,
+    cleanOrphans: false,
+    logger: captureLogger,
+  });
+
+  assert.equal(outcome.success, false, 'apply=true with BLOCKED status must fail');
+  assert.equal(outcome.fkResult.status, 'BLOCKED');
+  const blockedStep = outcome.results.find((r) => r.name === 'orders_event_id_fkey');
+  assert.ok(blockedStep);
+  assert.equal(blockedStep.status, 'BLOCKED');
+  const output = loggedLines.join('\n');
+  assert.ok(output.includes('Blocked          : 1'));
+});
+
+test('runSchemaSync executes cleanOrphans before syncOrdersForeignKey so --clean-orphans --apply resolves orphans and syncs FK in one run', async () => {
+  const executionOrder = [];
+  let orphanedOrdersExist = true;
+
+  const mockPrisma = {
+    $queryRawUnsafe: async (sql) => {
+      if (sql.includes('TABLES')) return [{ TABLE_NAME: 'events' }, { TABLE_NAME: 'orders' }];
+      if (sql.includes('COLUMNS')) return [{ TABLE_NAME: 'orders', COLUMN_NAME: 'event_id', IS_NULLABLE: 'YES' }];
+      if (sql.includes('SELECT COUNT(*) AS cnt FROM `events`')) {
+        return [{ cnt: 10 }];
+      }
+      if (sql.includes('FROM `wishes` WHERE `event_id` NOT IN')) return [{ cnt: 0 }];
+      if (sql.includes('FROM `offline_sync_ops` WHERE `event_id` NOT IN')) return [{ cnt: 0 }];
+      if (sql.includes('FROM `orders` WHERE `event_id` NOT IN')) {
+        return orphanedOrdersExist ? [{ cnt: 1 }] : [{ cnt: 0 }];
+      }
+      if (sql.includes('FROM `orders` WHERE `event_id` IS NOT NULL')) {
+        return orphanedOrdersExist ? [{ id: 'ord-1', reference_code: 'REF1', event_id: 'ev-deleted' }] : [];
+      }
+      if (sql.includes('REFERENTIAL_CONSTRAINTS')) {
+        return [{ CONSTRAINT_NAME: 'orders_event_id_fkey', DELETE_RULE: 'RESTRICT' }];
+      }
+      if (sql.includes('master_pricing_configs')) return [{ cnt: 1 }];
+      return [];
+    },
+    $executeRawUnsafe: async (sql) => {
+      if (sql.includes('UPDATE `orders` SET `event_id` = NULL')) {
+        executionOrder.push('CLEAN_ORPHAN_ORDERS');
+        orphanedOrdersExist = false;
+        return 1;
+      }
+      if (sql.includes('DROP FOREIGN KEY `orders_event_id_fkey`')) {
+        executionOrder.push('DROP_FK');
+        return 1;
+      }
+      if (sql.includes('ADD CONSTRAINT `orders_event_id_fkey`')) {
+        executionOrder.push('ADD_FK');
+        return 1;
+      }
+      return 1;
+    },
+  };
+
+  const outcome = await runSchemaSync({
+    prisma: mockPrisma,
+    apply: true,
+    cleanOrphans: true,
+    logger: silentLogger,
+  });
+
+  assert.equal(outcome.success, true);
+  assert.equal(outcome.fkResult.status, 'APPLIED');
+  assert.deepEqual(executionOrder, ['CLEAN_ORPHAN_ORDERS', 'DROP_FK', 'ADD_FK'], 'Orphans must be cleaned before FK drop and re-add');
+});
+
+test('inspectSchemaState logs warning when information_schema query fails', async () => {
+  const warnings = [];
+  const captureLogger = {
+    log: () => {},
+    warn: (msg) => warnings.push(msg),
+    error: () => {},
+  };
+
+  const mockPrismaFailing = {
+    $queryRawUnsafe: async () => {
+      throw new Error('Access denied for table information_schema');
+    },
+  };
+
+  const state = await inspectSchemaState(mockPrismaFailing, captureLogger);
+  assert.equal(state.existingTables.size, 0);
+  assert.equal(state.existingColumns.size, 0);
+  assert.equal(warnings.length, 1);
+  assert.ok(warnings[0].includes('Unable to inspect information_schema'));
 });
