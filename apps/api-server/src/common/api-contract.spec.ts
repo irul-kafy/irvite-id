@@ -65,6 +65,10 @@ describe('versioned API compatibility and authentication', () => {
           .get(prefix + route)
           .expect(401);
       }
+      await request(app.getHttpServer())
+        .patch(prefix + '/auth/account')
+        .send({})
+        .expect(401);
       for (const route of [
         '/events/example/guests/import/confirm',
         '/events/example/attendance/check-in',

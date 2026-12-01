@@ -2,7 +2,13 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuthService } from './auth.service';
 import { JwtModule, JwtService } from '@nestjs/jwt';
-import { UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { Role } from 'database';
 import * as argon2 from 'argon2';
 
 import { PrismaService } from '../database/prisma.service';
@@ -10,6 +16,7 @@ import { PrismaService } from '../database/prisma.service';
 const prismaMock = {
   user: {
     findUnique: jest.fn(),
+    update: jest.fn(),
   },
 };
 
@@ -129,6 +136,143 @@ describe('AuthService Integration', () => {
           password: 'wrong-pass',
         }),
       ).rejects.toThrow(new UnauthorizedException('Invalid email or password'));
+    });
+  });
+
+  describe('Super Admin Account Update (Email & Password)', () => {
+    it('rejects non-SUPER_ADMIN actors with ForbiddenException', async () => {
+      await expect(
+        service.updateSuperAdminAccount(
+          { id: 'u1', email: 'admin@irvite.id', role: Role.ADMIN },
+          { currentPassword: 'secret', newEmail: 'irvite.id@gmail.com' },
+        ),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('rejects wrong currentPassword with UnauthorizedException', async () => {
+      const passwordHash = await argon2.hash('correct-secret', {
+        type: argon2.argon2id,
+      });
+      prismaMock.user.findUnique.mockResolvedValueOnce({
+        id: 'sa-1',
+        email: 'old@gmail.com',
+        isActive: true,
+        passwordHash,
+        role: Role.SUPER_ADMIN,
+      });
+
+      await expect(
+        service.updateSuperAdminAccount(
+          { id: 'sa-1', email: 'old@gmail.com', role: Role.SUPER_ADMIN },
+          { currentPassword: 'wrong-secret', newEmail: 'irvite.id@gmail.com' },
+        ),
+      ).rejects.toThrow(
+        new UnauthorizedException('Kata sandi saat ini tidak sesuai.'),
+      );
+    });
+
+    it('rejects duplicate email owned by another user and no-op requests', async () => {
+      const passwordHash = await argon2.hash('correct-secret', {
+        type: argon2.argon2id,
+      });
+
+      // No-op (same email, no new password)
+      prismaMock.user.findUnique.mockResolvedValueOnce({
+        id: 'sa-1',
+        email: 'old@gmail.com',
+        isActive: true,
+        passwordHash,
+        role: Role.SUPER_ADMIN,
+      });
+      await expect(
+        service.updateSuperAdminAccount(
+          { id: 'sa-1', email: 'old@gmail.com', role: Role.SUPER_ADMIN },
+          { currentPassword: 'correct-secret', newEmail: 'OLD@gmail.com' },
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      // Duplicate email owned by another user
+      prismaMock.user.findUnique
+        .mockResolvedValueOnce({
+          id: 'sa-1',
+          email: 'old@gmail.com',
+          isActive: true,
+          passwordHash,
+          role: Role.SUPER_ADMIN,
+        })
+        .mockResolvedValueOnce({
+          id: 'other-user-2',
+          email: 'taken@gmail.com',
+          isActive: true,
+          passwordHash,
+          role: Role.ADMIN,
+        });
+
+      await expect(
+        service.updateSuperAdminAccount(
+          { id: 'sa-1', email: 'old@gmail.com', role: Role.SUPER_ADMIN },
+          { currentPassword: 'correct-secret', newEmail: 'taken@gmail.com' },
+        ),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('updates email and password with Argon2id and issues a fresh JWT token', async () => {
+      const oldHash = await argon2.hash('old-password-123', {
+        type: argon2.argon2id,
+      });
+
+      prismaMock.user.findUnique
+        .mockResolvedValueOnce({
+          id: 'sa-1',
+          email: 'old@gmail.com',
+          isActive: true,
+          passwordHash: oldHash,
+          role: Role.SUPER_ADMIN,
+        })
+        .mockResolvedValueOnce(null); // new email not taken
+
+      prismaMock.user.update.mockImplementationOnce(
+        ({ data }: { data: { email: string; passwordHash: string } }) =>
+          Promise.resolve({
+            id: 'sa-1',
+            email: data.email,
+            isActive: true,
+            passwordHash: data.passwordHash,
+            role: Role.SUPER_ADMIN,
+          }),
+      );
+
+      const res = await service.updateSuperAdminAccount(
+        { id: 'sa-1', email: 'old@gmail.com', role: Role.SUPER_ADMIN },
+        {
+          currentPassword: 'old-password-123',
+          newEmail: '  IRVITE.ID@Gmail.com ',
+          newPassword: 'new-strong-password-456',
+        },
+      );
+
+      expect(res.user).toEqual({
+        id: 'sa-1',
+        email: 'irvite.id@gmail.com',
+        role: Role.SUPER_ADMIN,
+      });
+      expect((res.user as any).passwordHash).toBeUndefined();
+
+      const updateArg = prismaMock.user.update.mock.calls[0][0].data as {
+        email: string;
+        passwordHash: string;
+      };
+      expect(updateArg.email).toBe('irvite.id@gmail.com');
+      expect(
+        await argon2.verify(updateArg.passwordHash, 'new-strong-password-456'),
+      ).toBe(true);
+
+      const decoded = await jwtService.verifyAsync(res.accessToken, {
+        secret: TEST_SECRET,
+      });
+      expect(decoded.sub).toBe('sa-1');
+      expect(decoded.email).toBe('irvite.id@gmail.com');
+      expect(decoded.role).toBe(Role.SUPER_ADMIN);
     });
   });
 });

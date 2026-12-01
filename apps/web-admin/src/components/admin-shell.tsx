@@ -103,6 +103,15 @@ function IconShowcase({ className }: { className?: string }) {
   );
 }
 
+function IconAccount({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="10" cy="7" r="3.2" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M4 16.5c0-2.8 2.7-4.8 6-4.8s6 2 6 4.8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 function IconMenu({ className, style }: { className?: string; style?: React.CSSProperties }) {
   return (
     <svg className={className} style={style} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -249,6 +258,12 @@ const NAV_ITEMS: readonly NavItem[] = [
     href: '/staff',
     icon: IconStaff,
   },
+  {
+    id: 'account',
+    label: 'Pengaturan Akun',
+    href: '/account',
+    icon: IconAccount,
+  },
 ];
 
 // ── Breadcrumb helper ──────────────────────────────────────────────────────────
@@ -315,6 +330,15 @@ function writeCachedAuth(role: string | null, email: string | null) {
   }
 }
 
+export function syncAdminShellAuth(role: string | null, email: string | null) {
+  writeCachedAuth(role, email);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('irvite:auth-updated', { detail: { role, email } }),
+    );
+  }
+}
+
 // ── Main Shell Component ───────────────────────────────────────────────────────
 
 export default function AdminShell({ children }: { children: React.ReactNode }) {
@@ -371,6 +395,18 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     };
   }, []);
 
+  useEffect(() => {
+    const onAuthUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ role?: string | null; email?: string | null }>).detail;
+      if (detail) {
+        if (detail.role !== undefined) setUserRole(detail.role);
+        if (detail.email !== undefined) setUserEmail(detail.email);
+      }
+    };
+    window.addEventListener('irvite:auth-updated', onAuthUpdated);
+    return () => window.removeEventListener('irvite:auth-updated', onAuthUpdated);
+  }, []);
+
   const navItems = NAV_ITEMS.filter((item) => {
     if (userRole === 'STAFF') {
       return item.id === 'events';
@@ -385,6 +421,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       return userRole === 'SUPER_ADMIN';
     }
     if (item.id === 'showcase') {
+      return userRole === 'SUPER_ADMIN';
+    }
+    if (item.id === 'account') {
       return userRole === 'SUPER_ADMIN';
     }
     if (item.id === 'staff') {

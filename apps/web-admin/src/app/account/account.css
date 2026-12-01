@@ -1,0 +1,289 @@
+/* ── Super Admin Account Settings Styles ── */
+
+.acc-page {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 3.5rem;
+  color: #1e293b;
+}
+
+html.dark .acc-page {
+  color: #e2e8f0;
+}
+
+.acc-header {
+  margin-bottom: 1.5rem;
+  padding-bottom: 1.15rem;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+html.dark .acc-header {
+  border-bottom-color: #1e293b;
+}
+
+.acc-header__title {
+  margin: 0;
+  font-size: 1.55rem;
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+}
+
+html.dark .acc-header__title {
+  color: #f8fafc;
+}
+
+.acc-header__sub {
+  margin: 0.35rem 0 0;
+  font-size: 0.9rem;
+  color: #64748b;
+  line-height: 1.5;
+}
+
+html.dark .acc-header__sub {
+  color: #94a3b8;
+}
+
+.acc-banner {
+  padding: 0.85rem 1.1rem;
+  border-radius: 12px;
+  margin-bottom: 1.25rem;
+  font-size: 0.88rem;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.acc-banner--success {
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+}
+
+html.dark .acc-banner--success {
+  background: rgba(16, 185, 129, 0.15);
+  color: #a7f3d0;
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+.acc-banner--error {
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
+html.dark .acc-banner--error {
+  background: rgba(239, 68, 68, 0.15);
+  color: #fecaca;
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
+.acc-profile-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.15rem 1.35rem;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #1b4332, #0f291e);
+  color: #f8fafc;
+  margin-bottom: 1.35rem;
+  box-shadow: 0 8px 24px rgba(15, 41, 30, 0.16);
+}
+
+.acc-profile-card__left {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.acc-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: rgba(212, 175, 55, 0.22);
+  border: 1.5px solid rgba(212, 175, 55, 0.55);
+  color: #f7dfa4;
+  font-size: 1.15rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.acc-profile-email {
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.acc-profile-meta {
+  font-size: 0.78rem;
+  color: rgba(248, 250, 252, 0.75);
+  margin-top: 2px;
+}
+
+.acc-role-badge {
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: rgba(212, 175, 55, 0.2);
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  color: #f7dfa4;
+}
+
+.acc-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (max-width: 780px) {
+  .acc-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.acc-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 1.35rem;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+}
+
+html.dark .acc-card {
+  background: #0f172a;
+  border-color: #1e293b;
+}
+
+.acc-card__title {
+  margin: 0 0 0.3rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+html.dark .acc-card__title {
+  color: #f8fafc;
+}
+
+.acc-card__desc {
+  margin: 0 0 1.15rem;
+  font-size: 0.82rem;
+  color: #64748b;
+  line-height: 1.45;
+}
+
+html.dark .acc-card__desc {
+  color: #94a3b8;
+}
+
+.acc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 0.9rem;
+}
+
+.acc-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+html.dark .acc-label {
+  color: #cbd5e1;
+}
+
+.acc-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.acc-input {
+  width: 100%;
+  padding: 0.62rem 0.8rem;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 0.88rem;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.acc-input--pw {
+  padding-right: 2.6rem;
+}
+
+.acc-input:focus {
+  border-color: #c4a06a;
+  box-shadow: 0 0 0 3px rgba(196, 160, 106, 0.16);
+}
+
+html.dark .acc-input {
+  background: #162032;
+  border-color: #334155;
+  color: #f8fafc;
+}
+
+.acc-eye-btn {
+  position: absolute;
+  right: 0.55rem;
+  background: transparent;
+  border: none;
+  color: #64748b;
+  cursor: pointer;
+  padding: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+html.dark .acc-eye-btn {
+  color: #94a3b8;
+}
+
+.acc-hint {
+  font-size: 0.74rem;
+  color: #64748b;
+}
+
+html.dark .acc-hint {
+  color: #94a3b8;
+}
+
+.acc-btn {
+  width: 100%;
+  margin-top: 0.35rem;
+  padding: 0.68rem 1.1rem;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  background: linear-gradient(135deg, #1b4332, #0f291e);
+  color: #f8fafc;
+  transition: opacity 0.15s ease, background 0.15s ease;
+}
+
+.acc-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+html.dark .acc-btn {
+  background: linear-gradient(135deg, #c4a06a, #a6824c);
+  color: #0f172a;
+  border-color: transparent;
+}
