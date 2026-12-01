@@ -1344,14 +1344,20 @@ export default function ShowcaseLandingStudioPage() {
                       {previewSlide.locationStr}
                     </p>
 
-                    <div className="sc-phone-guest">
+                    <div
+                      className="sc-phone-guest"
+                      style={{ borderColor: `${previewSlide.accentColor}59` }}
+                    >
                       <span className="sc-phone-guest__label">
                         {previewSlide.guestLabel || 'Kepada Yth.'}
                       </span>
                       <span className="sc-phone-guest__title">
                         {previewSlide.guestTitle || 'Bapak / Ibu / Saudara/i'}
                       </span>
-                      <span className="sc-phone-guest__name">
+                      <span
+                        className="sc-phone-guest__name"
+                        style={{ color: previewSlide.accentColor }}
+                      >
                         {previewSlide.guestName || 'Tamu Undangan'}
                       </span>
                     </div>

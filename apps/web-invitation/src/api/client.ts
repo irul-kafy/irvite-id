@@ -316,8 +316,9 @@ function isSafeClientUrl(raw: unknown): raw is string {
   if (typeof raw !== 'string') return false;
   const trimmed = raw.trim();
   if (!trimmed || trimmed.length > 500) return false;
+  if (/["'()<>\\\s]/.test(trimmed)) return false;
   if (trimmed.startsWith('/')) {
-    return !trimmed.startsWith('//') && !trimmed.includes('\\');
+    return !trimmed.startsWith('//');
   }
   try {
     return new URL(trimmed).protocol === 'https:';

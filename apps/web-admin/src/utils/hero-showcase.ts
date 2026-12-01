@@ -228,7 +228,7 @@ export const SHOWCASE_PRESET_LIBRARY: ShowcasePresetOption[] = [
     subtitle: 'Adat Jawa Klasik',
     buildSlide: (order) => ({
       ...createDefaultHeroShowcaseSlides()[1],
-      id: `sekar-kedaton-${Date.now().toString(36)}`,
+      id: generateClientSlideId('sekar-kedaton'),
       order,
     }),
   },
@@ -238,7 +238,7 @@ export const SHOWCASE_PRESET_LIBRARY: ShowcasePresetOption[] = [
     subtitle: 'Celestial Fantasy + Arch Photo',
     buildSlide: (order) => ({
       ...createDefaultHeroShowcaseSlides()[0],
-      id: `aetheria-${Date.now().toString(36)}`,
+      id: generateClientSlideId('aetheria'),
       order,
     }),
   },
@@ -248,7 +248,7 @@ export const SHOWCASE_PRESET_LIBRARY: ShowcasePresetOption[] = [
     subtitle: 'Adat Minangkabau',
     buildSlide: (order) => ({
       ...createDefaultHeroShowcaseSlides()[2],
-      id: `ranah-cinta-${Date.now().toString(36)}`,
+      id: generateClientSlideId('ranah-cinta'),
       order,
     }),
   },
@@ -258,7 +258,7 @@ export const SHOWCASE_PRESET_LIBRARY: ShowcasePresetOption[] = [
     subtitle: 'Enchanted Woodland',
     buildSlide: (order) => ({
       ...createDefaultHeroShowcaseSlides()[3],
-      id: `opaline-nocturne-${Date.now().toString(36)}`,
+      id: generateClientSlideId('opaline-nocturne'),
       order,
     }),
   },
@@ -267,7 +267,7 @@ export const SHOWCASE_PRESET_LIBRARY: ShowcasePresetOption[] = [
     label: 'Royal Velvet',
     subtitle: 'Luxury Ballroom',
     buildSlide: (order) => ({
-      id: `royal-velvet-${Date.now().toString(36)}`,
+      id: generateClientSlideId('royal-velvet'),
       isActive: true,
       order,
       themeCode: 'ROYAL_VELVET',
@@ -297,7 +297,7 @@ export const SHOWCASE_PRESET_LIBRARY: ShowcasePresetOption[] = [
     label: 'Swarga Dewata',
     subtitle: 'Balinese Heritage',
     buildSlide: (order) => ({
-      id: `swarga-dewata-${Date.now().toString(36)}`,
+      id: generateClientSlideId('swarga-dewata'),
       isActive: true,
       order,
       themeCode: 'SWARGA_DEWATA',
@@ -327,7 +327,7 @@ export const SHOWCASE_PRESET_LIBRARY: ShowcasePresetOption[] = [
     label: 'Fairytale Castle',
     subtitle: 'Storybook Kingdom',
     buildSlide: (order) => ({
-      id: `fairytale-castle-${Date.now().toString(36)}`,
+      id: generateClientSlideId('fairytale-castle'),
       isActive: true,
       order,
       themeCode: 'FAIRYTALE_CASTLE',
@@ -357,7 +357,7 @@ export const SHOWCASE_PRESET_LIBRARY: ShowcasePresetOption[] = [
     label: 'Slide Custom Baru',
     subtitle: 'Atur bebas dari awal / foto klien',
     buildSlide: (order) => ({
-      id: `custom-${Date.now().toString(36)}`,
+      id: generateClientSlideId('custom'),
       isActive: true,
       order,
       themeCode: 'CUSTOM',

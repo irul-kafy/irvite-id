@@ -273,10 +273,11 @@ export function isSafeShowcaseUrl(raw: unknown): boolean {
   const trimmed = raw.trim();
   if (!trimmed || trimmed.length > 500) return false;
   if (hasControlCharacters(trimmed)) return false;
+  if (/["'()<>\\\s]/.test(trimmed)) return false;
 
   // Relative path starting with single '/' (not protocol-relative '//')
   if (trimmed.startsWith('/')) {
-    return !trimmed.startsWith('//') && !trimmed.includes('\\');
+    return !trimmed.startsWith('//');
   }
 
   try {

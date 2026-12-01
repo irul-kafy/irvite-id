@@ -27,6 +27,7 @@ import {
 export const MAX_SHOWCASE_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB
 export const SHOWCASE_ENTITY_TYPE = 'HERO_SHOWCASE';
 export const SHOWCASE_ENTITY_ID = 'GLOBAL';
+export const SHOWCASE_FALLBACK_LOG_ACTION = 'HERO_SHOWCASE_CONFIG';
 
 export type ShowcaseLoadSource = 'database' | 'cache' | 'default';
 
@@ -55,11 +56,15 @@ export class ShowcaseService {
     }
   }
 
-  private rethrowFriendlyDbError(err: unknown): never {
+  private isMissingTableError(err: unknown): boolean {
     const code =
       err && typeof err === 'object' ? (err as { code?: string }).code : '';
     const msg = err instanceof Error ? err.message : String(err);
-    if (code === 'P2021' || /does not exist/i.test(msg)) {
+    return code === 'P2021' || /does not exist/i.test(msg);
+  }
+
+  private rethrowFriendlyDbError(err: unknown): never {
+    if (this.isMissingTableError(err)) {
       throw new ServiceUnavailableException(
         'Tabel database Showcase belum disinkronisasi. Jalankan: node scripts/schema-sync.cjs --apply',
       );
@@ -108,6 +113,38 @@ export class ShowcaseService {
         const msg = err instanceof Error ? err.message : String(err);
         this.logger.warn(
           `[Showcase] Gagal membaca hero_showcase_configs dari database: ${msg}`,
+        );
+      }
+    }
+
+    // Fallback storage: activity_logs (ensures zero-downtime operation before schema-sync --apply)
+    if (typeof this.prisma?.activityLog?.findFirst === 'function') {
+      try {
+        const latestLog = await this.prisma.activityLog.findFirst({
+          where: {
+            action: SHOWCASE_FALLBACK_LOG_ACTION,
+            entityType: SHOWCASE_ENTITY_TYPE,
+            entityId: SHOWCASE_ENTITY_ID,
+          },
+          orderBy: { createdAt: 'desc' },
+        });
+        if (latestLog?.metadata) {
+          const normalized = normalizeHeroShowcaseConfig(latestLog.metadata);
+          const hydrated: HeroShowcaseConfigData = {
+            ...normalized,
+            updatedAt:
+              normalized.updatedAt ||
+              (latestLog.createdAt instanceof Date
+                ? latestLog.createdAt.toISOString()
+                : undefined),
+          };
+          this.cache = { config: hydrated, fetchedAt: now };
+          return { config: hydrated, source: 'database' };
+        }
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        this.logger.warn(
+          `[Showcase] Gagal membaca fallback showcase dari activity_logs: ${msg}`,
         );
       }
     }
@@ -163,7 +200,23 @@ export class ShowcaseService {
           nextVersion = latest.version + 1;
         }
       } catch {
-        nextVersion = 1;
+        if (typeof this.prisma.activityLog?.findFirst === 'function') {
+          const prevLog = await this.prisma.activityLog
+            .findFirst({
+              where: {
+                action: SHOWCASE_FALLBACK_LOG_ACTION,
+                entityType: SHOWCASE_ENTITY_TYPE,
+                entityId: SHOWCASE_ENTITY_ID,
+              },
+              orderBy: { createdAt: 'desc' },
+            })
+            .catch(() => null);
+          const prevVer =
+            prevLog?.metadata && typeof prevLog.metadata === 'object'
+              ? Number((prevLog.metadata as { version?: unknown }).version)
+              : NaN;
+          nextVersion = Number.isFinite(prevVer) ? prevVer + 1 : 1;
+        }
       }
     }
 
@@ -182,7 +235,26 @@ export class ShowcaseService {
         },
       });
     } catch (err: unknown) {
-      this.rethrowFriendlyDbError(err);
+      if (
+        this.isMissingTableError(err) &&
+        typeof this.prisma.activityLog?.create === 'function'
+      ) {
+        this.logger.warn(
+          '[Showcase] Tabel hero_showcase_configs belum disinkronisasi, menyimpan ke fallback activity_logs.',
+        );
+        await this.prisma.activityLog.create({
+          data: {
+            actorUserId: user.id ?? null,
+            actorRole: user.role ?? Role.SUPER_ADMIN,
+            action: SHOWCASE_FALLBACK_LOG_ACTION,
+            entityType: SHOWCASE_ENTITY_TYPE,
+            entityId: SHOWCASE_ENTITY_ID,
+            metadata: savedConfig as unknown as Prisma.InputJsonValue,
+          },
+        });
+      } else {
+        this.rethrowFriendlyDbError(err);
+      }
     }
 
     this.cache = {
@@ -279,6 +351,28 @@ export class ShowcaseService {
         },
       });
     } catch (dbErr) {
+      if (
+        this.isMissingTableError(dbErr) &&
+        wroteToStorage &&
+        isBlobActive &&
+        typeof this.storage?.getPublicBlobUrl === 'function'
+      ) {
+        const blobUrl = await this.storage.getPublicBlobUrl(storageKey);
+        if (blobUrl) {
+          await this.recordAuditLog(user, 'HERO_SHOWCASE_ASSET_UPLOADED', {
+            assetId,
+            mimeType: detected.mime,
+            sizeBytes: file.buffer.length,
+            storage: 'vercel-blob-fallback',
+          });
+          return {
+            assetId,
+            url: blobUrl,
+            mimeType: detected.mime,
+            sizeBytes: file.buffer.length,
+          };
+        }
+      }
       if (wroteToStorage && typeof this.storage?.deleteFile === 'function') {
         await this.storage.deleteFile(storageKey).catch(() => undefined);
       }

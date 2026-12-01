@@ -209,14 +209,20 @@ export function HeroPhoneShowcase({ showcase }: HeroPhoneShowcaseProps = {}) {
           <p className="irv-screen-location">{current.locationStr}</p>
 
           {/* Luxury Guest Card (Kepada Yth) */}
-          <div className="irv-screen-guest-box">
+          <div
+            className="irv-screen-guest-box"
+            style={{ borderColor: `${current.accentColor}59` }}
+          >
             <span className="irv-guest-label">
               {current.guestLabel || 'Kepada Yth.'}
             </span>
             <span className="irv-guest-title">
               {current.guestTitle || 'Bapak / Ibu / Saudara/i'}
             </span>
-            <span className="irv-guest-name">
+            <span
+              className="irv-guest-name"
+              style={{ color: current.accentColor }}
+            >
               {current.guestName || 'Tamu Undangan'}
             </span>
           </div>
@@ -224,6 +230,7 @@ export function HeroPhoneShowcase({ showcase }: HeroPhoneShowcaseProps = {}) {
           {/* Open Invitation CTA Button linking directly to the live demo */}
           <Link
             href={current.demoUrl}
+            prefetch={current.demoUrl.startsWith('/') ? undefined : false}
             className="irv-screen-cta"
             title={`Buka Simulasi ${current.name}`}
           >

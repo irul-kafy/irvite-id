@@ -73,6 +73,16 @@ export class MediaStorageService {
     return this.isBlobConfigured;
   }
 
+  async getPublicBlobUrl(key: string): Promise<string | null> {
+    if (!this.isBlobConfigured) return null;
+    try {
+      const blobMeta = await head(key, { token: this.blobToken });
+      return blobMeta?.url || null;
+    } catch {
+      return null;
+    }
+  }
+
   generateKey(ext: string): string {
     const uuid = crypto.randomUUID();
     return `media/${uuid}.${ext}`;

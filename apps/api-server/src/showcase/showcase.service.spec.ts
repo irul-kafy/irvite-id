@@ -45,6 +45,7 @@ interface MockShowcasePrisma {
     findUnique: jest.Mock;
   };
   activityLog: {
+    findFirst: jest.Mock;
     create: jest.Mock;
   };
 }
@@ -81,6 +82,7 @@ describe('ShowcaseService', () => {
         findUnique: jest.fn().mockResolvedValue(null),
       },
       activityLog: {
+        findFirst: jest.fn().mockResolvedValue(null),
         create: jest.fn().mockResolvedValue({ id: 'log-1' }),
       },
     };
@@ -246,16 +248,36 @@ describe('ShowcaseService', () => {
     ).rejects.toThrow(NotFoundException);
   });
 
-  it('returns clear ServiceUnavailableException message when showcase table is not yet synced (P2021)', async () => {
+  it('gracefully falls back to activity_logs when showcase table is not yet synced (P2021), and returns 503 if activity_logs is also unavailable', async () => {
     mockPrisma.heroShowcaseConfig.create.mockRejectedValueOnce(
       Object.assign(
         new Error('The table hero_showcase_configs does not exist'),
-        {
-          code: 'P2021',
-        },
+        { code: 'P2021' },
       ),
     );
 
+    const savedFallback = await service.saveHeroShowcase(
+      createDefaultHeroShowcaseConfig(),
+      superAdminUser,
+    );
+    expect(savedFallback.slides).toHaveLength(4);
+    expect(mockPrisma.activityLog.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          action: 'HERO_SHOWCASE_CONFIG',
+          entityType: 'HERO_SHOWCASE',
+        }) as unknown,
+      }),
+    );
+
+    // If activityLog is also unavailable on P2021, surfaces clear 503 ServiceUnavailableException
+    mockPrisma.activityLog = undefined as never;
+    mockPrisma.heroShowcaseConfig.create.mockRejectedValueOnce(
+      Object.assign(
+        new Error('The table hero_showcase_configs does not exist'),
+        { code: 'P2021' },
+      ),
+    );
     await expect(
       service.saveHeroShowcase(
         createDefaultHeroShowcaseConfig(),
