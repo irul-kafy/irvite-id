@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   NotFoundException,
   PayloadTooLargeException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { Readable } from 'stream';
 import { Role } from 'database';
@@ -243,5 +244,23 @@ describe('ShowcaseService', () => {
     await expect(
       service.getShowcaseAssetFile('00000000-0000-4000-8000-000000000000'),
     ).rejects.toThrow(NotFoundException);
+  });
+
+  it('returns clear ServiceUnavailableException message when showcase table is not yet synced (P2021)', async () => {
+    mockPrisma.heroShowcaseConfig.create.mockRejectedValueOnce(
+      Object.assign(
+        new Error('The table hero_showcase_configs does not exist'),
+        {
+          code: 'P2021',
+        },
+      ),
+    );
+
+    await expect(
+      service.saveHeroShowcase(
+        createDefaultHeroShowcaseConfig(),
+        superAdminUser,
+      ),
+    ).rejects.toThrow(ServiceUnavailableException);
   });
 });

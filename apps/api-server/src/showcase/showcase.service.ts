@@ -6,6 +6,7 @@ import {
   Logger,
   NotFoundException,
   PayloadTooLargeException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { Readable } from 'stream';
@@ -52,6 +53,18 @@ export class ShowcaseService {
         'Hanya SUPER_ADMIN yang memiliki izin mengelola Showcase Landing Page.',
       );
     }
+  }
+
+  private rethrowFriendlyDbError(err: unknown): never {
+    const code =
+      err && typeof err === 'object' ? (err as { code?: string }).code : '';
+    const msg = err instanceof Error ? err.message : String(err);
+    if (code === 'P2021' || /does not exist/i.test(msg)) {
+      throw new ServiceUnavailableException(
+        'Tabel database Showcase belum disinkronisasi. Jalankan: node scripts/schema-sync.cjs --apply',
+      );
+    }
+    throw err;
   }
 
   async loadHeroShowcaseWithSource(options?: {
@@ -160,13 +173,17 @@ export class ShowcaseService {
       updatedAt: new Date().toISOString(),
     };
 
-    await this.prisma.heroShowcaseConfig.create({
-      data: {
-        version: nextVersion,
-        config: savedConfig as unknown as Prisma.InputJsonValue,
-        createdBy: user.id ?? null,
-      },
-    });
+    try {
+      await this.prisma.heroShowcaseConfig.create({
+        data: {
+          version: nextVersion,
+          config: savedConfig as unknown as Prisma.InputJsonValue,
+          createdBy: user.id ?? null,
+        },
+      });
+    } catch (err: unknown) {
+      this.rethrowFriendlyDbError(err);
+    }
 
     this.cache = {
       config: savedConfig,
@@ -265,7 +282,7 @@ export class ShowcaseService {
       if (wroteToStorage && typeof this.storage?.deleteFile === 'function') {
         await this.storage.deleteFile(storageKey).catch(() => undefined);
       }
-      throw dbErr;
+      this.rethrowFriendlyDbError(dbErr);
     }
 
     const url = `/showcase/assets/${assetId}/file`;
