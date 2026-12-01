@@ -37,6 +37,8 @@ export class PrismaService
       'wishes',
       'offline_sync_ops',
       'master_pricing_configs',
+      'hero_showcase_configs',
+      'hero_showcase_assets',
     ];
 
     const requiredColumns: Record<string, string[]> = {

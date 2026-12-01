@@ -30,8 +30,10 @@ export const metadata: Metadata = {
 };
 import { getCatalogTemplates, filterAvailableTemplates, CatalogTemplateItem } from '../../catalog';
 import {
+  fetchPublicHeroShowcase,
   fetchPublicPricingConfig,
   fetchPublicTemplateAvailability,
+  type PublicHeroShowcaseResponse,
 } from '../../api/client';
 import { LandingNavbar } from '../../components/landing-navbar';
 import { PublicTemplateShowcase } from '../../components/public-template-showcase';
@@ -86,7 +88,7 @@ function IconCheck({ className, style }: { className?: string; style?: React.CSS
 }
 
 // ── Hero Section ───────────────────────────────────────────────────────────────
-function HeroSection() {
+function HeroSection({ showcase }: { showcase: PublicHeroShowcaseResponse }) {
   const contactUrl = getGeneralContactUrl(MSG_GENERAL);
 
   return (
@@ -164,7 +166,7 @@ function HeroSection() {
         </div>
       </div>
 
-      <HeroPhoneShowcase />
+      <HeroPhoneShowcase showcase={showcase} />
     </section>
   );
 }
@@ -430,9 +432,10 @@ function WaFab() {
 export const dynamic = 'force-dynamic';
 
 export default async function UndanganLandingPage() {
-  const [availability, pricingConfig] = await Promise.all([
+  const [availability, pricingConfig, heroShowcase] = await Promise.all([
     fetchPublicTemplateAvailability(),
     fetchPublicPricingConfig(),
+    fetchPublicHeroShowcase(),
   ]);
   const allTemplates = getCatalogTemplates();
   const templates =
@@ -444,7 +447,7 @@ export default async function UndanganLandingPage() {
     <>
       <LandingNavbar />
       <main className="landing-main">
-        <HeroSection />
+        <HeroSection showcase={heroShowcase} />
         <CatalogSection templates={templates} />
         <PackagesSection pricingConfig={pricingConfig} />
         <ProcessSection />

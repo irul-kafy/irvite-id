@@ -1,0 +1,361 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+  NotFoundException,
+  PayloadTooLargeException,
+} from '@nestjs/common';
+import { randomUUID } from 'crypto';
+import { Readable } from 'stream';
+import { Prisma, Role } from 'database';
+import { PrismaService } from '../database/prisma.service';
+import { MediaStorageService } from '../media/media-storage.service';
+import { detectSignature } from '../media/media-signature';
+import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
+import {
+  createDefaultHeroShowcaseConfig,
+  normalizeHeroShowcaseConfig,
+  toPublicHeroShowcaseResponse,
+  validateAndNormalizeHeroShowcaseConfig,
+  type HeroShowcaseConfigData,
+  type PublicHeroShowcaseResponse,
+} from './showcase.config';
+
+export const MAX_SHOWCASE_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB
+export const SHOWCASE_ENTITY_TYPE = 'HERO_SHOWCASE';
+export const SHOWCASE_ENTITY_ID = 'GLOBAL';
+
+export type ShowcaseLoadSource = 'database' | 'cache' | 'default';
+
+@Injectable()
+export class ShowcaseService {
+  private readonly logger = new Logger(ShowcaseService.name);
+  private cache: {
+    config: HeroShowcaseConfigData;
+    fetchedAt: number;
+  } | null = null;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: MediaStorageService,
+  ) {}
+
+  resetCache(): void {
+    this.cache = null;
+  }
+
+  private assertSuperAdmin(user?: AuthenticatedUser | null): void {
+    if (!user || user.role !== Role.SUPER_ADMIN) {
+      throw new ForbiddenException(
+        'Hanya SUPER_ADMIN yang memiliki izin mengelola Showcase Landing Page.',
+      );
+    }
+  }
+
+  async loadHeroShowcaseWithSource(options?: {
+    bypassCache?: boolean;
+  }): Promise<{
+    config: HeroShowcaseConfigData;
+    source: ShowcaseLoadSource;
+  }> {
+    const now = Date.now();
+    if (
+      !options?.bypassCache &&
+      this.cache &&
+      now - this.cache.fetchedAt < 5_000
+    ) {
+      return { config: this.cache.config, source: 'cache' };
+    }
+
+    if (typeof this.prisma?.heroShowcaseConfig?.findFirst === 'function') {
+      try {
+        const latest = await this.prisma.heroShowcaseConfig.findFirst({
+          orderBy: [{ version: 'desc' }, { createdAt: 'desc' }],
+        });
+        if (latest?.config) {
+          const normalized = normalizeHeroShowcaseConfig(latest.config);
+          const hydrated: HeroShowcaseConfigData = {
+            ...normalized,
+            version:
+              typeof latest.version === 'number'
+                ? latest.version
+                : normalized.version,
+            updatedAt:
+              normalized.updatedAt ||
+              (latest.createdAt instanceof Date
+                ? latest.createdAt.toISOString()
+                : undefined),
+          };
+          this.cache = { config: hydrated, fetchedAt: now };
+          return { config: hydrated, source: 'database' };
+        }
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        this.logger.warn(
+          `[Showcase] Gagal membaca hero_showcase_configs dari database: ${msg}`,
+        );
+      }
+    }
+
+    if (this.cache?.config) {
+      return { config: this.cache.config, source: 'cache' };
+    }
+
+    return { config: createDefaultHeroShowcaseConfig(), source: 'default' };
+  }
+
+  async getPublicHeroShowcase(): Promise<{
+    data: PublicHeroShowcaseResponse;
+    source: ShowcaseLoadSource;
+  }> {
+    const { config, source } = await this.loadHeroShowcaseWithSource();
+    return {
+      data: toPublicHeroShowcaseResponse(config),
+      source,
+    };
+  }
+
+  async getAdminHeroShowcase(user: AuthenticatedUser): Promise<{
+    config: HeroShowcaseConfigData;
+    source: ShowcaseLoadSource;
+  }> {
+    this.assertSuperAdmin(user);
+    return this.loadHeroShowcaseWithSource({ bypassCache: true });
+  }
+
+  async saveHeroShowcase(
+    rawConfig: unknown,
+    user: AuthenticatedUser,
+  ): Promise<HeroShowcaseConfigData> {
+    this.assertSuperAdmin(user);
+
+    if (typeof this.prisma?.heroShowcaseConfig?.create !== 'function') {
+      throw new InternalServerErrorException(
+        'Model database hero_showcase_configs tidak tersedia.',
+      );
+    }
+
+    const validated = validateAndNormalizeHeroShowcaseConfig(rawConfig);
+
+    let nextVersion = 1;
+    if (typeof this.prisma.heroShowcaseConfig.findFirst === 'function') {
+      try {
+        const latest = await this.prisma.heroShowcaseConfig.findFirst({
+          orderBy: [{ version: 'desc' }, { createdAt: 'desc' }],
+          select: { version: true },
+        });
+        if (typeof latest?.version === 'number') {
+          nextVersion = latest.version + 1;
+        }
+      } catch {
+        nextVersion = 1;
+      }
+    }
+
+    const savedConfig: HeroShowcaseConfigData = {
+      ...validated,
+      version: nextVersion,
+      updatedAt: new Date().toISOString(),
+    };
+
+    await this.prisma.heroShowcaseConfig.create({
+      data: {
+        version: nextVersion,
+        config: savedConfig as unknown as Prisma.InputJsonValue,
+        createdBy: user.id ?? null,
+      },
+    });
+
+    this.cache = {
+      config: savedConfig,
+      fetchedAt: Date.now(),
+    };
+
+    await this.recordAuditLog(user, 'HERO_SHOWCASE_UPDATED', {
+      version: nextVersion,
+      totalSlides: savedConfig.slides.length,
+      activeSlides: savedConfig.slides.filter((s) => s.isActive).length,
+      autoSlideMs: savedConfig.autoSlideMs,
+    });
+
+    return savedConfig;
+  }
+
+  async resetHeroShowcase(
+    user: AuthenticatedUser,
+  ): Promise<HeroShowcaseConfigData> {
+    this.assertSuperAdmin(user);
+    const defaults = createDefaultHeroShowcaseConfig();
+    const saved = await this.saveHeroShowcase(defaults, user);
+    await this.recordAuditLog(user, 'HERO_SHOWCASE_RESET', {
+      version: saved.version,
+    });
+    return saved;
+  }
+
+  async uploadShowcaseImage(
+    file: Express.Multer.File | undefined,
+    user: AuthenticatedUser,
+  ): Promise<{
+    assetId: string;
+    url: string;
+    mimeType: string;
+    sizeBytes: number;
+  }> {
+    this.assertSuperAdmin(user);
+
+    if (!file || !file.buffer || file.buffer.length === 0) {
+      throw new BadRequestException('File gambar wajib diunggah.');
+    }
+
+    if (file.buffer.length > MAX_SHOWCASE_IMAGE_BYTES) {
+      throw new PayloadTooLargeException(
+        'Ukuran gambar melebihi batas maksimal 2 MB.',
+      );
+    }
+
+    const detected = detectSignature(file.buffer);
+    if (!detected || !['PNG', 'JPEG', 'WEBP'].includes(detected.kind)) {
+      throw new BadRequestException(
+        'Format file tidak didukung. Gunakan gambar PNG, JPG, atau WebP.',
+      );
+    }
+
+    if (typeof this.prisma?.heroShowcaseAsset?.create !== 'function') {
+      throw new InternalServerErrorException(
+        'Model database hero_showcase_assets tidak tersedia.',
+      );
+    }
+
+    const assetId = randomUUID();
+    const storageKey = `showcase/${assetId}.${detected.extension}`;
+    const isBlobActive =
+      typeof this.storage?.isBlob === 'function' && this.storage.isBlob();
+
+    let wroteToStorage = false;
+    if (typeof this.storage?.writeFile === 'function') {
+      try {
+        await this.storage.writeFile(storageKey, file.buffer);
+        wroteToStorage = true;
+      } catch (err: unknown) {
+        if (isBlobActive) {
+          throw err;
+        }
+        const msg = err instanceof Error ? err.message : String(err);
+        this.logger.warn(
+          `[Showcase] Penyimpanan lokal dilewati untuk ${storageKey}, menggunakan fallback DB: ${msg}`,
+        );
+      }
+    }
+
+    try {
+      await this.prisma.heroShowcaseAsset.create({
+        data: {
+          id: assetId,
+          storageKey,
+          mimeType: detected.mime,
+          sizeBytes: file.buffer.length,
+          data: isBlobActive ? null : file.buffer,
+          createdBy: user.id ?? null,
+        },
+      });
+    } catch (dbErr) {
+      if (wroteToStorage && typeof this.storage?.deleteFile === 'function') {
+        await this.storage.deleteFile(storageKey).catch(() => undefined);
+      }
+      throw dbErr;
+    }
+
+    const url = `/showcase/assets/${assetId}/file`;
+    await this.recordAuditLog(user, 'HERO_SHOWCASE_ASSET_UPLOADED', {
+      assetId,
+      mimeType: detected.mime,
+      sizeBytes: file.buffer.length,
+    });
+
+    return {
+      assetId,
+      url,
+      mimeType: detected.mime,
+      sizeBytes: file.buffer.length,
+    };
+  }
+
+  async getShowcaseAssetFile(assetId: string): Promise<{
+    stream: Readable;
+    size: number;
+    mimeType: string;
+  }> {
+    if (typeof this.prisma?.heroShowcaseAsset?.findUnique !== 'function') {
+      throw new NotFoundException('Showcase asset not found');
+    }
+
+    const asset = await this.prisma.heroShowcaseAsset.findUnique({
+      where: { id: assetId },
+      select: {
+        storageKey: true,
+        mimeType: true,
+        sizeBytes: true,
+        data: true,
+      },
+    });
+
+    if (!asset) {
+      throw new NotFoundException('Showcase asset not found');
+    }
+
+    if (
+      typeof this.storage?.getFileStat === 'function' &&
+      typeof this.storage?.createReadStream === 'function'
+    ) {
+      const stat = await this.storage
+        .getFileStat(asset.storageKey)
+        .catch(() => null);
+      if (stat) {
+        return {
+          stream: this.storage.createReadStream(asset.storageKey),
+          size: stat.size,
+          mimeType: asset.mimeType,
+        };
+      }
+    }
+
+    if (asset.data && asset.data.length > 0) {
+      const buf = Buffer.from(asset.data);
+      return {
+        stream: Readable.from(buf),
+        size: buf.length,
+        mimeType: asset.mimeType,
+      };
+    }
+
+    throw new NotFoundException('Showcase asset file not found');
+  }
+
+  private async recordAuditLog(
+    user: AuthenticatedUser,
+    action: string,
+    metadata: Record<string, unknown>,
+  ): Promise<void> {
+    if (typeof this.prisma?.activityLog?.create !== 'function') return;
+    try {
+      await this.prisma.activityLog.create({
+        data: {
+          actorUserId: user.id ?? null,
+          actorRole: user.role ?? Role.SUPER_ADMIN,
+          action,
+          entityType: SHOWCASE_ENTITY_TYPE,
+          entityId: SHOWCASE_ENTITY_ID,
+          metadata: metadata as Prisma.InputJsonValue,
+        },
+      });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.logger.warn(
+        `[Showcase] Gagal mencatat audit log (${action}): ${msg}`,
+      );
+    }
+  }
+}

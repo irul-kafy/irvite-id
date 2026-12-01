@@ -35,6 +35,8 @@ describe('PrismaService.ensureSchemaCompatibility', () => {
           { TABLE_NAME: 'wishes' },
           { TABLE_NAME: 'offline_sync_ops' },
           { TABLE_NAME: 'master_pricing_configs' },
+          { TABLE_NAME: 'hero_showcase_configs' },
+          { TABLE_NAME: 'hero_showcase_assets' },
         ] as never;
       }
       if (sql.includes('information_schema.COLUMNS')) {
@@ -107,7 +109,9 @@ describe('PrismaService.ensureSchemaCompatibility', () => {
     await service.onModuleInit();
 
     expect(warnSpy).toHaveBeenCalledWith(
-      expect.stringContaining('Missing essential table(s): wishes, offline_sync_ops, master_pricing_configs'),
+      expect.stringContaining(
+        'Missing essential table(s): wishes, offline_sync_ops, master_pricing_configs, hero_showcase_configs, hero_showcase_assets',
+      ),
     );
     expect(warnSpy).toHaveBeenCalledWith(
       expect.stringContaining('Missing essential column(s): orders.options'),
@@ -130,6 +134,8 @@ describe('PrismaService.ensureSchemaCompatibility', () => {
           { TABLE_NAME: 'wishes' },
           { TABLE_NAME: 'offline_sync_ops' },
           { TABLE_NAME: 'master_pricing_configs' },
+          { TABLE_NAME: 'hero_showcase_configs' },
+          { TABLE_NAME: 'hero_showcase_assets' },
         ] as never;
       }
       if (sql.includes('information_schema.COLUMNS')) {

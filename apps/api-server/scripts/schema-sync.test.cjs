@@ -37,12 +37,25 @@ test('schema-sync exports required idempotent DDL statements including master_pr
   assert.ok(statementNames.some((n) => n.includes('orders.pricing_version')));
   assert.ok(statementNames.some((n) => n.includes('orders.event_id nullability')));
   assert.ok(statementNames.some((n) => n.includes('master_pricing_configs table')));
+  assert.ok(statementNames.some((n) => n.includes('hero_showcase_configs table')));
+  assert.ok(statementNames.some((n) => n.includes('hero_showcase_assets table')));
 
   const masterConfigStep = SCHEMA_STATEMENTS.find((s) => s.id === 'master_pricing_configs_table');
   assert.ok(masterConfigStep);
   assert.ok(masterConfigStep.sql.includes('CREATE TABLE IF NOT EXISTS `master_pricing_configs`'));
   assert.ok(masterConfigStep.sql.includes('`version` INT NOT NULL DEFAULT 1'));
   assert.ok(masterConfigStep.sql.includes('`config` JSON NOT NULL'));
+
+  const heroConfigStep = SCHEMA_STATEMENTS.find((s) => s.id === 'hero_showcase_configs_table');
+  assert.ok(heroConfigStep);
+  assert.ok(heroConfigStep.sql.includes('CREATE TABLE IF NOT EXISTS `hero_showcase_configs`'));
+  assert.ok(heroConfigStep.sql.includes('`version` INT NOT NULL DEFAULT 1'));
+  assert.ok(heroConfigStep.sql.includes('`config` JSON NOT NULL'));
+
+  const heroAssetsStep = SCHEMA_STATEMENTS.find((s) => s.id === 'hero_showcase_assets_table');
+  assert.ok(heroAssetsStep);
+  assert.ok(heroAssetsStep.sql.includes('CREATE TABLE IF NOT EXISTS `hero_showcase_assets`'));
+  assert.ok(heroAssetsStep.sql.includes('`storage_key` VARCHAR(191) NOT NULL'));
 
   for (const step of SCHEMA_STATEMENTS) {
     assert.ok(typeof step.name === 'string');

@@ -27,6 +27,7 @@ test('Proxy navigation protection (API still verifies signatures)', async (t) =>
     assert.ok(config.matcher.includes('/dashboard/:path*'));
     assert.ok(config.matcher.includes('/events/:path*'));
     assert.ok(config.matcher.includes('/templates/:path*'));
+    assert.ok(config.matcher.includes('/showcase/:path*'));
     assert.ok(config.matcher.includes('/orders/:path*'));
     assert.ok(config.matcher.includes('/pricing/:path*'));
     assert.ok(config.matcher.includes('/activity-logs/:path*'));
@@ -94,6 +95,16 @@ test('Proxy navigation protection (API still verifies signatures)', async (t) =>
     const res = middleware(req);
     assert.strictEqual(res.status, 307);
     assert.strictEqual(res.headers.get('location'), 'http://localhost:3001/login');
+  });
+
+  await t.test('anonymous user requesting /showcase is redirected to /login and authenticated proceeds', () => {
+    const anonRes = middleware(createMockRequest('/showcase'));
+    assert.strictEqual(anonRes.status, 307);
+    assert.strictEqual(anonRes.headers.get('location'), 'http://localhost:3001/login');
+
+    const authRes = middleware(createMockRequest('/showcase', 'valid_token'));
+    assert.strictEqual(authRes.status, 200);
+    assert.strictEqual(authRes.headers.get('location'), null);
   });
 
   await t.test('authenticated user accessing /login is redirected to /dashboard', () => {

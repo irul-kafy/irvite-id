@@ -11,10 +11,10 @@ import { NotificationBell } from './notification-bell';
 function IconDashboard({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect x="2" y="2" width="7" height="7" rx="1.5" fill="currentColor" opacity="0.3"/>
-      <rect x="11" y="2" width="7" height="7" rx="1.5" fill="currentColor"/>
-      <rect x="2" y="11" width="7" height="7" rx="1.5" fill="currentColor"/>
-      <rect x="11" y="11" width="7" height="7" rx="1.5" fill="currentColor" opacity="0.3"/>
+      <rect x="2" y="2" width="7" height="7" rx="1.5" fill="currentColor" opacity="0.3" />
+      <rect x="11" y="2" width="7" height="7" rx="1.5" fill="currentColor" />
+      <rect x="2" y="11" width="7" height="7" rx="1.5" fill="currentColor" />
+      <rect x="11" y="11" width="7" height="7" rx="1.5" fill="currentColor" opacity="0.3" />
     </svg>
   );
 }
@@ -22,11 +22,11 @@ function IconDashboard({ className }: { className?: string }) {
 function IconEvents({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect x="2" y="4" width="16" height="14" rx="2" stroke="currentColor" strokeWidth="1.6" fill="none"/>
-      <path d="M6 2v4M14 2v4M2 8h16" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
-      <rect x="5" y="11" width="3" height="3" rx="0.75" fill="currentColor"/>
-      <rect x="8.5" y="11" width="3" height="3" rx="0.75" fill="currentColor" opacity="0.4"/>
-      <rect x="12" y="11" width="3" height="3" rx="0.75" fill="currentColor" opacity="0.4"/>
+      <rect x="2" y="4" width="16" height="14" rx="2" stroke="currentColor" strokeWidth="1.6" fill="none" />
+      <path d="M6 2v4M14 2v4M2 8h16" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <rect x="5" y="11" width="3" height="3" rx="0.75" fill="currentColor" />
+      <rect x="8.5" y="11" width="3" height="3" rx="0.75" fill="currentColor" opacity="0.4" />
+      <rect x="12" y="11" width="3" height="3" rx="0.75" fill="currentColor" opacity="0.4" />
     </svg>
   );
 }
@@ -34,11 +34,11 @@ function IconEvents({ className }: { className?: string }) {
 function IconTemplates({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect x="2" y="2" width="16" height="16" rx="2" stroke="currentColor" strokeWidth="1.6" fill="none"/>
-      <path d="M2 7h16" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
-      <path d="M7 7v11" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
-      <rect x="9.5" y="9.5" width="5" height="2" rx="1" fill="currentColor" opacity="0.5"/>
-      <rect x="9.5" y="13" width="3.5" height="2" rx="1" fill="currentColor" opacity="0.3"/>
+      <rect x="2" y="2" width="16" height="16" rx="2" stroke="currentColor" strokeWidth="1.6" fill="none" />
+      <path d="M2 7h16" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      <path d="M7 7v11" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      <rect x="9.5" y="9.5" width="5" height="2" rx="1" fill="currentColor" opacity="0.5" />
+      <rect x="9.5" y="13" width="3.5" height="2" rx="1" fill="currentColor" opacity="0.3" />
     </svg>
   );
 }
@@ -46,7 +46,7 @@ function IconTemplates({ className }: { className?: string }) {
 function IconStaff({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M10 9a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 17.5a7 7 0 0 1 14 0" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+      <path d="M10 9a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 17.5a7 7 0 0 1 14 0" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
     </svg>
   );
 }
@@ -54,8 +54,8 @@ function IconStaff({ className }: { className?: string }) {
 function IconOrders({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M4 4h12l1 13H3L4 4z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"/>
-      <path d="M7 6V4a3 3 0 0 1 6 0v2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+      <path d="M4 4h12l1 13H3L4 4z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M7 6V4a3 3 0 0 1 6 0v2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   );
 }
@@ -77,8 +77,8 @@ function IconPricing({ className }: { className?: string }) {
 function IconActivityLog({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h11A1.5 1.5 0 0 1 17 4.5v11a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 15.5v-11z" stroke="currentColor" strokeWidth="1.6"/>
-      <path d="M6 7h8M6 10h8M6 13h5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+      <path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h11A1.5 1.5 0 0 1 17 4.5v11a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 15.5v-11z" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M6 7h8M6 10h8M6 13h5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   );
 }
@@ -86,9 +86,19 @@ function IconActivityLog({ className }: { className?: string }) {
 function IconLogout({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M7 3H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
-      <path d="M13 14l3-4-3-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d="M7 10h9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+      <path d="M7 3H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M13 14l3-4-3-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M7 10h9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function IconShowcase({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="5" y="2" width="10" height="16" rx="2.5" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M8.5 4.5h3" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      <circle cx="10" cy="10.5" r="2" stroke="currentColor" strokeWidth="1.4" />
     </svg>
   );
 }
@@ -96,7 +106,7 @@ function IconLogout({ className }: { className?: string }) {
 function IconMenu({ className, style }: { className?: string; style?: React.CSSProperties }) {
   return (
     <svg className={className} style={style} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+      <path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   );
 }
@@ -104,7 +114,7 @@ function IconMenu({ className, style }: { className?: string; style?: React.CSSP
 function IconX({ className, style }: { className?: string; style?: React.CSSProperties }) {
   return (
     <svg className={className} style={style} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+      <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   );
 }
@@ -166,9 +176,9 @@ function ThemeToggle() {
 function IconBranding({ size = 20 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M4 21V10C4 5.58172 7.58172 2 12 2C16.4183 2 20 5.58172 20 10V21" stroke="#C4A06A" strokeWidth="2" strokeLinecap="round"/>
-      <path d="M8 21V12C8 9.79086 9.79086 8 12 8C14.2091 8 16 9.79086 16 12V21" stroke="#C4A06A" strokeWidth="1.5" strokeLinecap="round" opacity="0.8"/>
-      <circle cx="12" cy="14" r="1.5" fill="#C4A06A"/>
+      <path d="M4 21V10C4 5.58172 7.58172 2 12 2C16.4183 2 20 5.58172 20 10V21" stroke="#C4A06A" strokeWidth="2" strokeLinecap="round" />
+      <path d="M8 21V12C8 9.79086 9.79086 8 12 8C14.2091 8 16 9.79086 16 12V21" stroke="#C4A06A" strokeWidth="1.5" strokeLinecap="round" opacity="0.8" />
+      <circle cx="12" cy="14" r="1.5" fill="#C4A06A" />
     </svg>
   );
 }
@@ -226,6 +236,12 @@ const NAV_ITEMS: readonly NavItem[] = [
     label: 'Templates',
     href: '/templates',
     icon: IconTemplates,
+  },
+  {
+    id: 'showcase',
+    label: 'Showcase Landing',
+    href: '/showcase',
+    icon: IconShowcase,
   },
   {
     id: 'staff',
@@ -366,6 +382,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       return userRole === 'SUPER_ADMIN';
     }
     if (item.id === 'pricing') {
+      return userRole === 'SUPER_ADMIN';
+    }
+    if (item.id === 'showcase') {
       return userRole === 'SUPER_ADMIN';
     }
     if (item.id === 'staff') {

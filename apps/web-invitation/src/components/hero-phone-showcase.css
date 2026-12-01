@@ -349,6 +349,37 @@
   transform: translateX(2px);
 }
 
+/* Subtle Interactive Slide Dots inside Screen */
+.irv-screen-dots {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 9px;
+}
+
+.irv-screen-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  border: none;
+  padding: 0;
+  background: rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+  transition: width 0.22s ease, background-color 0.22s ease;
+}
+
+.irv-screen-dot:hover {
+  background: rgba(255, 255, 255, 0.65);
+}
+
+.irv-screen-dot--active {
+  width: 16px;
+  background: #e8d5a0;
+}
+
 /* Floating Mini Music Disc */
 .irv-screen-music {
   position: absolute;

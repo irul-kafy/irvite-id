@@ -433,3 +433,28 @@ model MasterPricingConfig {
   @@map("master_pricing_configs")
 }
 
+model HeroShowcaseConfig {
+  id        String   @id @default(uuid())
+  version   Int      @default(1)
+  config    Json
+  createdBy String?  @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@index([version, createdAt])
+  @@map("hero_showcase_configs")
+}
+
+model HeroShowcaseAsset {
+  id         String   @id @default(uuid())
+  storageKey String   @unique @map("storage_key")
+  mimeType   String   @map("mime_type") @db.VarChar(100)
+  sizeBytes  Int      @map("size_bytes")
+  data       Bytes?   @db.MediumBlob
+  createdBy  String?  @map("created_by")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("hero_showcase_assets")
+}
+

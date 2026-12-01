@@ -41,9 +41,16 @@ describe('versioned API compatibility and authentication', () => {
         .get(prefix + '/templates/public/availability')
         .expect(200)
         .expect([{ code: 'TEST', status: 'AVAILABLE' }]);
+      const showcaseRes = await request(app.getHttpServer())
+        .get(prefix + '/showcase/public/hero')
+        .expect(200);
+      const showcaseBody = showcaseRes.body as { slides?: unknown[] };
+      expect(Array.isArray(showcaseBody?.slides)).toBe(true);
+      expect(showcaseBody.slides?.length).toBe(4);
       for (const route of [
         '/events',
         '/templates',
+        '/showcase/hero',
         '/users',
         '/staff',
         '/scanner/events',

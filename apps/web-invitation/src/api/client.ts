@@ -141,3 +141,341 @@ export async function fetchPublicPricingConfig(): Promise<MasterPricingConfig> {
     return createDefaultMasterPricingConfig();
   }
 }
+
+export type ShowcaseEmblemType =
+  | 'stars'
+  | 'gunungan'
+  | 'minang'
+  | 'nocturne'
+  | 'castle'
+  | 'crown'
+  | 'floral'
+  | 'none';
+
+export interface PublicHeroShowcaseSlide {
+  id: string;
+  themeCode: string;
+  name: string;
+  badge: string;
+  eyebrow: string;
+  coupleNames: string;
+  dateStr: string;
+  locationStr: string;
+  guestLabel: string;
+  guestTitle: string;
+  guestName: string;
+  ctaLabel: string;
+  demoUrl: string;
+  bgImage: string;
+  hasArchPhoto?: string;
+  musicTitle: string;
+  accentColor: string;
+  emblemType: ShowcaseEmblemType;
+}
+
+export interface PublicHeroShowcaseResponse {
+  version: number;
+  autoSlideMs: number;
+  showIndicators: boolean;
+  slides: PublicHeroShowcaseSlide[];
+  updatedAt?: string;
+}
+
+const INDO_MONTHS = [
+  'JANUARI',
+  'FEBRUARI',
+  'MARET',
+  'APRIL',
+  'MEI',
+  'JUNI',
+  'JULI',
+  'AGUSTUS',
+  'SEPTEMBER',
+  'OKTOBER',
+  'NOVEMBER',
+  'DESEMBER',
+] as const;
+
+const ALLOWED_EMBLEMS: ReadonlySet<string> = new Set<ShowcaseEmblemType>([
+  'stars',
+  'gunungan',
+  'minang',
+  'nocturne',
+  'castle',
+  'crown',
+  'floral',
+  'none',
+]);
+
+export function getFutureShowcaseDemoDate(
+  targetMonthIdx: number,
+  targetDay: number,
+  dayName: 'MINGGU' | 'SABTU' = 'SABTU',
+): string {
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth();
+  const currentDate = now.getDate();
+
+  const isPast =
+    currentMonth > targetMonthIdx ||
+    (currentMonth === targetMonthIdx && currentDate >= targetDay);
+
+  const year = isPast ? currentYear + 1 : currentYear;
+  return `${dayName} · ${targetDay} ${INDO_MONTHS[targetMonthIdx]} ${year}`;
+}
+
+export function createDefaultPublicHeroShowcase(): PublicHeroShowcaseResponse {
+  return {
+    version: 1,
+    autoSlideMs: 3500,
+    showIndicators: true,
+    slides: [
+      {
+        id: 'aetheria',
+        themeCode: 'AETHERIA',
+        name: 'Aetheria',
+        badge: 'Celestial Fantasy',
+        eyebrow: 'THE FIRST PAGE OF FOREVER',
+        coupleNames: 'Rayyan & Kiara',
+        dateStr: getFutureShowcaseDemoDate(9, 18, 'MINGGU'),
+        locationStr: 'The Glass House, Plataran Hutan Kota',
+        guestLabel: 'Kepada Yth.',
+        guestTitle: 'Bapak / Ibu / Saudara/i',
+        guestName: 'Tamu Undangan',
+        ctaLabel: 'Buka Undangan',
+        demoUrl: '/templates/aetheria/demo',
+        bgImage: '/templates/aetheria/thumbnail.webp',
+        hasArchPhoto: '/templates/aetheria/images/couple.webp',
+        musicTitle: 'Aetheria Symphony',
+        accentColor: '#d8b87e',
+        emblemType: 'stars',
+      },
+      {
+        id: 'sekar-kedaton',
+        themeCode: 'SEKAR_KEDATON',
+        name: 'Sekar Kedaton',
+        badge: 'Traditional Javanese',
+        eyebrow: 'UNDANGAN PERNIKAHAN ADAT JAWA',
+        coupleNames: 'Laras & Bagas',
+        dateStr: getFutureShowcaseDemoDate(5, 20, 'SABTU'),
+        locationStr: 'Pendopo Agung Royal Ambarrukmo',
+        guestLabel: 'Kepada Yth.',
+        guestTitle: 'Bapak / Ibu / Saudara/i',
+        guestName: 'Tamu Undangan',
+        ctaLabel: 'Buka Undangan',
+        demoUrl: '/templates/sekar-kedaton/demo',
+        bgImage: '/templates/sekar-kedaton/thumbnail.webp',
+        musicTitle: 'Gending Sekar Senja',
+        accentColor: '#c9a84c',
+        emblemType: 'gunungan',
+      },
+      {
+        id: 'ranah-cinta',
+        themeCode: 'RANAH_CINTA',
+        name: 'Ranah Cinta',
+        badge: 'Minang Traditional',
+        eyebrow: 'UNDANGAN PERNIKAHAN MINANGKABAU',
+        coupleNames: 'Salma & Fadli',
+        dateStr: getFutureShowcaseDemoDate(10, 22, 'MINGGU'),
+        locationStr: 'Balai Sarwono, Jakarta Selatan',
+        guestLabel: 'Kepada Yth.',
+        guestTitle: 'Bapak / Ibu / Saudara/i',
+        guestName: 'Tamu Undangan',
+        ctaLabel: 'Buka Undangan',
+        demoUrl: '/templates/ranah-cinta/demo',
+        bgImage: '/templates/ranah-cinta/thumbnail.webp',
+        musicTitle: 'Saluang Ranah Kasih',
+        accentColor: '#e0b84c',
+        emblemType: 'minang',
+      },
+      {
+        id: 'opaline-nocturne',
+        themeCode: 'OPALINE_NOCTURNE',
+        name: 'Opaline Nocturne',
+        badge: 'Enchanted Woodland',
+        eyebrow: 'THE WEDDING CELEBRATION',
+        coupleNames: 'Danis & Althea',
+        dateStr: getFutureShowcaseDemoDate(11, 12, 'SABTU'),
+        locationStr: 'The Forest Glasshouse, Lembang',
+        guestLabel: 'Kepada Yth.',
+        guestTitle: 'Bapak / Ibu / Saudara/i',
+        guestName: 'Tamu Undangan',
+        ctaLabel: 'Buka Undangan',
+        demoUrl: '/templates/opaline-nocturne/demo',
+        bgImage: '/templates/opaline-nocturne/thumbnail.webp',
+        musicTitle: 'Nocturne Romance',
+        accentColor: '#e8c48a',
+        emblemType: 'nocturne',
+      },
+    ],
+  };
+}
+
+function isSafeClientUrl(raw: unknown): raw is string {
+  if (typeof raw !== 'string') return false;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 500) return false;
+  if (trimmed.startsWith('/')) {
+    return !trimmed.startsWith('//') && !trimmed.includes('\\');
+  }
+  try {
+    return new URL(trimmed).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export function resolvePublicShowcaseImageUrl(rawUrl?: string): string {
+  if (!rawUrl) return '';
+  const trimmed = rawUrl.trim();
+  if (trimmed.startsWith('/api-proxy')) return trimmed;
+  if (
+    /^\/(showcase|templates)\/assets\/[0-9a-f-]{36}\/file$/i.test(trimmed)
+  ) {
+    return `/api-proxy${trimmed}`;
+  }
+  return trimmed;
+}
+
+export function normalizePublicHeroShowcase(
+  raw: unknown,
+): PublicHeroShowcaseResponse {
+  const defaults = createDefaultPublicHeroShowcase();
+  if (!raw || typeof raw !== 'object') return defaults;
+  const obj = raw as Record<string, unknown>;
+
+  const autoSlideMs = Number.isFinite(Number(obj.autoSlideMs))
+    ? Math.max(2000, Math.min(15000, Math.round(Number(obj.autoSlideMs))))
+    : defaults.autoSlideMs;
+  const showIndicators =
+    typeof obj.showIndicators === 'boolean'
+      ? obj.showIndicators
+      : defaults.showIndicators;
+  const version = Number.isFinite(Number(obj.version))
+    ? Math.max(1, Math.round(Number(obj.version)))
+    : 1;
+
+  if (!Array.isArray(obj.slides) || obj.slides.length === 0) {
+    return { ...defaults, version, autoSlideMs, showIndicators };
+  }
+
+  const validSlides: PublicHeroShowcaseSlide[] = obj.slides
+    .filter(
+      (s): s is Record<string, unknown> =>
+        Boolean(s && typeof s === 'object' && s.isActive !== false),
+    )
+    .slice(0, 20)
+    .map((s, idx) => {
+      const emblem =
+        typeof s.emblemType === 'string' && ALLOWED_EMBLEMS.has(s.emblemType)
+          ? (s.emblemType as ShowcaseEmblemType)
+          : 'stars';
+      const color =
+        typeof s.accentColor === 'string' &&
+        /^#[0-9a-fA-F]{6}$/.test(s.accentColor.trim())
+          ? s.accentColor.trim()
+          : '#d8b87e';
+      const arch =
+        typeof s.hasArchPhoto === 'string' && isSafeClientUrl(s.hasArchPhoto)
+          ? s.hasArchPhoto.trim()
+          : undefined;
+
+      return {
+        id:
+          typeof s.id === 'string' && s.id.trim()
+            ? s.id.trim()
+            : `slide-${idx + 1}`,
+        themeCode:
+          typeof s.themeCode === 'string' && s.themeCode.trim()
+            ? s.themeCode.trim()
+            : 'CUSTOM',
+        name:
+          typeof s.name === 'string' && s.name.trim()
+            ? s.name.trim()
+            : `Template ${idx + 1}`,
+        badge:
+          typeof s.badge === 'string' && s.badge.trim()
+            ? s.badge.trim()
+            : 'Exclusive Theme',
+        eyebrow:
+          typeof s.eyebrow === 'string'
+            ? s.eyebrow
+            : 'THE WEDDING CELEBRATION',
+        coupleNames:
+          typeof s.coupleNames === 'string' && s.coupleNames.trim()
+            ? s.coupleNames.trim()
+            : 'Laras & Bagas',
+        dateStr:
+          typeof s.dateStr === 'string' && s.dateStr.trim()
+            ? s.dateStr.trim()
+            : getFutureShowcaseDemoDate(5, 20, 'SABTU'),
+        locationStr:
+          typeof s.locationStr === 'string'
+            ? s.locationStr
+            : 'Jakarta, Indonesia',
+        guestLabel:
+          typeof s.guestLabel === 'string' && s.guestLabel.trim()
+            ? s.guestLabel.trim()
+            : 'Kepada Yth.',
+        guestTitle:
+          typeof s.guestTitle === 'string' && s.guestTitle.trim()
+            ? s.guestTitle.trim()
+            : 'Bapak / Ibu / Saudara/i',
+        guestName:
+          typeof s.guestName === 'string' && s.guestName.trim()
+            ? s.guestName.trim()
+            : 'Tamu Undangan',
+        ctaLabel:
+          typeof s.ctaLabel === 'string' && s.ctaLabel.trim()
+            ? s.ctaLabel.trim()
+            : 'Buka Undangan',
+        demoUrl: isSafeClientUrl(s.demoUrl) ? s.demoUrl.trim() : '/templates',
+        bgImage: isSafeClientUrl(s.bgImage)
+          ? s.bgImage.trim()
+          : '/templates/sekar-kedaton/thumbnail.webp',
+        ...(arch ? { hasArchPhoto: arch } : {}),
+        musicTitle:
+          typeof s.musicTitle === 'string' && s.musicTitle.trim()
+            ? s.musicTitle.trim()
+            : 'Wedding Instrumental',
+        accentColor: color,
+        emblemType: emblem,
+      };
+    });
+
+  if (validSlides.length === 0) {
+    return { ...defaults, version, autoSlideMs, showIndicators };
+  }
+
+  return {
+    version,
+    autoSlideMs,
+    showIndicators,
+    slides: validSlides,
+    ...(typeof obj.updatedAt === 'string' && obj.updatedAt
+      ? { updatedAt: obj.updatedAt }
+      : {}),
+  };
+}
+
+export async function fetchPublicHeroShowcase(): Promise<PublicHeroShowcaseResponse> {
+  const isServer = typeof window === 'undefined';
+  const url = isServer
+    ? getInternalApiBaseUrl() + '/showcase/public/hero'
+    : '/api-proxy/showcase/public/hero';
+
+  try {
+    const res = await fetch(url, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) {
+      return createDefaultPublicHeroShowcase();
+    }
+    const data = await res.json();
+    return normalizePublicHeroShowcase(data);
+  } catch {
+    return createDefaultPublicHeroShowcase();
+  }
+}

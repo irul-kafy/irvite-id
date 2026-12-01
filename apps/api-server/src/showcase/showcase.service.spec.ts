@@ -1,0 +1,247 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+  PayloadTooLargeException,
+} from '@nestjs/common';
+import { Readable } from 'stream';
+import { Role } from 'database';
+import { ShowcaseService, MAX_SHOWCASE_IMAGE_BYTES } from './showcase.service';
+import { createDefaultHeroShowcaseConfig } from './showcase.config';
+import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
+import type { PrismaService } from '../database/prisma.service';
+import type { MediaStorageService } from '../media/media-storage.service';
+
+const superAdminUser: AuthenticatedUser = {
+  id: 'super-admin-1',
+  email: 'super@irvite.id',
+  role: Role.SUPER_ADMIN,
+};
+
+const regularAdminUser: AuthenticatedUser = {
+  id: 'admin-1',
+  email: 'admin@irvite.id',
+  role: Role.ADMIN,
+};
+
+const staffUser: AuthenticatedUser = {
+  id: 'staff-1',
+  email: 'staff@irvite.id',
+  role: Role.STAFF,
+};
+
+const VALID_PNG_BUFFER = Buffer.from([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+]);
+
+interface MockShowcasePrisma {
+  heroShowcaseConfig: {
+    findFirst: jest.Mock;
+    create: jest.Mock;
+  };
+  heroShowcaseAsset: {
+    create: jest.Mock;
+    findUnique: jest.Mock;
+  };
+  activityLog: {
+    create: jest.Mock;
+  };
+}
+
+interface MockShowcaseStorage {
+  isBlob: jest.Mock;
+  writeFile: jest.Mock;
+  deleteFile: jest.Mock;
+  getFileStat: jest.Mock;
+  createReadStream: jest.Mock;
+}
+
+describe('ShowcaseService', () => {
+  let mockPrisma: MockShowcasePrisma;
+  let mockStorage: MockShowcaseStorage;
+  let service: ShowcaseService;
+
+  beforeEach(() => {
+    mockPrisma = {
+      heroShowcaseConfig: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: jest
+          .fn()
+          .mockImplementation(({ data }: { data: Record<string, unknown> }) =>
+            Promise.resolve({
+              id: 'cfg-1',
+              ...data,
+              createdAt: new Date('2026-12-01T10:00:00Z'),
+            }),
+          ),
+      },
+      heroShowcaseAsset: {
+        create: jest.fn().mockResolvedValue({ id: 'asset-1' }),
+        findUnique: jest.fn().mockResolvedValue(null),
+      },
+      activityLog: {
+        create: jest.fn().mockResolvedValue({ id: 'log-1' }),
+      },
+    };
+
+    mockStorage = {
+      isBlob: jest.fn().mockReturnValue(false),
+      writeFile: jest.fn().mockResolvedValue(undefined),
+      deleteFile: jest.fn().mockResolvedValue(undefined),
+      getFileStat: jest.fn().mockRejectedValue(new Error('ENOENT')),
+      createReadStream: jest.fn(),
+    };
+
+    service = new ShowcaseService(
+      mockPrisma as unknown as PrismaService,
+      mockStorage as unknown as MediaStorageService,
+    );
+  });
+
+  it('returns default 4 active slides when database is empty', async () => {
+    const res = await service.getPublicHeroShowcase();
+    expect(res.source).toBe('default');
+    expect(res.data.slides).toHaveLength(4);
+    expect(res.data.slides.map((s) => s.id)).toEqual([
+      'aetheria',
+      'sekar-kedaton',
+      'ranah-cinta',
+      'opaline-nocturne',
+    ]);
+  });
+
+  it('enforces strict SUPER_ADMIN RBAC on admin read, save, reset, and upload', async () => {
+    const defaults = createDefaultHeroShowcaseConfig();
+
+    await expect(
+      service.getAdminHeroShowcase(regularAdminUser),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(service.getAdminHeroShowcase(staffUser)).rejects.toThrow(
+      ForbiddenException,
+    );
+    await expect(
+      service.saveHeroShowcase(defaults, regularAdminUser),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(service.resetHeroShowcase(regularAdminUser)).rejects.toThrow(
+      ForbiddenException,
+    );
+    await expect(
+      service.uploadShowcaseImage(
+        { buffer: VALID_PNG_BUFFER } as Express.Multer.File,
+        regularAdminUser,
+      ),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('saves valid showcase config, increments version, logs audit, and filters inactive slides in public output', async () => {
+    mockPrisma.heroShowcaseConfig.findFirst.mockResolvedValueOnce({
+      version: 3,
+    });
+
+    const draft = createDefaultHeroShowcaseConfig();
+    draft.autoSlideMs = 4500;
+    draft.slides[0].isActive = false;
+    draft.slides[1].coupleNames = 'Rama & Shinta';
+
+    const saved = await service.saveHeroShowcase(draft, superAdminUser);
+    expect(saved.version).toBe(4);
+    expect(saved.autoSlideMs).toBe(4500);
+    expect(mockPrisma.heroShowcaseConfig.create).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.activityLog.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          actorUserId: 'super-admin-1',
+          action: 'HERO_SHOWCASE_UPDATED',
+          entityType: 'HERO_SHOWCASE',
+        }) as unknown,
+      }),
+    );
+
+    const publicView = await service.getPublicHeroShowcase();
+    expect(publicView.data.slides).toHaveLength(3);
+    expect(publicView.data.slides[0].coupleNames).toBe('Rama & Shinta');
+    expect(publicView.data.slides.some((s) => s.id === 'aetheria')).toBe(false);
+  });
+
+  it('rejects saving when all slides are inactive or URLs/colors are unsafe', async () => {
+    const allInactive = createDefaultHeroShowcaseConfig();
+    allInactive.slides.forEach((s) => {
+      s.isActive = false;
+    });
+
+    await expect(
+      service.saveHeroShowcase(allInactive, superAdminUser),
+    ).rejects.toThrow(BadRequestException);
+
+    const unsafeUrl = createDefaultHeroShowcaseConfig();
+    unsafeUrl.slides[0].demoUrl = 'javascript:alert(1)';
+    await expect(
+      service.saveHeroShowcase(unsafeUrl, superAdminUser),
+    ).rejects.toThrow(BadRequestException);
+
+    const unsafeBg = createDefaultHeroShowcaseConfig();
+    unsafeBg.slides[0].bgImage = '//evil.example.com/steal.webp';
+    await expect(
+      service.saveHeroShowcase(unsafeBg, superAdminUser),
+    ).rejects.toThrow(BadRequestException);
+
+    const badHex = createDefaultHeroShowcaseConfig();
+    badHex.slides[0].accentColor = 'not-a-hex';
+    await expect(
+      service.saveHeroShowcase(badHex, superAdminUser),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('resets showcase back to 4 default slides', async () => {
+    const resetResult = await service.resetHeroShowcase(superAdminUser);
+    expect(resetResult.slides).toHaveLength(4);
+    expect(resetResult.slides.every((s) => s.isActive)).toBe(true);
+    expect(mockPrisma.activityLog.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          action: 'HERO_SHOWCASE_RESET',
+        }) as unknown,
+      }),
+    );
+  });
+
+  it('validates magic bytes and size limit on image upload, and serves from DB fallback when disk file is missing', async () => {
+    await expect(
+      service.uploadShowcaseImage(
+        { buffer: Buffer.from('hello world') } as Express.Multer.File,
+        superAdminUser,
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    const huge = Buffer.alloc(MAX_SHOWCASE_IMAGE_BYTES + 10, 0x89);
+    await expect(
+      service.uploadShowcaseImage(
+        { buffer: huge } as Express.Multer.File,
+        superAdminUser,
+      ),
+    ).rejects.toThrow(PayloadTooLargeException);
+
+    const uploaded = await service.uploadShowcaseImage(
+      { buffer: VALID_PNG_BUFFER } as Express.Multer.File,
+      superAdminUser,
+    );
+    expect(uploaded.mimeType).toBe('image/png');
+    expect(uploaded.url).toMatch(/^\/showcase\/assets\/[0-9a-f-]{36}\/file$/);
+
+    mockPrisma.heroShowcaseAsset.findUnique.mockResolvedValueOnce({
+      storageKey: `showcase/${uploaded.assetId}.png`,
+      mimeType: 'image/png',
+      sizeBytes: VALID_PNG_BUFFER.length,
+      data: VALID_PNG_BUFFER,
+    });
+
+    const fileRes = await service.getShowcaseAssetFile(uploaded.assetId);
+    expect(fileRes.mimeType).toBe('image/png');
+    expect(fileRes.size).toBe(VALID_PNG_BUFFER.length);
+    expect(fileRes.stream).toBeInstanceOf(Readable);
+
+    await expect(
+      service.getShowcaseAssetFile('00000000-0000-4000-8000-000000000000'),
+    ).rejects.toThrow(NotFoundException);
+  });
+});

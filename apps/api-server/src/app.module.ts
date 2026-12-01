@@ -24,6 +24,7 @@ import { ClientPortalModule } from './client-portal/client-portal.module';
 import { OrdersModule } from './orders/orders.module';
 import { ActivityLogsModule } from './activity-logs/activity-logs.module';
 import { TicketingModule } from './ticketing/ticketing.module';
+import { ShowcaseModule } from './showcase/showcase.module';
 import { validateEnvironment } from './common/validate-environment';
 
 @Module({
@@ -54,6 +55,7 @@ import { validateEnvironment } from './common/validate-environment';
     OrdersModule,
     ActivityLogsModule,
     TicketingModule,
+    ShowcaseModule,
     ThrottlerModule.forRoot([
       {
         name: 'default',
