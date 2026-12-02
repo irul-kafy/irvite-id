@@ -21,6 +21,7 @@ import {
   type ShowcaseDayName,
   type ShowcaseEmblemType,
 } from '@/utils/hero-showcase';
+import { TestimonialsReviewsTab } from './TestimonialsReviewsTab';
 import './showcase.css';
 
 interface ImportedTemplateItem {
@@ -114,6 +115,7 @@ export default function ShowcaseLandingStudioPage() {
   const [saving, setSaving] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [studioTab, setStudioTab] = useState<'hero' | 'stories'>('hero');
 
   const [config, setConfig] = useState<HeroShowcaseConfigData>(() =>
     createDefaultHeroShowcaseConfig(),
@@ -539,6 +541,7 @@ export default function ShowcaseLandingStudioPage() {
           </div>
         </div>
 
+        {studioTab === 'hero' && (
         <div className="showcase-header__actions">
           {!confirmReset ? (
             <button
@@ -580,8 +583,48 @@ export default function ShowcaseLandingStudioPage() {
             {saving ? 'Menyimpan…' : 'Simpan & Tayangkan'}
           </button>
         </div>
+        )}
       </header>
 
+      {/* Studio Mode Tabs */}
+      <div
+        role="tablist"
+        aria-label="Bagian Showcase Landing Page"
+        style={{
+          display: 'flex',
+          gap: '0.5rem',
+          borderBottom: '1px solid var(--admin-border)',
+          paddingBottom: '0.75rem',
+          marginBottom: '1.25rem',
+          flexWrap: 'wrap',
+        }}
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={studioTab === 'hero'}
+          id="tab-showcase-hero"
+          className={`sc-btn ${studioTab === 'hero' ? 'sc-btn--primary' : 'sc-btn--secondary'}`}
+          onClick={() => setStudioTab('hero')}
+        >
+          📱 Mockup HP Hero ({activeSlides.length} Aktif)
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={studioTab === 'stories'}
+          id="tab-showcase-stories"
+          className={`sc-btn ${studioTab === 'stories' ? 'sc-btn--primary' : 'sc-btn--secondary'}`}
+          onClick={() => setStudioTab('stories')}
+        >
+          💬 Testimoni &amp; Ulasan Klien
+        </button>
+      </div>
+
+      {studioTab === 'stories' ? (
+        <TestimonialsReviewsTab />
+      ) : (
+      <>
       {banner && (
         <div
           role="status"
@@ -1395,6 +1438,8 @@ export default function ShowcaseLandingStudioPage() {
           </div>
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 }

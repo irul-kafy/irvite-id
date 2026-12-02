@@ -32,12 +32,14 @@ import { getCatalogTemplates, filterAvailableTemplates, CatalogTemplateItem } fr
 import {
   fetchPublicHeroShowcase,
   fetchPublicPricingConfig,
+  fetchPublicStories,
   fetchPublicTemplateAvailability,
   type PublicHeroShowcaseResponse,
 } from '../../api/client';
 import { LandingNavbar } from '../../components/landing-navbar';
 import { PublicTemplateShowcase } from '../../components/public-template-showcase';
 import { HeroPhoneShowcase } from '../../components/hero-phone-showcase';
+import { StoriesCarousel } from '../../components/stories-carousel';
 import { PackagesCarousel } from '../../components/packages-carousel';
 import '../landing.css';
 import { getGeneralContactUrl } from '../../utils/contact';
@@ -348,27 +350,6 @@ function ProcessSection() {
   );
 }
 
-// ── Testimonials Section ───────────────────────────────────────────────────────
-function TestimonialsSection() {
-  return (
-    <section className="section testimonials">
-      <div className="shell">
-        <p className="eyebrow">Dari hari bahagia mereka</p>
-        <blockquote className="testimonial-quote">
-          “Yang kami terima bukan hanya undangan yang cantik. Alurnya rapi, respons timnya cepat, dan semua tamu bisa menggunakannya tanpa bingung.”
-        </blockquote>
-        <div className="testimonial-person">
-          <span>RA</span>
-          <p>
-            <strong>Rania &amp; Aditya</strong>
-            <small>Bandung · 2026</small>
-          </p>
-        </div>
-      </div>
-    </section>
-  );
-}
-
 // ── Footer ─────────────────────────────────────────────────────────────────────
 function Footer() {
   const contactUrl = getGeneralContactUrl(MSG_GENERAL);
@@ -432,10 +413,11 @@ function WaFab() {
 export const dynamic = 'force-dynamic';
 
 export default async function UndanganLandingPage() {
-  const [availability, pricingConfig, heroShowcase] = await Promise.all([
+  const [availability, pricingConfig, heroShowcase, stories] = await Promise.all([
     fetchPublicTemplateAvailability(),
     fetchPublicPricingConfig(),
     fetchPublicHeroShowcase(),
+    fetchPublicStories(),
   ]);
   const allTemplates = getCatalogTemplates();
   const templates =
@@ -451,7 +433,7 @@ export default async function UndanganLandingPage() {
         <CatalogSection templates={templates} />
         <PackagesSection pricingConfig={pricingConfig} />
         <ProcessSection />
-        <TestimonialsSection />
+        <StoriesCarousel data={stories} />
         <Footer />
         <WaFab />
       </main>

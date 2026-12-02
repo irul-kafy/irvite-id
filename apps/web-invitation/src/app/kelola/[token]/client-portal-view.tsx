@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import {
   buildWhatsAppShareUrl,
@@ -13,6 +13,11 @@ import {
   type PublicBroadcastTone,
 } from '@/utils/whatsapp-share';
 import { WhatsAppAutoSenderModal } from './whatsapp-auto-sender-modal';
+import {
+  PortalReviewModal,
+  type PortalReviewStateData,
+  type SubmittedPortalReview,
+} from './portal-review-modal';
 
 export interface PortalInvitation {
   id: string;
@@ -72,6 +77,7 @@ interface ClientPortalViewProps {
   initialStats: PortalStats;
   initialGuests: PortalGuest[];
   initialWishes?: PortalWish[];
+  initialReviewState?: PortalReviewStateData | null;
   accessKey: string;
 }
 
@@ -81,6 +87,7 @@ export function ClientPortalView({
   initialEvent,
   initialGuests,
   initialWishes = [],
+  initialReviewState = null,
   accessKey,
 }: ClientPortalViewProps) {
   const [event] = useState<PortalEvent>(initialEvent);
@@ -185,7 +192,35 @@ export function ClientPortalView({
   const [editingGuest, setEditingGuest] = useState<PortalGuest | null>(null);
   const [deletingGuest, setDeletingGuest] = useState<PortalGuest | null>(null);
   const [isAutoSenderOpen, setIsAutoSenderOpen] = useState(false);
+  const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
+  const [submittedReview, setSubmittedReview] =
+    useState<SubmittedPortalReview | null>(
+      initialReviewState?.existingReview ?? null,
+    );
   const [isSaving, setIsSaving] = useState(false);
+
+  // Auto-open review popup once per session when the wedding date has passed and no review exists yet
+  useEffect(() => {
+    if (submittedReview) return;
+    const eventTime = new Date(event.eventDate).getTime();
+    const completed =
+      initialReviewState?.isEventCompleted === true ||
+      (!isNaN(eventTime) && eventTime <= new Date().getTime());
+    if (!completed) return;
+
+    const storageKey = `irvite_portal_review_prompted_${event.id}`;
+    try {
+      if (window.sessionStorage.getItem(storageKey) === '1') return;
+      window.sessionStorage.setItem(storageKey, '1');
+    } catch {
+      // Ignore storage access errors
+    }
+
+    const timer = window.setTimeout(() => {
+      setIsReviewModalOpen(true);
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [event.eventDate, event.id, initialReviewState?.isEventCompleted, submittedReview]);
 
   const handleGuestStatusUpdated = useCallback((guestId: string, isSent: boolean) => {
     setGuests((prev) =>
@@ -680,7 +715,29 @@ export function ClientPortalView({
           <span className="portal-brand-title">IRVITE</span>
           <span className="portal-brand-badge">Portal Pengantin</span>
         </div>
-        <div className="portal-topbar-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className="portal-topbar-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            id="btn-portal-open-review"
+            onClick={() => setIsReviewModalOpen(true)}
+            className="portal-preview-link"
+            style={{
+              cursor: 'pointer',
+              background: submittedReview ? '#ecfdf5' : '#fef9c3',
+              borderColor: submittedReview ? '#a7f3d0' : '#fde047',
+              color: submittedReview ? '#065f46' : '#854d0e',
+              fontWeight: 700,
+            }}
+            title={
+              submittedReview
+                ? 'Lihat ulasan pernikahan Anda'
+                : 'Bagikan ulasan pengalaman pernikahan Anda bersama IRVITE'
+            }
+          >
+            <span>
+              {submittedReview ? '✓ Ulasan Terkirim' : '⭐ Beri Ulasan'}
+            </span>
+          </button>
           <button
             type="button"
             onClick={handlePrintQrisSheet}
@@ -2003,6 +2060,21 @@ export function ClientPortalView({
         accessKey={accessKey}
         onGuestStatusUpdated={handleGuestStatusUpdated}
         getInvitationUrl={getInvitationUrl}
+      />
+
+      {/* Client Review Modal (Auto-prompts post-wedding + manual button) */}
+      <PortalReviewModal
+        isOpen={isReviewModalOpen}
+        onClose={() => setIsReviewModalOpen(false)}
+        eventId={event.id}
+        accessKey={accessKey}
+        lockedCoupleName={initialReviewState?.lockedCoupleName || event.title}
+        formattedEventDate={eventDateFormatted}
+        existingReview={submittedReview}
+        onReviewSubmitted={(rev) => {
+          setSubmittedReview(rev);
+          showToast('Terima kasih! Ulasan Anda sudah tampil di IRVITE.');
+        }}
       />
     </div>
   );

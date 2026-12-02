@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  createDefaultPublicStories,
+  deriveCoupleInitials,
+  extractYouTubeVideoId,
+} from '../api/client';
+
+test('Stories Carousel & Client Portal Review Contract', async (t) => {
+  await t.test('extractYouTubeVideoId parses standard watch, youtu.be, and Shorts URLs', () => {
+    assert.equal(
+      extractYouTubeVideoId('https://www.youtube.com/watch?v=dQw4w9WgXcQ'),
+      'dQw4w9WgXcQ',
+    );
+    assert.equal(
+      extractYouTubeVideoId('https://youtu.be/abc123XYZ_0'),
+      'abc123XYZ_0',
+    );
+    assert.equal(
+      extractYouTubeVideoId('https://youtube.com/shorts/shortVid99'),
+      'shortVid99',
+    );
+    assert.equal(extractYouTubeVideoId('/showcase/assets/abc/file'), null);
+  });
+
+  await t.test('deriveCoupleInitials computes two-letter couple badge cleanly', () => {
+    assert.equal(deriveCoupleInitials('Rania & Aditya'), 'RA');
+    assert.equal(deriveCoupleInitials('Dinda dan Raka'), 'DR');
+  });
+
+  await t.test('default stories preserve Rania & Aditya fallback item', () => {
+    const def = createDefaultPublicStories();
+    assert.equal(def.items.length, 1);
+    assert.equal(def.items[0]?.coupleNames, 'Rania & Aditya');
+  });
+
+  await t.test('Client Portal review modal locks couple name & wedding date as readOnly and excludes video input', () => {
+    const modalPath = path.resolve(
+      __dirname,
+      '../app/kelola/[token]/portal-review-modal.tsx',
+    );
+    const modalSrc = fs.readFileSync(modalPath, 'utf8');
+    assert.ok(modalSrc.includes('readOnly'), 'Couple name and date inputs must be readOnly');
+    assert.ok(
+      modalSrc.includes('accept="image/jpeg,image/png,image/webp"'),
+      'Client review upload must only accept images (no video)',
+    );
+    assert.ok(!modalSrc.includes('video/mp4'), 'Client review modal must not allow video upload');
+  });
+});

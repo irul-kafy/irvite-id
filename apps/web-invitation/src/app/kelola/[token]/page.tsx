@@ -296,6 +296,7 @@ export default async function ClientPortalPage({
       initialStats={data.stats}
       initialGuests={data.guests}
       initialWishes={data.wishes || []}
+      initialReviewState={data.reviewState || null}
       accessKey={clientKey}
     />
   );

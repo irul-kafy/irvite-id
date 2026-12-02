@@ -11,7 +11,10 @@ import {
   HttpException,
   InternalServerErrorException,
   Logger,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle, seconds } from '@nestjs/throttler';
 import { Public } from '../auth/decorators/public.decorator';
 import { ClientPortalService } from './client-portal.service';
@@ -20,6 +23,8 @@ import {
   UpdatePortalGuestDto,
   SetPortalWaStatusDto,
 } from './dto/client-portal.dto';
+import { CreatePortalReviewDto } from '../showcase/dto/showcase-stories.dto';
+import { MAX_PORTAL_REVIEW_PHOTO_BYTES } from '../showcase/showcase-stories.service';
 
 @Controller(['api/v1/client-portal', 'client-portal'])
 export class ClientPortalController {
@@ -134,5 +139,52 @@ export class ClientPortalController {
     @Headers('x-client-portal-key') headerKey?: string,
   ) {
     return this.clientPortalService.deleteWish(eventId, wishId, headerKey);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 60, ttl: seconds(60) } })
+  @Get(':eventId/review')
+  @Header('Cache-Control', 'no-store')
+  async getPortalReview(
+    @Param('eventId') eventId: string,
+    @Headers('x-client-portal-key') headerKey?: string,
+  ) {
+    return this.clientPortalService.getPortalReviewState(eventId, headerKey);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 15, ttl: seconds(60) } })
+  @Post(':eventId/review')
+  @Header('Cache-Control', 'no-store')
+  async submitPortalReview(
+    @Param('eventId') eventId: string,
+    @Headers('x-client-portal-key') headerKey: string | undefined,
+    @Body() dto: CreatePortalReviewDto,
+  ) {
+    return this.clientPortalService.submitPortalReview(eventId, headerKey, dto);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 15, ttl: seconds(60) } })
+  @Post(':eventId/review/photo')
+  @Header('Cache-Control', 'no-store')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: {
+        files: 1,
+        fileSize: MAX_PORTAL_REVIEW_PHOTO_BYTES,
+      },
+    }),
+  )
+  async uploadPortalReviewPhoto(
+    @Param('eventId') eventId: string,
+    @Headers('x-client-portal-key') headerKey: string | undefined,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    return this.clientPortalService.uploadPortalReviewPhoto(
+      eventId,
+      headerKey,
+      file,
+    );
   }
 }

@@ -480,3 +480,126 @@ export async function fetchPublicHeroShowcase(): Promise<PublicHeroShowcaseRespo
     return createDefaultPublicHeroShowcase();
   }
 }
+
+export interface PublicStoryItem {
+  id: string;
+  sourceType: 'TESTIMONIAL' | 'CLIENT_REVIEW';
+  coupleNames: string;
+  subtitle: string;
+  quote: string;
+  rating: number | null;
+  mediaType: 'none' | 'image' | 'video';
+  imageUrl?: string | null;
+  videoUrl?: string | null;
+  posterUrl?: string | null;
+  createdAt?: string;
+}
+
+export interface PublicStoriesResponse {
+  summary: {
+    totalCount: number;
+    reviewCount: number;
+    averageRating: number | null;
+  };
+  items: PublicStoryItem[];
+}
+
+export function createDefaultPublicStories(): PublicStoriesResponse {
+  return {
+    summary: {
+      totalCount: 1,
+      reviewCount: 0,
+      averageRating: null,
+    },
+    items: [
+      {
+        id: 'default-rania-aditya',
+        sourceType: 'TESTIMONIAL',
+        coupleNames: 'Rania & Aditya',
+        subtitle: 'Bandung · 2026',
+        quote:
+          'Yang kami terima bukan hanya undangan yang cantik. Alurnya rapi, respons timnya cepat, dan semua tamu bisa menggunakannya tanpa bingung.',
+        rating: null,
+        mediaType: 'none',
+      },
+    ],
+  };
+}
+
+export function extractYouTubeVideoId(rawUrl?: string | null): string | null {
+  if (!rawUrl) return null;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    const host = parsed.hostname.replace(/^www\./i, '').toLowerCase();
+    if (host === 'youtu.be') {
+      const id = parsed.pathname.split('/').filter(Boolean)[0];
+      return id && /^[A-Za-z0-9_-]{6,20}$/.test(id) ? id : null;
+    }
+    if (host === 'youtube.com' || host === 'm.youtube.com') {
+      if (parsed.pathname === '/watch') {
+        const v = parsed.searchParams.get('v');
+        return v && /^[A-Za-z0-9_-]{6,20}$/.test(v) ? v : null;
+      }
+      const parts = parsed.pathname.split('/').filter(Boolean);
+      if (
+        (parts[0] === 'shorts' || parts[0] === 'embed') &&
+        parts[1] &&
+        /^[A-Za-z0-9_-]{6,20}$/.test(parts[1])
+      ) {
+        return parts[1];
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function deriveCoupleInitials(coupleNames: string): string {
+  const words = (coupleNames || '')
+    .replace(/&|\bdan\b|\band\b/gi, ' ')
+    .split(/\s+/)
+    .map((w) => w.replace(/[^A-Za-z]/g, ''))
+    .filter(Boolean);
+  if (words.length >= 2) {
+    return `${words[0][0]}${words[1][0]}`.toUpperCase();
+  }
+  if (words.length === 1) {
+    return words[0].slice(0, 2).toUpperCase();
+  }
+  return 'IR';
+}
+
+export async function fetchPublicStories(): Promise<PublicStoriesResponse> {
+  const isServer = typeof window === 'undefined';
+  const url = isServer
+    ? getInternalApiBaseUrl() + '/showcase/public/stories'
+    : '/api-proxy/showcase/public/stories';
+
+  try {
+    const res = await fetch(url, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) {
+      return createDefaultPublicStories();
+    }
+    const raw = (await res.json()) as Partial<PublicStoriesResponse>;
+    if (!raw || !Array.isArray(raw.items) || raw.items.length === 0) {
+      return createDefaultPublicStories();
+    }
+    return {
+      summary: {
+        totalCount: Number(raw.summary?.totalCount ?? raw.items.length),
+        reviewCount: Number(raw.summary?.reviewCount ?? 0),
+        averageRating:
+          typeof raw.summary?.averageRating === 'number'
+            ? raw.summary.averageRating
+            : null,
+      },
+      items: raw.items,
+    };
+  } catch {
+    return createDefaultPublicStories();
+  }
+}

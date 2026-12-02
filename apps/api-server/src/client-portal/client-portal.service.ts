@@ -6,10 +6,12 @@ import {
   BadRequestException,
   ConflictException,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { Prisma, InvitationStatus } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
+import { ShowcaseStoriesService } from '../showcase/showcase-stories.service';
 import { isPublicInvitationExpired } from '../invitations/public-invitation-expiry';
 import {
   CreatePortalGuestDto,
@@ -74,7 +76,10 @@ export function isClientKeyValid(
 export class ClientPortalService {
   private readonly logger = new Logger(ClientPortalService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly storiesService?: ShowcaseStoriesService,
+  ) {}
 
   private async getEventOrThrow(eventId: string) {
     const event = await this.prisma.event.findUnique({
@@ -202,7 +207,7 @@ export class ClientPortalService {
   async getPortalData(eventId: string, key?: string) {
     const { event, validKey } = await this.validateAccess(eventId, key);
 
-    const [rawGuests, wishesCount, rawWishes] = await Promise.all([
+    const [rawGuests, wishesCount, rawWishes, reviewState] = await Promise.all([
       this.prisma.guest.findMany({
         where: { eventId },
         select: {
@@ -241,6 +246,9 @@ export class ClientPortalService {
         take: 100,
         select: { id: true, name: true, message: true, createdAt: true },
       }),
+      this.storiesService
+        ? this.storiesService.getEventReviewState(event)
+        : Promise.resolve(null),
     ]);
 
     let totalPax = 0;
@@ -349,7 +357,50 @@ export class ClientPortalService {
       },
       guests,
       wishes,
+      ...(reviewState ? { reviewState } : {}),
     };
+  }
+
+  async getPortalReviewState(eventId: string, key?: string) {
+    const { event } = await this.validateAccess(eventId, key);
+    if (!this.storiesService) {
+      throw new BadRequestException('Modul ulasan belum aktif.');
+    }
+    return this.storiesService.getEventReviewState(event);
+  }
+
+  async submitPortalReview(
+    eventId: string,
+    key: string | undefined,
+    dto: { rating: number; comment: string; photoUrl?: string },
+  ) {
+    const { event } = await this.validateAccess(eventId, key);
+    if (event.status === 'ARCHIVED') {
+      throw new ConflictException(
+        'Acara telah diarsipkan dan tidak dapat menerima ulasan baru.',
+      );
+    }
+    if (!this.storiesService) {
+      throw new BadRequestException('Modul ulasan belum aktif.');
+    }
+    return this.storiesService.submitPortalReview(event, dto);
+  }
+
+  async uploadPortalReviewPhoto(
+    eventId: string,
+    key: string | undefined,
+    file: Express.Multer.File | undefined,
+  ) {
+    const { event } = await this.validateAccess(eventId, key);
+    if (event.status === 'ARCHIVED') {
+      throw new ConflictException(
+        'Acara telah diarsipkan dan tidak dapat menerima unggahan foto.',
+      );
+    }
+    if (!this.storiesService) {
+      throw new BadRequestException('Modul ulasan belum aktif.');
+    }
+    return this.storiesService.uploadPortalReviewPhoto(file, event.id);
   }
 
   private async resolveAndAssertUniquePortalPhone(

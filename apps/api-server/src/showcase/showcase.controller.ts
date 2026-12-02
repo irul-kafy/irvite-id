@@ -1,10 +1,12 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Header,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Put,
   Res,
@@ -19,11 +21,22 @@ import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 import { UpdateHeroShowcaseDto } from './dto/update-hero-showcase.dto';
+import {
+  ToggleReviewVisibilityDto,
+  UpdateShowcaseTestimonialsDto,
+} from './dto/showcase-stories.dto';
 import { MAX_SHOWCASE_IMAGE_BYTES, ShowcaseService } from './showcase.service';
+import {
+  MAX_STORY_MEDIA_BYTES,
+  ShowcaseStoriesService,
+} from './showcase-stories.service';
 
 @Controller(['api/v1/showcase', 'showcase'])
 export class ShowcaseController {
-  constructor(private readonly showcaseService: ShowcaseService) {}
+  constructor(
+    private readonly showcaseService: ShowcaseService,
+    private readonly storiesService: ShowcaseStoriesService,
+  ) {}
 
   @Public()
   @Get('public/hero')
@@ -90,5 +103,70 @@ export class ShowcaseController {
     response.setHeader('Content-Length', String(asset.size));
     asset.stream.once('error', () => response.destroy());
     return asset.stream.pipe(response);
+  }
+
+  // ── Testimonials & Client Portal Reviews ──────────────────────────────────
+
+  @Public()
+  @Get('public/stories')
+  @Header('Cache-Control', 'no-store')
+  getPublicStories() {
+    return this.storiesService.getPublicStories();
+  }
+
+  @Roles(Role.SUPER_ADMIN)
+  @Get('stories')
+  @Header('Cache-Control', 'no-store')
+  getAdminStories(@CurrentUser() user: AuthenticatedUser) {
+    return this.storiesService.getAdminStories(user);
+  }
+
+  @Roles(Role.SUPER_ADMIN)
+  @Put('testimonials')
+  updateTestimonials(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: UpdateShowcaseTestimonialsDto,
+  ) {
+    return this.storiesService.saveTestimonialsConfig(dto.config, user);
+  }
+
+  @Roles(Role.SUPER_ADMIN)
+  @Post('stories/media')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: {
+        files: 1,
+        fileSize: MAX_STORY_MEDIA_BYTES,
+      },
+    }),
+  )
+  uploadStoryMedia(
+    @CurrentUser() user: AuthenticatedUser,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    return this.storiesService.uploadAdminStoryMedia(file, user);
+  }
+
+  @Roles(Role.SUPER_ADMIN)
+  @Patch('reviews/:reviewId/visibility')
+  updateReviewVisibility(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('reviewId', ParseUUIDPipe) reviewId: string,
+    @Body() dto: ToggleReviewVisibilityDto,
+  ) {
+    return this.storiesService.setClientReviewVisibility(
+      reviewId,
+      dto.isVisible,
+      user,
+    );
+  }
+
+  @Roles(Role.SUPER_ADMIN)
+  @Delete('reviews/:reviewId')
+  deleteReview(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('reviewId', ParseUUIDPipe) reviewId: string,
+  ) {
+    return this.storiesService.deleteClientReview(reviewId, user);
   }
 }

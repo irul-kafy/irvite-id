@@ -125,6 +125,7 @@ model Event {
   ticketTiers    TicketTier[]
   ticketOrders   TicketOrder[]
   issuedTickets  IssuedTicket[]
+  clientReview   ClientReview?
 
   @@index([userId])
   @@map("events")
@@ -456,5 +457,37 @@ model HeroShowcaseAsset {
 
   @@index([createdAt])
   @@map("hero_showcase_assets")
+}
+
+model ClientReview {
+  id         String   @id @default(uuid())
+  eventId    String?  @unique @map("event_id")
+  coupleName String   @map("couple_name") @db.VarChar(191)
+  eventDate  DateTime @map("event_date")
+  location   String?  @db.VarChar(191)
+  rating     Int
+  comment    String   @db.Text
+  photoUrl   String?  @map("photo_url") @db.VarChar(500)
+  isVisible  Boolean  @default(true) @map("is_visible")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  event Event? @relation(fields: [eventId], references: [id], onDelete: SetNull)
+
+  @@index([isVisible, createdAt])
+  @@index([createdAt])
+  @@map("client_reviews")
+}
+
+model ShowcaseTestimonialConfig {
+  id        String   @id @default(uuid())
+  version   Int      @default(1)
+  config    Json
+  createdBy String?  @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@index([version, createdAt])
+  @@map("showcase_testimonial_configs")
 }
 
