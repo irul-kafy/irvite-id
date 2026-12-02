@@ -65,6 +65,13 @@ export class EventsService {
       status: true,
       createdAt: true,
       updatedAt: true,
+      user: {
+        select: {
+          id: true,
+          email: true,
+          role: true,
+        },
+      },
       order: {
         select: {
           id: true,
@@ -89,7 +96,11 @@ export class EventsService {
     return template;
   }
 
-  async create(userId: string, createEventDto: CreateEventDto) {
+  async create(
+    userId: string,
+    createEventDto: CreateEventDto,
+    actorRole: Role = Role.ADMIN,
+  ) {
     let themeCode: string | null = null;
     if (createEventDto.templateId) {
       const template = await this.verifyTemplateExists(
@@ -103,7 +114,29 @@ export class EventsService {
       themeCode = template.themeCode;
     }
 
-    const { content, ...eventData } = createEventDto;
+    const { content, assignedUserId, ...eventData } = createEventDto;
+    let ownerUserId = userId;
+    if (actorRole === Role.SUPER_ADMIN && assignedUserId) {
+      const targetSupervisor = await this.prisma.user.findUnique({
+        where: { id: assignedUserId },
+        select: { id: true, role: true, isActive: true },
+      });
+      if (!targetSupervisor || !targetSupervisor.isActive) {
+        throw new BadRequestException(
+          'Akun Supervisor yang dipilih tidak ditemukan atau sedang nonaktif.',
+        );
+      }
+      if (
+        targetSupervisor.role !== Role.ADMIN &&
+        targetSupervisor.role !== Role.SUPER_ADMIN
+      ) {
+        throw new BadRequestException(
+          'Acara hanya dapat ditugaskan ke akun dengan peran Supervisor (ADMIN) atau SUPER_ADMIN.',
+        );
+      }
+      ownerUserId = targetSupervisor.id;
+    }
+
     const validatedContent = validateEventContent(content, themeCode);
     const contentWithClientKey =
       validatedContent &&
@@ -129,7 +162,7 @@ export class EventsService {
           eventDate: eventDateParsed,
           activeUntil: activeUntilParsed,
           content: contentWithClientKey as Prisma.InputJsonValue,
-          userId, // Ownership forced from JWT context
+          userId: ownerUserId,
         },
         select: this.selectSafeEvent(),
       });
@@ -323,7 +356,10 @@ export class EventsService {
       safeContent = restContent as Prisma.JsonValue;
     }
 
-    let orderWithOpts: { packageCode?: string | null; options?: unknown } | null =
+    let orderWithOpts: {
+      packageCode?: string | null;
+      options?: unknown;
+    } | null =
       (event as { order?: { id?: string; packageCode?: string | null } | null })
         .order ?? null;
     const orderId = (event as { order?: { id?: string } | null }).order?.id;
@@ -351,6 +387,90 @@ export class EventsService {
       clientKey,
       clientPortalEnabled,
       qrCheckInEnabled: isOrderQrCheckInEnabled(orderWithOpts),
+    };
+  }
+
+  async assignSupervisor(
+    eventId: string,
+    targetUserId: string,
+    actor: { id: string; email?: string; role: Role },
+  ) {
+    if (!actor || actor.role !== Role.SUPER_ADMIN) {
+      throw new ForbiddenException(
+        'Hanya SUPER_ADMIN yang dapat menugaskan atau memindahkan Supervisor acara.',
+      );
+    }
+
+    const existingEvent = await this.prisma.event.findUnique({
+      where: { id: eventId },
+      select: { id: true, title: true, userId: true },
+    });
+
+    if (!existingEvent) {
+      throw new NotFoundException('Event not found');
+    }
+
+    const targetUser = await this.prisma.user.findUnique({
+      where: { id: targetUserId },
+      select: { id: true, email: true, role: true, isActive: true },
+    });
+
+    if (!targetUser || !targetUser.isActive) {
+      throw new BadRequestException(
+        'Akun Supervisor yang dipilih tidak ditemukan atau sedang nonaktif.',
+      );
+    }
+
+    if (
+      targetUser.role !== Role.ADMIN &&
+      targetUser.role !== Role.SUPER_ADMIN
+    ) {
+      throw new BadRequestException(
+        'Acara hanya dapat ditugaskan ke akun dengan peran Supervisor (ADMIN) atau SUPER_ADMIN.',
+      );
+    }
+
+    const updated = await this.prisma.event.update({
+      where: { id: eventId },
+      data: { userId: targetUser.id },
+      select: this.selectSafeEvent(),
+    });
+
+    const activityLogRepo = (
+      this.prisma as {
+        activityLog?: { create?: (args: unknown) => Promise<unknown> };
+      }
+    ).activityLog;
+    if (typeof activityLogRepo?.create === 'function') {
+      try {
+        await activityLogRepo.create({
+          data: {
+            actorUserId: actor.id,
+            actorRole: actor.role,
+            action: 'EVENT_SUPERVISOR_ASSIGNED',
+            entityType: 'Event',
+            entityId: eventId,
+            eventId,
+            metadata: {
+              eventTitle: existingEvent.title,
+              previousUserId: existingEvent.userId,
+              assignedUserId: targetUser.id,
+              assignedEmail: targetUser.email,
+              assignedRole: targetUser.role,
+            },
+          },
+        });
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        this.logger.warn(
+          `[EventsService] Gagal mencatat audit EVENT_SUPERVISOR_ASSIGNED: ${msg}`,
+        );
+      }
+    }
+
+    return {
+      ...updated,
+      content: this.stripMediaFallback(updated.content),
     };
   }
 
@@ -1447,12 +1567,9 @@ export class EventsService {
       ReturnType<typeof loadMasterPricingConfigFromPrisma>
     >;
     try {
-      masterConfig = await loadMasterPricingConfigFromPrisma(
-        this.prisma as unknown as Parameters<
-          typeof loadMasterPricingConfigFromPrisma
-        >[0],
-        { strict: true },
-      );
+      masterConfig = await loadMasterPricingConfigFromPrisma(this.prisma, {
+        strict: true,
+      });
     } catch (pricingLoadErr) {
       throw new ServiceUnavailableException(
         `Gagal memproses pesanan: konfigurasi harga master tidak dapat dibaca (${pricingLoadErr instanceof Error ? pricingLoadErr.message : String(pricingLoadErr)})`,

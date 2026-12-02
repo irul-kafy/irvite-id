@@ -38,7 +38,7 @@ export class InvitationsService {
     role: Role,
   ): Promise<void> {
     const where: Prisma.EventWhereInput =
-      role === Role.SUPER_ADMIN || role === Role.ADMIN
+      role === Role.SUPER_ADMIN
         ? { id: eventId }
         : { id: eventId, userId: currentUserId };
 
@@ -769,11 +769,7 @@ export class InvitationsService {
     };
   }
 
-  async getInvitationStats(
-    eventId: string,
-    currentUserId: string,
-    role: Role,
-  ) {
+  async getInvitationStats(eventId: string, currentUserId: string, role: Role) {
     await this.assertEventAccessible(eventId, currentUserId, role);
 
     const invitations = await this.prisma.invitation.findMany({

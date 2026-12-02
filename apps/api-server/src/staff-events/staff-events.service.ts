@@ -35,6 +35,12 @@ export class StaffEventsService {
     ) {
       throw new ForbiddenException('Unauthorized role');
     }
+
+    if (currentUser.role === Role.ADMIN && event.userId !== currentUser.id) {
+      throw new ForbiddenException(
+        'Supervisor hanya dapat mengelola petugas untuk acara yang ditugaskan kepadanya.',
+      );
+    }
   }
 
   async getStaffForEvent(

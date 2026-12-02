@@ -12,6 +12,7 @@ import {
 import { EventsService } from './events.service';
 import { CreateEventDto } from './dto/create-event.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
+import { AssignEventSupervisorDto } from './dto/assign-supervisor.dto';
 import { EventListQueryDto } from './dto/event-list-query.dto';
 import { WishListQueryDto } from './dto/wish-list-query.dto';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -29,7 +30,7 @@ export class EventsController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() createEventDto: CreateEventDto,
   ) {
-    return this.eventsService.create(user.id, createEventDto);
+    return this.eventsService.create(user.id, createEventDto, user.role);
   }
 
   @Get()
@@ -60,6 +61,16 @@ export class EventsController {
     @Body() updateEventDto: UpdateEventDto,
   ) {
     return this.eventsService.update(id, user.id, user.role, updateEventDto);
+  }
+
+  @Roles(Role.SUPER_ADMIN)
+  @Patch(':id/supervisor')
+  assignSupervisor(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AssignEventSupervisorDto,
+  ) {
+    return this.eventsService.assignSupervisor(id, dto.userId, user);
   }
   @Delete(':id/permanent')
   async permanentDelete(

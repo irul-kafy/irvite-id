@@ -96,6 +96,17 @@ interface EventData {
     priceAmount?: number | null;
     status?: string | null;
   } | null;
+  user?: {
+    id: string;
+    email: string;
+    role: string;
+  } | null;
+}
+
+interface SupervisorOption {
+  id: string;
+  email: string;
+  role: string;
 }
 
 interface TemplateData {
@@ -228,6 +239,14 @@ export default function EventDetailPage({
   const [invitationStats, setInvitationStats] = useState<InvitationStatsData | null>(null);
   const [loadingStats, setLoadingStats] = useState(false);
   const [copiedLinkCode, setCopiedLinkCode] = useState<string | null>(null);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [supervisors, setSupervisors] = useState<SupervisorOption[]>([]);
+  const [selectedSupervisorId, setSelectedSupervisorId] = useState('');
+  const [savingSupervisor, setSavingSupervisor] = useState(false);
+  const [supervisorFeedback, setSupervisorFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
   // Pure URL-derived activeTab without state cascade
   const tabParam = searchParams.get('tab');
@@ -254,6 +273,25 @@ export default function EventDetailPage({
         }
         const data = await res.json();
         setEvent(data);
+        setSelectedSupervisorId(data.userId || data.user?.id || '');
+
+        // Check if current actor is SUPER_ADMIN & load available supervisors
+        try {
+          const meRes = await fetch('/api/auth/me', { cache: 'no-store' });
+          if (meRes.ok) {
+            const meData = await meRes.json().catch(() => null);
+            if (meData?.user?.role === 'SUPER_ADMIN') {
+              setIsSuperAdmin(true);
+              const supRes = await fetch('/api/staff/supervisors', { cache: 'no-store' });
+              if (supRes.ok) {
+                const supData = await supRes.json().catch(() => null);
+                setSupervisors(supData?.data || []);
+              }
+            }
+          }
+        } catch {
+          // Non-blocking
+        }
 
         // Fetch template details if templateId is set
         if (data.templateId) {
@@ -428,6 +466,47 @@ export default function EventDetailPage({
     tab: 'overview' | 'content' | 'media' | 'qris' | 'wishes' | 'preview',
   ) => {
     router.replace(`/events/${eventId}?tab=${tab}`, { scroll: false });
+  };
+
+  const handleSaveSupervisor = async () => {
+    if (!selectedSupervisorId || !event) return;
+    setSavingSupervisor(true);
+    setSupervisorFeedback(null);
+    try {
+      const res = await fetch(`/api/events/${eventId}/supervisor`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: selectedSupervisorId }),
+      });
+      if (res.status === 401) {
+        router.push('/login');
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || 'Gagal menyimpan penugasan Supervisor');
+      }
+      setEvent((prev) =>
+        prev
+          ? {
+              ...prev,
+              userId: data.userId || selectedSupervisorId,
+              user: data.user || prev.user,
+            }
+          : null,
+      );
+      setSupervisorFeedback({
+        type: 'success',
+        message: `Penanggung jawab acara berhasil diperbarui ke ${data.user?.email || 'akun terpilih'}.`,
+      });
+    } catch (err: unknown) {
+      setSupervisorFeedback({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Gagal memperbarui Supervisor acara',
+      });
+    } finally {
+      setSavingSupervisor(false);
+    }
   };
 
   if (loading) {
@@ -803,6 +882,35 @@ export default function EventDetailPage({
                     {templateName || (event.templateId ? 'Template Kustom' : 'Tema Standar (Default)')}
                   </div>
                 </div>
+
+                {event.user?.email && (
+                  <div>
+                    <span className="text-xs text-muted" style={{ textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>
+                      Supervisor / PIC Acara
+                    </span>
+                    <div className="mt-1 flex-center gap-2" style={{ flexWrap: 'wrap' }}>
+                      <span style={{ color: 'var(--text-primary)', fontWeight: 600, fontSize: '0.9375rem' }}>
+                        {event.user.email}
+                      </span>
+                      <span
+                        className="badge"
+                        style={{
+                          fontSize: '0.6875rem',
+                          background:
+                            event.user.role === 'ADMIN'
+                              ? 'rgba(79, 70, 229, 0.12)'
+                              : 'var(--admin-bg)',
+                          color:
+                            event.user.role === 'ADMIN'
+                              ? '#4338ca'
+                              : 'var(--text-secondary)',
+                        }}
+                      >
+                        {event.user.role === 'ADMIN' ? '👑 Supervisor' : '🛡️ Super Admin'}
+                      </span>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {event.description && (
@@ -817,6 +925,86 @@ export default function EventDetailPage({
               )}
             </div>
           </div>
+
+          {/* Card: Penugasan Supervisor / PIC Acara (Khusus SUPER_ADMIN) */}
+          {isSuperAdmin && (
+            <div className="card mb-6" id="card-supervisor-assignment">
+              <div className="card-header flex-between" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
+                <div>
+                  <h2 className="card-header__title" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <span>👑 Penugasan Supervisor / PIC Acara</span>
+                  </h2>
+                  <p className="text-xs text-muted" style={{ margin: '0.25rem 0 0 0' }}>
+                    Tugaskan acara pernikahan ini ke akun Admin (Supervisor / WO) untuk penyiapan pra-acara (konten, galeri, tamu, undangan) hingga pengawasan hari-H.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => router.push('/staff')}
+                  className="btn btn-ghost btn-sm"
+                  style={{ color: 'var(--admin-accent)' }}
+                >
+                  Kelola Akun Supervisor &rarr;
+                </button>
+              </div>
+              <div className="card-body">
+                {supervisorFeedback && (
+                  <div
+                    className={`alert ${supervisorFeedback.type === 'success' ? 'alert--success' : 'alert--error'} mb-4`}
+                    role="status"
+                    style={{
+                      padding: '0.75rem 1rem',
+                      borderRadius: 'var(--radius-md)',
+                      marginBottom: '1rem',
+                      fontSize: '0.875rem',
+                      background: supervisorFeedback.type === 'success' ? '#ecfdf5' : '#fef2f2',
+                      border: `1px solid ${supervisorFeedback.type === 'success' ? '#10b981' : '#ef4444'}`,
+                      color: supervisorFeedback.type === 'success' ? '#065f46' : '#b91c1c',
+                    }}
+                  >
+                    {supervisorFeedback.type === 'success' ? '✓ ' : '⚠️ '}
+                    {supervisorFeedback.message}
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'flex-end' }}>
+                  <div className="form-group" style={{ flex: '1 1 280px', marginBottom: 0 }}>
+                    <label htmlFor="supervisor-select" className="form-label">
+                      Pilih Penanggung Jawab (Supervisor / Super Admin)
+                    </label>
+                    <select
+                      id="supervisor-select"
+                      className="form-select"
+                      value={selectedSupervisorId}
+                      onChange={(e) => setSelectedSupervisorId(e.target.value)}
+                      disabled={savingSupervisor}
+                    >
+                      {supervisors.map((sup) => (
+                        <option key={sup.id} value={sup.id}>
+                          {sup.role === 'ADMIN'
+                            ? `👑 Supervisor (Admin) — ${sup.email}`
+                            : `🛡️ Super Admin — ${sup.email}`}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <button
+                    type="button"
+                    id="btn-save-supervisor"
+                    className="btn btn-primary"
+                    onClick={handleSaveSupervisor}
+                    disabled={
+                      savingSupervisor ||
+                      !selectedSupervisorId ||
+                      selectedSupervisorId === event.userId
+                    }
+                  >
+                    {savingSupervisor ? 'Menyimpan...' : 'Simpan Penugasan'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Card: Statistik Undangan & Corong Tamu (Dibuka vs Belum Dibuka) */}
           <div className="card mb-6" id="card-invitation-stats">

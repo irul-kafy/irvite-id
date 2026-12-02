@@ -29,6 +29,12 @@ export class StaffController {
     return this.staffService.getCandidates();
   }
 
+  @Get('supervisors')
+  @Roles(Role.SUPER_ADMIN)
+  getSupervisors() {
+    return this.staffService.getSupervisors();
+  }
+
   @Get()
   findAll(@Query() query: StaffQueryDto) {
     return this.staffService.findAll(query);

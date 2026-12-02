@@ -54,7 +54,7 @@ describe('StaffEventsService', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
-    it('should allow ADMIN to manage assignments for any event', async () => {
+    it('should reject ADMIN trying to manage assignments for another supervisor event', async () => {
       (prisma.event.findUnique as jest.Mock).mockResolvedValue({
         userId: 'other',
       });
@@ -63,7 +63,7 @@ describe('StaffEventsService', () => {
           id: 'u1',
           role: Role.ADMIN,
         }),
-      ).resolves.toBeUndefined();
+      ).rejects.toThrow(ForbiddenException);
     });
 
     it('should allow ADMIN owner', async () => {

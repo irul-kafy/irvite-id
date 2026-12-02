@@ -7,6 +7,7 @@ import { PUBLIC_TICKETING_EVENTS, type PublicTicketingEvent, type PublicTicketTi
 
 type EventData = {
   id: string;
+  userId?: string;
   title: string;
   slug?: string;
   eventDate: string;
@@ -14,6 +15,11 @@ type EventData = {
   locationDetails: string;
   status?: string;
   templateId?: string;
+  user?: {
+    id: string;
+    email: string;
+    role: string;
+  } | null;
   order?: {
     referenceCode?: string;
     packageCode?: string;
@@ -121,7 +127,6 @@ export default function EventsPage() {
   const [formTime, setFormTime] = useState('18:00 - 23:00 WIB');
   const [formVenue, setFormVenue] = useState('Stadion Madya GBK');
   const [formCity, setFormCity] = useState('Jakarta Pusat');
-  const [formBannerUrl, setFormBannerUrl] = useState('');
   const [formHeadline, setFormHeadline] = useState('');
   const [formIsFeatured, setFormIsFeatured] = useState(false);
   const [formTierName1, setFormTierName1] = useState('Presale 1');
@@ -134,6 +139,7 @@ export default function EventsPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(true);
+  const [userRole, setUserRole] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [lastPage, setLastPage] = useState(1);
@@ -146,10 +152,18 @@ export default function EventsPage() {
       try {
         setLoading(true);
         setError('');
-        const [adminRes, tktRes] = await Promise.all([
+        const [adminRes, tktRes, meRes] = await Promise.all([
           fetch(`/api/events?page=${page}&limit=10&filter=${filter}`, { signal: controller.signal, cache: 'no-store' }),
           fetch('/api/ticketing', { signal: controller.signal, cache: 'no-store' }).catch(() => null),
+          fetch('/api/auth/me', { signal: controller.signal, cache: 'no-store' }).catch(() => null),
         ]);
+
+        if (meRes && meRes.ok) {
+          const meData = await meRes.json().catch(() => null);
+          if (!controller.signal.aborted && meData?.user?.role) {
+            setUserRole(meData.user.role);
+          }
+        }
 
         if (tktRes && tktRes.ok) {
           const tktData = await tktRes.json().catch(() => null);
@@ -281,7 +295,6 @@ export default function EventsPage() {
     setFormTitle('');
     setFormOrganizer('');
     setFormHeadline('');
-    setFormBannerUrl('');
     setFormIsFeatured(false);
   };
 
@@ -555,10 +568,12 @@ export default function EventsPage() {
                 <div className="empty-state__title" style={{ fontSize: '1.125rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>
                   Belum ada event
                 </div>
-                <p className="empty-state__desc" style={{ maxWidth: '420px', margin: '0 auto 1.5rem', lineHeight: 1.5 }}>
-                  {isAdmin
-                    ? 'Belum ada event. Buat event pertama untuk mulai menyiapkan undangan digital.'
-                    : 'Belum ada acara yang ditugaskan ke akun staff Anda.'}
+                <p className="empty-state__desc" style={{ maxWidth: '460px', margin: '0 auto 1.5rem', lineHeight: 1.5 }}>
+                  {!isAdmin
+                    ? 'Belum ada acara yang ditugaskan ke akun staff Anda.'
+                    : userRole === 'ADMIN'
+                      ? 'Belum ada acara yang ditugaskan oleh Super Admin atau dibuat di akun Supervisor Anda. Buat event baru atau minta Super Admin menugaskan acara klien ke akun Anda.'
+                      : 'Belum ada event. Buat event pertama untuk mulai menyiapkan undangan digital.'}
                 </p>
                 {isAdmin && (
                   <button
@@ -620,7 +635,7 @@ export default function EventsPage() {
                       <div className="font-semibold" style={{ fontSize: '0.9375rem', color: 'var(--text-primary)' }}>
                         {event.title}
                       </div>
-                      <div className="text-xs text-muted mt-1 flex-center gap-2">
+                      <div className="text-xs text-muted mt-1 flex-center gap-2" style={{ flexWrap: 'wrap' }}>
                         {event.slug && (
                           <span style={{ color: 'var(--admin-accent)', fontWeight: 500 }}>
                             /e/{event.slug}
@@ -628,6 +643,39 @@ export default function EventsPage() {
                         )}
                         <span>•</span>
                         <span>ID: {event.id.slice(0, 8)}...</span>
+                        {userRole === 'SUPER_ADMIN' && event.user?.email && (
+                          <>
+                            <span>•</span>
+                            <span
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '0.25rem',
+                                padding: '0.1rem 0.45rem',
+                                borderRadius: '999px',
+                                fontSize: '0.6875rem',
+                                fontWeight: 600,
+                                background:
+                                  event.user.role === 'ADMIN'
+                                    ? 'rgba(79, 70, 229, 0.1)'
+                                    : 'var(--admin-bg)',
+                                color:
+                                  event.user.role === 'ADMIN'
+                                    ? '#4338ca'
+                                    : 'var(--text-secondary)',
+                                border:
+                                  event.user.role === 'ADMIN'
+                                    ? '1px solid rgba(79, 70, 229, 0.25)'
+                                    : '1px solid var(--admin-border)',
+                              }}
+                              title="Penanggung Jawab / Supervisor Acara"
+                            >
+                              {event.user.role === 'ADMIN'
+                                ? `👑 Supervisor: ${event.user.email}`
+                                : `🛡️ Super Admin`}
+                            </span>
+                          </>
+                        )}
                       </div>
                     </td>
 
@@ -800,6 +848,35 @@ export default function EventsPage() {
                       )}
                       <span>•</span>
                       <span>ID: {event.id.slice(0, 8)}...</span>
+                      {userRole === 'SUPER_ADMIN' && event.user?.email && (
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.25rem',
+                            padding: '0.1rem 0.45rem',
+                            borderRadius: '999px',
+                            fontSize: '0.6875rem',
+                            fontWeight: 600,
+                            background:
+                              event.user.role === 'ADMIN'
+                                ? 'rgba(79, 70, 229, 0.1)'
+                                : 'var(--admin-bg)',
+                            color:
+                              event.user.role === 'ADMIN'
+                                ? '#4338ca'
+                                : 'var(--text-secondary)',
+                            border:
+                              event.user.role === 'ADMIN'
+                                ? '1px solid rgba(79, 70, 229, 0.25)'
+                                : '1px solid var(--admin-border)',
+                          }}
+                        >
+                          {event.user.role === 'ADMIN'
+                            ? `👑 Supervisor: ${event.user.email}`
+                            : `🛡️ Super Admin`}
+                        </span>
+                      )}
                     </div>
                   </div>
                   {isAdmin && (

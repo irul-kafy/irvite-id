@@ -39,5 +39,9 @@ export class CreateEventDto {
   templateId?: string;
 
   @IsOptional()
+  @IsUUID()
+  assignedUserId?: string;
+
+  @IsOptional()
   content?: unknown;
 }

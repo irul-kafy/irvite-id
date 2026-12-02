@@ -43,6 +43,23 @@ export class StaffService {
     return { data };
   }
 
+  async getSupervisors() {
+    const users = await this.prisma.user.findMany({
+      where: {
+        role: { in: [Role.SUPER_ADMIN, Role.ADMIN] },
+        isActive: true,
+      },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+      },
+      orderBy: [{ role: 'asc' }, { email: 'asc' }, { id: 'asc' }],
+    });
+
+    return { data: users };
+  }
+
   async findAll(query: StaffQueryDto) {
     const { page = 1, limit = 20, search, status = 'all', role } = query;
     const skip = (page - 1) * limit;
@@ -83,6 +100,7 @@ export class StaffService {
           _count: {
             select: {
               staffEvents: true,
+              events: true,
             },
           },
         },
@@ -98,7 +116,10 @@ export class StaffService {
       isActive: u.isActive,
       createdAt: u.createdAt,
       updatedAt: u.updatedAt,
-      assignedEventCount: u._count.staffEvents,
+      assignedEventCount:
+        u.role === Role.ADMIN
+          ? (u._count?.events ?? 0)
+          : (u._count?.staffEvents ?? 0),
     }));
 
     return {
@@ -175,12 +196,42 @@ export class StaffService {
           },
           orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         },
+        events: {
+          select: {
+            id: true,
+            title: true,
+            slug: true,
+            status: true,
+            eventDate: true,
+            updatedAt: true,
+          },
+          orderBy: [{ eventDate: 'desc' }, { id: 'asc' }],
+        },
       },
     });
 
     if (!user || (user.role !== Role.STAFF && user.role !== Role.ADMIN)) {
       throw new NotFoundException('Staff not found');
     }
+
+    const assignedEvents =
+      user.role === Role.ADMIN
+        ? (user.events ?? []).map((ev) => ({
+            id: ev.id,
+            title: ev.title,
+            slug: ev.slug,
+            status: ev.status,
+            eventDate: ev.eventDate,
+            assignedAt: ev.updatedAt,
+          }))
+        : (user.staffEvents ?? []).map((se) => ({
+            id: se.event.id,
+            title: se.event.title,
+            slug: se.event.slug,
+            status: se.event.status,
+            eventDate: se.event.eventDate,
+            assignedAt: se.createdAt,
+          }));
 
     return {
       id: user.id,
@@ -189,14 +240,7 @@ export class StaffService {
       isActive: user.isActive,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
-      assignedEvents: user.staffEvents.map((se) => ({
-        id: se.event.id,
-        title: se.event.title,
-        slug: se.event.slug,
-        status: se.event.status,
-        eventDate: se.event.eventDate,
-        assignedAt: se.createdAt,
-      })),
+      assignedEvents,
     };
   }
 

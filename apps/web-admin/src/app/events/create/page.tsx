@@ -14,6 +14,12 @@ export interface TemplateOption {
   config?: unknown;
 }
 
+interface SupervisorOption {
+  id: string;
+  email: string;
+  role: string;
+}
+
 /**
  * Safely resolves preselected templateId from query parameter.
  * - Only preselects if templateId/themeCode/name exists in allowed template options.
@@ -70,6 +76,8 @@ function CreateEventForm() {
   const [error, setError] = useState('');
   const [templates, setTemplates] = useState<TemplateOption[]>([]);
   const [loadingTemplates, setLoadingTemplates] = useState(true);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [supervisors, setSupervisors] = useState<SupervisorOption[]>([]);
 
   const [formData, setFormData] = useState({
     title: '',
@@ -78,6 +86,7 @@ function CreateEventForm() {
     eventDate: '',
     locationDetails: '',
     templateId: '',
+    assignedUserId: '',
   });
 
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
@@ -85,7 +94,21 @@ function CreateEventForm() {
   useEffect(() => {
     async function loadTemplates() {
       try {
-        const res = await fetch('/api/templates');
+        const [res, meRes] = await Promise.all([
+          fetch('/api/templates'),
+          fetch('/api/auth/me').catch(() => null),
+        ]);
+        if (meRes && meRes.ok) {
+          const meJson = await meRes.json().catch(() => null);
+          if (meJson?.user?.role === 'SUPER_ADMIN') {
+            setIsSuperAdmin(true);
+            const supRes = await fetch('/api/staff/supervisors').catch(() => null);
+            if (supRes && supRes.ok) {
+              const supJson = await supRes.json().catch(() => null);
+              setSupervisors(supJson?.data || []);
+            }
+          }
+        }
         if (res.ok) {
           const json = await res.json();
           const list: TemplateOption[] = json.data || [];
@@ -191,6 +214,7 @@ function CreateEventForm() {
         description?: string;
         locationDetails?: string;
         templateId?: string;
+        assignedUserId?: string;
       } = {
         title: cleanTitle,
         slug: cleanSlug,
@@ -207,6 +231,10 @@ function CreateEventForm() {
 
       if (formData.templateId.trim()) {
         payload.templateId = formData.templateId.trim();
+      }
+
+      if (isSuperAdmin && formData.assignedUserId.trim()) {
+        payload.assignedUserId = formData.assignedUserId.trim();
       }
 
       const res = await fetch('/api/events', {
@@ -328,6 +356,32 @@ function CreateEventForm() {
                 Alamat URL unik untuk undangan publik. Hanya huruf kecil, angka, dan tanda hubung (-).
               </span>
             </div>
+
+            {isSuperAdmin && (
+              <div className="form-group">
+                <label htmlFor="event-supervisor" className="form-label">
+                  Tugaskan ke Supervisor / PIC Acara (Opsional)
+                </label>
+                <select
+                  id="event-supervisor"
+                  className="form-select"
+                  value={formData.assignedUserId}
+                  onChange={(e) => setFormData({ ...formData, assignedUserId: e.target.value })}
+                >
+                  <option value="">-- Kelola di Akun Super Admin Saat Ini --</option>
+                  {supervisors
+                    .filter((sup) => sup.role === 'ADMIN')
+                    .map((sup) => (
+                      <option key={sup.id} value={sup.id}>
+                        👑 Supervisor (Admin) — {sup.email}
+                      </option>
+                    ))}
+                </select>
+                <span className="form-hint">
+                  Jika dipilih, acara langsung muncul di menu Events akun Supervisor tersebut untuk penyiapan pra-acara (konten, foto, tamu, undangan) &amp; pengawasan hari-H.
+                </span>
+              </div>
+            )}
           </div>
         </div>
 

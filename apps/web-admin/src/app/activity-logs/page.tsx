@@ -66,6 +66,9 @@ export function getActionBadgeInfo(action: string): {
   if (upper.includes('DELETE') || upper.includes('CANCEL')) {
     return { label: 'Hapus / Batal', bg: '#fff1f2', color: '#be123c', border: '#fecdd3' };
   }
+  if (upper.includes('SUPERVISOR_ASSIGNED')) {
+    return { label: 'Penugasan Supervisor', bg: '#eef2ff', color: '#4338ca', border: '#c7d2fe' };
+  }
   if (upper.includes('UPDATE')) {
     return { label: 'Pembaruan', bg: '#fdf4ff', color: '#86198f', border: '#f5d0fe' };
   }

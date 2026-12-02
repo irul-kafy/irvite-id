@@ -384,10 +384,13 @@ export default function StaffClient() {
       });
       setTargetToggleStaff(null);
       refreshStaffList();
-    } catch (err: any) {
+    } catch (err: unknown) {
       setNotification({
         type: "danger",
-        message: err?.message || "Gagal mengubah status staff.",
+        message:
+          err instanceof Error && err.message
+            ? err.message
+            : "Gagal mengubah status staff.",
       });
     } finally {
       setToggleLoading(false);
@@ -1274,9 +1277,9 @@ export default function StaffClient() {
                         fontStyle: "italic",
                       }}
                     >
-                      Staff ini belum ditugaskan ke acara mana pun. Penugasan
-                      dapat dilakukan melalui menu Tim Staff pada masing-masing
-                      Acara.
+                      {detailStaff.role === "ADMIN"
+                        ? "Supervisor (Admin) ini belum memiliki penugasan acara. Penugasan dapat dilakukan oleh Super Admin melalui halaman Detail Acara (tab Ringkasan) atau saat Buat Event Baru."
+                        : "Staff ini belum ditugaskan ke acara mana pun. Penugasan dapat dilakukan melalui menu Tim Staff pada masing-masing Acara."}
                     </p>
                   ) : (
                     <div style={{ maxHeight: "250px", overflowY: "auto" }}>
