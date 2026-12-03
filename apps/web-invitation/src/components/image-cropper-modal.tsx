@@ -309,7 +309,7 @@ export function ImageCropperModal({
         {/* Header */}
         <div className="irv-crop-header">
           <div className="irv-crop-header__info">
-            <span className="irv-crop-badge">✂️ Atur Posisi & Zoom Foto</span>
+            <span className="irv-crop-badge">Atur Posisi &amp; Zoom Foto</span>
             <h3 id="irv-crop-modal-title" className="irv-crop-title">
               {slotTitle || 'Sesuaikan Foto Undangan'}
             </h3>
@@ -398,7 +398,7 @@ export function ImageCropperModal({
 
             {/* Gesture Hint Overlay */}
             <div className="irv-crop-gesture-hint" aria-hidden="true">
-              🖐️ Tahan & Geser Foto
+              Tahan &amp; Geser Foto
             </div>
           </div>
         </div>
@@ -406,7 +406,14 @@ export function ImageCropperModal({
         {/* Zoom & Rotation Controls Bar */}
         <div className="irv-crop-toolbar">
           <div className="irv-crop-zoom-group">
-            <span className="irv-crop-toolbar-icon">🔍</span>
+            <span className="irv-crop-toolbar-icon" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                <line x1="11" y1="8" x2="11" y2="14" />
+                <line x1="8" y1="11" x2="14" y2="11" />
+              </svg>
+            </span>
             <button
               type="button"
               className="irv-crop-zoom-btn"
@@ -485,7 +492,7 @@ export function ImageCropperModal({
               onClick={handleApplyCrop}
               disabled={isProcessing}
             >
-              {isProcessing ? '⏳ Memproses...' : '✓ Terapkan & Pasang Foto'}
+              {isProcessing ? 'Memproses...' : 'Terapkan & Pasang Foto'}
             </button>
           </div>
         </div>

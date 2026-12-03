@@ -390,7 +390,7 @@ export default function ClientPartnershipPage() {
                   gap: '0.35rem',
                 }}
               >
-                <span>✨ {t.navSolutions}</span>
+                <span>{t.navSolutions}</span>
               </Link>
 
               <Link
@@ -693,7 +693,7 @@ export default function ClientPartnershipPage() {
                     textDecoration: 'none',
                   }}
                 >
-                  ✨ {t.navSolutions} ➔
+                  {t.navSolutions} ➔
                 </Link>
 
                 <a
@@ -728,7 +728,7 @@ export default function ClientPartnershipPage() {
                     fontWeight: 600,
                   }}
                 >
-                  🎟️ {t.navTicketCatalog}
+                  {t.navTicketCatalog}
                 </Link>
 
                 {/* Mobile Language Switcher Buttons */}
@@ -1013,7 +1013,6 @@ export default function ClientPartnershipPage() {
               {/* Physical Wristband Badge */}
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.45rem 0.65rem', background: 'rgba(197, 160, 89, 0.1)', border: '1px solid rgba(197, 160, 89, 0.22)', borderRadius: '6px' }}>
                 <span style={{ fontSize: '0.7rem', color: '#e5c170', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                  <span>🎟️</span>
                   <span>Tiket Gelang Tyvek:</span>
                 </span>
                 <span style={{ fontSize: '0.7rem', color: '#ffffff', fontWeight: 800 }}>
@@ -1241,7 +1240,10 @@ export default function ClientPartnershipPage() {
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-              <span style={{ fontSize: '1.35rem' }}>📱</span>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1b3b2b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
+                <line x1="12" y1="18" x2="12.01" y2="18" />
+              </svg>
               <div>
                 <div style={{ fontSize: '0.86rem', fontWeight: 800, color: '#13281e' }}>
                   {t.exploreSolutionsPrompt}

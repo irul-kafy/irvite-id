@@ -10,13 +10,21 @@ export interface EmptyStateProps {
 }
 
 export function EmptyState({
-  icon = '📋',
+  icon,
   title,
   description,
   action,
   className = '',
   style,
 }: EmptyStateProps) {
+  const defaultIcon = (
+    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="4" y="4" width="16" height="16" rx="2" />
+      <line x1="8" y1="9" x2="16" y2="9" />
+      <line x1="8" y1="13" x2="14" y2="13" />
+    </svg>
+  );
+
   return (
     <div
       className={`admin-empty-state ${className}`.trim()}
@@ -40,9 +48,13 @@ export function EmptyState({
           lineHeight: 1,
           marginBottom: '0.875rem',
           userSelect: 'none',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
         }}
         aria-hidden="true"
       >
+        {icon ?? defaultIcon}
         {icon}
       </div>
       <h3

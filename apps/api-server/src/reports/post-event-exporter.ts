@@ -86,7 +86,7 @@ export function generatePostEventHtmlReport(data: PostEventData): string {
 <body>
   <div class="no-print" style="margin-bottom: 16px; display: flex; justify-content: flex-end;">
     <button onclick="window.print()" style="padding: 8px 16px; background: #111814; color: #fff; border: none; border-radius: 6px; font-weight: 600; cursor: pointer;">
-      🖨️ Cetak / Simpan PDF
+      Cetak / Simpan PDF
     </button>
   </div>
 

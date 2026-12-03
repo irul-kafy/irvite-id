@@ -90,15 +90,15 @@ const SOLUTIONS_TEXT = {
     ],
     trustCards: [
       {
-        title: '🛡️ SOP Pencairan H+1 Otomatis',
+        title: 'SOP Pencairan H+1 Otomatis',
         desc: 'Pencairan dana langsung ke rekening panitia terdaftar maksimal 1x24 jam setelah acara selesai dengan rekapitulasi audit otomatis.',
       },
       {
-        title: '🔒 Proteksi Anti-Fraud & Duplikasi',
+        title: 'Proteksi Anti-Fraud & Duplikasi',
         desc: 'Setiap barcode/QR dienkripsi unik per tiket. Tiket yang sudah di-scan tidak akan bisa digunakan kembali di gerbang mana pun.',
       },
       {
-        title: '⚖️ Kebijakan Garansi Refund Resmi',
+        title: 'Kebijakan Garansi Refund Resmi',
         desc: 'Jika terjadi pembatalan acara akibat keadaan kahar (force majeure), IRVITE.ID menyediakan alur refund resmi yang aman untuk pembeli.',
       },
     ],
@@ -191,15 +191,15 @@ const SOLUTIONS_TEXT = {
     ],
     trustCards: [
       {
-        title: '🛡️ Automated D+1 Settlement SOP',
+        title: 'Automated D+1 Settlement SOP',
         desc: 'Direct fund transfer to verified organizer accounts within 1x24 hours after event completion with automatic audit reconciliation.',
       },
       {
-        title: '🔒 Anti-Fraud & Anti-Duplicate Protection',
+        title: 'Anti-Fraud & Anti-Duplicate Protection',
         desc: 'Each QR is uniquely encrypted per ticket. Checked-in tickets can never be reused across any gate entrance.',
       },
       {
-        title: '⚖️ Official Refund Guarantee Policy',
+        title: 'Official Refund Guarantee Policy',
         desc: 'In case of event cancellation due to force majeure, IRVITE provides a secure, structured refund flow for attendees.',
       },
     ],
@@ -430,7 +430,12 @@ export default function PartnershipSolusiPage() {
                   cursor: 'pointer',
                 }}
               >
-                <span>🌐 {currentLang}</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="2" y1="12" x2="22" y2="12" />
+                  <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+                </svg>
+                <span>{currentLang}</span>
               </button>
 
               {langMenuOpen && (
@@ -637,7 +642,7 @@ export default function PartnershipSolusiPage() {
                   onClick={() => setMobileMenuOpen(false)}
                   style={{ textDecoration: 'none', color: '#475569', fontSize: '0.82rem', fontWeight: 600 }}
                 >
-                  🎟️ {t.navTicketCatalog}
+                  {t.navTicketCatalog}
                 </Link>
 
                 <div style={{ display: 'flex', gap: '0.3rem' }}>
@@ -657,7 +662,7 @@ export default function PartnershipSolusiPage() {
                       fontSize: '0.72rem',
                     }}
                   >
-                    🇮🇩 ID
+                    ID
                   </button>
                   <button
                     type="button"
@@ -675,7 +680,7 @@ export default function PartnershipSolusiPage() {
                       fontSize: '0.72rem',
                     }}
                   >
-                    🇬🇧 EN
+                    EN
                   </button>
                 </div>
               </div>
@@ -898,7 +903,7 @@ export default function PartnershipSolusiPage() {
                   </div>
 
                   <div style={{ borderTop: '1px dashed rgba(255,255,255,0.2)', paddingTop: '0.35rem', fontSize: '0.65rem', color: '#a7f3d0' }}>
-                    ⚡ Terkirim otomatis ke WhatsApp penonton dlm 0.8 dtk
+                    Terkirim otomatis ke WhatsApp penonton dlm 0.8 dtk
                   </div>
                 </div>
 
@@ -1386,14 +1391,14 @@ export default function PartnershipSolusiPage() {
                 }}
               >
                 <div style={{ fontSize: '0.7rem', fontWeight: 800, color: '#065f46', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '0.25rem' }}>
-                  💡 KEUNTUNGAN FLAT RP 3.000 VS KOMISI 5%
+                  KEUNTUNGAN FLAT RP 3.000 VS KOMISI 5%
                 </div>
                 <div style={{ fontSize: '0.74rem', color: '#334155', lineHeight: 1.4, marginBottom: '0.35rem' }}>
                   Jika platform komisi 5% (Rp {((ticketPrice * 0.05)).toLocaleString('id-ID')}/tiket), potongan mencapai <strong>Rp {((ticketPrice * 0.05 * estimatedSold)).toLocaleString('id-ID')}</strong>.
                 </div>
                 {ticketPrice >= 70000 && (
                   <div style={{ background: '#ecfdf5', border: '1px solid #10b981', color: '#065f46', borderRadius: '6px', padding: '0.35rem 0.55rem', fontWeight: 800, fontSize: '0.78rem' }}>
-                    💰 Bersama IRVITE, Anda Menghemat {formatRupiah(Math.max(0, (ticketPrice * 0.05 - 3000) * estimatedSold))}!
+                    Bersama IRVITE, Anda Menghemat {formatRupiah(Math.max(0, (ticketPrice * 0.05 - 3000) * estimatedSold))}!
                   </div>
                 )}
               </div>

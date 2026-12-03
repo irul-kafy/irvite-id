@@ -562,7 +562,7 @@ export default function EditEventPage({
                 Setiap event menggunakan satu template tetap. Tampilan visual akan mengikuti konfigurasi tema yang dipilih.
                 {formData.status === 'PUBLISHED' && (
                   <strong style={{ display: 'block', color: 'var(--danger, #b91c1c)', marginTop: '0.25rem' }}>
-                    🔒 Template terkunci dan tidak dapat diganti pada acara yang sudah dipublikasikan.
+                    Template terkunci dan tidak dapat diganti pada acara yang sudah dipublikasikan.
                   </strong>
                 )}
               </span>
@@ -573,13 +573,13 @@ export default function EditEventPage({
                 href={`/events/${eventId}?tab=content`}
                 className="btn btn-secondary btn-sm"
               >
-                📝 Buka Editor Konten Template
+                Buka Editor Konten Template
               </a>
               <a
                 href={`/events/${eventId}?tab=media`}
                 className="btn btn-secondary btn-sm"
               >
-                🖼️ Buka Pengelola Media Template
+                Buka Pengelola Media Template
               </a>
             </div>
 

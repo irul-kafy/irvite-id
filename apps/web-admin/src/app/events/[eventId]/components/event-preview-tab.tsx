@@ -329,7 +329,7 @@ export function EventPreviewTab({
               }}
             >
               <div style={{ fontWeight: 600, marginBottom: '0.25rem' }}>
-                🔒 Acara Masih Berstatus DRAFT (Akses Publik Ditutup)
+                Acara Masih Berstatus DRAFT (Akses Publik Ditutup)
               </div>
               <p className="text-sm" style={{ margin: 0, lineHeight: 1.5 }}>
                 Demi melindungi privasi data mempelai sebelum acara siap, tautan publik <code>/e/{slug}</code> ditutup dan menghasilkan kode respon 404 bagi siapapun di luar sistem admin.
@@ -342,15 +342,15 @@ export function EventPreviewTab({
               </h4>
               <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                 <li style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}>
-                  <span>{hasTemplate ? '✅' : '❌'}</span>
+                  <span style={{ fontWeight: 700, color: hasTemplate ? '#059669' : '#dc2626' }}>{hasTemplate ? '✓' : '✕'}</span>
                   <span>{hasTemplate ? 'Template telah dipilih' : 'Template belum dipilih'}</span>
                 </li>
                 <li style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}>
-                  <span>{hasContent ? '✅' : '⚠️'}</span>
+                  <span style={{ fontWeight: 700, color: hasContent ? '#059669' : '#b45309' }}>{hasContent ? '✓' : '!'}</span>
                   <span>{hasContent ? 'Konten template telah diisi' : 'Konten template masih kosong (opsional)'}</span>
                 </li>
                 <li style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}>
-                  <span>🔒</span>
+                  <span style={{ fontWeight: 700, color: '#92400e' }}>•</span>
                   <span>Status saat ini: DRAFT (Klik Publikasikan Acara jika sudah siap)</span>
                 </li>
               </ul>

@@ -585,8 +585,11 @@ export default function LiveAttendanceMonitorPage({
         <div className="monitor-kpi-card">
           <div className="monitor-kpi-card__top">
             <span className="monitor-kpi-card__label">Unit Tamu Tiba</span>
-            <div className="monitor-kpi-card__icon monitor-kpi-card__icon--gold">
-              👤
+            <div className="monitor-kpi-card__icon monitor-kpi-card__icon--gold" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
             </div>
           </div>
           <div className="monitor-kpi-card__value">
@@ -604,8 +607,11 @@ export default function LiveAttendanceMonitorPage({
         <div className="monitor-kpi-card">
           <div className="monitor-kpi-card__top">
             <span className="monitor-kpi-card__label">Sisa Kuota Ditunggu</span>
-            <div className="monitor-kpi-card__icon monitor-kpi-card__icon--amber">
-              ⏳
+            <div className="monitor-kpi-card__icon monitor-kpi-card__icon--amber" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="12 6 12 12 16 14" />
+              </svg>
             </div>
           </div>
           <div className="monitor-kpi-card__value" style={{ color: '#d97706' }}>
@@ -656,7 +662,7 @@ export default function LiveAttendanceMonitorPage({
         <aside className="monitor-feed-panel">
           <div className="monitor-panel-header">
             <h2 className="monitor-panel-title">
-              <span style={{ color: '#10B981' }}>⚡</span> Feed Kedatangan Terkini
+              Feed Kedatangan Terkini
             </h2>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
               {data?.recentCheckIns?.length || 0} scan terakhir
@@ -744,21 +750,21 @@ export default function LiveAttendanceMonitorPage({
                 className={`monitor-filter-btn ${activeFilter === 'vip' ? 'active' : ''}`}
                 onClick={() => setActiveFilter('vip')}
               >
-                👑 VIP
+                VIP
               </button>
               <button
                 type="button"
                 className={`monitor-filter-btn ${activeFilter === 'family' ? 'active' : ''}`}
                 onClick={() => setActiveFilter('family')}
               >
-                👨‍👩‍👧‍👦 Keluarga
+                Keluarga
               </button>
               <button
                 type="button"
                 className={`monitor-filter-btn ${activeFilter === 'crew' ? 'active' : ''}`}
                 onClick={() => setActiveFilter('crew')}
               >
-                🎸 Kru/Vendor
+                Kru/Vendor
               </button>
             </div>
           </div>
@@ -928,7 +934,7 @@ export default function LiveAttendanceMonitorPage({
                     lineHeight: 1.5,
                   }}
                 >
-                  <strong>⚠️ Perhatian:</strong> Tautan di atas adalah link dokumen spreadsheet biasa, bukan URL Webhook Apps Script. Server kami tidak dapat mengirim data ke link dokumen biasa. Silakan ikuti panduan langkah di bawah untuk membuat Web App (awalan <code>https://script.google.com/macros/s/...</code>).
+                  <strong>Perhatian:</strong> Tautan di atas adalah link dokumen spreadsheet biasa, bukan URL Webhook Apps Script. Server kami tidak dapat mengirim data ke link dokumen biasa. Silakan ikuti panduan langkah di bawah untuk membuat Web App (awalan <code>https://script.google.com/macros/s/...</code>).
                 </div>
               )}
               {sheetWebhookUrl.includes('/dev') && (
@@ -943,7 +949,7 @@ export default function LiveAttendanceMonitorPage({
                     lineHeight: 1.5,
                   }}
                 >
-                  <strong>❌ URL Mode Dev Terdeteksi:</strong> Tautan Anda berakhiran <code>/dev</code>. URL ini adalah mode pengujian internal Google yang selalu meminta login (HTTP 401). Silakan gunakan URL resmi yang berakhiran <code>/exec</code> (dari menu <em>Deploy &rarr; New deployment / Manage deployments</em>).
+                  <strong>URL Mode Dev Terdeteksi:</strong> Tautan Anda berakhiran <code>/dev</code>. URL ini adalah mode pengujian internal Google yang selalu meminta login (HTTP 401). Silakan gunakan URL resmi yang berakhiran <code>/exec</code> (dari menu <em>Deploy &rarr; New deployment / Manage deployments</em>).
                 </div>
               )}
               <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
@@ -970,7 +976,7 @@ export default function LiveAttendanceMonitorPage({
                     onClick={handleTestSheetPing}
                     disabled={sheetTesting || sheetSaving || sheetResyncing}
                   >
-                    {sheetTesting ? 'Menguji...' : '⚡ Uji Coba Kirim Data (Test Ping)'}
+                    {sheetTesting ? 'Menguji...' : 'Uji Coba Kirim Data (Test Ping)'}
                   </button>
                   <button
                     type="button"
@@ -979,7 +985,7 @@ export default function LiveAttendanceMonitorPage({
                     disabled={sheetTesting || sheetSaving || sheetResyncing}
                     title="Kirim ulang seluruh data tamu yang sudah hadir ke Google Sheets"
                   >
-                    {sheetResyncing ? 'Menyinkronkan...' : '🔄 Sinkronkan Seluruh Tamu Hadir'}
+                    {sheetResyncing ? 'Menyinkronkan...' : 'Sinkronkan Seluruh Tamu Hadir'}
                   </button>
                 </>
               )}
@@ -989,7 +995,7 @@ export default function LiveAttendanceMonitorPage({
             <div style={{ borderTop: '1px solid var(--admin-border, #e5e7eb)', paddingTop: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <h4 style={{ margin: 0, fontSize: '0.875rem', fontWeight: 700 }}>
-                  📋 Kode Script Google Sheets (Tinggal Copy-Paste):
+                  Kode Script Google Sheets (Tinggal Copy-Paste):
                 </h4>
                 <button
                   type="button"
@@ -1039,7 +1045,6 @@ export default function LiveAttendanceMonitorPage({
                 }}
               >
                 <div style={{ fontWeight: 700, marginBottom: '0.25rem', display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
-                  <span>💡</span>
                   <span>Solusi Cepat jika Muncul Error HTTP 401:</span>
                 </div>
                 <div style={{ fontSize: '0.75rem', color: '#1d4ed8' }}>
@@ -1047,7 +1052,7 @@ export default function LiveAttendanceMonitorPage({
                   <ol style={{ margin: '0.25rem 0 0 1.25rem', padding: 0 }}>
                     <li>Buka kembali Apps Script di Google Sheets.</li>
                     <li>Klik <strong>Deploy</strong> (kanan atas) &rarr; pilih <strong>Manage deployments</strong>.</li>
-                    <li>Klik ikon ✏️ <strong>Edit</strong> pada deployment yang aktif.</li>
+                    <li>Klik ikon <strong>Edit</strong> pada deployment yang aktif.</li>
                     <li>Ubah kolom <strong>Who has access</strong> dari <em>&quot;Only myself&quot;</em> menjadi <strong>&quot;Anyone&quot;</strong>.</li>
                     <li>Di kolom <strong>Version</strong>, pilih <strong>New version</strong> &rarr; klik <strong>Deploy</strong>.</li>
                     <li>Salin URL baru dan simpan kembali di IRVITE Admin!</li>

@@ -96,7 +96,7 @@ export function Wishes({
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px', paddingBottom: '8px', borderBottom: '1px solid rgba(113, 147, 143, 0.25)' }}>
             <span style={{ fontFamily: 'var(--inv-font-display)', fontSize: '1.15rem', color: 'var(--inv-primary)', fontWeight: 600 }}>Buku Doa Tamu</span>
             <span style={{ fontSize: '0.75rem', fontWeight: 600, padding: '3px 9px', borderRadius: '999px', background: 'rgba(39, 78, 85, 0.1)', color: 'var(--inv-primary)' }}>
-              💌 {config.items.length} Doa
+              {config.items.length} Doa
             </span>
           </div>
           {config.items.length ? (
@@ -123,7 +123,6 @@ export function Wishes({
             })
           ) : (
             <div style={{ textAlign: 'center', padding: '32px 16px', background: 'rgba(255, 252, 242, 0.6)', borderRadius: '16px', border: '1px dashed rgba(113, 147, 143, 0.35)', color: '#476c70' }}>
-              <span style={{ fontSize: '2rem', display: 'block', marginBottom: '8px' }} aria-hidden="true">🕊️</span>
               <strong style={{ display: 'block', fontSize: '1rem', color: '#163336', marginBottom: '4px' }}>Belum ada untaian doa</strong>
               <p style={{ fontSize: '0.84rem', margin: 0, opacity: 0.85 }}>Jadilah yang pertama mengukir doa dan harapan hangat untuk kami.</p>
             </div>

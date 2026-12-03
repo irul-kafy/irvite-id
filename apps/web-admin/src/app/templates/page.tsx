@@ -487,7 +487,7 @@ export default function TemplateCatalogPage() {
                             }}
                             title="Duplikasi terdeteksi di database"
                           >
-                            ⚠ DUPLICATE
+                            DUPLICATE
                           </span>
                         )}
                       </div>

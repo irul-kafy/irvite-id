@@ -779,7 +779,7 @@ export function TemplateCustomizerStudio({
               className="irv-studio-bar__sandbox-pill"
               title={adminMode ? "Pratinjau template untuk admin" : "Ini adalah halaman pratinjau simulasi pribadi Anda, bukan tautan undangan publik aktif."}
             >
-              {adminMode ? "🔒 Pratinjau Admin" : "🔒 Pratinjau Simulasi"}
+              {adminMode ? "Pratinjau Admin" : "Pratinjau Simulasi"}
             </span>
           </div>
         </div>
@@ -792,7 +792,11 @@ export function TemplateCustomizerStudio({
             onClick={() => setViewportDevice('desktop')}
             title="Pratinjau Layar Laptop / Desktop (Penuh)"
           >
-            <span>🖥️</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+              <line x1="8" y1="21" x2="16" y2="21" />
+              <line x1="12" y1="17" x2="12" y2="21" />
+            </svg>
             <span className="irv-studio-vp-btn__label">Desktop</span>
           </button>
           <button
@@ -804,7 +808,10 @@ export function TemplateCustomizerStudio({
             }}
             title="Pratinjau Tablet (768 × 920 px)"
           >
-            <span>📲</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="4" y="2" width="16" height="20" rx="2" ry="2" />
+              <line x1="12" y1="18" x2="12.01" y2="18" />
+            </svg>
             <span className="irv-studio-vp-btn__label">Tablet</span>
           </button>
           <button
@@ -816,7 +823,10 @@ export function TemplateCustomizerStudio({
             }}
             title="Pratinjau Layar HP / Smartphone (390 × 812 px)"
           >
-            <span>📱</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
+              <line x1="12" y1="18" x2="12.01" y2="18" />
+            </svg>
             <span className="irv-studio-vp-btn__label">HP (Mobile)</span>
           </button>
 
@@ -903,7 +913,7 @@ export function TemplateCustomizerStudio({
             className={`irv-studio-tab ${activeTab === 'couple' ? 'is-active' : ''}`}
             onClick={() => setActiveTab('couple')}
           >
-            👰 Mempelai
+            Mempelai
           </button>
           <button
             type="button"
@@ -912,7 +922,7 @@ export function TemplateCustomizerStudio({
             className={`irv-studio-tab ${activeTab === 'schedule' ? 'is-active' : ''}`}
             onClick={() => setActiveTab('schedule')}
           >
-            📅 Acara
+            Acara
           </button>
           <button
             type="button"
@@ -921,7 +931,7 @@ export function TemplateCustomizerStudio({
             className={`irv-studio-tab ${activeTab === 'story' ? 'is-active' : ''}`}
             onClick={() => setActiveTab('story')}
           >
-            📜 Kisah Cinta
+            Kisah Cinta
           </button>
           <button
             type="button"
@@ -930,7 +940,7 @@ export function TemplateCustomizerStudio({
             className={`irv-studio-tab ${activeTab === 'photos' ? 'is-active' : ''}`}
             onClick={() => setActiveTab('photos')}
           >
-            🖼️ Foto ({uploadedPhotoCount})
+            Foto ({uploadedPhotoCount})
           </button>
           <button
             type="button"
@@ -939,7 +949,7 @@ export function TemplateCustomizerStudio({
             className={`irv-studio-tab ${activeTab === 'words' ? 'is-active' : ''}`}
             onClick={() => setActiveTab('words')}
           >
-            💌 Kata & Doa
+            Kata &amp; Doa
           </button>
           <button
             type="button"
@@ -948,7 +958,7 @@ export function TemplateCustomizerStudio({
             className={`irv-studio-tab ${activeTab === 'patent' ? 'is-active' : ''}`}
             onClick={() => setActiveTab('patent')}
           >
-            📋 Ketentuan
+            Ketentuan
           </button>
         </div>
 
@@ -958,7 +968,7 @@ export function TemplateCustomizerStudio({
           {activeTab === 'couple' && (
             <>
               <div className="irv-studio-section-banner">
-                ✨ Ketik nama panggilan dan nama lengkap Anda. Tampilan sampul dan profil mempelai di layar pratinjau akan langsung berubah otomatis.
+                Ketik nama panggilan dan nama lengkap Anda. Tampilan sampul dan profil mempelai di layar pratinjau akan langsung berubah otomatis.
               </div>
 
               <div className="irv-studio-card-group">
@@ -1069,7 +1079,7 @@ export function TemplateCustomizerStudio({
           {activeTab === 'schedule' && (
             <>
               <div className="irv-studio-section-banner">
-                📅 Atur tanggal, jam, dan lokasi acara. Hitung mundur (countdown) di undangan akan otomatis menyesuaikan dengan jadwal Anda.
+                Atur tanggal, jam, dan lokasi acara. Hitung mundur (countdown) di undangan akan otomatis menyesuaikan dengan jadwal Anda.
               </div>
 
               <div className="irv-studio-field">
@@ -1224,7 +1234,7 @@ export function TemplateCustomizerStudio({
           {activeTab === 'story' && (
             <>
               <div className="irv-studio-section-banner">
-                📜 Susun rangkuman perjalanan cinta Anda dalam babak-babak kisah penuh kenangan. Setiap perubahan teks dan tahun akan langsung tampil di linimasa pratinjau.
+                Susun rangkuman perjalanan cinta Anda dalam babak-babak kisah penuh kenangan. Setiap perubahan teks dan tahun akan langsung tampil di linimasa pratinjau.
               </div>
 
               {state.stories.map((item, idx) => (
@@ -1335,7 +1345,7 @@ export function TemplateCustomizerStudio({
           {activeTab === 'photos' && (
             <>
               <div className="irv-studio-section-banner">
-                🖼️ Template <strong>{templateDisplayName}</strong> menyediakan{' '}
+                Template <strong>{templateDisplayName}</strong> menyediakan{' '}
                 <strong>{photoSlotsConfig.length} bagian foto</strong> sesuai
                 tata letak aslinya. Unggah foto Anda untuk melihat pratinjau
                 langsung dan mengirimkannya ke Dashboard Super Admin!
@@ -1491,7 +1501,7 @@ export function TemplateCustomizerStudio({
                           }
                           title="Atur ulang posisi, zoom in/out, atau rotasi foto dari file asli"
                         >
-                          ✂️ Atur Posisi / Zoom
+                          Atur Posisi / Zoom
                         </button>
                       )}
                       {currentPhoto && currentPhoto.isCropped && (
@@ -1524,7 +1534,7 @@ export function TemplateCustomizerStudio({
           {activeTab === 'words' && (
             <>
               <div className="irv-studio-section-banner">
-                💌 Sesuaikan kutipan romantis, kalimat pengantar undangan, doa pernikahan, dan rekening tanda kasih.
+                Sesuaikan kutipan romantis, kalimat pengantar undangan, doa pernikahan, dan rekening tanda kasih.
               </div>
 
               <div className="irv-studio-card-group">
@@ -1830,7 +1840,7 @@ export function TemplateCustomizerStudio({
                           }
                           title="Atur ulang posisi dan zoom barcode QRIS dari file asli"
                         >
-                          ✂️ Atur Posisi / Zoom
+                          Atur Posisi / Zoom
                         </button>
                         {state.qrisPhoto.isCropped && (
                           <button
@@ -1865,8 +1875,8 @@ export function TemplateCustomizerStudio({
                   <label className="irv-studio-upload-zone">
                     <span className="irv-studio-upload-btn">
                       {state.qrisPhoto
-                        ? '🔄 Ganti Gambar Barcode QRIS'
-                        : '📲 Unggah Gambar Barcode QRIS'}
+                        ? 'Ganti Gambar Barcode QRIS'
+                        : 'Unggah Gambar Barcode QRIS'}
                     </span>
                     <span style={{ fontSize: '11px', color: '#7a6f62' }}>
                       Tamu dapat langsung scan atau mengunduh QRIS dari undangan
@@ -1887,7 +1897,7 @@ export function TemplateCustomizerStudio({
           {activeTab === 'patent' && (
             <>
               <div className="irv-studio-section-banner">
-                📋 Untuk menjaga kualitas visual setara undangan editorial mewah, elemen struktur dan artistik di bawah ini <strong>merupakan ketentuan desain baku</strong> dari tim <strong>IRVITE</strong> dan tidak dapat diubah.
+                Untuk menjaga kualitas visual setara undangan editorial mewah, elemen struktur dan artistik di bawah ini <strong>merupakan ketentuan desain baku</strong> dari tim <strong>IRVITE</strong> dan tidak dapat diubah.
               </div>
 
               {PATENTED_DESIGN_RULES.map((rule) => (
@@ -1897,7 +1907,7 @@ export function TemplateCustomizerStudio({
                       {rule.title}
                     </span>
                     <span className="irv-studio-patent-badge">
-                      📋 Ketentuan Desain
+                      Ketentuan Desain
                     </span>
                   </div>
                   <p className="irv-studio-patent-card__desc">
@@ -1933,8 +1943,8 @@ export function TemplateCustomizerStudio({
           <div className="irv-studio-canvas-hud">
             <span className="irv-studio-canvas-hud__badge">
               {viewportDevice === 'mobile'
-                ? '📱 iPhone / Smartphone • 390 × 812 px'
-                : '📲 iPad / Tablet • 768 × 920 px'}
+                ? 'Mobile View • 390 × 812 px'
+                : 'Tablet View • 768 × 920 px'}
             </span>
             <span className="irv-studio-canvas-hud__hint">
               Scroll di dalam layar perangkat untuk menjelajahi undangan
@@ -2051,9 +2061,9 @@ export function TemplateCustomizerStudio({
                   {(
                     [
                       { id: 'ALL', label: 'Semua Paket' },
-                      { id: 'UNDANGAN', label: '💌 Undangan Digital Saja' },
-                      { id: 'BUKU_TAMU', label: '📱 Undangan + Buku Tamu QR' },
-                      { id: 'CUSTOM', label: '🛠️ Rakit Sendiri' },
+                      { id: 'UNDANGAN', label: 'Undangan Digital Saja' },
+                      { id: 'BUKU_TAMU', label: 'Undangan + Buku Tamu QR' },
+                      { id: 'CUSTOM', label: 'Rakit Sendiri' },
                     ] as const
                   ).map((tab) => {
                     const active = modalCategoryFilter === tab.id;
@@ -2166,7 +2176,7 @@ export function TemplateCustomizerStudio({
                                   borderRadius: '999px',
                                 }}
                               >
-                                💌 Undangan Saja (Tanpa QR)
+                                Undangan Saja (Tanpa QR)
                               </span>
                               {card.popular && (
                                 <span
@@ -2280,8 +2290,8 @@ export function TemplateCustomizerStudio({
                                 }}
                               >
                                 {isBukuTamu
-                                  ? '📱 Undangan + Buku Tamu QR'
-                                  : '💌 Undangan Saja'}
+                                  ? 'Undangan + Buku Tamu QR'
+                                  : 'Undangan Saja'}
                               </span>
                               {pkg.popular && (
                                 <span
@@ -2393,7 +2403,7 @@ export function TemplateCustomizerStudio({
                           alignSelf: 'flex-start',
                         }}
                       >
-                        🛠️ Fleksibel A La Carte
+                        Fleksibel A La Carte
                       </span>
                       <strong style={{ fontSize: '0.88rem', color: '#14261c' }}>
                         Rakit Sendiri
@@ -2434,7 +2444,7 @@ export function TemplateCustomizerStudio({
                       color: '#1e293b',
                     }}
                   >
-                    ⚙️ Sesuaikan Kapasitas &amp; Add-on (
+                    Sesuaikan Kapasitas &amp; Add-on (
                     {getPackageDisplayLabel(selectedPackageCode)})
                   </div>
 
@@ -2973,7 +2983,7 @@ export function TemplateCustomizerStudio({
                           fontSize: '0.8rem',
                         }}
                       >
-                        ⚠️ {submitError}
+                        {submitError}
                       </div>
                     )}
 
@@ -3026,13 +3036,13 @@ export function TemplateCustomizerStudio({
                     >
                       {submitting
                         ? 'Menyimpan ke Dashboard Admin...'
-                        : '🚀 Simpan Draf & Lanjut ke WhatsApp Admin'}
+                        : 'Simpan Draf & Lanjut ke WhatsApp Admin'}
                     </button>
                   </form>
                 ) : submittedResult.savedToServer ? (
                   <div className="irv-studio-success-box">
                     <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>
-                      ✅ Draf Undangan Anda Berhasil Disiapkan!
+                      Draf Undangan Anda Berhasil Disiapkan!
                     </div>
                     <div style={{ fontSize: '0.82rem', lineHeight: 1.5 }}>
                       Kode Draf Dashboard Super Admin:{' '}
@@ -3066,7 +3076,7 @@ export function TemplateCustomizerStudio({
                           lineHeight: 1.45,
                         }}
                       >
-                        ⚠️ {submittedResult.droppedPhotosCount} dari{' '}
+                        {submittedResult.droppedPhotosCount} dari{' '}
                         {submittedResult.submittedPhotosCount} foto tidak
                         berhasil disimpan di server (tersimpan:{' '}
                         {submittedResult.savedPhotosCount} foto). Mohon kirimkan
@@ -3085,7 +3095,7 @@ export function TemplateCustomizerStudio({
                         display: 'block',
                       }}
                     >
-                      💬 Buka Chat WhatsApp Admin Sekarang →
+                      Buka Chat WhatsApp Admin Sekarang →
                     </a>
                   </div>
                 ) : (
@@ -3103,7 +3113,7 @@ export function TemplateCustomizerStudio({
                     }}
                   >
                     <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>
-                      ⚠️ Draf belum tersimpan di server
+                      Draf belum tersimpan di server
                     </div>
                     <div style={{ fontSize: '0.82rem', lineHeight: 1.5 }}>
                       Kami tidak dapat menyimpan draf Anda ke server saat ini.
@@ -3148,7 +3158,7 @@ export function TemplateCustomizerStudio({
                           padding: '8px 16px',
                         }}
                       >
-                        💬 Tetap Lanjut via WhatsApp →
+                        Tetap Lanjut via WhatsApp →
                       </a>
                     </div>
                   </div>

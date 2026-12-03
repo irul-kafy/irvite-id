@@ -2406,7 +2406,7 @@ export default function ClientTicketingPage() {
                       };
                     } else if (lowTier) {
                       stockBadge = {
-                        text: currentLang === 'EN' ? `🔥 ${lowTier.name.split(' ')[0]} Only ${lowTier.remainingQuota} Left` : `🔥 ${lowTier.name.split(' ')[0]} Sisa ${lowTier.remainingQuota} Tiket`,
+                        text: currentLang === 'EN' ? `${lowTier.name.split(' ')[0]} Only ${lowTier.remainingQuota} Left` : `${lowTier.name.split(' ')[0]} Sisa ${lowTier.remainingQuota} Tiket`,
                         bg: '#fff7ed',
                         color: '#c2410c',
                         border: '#fed7aa',

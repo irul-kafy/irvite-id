@@ -99,7 +99,6 @@ export function MediaManager({ eventId, templateId }: MediaManagerProps) {
     return (
       <div className="card">
         <div className="card-body" style={{ textAlign: 'center', padding: '3rem 1.5rem' }}>
-          <div style={{ fontSize: '2.5rem', marginBottom: '1rem' }}>🖼️</div>
           <h3 style={{ fontSize: '1.125rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>
             Belum Ada Template yang Dipilih
           </h3>
@@ -129,7 +128,6 @@ export function MediaManager({ eventId, templateId }: MediaManagerProps) {
     return (
       <div className="card">
         <div className="card-body" style={{ textAlign: 'center', padding: '3rem 1.5rem' }}>
-          <div style={{ fontSize: '2.5rem', marginBottom: '1rem' }}>ℹ️</div>
           <h3 style={{ fontSize: '1.125rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>
             Template Tidak Mendukung Slot Media Terstruktur
           </h3>
@@ -192,7 +190,7 @@ export function MediaManager({ eventId, templateId }: MediaManagerProps) {
             fontSize: '0.875rem',
           }}
         >
-          ⚠️ {errorMessage}
+          {errorMessage}
         </div>
       )}
 

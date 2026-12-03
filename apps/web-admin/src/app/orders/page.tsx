@@ -626,7 +626,6 @@ export default function OrdersPage() {
               textDecoration: 'none',
             }}
           >
-            <span>🏷️</span>
             <span>Master Paket &amp; Layanan</span>
           </Link>
         )}
@@ -972,7 +971,6 @@ export default function OrdersPage() {
                 lineHeight: 1.5,
               }}
             >
-              <span style={{ fontSize: '1.25rem' }}>⚠️</span>
               <div>
                 <div>Gagal Memuat Daftar Pesanan</div>
                 <div style={{ fontWeight: 400, fontSize: '0.85rem', color: '#991b1b', marginTop: '2px' }}>
@@ -1001,13 +999,12 @@ export default function OrdersPage() {
                   cursor: 'pointer',
                 }}
               >
-                🔄 Coba Muat Ulang Pesanan
+                Coba Muat Ulang Pesanan
               </button>
             </div>
           </div>
         ) : orders.length === 0 ? (
           <EmptyState
-            icon="📦"
             title="Tidak Ada Pesanan Ditemukan"
             description={
               searchQuery.trim()
@@ -1049,7 +1046,7 @@ export default function OrdersPage() {
                             rel="noopener noreferrer"
                             style={{ fontSize: '0.75rem', color: '#059669', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '3px', marginTop: '2px' }}
                           >
-                            📱 {order.clientWhatsapp}
+                            {order.clientWhatsapp}
                           </a>
                         )}
                       </td>
@@ -1061,7 +1058,7 @@ export default function OrdersPage() {
                           {order.event.title}
                         </Link>
                         <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                          📅 {formatSimpleDate(order.event.eventDate)}
+                          {formatSimpleDate(order.event.eventDate)}
                         </div>
                       </td>
                       <td style={{ padding: '0.85rem 1rem' }}>
@@ -1107,7 +1104,7 @@ export default function OrdersPage() {
                                 }}
                               >
                                 {isUnselected
-                                  ? '⚠️ Paket belum dipilih'
+                                  ? 'Paket belum dipilih'
                                   : `${getPackageDisplayLabel(order.packageCode, customName)} (${order.packageCode})`}
                               </span>
                               {maxGuests ? (
@@ -1201,12 +1198,12 @@ export default function OrdersPage() {
                         </div>
                         {expiry.variant === 'warning' && (
                           <span style={{ display: 'inline-block', fontSize: '0.6875rem', fontWeight: 700, padding: '1px 6px', borderRadius: '4px', background: '#fef3c7', color: '#b45309', border: '1px solid #fde68a', marginTop: '2px' }}>
-                            ⚠️ {expiry.label}
+                            {expiry.label}
                           </span>
                         )}
                         {expiry.variant === 'expired' && (
                           <span style={{ display: 'inline-block', fontSize: '0.6875rem', fontWeight: 700, padding: '1px 6px', borderRadius: '4px', background: '#fee2e2', color: '#b91c1c', border: '1px solid #fecaca', marginTop: '2px' }}>
-                            ⛔ {expiry.label}
+                            {expiry.label}
                           </span>
                         )}
                       </td>
@@ -1456,7 +1453,7 @@ export default function OrdersPage() {
                   whiteSpace: 'nowrap',
                 }}
               >
-                ⚙️ Master Tarif
+                Master Tarif
               </Link>
             </div>
 
@@ -1472,7 +1469,7 @@ export default function OrdersPage() {
                 }}
               >
                 <div style={{ fontWeight: 700, color: '#92400e', marginBottom: '5px' }}>
-                  ⚡ Terapkan Cepat dari Daftar Paket Kustom Super Admin:
+                  Terapkan Cepat dari Daftar Paket Kustom Super Admin:
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                   {masterConfig.customPresets.map((preset) => (
@@ -1806,7 +1803,7 @@ export default function OrdersPage() {
                           color: '#92400e',
                         }}
                       >
-                        <span>👑 Mode Paket Khusus &amp; Kustom Harga Per Layanan (Super Admin)</span>
+                        <span>Mode Paket Khusus &amp; Kustom Harga Per Layanan (Super Admin)</span>
                         <input
                           type="checkbox"
                           checked={enableSuperAdminCustom}

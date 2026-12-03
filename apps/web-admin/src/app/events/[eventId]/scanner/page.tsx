@@ -65,7 +65,7 @@ export default async function ScannerPage({
               gap: '0.25rem',
             }}
           >
-            <span>⚡</span> Buka Live Monitor Kehadiran
+            Buka Live Monitor Kehadiran
           </Link>
         </div>
       </header>

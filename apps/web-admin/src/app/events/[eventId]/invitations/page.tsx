@@ -832,7 +832,7 @@ export default function InvitationDistributionPage({
                                   style={{ color: '#059669', fontWeight: 600 }}
                                   title={`Dibuka ${inv.openCount}x. Terakhir dibuka: ${inv.lastOpenedAt ? new Date(inv.lastOpenedAt).toLocaleString('id-ID') : '-'}`}
                                 >
-                                  👁️ Dibuka {inv.openCount}x
+                                  Dibuka {inv.openCount}x
                                 </span>
                               ) : (
                                 <span style={{ color: 'var(--text-tertiary)' }}>

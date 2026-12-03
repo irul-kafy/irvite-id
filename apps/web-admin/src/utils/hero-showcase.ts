@@ -12,14 +12,14 @@ export const ALLOWED_SHOWCASE_EMBLEMS = [
 export type ShowcaseEmblemType = (typeof ALLOWED_SHOWCASE_EMBLEMS)[number];
 
 export const EMBLEM_LABELS: Record<ShowcaseEmblemType, string> = {
-  stars: '✨ Bintang Celestial (Aetheria)',
-  gunungan: '🏛️ Gunungan Jawa (Sekar Kedaton)',
-  minang: '🏠 Rumah Gadang (Ranah Cinta)',
-  nocturne: '🌙 Lingkar Bulan (Opaline Nocturne)',
-  castle: '🏰 Kastil Dongeng (Fairytale)',
-  crown: '👑 Mahkota Royal (Royal Velvet)',
-  floral: '🌸 Bunga Bali / Taman (Swarga Dewata)',
-  none: '⊘ Tanpa Emblem (Polos / Fokus Foto)',
+  stars: 'Bintang Celestial (Aetheria)',
+  gunungan: 'Gunungan Jawa (Sekar Kedaton)',
+  minang: 'Rumah Gadang (Ranah Cinta)',
+  nocturne: 'Lingkar Bulan (Opaline Nocturne)',
+  castle: 'Kastil Dongeng (Fairytale)',
+  crown: 'Mahkota Royal (Royal Velvet)',
+  floral: 'Bunga Bali / Taman (Swarga Dewata)',
+  none: 'Tanpa Emblem (Polos / Fokus Foto)',
 };
 
 export const ALLOWED_SHOWCASE_DAYS = [

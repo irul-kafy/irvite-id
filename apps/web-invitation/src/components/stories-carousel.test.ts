@@ -138,4 +138,27 @@ test('Stories Carousel & Client Portal Review Contract', async (t) => {
     assert.equal(emojiPattern.test(cropperSrc), false);
     assert.ok(modalSrc.includes('PhotoCropper'), 'Client Portal review modal must provide manual PhotoCropper');
   });
+
+  await t.test('entire web-invitation src contains zero pictorial color emojis', () => {
+    const srcRoot = path.resolve(__dirname, '..');
+    const pictorialEmojiRe =
+      /[\u{1F300}-\u{1FAFF}\u26A0\u2699\u26D4\u2611\u2614\u2615\u267B\u267F\u2693\u2696\u26A1\u2702-\u2705\u2708-\u270F\u2728\u274C\u274E\u2753-\u2755\u2757\u2795-\u2797\u27B0\u27BF\u231A\u231B\u23F0-\u23FA\uFE0F]/u;
+    const walk = (dir: string, out: string[] = []): string[] => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full, out);
+        else if (/\.(ts|tsx|css)$/.test(entry.name)) out.push(full);
+      }
+      return out;
+    };
+    for (const file of walk(srcRoot)) {
+      if (file.endsWith('.test.ts')) continue;
+      const content = fs.readFileSync(file, 'utf8');
+      assert.equal(
+        pictorialEmojiRe.test(content),
+        false,
+        `${path.relative(srcRoot, file)} must not contain pictorial emojis`,
+      );
+    }
+  });
 });

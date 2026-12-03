@@ -322,7 +322,6 @@ export function TemplateContentEditor({
     return (
       <div className="card">
         <div className="card-body" style={{ textAlign: 'center', padding: '3rem 1.5rem' }}>
-          <div style={{ fontSize: '2.5rem', marginBottom: '1rem' }}>📋</div>
           <h3 style={{ fontSize: '1.125rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>
             Belum Ada Template yang Dipilih
           </h3>
@@ -352,7 +351,6 @@ export function TemplateContentEditor({
     return (
       <div className="card">
         <div className="card-body" style={{ textAlign: 'center', padding: '3rem 1.5rem' }}>
-          <div style={{ fontSize: '2.5rem', marginBottom: '1rem' }}>ℹ️</div>
           <h3 style={{ fontSize: '1.125rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>
             Template Belum Mendukung Editor Terstruktur
           </h3>
@@ -368,7 +366,6 @@ export function TemplateContentEditor({
     return (
       <div className="card">
         <div className="card-body" style={{ textAlign: 'center', padding: '3rem 1.5rem' }}>
-          <div style={{ fontSize: '2.5rem', marginBottom: '1rem', color: 'var(--danger)' }}>⚠️</div>
           <h3 style={{ fontSize: '1.125rem', fontWeight: 600, color: 'var(--danger)', marginBottom: '0.5rem' }}>
             Gagal Memuat Formulir Template
           </h3>
@@ -478,7 +475,7 @@ export function TemplateContentEditor({
             gap: '0.5rem',
           }}
         >
-          <span>⚠️</span>
+          <span>!</span>
           <span>{errorMessage}</span>
         </div>
       )}

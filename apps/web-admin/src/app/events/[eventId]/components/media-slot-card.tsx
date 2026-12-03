@@ -359,7 +359,7 @@ export function MediaSlotCard({
               fontSize: '0.8125rem',
             }}
           >
-            ⚠️ {actionError}
+            {actionError}
           </div>
         )}
 
@@ -399,8 +399,20 @@ export function MediaSlotCard({
                   border: '1px dashed var(--admin-border)',
                 }}
               >
-                <div style={{ fontSize: '2rem', marginBottom: '0.5rem' }}>
-                  {isAudio ? '🎵' : '🖼️'}
+                <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '0.65rem', color: '#64748b' }} aria-hidden="true">
+                  {isAudio ? (
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M9 18V5l12-2v13" />
+                      <circle cx="6" cy="18" r="3" />
+                      <circle cx="18" cy="16" r="3" />
+                    </svg>
+                  ) : (
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                      <circle cx="8.5" cy="8.5" r="1.5" />
+                      <polyline points="21 15 16 10 5 21" />
+                    </svg>
+                  )}
                 </div>
                 <p className="text-sm text-secondary" style={{ marginBottom: '1rem' }}>
                   Belum ada {slot.label.toLowerCase()} yang diunggah.
@@ -452,7 +464,6 @@ export function MediaSlotCard({
                           lineHeight: 1.3,
                         }}
                       >
-                        <div style={{ fontSize: '1.25rem', marginBottom: '0.25rem' }}>🖼️</div>
                         Unggah ulang file
                       </div>
                     ) : (
@@ -475,14 +486,19 @@ export function MediaSlotCard({
                       height: '64px',
                       borderRadius: 'var(--radius-sm)',
                       background: 'var(--admin-accent-soft, #fef3c7)',
+                      color: '#92400e',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      fontSize: '1.75rem',
                       flexShrink: 0,
                     }}
+                    aria-hidden="true"
                   >
-                    🎵
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M9 18V5l12-2v13" />
+                      <circle cx="6" cy="18" r="3" />
+                      <circle cx="18" cy="16" r="3" />
+                    </svg>
                   </div>
                 )}
 
@@ -538,7 +554,13 @@ export function MediaSlotCard({
                   border: '1px dashed var(--admin-border)',
                 }}
               >
-                <div style={{ fontSize: '2rem', marginBottom: '0.5rem' }}>🖼️</div>
+                <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '0.65rem', color: '#64748b' }} aria-hidden="true">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                    <circle cx="8.5" cy="8.5" r="1.5" />
+                    <polyline points="21 15 16 10 5 21" />
+                  </svg>
+                </div>
                 <p className="text-sm text-secondary" style={{ marginBottom: '1rem' }}>
                   Belum ada foto galeri yang diunggah.
                 </p>
@@ -591,7 +613,7 @@ export function MediaSlotCard({
                               color: 'var(--text-secondary)',
                             }}
                           >
-                            🖼️ Pratinjau tidak tersedia
+                            Pratinjau tidak tersedia
                           </div>
                         ) : (
                           /* eslint-disable-next-line @next/next/no-img-element */

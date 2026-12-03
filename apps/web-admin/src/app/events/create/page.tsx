@@ -373,7 +373,7 @@ function CreateEventForm() {
                     .filter((sup) => sup.role === 'ADMIN')
                     .map((sup) => (
                       <option key={sup.id} value={sup.id}>
-                        👑 Supervisor (Admin) — {sup.email}
+                        Supervisor (Admin) — {sup.email}
                       </option>
                     ))}
                 </select>

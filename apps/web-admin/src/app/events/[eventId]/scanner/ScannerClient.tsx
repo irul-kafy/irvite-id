@@ -603,7 +603,7 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
         });
 
         setScanState('CHECKED_IN');
-        setOfflineToast('⚠️ Tamu dadakan tersimpan offline di perangkat. Akan otomatis dikirim saat online.');
+        setOfflineToast('Tamu dadakan tersimpan offline di perangkat. Akan otomatis dikirim saat online.');
         setTimeout(() => setOfflineToast(''), 5000);
         return;
       } catch (offlineErr: unknown) {
@@ -1270,7 +1270,7 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
 
           setScanState(isComplete ? 'ALREADY_CHECKED_IN' : 'CHECKED_IN');
           setOfflineToast(
-            '⚠️ Check-in tersimpan di perangkat offline. Akan otomatis disinkronkan saat online.',
+            'Check-in tersimpan di perangkat offline. Akan otomatis disinkronkan saat online.',
           );
           setTimeout(() => setOfflineToast(''), 5000);
           return;
@@ -1526,7 +1526,7 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
           <div className="scan-guest__tags">
             {isVipGuest && (
               <span className="scan-tag scan-tag--vip">
-                👑 TAMU KEHORMATAN (VIP)
+                TAMU KEHORMATAN (VIP)
               </span>
             )}
             {isFamilyGuest && (
@@ -1538,7 +1538,7 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
                   fontWeight: 700,
                 }}
               >
-                👨‍👩‍👧‍👦 KELUARGA MEMPELAI
+                KELUARGA MEMPELAI
               </span>
             )}
             {isCrewVendorGuest && (
@@ -1550,12 +1550,12 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
                   fontWeight: 700,
                 }}
               >
-                🎸 CREW / VENDOR PASS &amp; KUPON MAKAN
+                CREW / VENDOR PASS &amp; KUPON MAKAN
               </span>
             )}
             {guest.tableNumber && (
               <span className="scan-tag scan-tag--table" style={{ background: '#047857', color: '#ecfdf5', fontWeight: 700 }}>
-                📍 Meja: {guest.tableNumber}
+                Meja: {guest.tableNumber}
               </span>
             )}
             {categoryLabel && <span className="scan-tag scan-tag--category">{categoryLabel}</span>}
@@ -1645,7 +1645,6 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
         >
           {isVip && (
             <div className="vip-banner-card" aria-label="Status Tamu Kehormatan">
-              <span className="vip-crown-icon">👑</span>
               <span className="vip-badge-title">TAMU KEHORMATAN (VIP)</span>
               <span className="vip-badge-subtitle">Perlakukan dengan standar pelayanan tamu kehormatan</span>
             </div>
@@ -1667,7 +1666,6 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
                 marginBottom: '0.5rem',
               }}
             >
-              <span style={{ fontSize: '1.35rem', lineHeight: 1 }}>👨‍👩‍👧‍👦</span>
               <span style={{ fontSize: '0.82rem', fontWeight: 800, letterSpacing: '0.06em' }}>
                 KELUARGA BESAR MEMPELAI
               </span>
@@ -1693,7 +1691,6 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
                 marginBottom: '0.5rem',
               }}
             >
-              <span style={{ fontSize: '1.35rem', lineHeight: 1 }}>🎸</span>
               <span style={{ fontSize: '0.82rem', fontWeight: 800, letterSpacing: '0.06em' }}>
                 CREW / VENDOR PASS &amp; KONSUMSI
               </span>
@@ -1708,9 +1705,16 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
             aria-hidden="true"
           >
             {isVip ? (
-              <span style={{ fontSize: '26px' }}>⭐</span>
+              <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor">
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+              </svg>
             ) : isCrewVendor ? (
-              <span style={{ fontSize: '24px' }}>🎫</span>
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+                <path d="M13 5v2" />
+                <path d="M13 17v2" />
+                <path d="M13 11v2" />
+              </svg>
             ) : (
               <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                 <polyline points="20 6 9 17 4 12" />
@@ -1728,7 +1732,6 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
 
           {isVip && (
             <div className="vip-usher-guidance">
-              <span>🌟</span>
               <span>
                 <strong>Panduan Usher/Petugas:</strong> Antarkan tamu kehormatan langsung ke Meja {guest.tableNumber || 'VIP / Meja Utama'}.
               </span>
@@ -1751,7 +1754,6 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
                 fontSize: '0.8125rem',
               }}
             >
-              <span>👨‍👩‍👧‍👦</span>
               <span>
                 <strong>Panduan Petugas:</strong> Silakan arahkan keluarga ke{' '}
                 <strong>Meja {guest.tableNumber || 'Khusus Keluarga'}</strong>.
@@ -1775,7 +1777,6 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
                 fontSize: '0.8125rem',
               }}
             >
-              <span>🍱</span>
               <span>
                 <strong>Jatah Personel &amp; Konsumsi:</strong> Tercatat{' '}
                 <strong>
@@ -1803,7 +1804,7 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
                 border: '1px solid rgba(110, 231, 183, 0.4)',
               }}
             >
-              <span>📍 Silakan Arahkan ke:</span>
+              <span>Silakan Arahkan ke:</span>
               <strong style={{ color: '#ffffff' }}>Meja {guest.tableNumber}</strong>
             </div>
           )}
@@ -1857,7 +1858,7 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
                 transition: 'all 0.2s ease',
               }}
             >
-              {undoing ? 'Mengurungkan...' : '↩ Salah Input? Urungkan Check-in'}
+              {undoing ? 'Mengurungkan...' : 'Salah Input? Urungkan Check-in'}
             </button>
           </div>
         </div>
@@ -2016,7 +2017,7 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
               disabled={syncingOffline}
               id="btn-sync-offline-ops"
             >
-              {syncingOffline ? 'Mengirim...' : `🔄 Kirim ${pendingOpsCount} Data`}
+              {syncingOffline ? 'Mengirim...' : `Kirim ${pendingOpsCount} Data`}
             </button>
           )}
 
@@ -2136,7 +2137,7 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
             gap: '0.35rem',
           }}
         >
-          <span>📖</span> SOP Ringkas Petugas Scan
+          SOP Ringkas Petugas Scan
         </button>
       </div>
 
@@ -2173,7 +2174,6 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ fontSize: '1.25rem' }}>📋</span>
                 <h3 style={{ margin: 0, fontSize: '1.125rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                   SOP Petugas Scan Meja Registrasi
                 </h3>
@@ -2221,14 +2221,14 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
               <div style={{ padding: '0.75rem', borderRadius: '8px', background: '#fef2f2', border: '1px solid #fecaca' }}>
                 <strong style={{ fontSize: '0.875rem', color: '#991b1b' }}>4. Salah Input? Urungkan Seketika</strong>
                 <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.8125rem', color: '#7f1d1d', lineHeight: 1.4 }}>
-                  Bila salah scan atau keliru hitung pax, segera tekan tombol merah <strong>&ldquo;↩ Salah Input? Urungkan Check-in&rdquo;</strong> di kartu scan. Data langsung dibatalkan di sistem &amp; spreadsheet.
+                  Bila salah scan atau keliru hitung pax, segera tekan tombol merah <strong>&ldquo;Salah Input? Urungkan Check-in&rdquo;</strong> di kartu scan. Data langsung dibatalkan di sistem &amp; spreadsheet.
                 </p>
               </div>
 
               <div style={{ padding: '0.75rem', borderRadius: '8px', background: '#f0fdf4', border: '1px solid #bbf7d0' }}>
                 <strong style={{ fontSize: '0.875rem', color: '#166534' }}>5. Pantau Live Monitor</strong>
                 <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.8125rem', color: '#14532d', lineHeight: 1.4 }}>
-                  Gunakan tombol <em>⚡ Buka Live Monitor Kehadiran</em> di atas untuk memantau sisa kapasitas dan kehadiran tamu VIP.
+                  Gunakan tombol <em>Buka Live Monitor Kehadiran</em> di atas untuk memantau sisa kapasitas dan kehadiran tamu VIP.
                 </p>
               </div>
             </div>
@@ -2271,7 +2271,7 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
             <div className="quick-checkin-header">
               <div>
                 <h3>
-                  <span>🔍</span> Quick Check-In Tamu
+                  Quick Check-In Tamu
                 </h3>
                 <p>Cari nama tamu yang tidak membawa QR atau tanpa undangan cetak</p>
               </div>
@@ -2303,7 +2303,12 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
 
             {/* Search Input Bar */}
             <div className="quick-checkin-search-bar">
-              <span className="quick-checkin-search-icon" aria-hidden="true">🔍</span>
+              <span className="quick-checkin-search-icon" aria-hidden="true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="11" cy="11" r="8" />
+                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+              </span>
               <input
                 type="text"
                 className="quick-checkin-search-input"
@@ -2338,7 +2343,7 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
                 className={`quick-checkin-pill${categoryFilter === 'UNATTENDED' ? ' quick-checkin-pill--active' : ''}`}
                 onClick={() => setCategoryFilter('UNATTENDED')}
               >
-                ⏳ Belum Hadir ({unattendedCount})
+                Belum Hadir ({unattendedCount})
               </button>
               <button
                 type="button"
@@ -2433,7 +2438,7 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
                               onClick={() => void handleDirectCheckIn(guest)}
                               title="Check-In langsung 1-klik"
                             >
-                              {isBusy ? 'Memproses...' : '⚡ Check-In'}
+                              {isBusy ? 'Memproses...' : 'Check-In'}
                             </button>
                           </>
                         )}
@@ -2465,7 +2470,7 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
             <div className="quick-checkin-header">
               <div>
                 <h3>
-                  <span>➕</span> Registrasi Tamu Dadakan (OTS)
+                  Registrasi Tamu Dadakan (OTS)
                 </h3>
                 <p>Tambah tamu langsung dari meja penerima tamu &amp; presensikan seketika</p>
               </div>
@@ -2527,12 +2532,12 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
                     onChange={(e) => setWalkInCategory(e.target.value)}
                     disabled={walkInLoading}
                   >
-                    <option value="ON_THE_SPOT">⚡ On-The-Spot (Dadakan)</option>
-                    <option value="VIP">👑 VIP (Kehormatan)</option>
-                    <option value="VVIP">🌟 VVIP (Tamu Utama)</option>
-                    <option value="FAMILY">👨‍👩‍👧‍👦 Keluarga Mempelai</option>
-                    <option value="CREW_VENDOR">🎸 Kru / Vendor (Band, WO, MUA, Catering)</option>
-                    <option value="REGULAR">🎫 Reguler</option>
+                    <option value="ON_THE_SPOT">On-The-Spot (Dadakan)</option>
+                    <option value="VIP">VIP (Kehormatan)</option>
+                    <option value="VVIP">VVIP (Tamu Utama)</option>
+                    <option value="FAMILY">Keluarga Mempelai</option>
+                    <option value="CREW_VENDOR">Kru / Vendor (Band, WO, MUA, Catering)</option>
+                    <option value="REGULAR">Reguler</option>
                   </select>
                 </div>
               </div>
@@ -2555,7 +2560,7 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
                 className="walkin-submit-btn"
                 disabled={walkInLoading || !walkInName.trim()}
               >
-                {walkInLoading ? 'Mendaftarkan & Check-In...' : '⚡ Daftarkan & Langsung Check-In'}
+                {walkInLoading ? 'Mendaftarkan & Check-In...' : 'Daftarkan & Langsung Check-In'}
               </button>
             </form>
           </div>

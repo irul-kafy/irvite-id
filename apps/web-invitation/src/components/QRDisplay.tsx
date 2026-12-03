@@ -184,9 +184,9 @@ export default function QRDisplay({
 
       // 6. Badges (Table Number & Pax)
       const badges: string[] = [];
-      if (tableNumber) badges.push(`📍 Meja: ${tableNumber}`);
-      if (maxPax && maxPax > 1) badges.push(`👥 Maks. ${maxPax} Orang`);
-      else badges.push(`👥 1 Undangan`);
+      if (tableNumber) badges.push(`Meja: ${tableNumber}`);
+      if (maxPax && maxPax > 1) badges.push(`Maks. ${maxPax} Orang`);
+      else badges.push('1 Undangan');
 
       const badgeText = badges.join('   •   ');
       ctx.font = '700 15px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
@@ -352,7 +352,10 @@ export default function QRDisplay({
             letterSpacing: '0.02em',
           }}
         >
-          <span>📍</span>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+            <circle cx="12" cy="10" r="3" />
+          </svg>
           <span>Meja: {tableNumber}</span>
         </div>
       )}
@@ -411,7 +414,7 @@ export default function QRDisplay({
         </button>
 
         <p className="qr-offline-tip">
-          <span>💡</span> Download tiket agar registrasi di lokasi lebih cepat dan praktis.
+          Download tiket agar registrasi di lokasi lebih cepat dan praktis.
         </p>
       </div>
     </div>

@@ -331,7 +331,7 @@ export default function GuestCreatePage({
               </select>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)', marginTop: '0.25rem', display: 'block' }}>
                 {formData.category === 'CREW_VENDOR'
-                  ? '🎸 E-Pass Kru/Vendor & Kupon Makan (tidak mengurangi kuota tamu pengantin).'
+                  ? 'E-Pass Kru/Vendor & Kupon Makan (tidak mengurangi kuota tamu pengantin).'
                   : 'Pilih kategori untuk pembeda warna & arahan meja di Scanner.'}
               </span>
             </div>

@@ -309,7 +309,7 @@ export default function MasterPricingPage() {
               marginBottom: '0.4rem',
             }}
           >
-            👑 Khusus Super Admin
+            Khusus Super Admin
           </div>
           <h1
             style={{
@@ -886,7 +886,7 @@ export default function MasterPricingPage() {
 
                         {!isActive && (
                           <div style={{ fontSize: '0.72rem', color: '#b91c1c', fontWeight: 600, background: '#fee2e2', padding: '3px 8px', borderRadius: '6px' }}>
-                            🚫 Disembunyikan dari Katalog Landing Page
+                            Disembunyikan dari Katalog Landing Page
                           </div>
                         )}
 
@@ -1345,7 +1345,7 @@ export default function MasterPricingPage() {
 
                         {!isCardActive && (
                           <div style={{ fontSize: '0.72rem', color: '#b91c1c', fontWeight: 600, background: '#fee2e2', padding: '3px 8px', borderRadius: '6px' }}>
-                            🚫 Disembunyikan dari Landing Page
+                            Disembunyikan dari Landing Page
                           </div>
                         )}
 
@@ -1962,7 +1962,7 @@ export default function MasterPricingPage() {
                             cursor: 'pointer',
                           }}
                         >
-                          ⚡ Hitung Estimasi dari Master Tarif
+                          Hitung Estimasi dari Master Tarif
                         </button>
                       </div>
 

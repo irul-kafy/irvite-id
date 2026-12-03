@@ -401,12 +401,24 @@ export default function InvitationTemplate({
 
               <div className={s.heroMetaBar}>
                 <div className={s.heroDateBadge}>
-                  <span className={s.heroCalendarIcon}>🗓️</span>
+                  <span className={s.heroCalendarIcon} aria-hidden="true">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                      <line x1="16" y1="2" x2="16" y2="6" />
+                      <line x1="8" y1="2" x2="8" y2="6" />
+                      <line x1="3" y1="10" x2="21" y2="10" />
+                    </svg>
+                  </span>
                   <span>{longDate}</span>
                 </div>
                 {data.events[0]?.venue && (
                   <div className={s.heroVenueBadge}>
-                    <span>📍</span>
+                    <span aria-hidden="true">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                        <circle cx="12" cy="10" r="3" />
+                      </svg>
+                    </span>
                     <span>{data.events[0].venue}</span>
                   </div>
                 )}
@@ -513,7 +525,14 @@ export default function InvitationTemplate({
                 {bride.portrait?.src ? (
                   <div className={s.portrait}>
                     <Photo image={bride.portrait} alt={bride.name} />
-                    <span className={s.portraitZoomHint}>🔍</span>
+                    <span className={s.portraitZoomHint} aria-hidden="true">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <circle cx="11" cy="11" r="8" />
+                        <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                        <line x1="11" y1="8" x2="11" y2="14" />
+                        <line x1="8" y1="11" x2="14" y2="11" />
+                      </svg>
+                    </span>
                   </div>
                 ) : (
                   <div className={s.initialMedallion}>
@@ -552,7 +571,14 @@ export default function InvitationTemplate({
                 {groom.portrait?.src ? (
                   <div className={s.portrait}>
                     <Photo image={groom.portrait} alt={groom.name} />
-                    <span className={s.portraitZoomHint}>🔍</span>
+                    <span className={s.portraitZoomHint} aria-hidden="true">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <circle cx="11" cy="11" r="8" />
+                        <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                        <line x1="11" y1="8" x2="11" y2="14" />
+                        <line x1="8" y1="11" x2="14" y2="11" />
+                      </svg>
+                    </span>
                   </div>
                 ) : (
                   <div className={s.initialMedallion}>
@@ -691,7 +717,12 @@ export default function InvitationTemplate({
 
           {data.events[0] && (
             <div className={s.venueHighlight} data-reveal="rise">
-              <span className={s.venuePin} aria-hidden="true">📍</span>
+              <span className={s.venuePin} aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                  <circle cx="12" cy="10" r="3" />
+                </svg>
+              </span>
               <div>
                 <h3>{data.events[0].venue}</h3>
                 <p>{data.events[0].address}</p>
@@ -754,7 +785,7 @@ export default function InvitationTemplate({
                 <div key={acc.id || idx} className={s.bankCard}>
                   <div className={s.bankCardTop}>
                     <span className={s.bankProvider}>{acc.provider}</span>
-                    <span className={s.giftIcon} aria-hidden="true">🎁</span>
+                    <span className={s.giftIcon} aria-hidden="true">✦</span>
                   </div>
                   <span className={s.bankCardLabel}>NOMOR REKENING</span>
                   <p className={s.accountNumber}>{acc.number}</p>
@@ -871,7 +902,19 @@ export default function InvitationTemplate({
             aria-label={playing ? 'Matikan musik' : 'Putar musik'}
             title={playing ? 'Matikan musik' : 'Putar musik'}
           >
-            {playing ? '♫' : '🔇'}
+            {playing ? (
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M9 18V5l12-2v13" />
+                <circle cx="6" cy="18" r="3" />
+                <circle cx="18" cy="16" r="3" />
+              </svg>
+            ) : (
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                <line x1="23" y1="9" x2="17" y2="15" />
+                <line x1="17" y1="9" x2="23" y2="15" />
+              </svg>
+            )}
           </button>
         )}
       </div>
@@ -918,32 +961,26 @@ export default function InvitationTemplate({
       {/* Bottom Sticky Navigation */}
       <nav className={s.bottomNav} aria-label="Navigasi undangan">
         <a href="#home">
-          <span>🏛️</span>
           <span>Beranda</span>
         </a>
         <a href="#couple">
-          <span>🤍</span>
           <span>Mempelai</span>
         </a>
         {hasStory && (
           <a href="#story">
-            <span>📜</span>
             <span>Kisah</span>
           </a>
         )}
         <a href="#event">
-          <span>📅</span>
           <span>Acara</span>
         </a>
         {data.features.gift && (
           <a href="#gift">
-            <span>🎁</span>
             <span>Gift</span>
           </a>
         )}
         {(rsvpSlot || qrSlot) && (
           <a href="#guest-pass">
-            <span>🎟️</span>
             <span>RSVP &amp; QR</span>
           </a>
         )}

@@ -146,7 +146,7 @@ export default function TemplateAdminPreviewPage() {
               }}
               title="Pratinjau resmi template di domain irvite-admin"
             >
-              🔒 PRATINJAU ADMIN
+              PRATINJAU ADMIN
             </span>
           </div>
         </div>
@@ -189,7 +189,11 @@ export default function TemplateAdminPreviewPage() {
             }}
             title="Pratinjau Layar Laptop / Desktop (Penuh)"
           >
-            <span>🖥️</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+              <line x1="8" y1="21" x2="16" y2="21" />
+              <line x1="12" y1="17" x2="12" y2="21" />
+            </svg>
             <span>Desktop</span>
           </button>
 
@@ -217,7 +221,10 @@ export default function TemplateAdminPreviewPage() {
             }}
             title="Pratinjau Tablet (768 × 920 px)"
           >
-            <span>📲</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="4" y="2" width="16" height="20" rx="2" ry="2" />
+              <line x1="12" y1="18" x2="12.01" y2="18" />
+            </svg>
             <span>Tablet</span>
           </button>
 
@@ -245,7 +252,10 @@ export default function TemplateAdminPreviewPage() {
             }}
             title="Pratinjau Layar HP / Smartphone (390 × 812 px)"
           >
-            <span>📱</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
+              <line x1="12" y1="18" x2="12.01" y2="18" />
+            </svg>
             <span>HP (Mobile)</span>
           </button>
 
@@ -357,8 +367,8 @@ export default function TemplateAdminPreviewPage() {
               }}
             >
               {viewportDevice === 'mobile'
-                ? '📱 iPhone / Smartphone • 390 × 812 px'
-                : '📲 iPad / Tablet • 768 × 920 px'}
+                ? 'Mobile View • 390 × 812 px'
+                : 'Tablet View • 768 × 920 px'}
             </span>
             <span style={{ color: '#8fa399', fontSize: '0.74rem' }}>
               Scroll di dalam layar perangkat untuk menjelajahi undangan

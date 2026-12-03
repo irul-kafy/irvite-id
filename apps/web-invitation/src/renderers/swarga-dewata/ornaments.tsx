@@ -359,7 +359,7 @@ export function SangaMandalaMapSvg({
         fontWeight="700"
         letterSpacing="1"
       >
-        📍 {venueLabel.slice(0, 24).toUpperCase()}
+        {venueLabel.slice(0, 24).toUpperCase()}
       </text>
 
       {/* Street Name Tag */}

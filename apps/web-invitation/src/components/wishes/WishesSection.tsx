@@ -157,7 +157,6 @@ export function WishesSection({
           <h2 className={styles.title}>{title}</h2>
           <p className={styles.description}>{description}</p>
           <div className={styles.counterBadge}>
-            <span>💌</span>
             <span>{items.length} Doa Restu Masuk</span>
           </div>
         </div>
@@ -229,7 +228,6 @@ export function WishesSection({
 
       <div className={styles.feedHeaderRow}>
         <h3 className={styles.feedTitle}>
-          <span>📖</span>
           <span>Buku Doa Tamu</span>
         </h3>
         <span className={styles.counterBadge}>{items.length} pesan</span>
@@ -250,7 +248,6 @@ export function WishesSection({
                   <div className={styles.authorInfo}>
                     <strong className={styles.authorName}>{item.name}</strong>
                     <span className={styles.timeAgo}>
-                      <span aria-hidden="true">🕒</span>
                       {dateText}
                     </span>
                   </div>
@@ -261,9 +258,6 @@ export function WishesSection({
           })
         ) : (
           <div className={styles.emptyState}>
-            <span className={styles.emptyIcon} aria-hidden="true">
-              🕊️
-            </span>
             <p className={styles.emptyTitle}>Belum ada untaian doa</p>
             <p className={styles.emptyDesc}>
               Jadilah yang pertama menitipkan doa restu dan ucapan selamat untuk mengiringi langkah kedua mempelai.

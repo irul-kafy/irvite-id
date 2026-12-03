@@ -597,8 +597,8 @@ export default function StaffClient() {
               }}
             >
               <option value="ALL">Semua Peran</option>
-              <option value="ADMIN">👑 Admin (WO)</option>
-              <option value="STAFF">🎫 Staff Scanner</option>
+              <option value="ADMIN">Admin (WO)</option>
+              <option value="STAFF">Staff Scanner</option>
             </select>
           </div>
 
@@ -677,7 +677,7 @@ export default function StaffClient() {
                       <span
                         className={`staff-role-badge ${staff.role === 'ADMIN' ? 'role-admin' : 'role-staff'}`}
                       >
-                        {staff.role === 'ADMIN' ? '👑 Admin (WO)' : '🎫 Staff Scanner'}
+                        {staff.role === 'ADMIN' ? 'Admin (WO)' : 'Staff Scanner'}
                       </span>
                     </td>
                     <td>
@@ -828,8 +828,8 @@ export default function StaffClient() {
                     onChange={(e) => setCreateRole(e.target.value as "STAFF" | "ADMIN")}
                     disabled={createLoading}
                   >
-                    <option value="STAFF">🎫 Staff (Operator Scanner Check-In)</option>
-                    <option value="ADMIN">👑 Admin (Pengelola Acara / Wedding Organizer)</option>
+                    <option value="STAFF">Staff (Operator Scanner Check-In)</option>
+                    <option value="ADMIN">Admin (Pengelola Acara / Wedding Organizer)</option>
                   </select>
                   <div className="form-hint">
                     {createRole === "ADMIN"

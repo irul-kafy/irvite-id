@@ -535,7 +535,7 @@ export default function ShowcaseLandingStudioPage() {
             </span>
             {isDirty && (
               <span className="showcase-pill showcase-pill--dirty">
-                ⚠ Ada perubahan belum disimpan
+                Ada perubahan belum disimpan
               </span>
             )}
           </div>
@@ -680,7 +680,7 @@ export default function ShowcaseLandingStudioPage() {
                       onClick={() => handleAddFromImportedTemplate(tpl)}
                     >
                       <strong style={{ fontSize: '0.82rem' }}>
-                        📦 {tpl.name}
+                        {tpl.name}
                       </strong>
                       <span className="sc-hint">
                         Paket Template Impor ({tpl.themeCode})
@@ -1215,7 +1215,7 @@ export default function ShowcaseLandingStudioPage() {
                   >
                     {uploadingField === 'bg'
                       ? 'Mengunggah…'
-                      : '📤 Upload Foto Background (Maks 2MB)'}
+                      : 'Upload Foto Background (Maks 2MB)'}
                   </button>
 
                   <select
@@ -1272,7 +1272,7 @@ export default function ShowcaseLandingStudioPage() {
                   >
                     {uploadingField === 'arch'
                       ? 'Mengunggah…'
-                      : '📤 Upload Foto Tengah'}
+                      : 'Upload Foto Tengah'}
                   </button>
                   {selectedSlide.hasArchPhoto && (
                     <button

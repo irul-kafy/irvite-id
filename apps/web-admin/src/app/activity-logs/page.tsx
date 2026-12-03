@@ -167,7 +167,6 @@ export default function ActivityLogsPage() {
           </div>
         ) : logs.length === 0 ? (
           <EmptyState
-            icon="📜"
             title="Belum Ada Log Aktivitas"
             description={
               search.trim()

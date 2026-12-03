@@ -626,7 +626,7 @@ export function QrisStandeeDisplay({
 <body>
   <div class="print-toolbar">
     <span>Ukuran Cetak: <strong>${sizeSpec.label}</strong></span>
-    <button onclick="window.print()">🖨️ Cetak / Simpan PDF</button>
+    <button onclick="window.print()">Cetak / Simpan PDF</button>
   </div>
   <div class="standee-sheet">
     <div class="frame-outer"></div>
@@ -673,7 +673,6 @@ export function QrisStandeeDisplay({
         >
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{ fontSize: '1.35rem' }}>🪪</span>
               <h2
                 style={{
                   fontSize: '1.15rem',
@@ -703,7 +702,7 @@ export function QrisStandeeDisplay({
               disabled={!qrisImageUrl}
               id="btn-qris-fullscreen"
             >
-              🖥️ Mode Layar Penuh (Tablet Meja)
+              Mode Layar Penuh (Tablet Meja)
             </button>
             <button
               type="button"
@@ -712,7 +711,7 @@ export function QrisStandeeDisplay({
               disabled={!qrisImageUrl}
               id="btn-qris-print"
             >
-              🖨️ Cetak Pajangan Akrilik / PDF
+              Cetak Pajangan Akrilik / PDF
             </button>
           </div>
         </div>
@@ -841,7 +840,14 @@ export function QrisStandeeDisplay({
                     background: 'var(--admin-surface-raised, #f8fafc)',
                   }}
                 >
-                  <div style={{ fontSize: '2rem', marginBottom: '0.5rem' }}>📲</div>
+                  <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '0.65rem', color: '#64748b' }} aria-hidden="true">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="3" y="3" width="7" height="7" />
+                      <rect x="14" y="3" width="7" height="7" />
+                      <rect x="14" y="14" width="7" height="7" />
+                      <rect x="3" y="14" width="7" height="7" />
+                    </svg>
+                  </div>
                   <div
                     style={{
                       fontWeight: 600,
@@ -1157,7 +1163,6 @@ export function QrisStandeeDisplay({
                           fontSize: isTwoAccounts ? '0.68rem' : '0.75rem',
                         }}
                       >
-                        <span style={{ fontSize: isTwoAccounts ? '1.35rem' : '1.75rem', marginBottom: '0.25rem' }}>📷</span>
                         <span>Unggah QRIS di panel kiri untuk melihat pratinjau</span>
                       </div>
                     )}

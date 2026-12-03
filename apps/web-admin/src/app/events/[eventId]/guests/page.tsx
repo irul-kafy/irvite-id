@@ -856,7 +856,6 @@ export default function GuestListPage({
                   }}
                   title={event.clientPortalEnabled !== false ? 'Portal klien terbuka untuk pengantin' : 'Portal klien terkunci oleh admin'}
                 >
-                  <span>{event.clientPortalEnabled !== false ? '📱' : '🔒'}</span>
                   Portal: {event.clientPortalEnabled !== false ? 'Terbuka' : 'Terkunci'}
                 </span>
               </div>
@@ -1091,7 +1090,6 @@ export default function GuestListPage({
             }}
             title="Buka atau bagikan portal kelola tamu khusus untuk pengantin / klien"
           >
-            <span>📱</span>
             Portal Klien
           </button>
 
@@ -1109,7 +1107,6 @@ export default function GuestListPage({
               color: 'var(--status-success, #059669)',
             }}
           >
-            <span>⚡</span>
             Live Monitor
           </button>
 
@@ -1239,7 +1236,6 @@ export default function GuestListPage({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <span style={{ fontSize: '1.25rem' }}>🔒</span>
             <div>
               <strong style={{ color: 'var(--text-primary)', fontSize: '0.875rem', display: 'block' }}>
                 Akses Portal Klien Sedang Dikunci (Nonaktif)
@@ -2304,7 +2300,6 @@ export default function GuestListPage({
                   gap: '0.5rem',
                 }}
               >
-                <span>📱</span>
                 <span>Portal Kelola Tamu Klien</span>
               </h2>
               <button
@@ -2411,7 +2406,6 @@ export default function GuestListPage({
                 }}
                 title="Membuat kunci baru sehingga tautan portal lama otomatis hangus"
               >
-                <span>🔄</span>
                 <span>Reset / Buat Kunci Baru</span>
               </button>
             </div>

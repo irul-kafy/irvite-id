@@ -524,7 +524,6 @@ export default function EventDetailPage({
     return (
       <div className="card">
         <div className="card-body" style={{ textAlign: 'center', padding: '3rem 1.5rem' }}>
-          <div style={{ fontSize: '2.5rem', marginBottom: '1rem', color: 'var(--danger)' }}>⚠️</div>
           <h2 style={{ fontSize: '1.25rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>
             Data Acara Tidak Ditemukan
           </h2>
@@ -722,7 +721,7 @@ export default function EventDetailPage({
           onClick={() => handleTabChange('qris')}
           id="tab-qris-btn"
         >
-          Pajangan QRIS Meja 🪪
+          Pajangan QRIS Meja
         </button>
         <button
           type="button"
@@ -732,7 +731,7 @@ export default function EventDetailPage({
           onClick={() => handleTabChange('wishes')}
           id="tab-wishes-btn"
         >
-          Doa &amp; Ucapan 💬
+          Doa &amp; Ucapan
         </button>
         <button
           type="button"
@@ -748,7 +747,7 @@ export default function EventDetailPage({
             onClick={() => router.push(`/events/${event.id}/monitor`)}
             style={{ color: 'var(--status-success, #059669)', fontWeight: 600 }}
           >
-            Live Monitor ⚡
+            Live Monitor
           </button>
         )}
         <button
@@ -906,7 +905,7 @@ export default function EventDetailPage({
                               : 'var(--text-secondary)',
                         }}
                       >
-                        {event.user.role === 'ADMIN' ? '👑 Supervisor' : '🛡️ Super Admin'}
+                        {event.user.role === 'ADMIN' ? 'Supervisor' : 'Super Admin'}
                       </span>
                     </div>
                   </div>
@@ -932,7 +931,7 @@ export default function EventDetailPage({
               <div className="card-header flex-between" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
                 <div>
                   <h2 className="card-header__title" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <span>👑 Penugasan Supervisor / PIC Acara</span>
+                    <span>Penugasan Supervisor / PIC Acara</span>
                   </h2>
                   <p className="text-xs text-muted" style={{ margin: '0.25rem 0 0 0' }}>
                     Tugaskan acara pernikahan ini ke akun Admin (Supervisor / WO) untuk penyiapan pra-acara (konten, galeri, tamu, undangan) hingga pengawasan hari-H.
@@ -962,7 +961,7 @@ export default function EventDetailPage({
                       color: supervisorFeedback.type === 'success' ? '#065f46' : '#b91c1c',
                     }}
                   >
-                    {supervisorFeedback.type === 'success' ? '✓ ' : '⚠️ '}
+                    {supervisorFeedback.type === 'success' ? '✓ ' : ''}
                     {supervisorFeedback.message}
                   </div>
                 )}
@@ -982,8 +981,8 @@ export default function EventDetailPage({
                       {supervisors.map((sup) => (
                         <option key={sup.id} value={sup.id}>
                           {sup.role === 'ADMIN'
-                            ? `👑 Supervisor (Admin) — ${sup.email}`
-                            : `🛡️ Super Admin — ${sup.email}`}
+                            ? `Supervisor (Admin) — ${sup.email}`
+                            : `Super Admin — ${sup.email}`}
                         </option>
                       ))}
                     </select>
@@ -1011,7 +1010,7 @@ export default function EventDetailPage({
             <div className="card-header flex-between" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
               <div>
                 <h2 className="card-header__title" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <span>📊 Statistik Undangan &amp; Aktivitas Tamu</span>
+                  <span>Statistik Undangan &amp; Aktivitas Tamu</span>
                   {loadingStats && <span className="text-xs text-muted font-normal">(Memperbarui...)</span>}
                 </h2>
                 <p className="text-xs text-muted" style={{ margin: '0.25rem 0 0 0' }}>
@@ -1145,7 +1144,7 @@ export default function EventDetailPage({
                                         style={{ fontSize: '0.75rem', padding: '0.25rem 0.5rem' }}
                                         title="Salin Tautan Undangan"
                                       >
-                                        {copiedLinkCode === guest.uniqueCode ? '✓ Tersalin' : '📋 Salin'}
+                                        {copiedLinkCode === guest.uniqueCode ? '✓ Tersalin' : 'Salin'}
                                       </button>
                                       <a
                                         href={waUrl}
@@ -1163,7 +1162,7 @@ export default function EventDetailPage({
                                           textDecoration: 'none',
                                         }}
                                       >
-                                        <span>💬 Kirim WA</span>
+                                        <span>Kirim WA</span>
                                       </a>
                                     </div>
                                   </td>
@@ -1177,7 +1176,7 @@ export default function EventDetailPage({
                   ) : (
                     <div style={{ borderTop: '1px solid var(--admin-border)', paddingTop: '1rem', color: 'var(--text-secondary)', fontSize: '0.875rem' }}>
                       {invitationStats.summary.totalInvitations > 0
-                        ? '🎉 Luar biasa! Semua tamu yang memiliki undangan personal telah membuka tautan mereka.'
+                        ? 'Semua tamu yang memiliki undangan personal telah membuka tautan mereka.'
                         : 'Belum ada undangan personal yang dibuat untuk acara ini. Buat undangan di menu Tamu & Undangan.'}
                     </div>
                   )}
@@ -1300,7 +1299,10 @@ export default function EventDetailPage({
               id="hub-client-portal-card"
             >
               <div className="action-card__icon-wrap stat-card__icon-wrap--emerald">
-                <span style={{ fontSize: '1.25rem' }}>📱</span>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
+                  <line x1="12" y1="18" x2="12.01" y2="18" />
+                </svg>
               </div>
               <div style={{ flex: 1 }}>
                 <div className="action-card__title" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -1320,11 +1322,11 @@ export default function EventDetailPage({
                         e.stopPropagation();
                         if (event.clientPortalUrl && navigator.clipboard?.writeText) {
                           navigator.clipboard.writeText(event.clientPortalUrl);
-                          alert('✅ Tautan Portal Mandiri Klien berhasil disalin ke clipboard!');
+                          alert('Tautan Portal Mandiri Klien berhasil disalin ke clipboard!');
                         }
                       }}
                     >
-                      📋 Salin Tautan Portal
+                      Salin Tautan Portal
                     </button>
                     <a
                       href={event.clientPortalUrl}
@@ -1411,7 +1413,9 @@ export default function EventDetailPage({
               style={!isQrCheckInEnabled ? { opacity: 0.65 } : undefined}
             >
               <div className="action-card__icon-wrap" style={{ background: 'rgba(16, 185, 129, 0.15)', color: '#059669' }}>
-                <span style={{ fontSize: '1.25rem' }}>⚡</span>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+                </svg>
               </div>
               <div>
                 <div className="action-card__title" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -1464,7 +1468,12 @@ export default function EventDetailPage({
               id="hub-qris-standee-card"
             >
               <div className="action-card__icon-wrap" style={{ background: 'rgba(217, 119, 6, 0.14)', color: '#b45309' }}>
-                <span style={{ fontSize: '1.25rem' }}>🪪</span>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="7" height="7" />
+                  <rect x="14" y="3" width="7" height="7" />
+                  <rect x="14" y="14" width="7" height="7" />
+                  <rect x="3" y="14" width="7" height="7" />
+                </svg>
               </div>
               <div>
                 <div className="action-card__title" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -1490,7 +1499,9 @@ export default function EventDetailPage({
               id="hub-wishes-card"
             >
               <div className="action-card__icon-wrap" style={{ background: 'rgba(99, 102, 241, 0.14)', color: '#6366f1' }}>
-                <span style={{ fontSize: '1.25rem' }}>💬</span>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                </svg>
               </div>
               <div>
                 <div className="action-card__title">
@@ -1515,7 +1526,7 @@ export default function EventDetailPage({
               style={{ textDecoration: 'none', color: 'inherit' }}
             >
               <div className="action-card__icon-wrap" style={{ background: 'rgba(59, 130, 246, 0.14)', color: '#2563eb' }}>
-                <span style={{ fontSize: '1.25rem' }}>📄</span>
+                <IconDocument />
               </div>
               <div>
                 <div className="action-card__title" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>

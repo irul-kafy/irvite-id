@@ -671,8 +671,8 @@ export default function EventsPage() {
                               title="Penanggung Jawab / Supervisor Acara"
                             >
                               {event.user.role === 'ADMIN'
-                                ? `👑 Supervisor: ${event.user.email}`
-                                : `🛡️ Super Admin`}
+                                ? `Supervisor: ${event.user.email}`
+                                : 'Super Admin'}
                             </span>
                           </>
                         )}
@@ -697,14 +697,14 @@ export default function EventsPage() {
                         if (diffDays <= 0) {
                           return (
                             <span style={{ fontSize: '0.6875rem', fontWeight: 600, color: '#dc2626', background: '#fee2e2', padding: '1px 5px', borderRadius: '4px', marginTop: '2px', display: 'inline-block' }}>
-                              ⛔ Kedaluwarsa
+                              Kedaluwarsa
                             </span>
                           );
                         }
                         if (diffDays <= 7) {
                           return (
                             <span style={{ fontSize: '0.6875rem', fontWeight: 600, color: '#b45309', background: '#fef3c7', padding: '1px 5px', borderRadius: '4px', marginTop: '2px', display: 'inline-block' }}>
-                              ⚠️ Berakhir dlm {diffDays} hr
+                              Berakhir dlm {diffDays} hr
                             </span>
                           );
                         }
@@ -873,8 +873,8 @@ export default function EventsPage() {
                           }}
                         >
                           {event.user.role === 'ADMIN'
-                            ? `👑 Supervisor: ${event.user.email}`
-                            : `🛡️ Super Admin`}
+                            ? `Supervisor: ${event.user.email}`
+                            : 'Super Admin'}
                         </span>
                       )}
                     </div>
@@ -905,7 +905,7 @@ export default function EventsPage() {
                       return (
                         <div>
                           <span style={{ fontSize: '0.6875rem', fontWeight: 600, color: '#dc2626', background: '#fee2e2', padding: '1px 5px', borderRadius: '4px', display: 'inline-block' }}>
-                            ⛔ Kedaluwarsa
+                            Kedaluwarsa
                           </span>
                         </div>
                       );
@@ -914,7 +914,7 @@ export default function EventsPage() {
                       return (
                         <div>
                           <span style={{ fontSize: '0.6875rem', fontWeight: 600, color: '#b45309', background: '#fef3c7', padding: '1px 5px', borderRadius: '4px', display: 'inline-block' }}>
-                            ⚠️ Berakhir dlm {diffDays} hr
+                            Berakhir dlm {diffDays} hr
                           </span>
                         </div>
                       );

@@ -886,7 +886,6 @@ export function RoyalVelvetRenderer({
               langkah mulia kedua mempelai.
             </p>
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E5C88E]/15 border border-[#E5C88E]/30 text-[#E5C88E] text-xs font-semibold mt-3">
-              <span>💌</span>
               <span>{wishes.length} Doa Restu Masuk</span>
             </div>
           </div>
@@ -963,7 +962,6 @@ export function RoyalVelvetRenderer({
               ))
             ) : (
               <div className="text-center py-10 px-4 rounded-xl border border-dashed border-[#E5C88E]/30 bg-[#14080B]/60 text-[#D2C2B0]">
-                <span className="text-3xl block mb-2" aria-hidden="true">🕊️</span>
                 <strong className="block text-sm text-[#F4DFB0] mb-1">Belum Ada Untaian Doa</strong>
                 <p className="text-xs max-w-xs mx-auto">Jadilah yang pertama menitipkan doa dan ucapan restu bagi kedua mempelai.</p>
               </div>
