@@ -27,8 +27,8 @@ function StoryStarSvg({ size = 14 }: { size?: number }) {
 function StoryPlaySvg() {
   return (
     <svg
-      width="20"
-      height="20"
+      width="14"
+      height="14"
       viewBox="0 0 24 24"
       fill="currentColor"
       aria-hidden="true"
@@ -56,6 +56,25 @@ function StoryCheckSvg() {
   );
 }
 
+function StoryCloseSvg() {
+  return (
+    <svg
+      width="13"
+      height="13"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <line x1="18" y1="6" x2="6" y2="18" />
+      <line x1="6" y1="6" x2="18" y2="18" />
+    </svg>
+  );
+}
+
 function StoryCard({ item }: { item: PublicStoryItem }) {
   const [playingVideo, setPlayingVideo] = useState(false);
 
@@ -74,86 +93,94 @@ function StoryCard({ item }: { item: PublicStoryItem }) {
     resolvedPoster ||
     (ytId ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg` : '');
 
+  const hasImageBg = item.mediaType === 'image' && Boolean(resolvedImage);
+  const hasVideo = item.mediaType === 'video' && Boolean(resolvedVideo);
+  const isMediaCard = hasImageBg || hasVideo;
+
   return (
-    <article className="story-card">
-      {item.mediaType === 'image' && resolvedImage && (
-        <div className="story-media">
+    <article
+      className={`story-card ${
+        isMediaCard ? 'story-card--media' : 'story-card--editorial'
+      } ${playingVideo ? 'story-card--playing' : ''}`}
+    >
+      {hasImageBg && (
+        <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
+            className="story-card__bg"
             src={resolvedImage}
             alt={item.coupleNames}
             loading="lazy"
           />
-        </div>
+          <div className="story-card__scrim" aria-hidden="true" />
+        </>
       )}
 
-      {item.mediaType === 'video' && resolvedVideo && (
-        <div className="story-media">
-          {playingVideo ? (
-            ytId ? (
-              <iframe
-                src={`https://www.youtube.com/embed/${ytId}?autoplay=1&rel=0`}
-                title={`Video testimoni ${item.coupleNames}`}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-              />
-            ) : (
-              <video
-                src={resolvedVideo}
-                poster={resolvedPoster || undefined}
-                controls
-                autoPlay
-                playsInline
-              />
-            )
+      {hasVideo && !playingVideo && (
+        <>
+          {videoThumb ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              className="story-card__bg"
+              src={videoThumb}
+              alt={`Preview video ${item.coupleNames}`}
+              loading="lazy"
+            />
           ) : (
-            <>
-              {videoThumb ? (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img
-                  src={videoThumb}
-                  alt={`Preview video ${item.coupleNames}`}
-                  loading="lazy"
-                />
-              ) : (
-                <video
-                  src={`${resolvedVideo}#t=0.1`}
-                  preload="metadata"
-                  muted
-                  playsInline
-                />
-              )}
-              <button
-                type="button"
-                className="story-play-overlay"
-                onClick={() => setPlayingVideo(true)}
-                aria-label={`Putar video cerita ${item.coupleNames}`}
-              >
-                <span className="story-play-circle">
-                  <StoryPlaySvg />
-                </span>
-                <span className="story-play-label">Putar Video</span>
-              </button>
-            </>
+            <video
+              className="story-card__bg"
+              src={`${resolvedVideo}#t=0.1`}
+              preload="metadata"
+              muted
+              playsInline
+            />
           )}
-        </div>
+          <div className="story-card__scrim" aria-hidden="true" />
+        </>
       )}
 
-      <div className="story-body">
-        <div>
+      {hasVideo && playingVideo ? (
+        <div className="story-card__player">
+          {ytId ? (
+            <iframe
+              src={`https://www.youtube.com/embed/${ytId}?autoplay=1&rel=0`}
+              title={`Video testimoni ${item.coupleNames}`}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+            />
+          ) : (
+            <video
+              src={resolvedVideo}
+              poster={resolvedPoster || undefined}
+              controls
+              autoPlay
+              playsInline
+            />
+          )}
+          <button
+            type="button"
+            className="story-card__close-video"
+            onClick={() => setPlayingVideo(false)}
+            aria-label={`Tutup video cerita ${item.coupleNames}`}
+          >
+            <StoryCloseSvg />
+            <span>Tutup Video</span>
+          </button>
+        </div>
+      ) : (
+        <>
           <div className="story-meta-top">
             {item.sourceType === 'CLIENT_REVIEW' && item.rating ? (
               <span
                 className="story-stars"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '2px' }}
                 aria-label={`Rating ${item.rating} dari 5`}
               >
                 {Array.from({ length: item.rating }).map((_, idx) => (
-                  <StoryStarSvg key={idx} size={13} />
+                  <StoryStarSvg key={idx} size={14} />
                 ))}
               </span>
             ) : (
-              <span style={{ color: '#c5a880', fontSize: '18px', lineHeight: 1, fontFamily: 'var(--serif)' }}>
+              <span className="story-quote-mark" aria-hidden="true">
                 &ldquo;
               </span>
             )}
@@ -164,7 +191,6 @@ function StoryCard({ item }: { item: PublicStoryItem }) {
                   ? 'story-badge--verified'
                   : ''
               }`}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
             >
               {item.sourceType === 'CLIENT_REVIEW' && <StoryCheckSvg />}
               <span>
@@ -175,21 +201,37 @@ function StoryCard({ item }: { item: PublicStoryItem }) {
             </span>
           </div>
 
-          <blockquote className="story-quote">
-            &ldquo;{item.quote}&rdquo;
-          </blockquote>
-        </div>
+          <div className="story-content">
+            <blockquote className="story-quote">
+              &ldquo;{item.quote}&rdquo;
+            </blockquote>
 
-        <div className="story-person">
-          <span className="story-initials">
-            {deriveCoupleInitials(item.coupleNames)}
-          </span>
-          <div>
-            <strong>{item.coupleNames}</strong>
-            {item.subtitle && <small>{item.subtitle}</small>}
+            <div className="story-person">
+              <span className="story-initials">
+                {deriveCoupleInitials(item.coupleNames)}
+              </span>
+              <div className="story-person__info">
+                <strong>{item.coupleNames}</strong>
+                {item.subtitle && <small>{item.subtitle}</small>}
+              </div>
+            </div>
+
+            {hasVideo && (
+              <div className="story-actions">
+                <button
+                  type="button"
+                  className="story-play-pill"
+                  onClick={() => setPlayingVideo(true)}
+                  aria-label={`Putar video cerita ${item.coupleNames}`}
+                >
+                  <StoryPlaySvg />
+                  <span>Putar Video</span>
+                </button>
+              </div>
+            )}
           </div>
-        </div>
-      </div>
+        </>
+      )}
     </article>
   );
 }
@@ -204,7 +246,7 @@ export function StoriesCarousel({ data }: { data: PublicStoriesResponse }) {
   const scrollByCard = (dir: -1 | 1) => {
     const el = trackRef.current;
     if (!el) return;
-    el.scrollBy({ left: dir * 380, behavior: 'smooth' });
+    el.scrollBy({ left: dir * 395, behavior: 'smooth' });
   };
 
   return (
@@ -241,7 +283,17 @@ export function StoriesCarousel({ data }: { data: PublicStoriesResponse }) {
                 onClick={() => scrollByCard(-1)}
                 aria-label="Geser ke kiri"
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
                   <polyline points="15 18 9 12 15 6" />
                 </svg>
               </button>
@@ -251,7 +303,17 @@ export function StoriesCarousel({ data }: { data: PublicStoriesResponse }) {
                 onClick={() => scrollByCard(1)}
                 aria-label="Geser ke kanan"
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
                   <polyline points="9 18 15 12 9 6" />
                 </svg>
               </button>

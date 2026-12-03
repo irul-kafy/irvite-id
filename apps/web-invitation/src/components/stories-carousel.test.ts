@@ -76,4 +76,29 @@ test('Stories Carousel & Client Portal Review Contract', async (t) => {
       'QRIS and Review actions must live cleanly inside portal-hero-actions rather than crowding the topbar',
     );
   });
+
+  await t.test('StoriesCarousel uses full-bleed Gateway-aligned cards with zero emojis', () => {
+    const tsxSrc = fs.readFileSync(
+      path.resolve(__dirname, './stories-carousel.tsx'),
+      'utf8',
+    );
+    const cssSrc = fs.readFileSync(
+      path.resolve(__dirname, './stories-carousel.css'),
+      'utf8',
+    );
+    const emojiPattern = /[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u;
+    assert.equal(
+      emojiPattern.test(tsxSrc),
+      false,
+      'stories-carousel.tsx must not contain emoji characters',
+    );
+    assert.ok(
+      tsxSrc.includes('story-card__bg') && tsxSrc.includes('story-card__scrim'),
+      'Story cards must render full-bleed background media and gradient scrim like the Gateway card',
+    );
+    assert.ok(
+      tsxSrc.includes('story-card--editorial') && cssSrc.includes('.story-card--editorial'),
+      'Text-only stories must render an editorial emerald surface instead of a white split box',
+    );
+  });
 });
