@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { Role } from 'database';
 import { ShowcaseStoriesService } from './showcase-stories.service';
+import { ShowcaseService } from './showcase.service';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 import type { PrismaService } from '../database/prisma.service';
 import type { MediaStorageService } from '../media/media-storage.service';
@@ -239,5 +240,57 @@ describe('ShowcaseStoriesService (Testimonials + Client Portal Reviews)', () => 
     expect(feed.items[0]?.sourceType).toBe('TESTIMONIAL');
     expect(feed.items[1]?.sourceType).toBe('CLIENT_REVIEW');
     expect(feed.items[1]?.subtitle).toContain('Jakarta');
+  });
+
+  it('falls back cleanly to activity_logs when hero_showcase_assets table is missing (P2021) and serves asset back via ShowcaseService', async () => {
+    mockPrisma.heroShowcaseAsset.create.mockRejectedValueOnce(
+      Object.assign(new Error("Table 'hero_showcase_assets' doesn't exist"), {
+        code: 'P2021',
+      }),
+    );
+
+    const uploaded = await service.uploadPortalReviewPhoto(
+      { buffer: VALID_PNG } as Express.Multer.File,
+      'evt-1',
+    );
+    expect(uploaded.url).toMatch(/^\/showcase\/assets\/[0-9a-f-]{36}\/file$/);
+    expect(mockPrisma.activityLog.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          action: 'SHOWCASE_ASSET_FALLBACK',
+          entityType: 'SHOWCASE_ASSET',
+          entityId: uploaded.assetId,
+        }) as unknown,
+      }),
+    );
+
+    const showcaseService = new ShowcaseService(
+      {
+        heroShowcaseAsset: {
+          findUnique: jest
+            .fn()
+            .mockRejectedValueOnce(
+              Object.assign(
+                new Error("Table 'hero_showcase_assets' doesn't exist"),
+                { code: 'P2021' },
+              ),
+            ),
+        },
+        activityLog: {
+          findFirst: jest.fn().mockResolvedValueOnce({
+            metadata: {
+              mimeType: 'image/png',
+              sizeBytes: VALID_PNG.length,
+              base64: VALID_PNG.toString('base64'),
+            },
+          }),
+        },
+      } as unknown as PrismaService,
+      {} as unknown as MediaStorageService,
+    );
+
+    const served = await showcaseService.getShowcaseAssetFile(uploaded.assetId);
+    expect(served.mimeType).toBe('image/png');
+    expect(served.size).toBe(VALID_PNG.length);
   });
 });

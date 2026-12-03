@@ -108,8 +108,16 @@ export class MediaStorageService {
   }
 
   async writeFile(key: string, buffer: Buffer): Promise<void> {
+    await this.writeFileWithResult(key, buffer);
+  }
+
+  async writeFileWithResult(
+    key: string,
+    buffer: Buffer,
+  ): Promise<{ blobUrl: string | null }> {
     const target = this.resolvePath(key);
     const dir = path.dirname(target);
+    let blobUrl: string | null = null;
 
     try {
       if (!fs.existsSync(dir)) {
@@ -123,11 +131,12 @@ export class MediaStorageService {
 
     if (this.isBlobConfigured) {
       try {
-        await put(key, buffer, {
+        const result = await put(key, buffer, {
           access: 'public',
           addRandomSuffix: false,
           token: this.blobToken,
         });
+        blobUrl = result?.url || null;
         this.logger.debug(`File persisted to Vercel Blob: ${key}`);
       } catch (blobErr) {
         this.logger.error(`Vercel Blob put failed for ${key}:`, blobErr);
@@ -138,6 +147,8 @@ export class MediaStorageService {
         }
       }
     }
+
+    return { blobUrl };
   }
 
   async deleteFile(key: string): Promise<void> {

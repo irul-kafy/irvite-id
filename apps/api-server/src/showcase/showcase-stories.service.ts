@@ -7,6 +7,7 @@ import {
   Logger,
   NotFoundException,
   PayloadTooLargeException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { Prisma, Role } from 'database';
@@ -14,6 +15,10 @@ import { PrismaService } from '../database/prisma.service';
 import { MediaStorageService } from '../media/media-storage.service';
 import { detectSignature } from '../media/media-signature';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
+import {
+  SHOWCASE_ASSET_ENTITY_TYPE,
+  SHOWCASE_ASSET_FALLBACK_ACTION,
+} from './showcase.service';
 
 export const MAX_STORY_MEDIA_BYTES = 4 * 1024 * 1024; // 4 MB (under Vercel 4.5 MB body limit)
 export const MAX_PORTAL_REVIEW_PHOTO_BYTES = 3 * 1024 * 1024; // 3 MB
@@ -187,7 +192,7 @@ export function isSafePortalReviewPhotoUrl(val: unknown): val is string {
     const parsed = new URL(trimmed);
     return (
       parsed.protocol === 'https:' &&
-      parsed.hostname.endsWith('.public.blob.vercel-storage.com')
+      parsed.hostname.endsWith('.blob.vercel-storage.com')
     );
   } catch {
     return false;
@@ -372,7 +377,11 @@ export class ShowcaseStoriesService {
     const code =
       err && typeof err === 'object' ? (err as { code?: string }).code : '';
     const msg = err instanceof Error ? err.message : String(err);
-    return code === 'P2021' || /does not exist/i.test(msg);
+    return (
+      code === 'P2021' ||
+      code === 'P2010' ||
+      /doesn'?t exist|does not exist|no such table|ER_NO_SUCH_TABLE/i.test(msg)
+    );
   }
 
   private toIsoString(val: Date | string | null | undefined): string {
@@ -524,14 +533,23 @@ export class ShowcaseStoriesService {
       typeof this.storage?.isBlob === 'function' && this.storage.isBlob();
 
     let wroteToStorage = false;
-    if (typeof this.storage?.writeFile === 'function') {
+    let directBlobUrl: string | null = null;
+    if (typeof this.storage?.writeFileWithResult === 'function') {
+      try {
+        const res = await this.storage.writeFileWithResult(storageKey, buffer);
+        wroteToStorage = true;
+        directBlobUrl = res?.blobUrl ?? null;
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        this.logger.warn(
+          `[ShowcaseStories] Penyimpanan eksternal dilewati (${storageKey}): ${msg}`,
+        );
+      }
+    } else if (typeof this.storage?.writeFile === 'function') {
       try {
         await this.storage.writeFile(storageKey, buffer);
         wroteToStorage = true;
       } catch (err: unknown) {
-        if (isBlobActive) {
-          throw err;
-        }
         const msg = err instanceof Error ? err.message : String(err);
         this.logger.warn(
           `[ShowcaseStories] Local storage write dilewati (${storageKey}): ${msg}`,
@@ -539,52 +557,122 @@ export class ShowcaseStoriesService {
       }
     }
 
-    if (typeof this.prisma?.heroShowcaseAsset?.create !== 'function') {
-      throw new InternalServerErrorException(
-        'Penyimpanan aset showcase belum tersedia.',
-      );
-    }
-
-    try {
-      await this.prisma.heroShowcaseAsset.create({
-        data: {
-          id: assetId,
-          storageKey,
+    if (typeof this.prisma?.heroShowcaseAsset?.create === 'function') {
+      try {
+        await this.prisma.heroShowcaseAsset.create({
+          data: {
+            id: assetId,
+            storageKey,
+            mimeType,
+            sizeBytes: buffer.length,
+            data: directBlobUrl ? null : buffer,
+            createdBy,
+          },
+        });
+        return {
+          assetId,
+          url: directBlobUrl || `/showcase/assets/${assetId}/file`,
           mimeType,
           sizeBytes: buffer.length,
-          data: isBlobActive ? null : buffer,
-          createdBy,
-        },
-      });
-    } catch (dbErr: unknown) {
-      if (
-        this.isMissingTableError(dbErr) &&
-        wroteToStorage &&
-        isBlobActive &&
-        typeof this.storage?.getPublicBlobUrl === 'function'
-      ) {
-        const blobUrl = await this.storage.getPublicBlobUrl(storageKey);
-        if (blobUrl) {
+        };
+      } catch (dbErr: unknown) {
+        if (directBlobUrl) {
           return {
             assetId,
-            url: blobUrl,
+            url: directBlobUrl,
             mimeType,
             sizeBytes: buffer.length,
           };
         }
+        if (
+          this.isMissingTableError(dbErr) &&
+          wroteToStorage &&
+          isBlobActive &&
+          typeof this.storage?.getPublicBlobUrl === 'function'
+        ) {
+          const blobUrl = await this.storage.getPublicBlobUrl(storageKey);
+          if (blobUrl) {
+            return {
+              assetId,
+              url: blobUrl,
+              mimeType,
+              sizeBytes: buffer.length,
+            };
+          }
+        }
+        if (!this.isMissingTableError(dbErr)) {
+          if (
+            wroteToStorage &&
+            typeof this.storage?.deleteFile === 'function'
+          ) {
+            await this.storage.deleteFile(storageKey).catch(() => undefined);
+          }
+          const msg = dbErr instanceof Error ? dbErr.message : String(dbErr);
+          this.logger.error(
+            `[ShowcaseStories] Gagal menyimpan hero_showcase_assets (${assetId}): ${msg}`,
+          );
+          throw new ServiceUnavailableException(
+            'Gagal menyimpan file ke database media.',
+          );
+        }
       }
-      if (wroteToStorage && typeof this.storage?.deleteFile === 'function') {
-        await this.storage.deleteFile(storageKey).catch(() => undefined);
-      }
-      throw dbErr;
     }
 
-    return {
-      assetId,
-      url: `/showcase/assets/${assetId}/file`,
-      mimeType,
-      sizeBytes: buffer.length,
-    };
+    if (directBlobUrl) {
+      return {
+        assetId,
+        url: directBlobUrl,
+        mimeType,
+        sizeBytes: buffer.length,
+      };
+    }
+
+    if (typeof this.prisma?.activityLog?.create === 'function') {
+      try {
+        await this.prisma.activityLog.create({
+          data: {
+            actorUserId: createdBy,
+            actorRole: createdBy ? Role.SUPER_ADMIN : null,
+            action: SHOWCASE_ASSET_FALLBACK_ACTION,
+            entityType: SHOWCASE_ASSET_ENTITY_TYPE,
+            entityId: assetId,
+            metadata: {
+              storageKey,
+              mimeType,
+              sizeBytes: buffer.length,
+              base64: buffer.toString('base64'),
+            },
+          },
+        });
+        return {
+          assetId,
+          url: `/showcase/assets/${assetId}/file`,
+          mimeType,
+          sizeBytes: buffer.length,
+        };
+      } catch (fallbackErr: unknown) {
+        if (wroteToStorage && typeof this.storage?.deleteFile === 'function') {
+          await this.storage.deleteFile(storageKey).catch(() => undefined);
+        }
+        const msg =
+          fallbackErr instanceof Error
+            ? fallbackErr.message
+            : String(fallbackErr);
+        this.logger.error(
+          `[ShowcaseStories] Fallback activity_logs aset gagal (${assetId}): ${msg}`,
+        );
+        throw new PayloadTooLargeException(
+          'Ukuran file terlalu besar untuk penyimpanan sementara. Kompres file di bawah 1,5 MB atau aktifkan Vercel Blob.',
+        );
+      }
+    }
+
+    if (wroteToStorage && typeof this.storage?.deleteFile === 'function') {
+      await this.storage.deleteFile(storageKey).catch(() => undefined);
+    }
+    throw new InternalServerErrorException(
+      'Penyimpanan aset showcase belum tersedia.',
+    );
   }
 
   async uploadAdminStoryMedia(

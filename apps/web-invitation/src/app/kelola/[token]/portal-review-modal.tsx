@@ -45,6 +45,40 @@ function resolvePreviewPhotoUrl(url: string | null | undefined): string | null {
   return url;
 }
 
+async function compressPhotoIfNeeded(file: File): Promise<File> {
+  if (file.size <= 450 * 1024) return file;
+  try {
+    const imgUrl = URL.createObjectURL(file);
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = reject;
+      el.src = imgUrl;
+    });
+    URL.revokeObjectURL(imgUrl);
+
+    const maxDim = 1400;
+    const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+    const width = Math.max(1, Math.round(img.width * scale));
+    const height = Math.max(1, Math.round(img.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+    ctx.drawImage(img, 0, 0, width, height);
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', 0.84),
+    );
+    if (!blob || blob.size >= file.size) return file;
+    const safeName = file.name.replace(/\.[^.]+$/, '') || 'review-photo';
+    return new File([blob], `${safeName}.jpg`, { type: 'image/jpeg' });
+  } catch {
+    return file;
+  }
+}
+
 export function PortalReviewModal({
   isOpen,
   onClose,
@@ -77,16 +111,20 @@ export function PortalReviewModal({
       return;
     }
 
-    if (file.size > 3 * 1024 * 1024) {
-      setError('Ukuran foto maksimal 3 MB.');
+    if (file.size > 15 * 1024 * 1024) {
+      setError('Ukuran foto terlalu besar (maksimal 15 MB).');
       if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
 
     setUploadingPhoto(true);
     try {
+      const readyFile = await compressPhotoIfNeeded(file);
+      if (readyFile.size > 3 * 1024 * 1024) {
+        throw new Error('Ukuran foto setelah kompresi masih di atas 3 MB. Pilih foto lain yang lebih ringan.');
+      }
       const formData = new FormData();
-      formData.append('file', file);
+      formData.append('file', readyFile, readyFile.name);
 
       const res = await fetch(
         `/api-proxy/api/v1/client-portal/${encodeURIComponent(eventId)}/review/photo`,

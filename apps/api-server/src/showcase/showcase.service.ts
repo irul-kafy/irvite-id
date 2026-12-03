@@ -28,6 +28,8 @@ export const MAX_SHOWCASE_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB
 export const SHOWCASE_ENTITY_TYPE = 'HERO_SHOWCASE';
 export const SHOWCASE_ENTITY_ID = 'GLOBAL';
 export const SHOWCASE_FALLBACK_LOG_ACTION = 'HERO_SHOWCASE_CONFIG';
+export const SHOWCASE_ASSET_ENTITY_TYPE = 'SHOWCASE_ASSET';
+export const SHOWCASE_ASSET_FALLBACK_ACTION = 'SHOWCASE_ASSET_FALLBACK';
 
 export type ShowcaseLoadSource = 'database' | 'cache' | 'default';
 
@@ -60,7 +62,11 @@ export class ShowcaseService {
     const code =
       err && typeof err === 'object' ? (err as { code?: string }).code : '';
     const msg = err instanceof Error ? err.message : String(err);
-    return code === 'P2021' || /does not exist/i.test(msg);
+    return (
+      code === 'P2021' ||
+      code === 'P2010' ||
+      /doesn'?t exist|does not exist|no such table|ER_NO_SUCH_TABLE/i.test(msg)
+    );
   }
 
   private rethrowFriendlyDbError(err: unknown): never {
@@ -324,14 +330,26 @@ export class ShowcaseService {
       typeof this.storage?.isBlob === 'function' && this.storage.isBlob();
 
     let wroteToStorage = false;
-    if (typeof this.storage?.writeFile === 'function') {
+    let directBlobUrl: string | null = null;
+    if (typeof this.storage?.writeFileWithResult === 'function') {
+      try {
+        const res = await this.storage.writeFileWithResult(
+          storageKey,
+          file.buffer,
+        );
+        wroteToStorage = true;
+        directBlobUrl = res?.blobUrl ?? null;
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        this.logger.warn(
+          `[Showcase] Penyimpanan eksternal dilewati untuk ${storageKey}, menggunakan fallback DB: ${msg}`,
+        );
+      }
+    } else if (typeof this.storage?.writeFile === 'function') {
       try {
         await this.storage.writeFile(storageKey, file.buffer);
         wroteToStorage = true;
       } catch (err: unknown) {
-        if (isBlobActive) {
-          throw err;
-        }
         const msg = err instanceof Error ? err.message : String(err);
         this.logger.warn(
           `[Showcase] Penyimpanan lokal dilewati untuk ${storageKey}, menggunakan fallback DB: ${msg}`,
@@ -346,11 +364,25 @@ export class ShowcaseService {
           storageKey,
           mimeType: detected.mime,
           sizeBytes: file.buffer.length,
-          data: isBlobActive ? null : file.buffer,
+          data: directBlobUrl ? null : file.buffer,
           createdBy: user.id ?? null,
         },
       });
     } catch (dbErr) {
+      if (directBlobUrl) {
+        await this.recordAuditLog(user, 'HERO_SHOWCASE_ASSET_UPLOADED', {
+          assetId,
+          mimeType: detected.mime,
+          sizeBytes: file.buffer.length,
+          storage: 'vercel-blob-fallback',
+        });
+        return {
+          assetId,
+          url: directBlobUrl,
+          mimeType: detected.mime,
+          sizeBytes: file.buffer.length,
+        };
+      }
       if (
         this.isMissingTableError(dbErr) &&
         wroteToStorage &&
@@ -371,6 +403,42 @@ export class ShowcaseService {
             mimeType: detected.mime,
             sizeBytes: file.buffer.length,
           };
+        }
+      }
+      if (
+        this.isMissingTableError(dbErr) &&
+        typeof this.prisma?.activityLog?.create === 'function'
+      ) {
+        try {
+          await this.prisma.activityLog.create({
+            data: {
+              actorUserId: user.id ?? null,
+              actorRole: user.role ?? Role.SUPER_ADMIN,
+              action: SHOWCASE_ASSET_FALLBACK_ACTION,
+              entityType: SHOWCASE_ASSET_ENTITY_TYPE,
+              entityId: assetId,
+              metadata: {
+                storageKey,
+                mimeType: detected.mime,
+                sizeBytes: file.buffer.length,
+                base64: file.buffer.toString('base64'),
+              },
+            },
+          });
+          return {
+            assetId,
+            url: `/showcase/assets/${assetId}/file`,
+            mimeType: detected.mime,
+            sizeBytes: file.buffer.length,
+          };
+        } catch (fallbackErr: unknown) {
+          const fallbackMsg =
+            fallbackErr instanceof Error
+              ? fallbackErr.message
+              : String(fallbackErr);
+          this.logger.warn(
+            `[Showcase] Fallback activity_logs aset gagal: ${fallbackMsg}`,
+          );
         }
       }
       if (wroteToStorage && typeof this.storage?.deleteFile === 'function') {
@@ -399,50 +467,90 @@ export class ShowcaseService {
     size: number;
     mimeType: string;
   }> {
-    if (typeof this.prisma?.heroShowcaseAsset?.findUnique !== 'function') {
-      throw new NotFoundException('Showcase asset not found');
+    let asset: {
+      storageKey: string;
+      mimeType: string;
+      sizeBytes: number;
+      data: Uint8Array | Buffer | null;
+    } | null = null;
+
+    if (typeof this.prisma?.heroShowcaseAsset?.findUnique === 'function') {
+      try {
+        asset = await this.prisma.heroShowcaseAsset.findUnique({
+          where: { id: assetId },
+          select: {
+            storageKey: true,
+            mimeType: true,
+            sizeBytes: true,
+            data: true,
+          },
+        });
+      } catch (err: unknown) {
+        if (!this.isMissingTableError(err)) {
+          throw err;
+        }
+      }
     }
 
-    const asset = await this.prisma.heroShowcaseAsset.findUnique({
-      where: { id: assetId },
-      select: {
-        storageKey: true,
-        mimeType: true,
-        sizeBytes: true,
-        data: true,
-      },
-    });
+    if (asset) {
+      if (
+        typeof this.storage?.getFileStat === 'function' &&
+        typeof this.storage?.createReadStream === 'function'
+      ) {
+        const stat = await this.storage
+          .getFileStat(asset.storageKey)
+          .catch(() => null);
+        if (stat) {
+          return {
+            stream: this.storage.createReadStream(asset.storageKey),
+            size: stat.size,
+            mimeType: asset.mimeType,
+          };
+        }
+      }
 
-    if (!asset) {
-      throw new NotFoundException('Showcase asset not found');
-    }
-
-    if (
-      typeof this.storage?.getFileStat === 'function' &&
-      typeof this.storage?.createReadStream === 'function'
-    ) {
-      const stat = await this.storage
-        .getFileStat(asset.storageKey)
-        .catch(() => null);
-      if (stat) {
+      if (asset.data && asset.data.length > 0) {
+        const buf = Buffer.from(asset.data);
         return {
-          stream: this.storage.createReadStream(asset.storageKey),
-          size: stat.size,
+          stream: Readable.from(buf),
+          size: buf.length,
           mimeType: asset.mimeType,
         };
       }
     }
 
-    if (asset.data && asset.data.length > 0) {
-      const buf = Buffer.from(asset.data);
-      return {
-        stream: Readable.from(buf),
-        size: buf.length,
-        mimeType: asset.mimeType,
-      };
+    if (typeof this.prisma?.activityLog?.findFirst === 'function') {
+      const fallback = await this.prisma.activityLog
+        .findFirst({
+          where: {
+            action: SHOWCASE_ASSET_FALLBACK_ACTION,
+            entityType: SHOWCASE_ASSET_ENTITY_TYPE,
+            entityId: assetId,
+          },
+          orderBy: { createdAt: 'desc' },
+        })
+        .catch(() => null);
+      if (fallback?.metadata && typeof fallback.metadata === 'object') {
+        const meta = fallback.metadata as Record<string, unknown>;
+        const base64 = typeof meta.base64 === 'string' ? meta.base64 : '';
+        const mimeType =
+          typeof meta.mimeType === 'string'
+            ? meta.mimeType
+            : 'application/octet-stream';
+        if (base64) {
+          const buf = Buffer.from(base64, 'base64');
+          if (buf.length > 0) {
+            return {
+              stream: Readable.from(buf),
+              size: buf.length,
+              mimeType,
+            };
+          }
+        }
+      }
     }
 
-    throw new NotFoundException('Showcase asset file not found');
+    throw new NotFoundException('Showcase asset not found');
   }
 
   private async recordAuditLog(

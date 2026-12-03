@@ -38,6 +38,40 @@ function makeNewTestimonialId(): string {
   return `t-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+async function compressAdminImageIfNeeded(file: File): Promise<File> {
+  if (!file.type.startsWith('image/') || file.size <= 450 * 1024) return file;
+  try {
+    const imgUrl = URL.createObjectURL(file);
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = reject;
+      el.src = imgUrl;
+    });
+    URL.revokeObjectURL(imgUrl);
+
+    const maxDim = 1400;
+    const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+    const width = Math.max(1, Math.round(img.width * scale));
+    const height = Math.max(1, Math.round(img.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+    ctx.drawImage(img, 0, 0, width, height);
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', 0.84),
+    );
+    if (!blob || blob.size >= file.size) return file;
+    const safeName = file.name.replace(/\.[^.]+$/, '') || 'story-photo';
+    return new File([blob], `${safeName}.jpg`, { type: 'image/jpeg' });
+  } catch {
+    return file;
+  }
+}
+
 export function TestimonialsReviewsTab() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -146,11 +180,12 @@ export function TestimonialsReviewsTab() {
     e.target.value = '';
     if (!file || !selectedItem) return;
 
-    if (file.size > 4 * 1024 * 1024) {
+    const isImage = file.type.startsWith('image/');
+    if (!isImage && file.size > 4 * 1024 * 1024) {
       setBanner({
         type: 'error',
         message:
-          'Ukuran file melebihi 4 MB. Untuk video berdurasi panjang, tempel Link YouTube / URL Video pada kolom yang tersedia.',
+          'Ukuran video melebihi 4 MB. Untuk video berdurasi panjang, tempel Link YouTube / URL Video pada kolom yang tersedia.',
       });
       return;
     }
@@ -158,8 +193,14 @@ export function TestimonialsReviewsTab() {
     setUploadingKey(field);
     setBanner(null);
     try {
+      const readyFile = isImage ? await compressAdminImageIfNeeded(file) : file;
+      if (readyFile.size > 4 * 1024 * 1024) {
+        throw new Error(
+          'Ukuran file masih melebihi 4 MB. Gunakan gambar atau video yang lebih ringan.',
+        );
+      }
       const formData = new FormData();
-      formData.append('file', file);
+      formData.append('file', readyFile, readyFile.name);
       const res = await fetch('/api/showcase/stories/media', {
         method: 'POST',
         body: formData,
