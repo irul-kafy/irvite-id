@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef } from 'react';
+import { PhotoCropper } from '../../../components/photo-cropper';
 import {
   IconCamera,
   IconCheck,
@@ -93,6 +94,7 @@ export function PortalReviewModal({
   const [hoverRating, setHoverRating] = useState<number>(0);
   const [comment, setComment] = useState<string>('');
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
   const [uploadingPhoto, setUploadingPhoto] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
@@ -100,26 +102,11 @@ export function PortalReviewModal({
 
   if (!isOpen) return null;
 
-  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setError('');
-
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      setError('Hanya foto berformat JPG, PNG, atau WebP yang didukung.');
-      if (fileInputRef.current) fileInputRef.current.value = '';
-      return;
-    }
-
-    if (file.size > 15 * 1024 * 1024) {
-      setError('Ukuran foto terlalu besar (maksimal 15 MB).');
-      if (fileInputRef.current) fileInputRef.current.value = '';
-      return;
-    }
-
+  const uploadCroppedPhoto = async (croppedFile: File) => {
     setUploadingPhoto(true);
+    setError('');
     try {
-      const readyFile = await compressPhotoIfNeeded(file);
+      const readyFile = await compressPhotoIfNeeded(croppedFile);
       if (readyFile.size > 3 * 1024 * 1024) {
         throw new Error('Ukuran foto setelah kompresi masih di atas 3 MB. Pilih foto lain yang lebih ringan.');
       }
@@ -143,14 +130,33 @@ export function PortalReviewModal({
       }
 
       setPhotoUrl(data.url || null);
+      setPendingCropFile(null);
     } catch (err: unknown) {
       setError(
         err instanceof Error ? err.message : 'Gagal mengunggah foto ulasan.',
       );
     } finally {
       setUploadingPhoto(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
     }
+  };
+
+  const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    if (!file) return;
+    setError('');
+
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setError('Hanya foto berformat JPG, PNG, atau WebP yang didukung.');
+      return;
+    }
+
+    if (file.size > 15 * 1024 * 1024) {
+      setError('Ukuran foto terlalu besar (maksimal 15 MB).');
+      return;
+    }
+
+    setPendingCropFile(file);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -216,9 +222,24 @@ export function PortalReviewModal({
       <div
         className="portal-modal-content"
         onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: '490px' }}
+        style={{
+          maxWidth: '500px',
+          display: 'flex',
+          flexDirection: 'column',
+          maxHeight: '90vh',
+          padding: 0,
+          overflow: 'hidden',
+        }}
       >
-        <div className="portal-modal-header">
+        <div
+          className="portal-modal-header"
+          style={{
+            margin: 0,
+            padding: '1.15rem 1.35rem 0.9rem',
+            flexShrink: 0,
+            background: '#ffffff',
+          }}
+        >
           <h2 className="portal-modal-title" style={{ fontSize: '1.125rem' }}>
             {existingReview
               ? 'Ulasan Pernikahan Anda'
@@ -235,6 +256,7 @@ export function PortalReviewModal({
             <IconClose size={18} />
           </button>
         </div>
+        <div style={{ padding: '1rem 1.35rem 1.35rem', overflowY: 'auto', flex: 1 }}>
 
         {existingReview ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -515,7 +537,7 @@ export function PortalReviewModal({
               </label>
               <textarea
                 id="portal-review-comment"
-                rows={4}
+                rows={3}
                 required
                 maxLength={800}
                 placeholder="Tuliskan kesan Anda selama menggunakan undangan digital dan fitur kelola tamu IRVITE..."
@@ -526,8 +548,8 @@ export function PortalReviewModal({
               />
             </div>
 
-            {/* Optional Photo Upload (No Video) */}
-            <div style={{ marginBottom: '1.25rem' }}>
+            {/* Optional Photo Upload (No Video, Manual 16:10 Crop) */}
+            <div style={{ marginBottom: '1.15rem' }}>
               <label
                 style={{
                   display: 'block',
@@ -546,13 +568,27 @@ export function PortalReviewModal({
                 onChange={handlePhotoSelect}
                 style={{ display: 'none' }}
               />
-              {previewSrc ? (
+              {pendingCropFile ? (
+                <PhotoCropper
+                  key={`${pendingCropFile.name}-${pendingCropFile.size}-${pendingCropFile.lastModified}`}
+                  file={pendingCropFile}
+                  aspectRatio={16 / 10}
+                  outputWidth={1280}
+                  outputHeight={800}
+                  busy={uploadingPhoto}
+                  onCancel={() => setPendingCropFile(null)}
+                  onConfirm={uploadCroppedPhoto}
+                />
+              ) : previewSrc ? (
                 <div
                   style={{
                     position: 'relative',
-                    borderRadius: '10px',
+                    width: '100%',
+                    aspectRatio: '16 / 10',
+                    borderRadius: '12px',
                     overflow: 'hidden',
-                    border: '1px solid #e2e8e3',
+                    border: '1px solid #d7e0da',
+                    background: '#0f1c16',
                   }}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -561,34 +597,61 @@ export function PortalReviewModal({
                     alt="Preview foto ulasan"
                     style={{
                       width: '100%',
-                      maxHeight: '180px',
+                      height: '100%',
                       objectFit: 'cover',
                       display: 'block',
                     }}
                   />
-                  <button
-                    type="button"
-                    onClick={() => setPhotoUrl(null)}
+                  <div
                     style={{
                       position: 'absolute',
                       top: '8px',
                       right: '8px',
-                      background: 'rgba(24, 30, 27, 0.82)',
-                      color: '#fff',
-                      border: 'none',
-                      borderRadius: '999px',
-                      padding: '0.3rem 0.65rem',
-                      fontSize: '0.75rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.3rem',
+                      display: 'flex',
+                      gap: '0.4rem',
                     }}
                   >
-                    <IconClose size={12} />
-                    <span>Hapus Foto</span>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      style={{
+                        background: 'rgba(24, 30, 27, 0.82)',
+                        color: '#fff',
+                        border: '1px solid rgba(255,255,255,0.22)',
+                        borderRadius: '999px',
+                        padding: '0.3rem 0.65rem',
+                        fontSize: '0.75rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.3rem',
+                      }}
+                    >
+                      <IconCamera size={12} />
+                      <span>Ganti Foto</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPhotoUrl(null)}
+                      style={{
+                        background: 'rgba(24, 30, 27, 0.82)',
+                        color: '#fff',
+                        border: '1px solid rgba(255,255,255,0.22)',
+                        borderRadius: '999px',
+                        padding: '0.3rem 0.65rem',
+                        fontSize: '0.75rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.3rem',
+                      }}
+                    >
+                      <IconClose size={12} />
+                      <span>Hapus</span>
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <button
@@ -615,7 +678,7 @@ export function PortalReviewModal({
                   <span>
                     {uploadingPhoto
                       ? 'Mengunggah foto...'
-                      : 'Unggah Foto (JPG, PNG, WebP — maks. 3 MB)'}
+                      : 'Pilih & Crop Foto (JPG, PNG, WebP)'}
                   </span>
                 </button>
               )}
@@ -633,13 +696,14 @@ export function PortalReviewModal({
               <button
                 type="submit"
                 className="btn-portal-primary"
-                disabled={submitting || uploadingPhoto}
+                disabled={submitting || uploadingPhoto || Boolean(pendingCropFile)}
               >
                 {submitting ? 'Mengirim...' : 'Kirim Ulasan'}
               </button>
             </div>
           </form>
         )}
+        </div>
       </div>
     </div>
   );

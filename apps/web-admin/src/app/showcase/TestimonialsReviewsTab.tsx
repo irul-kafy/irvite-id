@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { resolveAdminShowcaseImageUrl } from '@/utils/hero-showcase';
+import { StoryPhotoCropModal } from './StoryPhotoCropModal';
 
 export type StoryMediaType = 'none' | 'image' | 'video';
 
@@ -76,6 +77,10 @@ export function TestimonialsReviewsTab() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
+  const [cropPending, setCropPending] = useState<{
+    field: 'imageUrl' | 'posterUrl';
+    file: File;
+  } | null>(null);
   const [actionReviewId, setActionReviewId] = useState<string | null>(null);
   const [banner, setBanner] = useState<{
     type: 'success' | 'error';
@@ -172,14 +177,10 @@ export function TestimonialsReviewsTab() {
     }
   };
 
-  const handleUploadMedia = async (
+  const uploadPreparedMedia = async (
     field: 'imageUrl' | 'videoUrl' | 'posterUrl',
-    e: React.ChangeEvent<HTMLInputElement>,
+    file: File,
   ) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file || !selectedItem) return;
-
     const isImage = file.type.startsWith('image/');
     if (!isImage && file.size > 4 * 1024 * 1024) {
       setBanner({
@@ -218,6 +219,7 @@ export function TestimonialsReviewsTab() {
         updateSelected({ posterUrl: data.url });
       }
 
+      setCropPending(null);
       setBanner({
         type: 'success',
         message: 'Media berhasil diunggah! Jangan lupa klik "Simpan Testimoni Pilihan".',
@@ -230,6 +232,29 @@ export function TestimonialsReviewsTab() {
     } finally {
       setUploadingKey(null);
     }
+  };
+
+  const handleUploadMedia = (
+    field: 'imageUrl' | 'videoUrl' | 'posterUrl',
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !selectedItem) return;
+
+    if (field === 'imageUrl' || field === 'posterUrl') {
+      if (!file.type.startsWith('image/')) {
+        setBanner({
+          type: 'error',
+          message: 'Mohon pilih file gambar berformat JPG, PNG, atau WebP.',
+        });
+        return;
+      }
+      setCropPending({ field, file });
+      return;
+    }
+
+    void uploadPreparedMedia(field, file);
   };
 
   const handleSaveTestimonials = async () => {
@@ -664,8 +689,10 @@ export function TestimonialsReviewsTab() {
                         alt={selectedItem.coupleNames}
                         style={{
                           marginTop: '0.5rem',
-                          maxHeight: '160px',
-                          borderRadius: '8px',
+                          width: '100%',
+                          maxWidth: '320px',
+                          aspectRatio: '16 / 10',
+                          borderRadius: '10px',
                           objectFit: 'cover',
                           border: '1px solid var(--admin-border)',
                         }}
@@ -925,6 +952,22 @@ export function TestimonialsReviewsTab() {
           </div>
         )}
       </div>
+
+      <StoryPhotoCropModal
+        file={cropPending?.file || null}
+        title={
+          cropPending?.field === 'posterUrl'
+            ? 'Crop Cover Video Testimoni (16:10)'
+            : 'Crop Foto Testimoni (16:10)'
+        }
+        busy={uploadingKey !== null}
+        onCancel={() => setCropPending(null)}
+        onConfirm={(croppedFile) => {
+          if (cropPending) {
+            void uploadPreparedMedia(cropPending.field, croppedFile);
+          }
+        }}
+      />
     </div>
   );
 }

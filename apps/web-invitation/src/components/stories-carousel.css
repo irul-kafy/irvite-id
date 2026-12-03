@@ -101,31 +101,34 @@
   justify-content: center;
 }
 
-/* Gateway-aligned full-bleed card */
+/* Gateway-aligned full-bleed non-square (16:10 landscape) card */
 .story-card {
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  flex: 0 0 clamp(290px, 82vw, 375px);
-  min-height: 415px;
+  transform: translateZ(0);
+  flex: 0 0 clamp(300px, 84vw, 405px);
+  aspect-ratio: 16 / 10;
+  min-height: 245px;
   box-sizing: border-box;
   scroll-snap-align: start;
-  border-radius: 24px;
-  padding: clamp(20px, 2.5vw, 26px);
+  border-radius: 20px;
+  padding: 18px 22px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 18px;
+  gap: 12px;
   background: #15302a;
   color: #f4f1e8;
   text-align: left;
-  box-shadow: 0 18px 40px -28px rgba(15, 36, 27, 0.6);
+  box-shadow: 0 16px 36px -26px rgba(15, 36, 27, 0.58);
   transition: transform 0.3s ease, box-shadow 0.3s ease;
 }
 
 .stories-track--single .story-card {
-  flex: 0 1 430px;
-  min-height: 440px;
+  flex: 0 1 450px;
+  aspect-ratio: 16 / 10;
+  min-height: 265px;
 }
 
 .story-card:hover {
@@ -168,10 +171,9 @@
   background: linear-gradient(
     to top,
     rgba(10, 26, 19, 0.96) 0%,
-    rgba(10, 26, 19, 0.85) 36%,
-    rgba(10, 26, 19, 0.4) 64%,
-    rgba(10, 26, 19, 0.14) 84%,
-    rgba(10, 26, 19, 0.32) 100%
+    rgba(10, 26, 19, 0.88) 44%,
+    rgba(10, 26, 19, 0.46) 72%,
+    rgba(10, 26, 19, 0.2) 100%
   );
 }
 
@@ -179,12 +181,12 @@
   position: relative;
   width: 100%;
   height: 100%;
-  min-height: 415px;
+  min-height: 245px;
   background: #0a1a13;
 }
 
 .stories-track--single .story-card__player {
-  min-height: 440px;
+  min-height: 265px;
 }
 
 .story-card__player iframe,
@@ -271,43 +273,43 @@
 .story-content {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
   margin-top: auto;
 }
 
 .story-quote {
   margin: 0;
   font-family: var(--serif);
-  font-size: clamp(1.06rem, 1.8vw, 1.24rem);
-  line-height: 1.48;
+  font-size: clamp(0.98rem, 1.45vw, 1.08rem);
+  line-height: 1.42;
   color: #ffffff;
   text-shadow: 0 1px 8px rgba(10, 26, 19, 0.35);
   display: -webkit-box;
-  -webkit-line-clamp: 4;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
 .story-card--editorial .story-quote {
-  -webkit-line-clamp: 7;
+  -webkit-line-clamp: 4;
 }
 
 .stories-track--single .story-quote {
-  font-size: clamp(1.15rem, 2vw, 1.35rem);
-  -webkit-line-clamp: 5;
+  font-size: clamp(1.04rem, 1.6vw, 1.18rem);
+  -webkit-line-clamp: 4;
 }
 
 .story-person {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding-top: 12px;
+  gap: 10px;
+  padding-top: 10px;
   border-top: 1px solid rgba(255, 255, 255, 0.16);
 }
 
 .story-initials {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   border: 1px solid rgba(217, 188, 138, 0.55);
   background: rgba(217, 188, 138, 0.14);
@@ -315,7 +317,7 @@
   display: grid;
   place-items: center;
   font-family: var(--serif);
-  font-size: 12.5px;
+  font-size: 11.5px;
   flex-shrink: 0;
 }
 
@@ -326,7 +328,7 @@
 
 .story-person strong {
   display: block;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 700;
   color: #ffffff;
   white-space: nowrap;
@@ -336,36 +338,33 @@
 
 .story-person small {
   display: block;
-  font-size: 11.5px;
+  font-size: 11px;
   color: rgba(227, 234, 229, 0.78);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.story-actions {
-  display: flex;
-  align-items: center;
-}
-
 .story-play-pill {
+  margin-left: auto;
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  min-height: 38px;
-  padding: 0 18px;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 14px;
   border: none;
   border-radius: 999px;
   background: #d9bc8a;
   color: #1b3b2e;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
   transition: gap 0.2s ease, filter 0.2s ease, transform 0.2s ease;
 }
 
 .story-play-pill:hover {
-  gap: 10px;
+  gap: 8px;
   filter: brightness(1.07);
 }
 
@@ -377,17 +376,20 @@
 
 @media (max-width: 560px) {
   .story-card {
-    flex: 0 0 clamp(280px, 84vw, 350px);
-    min-height: 390px;
-    padding: 20px;
+    flex: 0 0 clamp(290px, 86vw, 355px);
+    aspect-ratio: 16 / 11;
+    min-height: 220px;
+    padding: 16px 18px;
   }
 
   .stories-track--single .story-card {
-    min-height: 400px;
+    flex: 0 1 360px;
+    aspect-ratio: 16 / 11;
+    min-height: 230px;
   }
 
   .story-card__player,
   .stories-track--single .story-card__player {
-    min-height: 390px;
+    min-height: 220px;
   }
 }

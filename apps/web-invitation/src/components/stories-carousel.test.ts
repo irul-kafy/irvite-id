@@ -7,6 +7,7 @@ import {
   deriveCoupleInitials,
   extractYouTubeVideoId,
 } from '../api/client';
+import { computeCropLayout } from './photo-cropper-math';
 
 test('Stories Carousel & Client Portal Review Contract', async (t) => {
   await t.test('extractYouTubeVideoId parses standard watch, youtu.be, and Shorts URLs', () => {
@@ -100,5 +101,41 @@ test('Stories Carousel & Client Portal Review Contract', async (t) => {
       tsxSrc.includes('story-card--editorial') && cssSrc.includes('.story-card--editorial'),
       'Text-only stories must render an editorial emerald surface instead of a white split box',
     );
+    assert.ok(
+      cssSrc.includes('aspect-ratio: 16 / 10'),
+      'Story cards must use a compact non-square 16:10 landscape aspect ratio',
+    );
+  });
+
+  await t.test('computeCropLayout clamps pan offsets and computes exact canvas crop bounds', () => {
+    const layout = computeCropLayout({
+      containerWidth: 400,
+      containerHeight: 250,
+      imageWidth: 1000,
+      imageHeight: 1000,
+      zoom: 1,
+      offsetX: 999,
+      offsetY: -999,
+    });
+    assert.equal(layout.displayWidth, 400);
+    assert.equal(layout.displayHeight, 400);
+    assert.equal(layout.clampedX, 0);
+    assert.equal(layout.clampedY, -75);
+    assert.equal(layout.sx, 0);
+    assert.equal(layout.sy, 375);
+    assert.equal(layout.sw, 1000);
+    assert.equal(layout.sh, 625);
+
+    const cropperSrc = fs.readFileSync(
+      path.resolve(__dirname, './photo-cropper.tsx'),
+      'utf8',
+    );
+    const modalSrc = fs.readFileSync(
+      path.resolve(__dirname, '../app/kelola/[token]/portal-review-modal.tsx'),
+      'utf8',
+    );
+    const emojiPattern = /[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u;
+    assert.equal(emojiPattern.test(cropperSrc), false);
+    assert.ok(modalSrc.includes('PhotoCropper'), 'Client Portal review modal must provide manual PhotoCropper');
   });
 });

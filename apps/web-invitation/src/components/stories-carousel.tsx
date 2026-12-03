@@ -214,10 +214,7 @@ function StoryCard({ item }: { item: PublicStoryItem }) {
                 <strong>{item.coupleNames}</strong>
                 {item.subtitle && <small>{item.subtitle}</small>}
               </div>
-            </div>
-
-            {hasVideo && (
-              <div className="story-actions">
+              {hasVideo && (
                 <button
                   type="button"
                   className="story-play-pill"
@@ -227,8 +224,8 @@ function StoryCard({ item }: { item: PublicStoryItem }) {
                   <StoryPlaySvg />
                   <span>Putar Video</span>
                 </button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </>
       )}
