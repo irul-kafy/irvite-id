@@ -130,7 +130,7 @@ export default async function ClientPortalPage({
             border: '1px solid #e5e7eb',
           }}
         >
-          <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>🔒</div>
+          <div style={{ fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: '#5c6b64', marginBottom: '0.75rem' }}>IRVITE</div>
           <h1
             style={{
               fontSize: '1.25rem',
@@ -188,7 +188,7 @@ export default async function ClientPortalPage({
             border: '1px solid #e5e7eb',
           }}
         >
-          <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>⚠️</div>
+          <div style={{ fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: '#b45309', marginBottom: '0.75rem' }}>Status Layanan</div>
           <h1
             style={{
               fontSize: '1.25rem',
@@ -224,7 +224,7 @@ export default async function ClientPortalPage({
               textDecoration: 'none',
             }}
           >
-            🔄 Muat Ulang Halaman
+            Muat Ulang Halaman
           </a>
         </div>
       </div>
@@ -246,7 +246,7 @@ export default async function ClientPortalPage({
             border: '1px solid #e5e7eb',
           }}
         >
-          <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>🔐</div>
+          <div style={{ fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: '#5c6b64', marginBottom: '0.75rem' }}>Verifikasi Akses</div>
           <h1
             style={{
               fontSize: '1.25rem',

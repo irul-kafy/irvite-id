@@ -1,6 +1,13 @@
 'use client';
 
 import React, { useState, useRef } from 'react';
+import {
+  IconCamera,
+  IconCheck,
+  IconClose,
+  IconLock,
+  IconStar,
+} from './portal-icons';
 
 export interface SubmittedPortalReview {
   id: string;
@@ -114,7 +121,7 @@ export function PortalReviewModal({
 
     const cleanComment = comment.trim();
     if (cleanComment.length < 5) {
-      setError('Mohon tuliskan kesan/ulasan singkat minimal 5 karakter.');
+      setError('Mohon tuliskan kesan atau ulasan minimal 5 karakter.');
       return;
     }
 
@@ -163,7 +170,7 @@ export function PortalReviewModal({
 
   return (
     <div
-      className="portal-modal-overlay"
+      className="portal-modal-backdrop"
       onClick={() => {
         if (!submitting && !uploadingPhoto) onClose();
       }}
@@ -171,13 +178,13 @@ export function PortalReviewModal({
       <div
         className="portal-modal-content"
         onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: '500px' }}
+        style={{ maxWidth: '490px' }}
       >
         <div className="portal-modal-header">
-          <h2 className="portal-modal-title">
+          <h2 className="portal-modal-title" style={{ fontSize: '1.125rem' }}>
             {existingReview
-              ? '✨ Ulasan Hari Bahagia Anda'
-              : '💛 Bagikan Cerita Hari Bahagia Anda'}
+              ? 'Ulasan Pernikahan Anda'
+              : 'Bagikan Pengalaman Anda'}
           </h2>
           <button
             type="button"
@@ -185,8 +192,9 @@ export function PortalReviewModal({
             onClick={onClose}
             disabled={submitting || uploadingPhoto}
             aria-label="Tutup"
+            style={{ display: 'inline-flex', alignItems: 'center' }}
           >
-            ✕
+            <IconClose size={18} />
           </button>
         </div>
 
@@ -197,43 +205,62 @@ export function PortalReviewModal({
                 background: '#ecfdf5',
                 border: '1px solid #a7f3d0',
                 color: '#065f46',
-                padding: '0.85rem 1rem',
+                padding: '0.8rem 0.95rem',
                 borderRadius: '10px',
-                fontSize: '0.85rem',
+                fontSize: '0.84rem',
                 lineHeight: 1.5,
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: '0.5rem',
               }}
             >
-              Terima kasih! Ulasan Anda sudah tersimpan dan ditampilkan di halaman
-              utama undangan pernikahan <strong>IRVITE</strong>.
+              <span style={{ marginTop: '2px', flexShrink: 0 }}>
+                <IconCheck size={15} />
+              </span>
+              <span>
+                Terima kasih. Ulasan Anda sudah tersimpan dan tampil pada halaman
+                utama undangan pernikahan <strong>IRVITE</strong>.
+              </span>
             </div>
 
             <div
               style={{
-                background: '#f8fafc',
-                border: '1px solid #e2e8f0',
+                background: '#f8faf8',
+                border: '1px solid #e2e8e3',
                 borderRadius: '12px',
                 padding: '1rem',
               }}
             >
               <div
                 style={{
-                  color: '#eab308',
-                  fontSize: '1.2rem',
-                  letterSpacing: '2px',
-                  marginBottom: '0.4rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '3px',
+                  marginBottom: '0.55rem',
                 }}
               >
-                {'★'.repeat(existingReview.rating)}
-                <span style={{ color: '#cbd5e1' }}>
-                  {'★'.repeat(Math.max(0, 5 - existingReview.rating))}
-                </span>
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <span
+                    key={star}
+                    style={{
+                      color:
+                        star <= existingReview.rating ? '#b45309' : '#cbd5e1',
+                      display: 'inline-flex',
+                    }}
+                  >
+                    <IconStar
+                      size={16}
+                      filled={star <= existingReview.rating}
+                    />
+                  </span>
+                ))}
               </div>
               <p
                 style={{
                   margin: '0 0 0.75rem',
-                  fontSize: '0.92rem',
-                  color: '#1e293b',
-                  lineHeight: 1.55,
+                  fontSize: '0.9rem',
+                  color: '#181e1b',
+                  lineHeight: 1.6,
                   fontStyle: 'italic',
                 }}
               >
@@ -250,13 +277,13 @@ export function PortalReviewModal({
                     objectFit: 'cover',
                     borderRadius: '8px',
                     marginBottom: '0.75rem',
-                    border: '1px solid #e2e8f0',
+                    border: '1px solid #e2e8e3',
                   }}
                 />
               )}
-              <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
-                <strong style={{ color: '#0f172a' }}>{lockedCoupleName}</strong> ·{' '}
-                {formattedEventDate}
+              <div style={{ fontSize: '0.8rem', color: '#5c6b64' }}>
+                <strong style={{ color: '#181e1b' }}>{lockedCoupleName}</strong>{' '}
+                · {formattedEventDate}
               </div>
             </div>
 
@@ -275,14 +302,13 @@ export function PortalReviewModal({
             <p
               style={{
                 margin: '0 0 1rem',
-                fontSize: '0.85rem',
-                color: '#475569',
-                lineHeight: 1.5,
+                fontSize: '0.84rem',
+                color: '#5c6b64',
+                lineHeight: 1.55,
               }}
             >
-              Selamat atas pernikahan Anda! Ceritakan pengalaman Anda menggunakan
-              undangan digital IRVITE — ulasan Anda otomatis tampil di halaman
-              IRVITE.
+              Ceritakan pengalaman Anda menggunakan undangan digital IRVITE.
+              Ulasan Anda akan langsung tampil di halaman utama IRVITE.
             </p>
 
             {error && (
@@ -290,7 +316,7 @@ export function PortalReviewModal({
                 style={{
                   background: '#fef2f2',
                   border: '1px solid #fecaca',
-                  color: '#b91c1c',
+                  color: '#991b1b',
                   padding: '0.65rem 0.85rem',
                   borderRadius: '8px',
                   fontSize: '0.82rem',
@@ -306,27 +332,30 @@ export function PortalReviewModal({
               style={{
                 display: 'grid',
                 gridTemplateColumns: '1fr 1fr',
-                gap: '0.65rem',
+                gap: '0.75rem',
                 marginBottom: '1rem',
-                background: '#f8fafc',
-                border: '1px solid #e2e8f0',
+                background: '#f8faf8',
+                border: '1px solid #e2e8e3',
                 borderRadius: '10px',
-                padding: '0.75rem 0.85rem',
+                padding: '0.75rem 0.9rem',
               }}
             >
               <div>
                 <label
                   style={{
-                    display: 'block',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.3rem',
                     fontSize: '0.7rem',
                     fontWeight: 700,
-                    color: '#64748b',
+                    color: '#5c6b64',
                     textTransform: 'uppercase',
                     letterSpacing: '0.04em',
-                    marginBottom: '0.2rem',
+                    marginBottom: '0.25rem',
                   }}
                 >
-                  🔒 Nama Pasangan
+                  <IconLock size={11} />
+                  <span>Nama Pasangan</span>
                 </label>
                 <input
                   type="text"
@@ -338,8 +367,8 @@ export function PortalReviewModal({
                     border: 'none',
                     background: 'transparent',
                     fontWeight: 700,
-                    fontSize: '0.85rem',
-                    color: '#0f172a',
+                    fontSize: '0.84rem',
+                    color: '#181e1b',
                     padding: 0,
                     cursor: 'not-allowed',
                   }}
@@ -348,16 +377,19 @@ export function PortalReviewModal({
               <div>
                 <label
                   style={{
-                    display: 'block',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.3rem',
                     fontSize: '0.7rem',
                     fontWeight: 700,
-                    color: '#64748b',
+                    color: '#5c6b64',
                     textTransform: 'uppercase',
                     letterSpacing: '0.04em',
-                    marginBottom: '0.2rem',
+                    marginBottom: '0.25rem',
                   }}
                 >
-                  🔒 Tanggal Pernikahan
+                  <IconLock size={11} />
+                  <span>Tanggal Acara</span>
                 </label>
                 <input
                   type="text"
@@ -369,8 +401,8 @@ export function PortalReviewModal({
                     border: 'none',
                     background: 'transparent',
                     fontWeight: 600,
-                    fontSize: '0.82rem',
-                    color: '#334155',
+                    fontSize: '0.81rem',
+                    color: '#374151',
                     padding: 0,
                     cursor: 'not-allowed',
                   }}
@@ -383,15 +415,17 @@ export function PortalReviewModal({
               <label
                 style={{
                   display: 'block',
-                  fontSize: '0.82rem',
+                  fontSize: '0.8125rem',
                   fontWeight: 700,
-                  color: '#1e293b',
-                  marginBottom: '0.35rem',
+                  color: '#181e1b',
+                  marginBottom: '0.4rem',
                 }}
               >
-                Rating Kepuasan *
+                Penilaian *
               </label>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+              <div
+                style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}
+              >
                 {[1, 2, 3, 4, 5].map((star) => (
                   <button
                     key={star}
@@ -403,26 +437,26 @@ export function PortalReviewModal({
                     style={{
                       border: 'none',
                       background: 'transparent',
-                      fontSize: '1.85rem',
-                      lineHeight: 1,
                       cursor: 'pointer',
-                      padding: '0 0.1rem',
-                      color: star <= activeStars ? '#eab308' : '#cbd5e1',
+                      padding: '0.15rem',
+                      color: star <= activeStars ? '#b45309' : '#cbd5e1',
+                      display: 'inline-flex',
+                      alignItems: 'center',
                       transition: 'transform 0.12s ease',
                     }}
                   >
-                    ★
+                    <IconStar size={24} filled={star <= activeStars} />
                   </button>
                 ))}
                 <span
                   style={{
                     marginLeft: '0.5rem',
-                    fontSize: '0.82rem',
+                    fontSize: '0.8125rem',
                     fontWeight: 600,
-                    color: '#475569',
+                    color: '#5c6b64',
                   }}
                 >
-                  {rating}/5 Bintang
+                  {rating} dari 5
                 </span>
               </div>
             </div>
@@ -433,10 +467,10 @@ export function PortalReviewModal({
                 htmlFor="portal-review-comment"
                 style={{
                   display: 'block',
-                  fontSize: '0.82rem',
+                  fontSize: '0.8125rem',
                   fontWeight: 700,
-                  color: '#1e293b',
-                  marginBottom: '0.35rem',
+                  color: '#181e1b',
+                  marginBottom: '0.375rem',
                 }}
               >
                 Kesan &amp; Ulasan Anda *
@@ -446,19 +480,11 @@ export function PortalReviewModal({
                 rows={4}
                 required
                 maxLength={800}
-                placeholder="Ceritakan pengalaman Anda memakai undangan digital & fitur tamu IRVITE..."
+                placeholder="Tuliskan kesan Anda selama menggunakan undangan digital dan fitur kelola tamu IRVITE..."
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
-                style={{
-                  width: '100%',
-                  borderRadius: '10px',
-                  border: '1px solid #cbd5e1',
-                  padding: '0.65rem 0.8rem',
-                  fontSize: '0.875rem',
-                  fontFamily: 'inherit',
-                  resize: 'vertical',
-                  boxSizing: 'border-box',
-                }}
+                className="portal-form-textarea"
+                style={{ resize: 'vertical' }}
               />
             </div>
 
@@ -467,13 +493,13 @@ export function PortalReviewModal({
               <label
                 style={{
                   display: 'block',
-                  fontSize: '0.82rem',
+                  fontSize: '0.8125rem',
                   fontWeight: 700,
-                  color: '#1e293b',
-                  marginBottom: '0.35rem',
+                  color: '#181e1b',
+                  marginBottom: '0.375rem',
                 }}
               >
-                Foto Momen Bahagia (Opsional)
+                Foto Momen Pernikahan (Opsional)
               </label>
               <input
                 ref={fileInputRef}
@@ -488,7 +514,7 @@ export function PortalReviewModal({
                     position: 'relative',
                     borderRadius: '10px',
                     overflow: 'hidden',
-                    border: '1px solid #cbd5e1',
+                    border: '1px solid #e2e8e3',
                   }}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -509,17 +535,21 @@ export function PortalReviewModal({
                       position: 'absolute',
                       top: '8px',
                       right: '8px',
-                      background: 'rgba(15, 23, 42, 0.78)',
+                      background: 'rgba(24, 30, 27, 0.82)',
                       color: '#fff',
                       border: 'none',
                       borderRadius: '999px',
-                      padding: '0.25rem 0.65rem',
+                      padding: '0.3rem 0.65rem',
                       fontSize: '0.75rem',
                       fontWeight: 600,
                       cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.3rem',
                     }}
                   >
-                    ✕ Hapus Foto
+                    <IconClose size={12} />
+                    <span>Hapus Foto</span>
                   </button>
                 </div>
               ) : (
@@ -529,19 +559,26 @@ export function PortalReviewModal({
                   disabled={uploadingPhoto || submitting}
                   style={{
                     width: '100%',
-                    padding: '0.7rem',
+                    padding: '0.75rem',
                     borderRadius: '10px',
-                    border: '1.5px dashed #94a3b8',
-                    background: '#f8fafc',
-                    color: '#334155',
-                    fontSize: '0.82rem',
+                    border: '1.5px dashed #cbd5e1',
+                    background: '#f8faf8',
+                    color: '#374151',
+                    fontSize: '0.8125rem',
                     fontWeight: 600,
                     cursor: uploadingPhoto ? 'wait' : 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '0.5rem',
                   }}
                 >
-                  {uploadingPhoto
-                    ? '⏳ Mengunggah foto...'
-                    : '📷 Tambah Foto Momen (JPG / PNG / WebP, maks 3 MB)'}
+                  <IconCamera size={16} />
+                  <span>
+                    {uploadingPhoto
+                      ? 'Mengunggah foto...'
+                      : 'Unggah Foto (JPG, PNG, WebP — maks. 3 MB)'}
+                  </span>
                 </button>
               )}
             </div>
@@ -560,7 +597,7 @@ export function PortalReviewModal({
                 className="btn-portal-primary"
                 disabled={submitting || uploadingPhoto}
               >
-                {submitting ? 'Mengirim Ulasan...' : '✨ Kirim Ulasan'}
+                {submitting ? 'Mengirim...' : 'Kirim Ulasan'}
               </button>
             </div>
           </form>

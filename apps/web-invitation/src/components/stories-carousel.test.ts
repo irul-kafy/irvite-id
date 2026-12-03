@@ -49,4 +49,31 @@ test('Stories Carousel & Client Portal Review Contract', async (t) => {
     );
     assert.ok(!modalSrc.includes('video/mp4'), 'Client review modal must not allow video upload');
   });
+
+  await t.test('Client Portal UI contains zero emoji characters and keeps topbar clean', () => {
+    const portalFiles = [
+      '../app/kelola/[token]/page.tsx',
+      '../app/kelola/[token]/client-portal-view.tsx',
+      '../app/kelola/[token]/portal-review-modal.tsx',
+      '../app/kelola/[token]/whatsapp-auto-sender-modal.tsx',
+    ];
+    const emojiPattern = /[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u;
+    for (const relPath of portalFiles) {
+      const content = fs.readFileSync(path.resolve(__dirname, relPath), 'utf8');
+      assert.equal(
+        emojiPattern.test(content),
+        false,
+        `${relPath} must not contain emoji characters`,
+      );
+    }
+
+    const viewSrc = fs.readFileSync(
+      path.resolve(__dirname, '../app/kelola/[token]/client-portal-view.tsx'),
+      'utf8',
+    );
+    assert.ok(
+      viewSrc.includes('className="portal-hero-actions"'),
+      'QRIS and Review actions must live cleanly inside portal-hero-actions rather than crowding the topbar',
+    );
+  });
 });

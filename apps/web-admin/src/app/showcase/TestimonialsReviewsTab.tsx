@@ -317,7 +317,7 @@ export function TestimonialsReviewsTab() {
         >
           <div>
             <h2 className="sc-card__title">
-              ✨ Testimoni Pilihan Editor (Teks, Foto &amp; Video)
+              Testimoni Pilihan Editor (Teks, Foto &amp; Video)
             </h2>
             <p className="sc-hint" style={{ margin: '0.2rem 0 0' }}>
               Testimoni kurasi Super Admin yang digabung dalam barisan scroll
@@ -416,10 +416,10 @@ export function TestimonialsReviewsTab() {
                       >
                         <span>
                           {item.mediaType === 'video'
-                            ? '🎬 Video'
+                            ? 'Video'
                             : item.mediaType === 'image'
-                              ? '🖼️ Foto'
-                              : '💬 Teks'}
+                              ? 'Foto'
+                              : 'Teks'}
                         </span>
                         <span>•</span>
                         <span>{item.isActive ? 'Aktif' : 'Nonaktif'}</span>
@@ -561,9 +561,9 @@ export function TestimonialsReviewsTab() {
                   <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                     {(
                       [
-                        { id: 'none', label: '💬 Teks Saja' },
-                        { id: 'image', label: '🖼️ Teks + Foto' },
-                        { id: 'video', label: '🎬 Teks + Video' },
+                        { id: 'none', label: 'Teks Saja' },
+                        { id: 'image', label: 'Teks + Foto' },
+                        { id: 'video', label: 'Teks + Video' },
                       ] as const
                     ).map((opt) => (
                       <button
@@ -606,7 +606,7 @@ export function TestimonialsReviewsTab() {
                       <label className="sc-btn sc-btn--secondary" style={{ cursor: 'pointer' }}>
                         {uploadingKey === 'imageUrl'
                           ? 'Mengunggah…'
-                          : '📷 Upload Foto'}
+                          : 'Upload Foto'}
                         <input
                           type="file"
                           accept="image/jpeg,image/png,image/webp"
@@ -669,7 +669,7 @@ export function TestimonialsReviewsTab() {
                         >
                           {uploadingKey === 'videoUrl'
                             ? 'Mengunggah…'
-                            : '🎬 Upload MP4'}
+                            : 'Upload MP4'}
                           <input
                             type="file"
                             accept="video/mp4"
@@ -713,7 +713,7 @@ export function TestimonialsReviewsTab() {
                         >
                           {uploadingKey === 'posterUrl'
                             ? 'Mengunggah…'
-                            : '🖼️ Upload Cover'}
+                            : 'Upload Cover'}
                           <input
                             type="file"
                             accept="image/jpeg,image/png,image/webp"
@@ -748,7 +748,7 @@ export function TestimonialsReviewsTab() {
         <div className="sc-card__header">
           <div>
             <h2 className="sc-card__title">
-              ⭐ Ulasan Klien Terverifikasi dari Portal ({clientReviews.length})
+              Ulasan Klien Terverifikasi dari Portal ({clientReviews.length})
             </h2>
             <p className="sc-hint" style={{ margin: '0.2rem 0 0' }}>
               Ulasan yang dikirim pengantin dari Portal Klien otomatis langsung

@@ -10,6 +10,52 @@ import {
 } from '../api/client';
 import './stories-carousel.css';
 
+function StoryStarSvg({ size = 14 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+    </svg>
+  );
+}
+
+function StoryPlaySvg() {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <polygon points="6 3 20 12 6 21 6 3" />
+    </svg>
+  );
+}
+
+function StoryCheckSvg() {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <polyline points="20 6 9 17 4 12" />
+    </svg>
+  );
+}
+
 function StoryCard({ item }: { item: PublicStoryItem }) {
   const [playingVideo, setPlayingVideo] = useState(false);
 
@@ -83,8 +129,10 @@ function StoryCard({ item }: { item: PublicStoryItem }) {
                 onClick={() => setPlayingVideo(true)}
                 aria-label={`Putar video cerita ${item.coupleNames}`}
               >
-                <span className="story-play-circle">▶</span>
-                <span className="story-play-label">Putar Video Cerita</span>
+                <span className="story-play-circle">
+                  <StoryPlaySvg />
+                </span>
+                <span className="story-play-label">Putar Video</span>
               </button>
             </>
           )}
@@ -97,12 +145,17 @@ function StoryCard({ item }: { item: PublicStoryItem }) {
             {item.sourceType === 'CLIENT_REVIEW' && item.rating ? (
               <span
                 className="story-stars"
-                aria-label={`Rating ${item.rating} dari 5 bintang`}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '2px' }}
+                aria-label={`Rating ${item.rating} dari 5`}
               >
-                {'★'.repeat(item.rating)}
+                {Array.from({ length: item.rating }).map((_, idx) => (
+                  <StoryStarSvg key={idx} size={13} />
+                ))}
               </span>
             ) : (
-              <span style={{ color: '#c5a880', fontSize: '14px' }}>❝</span>
+              <span style={{ color: '#c5a880', fontSize: '18px', lineHeight: 1, fontFamily: 'var(--serif)' }}>
+                &ldquo;
+              </span>
             )}
 
             <span
@@ -111,10 +164,14 @@ function StoryCard({ item }: { item: PublicStoryItem }) {
                   ? 'story-badge--verified'
                   : ''
               }`}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
             >
-              {item.sourceType === 'CLIENT_REVIEW'
-                ? '✓ Ulasan Pengantin'
-                : '✨ Cerita Pilihan'}
+              {item.sourceType === 'CLIENT_REVIEW' && <StoryCheckSvg />}
+              <span>
+                {item.sourceType === 'CLIENT_REVIEW'
+                  ? 'Ulasan Pengantin'
+                  : 'Cerita Pilihan'}
+              </span>
             </span>
           </div>
 
@@ -167,7 +224,8 @@ export function StoriesCarousel({ data }: { data: PublicStoriesResponse }) {
               {data.summary.reviewCount > 0 &&
                 data.summary.averageRating !== null && (
                   <span className="stories-rating-pill">
-                    <span>★ {data.summary.averageRating.toFixed(1)}</span>
+                    <StoryStarSvg size={13} />
+                    <span>{data.summary.averageRating.toFixed(1)}</span>
                     <span>·</span>
                     <span>{data.summary.reviewCount} Ulasan Pengantin</span>
                   </span>
@@ -183,7 +241,9 @@ export function StoriesCarousel({ data }: { data: PublicStoriesResponse }) {
                 onClick={() => scrollByCard(-1)}
                 aria-label="Geser ke kiri"
               >
-                ‹
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <polyline points="15 18 9 12 15 6" />
+                </svg>
               </button>
               <button
                 type="button"
@@ -191,7 +251,9 @@ export function StoriesCarousel({ data }: { data: PublicStoriesResponse }) {
                 onClick={() => scrollByCard(1)}
                 aria-label="Geser ke kanan"
               >
-                ›
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <polyline points="9 18 15 12 9 6" />
+                </svg>
               </button>
             </div>
           )}

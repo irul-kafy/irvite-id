@@ -7,6 +7,7 @@ import {
   generateSpintaxMessage,
   normalizeWhatsAppPhone,
 } from '@/utils/whatsapp-share';
+import { IconCheck, IconClose, IconCopy, IconLink, IconSend } from './portal-icons';
 
 interface WhatsAppAutoSenderModalProps {
   isOpen: boolean;
@@ -163,7 +164,7 @@ export function WhatsAppAutoSenderModal({
     if (!previewMessage) return;
     try {
       await navigator.clipboard.writeText(previewMessage);
-      setCopyFeedback('✅ Pesan berhasil disalin!');
+      setCopyFeedback('Pesan berhasil disalin');
     } catch {
       setCopyFeedback('Gagal menyalin teks');
     }
@@ -176,7 +177,7 @@ export function WhatsAppAutoSenderModal({
     const url = getInvitationUrl(currentGuest.invitation.uniqueCode);
     try {
       await navigator.clipboard.writeText(url);
-      setCopyFeedback('✅ Tautan berhasil disalin!');
+      setCopyFeedback('Tautan berhasil disalin');
     } catch {
       setCopyFeedback('Gagal menyalin tautan');
     }
@@ -233,7 +234,6 @@ export function WhatsAppAutoSenderModal({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
-            <span style={{ fontSize: '1.5rem' }}>⚡</span>
             <div>
               <h2
                 style={{
@@ -252,7 +252,7 @@ export function WhatsAppAutoSenderModal({
                   color: 'var(--portal-text-muted, #64748b)',
                 }}
               >
-                Kirim berurutan dengan 1-klik, 100% aman anti-banned
+                Kirim berurutan satu per satu dengan jeda aman
               </p>
             </div>
           </div>
@@ -271,11 +271,10 @@ export function WhatsAppAutoSenderModal({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              fontSize: '1rem',
               color: '#64748b',
             }}
           >
-            ✕
+            <IconClose size={15} />
           </button>
         </div>
 
@@ -298,14 +297,14 @@ export function WhatsAppAutoSenderModal({
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '0.5rem',
+                gap: '0.4rem',
                 fontWeight: 700,
                 color: '#166534',
                 fontSize: '0.85rem',
               }}
             >
-              <span>🛡️</span>
-              <span>100% Bebas Risiko Blokir Meta</span>
+              <IconCheck size={15} />
+              <span>Pengiriman Aman Lewat Aplikasi Resmi</span>
             </div>
             <p
               style={{
@@ -390,9 +389,8 @@ export function WhatsAppAutoSenderModal({
                 color: 'var(--portal-text-muted)',
               }}
             >
-              <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🎉</div>
-              <h3 style={{ fontSize: '1rem', margin: '0 0 0.25rem 0' }}>
-                Semua Undangan Sudah Terkirim!
+              <h3 style={{ fontSize: '1rem', margin: '0 0 0.25rem 0', color: '#181e1b' }}>
+                Semua Undangan Sudah Terkirim
               </h3>
               <p style={{ fontSize: '0.8rem', margin: 0 }}>
                 Tidak ada tamu yang berstatus belum terkirim pada filter ini.
@@ -477,20 +475,20 @@ export function WhatsAppAutoSenderModal({
                       marginTop: '0.2rem',
                     }}
                   >
-                    📱 {normalizeWhatsAppPhone(currentGuest.phoneNumber)}
-                    {currentGuest.tableNumber ? ` • Meja ${currentGuest.tableNumber}` : ''}
-                    {currentGuest.maxPax ? ` • ${currentGuest.maxPax} Pax` : ''}
+                    WA: {normalizeWhatsAppPhone(currentGuest.phoneNumber)}
+                    {currentGuest.tableNumber ? ` · Meja ${currentGuest.tableNumber}` : ''}
+                    {currentGuest.maxPax ? ` · ${currentGuest.maxPax} Pax` : ''}
                   </div>
                 </div>
 
                 <div>
                   {currentGuest.isWaSent ? (
                     <span className="portal-badge badge-sent" style={{ fontSize: '0.75rem' }}>
-                      ✓ Sudah Terkirim
+                      Sudah Terkirim
                     </span>
                   ) : (
                     <span className="portal-badge badge-pending" style={{ fontSize: '0.75rem' }}>
-                      ⏳ Belum Dikirim
+                      Belum Dikirim
                     </span>
                   )}
                 </div>
@@ -606,11 +604,11 @@ export function WhatsAppAutoSenderModal({
                     cursor: cooldownSeconds > 0 ? 'not-allowed' : 'pointer',
                   }}
                 >
-                  <span>{cooldownSeconds > 0 ? '⏱️' : '🟢'}</span>
+                  {cooldownSeconds === 0 && <IconSend size={15} />}
                   <span>
                     {cooldownSeconds > 0
-                      ? `Jeda Aman Meta (${cooldownSeconds}d)`
-                      : 'Buka WhatsApp & Lanjut Tamu Berikutnya (1-Klik)'}
+                      ? `Jeda Aman (${cooldownSeconds} dtk)`
+                      : 'Buka WhatsApp & Lanjut Tamu Berikutnya'}
                   </span>
                 </button>
 
@@ -625,7 +623,7 @@ export function WhatsAppAutoSenderModal({
                   >
                     Terkirim sesi ini: {sessionSentCount} tamu
                     {sessionSentCount >= 50
-                      ? ' ⚠️ (Batas 50 pesan disarankan. Rehat 30 menit agar nomor tetap aman)'
+                      ? ' (Batas 50 pesan disarankan; istirahat 30 menit agar nomor tetap aman)'
                       : ''}
                   </div>
                 )}
@@ -644,7 +642,8 @@ export function WhatsAppAutoSenderModal({
                     onClick={handleCopyMessage}
                     style={{ fontSize: '0.8rem', padding: '0.5rem' }}
                   >
-                    📋 Salin Pesan Lengkap
+                    <IconCopy size={14} />
+                    <span>Salin Pesan Lengkap</span>
                   </button>
                   <button
                     type="button"
@@ -652,7 +651,8 @@ export function WhatsAppAutoSenderModal({
                     onClick={handleCopyLinkOnly}
                     style={{ fontSize: '0.8rem', padding: '0.5rem' }}
                   >
-                    🔗 Salin Tautan Saja
+                    <IconLink size={14} />
+                    <span>Salin Tautan Saja</span>
                   </button>
                 </div>
               </div>

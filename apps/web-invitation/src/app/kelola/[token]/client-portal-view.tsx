@@ -18,6 +18,24 @@ import {
   type PortalReviewStateData,
   type SubmittedPortalReview,
 } from './portal-review-modal';
+import {
+  IconArrowUpRight,
+  IconCalendar,
+  IconCheck,
+  IconClose,
+  IconCopy,
+  IconDownload,
+  IconEdit,
+  IconGlobe,
+  IconInfo,
+  IconLink,
+  IconMapPin,
+  IconPrinter,
+  IconSearch,
+  IconSend,
+  IconStar,
+  IconTrash,
+} from './portal-icons';
 
 export interface PortalInvitation {
   id: string;
@@ -171,7 +189,7 @@ export function ClientPortalView({
 </head>
 <body>
   <div class="actions">
-    <button onclick="window.print()" style="padding:8px 18px;border-radius:8px;border:none;background:#0f766e;color:#fff;font-weight:700;cursor:pointer;">🖨️ Cetak / Simpan PDF (Ukuran A6 Stand Akrilik)</button>
+    <button onclick="window.print()" style="padding:8px 18px;border-radius:8px;border:none;background:#1b4332;color:#fff;font-weight:700;cursor:pointer;">Cetak / Simpan PDF (Ukuran A6 Stand Akrilik)</button>
   </div>
   <div class="sheet">
     <div>
@@ -715,38 +733,7 @@ export function ClientPortalView({
           <span className="portal-brand-title">IRVITE</span>
           <span className="portal-brand-badge">Portal Pengantin</span>
         </div>
-        <div className="portal-topbar-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            id="btn-portal-open-review"
-            onClick={() => setIsReviewModalOpen(true)}
-            className="portal-preview-link"
-            style={{
-              cursor: 'pointer',
-              background: submittedReview ? '#ecfdf5' : '#fef9c3',
-              borderColor: submittedReview ? '#a7f3d0' : '#fde047',
-              color: submittedReview ? '#065f46' : '#854d0e',
-              fontWeight: 700,
-            }}
-            title={
-              submittedReview
-                ? 'Lihat ulasan pernikahan Anda'
-                : 'Bagikan ulasan pengalaman pernikahan Anda bersama IRVITE'
-            }
-          >
-            <span>
-              {submittedReview ? '✓ Ulasan Terkirim' : '⭐ Beri Ulasan'}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={handlePrintQrisSheet}
-            className="portal-preview-link"
-            style={{ cursor: 'pointer', background: 'transparent' }}
-            title="Unduh / Cetak Lembar QRIS untuk Stand Akrilik Meja"
-          >
-            <span>🖨️ Lembar QRIS Akrilik</span>
-          </button>
+        <div className="portal-topbar-actions">
           {event.slug && (
             <Link
               href={`/e/${event.slug}`}
@@ -755,7 +742,7 @@ export function ClientPortalView({
               className="portal-preview-link"
             >
               <span>Lihat Undangan</span>
-              <span>↗</span>
+              <IconArrowUpRight size={14} />
             </Link>
           )}
         </div>
@@ -770,12 +757,12 @@ export function ClientPortalView({
               <h1 className="portal-hero-title">{event.title}</h1>
               <div className="portal-hero-meta">
                 <span className="portal-hero-meta-item">
-                  <span>📅</span>
+                  <IconCalendar size={15} />
                   <span>{eventDateFormatted}</span>
                 </span>
                 {event.locationDetails && (
                   <span className="portal-hero-meta-item">
-                    <span>📍</span>
+                    <IconMapPin size={15} />
                     <span>{event.locationDetails}</span>
                   </span>
                 )}
@@ -786,6 +773,35 @@ export function ClientPortalView({
             Bagikan undangan langsung ke WhatsApp tamu Anda hanya dengan satu sentuhan.
             Tamu akan menerima salam pembuka yang ramah beserta tautan undangan pribadi mereka.
           </p>
+          <div className="portal-hero-actions">
+            <button
+              type="button"
+              onClick={handlePrintQrisSheet}
+              className="portal-hero-btn"
+              title="Unduh atau cetak lembar QRIS untuk stand akrilik meja"
+            >
+              <IconPrinter size={15} />
+              <span>Lembar QRIS Akrilik</span>
+            </button>
+            <button
+              type="button"
+              id="btn-portal-open-review"
+              onClick={() => setIsReviewModalOpen(true)}
+              className={`portal-hero-btn ${submittedReview ? 'portal-hero-btn--submitted' : ''}`}
+              title={
+                submittedReview
+                  ? 'Lihat ulasan pernikahan Anda'
+                  : 'Bagikan ulasan pengalaman pernikahan Anda bersama IRVITE'
+              }
+            >
+              {submittedReview ? (
+                <IconCheck size={15} />
+              ) : (
+                <IconStar size={15} filled={false} />
+              )}
+              <span>{submittedReview ? 'Ulasan Terkirim' : 'Beri Ulasan'}</span>
+            </button>
+          </div>
         </section>
 
         {/* Custom Public Link Generator for Groups / Social Media / Communities */}
@@ -800,12 +816,13 @@ export function ClientPortalView({
               display: 'flex',
               flexDirection: 'column',
               gap: '0.85rem',
+              marginBottom: '1.5rem',
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.5rem' }}>
               <div>
-                <strong style={{ fontSize: '0.95rem', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <span>🌐</span>
+                <strong style={{ fontSize: '0.95rem', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                  <IconGlobe size={16} />
                   <span>Generator Link Publik Custom (Grup WA / Followers / Komunitas)</span>
                 </strong>
                 <p style={{ margin: '0.2rem 0 0', fontSize: '0.8125rem', color: '#64748b', lineHeight: 1.45 }}>
@@ -881,7 +898,7 @@ export function ClientPortalView({
                 className="btn-portal-secondary"
                 onClick={handleCopyPublicCustomUrl}
               >
-                <span>🔗</span>
+                <IconLink size={14} />
                 <span>Salin Link</span>
               </button>
               <a
@@ -891,7 +908,7 @@ export function ClientPortalView({
                 className="btn-portal-secondary"
                 style={{ textDecoration: 'none' }}
               >
-                <span>↗</span>
+                <IconArrowUpRight size={14} />
                 <span>Lihat Sampul</span>
               </a>
             </div>
@@ -910,7 +927,7 @@ export function ClientPortalView({
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
                 <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#1e293b' }}>
-                  ✍️ Kata-kata Pengantar Undangan (Bisa Diedit)
+                  Kata-kata Pengantar Undangan (Bisa Diedit)
                 </span>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignItems: 'center' }}>
                   {(
@@ -990,7 +1007,7 @@ export function ClientPortalView({
                   className="btn-portal-primary"
                   onClick={handleCopyPublicBroadcastMessage}
                 >
-                  <span>📋</span>
+                  <IconCopy size={14} />
                   <span>Salin Kata-kata + Link</span>
                 </button>
                 <button
@@ -998,7 +1015,7 @@ export function ClientPortalView({
                   className="btn-portal-wa-auto"
                   onClick={handleSharePublicGroupWa}
                 >
-                  <span>💬</span>
+                  <IconSend size={14} />
                   <span>Share ke Grup WA</span>
                 </button>
               </div>
@@ -1018,9 +1035,12 @@ export function ClientPortalView({
               display: 'flex',
               alignItems: 'center',
               gap: '0.75rem',
+              marginBottom: '1.5rem',
             }}
           >
-            <span style={{ fontSize: '1.5rem', flexShrink: 0 }}>ℹ️</span>
+            <span style={{ flexShrink: 0, display: 'inline-flex' }}>
+              <IconInfo size={20} />
+            </span>
             <div>
               <strong style={{ fontSize: '0.9375rem', display: 'block', marginBottom: '0.125rem' }}>
                 Tautan Undangan Tamu Sedang Offline (Draf)
@@ -1035,7 +1055,7 @@ export function ClientPortalView({
         {/* Stats Grid */}
         <section className="portal-stats-grid">
           <div className="portal-stat-card">
-            <span className="portal-stat-label">👥 Total Undangan</span>
+            <span className="portal-stat-label">Total Undangan</span>
             <span className="portal-stat-value">{stats.totalGuests}</span>
             <span className="portal-stat-sub">
               Total Pax: {stats.totalPax} orang (1 undangan bisa untuk keluarga)
@@ -1043,7 +1063,7 @@ export function ClientPortalView({
           </div>
 
           <div className="portal-stat-card stat-success">
-            <span className="portal-stat-label">💬 Sudah Kirim WA</span>
+            <span className="portal-stat-label">Sudah Kirim WA</span>
             <span className="portal-stat-value">{stats.waSentCount}</span>
             <span className="portal-stat-sub">
               {stats.totalGuests > 0
@@ -1057,25 +1077,25 @@ export function ClientPortalView({
               stats.waPendingCount > 0 ? 'stat-urgent' : ''
             }`}
           >
-            <span className="portal-stat-label">⏳ Belum Kirim WA</span>
+            <span className="portal-stat-label">Belum Kirim WA</span>
             <span className="portal-stat-value">{stats.waPendingCount}</span>
             <span className="portal-stat-sub">Perlu dibagikan</span>
           </div>
 
           <div className="portal-stat-card stat-success">
-            <span className="portal-stat-label">✅ Konfirmasi Hadir</span>
+            <span className="portal-stat-label">Konfirmasi Hadir</span>
             <span className="portal-stat-value">{stats.rsvpYesCount}</span>
             <span className="portal-stat-sub">{stats.rsvpYesPax} Pax hadir</span>
           </div>
 
           <div className="portal-stat-card">
-            <span className="portal-stat-label">❓ Belum Respon</span>
+            <span className="portal-stat-label">Belum Respon</span>
             <span className="portal-stat-value">{stats.rsvpPendingCount}</span>
             <span className="portal-stat-sub">Menunggu RSVP</span>
           </div>
 
           <div className="portal-stat-card">
-            <span className="portal-stat-label">💌 Doa &amp; Ucapan</span>
+            <span className="portal-stat-label">Doa &amp; Ucapan</span>
             <span className="portal-stat-value">{wishes.length}</span>
             <span className="portal-stat-sub">Pesan dari tamu</span>
           </div>
@@ -1086,7 +1106,9 @@ export function ClientPortalView({
           {/* Top Row: Search (Left) & Actions (Right) */}
           <div className="portal-toolbar-top">
             <div className="portal-search-wrap">
-              <span className="portal-search-icon">🔍</span>
+              <span className="portal-search-icon" style={{ display: 'inline-flex', alignItems: 'center' }}>
+                <IconSearch size={15} />
+              </span>
               <input
                 type="text"
                 className="portal-search-input"
@@ -1101,8 +1123,9 @@ export function ClientPortalView({
                   onClick={() => setSearchQuery('')}
                   title="Hapus pencarian"
                   aria-label="Hapus pencarian"
+                  style={{ display: 'inline-flex', alignItems: 'center' }}
                 >
-                  ✕
+                  <IconClose size={13} />
                 </button>
               )}
             </div>
@@ -1114,7 +1137,7 @@ export function ClientPortalView({
                 onClick={handleExportCsv}
                 title="Unduh daftar tamu ke format CSV / Excel"
               >
-                <span>📥</span>
+                <IconDownload size={14} />
                 <span>Unduh CSV</span>
               </button>
 
@@ -1125,7 +1148,7 @@ export function ClientPortalView({
                 onClick={() => setIsAutoSenderOpen(true)}
                 title="Asisten kirim undangan WhatsApp cepat berurutan"
               >
-                <span>⚡</span>
+                <IconSend size={14} />
                 <span>Asisten Kirim Cepat WA</span>
               </button>
 
@@ -1230,7 +1253,6 @@ export function ClientPortalView({
               color: 'var(--portal-text-muted)',
             }}
           >
-            <div style={{ fontSize: '2.5rem', marginBottom: '0.75rem' }}>📭</div>
             <h3
               style={{
                 fontSize: '1.125rem',
@@ -1273,7 +1295,7 @@ export function ClientPortalView({
                         <div className="portal-guest-name">{guest.name}</div>
                         <div className="portal-guest-contact">
                           {guest.phoneNumber ? (
-                            <span>📱 {normalizeWhatsAppPhone(guest.phoneNumber)}</span>
+                            <span>WA: {normalizeWhatsAppPhone(guest.phoneNumber)}</span>
                           ) : (
                             <span style={{ color: '#9ca3af' }}>Tanpa nomor WA</span>
                           )}
@@ -1316,11 +1338,11 @@ export function ClientPortalView({
                       <td>
                         {isSent ? (
                           <span className="portal-badge badge-sent">
-                            ✓ Terkirim
+                            Terkirim
                           </span>
                         ) : (
                           <span className="portal-badge badge-pending">
-                            ⏳ Belum Terkirim
+                            Belum Terkirim
                           </span>
                         )}
                       </td>
@@ -1328,12 +1350,12 @@ export function ClientPortalView({
                       <td>
                         {invStatus === 'RSVP_YES' && (
                           <span className="portal-badge badge-rsvp-yes">
-                            ✓ Hadir ({guest.invitation?.rsvpPax || guest.maxPax} Pax)
+                            Hadir ({guest.invitation?.rsvpPax || guest.maxPax} Pax)
                           </span>
                         )}
                         {invStatus === 'RSVP_NO' && (
                           <span className="portal-badge badge-rsvp-no">
-                            ✕ Tidak Hadir
+                            Tidak Hadir
                           </span>
                         )}
                         {(!invStatus ||
@@ -1359,7 +1381,7 @@ export function ClientPortalView({
                             onClick={() => handleShareWhatsApp(guest)}
                             title={isSent ? 'Kirim ulang via WhatsApp' : 'Kirim via WhatsApp'}
                           >
-                            <span>💬</span>
+                            <IconSend size={13} />
                             <span>{isSent ? 'Kirim Ulang' : 'Kirim WA'}</span>
                           </button>
 
@@ -1368,8 +1390,9 @@ export function ClientPortalView({
                             className="btn-icon-action"
                             onClick={() => handleCopyMessage(guest)}
                             title="Salin Pesan Undangan Lengkap"
+                            aria-label="Salin Pesan"
                           >
-                            📋
+                            <IconCopy size={14} />
                           </button>
 
                           <button
@@ -1377,8 +1400,9 @@ export function ClientPortalView({
                             className="btn-icon-action"
                             onClick={() => handleCopyLink(guest)}
                             title="Salin Tautan Undangan"
+                            aria-label="Salin Tautan"
                           >
-                            🔗
+                            <IconLink size={14} />
                           </button>
 
                           <button
@@ -1386,8 +1410,9 @@ export function ClientPortalView({
                             className="btn-icon-action"
                             onClick={() => handleOpenEditModal(guest)}
                             title="Edit Tamu"
+                            aria-label="Edit Tamu"
                           >
-                            ✏️
+                            <IconEdit size={14} />
                           </button>
 
                           <button
@@ -1395,8 +1420,9 @@ export function ClientPortalView({
                             className="btn-icon-action danger"
                             onClick={() => setDeletingGuest(guest)}
                             title="Hapus Tamu"
+                            aria-label="Hapus Tamu"
                           >
-                            🗑️
+                            <IconTrash size={14} />
                           </button>
                         </div>
                       </td>
@@ -1427,7 +1453,7 @@ export function ClientPortalView({
                       <div className="portal-card-title">{guest.name}</div>
                       <div className="portal-card-meta" style={{ marginTop: '0.25rem' }}>
                         {guest.phoneNumber ? (
-                          <span>📱 {guest.phoneNumber}</span>
+                          <span>WA: {guest.phoneNumber}</span>
                         ) : (
                           <span style={{ color: '#9ca3af' }}>Tanpa nomor WA</span>
                         )}
@@ -1444,30 +1470,30 @@ export function ClientPortalView({
 
                   <div className="portal-card-badges">
                     <span className="portal-badge badge-regular">
-                      👥 {guest.maxPax} Pax
+                      {guest.maxPax} Pax
                     </span>
                     {guest.tableNumber && (
                       <span className="portal-badge badge-regular">
-                        🪑 Meja {guest.tableNumber}
+                        Meja {guest.tableNumber}
                       </span>
                     )}
 
                     {isSent ? (
-                      <span className="portal-badge badge-sent">✓ WA Terkirim</span>
+                      <span className="portal-badge badge-sent">WA Terkirim</span>
                     ) : (
                       <span className="portal-badge badge-pending">
-                        ⏳ WA Belum Terkirim
+                        WA Belum Terkirim
                       </span>
                     )}
 
                     {invStatus === 'RSVP_YES' && (
                       <span className="portal-badge badge-rsvp-yes">
-                        ✓ Hadir ({guest.invitation?.rsvpPax || guest.maxPax} Pax)
+                        Hadir ({guest.invitation?.rsvpPax || guest.maxPax} Pax)
                       </span>
                     )}
                     {invStatus === 'RSVP_NO' && (
                       <span className="portal-badge badge-rsvp-no">
-                        ✕ Tidak Hadir
+                        Tidak Hadir
                       </span>
                     )}
                     {(!invStatus ||
@@ -1488,7 +1514,7 @@ export function ClientPortalView({
                     }`}
                     onClick={() => handleShareWhatsApp(guest)}
                   >
-                    <span>💬</span>
+                    <IconSend size={15} />
                     <span>
                       {isSent ? 'Kirim Ulang Undangan WA' : 'Kirim Undangan WhatsApp'}
                     </span>
@@ -1501,7 +1527,8 @@ export function ClientPortalView({
                       onClick={() => handleCopyMessage(guest)}
                       title="Salin isi pesan undangan WhatsApp"
                     >
-                      <span>📋 Salin Pesan</span>
+                      <IconCopy size={13} />
+                      <span>Salin Pesan</span>
                     </button>
                     <button
                       type="button"
@@ -1509,7 +1536,8 @@ export function ClientPortalView({
                       onClick={() => handleCopyLink(guest)}
                       title="Salin tautan web undangan saja"
                     >
-                      <span>🔗 Salin Link</span>
+                      <IconLink size={13} />
+                      <span>Salin Link</span>
                     </button>
 
                     <div style={{ display: 'flex', gap: '0.375rem' }}>
@@ -1518,7 +1546,8 @@ export function ClientPortalView({
                         className="portal-sub-btn"
                         onClick={() => handleOpenEditModal(guest)}
                       >
-                        <span>✏️ Edit</span>
+                        <IconEdit size={13} />
+                        <span>Edit</span>
                       </button>
 
                       <button
@@ -1526,7 +1555,8 @@ export function ClientPortalView({
                         className="portal-sub-btn danger"
                         onClick={() => setDeletingGuest(guest)}
                       >
-                        <span>🗑️ Hapus</span>
+                        <IconTrash size={13} />
+                        <span>Hapus</span>
                       </button>
                     </div>
                   </div>
@@ -1571,7 +1601,6 @@ export function ClientPortalView({
                   gap: '0.45rem',
                 }}
               >
-                <span>💌</span>
                 <span>Doa &amp; Ucapan Tamu ({wishes.length})</span>
               </h2>
               <p
@@ -1699,13 +1728,13 @@ export function ClientPortalView({
                           cursor: 'pointer',
                           display: 'inline-flex',
                           alignItems: 'center',
-                          gap: '0.25rem',
+                          gap: '0.3rem',
                           padding: '0.2rem 0.4rem',
                           borderRadius: '4px',
                         }}
                         title="Salin ucapan untuk WhatsApp / Story"
                       >
-                        <span>📋</span>
+                        <IconCopy size={13} />
                         <span>Salin Ucapan</span>
                       </button>
 
@@ -1720,13 +1749,13 @@ export function ClientPortalView({
                           cursor: 'pointer',
                           display: 'inline-flex',
                           alignItems: 'center',
-                          gap: '0.25rem',
+                          gap: '0.3rem',
                           padding: '0.2rem 0.4rem',
                           borderRadius: '4px',
                         }}
                         title="Hapus ucapan spam atau typo"
                       >
-                        <span>🗑️</span>
+                        <IconTrash size={13} />
                         <span>Hapus</span>
                       </button>
                     </div>
@@ -1763,7 +1792,7 @@ export function ClientPortalView({
       {/* Toast Notification */}
       {toastMessage && (
         <div className="portal-toast" role="status">
-          <span>🔔</span>
+          <IconCheck size={15} />
           <span>{toastMessage}</span>
         </div>
       )}
@@ -1789,8 +1818,9 @@ export function ClientPortalView({
                   setIsAddModalOpen(false);
                   setEditingGuest(null);
                 }}
+                aria-label="Tutup"
               >
-                ✕
+                <IconClose size={16} />
               </button>
             </div>
 
@@ -1933,8 +1963,9 @@ export function ClientPortalView({
                 type="button"
                 className="portal-modal-close"
                 onClick={() => setDeletingGuest(null)}
+                aria-label="Tutup"
               >
-                ✕
+                <IconClose size={16} />
               </button>
             </div>
 
@@ -1995,8 +2026,9 @@ export function ClientPortalView({
                 className="portal-modal-close"
                 onClick={() => setDeletingWish(null)}
                 disabled={isDeletingWish}
+                aria-label="Tutup"
               >
-                ✕
+                <IconClose size={16} />
               </button>
             </div>
 

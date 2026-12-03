@@ -607,7 +607,7 @@ export default function ShowcaseLandingStudioPage() {
           className={`sc-btn ${studioTab === 'hero' ? 'sc-btn--primary' : 'sc-btn--secondary'}`}
           onClick={() => setStudioTab('hero')}
         >
-          📱 Mockup HP Hero ({activeSlides.length} Aktif)
+          Mockup HP Hero ({activeSlides.length} Aktif)
         </button>
         <button
           type="button"
@@ -617,7 +617,7 @@ export default function ShowcaseLandingStudioPage() {
           className={`sc-btn ${studioTab === 'stories' ? 'sc-btn--primary' : 'sc-btn--secondary'}`}
           onClick={() => setStudioTab('stories')}
         >
-          💬 Testimoni &amp; Ulasan Klien
+          Testimoni &amp; Ulasan Klien
         </button>
       </div>
 
