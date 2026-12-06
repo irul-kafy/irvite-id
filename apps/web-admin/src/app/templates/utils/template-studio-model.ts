@@ -95,6 +95,68 @@ export interface TemplateSampleData {
   musicLabel?: string;
 }
 
+export type CanvasElementKind =
+  | 'text'
+  | 'photoFrame'
+  | 'button'
+  | 'divider'
+  | 'ornament'
+  | 'widget';
+
+export type CanvasBindingKey =
+  | 'none'
+  | 'coupleTitle'
+  | 'eventDate'
+  | 'guestName'
+  | 'introText'
+  | 'closingText';
+
+export type CanvasWidgetKey =
+  | 'eventDetails'
+  | 'countdown'
+  | 'gallery'
+  | 'rsvpQr'
+  | 'gift'
+  | 'wishes';
+
+export interface CanvasElement {
+  id: string;
+  kind: CanvasElementKind;
+  label: string;
+  scope: 'cover' | 'page';
+  positionMode?: 'free' | 'flow' | 'sticky';
+  x: number;
+  y: number;
+  width: number;
+  zIndex: number;
+  opacity: number;
+  rotation?: number;
+  flipX?: boolean;
+  flipY?: boolean;
+  hidden?: boolean;
+  locked?: boolean;
+  text?: string;
+  bindingKey?: CanvasBindingKey;
+  widgetKey?: CanvasWidgetKey;
+  assetOrder?: number;
+  buttonAction?: 'open-cover' | 'scroll-rsvp' | 'scroll-map' | 'none';
+  fontFamily?: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
+  fontSizePx?: number;
+  fontWeight?: 'normal' | 'medium' | 'semibold' | 'bold';
+  fontStyle?: 'normal' | 'italic';
+  textAlign?: 'left' | 'center' | 'right';
+  color?: string;
+  bgColor?: string;
+  textEffect?: 'none' | 'shadow' | 'lift' | 'hollow' | 'outline' | 'echo' | 'neon' | 'bg';
+  frameShape?: 'none' | 'arch' | 'circle' | 'square';
+  shadow?: 'none' | 'glow' | 'drop' | 'float' | 'outline' | 'hard';
+  enterTrigger?: 'off' | 'open' | 'scroll';
+  enterEffect?: 'none' | 'fadeIn' | 'fadeInUp' | 'fadeInDown' | 'fadeInLeft' | 'fadeInRight' | 'zoomIn' | 'rollIn' | 'backInUp';
+  enterDelaySec?: number;
+  animation?: 'none' | 'float-slow' | 'float-reverse' | 'fly-across' | 'sway-gentle' | 'pulse-glow';
+  durationSec?: number;
+}
+
 export interface TemplateConfigV1 {
   version: 1;
   theme: ThemeColors;
@@ -105,6 +167,7 @@ export interface TemplateConfigV1 {
   backgroundMedia?: TemplateBackgroundMedia;
   catalogMeta?: TemplateCatalogMeta;
   animatedLayers?: AnimatedLayerConfig[];
+  canvasElements?: CanvasElement[];
   sampleData?: TemplateSampleData;
 }
 
@@ -510,6 +573,221 @@ export function updateSampleData(
       ...(config.sampleData ?? {}),
       ...patch,
     },
+  };
+}
+
+export function upsertCanvasElement(
+  config: TemplateConfigV1,
+  element: CanvasElement,
+): TemplateConfigV1 {
+  const existing = config.canvasElements ?? [];
+  const idx = existing.findIndex((el) => el.id === element.id);
+  const next =
+    idx >= 0
+      ? existing.map((el, i) => (i === idx ? element : el))
+      : [...existing.slice(0, 39), element];
+  return {
+    ...config,
+    canvasElements: next,
+  };
+}
+
+export function removeCanvasElement(
+  config: TemplateConfigV1,
+  elementId: string,
+): TemplateConfigV1 {
+  return {
+    ...config,
+    canvasElements: (config.canvasElements ?? []).filter((el) => el.id !== elementId),
+  };
+}
+
+export function createDefaultCanvasElements(config: TemplateConfigV1): CanvasElement[] {
+  const primary = config.theme.primaryColor || '#19382C';
+  const secondary = config.theme.secondaryColor || '#C5A365';
+  const text = config.theme.textColor || '#1E293B';
+
+  return [
+    {
+      id: 'el_cover_eyebrow',
+      kind: 'text',
+      label: 'Teks Pembuka Sampul',
+      scope: 'cover',
+      positionMode: 'free',
+      x: 50,
+      y: 22,
+      width: 82,
+      zIndex: 5,
+      opacity: 1,
+      text: 'Undangan Pernikahan',
+      bindingKey: 'none',
+      fontFamily: 'body',
+      fontSizePx: 12,
+      fontWeight: 'semibold',
+      textAlign: 'center',
+      color: secondary,
+      enterTrigger: 'open',
+      enterEffect: 'fadeInDown',
+    },
+    {
+      id: 'el_cover_names',
+      kind: 'text',
+      label: 'Nama Mempelai (Sampul)',
+      scope: 'cover',
+      positionMode: 'free',
+      x: 50,
+      y: 35,
+      width: 88,
+      zIndex: 6,
+      opacity: 1,
+      bindingKey: 'coupleTitle',
+      fontFamily: 'heading',
+      fontSizePx: 34,
+      fontStyle: 'italic',
+      textAlign: 'center',
+      color: primary,
+      enterTrigger: 'open',
+      enterEffect: 'fadeInUp',
+    },
+    {
+      id: 'el_cover_divider',
+      kind: 'divider',
+      label: 'Pemisah Sampul',
+      scope: 'cover',
+      positionMode: 'free',
+      x: 50,
+      y: 46,
+      width: 48,
+      zIndex: 5,
+      opacity: 0.85,
+      color: secondary,
+    },
+    {
+      id: 'el_cover_date',
+      kind: 'text',
+      label: 'Tanggal Acara (Sampul)',
+      scope: 'cover',
+      positionMode: 'free',
+      x: 50,
+      y: 54,
+      width: 78,
+      zIndex: 5,
+      opacity: 0.9,
+      bindingKey: 'eventDate',
+      fontFamily: 'body',
+      fontSizePx: 14,
+      textAlign: 'center',
+      color: text,
+    },
+    {
+      id: 'el_cover_guest',
+      kind: 'text',
+      label: 'Sapaan Tamu (Kepada Yth.)',
+      scope: 'cover',
+      positionMode: 'free',
+      x: 50,
+      y: 66,
+      width: 80,
+      zIndex: 5,
+      opacity: 1,
+      bindingKey: 'guestName',
+      fontFamily: 'body',
+      fontSizePx: 13,
+      textAlign: 'center',
+      color: text,
+    },
+    {
+      id: 'el_cover_open_btn',
+      kind: 'button',
+      label: 'Tombol Buka Undangan',
+      scope: 'cover',
+      positionMode: 'free',
+      x: 50,
+      y: 79,
+      width: 56,
+      zIndex: 7,
+      opacity: 1,
+      text: 'Buka Undangan',
+      buttonAction: 'open-cover',
+      color: '#FFFFFF',
+      bgColor: primary,
+      fontSizePx: 14,
+      fontWeight: 'semibold',
+    },
+    {
+      id: 'el_page_hero_arch',
+      kind: 'photoFrame',
+      label: 'Bingkai Foto Utama',
+      scope: 'page',
+      positionMode: 'free',
+      x: 50,
+      y: 16,
+      width: 54,
+      zIndex: 5,
+      opacity: 1,
+      frameShape: 'arch',
+      shadow: 'drop',
+    },
+    {
+      id: 'el_page_hero_sub',
+      kind: 'text',
+      label: 'Teks Pengantar Hero',
+      scope: 'page',
+      positionMode: 'free',
+      x: 50,
+      y: 34,
+      width: 84,
+      zIndex: 6,
+      opacity: 0.95,
+      text: 'Bersama keluarga tercinta, kami mengundang Anda',
+      bindingKey: 'none',
+      fontFamily: 'body',
+      fontSizePx: 12,
+      fontWeight: 'medium',
+      textAlign: 'center',
+      color: secondary,
+    },
+    {
+      id: 'el_page_hero_title',
+      kind: 'text',
+      label: 'Judul Pasangan (Isi)',
+      scope: 'page',
+      positionMode: 'free',
+      x: 50,
+      y: 43,
+      width: 88,
+      zIndex: 7,
+      opacity: 1,
+      bindingKey: 'coupleTitle',
+      fontFamily: 'heading',
+      fontSizePx: 32,
+      fontWeight: 'bold',
+      textAlign: 'center',
+      color: primary,
+    },
+    {
+      id: 'el_page_hero_divider',
+      kind: 'divider',
+      label: 'Pemisah Hero',
+      scope: 'page',
+      positionMode: 'free',
+      x: 50,
+      y: 52,
+      width: 50,
+      zIndex: 5,
+      opacity: 0.85,
+      color: secondary,
+    },
+  ];
+}
+
+export function hydrateCanvasElementsFromConfig(config: TemplateConfigV1): TemplateConfigV1 {
+  if (Array.isArray(config.canvasElements) && config.canvasElements.length > 0) {
+    return config;
+  }
+  return {
+    ...config,
+    canvasElements: createDefaultCanvasElements(config),
   };
 }
 

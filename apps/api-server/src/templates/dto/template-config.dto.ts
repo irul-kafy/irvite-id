@@ -320,6 +320,164 @@ export class TemplateSampleDataDto {
   musicLabel?: string;
 }
 
+export class CanvasElementDto {
+  @IsString()
+  @MaxLength(64)
+  id: string;
+
+  @IsIn(['text', 'photoFrame', 'button', 'divider', 'ornament', 'widget'])
+  kind: 'text' | 'photoFrame' | 'button' | 'divider' | 'ornament' | 'widget';
+
+  @IsString()
+  @MaxLength(80)
+  label: string;
+
+  @IsIn(['cover', 'page'])
+  scope: 'cover' | 'page';
+
+  @IsOptional()
+  @IsIn(['free', 'flow', 'sticky'])
+  positionMode?: 'free' | 'flow' | 'sticky';
+
+  @IsNumber()
+  @Min(-20)
+  @Max(120)
+  x: number;
+
+  @IsNumber()
+  @Min(-20)
+  @Max(120)
+  y: number;
+
+  @IsNumber()
+  @Min(5)
+  @Max(100)
+  width: number;
+
+  @IsInt()
+  @Min(1)
+  @Max(30)
+  zIndex: number;
+
+  @IsNumber()
+  @Min(0.1)
+  @Max(1)
+  opacity: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  rotation?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  flipX?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  flipY?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  hidden?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  locked?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  text?: string;
+
+  @IsOptional()
+  @IsIn(['none', 'coupleTitle', 'eventDate', 'guestName', 'introText', 'closingText'])
+  bindingKey?: 'none' | 'coupleTitle' | 'eventDate' | 'guestName' | 'introText' | 'closingText';
+
+  @IsOptional()
+  @IsIn(['eventDetails', 'countdown', 'gallery', 'rsvpQr', 'gift', 'wishes'])
+  widgetKey?: 'eventDetails' | 'countdown' | 'gallery' | 'rsvpQr' | 'gift' | 'wishes';
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(7)
+  assetOrder?: number;
+
+  @IsOptional()
+  @IsIn(['open-cover', 'scroll-rsvp', 'scroll-map', 'none'])
+  buttonAction?: 'open-cover' | 'scroll-rsvp' | 'scroll-map' | 'none';
+
+  @IsOptional()
+  @IsIn(['heading', 'body', 'INTER', 'PLAYFAIR_DISPLAY', 'LORA', 'MONTSERRAT'])
+  fontFamily?: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
+
+  @IsOptional()
+  @IsNumber()
+  @Min(10)
+  @Max(72)
+  fontSizePx?: number;
+
+  @IsOptional()
+  @IsIn(['normal', 'medium', 'semibold', 'bold'])
+  fontWeight?: 'normal' | 'medium' | 'semibold' | 'bold';
+
+  @IsOptional()
+  @IsIn(['normal', 'italic'])
+  fontStyle?: 'normal' | 'italic';
+
+  @IsOptional()
+  @IsIn(['left', 'center', 'right'])
+  textAlign?: 'left' | 'center' | 'right';
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^#[0-9A-Fa-f]{6}$/)
+  color?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^#[0-9A-Fa-f]{6}$/)
+  bgColor?: string;
+
+  @IsOptional()
+  @IsIn(['none', 'shadow', 'lift', 'hollow', 'outline', 'echo', 'neon', 'bg'])
+  textEffect?: 'none' | 'shadow' | 'lift' | 'hollow' | 'outline' | 'echo' | 'neon' | 'bg';
+
+  @IsOptional()
+  @IsIn(['none', 'arch', 'circle', 'square'])
+  frameShape?: 'none' | 'arch' | 'circle' | 'square';
+
+  @IsOptional()
+  @IsIn(['none', 'glow', 'drop', 'float', 'outline', 'hard'])
+  shadow?: 'none' | 'glow' | 'drop' | 'float' | 'outline' | 'hard';
+
+  @IsOptional()
+  @IsIn(['off', 'open', 'scroll'])
+  enterTrigger?: 'off' | 'open' | 'scroll';
+
+  @IsOptional()
+  @IsIn(['none', 'fadeIn', 'fadeInUp', 'fadeInDown', 'fadeInLeft', 'fadeInRight', 'zoomIn', 'rollIn', 'backInUp'])
+  enterEffect?: 'none' | 'fadeIn' | 'fadeInUp' | 'fadeInDown' | 'fadeInLeft' | 'fadeInRight' | 'zoomIn' | 'rollIn' | 'backInUp';
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(5)
+  enterDelaySec?: number;
+
+  @IsOptional()
+  @IsIn(['none', 'float-slow', 'float-reverse', 'fly-across', 'sway-gentle', 'pulse-glow'])
+  animation?: 'none' | 'float-slow' | 'float-reverse' | 'fly-across' | 'sway-gentle' | 'pulse-glow';
+
+  @IsOptional()
+  @IsNumber()
+  @Min(2)
+  @Max(20)
+  durationSec?: number;
+}
+
 export class TemplateConfigDto {
   @IsInt()
   @Equals(1)
@@ -365,6 +523,13 @@ export class TemplateConfigDto {
   @ValidateNested({ each: true })
   @Type(() => AnimatedLayerConfigDto)
   animatedLayers?: AnimatedLayerConfigDto[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(40)
+  @ValidateNested({ each: true })
+  @Type(() => CanvasElementDto)
+  canvasElements?: CanvasElementDto[];
 
   @IsOptional()
   @ValidateNested()

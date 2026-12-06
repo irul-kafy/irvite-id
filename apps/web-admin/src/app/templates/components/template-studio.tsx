@@ -25,6 +25,10 @@ import {
   updateSampleData,
   upsertAnimatedLayer,
   removeAnimatedLayer,
+  type CanvasElement,
+  hydrateCanvasElementsFromConfig,
+  upsertCanvasElement,
+  removeCanvasElement,
 } from '../utils/template-studio-model';
 import {
   FIXED_CATALOG_TEMPLATES,
@@ -38,6 +42,7 @@ import { AnimatedLayersPanel } from './animated-layers-panel';
 import { StudioPersiapanPanel } from './studio-persiapan-panel';
 import { StudioRiwayatPanel } from './studio-riwayat-panel';
 import { StudioFloatingToolbar } from './studio-floating-toolbar';
+import { StudioElementInspector } from './studio-element-inspector';
 
 export interface TemplateStudioAssetItem {
   id: string;
@@ -136,7 +141,9 @@ export function TemplateStudio({
   const isSuperAdmin = userRole === 'SUPER_ADMIN';
 
   const defaultCatalogItem = FIXED_CATALOG_TEMPLATES[0];
-  const defaultInitialConfig = initialData?.config || defaultCatalogItem.config;
+  const defaultInitialConfig = hydrateCanvasElementsFromConfig(
+    initialData?.config || defaultCatalogItem.config,
+  );
   const defaultInitialName =
     initialData?.name || (mode === 'create' ? 'Template Baru' : 'Untitled Template');
 
@@ -212,6 +219,7 @@ export function TemplateStudio({
 
   // Preview iframe ref & canonical origin (fixes 410 GONE)
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const nextElementSeqRef = useRef(1);
   const canvasStageRef = useRef<HTMLElement>(null);
   const [mobileFitScale, setMobileFitScale] = useState(0.75);
   const invitationOrigin = getCanonicalInvitationOrigin();
@@ -339,6 +347,18 @@ export function TemplateStudio({
         const { layerId, x, y, width } = event.data.payload || {};
         if (!layerId) return;
         applySnapshot((prev) => {
+          const elTarget = (prev.config.canvasElements ?? []).find((e) => e.id === layerId);
+          if (elTarget) {
+            return {
+              ...prev,
+              config: upsertCanvasElement(prev.config, {
+                ...elTarget,
+                ...(typeof x === 'number' ? { x } : {}),
+                ...(typeof y === 'number' ? { y } : {}),
+                ...(typeof width === 'number' ? { width } : {}),
+              }),
+            };
+          }
           const target = (prev.config.animatedLayers ?? []).find((l) => l.id === layerId);
           if (!target) return prev;
           return {
@@ -710,7 +730,70 @@ export function TemplateStudio({
   const bgMedia = currentSnapshot.config.backgroundMedia ?? { type: 'color', scope: 'cover' };
   const catalogMeta = currentSnapshot.config.catalogMeta ?? { category: 'Editorial', tagline: '', language: 'id' };
   const animatedLayers = currentSnapshot.config.animatedLayers ?? [];
+  const canvasElements = currentSnapshot.config.canvasElements ?? [];
   const selectedLayer = animatedLayers.find((l) => l.id === selectedLayerId) ?? null;
+  const selectedElement = canvasElements.find((e) => e.id === selectedLayerId) ?? null;
+
+  const handleAddCanvasElement = (preset: 'heading' | 'body' | 'couple' | 'photo' | 'button' | 'divider') => {
+    const scope = previewFocus === 'cover' ? 'cover' : 'page';
+    const seq = nextElementSeqRef.current++;
+    const id = `el_${preset}_${seq}_${canvasElements.length}`;
+    const primary = currentSnapshot.config.theme.primaryColor || '#19382C';
+    const secondary = currentSnapshot.config.theme.secondaryColor || '#C5A365';
+
+    const base: CanvasElement = {
+      id,
+      kind:
+        preset === 'photo'
+          ? 'photoFrame'
+          : preset === 'button'
+            ? 'button'
+            : preset === 'divider'
+              ? 'divider'
+              : 'text',
+      label:
+        preset === 'heading'
+          ? 'Judul Baru'
+          : preset === 'body'
+            ? 'Paragraf Baru'
+            : preset === 'couple'
+              ? 'Nama Mempelai'
+              : preset === 'photo'
+                ? 'Bingkai Foto'
+                : preset === 'button'
+                  ? 'Tombol Aksi'
+                  : 'Garis Pemisah',
+      scope,
+      positionMode: 'free',
+      x: 50,
+      y: 50,
+      width: preset === 'photo' ? 50 : preset === 'divider' ? 48 : 80,
+      zIndex: 8,
+      opacity: 1,
+      text:
+        preset === 'heading'
+          ? 'Judul Undangan'
+          : preset === 'body'
+            ? 'Tulis kalimat undangan Anda di sini.'
+            : preset === 'button'
+              ? 'Buka Undangan'
+              : undefined,
+      bindingKey: preset === 'couple' ? 'coupleTitle' : 'none',
+      buttonAction: preset === 'button' ? 'open-cover' : 'none',
+      fontFamily: preset === 'heading' || preset === 'couple' ? 'heading' : 'body',
+      fontSizePx: preset === 'heading' || preset === 'couple' ? 28 : 14,
+      color: preset === 'button' ? '#FFFFFF' : preset === 'divider' ? secondary : primary,
+      bgColor: preset === 'button' ? primary : undefined,
+      frameShape: preset === 'photo' ? 'arch' : 'none',
+    };
+
+    applySnapshot((prev) => ({
+      ...prev,
+      config: upsertCanvasElement(prev.config, base),
+    }));
+    setSelectedLayerId(id);
+    setActiveInspectorTab('isi');
+  };
 
   const bgAsset = previewAssets.find((a) => a.slot === 'background' && a.order === 0);
   const thumbAsset = previewAssets.find((a) => a.slot === 'thumbnail' && a.order === 0);
@@ -1639,6 +1722,34 @@ export function TemplateStudio({
                 <div className="studio-drawer-stack">
                   <div className="studio-section-block">
                     <div className="studio-section-block__head">
+                      <span>Tambah Objek Bebas ke Kanvas</span>
+                    </div>
+                    <div className="irv-chip-row">
+                      {[
+                        { id: 'heading', label: '+ Teks Judul' },
+                        { id: 'body', label: '+ Teks Paragraf' },
+                        { id: 'couple', label: '+ Data Mempelai' },
+                        { id: 'photo', label: '+ Bingkai Foto' },
+                        { id: 'button', label: '+ Tombol' },
+                        { id: 'divider', label: '+ Pemisah' },
+                      ].map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className="irv-chip"
+                          onClick={() =>
+                            handleAddCanvasElement(
+                              item.id as 'heading' | 'body' | 'couple' | 'photo' | 'button' | 'divider',
+                            )
+                          }
+                        >
+                          {item.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="studio-section-block">
+                    <div className="studio-section-block__head">
                       <span>Teks Siap Pakai</span>
                     </div>
                     <div className="irv-chip-row">
@@ -1811,7 +1922,27 @@ export function TemplateStudio({
           className={`irv-floating-card irv-right-inspector ${mobileSheetOpen && mobileSheetTab === 'gerak' ? 'irv-mobile-panel--active' : ''}`}
           aria-label="Panel Properti"
         >
-          {selectedLayer ? (
+          {selectedElement ? (
+            <StudioElementInspector
+              element={selectedElement}
+              activeTab={activeInspectorTab}
+              onTabChange={setActiveInspectorTab}
+              onPatch={(patch) =>
+                applySnapshot((prev) => ({
+                  ...prev,
+                  config: upsertCanvasElement(prev.config, { ...selectedElement, ...patch }),
+                }))
+              }
+              onDelete={() => {
+                applySnapshot((prev) => ({
+                  ...prev,
+                  config: removeCanvasElement(prev.config, selectedElement.id),
+                }));
+                setSelectedLayerId(null);
+              }}
+              onClose={() => setSelectedLayerId(null)}
+            />
+          ) : selectedLayer ? (
             <>
               <div className="irv-drawer-head">
                 <div>
@@ -2352,36 +2483,57 @@ export function TemplateStudio({
                   className={`irv-inspector-tab ${inspectorBrowseTab === 'lapisan' ? 'irv-inspector-tab--active' : ''}`}
                   onClick={() => setInspectorBrowseTab('lapisan')}
                 >
-                  Lapisan ({animatedLayers.length})
+                  Lapisan ({canvasElements.length + animatedLayers.length})
                 </button>
               </div>
               <div className="irv-drawer-body">
                 {inspectorBrowseTab === 'lapisan' ? (
                   <div className="studio-drawer-stack">
-                    {animatedLayers.length === 0 ? (
+                    {canvasElements.length === 0 && animatedLayers.length === 0 ? (
                       <div className="studio-empty-box">
-                        Belum ada layer ornamen. Tambahkan melalui tab <strong>Media &rarr; Ornamen</strong>.
+                        Belum ada elemen atau ornamen. Tambahkan melalui tab <strong>Tambah</strong> atau <strong>Media</strong>.
                       </div>
                     ) : (
-                      animatedLayers.map((layer) => (
-                        <button
-                          key={layer.id}
-                          type="button"
-                          className="irv-layer-browse-row"
-                          onClick={() => {
-                            setSelectedLayerId(layer.id);
-                            setPreviewFocus(layer.scope === 'cover' ? 'cover' : 'page');
-                          }}
-                        >
-                          <div>
-                            <strong>{layer.label}</strong>
-                            <span>{layer.scope === 'cover' ? 'Sampul' : 'Isi'}</span>
-                          </div>
-                          <span className="irv-layer-mode-badge">
-                            {(layer.positionMode ?? 'free') === 'free' ? '— Bebas' : '-- Ikut alur'}
-                          </span>
-                        </button>
-                      ))
+                      <>
+                        {canvasElements.map((el) => (
+                          <button
+                            key={el.id}
+                            type="button"
+                            className="irv-layer-browse-row"
+                            onClick={() => {
+                              setSelectedLayerId(el.id);
+                              setPreviewFocus(el.scope === 'cover' ? 'cover' : 'page');
+                            }}
+                          >
+                            <div>
+                              <strong>{el.label}</strong>
+                              <span>{el.scope === 'cover' ? 'Sampul' : 'Isi'} • {el.kind}</span>
+                            </div>
+                            <span className="irv-layer-mode-badge">
+                              {(el.positionMode ?? 'free') === 'free' ? '— Bebas' : '-- Ikut alur'}
+                            </span>
+                          </button>
+                        ))}
+                        {animatedLayers.map((layer) => (
+                          <button
+                            key={layer.id}
+                            type="button"
+                            className="irv-layer-browse-row"
+                            onClick={() => {
+                              setSelectedLayerId(layer.id);
+                              setPreviewFocus(layer.scope === 'cover' ? 'cover' : 'page');
+                            }}
+                          >
+                            <div>
+                              <strong>{layer.label}</strong>
+                              <span>{layer.scope === 'cover' ? 'Sampul' : 'Isi'} • ornamen</span>
+                            </div>
+                            <span className="irv-layer-mode-badge">
+                              {(layer.positionMode ?? 'free') === 'free' ? '— Bebas' : '-- Ikut alur'}
+                            </span>
+                          </button>
+                        ))}
+                      </>
                     )}
                   </div>
                 ) : (

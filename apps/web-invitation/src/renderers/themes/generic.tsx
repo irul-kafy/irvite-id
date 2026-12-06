@@ -2,8 +2,13 @@
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import type { PublicInvitationResponse } from '../../types/public-invitation';
-import { normalizeConfig, type NormalizedAnimatedLayerConfig } from '../../utils/config-normalizer';
+import {
+  normalizeConfig,
+  type NormalizedAnimatedLayerConfig,
+  type NormalizedCanvasElement,
+} from '../../utils/config-normalizer';
 import { InteractiveLayerBox } from './InteractiveLayerBox';
+import { InteractiveCanvasElementBox } from './InteractiveCanvasElementBox';
 import { FONT_MAP } from '../fonts';
 import {
   resolveEffectiveMode,
@@ -398,11 +403,13 @@ function CoverScreen({
   textColor,
   headingFontClass,
   coverLayers = [],
+  coverCanvasElements = [],
   resolveAsset,
   isPreview = false,
   selectedLayerId = null,
   onSelectLayer,
   onTransformLayer,
+  renderCanvasNode,
 }: {
   title: string;
   eventDate: string;
@@ -419,11 +426,13 @@ function CoverScreen({
   textColor?: string;
   headingFontClass?: string;
   coverLayers?: Array<NormalizedAnimatedLayerConfig & { src?: string }>;
+  coverCanvasElements?: NormalizedCanvasElement[];
   resolveAsset?: (src?: string) => string | undefined;
   isPreview?: boolean;
   selectedLayerId?: string | null;
   onSelectLayer?: (layerId: string) => void;
   onTransformLayer?: (layerId: string, patch: { x?: number; y?: number; width?: number }) => void;
+  renderCanvasNode?: (el: NormalizedCanvasElement, onOpenCover: () => void) => React.ReactNode;
 }) {
   const [exiting, setExiting] = useState(false);
   const formattedDate = new Date(eventDate).toLocaleDateString('id-ID', {
@@ -500,38 +509,57 @@ function CoverScreen({
           );
         })}
 
-      <div className="gt-cover__content">
-        <p className="gt-cover__eyebrow">Undangan Pernikahan</p>
-
-        <div className={`gt-cover__names ${headingFontClass || ''}`} aria-label={`Pasangan: ${title}`}>
-          <em>{title}</em>
+      {coverCanvasElements.length > 0 && renderCanvasNode ? (
+        <div className="gt-cover__freeform-stage">
+          {coverCanvasElements
+            .filter((el) => !el.hidden)
+            .map((el) => (
+              <InteractiveCanvasElementBox
+                key={el.id}
+                element={el}
+                isPreview={isPreview}
+                isSelected={Boolean(isPreview && selectedLayerId === el.id)}
+                onSelect={onSelectLayer}
+                onTransform={onTransformLayer}
+              >
+                {renderCanvasNode(el, handleOpen)}
+              </InteractiveCanvasElementBox>
+            ))}
         </div>
+      ) : (
+        <div className="gt-cover__content">
+          <p className="gt-cover__eyebrow">Undangan Pernikahan</p>
 
-        <div className="gt-cover__divider" aria-hidden="true">
-          <span className="gt-cover__divider-icon">✦</span>
+          <div className={`gt-cover__names ${headingFontClass || ''}`} aria-label={`Pasangan: ${title}`}>
+            <em>{title}</em>
+          </div>
+
+          <div className="gt-cover__divider" aria-hidden="true">
+            <span className="gt-cover__divider-icon">✦</span>
+          </div>
+
+          <p className="gt-cover__date">{formattedDate}</p>
+
+          <button
+            id="gt-open-invitation-btn"
+            className="gt-cover__cta"
+            style={primaryColor ? { backgroundColor: primaryColor, color: '#ffffff' } : undefined}
+            onClick={handleOpen}
+            type="button"
+            aria-label="Buka undangan"
+          >
+            <span className="gt-cover__cta-ring" aria-hidden="true" />
+            <svg className="gt-cover__cta-icon" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M2 9l6-6v3.5C10 6.5 16 7 16 13c-2-3-6-3.5-8-3.5V13L2 9z" fill="currentColor" />
+            </svg>
+            Buka Undangan
+          </button>
+
+          {guestName && (
+            <p className="gt-cover__guest-hint">Kepada Yth. {guestName}</p>
+          )}
         </div>
-
-        <p className="gt-cover__date">{formattedDate}</p>
-
-        <button
-          id="gt-open-invitation-btn"
-          className="gt-cover__cta"
-          style={primaryColor ? { backgroundColor: primaryColor, color: '#ffffff' } : undefined}
-          onClick={handleOpen}
-          type="button"
-          aria-label="Buka undangan"
-        >
-          <span className="gt-cover__cta-ring" aria-hidden="true" />
-          <svg className="gt-cover__cta-icon" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <path d="M2 9l6-6v3.5C10 6.5 16 7 16 13c-2-3-6-3.5-8-3.5V13L2 9z" fill="currentColor" />
-          </svg>
-          Buka Undangan
-        </button>
-
-        {guestName && (
-          <p className="gt-cover__guest-hint">Kepada Yth. {guestName}</p>
-        )}
-      </div>
+      )}
     </div>
   );
 }
@@ -795,7 +823,116 @@ export default function GenericTheme({
     event?.qrCheckInEnabled ?? data.event?.qrCheckInEnabled,
   );
 
+  const coverGuestName =
+    resolveCoverGuestName(effectiveMode, guest?.name) || effectiveDisplayGuest?.name;
+
+  const resolveBindingText = (el: NormalizedCanvasElement): string => {
+    switch (el.bindingKey) {
+      case 'coupleTitle':
+        return displayCoupleTitle;
+      case 'eventDate':
+        return dateString;
+      case 'guestName':
+        return coverGuestName ? `Kepada Yth. ${coverGuestName}` : 'Kepada Yth. Tamu Undangan';
+      case 'introText':
+        return customIntro || 'Dengan memohon rahmat dan ridho-Nya, kami mengundang Anda.';
+      case 'closingText':
+        return customClosingText || 'Terima kasih atas doa restu Anda.';
+      default:
+        return el.text || '';
+    }
+  };
+
+  const renderCanvasNode = (el: NormalizedCanvasElement, onOpenCover: () => void) => {
+    const fontClass =
+      el.fontFamily === 'heading'
+        ? headingFontClass
+        : el.fontFamily === 'body'
+          ? bodyFontClass
+          : el.fontFamily && FONT_MAP[el.fontFamily]
+            ? FONT_MAP[el.fontFamily]
+            : bodyFontClass;
+
+    switch (el.kind) {
+      case 'text':
+        return (
+          <div
+            className={fontClass}
+            style={{
+              fontSize: `${el.fontSizePx}px`,
+              fontWeight: el.fontWeight,
+              fontStyle: el.fontStyle,
+              textAlign: el.textAlign,
+              color: el.color || textColor,
+              lineHeight: 1.35,
+              wordBreak: 'break-word',
+            }}
+          >
+            {resolveBindingText(el)}
+          </div>
+        );
+
+      case 'photoFrame': {
+        const frameImgSrc =
+          el.assetOrder !== undefined
+            ? resolveTemplateAsset(templateOrnaments.find((o) => o.order === el.assetOrder)?.src)
+            : resolveMediaSrc(heroSlotPhoto?.src) || resolveTemplateAsset(templateBackground?.src);
+        return (
+          <HeroArch
+            heroImageSrc={frameImgSrc}
+            primaryColor={el.color || primaryColor}
+          />
+        );
+      }
+
+      case 'button':
+        return (
+          <button
+            type="button"
+            className="gt-cover__cta"
+            style={{
+              width: '100%',
+              justifyContent: 'center',
+              backgroundColor: el.bgColor || primaryColor,
+              color: el.color || '#ffffff',
+              fontSize: `${el.fontSizePx}px`,
+            }}
+            onClick={() => {
+              if (el.buttonAction === 'open-cover') onOpenCover();
+            }}
+          >
+            {el.text || 'Buka Undangan'}
+          </button>
+        );
+
+      case 'divider':
+        return <Ornament color={el.color || secondaryColor || primaryColor} />;
+
+      case 'ornament': {
+        const orn = templateOrnaments.find((o) => o.order === (el.assetOrder ?? 0));
+        const src = resolveTemplateAsset(orn?.src);
+        if (!src) return null;
+        return (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={src}
+            alt=""
+            draggable={false}
+            style={{ display: 'block', width: '100%', height: 'auto' }}
+          />
+        );
+      }
+
+      default:
+        return null;
+    }
+  };
+
   let sectionIndex = 0;
+
+  const allCanvasElements = config.canvasElements ?? [];
+  const coverCanvasElements = allCanvasElements.filter((e) => e.scope === 'cover');
+  const pageCanvasElements = allCanvasElements.filter((e) => e.scope === 'page');
 
   const renderSection = (section: { id: string; enabled: boolean; order: number; variant: string }) => {
     if (!section.enabled) return null;
@@ -809,22 +946,41 @@ export default function GenericTheme({
       case 'hero':
         return (
           <Reveal key={section.id} index={idx}>
-            <header className="gt-hero">
-              <HeroArch
-                heroImageSrc={
-                  resolveMediaSrc(heroSlotPhoto?.src) ||
-                  resolveTemplateAsset(templateBackground?.src)
-                }
-                primaryColor={primaryColor}
-              />
-              <p className="gt-hero__subtitle" style={{ color: secondaryColor }}>
-                Bersama keluarga tercinta, kami mengundang Anda
-              </p>
-              <h1 className={`gt-hero__title ${headingFontClass}`} style={{ color: primaryColor }}>
-                {displayCoupleTitle}
-              </h1>
-              <Ornament color={primaryColor} />
-            </header>
+            {pageCanvasElements.length > 0 ? (
+              <header className="gt-hero-canvas">
+                {pageCanvasElements
+                  .filter((el) => !el.hidden)
+                  .map((el) => (
+                    <InteractiveCanvasElementBox
+                      key={el.id}
+                      element={el}
+                      isPreview={isPreview}
+                      isSelected={Boolean(isPreview && selectedLayerId === el.id)}
+                      onSelect={onSelectLayer}
+                      onTransform={onTransformLayer}
+                    >
+                      {renderCanvasNode(el, handleOpen)}
+                    </InteractiveCanvasElementBox>
+                  ))}
+              </header>
+            ) : (
+              <header className="gt-hero">
+                <HeroArch
+                  heroImageSrc={
+                    resolveMediaSrc(heroSlotPhoto?.src) ||
+                    resolveTemplateAsset(templateBackground?.src)
+                  }
+                  primaryColor={primaryColor}
+                />
+                <p className="gt-hero__subtitle" style={{ color: secondaryColor }}>
+                  Bersama keluarga tercinta, kami mengundang Anda
+                </p>
+                <h1 className={`gt-hero__title ${headingFontClass}`} style={{ color: primaryColor }}>
+                  {displayCoupleTitle}
+                </h1>
+                <Ornament color={primaryColor} />
+              </header>
+            )}
           </Reveal>
         );
 
@@ -1006,11 +1162,13 @@ export default function GenericTheme({
           textColor={textColor}
           headingFontClass={headingFontClass}
           coverLayers={coverLayers}
+          coverCanvasElements={coverCanvasElements}
           resolveAsset={resolveTemplateAsset}
           isPreview={isPreview}
           selectedLayerId={selectedLayerId}
           onSelectLayer={onSelectLayer}
           onTransformLayer={onTransformLayer}
+          renderCanvasNode={renderCanvasNode}
         />
       )}
 

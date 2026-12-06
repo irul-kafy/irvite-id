@@ -111,6 +111,44 @@ export interface NormalizedTemplateSampleData {
   musicLabel?: string;
 }
 
+export interface NormalizedCanvasElement {
+  id: string;
+  kind: 'text' | 'photoFrame' | 'button' | 'divider' | 'ornament' | 'widget';
+  label: string;
+  scope: 'cover' | 'page';
+  positionMode: 'free' | 'flow' | 'sticky';
+  x: number;
+  y: number;
+  width: number;
+  zIndex: number;
+  opacity: number;
+  rotation: number;
+  flipX: boolean;
+  flipY: boolean;
+  hidden: boolean;
+  locked: boolean;
+  text?: string;
+  bindingKey: 'none' | 'coupleTitle' | 'eventDate' | 'guestName' | 'introText' | 'closingText';
+  widgetKey?: 'eventDetails' | 'countdown' | 'gallery' | 'rsvpQr' | 'gift' | 'wishes';
+  assetOrder?: number;
+  buttonAction: 'open-cover' | 'scroll-rsvp' | 'scroll-map' | 'none';
+  fontFamily: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
+  fontSizePx: number;
+  fontWeight: 'normal' | 'medium' | 'semibold' | 'bold';
+  fontStyle: 'normal' | 'italic';
+  textAlign: 'left' | 'center' | 'right';
+  color?: string;
+  bgColor?: string;
+  textEffect: 'none' | 'shadow' | 'lift' | 'hollow' | 'outline' | 'echo' | 'neon' | 'bg';
+  frameShape: 'none' | 'arch' | 'circle' | 'square';
+  shadow: 'none' | 'glow' | 'drop' | 'float' | 'outline' | 'hard';
+  enterTrigger: 'off' | 'open' | 'scroll';
+  enterEffect: 'none' | 'fadeIn' | 'fadeInUp' | 'fadeInDown' | 'fadeInLeft' | 'fadeInRight' | 'zoomIn' | 'rollIn' | 'backInUp';
+  enterDelaySec: number;
+  animation: 'none' | 'float-slow' | 'float-reverse' | 'fly-across' | 'sway-gentle' | 'pulse-glow';
+  durationSec: number;
+}
+
 export interface NormalizedTemplateConfig {
   version: number;
   theme: {
@@ -134,6 +172,7 @@ export interface NormalizedTemplateConfig {
   backgroundMedia?: NormalizedBackgroundMediaConfig;
   catalogMeta?: NormalizedCatalogMetaConfig;
   animatedLayers?: NormalizedAnimatedLayerConfig[];
+  canvasElements?: NormalizedCanvasElement[];
   sampleData?: NormalizedTemplateSampleData;
 }
 
@@ -335,6 +374,49 @@ export function normalizeConfig(rawConfig: unknown): NormalizedTemplateConfig {
         enterEffect: oneOf(item.enterEffect, ["none", "fadeIn", "fadeInUp", "fadeInDown", "fadeInLeft", "fadeInRight", "zoomIn", "rollIn", "backInUp"], "fadeIn"),
         enterDelaySec: clampNum(item.enterDelaySec, 0, 5, 0),
         infiniteAnimation: item.infiniteAnimation !== false,
+      }));
+  }
+
+  if (Array.isArray(rawConfig.canvasElements)) {
+    config.canvasElements = rawConfig.canvasElements
+      .filter((item): item is Record<string, unknown> => isRecord(item) && typeof item.id === "string")
+      .slice(0, 40)
+      .map((item) => ({
+        id: String(item.id).slice(0, 64),
+        kind: oneOf(item.kind, ["text", "photoFrame", "button", "divider", "ornament", "widget"], "text"),
+        label: typeof item.label === "string" ? item.label.slice(0, 80) : "Elemen",
+        scope: oneOf(item.scope, ["cover", "page"], "cover"),
+        positionMode: oneOf(item.positionMode, ["free", "flow", "sticky"], "free"),
+        x: clampNum(item.x, -20, 120, 50),
+        y: clampNum(item.y, -20, 120, 30),
+        width: clampNum(item.width, 5, 100, 60),
+        zIndex: Math.round(clampNum(item.zIndex, 1, 30, 5)),
+        opacity: clampNum(item.opacity, 0.1, 1, 1),
+        rotation: clampNum(item.rotation, -180, 180, 0),
+        flipX: Boolean(item.flipX),
+        flipY: Boolean(item.flipY),
+        hidden: Boolean(item.hidden),
+        locked: Boolean(item.locked),
+        text: typeof item.text === "string" ? item.text.slice(0, 500) : undefined,
+        bindingKey: oneOf(item.bindingKey, ["none", "coupleTitle", "eventDate", "guestName", "introText", "closingText"], "none"),
+        widgetKey: typeof item.widgetKey === "string" ? oneOf(item.widgetKey, ["eventDetails", "countdown", "gallery", "rsvpQr", "gift", "wishes"] as const, "eventDetails") : undefined,
+        assetOrder: typeof item.assetOrder === "number" ? Math.round(clampNum(item.assetOrder, 0, 7, 0)) : undefined,
+        buttonAction: oneOf(item.buttonAction, ["open-cover", "scroll-rsvp", "scroll-map", "none"], "none"),
+        fontFamily: oneOf(item.fontFamily, ["heading", "body", "INTER", "PLAYFAIR_DISPLAY", "LORA", "MONTSERRAT"], "body"),
+        fontSizePx: clampNum(item.fontSizePx, 10, 72, 16),
+        fontWeight: oneOf(item.fontWeight, ["normal", "medium", "semibold", "bold"], "normal"),
+        fontStyle: oneOf(item.fontStyle, ["normal", "italic"], "normal"),
+        textAlign: oneOf(item.textAlign, ["left", "center", "right"], "center"),
+        color: typeof item.color === "string" && /^#[0-9A-Fa-f]{6}$/.test(item.color) ? item.color : undefined,
+        bgColor: typeof item.bgColor === "string" && /^#[0-9A-Fa-f]{6}$/.test(item.bgColor) ? item.bgColor : undefined,
+        textEffect: oneOf(item.textEffect, ["none", "shadow", "lift", "hollow", "outline", "echo", "neon", "bg"], "none"),
+        frameShape: oneOf(item.frameShape, ["none", "arch", "circle", "square"], "none"),
+        shadow: oneOf(item.shadow, ["none", "glow", "drop", "float", "outline", "hard"], "none"),
+        enterTrigger: oneOf(item.enterTrigger, ["off", "open", "scroll"], "open"),
+        enterEffect: oneOf(item.enterEffect, ["none", "fadeIn", "fadeInUp", "fadeInDown", "fadeInLeft", "fadeInRight", "zoomIn", "rollIn", "backInUp"], "fadeIn"),
+        enterDelaySec: clampNum(item.enterDelaySec, 0, 5, 0),
+        animation: oneOf(item.animation, ["none", "float-slow", "float-reverse", "fly-across", "sway-gentle", "pulse-glow"], "none"),
+        durationSec: clampNum(item.durationSec, 2, 20, 6),
       }));
   }
 
