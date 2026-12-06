@@ -304,11 +304,24 @@ export function TemplateStudio({
     return () => window.removeEventListener('message', handleMessage);
   }, [invitationOrigin]);
 
+  // Send preview update whenever currentSnapshot changes
   useEffect(() => {
     if (iframeStatus === 'ready') {
       sendPreviewUpdate(currentSnapshot);
     }
   }, [currentSnapshot, iframeStatus, previewFocus, replayNonce, sendPreviewUpdate]);
+
+  // Retry initial handshake briefly in case iframe finishes hydrating after onLoad
+  useEffect(() => {
+    if (iframeStatus !== 'loading') return;
+    let attempts = 0;
+    const timer = setInterval(() => {
+      attempts += 1;
+      sendPreviewUpdate(currentSnapshot);
+      if (attempts >= 8) clearInterval(timer);
+    }, 600);
+    return () => clearInterval(timer);
+  }, [iframeStatus, currentSnapshot, sendPreviewUpdate]);
 
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
     setToastMessage({ text, type });

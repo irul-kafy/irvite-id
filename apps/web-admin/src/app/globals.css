@@ -424,6 +424,11 @@ button {
   background: var(--admin-bg);
 }
 
+.admin-page--flush {
+  padding: 0 !important;
+  max-width: 100% !important;
+}
+
 @media (max-width: 1024px) {
   .admin-header__desktop-toggle {
     display: none;

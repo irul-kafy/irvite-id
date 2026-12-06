@@ -675,7 +675,10 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         </header>
 
         {/* Page content */}
-        <main id="main-content" className={`admin-page${pendingPath ? ' admin-page--transitioning' : ''}`}>
+        <main
+          id="main-content"
+          className={`admin-page${isStudioRoute ? ' admin-page--flush' : ''}${pendingPath ? ' admin-page--transitioning' : ''}`}
+        >
           {children}
         </main>
       </div>
