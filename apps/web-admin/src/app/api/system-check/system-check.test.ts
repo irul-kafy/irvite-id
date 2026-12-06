@@ -40,6 +40,30 @@ test('system checks require a verified super admin and inspect database response
   const { checks } = await response.json();
   assert.equal(checks.find((c: { label: string }) => c.label === 'Database').ok, false);
   assert.equal(checks.find((c: { label: string }) => c.label === 'API').ok, true);
+  assert.ok(checks.some((c: { label: string }) => c.label.includes('/orders')));
+  assert.ok(checks.some((c: { label: string }) => c.label.includes('/preview/template')));
   fetchMock.mock.mockImplementation(async () => new Response(null, { status: 401 }));
   assert.equal((await GET()).status, 401);
+});
+
+test('system checks surface 410 GONE on preview/template and 500 on orders', async (t) => {
+  t.after(() => mock.restoreAll());
+  token = 'test-token';
+  mock.method(globalThis, 'fetch', async (url: string | URL | Request) => {
+    const endpoint = String(url);
+    if (endpoint.endsWith('/auth/me')) return Response.json({ role: 'SUPER_ADMIN' });
+    if (endpoint.endsWith('/health/db')) return Response.json({ status: 'ok' });
+    if (endpoint.includes('/api/v1/orders?')) return Response.json({ message: 'DB timeout' }, { status: 500 });
+    if (endpoint.endsWith('/preview/template')) return new Response('Gone', { status: 410 });
+    return Response.json({ data: [] });
+  });
+  const response = await GET();
+  assert.equal(response.status, 200);
+  const { checks } = await response.json();
+  const ordersCheck = checks.find((c: { label: string }) => c.label.includes('/orders'));
+  const previewCheck = checks.find((c: { label: string }) => c.label.includes('/preview/template'));
+  assert.equal(ordersCheck.status, 'fail');
+  assert.equal(ordersCheck.httpStatus, 500);
+  assert.equal(previewCheck.status, 'fail');
+  assert.equal(previewCheck.httpStatus, 410);
 });

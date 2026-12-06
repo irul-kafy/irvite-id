@@ -37,12 +37,15 @@ import {
   UNDANGAN_SHOWCASE_CARDS,
   WEDDING_PACKAGE_CATALOG,
   calculateOrderPrice,
+  createDefaultMasterPricingConfig,
   getPackageDisplayLabel,
   isPresetPackageCode,
   type CapacityTier,
+  type MasterPricingConfig,
   type OrderPricingOptionsInput,
   type SelectablePackageCode,
 } from 'pricing';
+import { fetchPublicPricingConfig } from '../api/client';
 import './template-customizer-studio.css';
 import {
   ImageCropperModal,
@@ -210,6 +213,22 @@ export function TemplateCustomizerStudio({
     droppedPhotosCount: number;
   } | null>(null);
 
+  const [masterConfig, setMasterConfig] = useState<MasterPricingConfig>(() =>
+    createDefaultMasterPricingConfig(),
+  );
+
+  useEffect(() => {
+    let active = true;
+    fetchPublicPricingConfig()
+      .then((cfg) => {
+        if (active) setMasterConfig(cfg);
+      })
+      .catch(() => { });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   useEffect(() => {
     savePackageSelectionToSession({
       packageCode: selectedPackageCode,
@@ -223,8 +242,9 @@ export function TemplateCustomizerStudio({
         packageCode: selectedPackageCode,
         capacityTier: packageOptions.capacityTier,
         options: packageOptions,
+        masterConfig,
       }),
-    [selectedPackageCode, packageOptions],
+    [selectedPackageCode, packageOptions, masterConfig],
   );
 
   const handleSelectPackage = useCallback((code: SelectablePackageCode) => {
@@ -848,576 +868,677 @@ export function TemplateCustomizerStudio({
         </div>
 
         {!adminMode && (
-        <div className="irv-studio-bar__actions">
-          <button
-            type="button"
-            id="btn-toggle-customizer"
-            className={`irv-studio-btn irv-studio-btn--customize ${drawerOpen ? 'is-active' : ''}`}
-            onClick={() => setDrawerOpen((prev) => !prev)}
-            aria-label={drawerOpen ? 'Tutup Panel Kustomisasi' : 'Buka Panel Kustomisasi Data & Foto'}
-          >
-            <span className="irv-studio-btn__label-full">{drawerOpen ? '✕ Tutup Panel' : 'Ubah Data & Foto'}</span>
-            <span className="irv-studio-btn__label-short">{drawerOpen ? '✕ Tutup' : 'Ubah Data'}</span>
-          </button>
+          <div className="irv-studio-bar__actions">
+            <button
+              type="button"
+              id="btn-toggle-customizer"
+              className={`irv-studio-btn irv-studio-btn--customize ${drawerOpen ? 'is-active' : ''}`}
+              onClick={() => setDrawerOpen((prev) => !prev)}
+              aria-label={drawerOpen ? 'Tutup Panel Kustomisasi' : 'Buka Panel Kustomisasi Data & Foto'}
+            >
+              <span className="irv-studio-btn__label-full">{drawerOpen ? '✕ Tutup Panel' : 'Ubah Data & Foto'}</span>
+              <span className="irv-studio-btn__label-short">{drawerOpen ? '✕ Tutup' : 'Ubah Data'}</span>
+            </button>
 
-          <button
-            type="button"
-            id="btn-open-submit-draft-modal"
-            className="irv-studio-btn irv-studio-btn--submit"
-            onClick={() => {
-              setSubmittedResult(null);
-              setSubmitError(null);
-              setOrderModalStep(1);
-              setShowOrderModal(true);
-            }}
-            aria-label="Pesan Undangan Sekarang"
-          >
-            <span className="irv-studio-btn__label-full">Pesan Sekarang →</span>
-            <span className="irv-studio-btn__label-short">Pesan →</span>
-          </button>
-        </div>
+            <button
+              type="button"
+              id="btn-open-submit-draft-modal"
+              className="irv-studio-btn irv-studio-btn--submit"
+              onClick={() => {
+                setSubmittedResult(null);
+                setSubmitError(null);
+                setOrderModalStep(1);
+                setShowOrderModal(true);
+              }}
+              aria-label="Pesan Undangan Sekarang"
+            >
+              <span className="irv-studio-btn__label-full">Pesan Sekarang →</span>
+              <span className="irv-studio-btn__label-short">Pesan →</span>
+            </button>
+          </div>
         )}
       </header>
 
       {/* ── Interactive Side Drawer ── */}
       {!adminMode && (
-      <aside
-        className={`irv-studio-drawer ${drawerOpen ? 'is-open' : ''}`}
-        aria-label="Editor Personalisasi Klien"
-      >
-        <div className="irv-studio-drawer__header">
-          <div className="irv-studio-drawer__header-top">
-            <h2 className="irv-studio-drawer__title">
-              Studio Simulasi • {templateDisplayName}
-            </h2>
+        <aside
+          className={`irv-studio-drawer ${drawerOpen ? 'is-open' : ''}`}
+          aria-label="Editor Personalisasi Klien"
+        >
+          <div className="irv-studio-drawer__header">
+            <div className="irv-studio-drawer__header-top">
+              <h2 className="irv-studio-drawer__title">
+                Studio Simulasi • {templateDisplayName}
+              </h2>
+              <button
+                type="button"
+                className="irv-studio-drawer__reset-btn"
+                onClick={handleResetAll}
+                title="Kembalikan ke data contoh bawaan"
+              >
+                ↺ Kembalikan Semula
+              </button>
+            </div>
+            <p className="irv-studio-drawer__subtitle">
+              Sesuaikan nama, jadwal, dan foto untuk melihat simulasi undangan secara real-time. Format tampilan tetap tertata rapi sesuai standar desain <strong>IRVITE</strong>.
+            </p>
+          </div>
+
+          {/* Drawer Navigation Tabs */}
+          <div className="irv-studio-tabs" role="tablist">
             <button
               type="button"
-              className="irv-studio-drawer__reset-btn"
-              onClick={handleResetAll}
-              title="Kembalikan ke data contoh bawaan"
+              role="tab"
+              aria-selected={activeTab === 'couple'}
+              className={`irv-studio-tab ${activeTab === 'couple' ? 'is-active' : ''}`}
+              onClick={() => setActiveTab('couple')}
             >
-              ↺ Kembalikan Semula
+              Mempelai
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'schedule'}
+              className={`irv-studio-tab ${activeTab === 'schedule' ? 'is-active' : ''}`}
+              onClick={() => setActiveTab('schedule')}
+            >
+              Acara
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'story'}
+              className={`irv-studio-tab ${activeTab === 'story' ? 'is-active' : ''}`}
+              onClick={() => setActiveTab('story')}
+            >
+              Kisah Cinta
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'photos'}
+              className={`irv-studio-tab ${activeTab === 'photos' ? 'is-active' : ''}`}
+              onClick={() => setActiveTab('photos')}
+            >
+              Foto ({uploadedPhotoCount})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'words'}
+              className={`irv-studio-tab ${activeTab === 'words' ? 'is-active' : ''}`}
+              onClick={() => setActiveTab('words')}
+            >
+              Kata &amp; Doa
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'patent'}
+              className={`irv-studio-tab ${activeTab === 'patent' ? 'is-active' : ''}`}
+              onClick={() => setActiveTab('patent')}
+            >
+              Ketentuan
             </button>
           </div>
-          <p className="irv-studio-drawer__subtitle">
-            Sesuaikan nama, jadwal, dan foto untuk melihat simulasi undangan secara real-time. Format tampilan tetap tertata rapi sesuai standar desain <strong>IRVITE</strong>.
-          </p>
-        </div>
 
-        {/* Drawer Navigation Tabs */}
-        <div className="irv-studio-tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'couple'}
-            className={`irv-studio-tab ${activeTab === 'couple' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('couple')}
-          >
-            Mempelai
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'schedule'}
-            className={`irv-studio-tab ${activeTab === 'schedule' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('schedule')}
-          >
-            Acara
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'story'}
-            className={`irv-studio-tab ${activeTab === 'story' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('story')}
-          >
-            Kisah Cinta
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'photos'}
-            className={`irv-studio-tab ${activeTab === 'photos' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('photos')}
-          >
-            Foto ({uploadedPhotoCount})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'words'}
-            className={`irv-studio-tab ${activeTab === 'words' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('words')}
-          >
-            Kata &amp; Doa
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'patent'}
-            className={`irv-studio-tab ${activeTab === 'patent' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('patent')}
-          >
-            Ketentuan
-          </button>
-        </div>
-
-        {/* Drawer Body */}
-        <div className="irv-studio-drawer__body">
-          {/* TAB 1: COUPLE */}
-          {activeTab === 'couple' && (
-            <>
-              <div className="irv-studio-section-banner">
-                Ketik nama panggilan dan nama lengkap Anda. Tampilan sampul dan profil mempelai di layar pratinjau akan langsung berubah otomatis.
-              </div>
-
-              <div className="irv-studio-card-group">
-                <h3 className="irv-studio-card-group__title">
-                  <span>Mempelai Wanita (Pasangan 1)</span>
-                </h3>
-                <div className="irv-studio-field">
-                  <label className="irv-studio-label">
-                    <span>Nama Panggilan</span>
-                    <span className="irv-studio-label__hint">Tampil di Sampul</span>
-                  </label>
-                  <input
-                    type="text"
-                    className="irv-studio-input"
-                    maxLength={40}
-                    value={state.partnerOneName}
-                    onKeyDown={(e) => {
-                      if (/[0-9]/.test(e.key)) {
-                        e.preventDefault();
-                      }
-                    }}
-                    onChange={(e) => updateField('partnerOneName', e.target.value.replace(/[0-9]/g, ''))}
-                    placeholder="Contoh: Nara"
-                  />
+          {/* Drawer Body */}
+          <div className="irv-studio-drawer__body">
+            {/* TAB 1: COUPLE */}
+            {activeTab === 'couple' && (
+              <>
+                <div className="irv-studio-section-banner">
+                  Ketik nama panggilan dan nama lengkap Anda. Tampilan sampul dan profil mempelai di layar pratinjau akan langsung berubah otomatis.
                 </div>
-                <div className="irv-studio-field">
-                  <label className="irv-studio-label">
-                    <span>Nama Lengkap & Gelar</span>
-                  </label>
-                  <input
-                    type="text"
-                    className="irv-studio-input"
-                    maxLength={120}
-                    value={state.partnerOneFullName}
-                    onChange={(e) => updateField('partnerOneFullName', e.target.value)}
-                    placeholder="Contoh: Rr. Nara Pramudita, S.Sn."
-                  />
-                </div>
-                <div className="irv-studio-field">
-                  <label className="irv-studio-label">
-                    <span>Keluarga / Nama Orang Tua</span>
-                  </label>
-                  <textarea
-                    className="irv-studio-textarea"
-                    rows={2}
-                    maxLength={250}
-                    value={state.partnerOneFamily}
-                    onChange={(e) => updateField('partnerOneFamily', e.target.value)}
-                    placeholder="Putri dari Bapak ... & Ibu ..."
-                  />
-                </div>
-              </div>
 
-              <div className="irv-studio-card-group">
-                <h3 className="irv-studio-card-group__title">
-                  <span>Mempelai Pria (Pasangan 2)</span>
-                </h3>
-                <div className="irv-studio-field">
-                  <label className="irv-studio-label">
-                    <span>Nama Panggilan</span>
-                    <span className="irv-studio-label__hint">Tampil di Sampul</span>
-                  </label>
-                  <input
-                    type="text"
-                    className="irv-studio-input"
-                    maxLength={40}
-                    value={state.partnerTwoName}
-                    onKeyDown={(e) => {
-                      if (/[0-9]/.test(e.key)) {
-                        e.preventDefault();
-                      }
-                    }}
-                    onChange={(e) => updateField('partnerTwoName', e.target.value.replace(/[0-9]/g, ''))}
-                    placeholder="Contoh: Arka"
-                  />
-                </div>
-                <div className="irv-studio-field">
-                  <label className="irv-studio-label">
-                    <span>Nama Lengkap & Gelar</span>
-                  </label>
-                  <input
-                    type="text"
-                    className="irv-studio-input"
-                    maxLength={120}
-                    value={state.partnerTwoFullName}
-                    onChange={(e) => updateField('partnerTwoFullName', e.target.value)}
-                    placeholder="Contoh: Rm. Arka Suryaningrat, M.Ars."
-                  />
-                </div>
-                <div className="irv-studio-field">
-                  <label className="irv-studio-label">
-                    <span>Keluarga / Nama Orang Tua</span>
-                  </label>
-                  <textarea
-                    className="irv-studio-textarea"
-                    rows={2}
-                    maxLength={250}
-                    value={state.partnerTwoFamily}
-                    onChange={(e) => updateField('partnerTwoFamily', e.target.value)}
-                    placeholder="Putra dari Bapak ... & Ibu ..."
-                  />
-                </div>
-              </div>
-            </>
-          )}
-
-          {/* TAB 2: SCHEDULE & VENUE */}
-          {activeTab === 'schedule' && (
-            <>
-              <div className="irv-studio-section-banner">
-                Atur tanggal, jam, dan lokasi acara. Hitung mundur (countdown) di undangan akan otomatis menyesuaikan dengan jadwal Anda.
-              </div>
-
-              <div className="irv-studio-field">
-                <label className="irv-studio-label">Zona Waktu Indonesia</label>
-                <select
-                  className="irv-studio-select"
-                  value={state.timeZone}
-                  onChange={(e) =>
-                    updateField(
-                      'timeZone',
-                      e.target.value as 'Asia/Jakarta' | 'Asia/Makassar' | 'Asia/Jayapura',
-                    )
-                  }
-                >
-                  <option value="Asia/Jakarta">WIB (Waktu Indonesia Barat)</option>
-                  <option value="Asia/Makassar">WITA (Waktu Indonesia Tengah)</option>
-                  <option value="Asia/Jayapura">WIT (Waktu Indonesia Timur)</option>
-                </select>
-              </div>
-
-              {state.ceremonies.map((ceremony, idx) => (
-                <div key={idx} className="irv-studio-card-group">
+                <div className="irv-studio-card-group">
                   <h3 className="irv-studio-card-group__title">
-                    <span>Rangkaian Acara #{idx + 1}</span>
-                    {state.ceremonies.length > 1 && (
-                      <button
-                        type="button"
-                        className="irv-studio-remove-btn"
-                        style={{ padding: '2px 8px', fontSize: '0.7rem' }}
-                        onClick={() =>
-                          updateField(
-                            'ceremonies',
-                            state.ceremonies.filter((_, i) => i !== idx),
-                          )
-                        }
-                      >
-                        Hapus
-                      </button>
-                    )}
+                    <span>Mempelai Wanita (Pasangan 1)</span>
                   </h3>
-
                   <div className="irv-studio-field">
-                    <label className="irv-studio-label">Nama Acara</label>
+                    <label className="irv-studio-label">
+                      <span>Nama Panggilan</span>
+                      <span className="irv-studio-label__hint">Tampil di Sampul</span>
+                    </label>
                     <input
                       type="text"
                       className="irv-studio-input"
-                      maxLength={80}
-                      value={ceremony.title}
-                      onChange={(e) =>
-                        updateCeremony(idx, { title: e.target.value })
-                      }
-                      placeholder={idx === 0 ? 'Akad Nikah / Pemberkatan' : 'Resepsi Pernikahan'}
+                      maxLength={40}
+                      value={state.partnerOneName}
+                      onKeyDown={(e) => {
+                        if (/[0-9]/.test(e.key)) {
+                          e.preventDefault();
+                        }
+                      }}
+                      onChange={(e) => updateField('partnerOneName', e.target.value.replace(/[0-9]/g, ''))}
+                      placeholder="Contoh: Nara"
                     />
                   </div>
-
                   <div className="irv-studio-field">
-                    <label className="irv-studio-label">Waktu Mulai</label>
-                    <input
-                      type="datetime-local"
-                      className="irv-studio-input"
-                      value={ceremony.startDateTime}
-                      onChange={(e) =>
-                        updateCeremony(idx, { startDateTime: e.target.value })
-                      }
-                    />
-                  </div>
-
-                  <div className="irv-studio-field">
-                    <label className="irv-studio-label">Waktu Selesai</label>
-                    <input
-                      type="datetime-local"
-                      className="irv-studio-input"
-                      value={ceremony.endDateTime}
-                      onChange={(e) =>
-                        updateCeremony(idx, { endDateTime: e.target.value })
-                      }
-                    />
-                  </div>
-
-                  <div className="irv-studio-field">
-                    <label className="irv-studio-label">Nama Gedung / Tempat</label>
+                    <label className="irv-studio-label">
+                      <span>Nama Lengkap & Gelar</span>
+                    </label>
                     <input
                       type="text"
                       className="irv-studio-input"
-                      maxLength={150}
-                      value={ceremony.venue}
-                      onChange={(e) =>
-                        updateCeremony(idx, { venue: e.target.value })
-                      }
-                      placeholder="Contoh: Pendopo Agung / The Glasshouse"
+                      maxLength={120}
+                      value={state.partnerOneFullName}
+                      onChange={(e) => updateField('partnerOneFullName', e.target.value)}
+                      placeholder="Contoh: Rr. Nara Pramudita, S.Sn."
                     />
                   </div>
-
                   <div className="irv-studio-field">
-                    <label className="irv-studio-label">Alamat Lengkap</label>
+                    <label className="irv-studio-label">
+                      <span>Keluarga / Nama Orang Tua</span>
+                    </label>
                     <textarea
                       className="irv-studio-textarea"
                       rows={2}
-                      maxLength={300}
-                      value={ceremony.address}
-                      onChange={(e) =>
-                        updateCeremony(idx, { address: e.target.value })
-                      }
-                      placeholder="Jl. ..."
-                    />
-                  </div>
-
-                  <div className="irv-studio-field">
-                    <label className="irv-studio-label">
-                      <span>Tautan Google Maps (Opsional)</span>
-                    </label>
-                    <input
-                      type="url"
-                      className="irv-studio-input"
-                      value={ceremony.mapsUrl}
-                      onChange={(e) =>
-                        updateCeremony(idx, { mapsUrl: e.target.value })
-                      }
-                      placeholder="https://maps.google.com/..."
+                      maxLength={250}
+                      value={state.partnerOneFamily}
+                      onChange={(e) => updateField('partnerOneFamily', e.target.value)}
+                      placeholder="Putri dari Bapak ... & Ibu ..."
                     />
                   </div>
                 </div>
-              ))}
 
-              {state.ceremonies.length < 2 && (
-                <button
-                  type="button"
-                  className="irv-studio-drawer__reset-btn"
-                  style={{ padding: '9px', width: '100%' }}
-                  onClick={() =>
-                    updateField('ceremonies', [
-                      ...state.ceremonies,
-                      {
-                        title: 'Resepsi Pernikahan',
-                        startDateTime:
-                          state.ceremonies[0]?.startDateTime || '2026-10-18T11:00',
-                        endDateTime: '2026-10-18T14:00',
-                        venue: state.ceremonies[0]?.venue || 'Lokasi Resepsi',
-                        address: state.ceremonies[0]?.address || '',
-                        mapsUrl: state.ceremonies[0]?.mapsUrl || '',
-                      },
-                    ])
-                  }
-                >
-                  + Tambah Sesi Acara Kedua (Resepsi)
-                </button>
-              )}
-            </>
-          )}
-
-          {/* TAB: STORY / KISAH CINTA */}
-          {activeTab === 'story' && (
-            <>
-              <div className="irv-studio-section-banner">
-                Susun rangkuman perjalanan cinta Anda dalam babak-babak kisah penuh kenangan. Setiap perubahan teks dan tahun akan langsung tampil di linimasa pratinjau.
-              </div>
-
-              {state.stories.map((item, idx) => (
-                <div key={idx} className="irv-studio-card-group">
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      marginBottom: '10px',
-                    }}
-                  >
-                    <h3
-                      className="irv-studio-card-group__title"
-                      style={{ margin: 0 }}
-                    >
-                      <span>Babak {idx + 1}</span>
-                    </h3>
-                    {state.stories.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => removeStory(idx)}
-                        style={{
-                          background: 'transparent',
-                          border: 'none',
-                          color: '#f87171',
-                          fontSize: '12px',
-                          cursor: 'pointer',
-                          fontWeight: 500,
-                          padding: '2px 6px',
-                        }}
-                      >
-                        ✕ Hapus
-                      </button>
-                    )}
-                  </div>
-
+                <div className="irv-studio-card-group">
+                  <h3 className="irv-studio-card-group__title">
+                    <span>Mempelai Pria (Pasangan 2)</span>
+                  </h3>
                   <div className="irv-studio-field">
                     <label className="irv-studio-label">
-                      <span>Tahun / Momen Waktu</span>
-                      <span className="irv-studio-label__hint">
-                        Contoh: 2022 atau 14 Feb 2022
-                      </span>
+                      <span>Nama Panggilan</span>
+                      <span className="irv-studio-label__hint">Tampil di Sampul</span>
                     </label>
                     <input
                       type="text"
                       className="irv-studio-input"
-                      maxLength={30}
-                      value={item.year}
-                      onChange={(e) =>
-                        updateStory(idx, { year: e.target.value })
-                      }
-                      placeholder="Contoh: 2022"
+                      maxLength={40}
+                      value={state.partnerTwoName}
+                      onKeyDown={(e) => {
+                        if (/[0-9]/.test(e.key)) {
+                          e.preventDefault();
+                        }
+                      }}
+                      onChange={(e) => updateField('partnerTwoName', e.target.value.replace(/[0-9]/g, ''))}
+                      placeholder="Contoh: Arka"
                     />
                   </div>
-
                   <div className="irv-studio-field">
                     <label className="irv-studio-label">
-                      <span>Judul Babak</span>
+                      <span>Nama Lengkap & Gelar</span>
                     </label>
                     <input
                       type="text"
                       className="irv-studio-input"
-                      maxLength={70}
-                      value={item.title}
-                      onChange={(e) =>
-                        updateStory(idx, { title: e.target.value })
-                      }
-                      placeholder="Contoh: Pertemuan Pertama"
+                      maxLength={120}
+                      value={state.partnerTwoFullName}
+                      onChange={(e) => updateField('partnerTwoFullName', e.target.value)}
+                      placeholder="Contoh: Rm. Arka Suryaningrat, M.Ars."
                     />
                   </div>
-
                   <div className="irv-studio-field">
                     <label className="irv-studio-label">
-                      <span>Kisah & Cerita Singkat</span>
-                      <span className="irv-studio-label__hint">
-                        {item.description.length}/350
-                      </span>
+                      <span>Keluarga / Nama Orang Tua</span>
                     </label>
                     <textarea
                       className="irv-studio-textarea"
-                      rows={3}
-                      maxLength={350}
-                      value={item.description}
-                      onChange={(e) =>
-                        updateStory(idx, { description: e.target.value })
-                      }
-                      placeholder="Tuliskan kisah singkat perjalanan cinta pada babak ini..."
+                      rows={2}
+                      maxLength={250}
+                      value={state.partnerTwoFamily}
+                      onChange={(e) => updateField('partnerTwoFamily', e.target.value)}
+                      placeholder="Putra dari Bapak ... & Ibu ..."
                     />
                   </div>
                 </div>
-              ))}
+              </>
+            )}
 
-              {state.stories.length < 6 && (
-                <button
-                  type="button"
-                  className="irv-studio-drawer__reset-btn"
-                  style={{ padding: '9px', width: '100%', marginTop: '6px' }}
-                  onClick={addStory}
-                >
-                  + Tambah Babak Kisah Cinta
-                </button>
-              )}
-            </>
-          )}
+            {/* TAB 2: SCHEDULE & VENUE */}
+            {activeTab === 'schedule' && (
+              <>
+                <div className="irv-studio-section-banner">
+                  Atur tanggal, jam, dan lokasi acara. Hitung mundur (countdown) di undangan akan otomatis menyesuaikan dengan jadwal Anda.
+                </div>
 
-          {/* TAB 3: PHOTOS */}
-          {activeTab === 'photos' && (
-            <>
-              <div className="irv-studio-section-banner">
-                Template <strong>{templateDisplayName}</strong> menyediakan{' '}
-                <strong>{photoSlotsConfig.length} bagian foto</strong> sesuai
-                tata letak aslinya. Unggah foto Anda untuk melihat pratinjau
-                langsung dan mengirimkannya ke Dashboard Super Admin!
-              </div>
+                <div className="irv-studio-field">
+                  <label className="irv-studio-label">Zona Waktu Indonesia</label>
+                  <select
+                    className="irv-studio-select"
+                    value={state.timeZone}
+                    onChange={(e) =>
+                      updateField(
+                        'timeZone',
+                        e.target.value as 'Asia/Jakarta' | 'Asia/Makassar' | 'Asia/Jayapura',
+                      )
+                    }
+                  >
+                    <option value="Asia/Jakarta">WIB (Waktu Indonesia Barat)</option>
+                    <option value="Asia/Makassar">WITA (Waktu Indonesia Tengah)</option>
+                    <option value="Asia/Jayapura">WIT (Waktu Indonesia Timur)</option>
+                  </select>
+                </div>
 
-              {photoSlotsConfig.map((slotCfg, idx) => {
-                const slotNumber = idx + 1;
+                {state.ceremonies.map((ceremony, idx) => (
+                  <div key={idx} className="irv-studio-card-group">
+                    <h3 className="irv-studio-card-group__title">
+                      <span>Rangkaian Acara #{idx + 1}</span>
+                      {state.ceremonies.length > 1 && (
+                        <button
+                          type="button"
+                          className="irv-studio-remove-btn"
+                          style={{ padding: '2px 8px', fontSize: '0.7rem' }}
+                          onClick={() =>
+                            updateField(
+                              'ceremonies',
+                              state.ceremonies.filter((_, i) => i !== idx),
+                            )
+                          }
+                        >
+                          Hapus
+                        </button>
+                      )}
+                    </h3>
 
-                if (slotCfg.slot === 'gallery') {
+                    <div className="irv-studio-field">
+                      <label className="irv-studio-label">Nama Acara</label>
+                      <input
+                        type="text"
+                        className="irv-studio-input"
+                        maxLength={80}
+                        value={ceremony.title}
+                        onChange={(e) =>
+                          updateCeremony(idx, { title: e.target.value })
+                        }
+                        placeholder={idx === 0 ? 'Akad Nikah / Pemberkatan' : 'Resepsi Pernikahan'}
+                      />
+                    </div>
+
+                    <div className="irv-studio-field">
+                      <label className="irv-studio-label">Waktu Mulai</label>
+                      <input
+                        type="datetime-local"
+                        className="irv-studio-input"
+                        value={ceremony.startDateTime}
+                        onChange={(e) =>
+                          updateCeremony(idx, { startDateTime: e.target.value })
+                        }
+                      />
+                    </div>
+
+                    <div className="irv-studio-field">
+                      <label className="irv-studio-label">Waktu Selesai</label>
+                      <input
+                        type="datetime-local"
+                        className="irv-studio-input"
+                        value={ceremony.endDateTime}
+                        onChange={(e) =>
+                          updateCeremony(idx, { endDateTime: e.target.value })
+                        }
+                      />
+                    </div>
+
+                    <div className="irv-studio-field">
+                      <label className="irv-studio-label">Nama Gedung / Tempat</label>
+                      <input
+                        type="text"
+                        className="irv-studio-input"
+                        maxLength={150}
+                        value={ceremony.venue}
+                        onChange={(e) =>
+                          updateCeremony(idx, { venue: e.target.value })
+                        }
+                        placeholder="Contoh: Pendopo Agung / The Glasshouse"
+                      />
+                    </div>
+
+                    <div className="irv-studio-field">
+                      <label className="irv-studio-label">Alamat Lengkap</label>
+                      <textarea
+                        className="irv-studio-textarea"
+                        rows={2}
+                        maxLength={300}
+                        value={ceremony.address}
+                        onChange={(e) =>
+                          updateCeremony(idx, { address: e.target.value })
+                        }
+                        placeholder="Jl. ..."
+                      />
+                    </div>
+
+                    <div className="irv-studio-field">
+                      <label className="irv-studio-label">
+                        <span>Tautan Google Maps (Opsional)</span>
+                      </label>
+                      <input
+                        type="url"
+                        className="irv-studio-input"
+                        value={ceremony.mapsUrl}
+                        onChange={(e) =>
+                          updateCeremony(idx, { mapsUrl: e.target.value })
+                        }
+                        placeholder="https://maps.google.com/..."
+                      />
+                    </div>
+                  </div>
+                ))}
+
+                {state.ceremonies.length < 2 && (
+                  <button
+                    type="button"
+                    className="irv-studio-drawer__reset-btn"
+                    style={{ padding: '9px', width: '100%' }}
+                    onClick={() =>
+                      updateField('ceremonies', [
+                        ...state.ceremonies,
+                        {
+                          title: 'Resepsi Pernikahan',
+                          startDateTime:
+                            state.ceremonies[0]?.startDateTime || '2026-10-18T11:00',
+                          endDateTime: '2026-10-18T14:00',
+                          venue: state.ceremonies[0]?.venue || 'Lokasi Resepsi',
+                          address: state.ceremonies[0]?.address || '',
+                          mapsUrl: state.ceremonies[0]?.mapsUrl || '',
+                        },
+                      ])
+                    }
+                  >
+                    + Tambah Sesi Acara Kedua (Resepsi)
+                  </button>
+                )}
+              </>
+            )}
+
+            {/* TAB: STORY / KISAH CINTA */}
+            {activeTab === 'story' && (
+              <>
+                <div className="irv-studio-section-banner">
+                  Susun rangkuman perjalanan cinta Anda dalam babak-babak kisah penuh kenangan. Setiap perubahan teks dan tahun akan langsung tampil di linimasa pratinjau.
+                </div>
+
+                {state.stories.map((item, idx) => (
+                  <div key={idx} className="irv-studio-card-group">
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        marginBottom: '10px',
+                      }}
+                    >
+                      <h3
+                        className="irv-studio-card-group__title"
+                        style={{ margin: 0 }}
+                      >
+                        <span>Babak {idx + 1}</span>
+                      </h3>
+                      {state.stories.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => removeStory(idx)}
+                          style={{
+                            background: 'transparent',
+                            border: 'none',
+                            color: '#f87171',
+                            fontSize: '12px',
+                            cursor: 'pointer',
+                            fontWeight: 500,
+                            padding: '2px 6px',
+                          }}
+                        >
+                          ✕ Hapus
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="irv-studio-field">
+                      <label className="irv-studio-label">
+                        <span>Tahun / Momen Waktu</span>
+                        <span className="irv-studio-label__hint">
+                          Contoh: 2022 atau 14 Feb 2022
+                        </span>
+                      </label>
+                      <input
+                        type="text"
+                        className="irv-studio-input"
+                        maxLength={30}
+                        value={item.year}
+                        onChange={(e) =>
+                          updateStory(idx, { year: e.target.value })
+                        }
+                        placeholder="Contoh: 2022"
+                      />
+                    </div>
+
+                    <div className="irv-studio-field">
+                      <label className="irv-studio-label">
+                        <span>Judul Babak</span>
+                      </label>
+                      <input
+                        type="text"
+                        className="irv-studio-input"
+                        maxLength={70}
+                        value={item.title}
+                        onChange={(e) =>
+                          updateStory(idx, { title: e.target.value })
+                        }
+                        placeholder="Contoh: Pertemuan Pertama"
+                      />
+                    </div>
+
+                    <div className="irv-studio-field">
+                      <label className="irv-studio-label">
+                        <span>Kisah & Cerita Singkat</span>
+                        <span className="irv-studio-label__hint">
+                          {item.description.length}/350
+                        </span>
+                      </label>
+                      <textarea
+                        className="irv-studio-textarea"
+                        rows={3}
+                        maxLength={350}
+                        value={item.description}
+                        onChange={(e) =>
+                          updateStory(idx, { description: e.target.value })
+                        }
+                        placeholder="Tuliskan kisah singkat perjalanan cinta pada babak ini..."
+                      />
+                    </div>
+                  </div>
+                ))}
+
+                {state.stories.length < 6 && (
+                  <button
+                    type="button"
+                    className="irv-studio-drawer__reset-btn"
+                    style={{ padding: '9px', width: '100%', marginTop: '6px' }}
+                    onClick={addStory}
+                  >
+                    + Tambah Babak Kisah Cinta
+                  </button>
+                )}
+              </>
+            )}
+
+            {/* TAB 3: PHOTOS */}
+            {activeTab === 'photos' && (
+              <>
+                <div className="irv-studio-section-banner">
+                  Template <strong>{templateDisplayName}</strong> menyediakan{' '}
+                  <strong>{photoSlotsConfig.length} bagian foto</strong> sesuai
+                  tata letak aslinya. Unggah foto Anda untuk melihat pratinjau
+                  langsung dan mengirimkannya ke Dashboard Super Admin!
+                </div>
+
+                {photoSlotsConfig.map((slotCfg, idx) => {
+                  const slotNumber = idx + 1;
+
+                  if (slotCfg.slot === 'gallery') {
+                    return (
+                      <div key={slotCfg.slot} className="irv-studio-photo-box">
+                        <div className="irv-studio-label">
+                          <span>
+                            {slotNumber}. {slotCfg.title}
+                          </span>
+                          <span className="irv-studio-label__hint">
+                            {state.galleryPhotos.length}/{slotCfg.maxItems} Foto •{' '}
+                            {slotCfg.hint}
+                          </span>
+                        </div>
+
+                        {state.galleryPhotos.length > 0 && (
+                          <div className="irv-studio-gallery-grid">
+                            {state.galleryPhotos
+                              .slice(0, slotCfg.maxItems)
+                              .map((item, gIdx) => (
+                                <div
+                                  key={gIdx}
+                                  className="irv-studio-gallery-item"
+                                >
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={item.previewUrl}
+                                    alt={`Galeri Klien ${gIdx + 1}`}
+                                  />
+                                  <button
+                                    type="button"
+                                    title="Hapus foto ini"
+                                    onClick={() =>
+                                      updateField(
+                                        'galleryPhotos',
+                                        state.galleryPhotos.filter(
+                                          (_, i) => i !== gIdx,
+                                        ),
+                                      )
+                                    }
+                                  >
+                                    ✕
+                                  </button>
+                                </div>
+                              ))}
+                          </div>
+                        )}
+
+                        <div className="irv-studio-photo-actions">
+                          {state.galleryPhotos.length < slotCfg.maxItems && (
+                            <label className="irv-studio-upload-btn">
+                              <span>{slotCfg.uploadButtonLabel}</span>
+                              <input
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                                multiple
+                                style={{ display: 'none' }}
+                                onChange={handleGalleryPhotoUpload}
+                              />
+                            </label>
+                          )}
+                          {state.galleryPhotos.length > 0 && (
+                            <button
+                              type="button"
+                              className="irv-studio-remove-btn"
+                              onClick={() => updateField('galleryPhotos', [])}
+                            >
+                              {slotCfg.resetButtonLabel}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  const singleSlot = slotCfg.slot as Exclude<
+                    CustomPhotoSlotKey,
+                    'gallery'
+                  >;
+                  const stateKey =
+                    singleSlot === 'hero'
+                      ? 'heroPhoto'
+                      : singleSlot === 'bride'
+                        ? 'bridePhoto'
+                        : singleSlot === 'groom'
+                          ? 'groomPhoto'
+                          : singleSlot === 'story'
+                            ? 'storyPhoto'
+                            : 'closingPhoto';
+
+                  const currentPhoto = state[stateKey];
+                  const dynamicTitle =
+                    singleSlot === 'bride'
+                      ? `${slotCfg.title} (${state.partnerOneName || 'Mempelai Wanita'})`
+                      : singleSlot === 'groom'
+                        ? `${slotCfg.title} (${state.partnerTwoName || 'Mempelai Pria'})`
+                        : slotCfg.title;
+
                   return (
                     <div key={slotCfg.slot} className="irv-studio-photo-box">
                       <div className="irv-studio-label">
                         <span>
-                          {slotNumber}. {slotCfg.title}
+                          {slotNumber}. {dynamicTitle}
                         </span>
                         <span className="irv-studio-label__hint">
-                          {state.galleryPhotos.length}/{slotCfg.maxItems} Foto •{' '}
                           {slotCfg.hint}
                         </span>
                       </div>
-
-                      {state.galleryPhotos.length > 0 && (
-                        <div className="irv-studio-gallery-grid">
-                          {state.galleryPhotos
-                            .slice(0, slotCfg.maxItems)
-                            .map((item, gIdx) => (
-                              <div
-                                key={gIdx}
-                                className="irv-studio-gallery-item"
-                              >
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img
-                                  src={item.previewUrl}
-                                  alt={`Galeri Klien ${gIdx + 1}`}
-                                />
-                                <button
-                                  type="button"
-                                  title="Hapus foto ini"
-                                  onClick={() =>
-                                    updateField(
-                                      'galleryPhotos',
-                                      state.galleryPhotos.filter(
-                                        (_, i) => i !== gIdx,
-                                      ),
-                                    )
-                                  }
-                                >
-                                  ✕
-                                </button>
-                              </div>
-                            ))}
+                      {currentPhoto && (
+                        <div className="irv-studio-photo-preview-row">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={currentPhoto.previewUrl}
+                            alt={`Pratinjau ${slotCfg.title}`}
+                            className="irv-studio-photo-thumb"
+                          />
+                          <div style={{ fontSize: '0.76rem', color: '#394640' }}>
+                            <strong>
+                              {currentPhoto.fileName || slotCfg.title}
+                            </strong>
+                            <div>{slotCfg.description}</div>
+                          </div>
                         </div>
                       )}
-
                       <div className="irv-studio-photo-actions">
-                        {state.galleryPhotos.length < slotCfg.maxItems && (
-                          <label className="irv-studio-upload-btn">
-                            <span>{slotCfg.uploadButtonLabel}</span>
-                            <input
-                              type="file"
-                              accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
-                              multiple
-                              style={{ display: 'none' }}
-                              onChange={handleGalleryPhotoUpload}
-                            />
-                          </label>
+                        <label className="irv-studio-upload-btn">
+                          <span>{slotCfg.uploadButtonLabel}</span>
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                            style={{ display: 'none' }}
+                            onChange={(e) =>
+                              handleSinglePhotoUpload(singleSlot, e)
+                            }
+                          />
+                        </label>
+                        {currentPhoto && (
+                          <button
+                            type="button"
+                            className="irv-studio-crop-trigger-btn"
+                            onClick={() =>
+                              handleOpenCropperForExisting(
+                                singleSlot,
+                                dynamicTitle,
+                                currentPhoto,
+                              )
+                            }
+                            title="Atur ulang posisi, zoom in/out, atau rotasi foto dari file asli"
+                          >
+                            Atur Posisi / Zoom
+                          </button>
                         )}
-                        {state.galleryPhotos.length > 0 && (
+                        {currentPhoto && currentPhoto.isCropped && (
+                          <button
+                            type="button"
+                            className="irv-studio-revert-btn"
+                            onClick={() => handleRevertToOriginal(singleSlot)}
+                            title="Hapus editan potongan dan kembali ke foto asli"
+                          >
+                            ↺ Hapus Editan
+                          </button>
+                        )}
+                        {currentPhoto && (
                           <button
                             type="button"
                             className="irv-studio-remove-btn"
-                            onClick={() => updateField('galleryPhotos', [])}
+                            onClick={() => updateField(stateKey, null)}
                           >
                             {slotCfg.resetButtonLabel}
                           </button>
@@ -1425,516 +1546,415 @@ export function TemplateCustomizerStudio({
                       </div>
                     </div>
                   );
-                }
+                })}
+              </>
+            )}
 
-                const singleSlot = slotCfg.slot as Exclude<
-                  CustomPhotoSlotKey,
-                  'gallery'
-                >;
-                const stateKey =
-                  singleSlot === 'hero'
-                    ? 'heroPhoto'
-                    : singleSlot === 'bride'
-                      ? 'bridePhoto'
-                      : singleSlot === 'groom'
-                        ? 'groomPhoto'
-                        : singleSlot === 'story'
-                          ? 'storyPhoto'
-                          : 'closingPhoto';
-
-                const currentPhoto = state[stateKey];
-                const dynamicTitle =
-                  singleSlot === 'bride'
-                    ? `${slotCfg.title} (${state.partnerOneName || 'Mempelai Wanita'})`
-                    : singleSlot === 'groom'
-                      ? `${slotCfg.title} (${state.partnerTwoName || 'Mempelai Pria'})`
-                      : slotCfg.title;
-
-                return (
-                  <div key={slotCfg.slot} className="irv-studio-photo-box">
-                    <div className="irv-studio-label">
-                      <span>
-                        {slotNumber}. {dynamicTitle}
-                      </span>
-                      <span className="irv-studio-label__hint">
-                        {slotCfg.hint}
-                      </span>
-                    </div>
-                    {currentPhoto && (
-                      <div className="irv-studio-photo-preview-row">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={currentPhoto.previewUrl}
-                          alt={`Pratinjau ${slotCfg.title}`}
-                          className="irv-studio-photo-thumb"
-                        />
-                        <div style={{ fontSize: '0.76rem', color: '#394640' }}>
-                          <strong>
-                            {currentPhoto.fileName || slotCfg.title}
-                          </strong>
-                          <div>{slotCfg.description}</div>
-                        </div>
-                      </div>
-                    )}
-                    <div className="irv-studio-photo-actions">
-                      <label className="irv-studio-upload-btn">
-                        <span>{slotCfg.uploadButtonLabel}</span>
-                        <input
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
-                          style={{ display: 'none' }}
-                          onChange={(e) =>
-                            handleSinglePhotoUpload(singleSlot, e)
-                          }
-                        />
-                      </label>
-                      {currentPhoto && (
-                        <button
-                          type="button"
-                          className="irv-studio-crop-trigger-btn"
-                          onClick={() =>
-                            handleOpenCropperForExisting(
-                              singleSlot,
-                              dynamicTitle,
-                              currentPhoto,
-                            )
-                          }
-                          title="Atur ulang posisi, zoom in/out, atau rotasi foto dari file asli"
-                        >
-                          Atur Posisi / Zoom
-                        </button>
-                      )}
-                      {currentPhoto && currentPhoto.isCropped && (
-                        <button
-                          type="button"
-                          className="irv-studio-revert-btn"
-                          onClick={() => handleRevertToOriginal(singleSlot)}
-                          title="Hapus editan potongan dan kembali ke foto asli"
-                        >
-                          ↺ Hapus Editan
-                        </button>
-                      )}
-                      {currentPhoto && (
-                        <button
-                          type="button"
-                          className="irv-studio-remove-btn"
-                          onClick={() => updateField(stateKey, null)}
-                        >
-                          {slotCfg.resetButtonLabel}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </>
-          )}
-
-          {/* TAB 4: WORDS, PRAYER & GIFTS */}
-          {activeTab === 'words' && (
-            <>
-              <div className="irv-studio-section-banner">
-                Sesuaikan kutipan romantis, kalimat pengantar undangan, doa pernikahan, dan rekening tanda kasih.
-              </div>
-
-              <div className="irv-studio-card-group">
-                <h3 className="irv-studio-card-group__title">
-                  <span>Untaian Kata & Doa</span>
-                </h3>
-
-                <div className="irv-studio-field">
-                  <label className="irv-studio-label">
-                    <span>Kutipan Cinta / Statement</span>
-                  </label>
-                  <textarea
-                    className="irv-studio-textarea"
-                    rows={2}
-                    maxLength={255}
-                    value={state.quoteText}
-                    onChange={(e) => updateField('quoteText', e.target.value)}
-                  />
-                  <div className="irv-studio-counter">
-                    {state.quoteText.length} / 255 karakter
-                  </div>
+            {/* TAB 4: WORDS, PRAYER & GIFTS */}
+            {activeTab === 'words' && (
+              <>
+                <div className="irv-studio-section-banner">
+                  Sesuaikan kutipan romantis, kalimat pengantar undangan, doa pernikahan, dan rekening tanda kasih.
                 </div>
 
-                <div className="irv-studio-field">
-                  <label className="irv-studio-label">
-                    <span>Kalimat Pembuka Undangan</span>
-                  </label>
-                  <textarea
-                    className="irv-studio-textarea"
-                    rows={3}
-                    maxLength={255}
-                    value={state.openingText}
-                    onChange={(e) => updateField('openingText', e.target.value)}
-                  />
-                  <div className="irv-studio-counter">
-                    {state.openingText.length} / 255 karakter
-                  </div>
-                </div>
-
-                <div className="irv-studio-field">
-                  <label className="irv-studio-label">
-                    <span>Doa / Ayat Suci Pernikahan</span>
-                  </label>
-                  <textarea
-                    className="irv-studio-textarea"
-                    rows={3}
-                    maxLength={255}
-                    value={state.prayerText}
-                    onChange={(e) => updateField('prayerText', e.target.value)}
-                  />
-                  <div className="irv-studio-counter">
-                    {state.prayerText.length} / 255 karakter
-                  </div>
-                </div>
-
-                <div className="irv-studio-field">
-                  <label className="irv-studio-label">
-                    <span>Kalimat Penutup & Ucapan Terima Kasih</span>
-                  </label>
-                  <textarea
-                    className="irv-studio-textarea"
-                    rows={3}
-                    maxLength={255}
-                    value={state.closingText}
-                    onChange={(e) => updateField('closingText', e.target.value)}
-                  />
-                  <div className="irv-studio-counter">
-                    {state.closingText.length} / 255 karakter
-                  </div>
-                </div>
-              </div>
-
-              <div className="irv-studio-card-group">
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    marginBottom: '8px',
-                  }}
-                >
-                  <h3 className="irv-studio-card-group__title" style={{ margin: 0 }}>
-                    <span>Nomor Rekening Bank (Bisa 1 atau 2 Rekening)</span>
+                <div className="irv-studio-card-group">
+                  <h3 className="irv-studio-card-group__title">
+                    <span>Untaian Kata & Doa</span>
                   </h3>
-                  <span
-                    style={{
-                      fontSize: '11px',
-                      fontWeight: 600,
-                      color: state.giftAccounts.length >= 2 ? '#b45309' : '#475569',
-                      background: state.giftAccounts.length >= 2 ? '#fef3c7' : '#f1f5f9',
-                      padding: '2px 8px',
-                      borderRadius: '999px',
-                    }}
-                  >
-                    {state.giftAccounts.length} / 2 Rekening
-                  </span>
+
+                  <div className="irv-studio-field">
+                    <label className="irv-studio-label">
+                      <span>Kutipan Cinta / Statement</span>
+                    </label>
+                    <textarea
+                      className="irv-studio-textarea"
+                      rows={2}
+                      maxLength={255}
+                      value={state.quoteText}
+                      onChange={(e) => updateField('quoteText', e.target.value)}
+                    />
+                    <div className="irv-studio-counter">
+                      {state.quoteText.length} / 255 karakter
+                    </div>
+                  </div>
+
+                  <div className="irv-studio-field">
+                    <label className="irv-studio-label">
+                      <span>Kalimat Pembuka Undangan</span>
+                    </label>
+                    <textarea
+                      className="irv-studio-textarea"
+                      rows={3}
+                      maxLength={255}
+                      value={state.openingText}
+                      onChange={(e) => updateField('openingText', e.target.value)}
+                    />
+                    <div className="irv-studio-counter">
+                      {state.openingText.length} / 255 karakter
+                    </div>
+                  </div>
+
+                  <div className="irv-studio-field">
+                    <label className="irv-studio-label">
+                      <span>Doa / Ayat Suci Pernikahan</span>
+                    </label>
+                    <textarea
+                      className="irv-studio-textarea"
+                      rows={3}
+                      maxLength={255}
+                      value={state.prayerText}
+                      onChange={(e) => updateField('prayerText', e.target.value)}
+                    />
+                    <div className="irv-studio-counter">
+                      {state.prayerText.length} / 255 karakter
+                    </div>
+                  </div>
+
+                  <div className="irv-studio-field">
+                    <label className="irv-studio-label">
+                      <span>Kalimat Penutup & Ucapan Terima Kasih</span>
+                    </label>
+                    <textarea
+                      className="irv-studio-textarea"
+                      rows={3}
+                      maxLength={255}
+                      value={state.closingText}
+                      onChange={(e) => updateField('closingText', e.target.value)}
+                    />
+                    <div className="irv-studio-counter">
+                      {state.closingText.length} / 255 karakter
+                    </div>
+                  </div>
                 </div>
 
-                {state.giftAccounts.length === 0 ? (
+                <div className="irv-studio-card-group">
                   <div
                     style={{
-                      padding: '14px',
-                      borderRadius: '8px',
-                      background: '#fdfbf7',
-                      border: '1px dashed #d6cbba',
-                      fontSize: '12px',
-                      color: '#665b4c',
-                      textAlign: 'center',
-                      lineHeight: 1.5,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      marginBottom: '8px',
                     }}
                   >
-                    Belum ada nomor rekening bank yang ditambahkan. Anda dapat menambahkan 1 atau 2 rekening bank transfer, atau cukup menggunakan Barcode QRIS di bawah.
-                  </div>
-                ) : (
-                  state.giftAccounts.map((acc, idx) => (
-                    <div
-                      key={idx}
+                    <h3 className="irv-studio-card-group__title" style={{ margin: 0 }}>
+                      <span>Nomor Rekening Bank (Bisa 1 atau 2 Rekening)</span>
+                    </h3>
+                    <span
                       style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '8px',
-                        padding: '12px',
-                        background: '#fdfbf7',
-                        borderRadius: '8px',
-                        border: '1px solid #e8e2d5',
+                        fontSize: '11px',
+                        fontWeight: 600,
+                        color: state.giftAccounts.length >= 2 ? '#b45309' : '#475569',
+                        background: state.giftAccounts.length >= 2 ? '#fef3c7' : '#f1f5f9',
+                        padding: '2px 8px',
+                        borderRadius: '999px',
                       }}
                     >
+                      {state.giftAccounts.length} / 2 Rekening
+                    </span>
+                  </div>
+
+                  {state.giftAccounts.length === 0 ? (
+                    <div
+                      style={{
+                        padding: '14px',
+                        borderRadius: '8px',
+                        background: '#fdfbf7',
+                        border: '1px dashed #d6cbba',
+                        fontSize: '12px',
+                        color: '#665b4c',
+                        textAlign: 'center',
+                        lineHeight: 1.5,
+                      }}
+                    >
+                      Belum ada nomor rekening bank yang ditambahkan. Anda dapat menambahkan 1 atau 2 rekening bank transfer, atau cukup menggunakan Barcode QRIS di bawah.
+                    </div>
+                  ) : (
+                    state.giftAccounts.map((acc, idx) => (
+                      <div
+                        key={idx}
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '8px',
+                          padding: '12px',
+                          background: '#fdfbf7',
+                          borderRadius: '8px',
+                          border: '1px solid #e8e2d5',
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                          }}
+                        >
+                          <span
+                            style={{
+                              fontSize: '12px',
+                              fontWeight: 700,
+                              color: '#8c6527',
+                              letterSpacing: '0.04em',
+                            }}
+                          >
+                            Rekening #{idx + 1}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => removeGiftAccount(idx)}
+                            style={{
+                              fontSize: '11px',
+                              fontWeight: 600,
+                              color: '#b91c1c',
+                              background: '#fef2f2',
+                              border: '1px solid #fecaca',
+                              borderRadius: '4px',
+                              padding: '3px 8px',
+                              cursor: 'pointer',
+                            }}
+                            aria-label={`Hapus rekening ${idx + 1}`}
+                          >
+                            Hapus Rekening
+                          </button>
+                        </div>
+
+                        <div className="irv-studio-field-row">
+                          <div className="irv-studio-field">
+                            <label className="irv-studio-label">Nama Bank</label>
+                            <input
+                              type="text"
+                              className="irv-studio-input"
+                              value={acc.bankName}
+                              onChange={(e) =>
+                                updateGiftAccount(idx, { bankName: e.target.value })
+                              }
+                              placeholder="Contoh: BCA / Mandiri / BRI"
+                            />
+                          </div>
+                          <div className="irv-studio-field">
+                            <label className="irv-studio-label">No. Rekening</label>
+                            <input
+                              type="text"
+                              className="irv-studio-input"
+                              value={acc.accountNumber}
+                              onChange={(e) =>
+                                updateGiftAccount(idx, {
+                                  accountNumber: e.target.value,
+                                })
+                              }
+                              placeholder="1234567890"
+                            />
+                          </div>
+                        </div>
+                        <div className="irv-studio-field">
+                          <label className="irv-studio-label">Atas Nama (Pemilik)</label>
+                          <input
+                            type="text"
+                            className="irv-studio-input"
+                            value={acc.accountHolder}
+                            onChange={(e) =>
+                              updateGiftAccount(idx, {
+                                accountHolder: e.target.value,
+                              })
+                            }
+                            placeholder="Nama Lengkap Pemilik Rekening"
+                          />
+                        </div>
+                      </div>
+                    ))
+                  )}
+
+                  {state.giftAccounts.length < 2 && (
+                    <button
+                      type="button"
+                      onClick={addGiftAccount}
+                      style={{
+                        padding: '8px 12px',
+                        fontSize: '12px',
+                        fontWeight: 600,
+                        color: '#1b4332',
+                        background: '#f0fdf4',
+                        border: '1px dashed #86efac',
+                        borderRadius: '8px',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '6px',
+                      }}
+                    >
+                      <span>+ Tambah Rekening {state.giftAccounts.length === 0 ? 'Pertama' : 'Kedua'} (Maks. 2)</span>
+                    </button>
+                  )}
+
+                  {/* Barcode QRIS Upload */}
+                  <div
+                    style={{
+                      marginTop: '8px',
+                      paddingTop: '12px',
+                      borderTop: '1px dashed #e2ddd3',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '10px',
+                    }}
+                  >
+                    <label className="irv-studio-label">
+                      <span>Barcode QRIS Amplop Digital (Opsional)</span>
+                      <span className="irv-studio-label-hint">
+                        Scan Semua Bank &amp; e-Wallet
+                      </span>
+                    </label>
+
+                    {state.qrisPhoto ? (
                       <div
                         style={{
                           display: 'flex',
                           alignItems: 'center',
-                          justifyContent: 'space-between',
+                          gap: '12px',
+                          padding: '10px',
+                          borderRadius: '10px',
+                          border: '1px solid #d4c4a8',
+                          background: '#fdfbf7',
                         }}
                       >
-                        <span
+                        <img
+                          src={state.qrisPhoto.previewUrl}
+                          alt="Pratinjau QRIS"
                           style={{
-                            fontSize: '12px',
-                            fontWeight: 700,
-                            color: '#8c6527',
-                            letterSpacing: '0.04em',
+                            width: '64px',
+                            height: '64px',
+                            objectFit: 'contain',
+                            background: '#fff',
+                            borderRadius: '6px',
+                            border: '1px solid #e5e0d5',
+                            padding: '4px',
                           }}
-                        >
-                          Rekening #{idx + 1}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => removeGiftAccount(idx)}
-                          style={{
-                            fontSize: '11px',
-                            fontWeight: 600,
-                            color: '#b91c1c',
-                            background: '#fef2f2',
-                            border: '1px solid #fecaca',
-                            borderRadius: '4px',
-                            padding: '3px 8px',
-                            cursor: 'pointer',
-                          }}
-                          aria-label={`Hapus rekening ${idx + 1}`}
-                        >
-                          Hapus Rekening
-                        </button>
-                      </div>
-
-                      <div className="irv-studio-field-row">
-                        <div className="irv-studio-field">
-                          <label className="irv-studio-label">Nama Bank</label>
-                          <input
-                            type="text"
-                            className="irv-studio-input"
-                            value={acc.bankName}
-                            onChange={(e) =>
-                              updateGiftAccount(idx, { bankName: e.target.value })
-                            }
-                            placeholder="Contoh: BCA / Mandiri / BRI"
-                          />
-                        </div>
-                        <div className="irv-studio-field">
-                          <label className="irv-studio-label">No. Rekening</label>
-                          <input
-                            type="text"
-                            className="irv-studio-input"
-                            value={acc.accountNumber}
-                            onChange={(e) =>
-                              updateGiftAccount(idx, {
-                                accountNumber: e.target.value,
-                              })
-                            }
-                            placeholder="1234567890"
-                          />
-                        </div>
-                      </div>
-                      <div className="irv-studio-field">
-                        <label className="irv-studio-label">Atas Nama (Pemilik)</label>
-                        <input
-                          type="text"
-                          className="irv-studio-input"
-                          value={acc.accountHolder}
-                          onChange={(e) =>
-                            updateGiftAccount(idx, {
-                              accountHolder: e.target.value,
-                            })
-                          }
-                          placeholder="Nama Lengkap Pemilik Rekening"
                         />
-                      </div>
-                    </div>
-                  ))
-                )}
-
-                {state.giftAccounts.length < 2 && (
-                  <button
-                    type="button"
-                    onClick={addGiftAccount}
-                    style={{
-                      padding: '8px 12px',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      color: '#1b4332',
-                      background: '#f0fdf4',
-                      border: '1px dashed #86efac',
-                      borderRadius: '8px',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '6px',
-                    }}
-                  >
-                    <span>+ Tambah Rekening {state.giftAccounts.length === 0 ? 'Pertama' : 'Kedua'} (Maks. 2)</span>
-                  </button>
-                )}
-
-                {/* Barcode QRIS Upload */}
-                <div
-                  style={{
-                    marginTop: '8px',
-                    paddingTop: '12px',
-                    borderTop: '1px dashed #e2ddd3',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '10px',
-                  }}
-                >
-                  <label className="irv-studio-label">
-                    <span>Barcode QRIS Amplop Digital (Opsional)</span>
-                    <span className="irv-studio-label-hint">
-                      Scan Semua Bank &amp; e-Wallet
-                    </span>
-                  </label>
-
-                  {state.qrisPhoto ? (
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '12px',
-                        padding: '10px',
-                        borderRadius: '10px',
-                        border: '1px solid #d4c4a8',
-                        background: '#fdfbf7',
-                      }}
-                    >
-                      <img
-                        src={state.qrisPhoto.previewUrl}
-                        alt="Pratinjau QRIS"
-                        style={{
-                          width: '64px',
-                          height: '64px',
-                          objectFit: 'contain',
-                          background: '#fff',
-                          borderRadius: '6px',
-                          border: '1px solid #e5e0d5',
-                          padding: '4px',
-                        }}
-                      />
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div
-                          style={{
-                            fontSize: '12px',
-                            fontWeight: 700,
-                            color: '#2c251d',
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                          }}
-                        >
-                          {state.qrisPhoto.fileName || 'Barcode QRIS Terpasang'}
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div
+                            style={{
+                              fontSize: '12px',
+                              fontWeight: 700,
+                              color: '#2c251d',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                            }}
+                          >
+                            {state.qrisPhoto.fileName || 'Barcode QRIS Terpasang'}
+                          </div>
+                          <div style={{ fontSize: '11px', color: '#7a6f62', marginTop: '2px' }}>
+                            Tampil di seksi Amplop Digital &amp; siap untuk Pajangan Meja
+                          </div>
                         </div>
-                        <div style={{ fontSize: '11px', color: '#7a6f62', marginTop: '2px' }}>
-                          Tampil di seksi Amplop Digital &amp; siap untuk Pajangan Meja
-                        </div>
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <button
-                          type="button"
-                          className="irv-studio-crop-trigger-btn"
-                          onClick={() =>
-                            handleOpenCropperForExisting(
-                              'qris',
-                              'Barcode Pembayaran QRIS',
-                              state.qrisPhoto!,
-                            )
-                          }
-                          title="Atur ulang posisi dan zoom barcode QRIS dari file asli"
-                        >
-                          Atur Posisi / Zoom
-                        </button>
-                        {state.qrisPhoto.isCropped && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                           <button
                             type="button"
-                            className="irv-studio-revert-btn"
-                            onClick={() => handleRevertToOriginal('qris')}
-                            title="Hapus editan potongan dan kembali ke gambar barcode asli"
+                            className="irv-studio-crop-trigger-btn"
+                            onClick={() =>
+                              handleOpenCropperForExisting(
+                                'qris',
+                                'Barcode Pembayaran QRIS',
+                                state.qrisPhoto!,
+                              )
+                            }
+                            title="Atur ulang posisi dan zoom barcode QRIS dari file asli"
                           >
-                            ↺ Hapus Editan
+                            Atur Posisi / Zoom
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => updateField('qrisPhoto', null)}
-                          style={{
-                            fontSize: '11px',
-                            fontWeight: 600,
-                            color: '#b91c1c',
-                            background: '#fef2f2',
-                            border: '1px solid #fecaca',
-                            borderRadius: '6px',
-                            padding: '5px 10px',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          Hapus
-                        </button>
+                          {state.qrisPhoto.isCropped && (
+                            <button
+                              type="button"
+                              className="irv-studio-revert-btn"
+                              onClick={() => handleRevertToOriginal('qris')}
+                              title="Hapus editan potongan dan kembali ke gambar barcode asli"
+                            >
+                              ↺ Hapus Editan
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => updateField('qrisPhoto', null)}
+                            style={{
+                              fontSize: '11px',
+                              fontWeight: 600,
+                              color: '#b91c1c',
+                              background: '#fef2f2',
+                              border: '1px solid #fecaca',
+                              borderRadius: '6px',
+                              padding: '5px 10px',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Hapus
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  ) : null}
+                    ) : null}
 
-                  <label className="irv-studio-upload-zone">
-                    <span className="irv-studio-upload-btn">
-                      {state.qrisPhoto
-                        ? 'Ganti Gambar Barcode QRIS'
-                        : 'Unggah Gambar Barcode QRIS'}
-                    </span>
-                    <span style={{ fontSize: '11px', color: '#7a6f62' }}>
-                      Tamu dapat langsung scan atau mengunduh QRIS dari undangan
-                    </span>
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      style={{ display: 'none' }}
-                      onChange={(e) => handleSinglePhotoUpload('qris', e)}
-                    />
-                  </label>
-                </div>
-              </div>
-            </>
-          )}
-
-          {/* TAB 5: PATENTED / LOCKED DESIGN */}
-          {activeTab === 'patent' && (
-            <>
-              <div className="irv-studio-section-banner">
-                Untuk menjaga kualitas visual setara undangan editorial mewah, elemen struktur dan artistik di bawah ini <strong>merupakan ketentuan desain baku</strong> dari tim <strong>IRVITE</strong> dan tidak dapat diubah.
-              </div>
-
-              {PATENTED_DESIGN_RULES.map((rule) => (
-                <div key={rule.id} className="irv-studio-patent-card">
-                  <div className="irv-studio-patent-card__top">
-                    <span className="irv-studio-patent-card__title">
-                      {rule.title}
-                    </span>
-                    <span className="irv-studio-patent-badge">
-                      Ketentuan Desain
-                    </span>
+                    <label className="irv-studio-upload-zone">
+                      <span className="irv-studio-upload-btn">
+                        {state.qrisPhoto
+                          ? 'Ganti Gambar Barcode QRIS'
+                          : 'Unggah Gambar Barcode QRIS'}
+                      </span>
+                      <span style={{ fontSize: '11px', color: '#7a6f62' }}>
+                        Tamu dapat langsung scan atau mengunduh QRIS dari undangan
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        style={{ display: 'none' }}
+                        onChange={(e) => handleSinglePhotoUpload('qris', e)}
+                      />
+                    </label>
                   </div>
-                  <p className="irv-studio-patent-card__desc">
-                    {rule.description}
-                  </p>
                 </div>
-              ))}
-            </>
-          )}
-        </div>
+              </>
+            )}
 
-        {/* Drawer Footer CTA */}
-        <div className="irv-studio-drawer__footer">
-          <button
-            type="button"
-            className="irv-studio-drawer__footer-cta"
-            onClick={() => {
-              setSubmittedResult(null);
-              setSubmitError(null);
-              setOrderModalStep(1);
-              setShowOrderModal(true);
-            }}
-          >
-            Cocok dengan Tampilan Ini? Pesan Sekarang →
-          </button>
-        </div>
-      </aside>
+            {/* TAB 5: PATENTED / LOCKED DESIGN */}
+            {activeTab === 'patent' && (
+              <>
+                <div className="irv-studio-section-banner">
+                  Untuk menjaga kualitas visual setara undangan editorial mewah, elemen struktur dan artistik di bawah ini <strong>merupakan ketentuan desain baku</strong> dari tim <strong>IRVITE</strong> dan tidak dapat diubah.
+                </div>
+
+                {PATENTED_DESIGN_RULES.map((rule) => (
+                  <div key={rule.id} className="irv-studio-patent-card">
+                    <div className="irv-studio-patent-card__top">
+                      <span className="irv-studio-patent-card__title">
+                        {rule.title}
+                      </span>
+                      <span className="irv-studio-patent-badge">
+                        Ketentuan Desain
+                      </span>
+                    </div>
+                    <p className="irv-studio-patent-card__desc">
+                      {rule.description}
+                    </p>
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+
+          {/* Drawer Footer CTA */}
+          <div className="irv-studio-drawer__footer">
+            <button
+              type="button"
+              className="irv-studio-drawer__footer-cta"
+              onClick={() => {
+                setSubmittedResult(null);
+                setSubmitError(null);
+                setOrderModalStep(1);
+                setShowOrderModal(true);
+              }}
+            >
+              Cocok dengan Tampilan Ini? Pesan Sekarang →
+            </button>
+          </div>
+        </aside>
       )}
 
       {/* ── Live Preview Stage (Figma-Style Canvas & Device Frame) ── */}
@@ -1957,9 +1977,9 @@ export function TemplateCustomizerStudio({
           style={
             viewportDevice !== 'desktop'
               ? {
-                  transform: `scale(${deviceZoom / 100})`,
-                  transformOrigin: 'top center',
-                }
+                transform: `scale(${deviceZoom / 100})`,
+                transformOrigin: 'top center',
+              }
               : undefined
           }
         >
@@ -2123,305 +2143,314 @@ export function TemplateCustomizerStudio({
                   {/* Undangan Digital Saja Cards (Sacred 50 / 150 / 300 when UNDANGAN filter is active, or Sacred base when ALL) */}
                   {modalCategoryFilter === 'UNDANGAN'
                     ? UNDANGAN_SHOWCASE_CARDS.map((card, idx) => {
-                        const isSelected =
-                          selectedPackageCode === 'SACRED' &&
-                          (packageOptions.capacityTier ?? 50) ===
-                            card.capacityTier;
-                        return (
-                          <button
-                            key={card.id}
-                            type="button"
-                            data-testid={
-                              idx === 0
-                                ? 'modal-pkg-card-SACRED'
-                                : `modal-pkg-card-${card.id}`
-                            }
-                            onClick={() => {
-                              setSelectedPackageCode('SACRED');
-                              setPackageOptions({
-                                ...getDefaultOptionsForPackage('SACRED'),
-                                capacityTier: card.capacityTier,
-                              });
-                            }}
+                      const masterCard = masterConfig.undanganShowcaseCards.find(
+                        (c) => c.capacityTier === card.capacityTier,
+                      );
+                      const cardPrice =
+                        masterCard?.price ??
+                        masterConfig.serviceRates.capacityPrices[card.capacityTier] ??
+                        card.price;
+                      const cardOriginalPrice = masterCard?.originalPrice ?? card.originalPrice;
+                      const isSelected =
+                        selectedPackageCode === 'SACRED' &&
+                        (packageOptions.capacityTier ?? 50) ===
+                        card.capacityTier;
+                      return (
+                        <button
+                          key={card.id}
+                          type="button"
+                          data-testid={
+                            idx === 0
+                              ? 'modal-pkg-card-SACRED'
+                              : `modal-pkg-card-${card.id}`
+                          }
+                          onClick={() => {
+                            setSelectedPackageCode('SACRED');
+                            setPackageOptions({
+                              ...getDefaultOptionsForPackage('SACRED'),
+                              capacityTier: card.capacityTier,
+                            });
+                          }}
+                          style={{
+                            textAlign: 'left',
+                            padding: '12px',
+                            borderRadius: '10px',
+                            border: isSelected
+                              ? '2px solid #0f766e'
+                              : '1px solid #d1dbd6',
+                            background: isSelected ? '#f0fdfa' : '#ffffff',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '5px',
+                          }}
+                        >
+                          <div
                             style={{
-                              textAlign: 'left',
-                              padding: '12px',
-                              borderRadius: '10px',
-                              border: isSelected
-                                ? '2px solid #0f766e'
-                                : '1px solid #d1dbd6',
-                              background: isSelected ? '#f0fdfa' : '#ffffff',
-                              cursor: 'pointer',
                               display: 'flex',
-                              flexDirection: 'column',
-                              gap: '5px',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              gap: '4px',
+                              flexWrap: 'wrap',
                             }}
                           >
-                            <div
+                            <span
                               style={{
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                                gap: '4px',
-                                flexWrap: 'wrap',
+                                fontSize: '0.65rem',
+                                fontWeight: 700,
+                                background: '#f1f5f9',
+                                color: '#475569',
+                                padding: '2px 7px',
+                                borderRadius: '999px',
                               }}
                             >
+                              Undangan Saja (Tanpa QR)
+                            </span>
+                            {card.popular && (
                               <span
                                 style={{
                                   fontSize: '0.65rem',
                                   fontWeight: 700,
-                                  background: '#f1f5f9',
-                                  color: '#475569',
-                                  padding: '2px 7px',
+                                  background: '#ccfbf1',
+                                  color: '#115e59',
+                                  padding: '2px 6px',
                                   borderRadius: '999px',
                                 }}
                               >
-                                Undangan Saja (Tanpa QR)
+                                Favorit
                               </span>
-                              {card.popular && (
-                                <span
-                                  style={{
-                                    fontSize: '0.65rem',
-                                    fontWeight: 700,
-                                    background: '#ccfbf1',
-                                    color: '#115e59',
-                                    padding: '2px 6px',
-                                    borderRadius: '999px',
-                                  }}
-                                >
-                                  Favorit
-                                </span>
-                              )}
-                            </div>
-                            <strong
-                              style={{ fontSize: '0.9rem', color: '#14261c' }}
-                            >
-                              {card.name}
-                            </strong>
-                            {card.originalPrice > card.price && (
-                              <div
-                                style={{
-                                  fontSize: '0.72rem',
-                                  color: '#64748b',
-                                  lineHeight: 1.1,
-                                }}
-                              >
-                                Rp{' '}
-                                <span style={{ textDecoration: 'line-through' }}>
-                                  {Math.round(card.originalPrice).toLocaleString(
-                                    'id-ID',
-                                  )}
-                                </span>
-                              </div>
                             )}
+                          </div>
+                          <strong
+                            style={{ fontSize: '0.9rem', color: '#14261c' }}
+                          >
+                            {card.name}
+                          </strong>
+                          {cardOriginalPrice > cardPrice && (
                             <div
                               style={{
-                                fontSize: '0.95rem',
-                                fontWeight: 700,
-                                color: '#0f766e',
+                                fontSize: '0.72rem',
+                                color: '#64748b',
+                                lineHeight: 1.1,
                               }}
                             >
-                              {formatRupiah(card.price)}
+                              Rp{' '}
+                              <span style={{ textDecoration: 'line-through' }}>
+                                {Math.round(cardOriginalPrice).toLocaleString(
+                                  'id-ID',
+                                )}
+                              </span>
                             </div>
-                            <div
-                              style={{ fontSize: '0.73rem', color: '#475569' }}
-                            >
-                              hingga {card.capacityTier} undangan (1 undangan
-                              bisa untuk keluarga) • Sebar WA, RSVP &amp; Amplop
-                              Digital
-                            </div>
-                          </button>
-                        );
-                      })
+                          )}
+                          <div
+                            style={{
+                              fontSize: '0.95rem',
+                              fontWeight: 700,
+                              color: '#0f766e',
+                            }}
+                          >
+                            {formatRupiah(cardPrice)}
+                          </div>
+                          <div
+                            style={{ fontSize: '0.73rem', color: '#475569' }}
+                          >
+                            hingga {card.capacityTier} undangan (1 undangan
+                            bisa untuk keluarga) • Sebar WA, RSVP &amp; Amplop
+                            Digital
+                          </div>
+                        </button>
+                      );
+                    })
                     : PRESET_PACKAGE_CODES.filter((code) => {
-                        if (modalCategoryFilter === 'CUSTOM') return false;
-                        if (modalCategoryFilter === 'BUKU_TAMU') {
-                          return (
-                            WEDDING_PACKAGE_CATALOG[code].serviceCategory ===
-                            'BUKU_TAMU'
-                          );
-                        }
-                        return true;
-                      }).map((code) => {
-                        const pkg = WEDDING_PACKAGE_CATALOG[code];
-                        const price = PACKAGE_PRICES[ACTIVE_PRICE_TIER][code];
-                        const originalPrice = PACKAGE_PRICES.NORMAL[code];
-                        const isSelected = selectedPackageCode === code;
-                        const isBukuTamu = pkg.serviceCategory === 'BUKU_TAMU';
+                      if (modalCategoryFilter === 'CUSTOM') return false;
+                      if (modalCategoryFilter === 'BUKU_TAMU') {
                         return (
-                          <button
-                            key={code}
-                            type="button"
-                            data-testid={`modal-pkg-card-${code}`}
-                            onClick={() => handleSelectPackage(code)}
+                          WEDDING_PACKAGE_CATALOG[code].serviceCategory ===
+                          'BUKU_TAMU'
+                        );
+                      }
+                      return true;
+                    }).map((code) => {
+                      const pkg = WEDDING_PACKAGE_CATALOG[code];
+                      const presetCfg = masterConfig.presetPackages[code];
+                      const price = presetCfg?.price ?? PACKAGE_PRICES[ACTIVE_PRICE_TIER][code];
+                      const originalPrice = presetCfg?.originalPrice ?? PACKAGE_PRICES.NORMAL[code];
+                      const isSelected = selectedPackageCode === code;
+                      const isBukuTamu = pkg.serviceCategory === 'BUKU_TAMU';
+                      return (
+                        <button
+                          key={code}
+                          type="button"
+                          data-testid={`modal-pkg-card-${code}`}
+                          onClick={() => handleSelectPackage(code)}
+                          style={{
+                            textAlign: 'left',
+                            padding: '12px',
+                            borderRadius: '10px',
+                            border: isSelected
+                              ? '2px solid #0f766e'
+                              : '1px solid #d1dbd6',
+                            background: isSelected ? '#f0fdfa' : '#ffffff',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '5px',
+                          }}
+                        >
+                          <div
                             style={{
-                              textAlign: 'left',
-                              padding: '12px',
-                              borderRadius: '10px',
-                              border: isSelected
-                                ? '2px solid #0f766e'
-                                : '1px solid #d1dbd6',
-                              background: isSelected ? '#f0fdfa' : '#ffffff',
-                              cursor: 'pointer',
                               display: 'flex',
-                              flexDirection: 'column',
-                              gap: '5px',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              gap: '4px',
+                              flexWrap: 'wrap',
                             }}
                           >
-                            <div
+                            <span
                               style={{
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                                gap: '4px',
-                                flexWrap: 'wrap',
+                                fontSize: '0.65rem',
+                                fontWeight: 700,
+                                background: isBukuTamu
+                                  ? '#eff6ff'
+                                  : '#f1f5f9',
+                                color: isBukuTamu ? '#1d4ed8' : '#475569',
+                                padding: '2px 7px',
+                                borderRadius: '999px',
                               }}
                             >
+                              {isBukuTamu
+                                ? 'Undangan + Buku Tamu QR'
+                                : 'Undangan Saja'}
+                            </span>
+                            {pkg.popular && (
                               <span
                                 style={{
-                                  fontSize: '0.65rem',
+                                  fontSize: '0.66rem',
                                   fontWeight: 700,
-                                  background: isBukuTamu
-                                    ? '#eff6ff'
-                                    : '#f1f5f9',
-                                  color: isBukuTamu ? '#1d4ed8' : '#475569',
-                                  padding: '2px 7px',
+                                  background: '#ccfbf1',
+                                  color: '#115e59',
+                                  padding: '2px 6px',
                                   borderRadius: '999px',
                                 }}
                               >
-                                {isBukuTamu
-                                  ? 'Undangan + Buku Tamu QR'
-                                  : 'Undangan Saja'}
+                                Populer
                               </span>
-                              {pkg.popular && (
-                                <span
-                                  style={{
-                                    fontSize: '0.66rem',
-                                    fontWeight: 700,
-                                    background: '#ccfbf1',
-                                    color: '#115e59',
-                                    padding: '2px 6px',
-                                    borderRadius: '999px',
-                                  }}
-                                >
-                                  Populer
-                                </span>
-                              )}
-                            </div>
-                            <strong
-                              style={{ fontSize: '0.88rem', color: '#14261c' }}
-                            >
-                              {pkg.name}
-                            </strong>
-                            {originalPrice > price && (
-                              <div
-                                style={{
-                                  fontSize: '0.72rem',
-                                  color: '#64748b',
-                                  lineHeight: 1.1,
-                                }}
-                              >
-                                Rp{' '}
-                                <span style={{ textDecoration: 'line-through' }}>
-                                  {Math.round(originalPrice).toLocaleString(
-                                    'id-ID',
-                                  )}
-                                </span>
-                              </div>
                             )}
+                          </div>
+                          <strong
+                            style={{ fontSize: '0.88rem', color: '#14261c' }}
+                          >
+                            {pkg.name}
+                          </strong>
+                          {originalPrice > price && (
                             <div
                               style={{
-                                fontSize: '0.95rem',
-                                fontWeight: 700,
-                                color: '#0f766e',
+                                fontSize: '0.72rem',
+                                color: '#64748b',
+                                lineHeight: 1.1,
                               }}
                             >
-                              {formatRupiah(price)}
+                              Rp{' '}
+                              <span style={{ textDecoration: 'line-through' }}>
+                                {Math.round(originalPrice).toLocaleString(
+                                  'id-ID',
+                                )}
+                              </span>
                             </div>
+                          )}
+                          <div
+                            style={{
+                              fontSize: '0.95rem',
+                              fontWeight: 700,
+                              color: '#0f766e',
+                            }}
+                          >
+                            {formatRupiah(price)}
+                          </div>
+                          <div
+                            style={{ fontSize: '0.73rem', color: '#475569' }}
+                          >
+                            hingga {pkg.baseCapacity} undangan (1 undangan bisa
+                            untuk keluarga) •{' '}
+                            {pkg.includedPetugas === 0 && isBukuTamu
+                              ? '0 petugas (Mandiri HP Keluarga)'
+                              : `${pkg.includedPetugas} petugas`}
+                            {pkg.includedSupervisor ? ' + 1 spv' : ''}
+                            {pkg.includesAkrilik ? ' • akrilik' : ''}
+                          </div>
+                          {code === 'SEWA_SISTEM' && (
                             <div
-                              style={{ fontSize: '0.73rem', color: '#475569' }}
+                              style={{
+                                fontSize: '0.68rem',
+                                fontWeight: 600,
+                                color: '#047857',
+                                background: '#ecfdf5',
+                                padding: '3px 6px',
+                                borderRadius: '5px',
+                                marginTop: '2px',
+                              }}
                             >
-                              hingga {pkg.baseCapacity} undangan (1 undangan bisa
-                              untuk keluarga) •{' '}
-                              {pkg.includedPetugas === 0 && isBukuTamu
-                                ? '0 petugas (Mandiri HP Keluarga)'
-                                : `${pkg.includedPetugas} petugas`}
-                              {pkg.includedSupervisor ? ' + 1 spv' : ''}
-                              {pkg.includesAkrilik ? ' • akrilik' : ''}
+                              ✓ Gratis Video &amp; PDF Panduan Panitia Keluarga
                             </div>
-                            {code === 'SEWA_SISTEM' && (
-                              <div
-                                style={{
-                                  fontSize: '0.68rem',
-                                  fontWeight: 600,
-                                  color: '#047857',
-                                  background: '#ecfdf5',
-                                  padding: '3px 6px',
-                                  borderRadius: '5px',
-                                  marginTop: '2px',
-                                }}
-                              >
-                                ✓ Gratis Video &amp; PDF Panduan Panitia Keluarga
-                              </div>
-                            )}
-                          </button>
-                        );
-                      })}
+                          )}
+                        </button>
+                      );
+                    })}
 
                   {(modalCategoryFilter === 'ALL' ||
                     modalCategoryFilter === 'CUSTOM') && (
-                    <button
-                      type="button"
-                      data-testid="modal-pkg-card-CUSTOM"
-                      onClick={() => handleSelectPackage('CUSTOM')}
-                      style={{
-                        textAlign: 'left',
-                        padding: '12px',
-                        borderRadius: '10px',
-                        border:
-                          selectedPackageCode === 'CUSTOM'
-                            ? '2px solid #0f766e'
-                            : '1px solid #d1dbd6',
-                        background:
-                          selectedPackageCode === 'CUSTOM'
-                            ? '#f0fdfa'
-                            : '#ffffff',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '5px',
-                      }}
-                    >
-                      <span
+                      <button
+                        type="button"
+                        data-testid="modal-pkg-card-CUSTOM"
+                        onClick={() => handleSelectPackage('CUSTOM')}
                         style={{
-                          fontSize: '0.65rem',
-                          fontWeight: 700,
-                          background: '#fef3c7',
-                          color: '#92400e',
-                          padding: '2px 7px',
-                          borderRadius: '999px',
-                          alignSelf: 'flex-start',
+                          textAlign: 'left',
+                          padding: '12px',
+                          borderRadius: '10px',
+                          border:
+                            selectedPackageCode === 'CUSTOM'
+                              ? '2px solid #0f766e'
+                              : '1px solid #d1dbd6',
+                          background:
+                            selectedPackageCode === 'CUSTOM'
+                              ? '#f0fdfa'
+                              : '#ffffff',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '5px',
                         }}
                       >
-                        Fleksibel A La Carte
-                      </span>
-                      <strong style={{ fontSize: '0.88rem', color: '#14261c' }}>
-                        Rakit Sendiri
-                      </strong>
-                      <div
-                        style={{
-                          fontSize: '0.95rem',
-                          fontWeight: 700,
-                          color: '#0f766e',
-                        }}
-                      >
-                        Mulai {formatRupiah(CAPACITY_BASE_PRICES[50])}
-                      </div>
-                      <div style={{ fontSize: '0.73rem', color: '#475569' }}>
-                        Atur kapasitas &amp; komponen bebas tanpa paket
-                      </div>
-                    </button>
-                  )}
+                        <span
+                          style={{
+                            fontSize: '0.65rem',
+                            fontWeight: 700,
+                            background: '#fef3c7',
+                            color: '#92400e',
+                            padding: '2px 7px',
+                            borderRadius: '999px',
+                            alignSelf: 'flex-start',
+                          }}
+                        >
+                          Fleksibel A La Carte
+                        </span>
+                        <strong style={{ fontSize: '0.88rem', color: '#14261c' }}>
+                          Rakit Sendiri
+                        </strong>
+                        <div
+                          style={{
+                            fontSize: '0.95rem',
+                            fontWeight: 700,
+                            color: '#0f766e',
+                          }}
+                        >
+                          Mulai {formatRupiah(masterConfig.serviceRates.capacityPrices[50] ?? CAPACITY_BASE_PRICES[50])}
+                        </div>
+                        <div style={{ fontSize: '0.73rem', color: '#475569' }}>
+                          Atur kapasitas &amp; komponen bebas tanpa paket
+                        </div>
+                      </button>
+                    )}
                 </div>
 
                 {/* Panel Sesuaikan Komponen */}
@@ -2465,7 +2494,7 @@ export function TemplateCustomizerStudio({
                       {CAPACITY_TIERS.map((tier) => {
                         const baseCap = isPresetPackageCode(selectedPackageCode)
                           ? WEDDING_PACKAGE_CATALOG[selectedPackageCode]
-                              .baseCapacity
+                            .baseCapacity
                           : 50;
                         const isDisabled =
                           isPresetPackageCode(selectedPackageCode) &&
@@ -2527,7 +2556,7 @@ export function TemplateCustomizerStudio({
                           : `Tambahan Petugas Check-in (Bawaan: ${WEDDING_PACKAGE_CATALOG[selectedPackageCode].includedPetugas})`}
                       </div>
                       <div style={{ fontSize: '0.7rem', color: '#64748b' }}>
-                        +{formatRupiah(PETUGAS_UNIT)} / orang (maks. 20)
+                        +{formatRupiah(masterConfig.serviceRates.petugasUnit ?? PETUGAS_UNIT)} / orang (maks. 20)
                       </div>
                     </div>
                     <div
@@ -2614,7 +2643,7 @@ export function TemplateCustomizerStudio({
                         Tambahan Jam Kerja per Petugas
                       </div>
                       <div style={{ fontSize: '0.7rem', color: '#64748b' }}>
-                        +{formatRupiah(PETUGAS_EXTRA_HOUR)} / jam / orang (total{' '}
+                        +{formatRupiah(masterConfig.serviceRates.petugasExtraHour ?? PETUGAS_EXTRA_HOUR)} / jam / orang (total{' '}
                         {livePricing.entitlements.petugasCount} petugas)
                       </div>
                     </div>
@@ -2741,7 +2770,7 @@ export function TemplateCustomizerStudio({
                             <div style={{ fontSize: '0.68rem', color: '#64748b' }}>
                               {included
                                 ? 'Sudah termasuk'
-                                : `+${formatRupiah(AKRILIK_QRIS)}`}
+                                : `+${formatRupiah(masterConfig.serviceRates.akrilik ?? AKRILIK_QRIS)}`}
                             </div>
                           </div>
                         </label>
@@ -2786,7 +2815,7 @@ export function TemplateCustomizerStudio({
                             <div style={{ fontSize: '0.68rem', color: '#64748b' }}>
                               {included
                                 ? 'Sudah termasuk'
-                                : `+${formatRupiah(GLADI_H1)}`}
+                                : `+${formatRupiah(masterConfig.serviceRates.gladi ?? GLADI_H1)}`}
                             </div>
                           </div>
                         </label>
@@ -2833,7 +2862,7 @@ export function TemplateCustomizerStudio({
                             <div style={{ fontSize: '0.68rem', color: '#64748b' }}>
                               {included
                                 ? 'Sudah termasuk'
-                                : `+${formatRupiah(SUPERVISOR)}`}
+                                : `+${formatRupiah(masterConfig.serviceRates.supervisor ?? SUPERVISOR)}`}
                             </div>
                           </div>
                         </label>

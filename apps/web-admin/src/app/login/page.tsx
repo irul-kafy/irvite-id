@@ -137,6 +137,10 @@ export default function LoginPage() {
             router.push('/events');
             return;
           }
+          if (meData?.user?.role === 'TEMPLATE_EDITOR') {
+            router.push('/templates');
+            return;
+          }
         }
       } catch {
         // Non-blocking fallback to dashboard

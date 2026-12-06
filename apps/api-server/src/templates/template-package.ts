@@ -10,6 +10,7 @@ export const TEMPLATE_PACKAGE_LIMITS = {
   files: 12,
   totalAssetBytes: 30 * 1024 * 1024,
   imageBytes: 5 * 1024 * 1024,
+  videoBytes: 8 * 1024 * 1024,
   audioBytes: 10 * 1024 * 1024,
 } as const;
 

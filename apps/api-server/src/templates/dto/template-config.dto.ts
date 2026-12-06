@@ -3,9 +3,15 @@ import {
   IsArray,
   IsBoolean,
   IsEnum,
+  IsIn,
   IsInt,
+  IsNumber,
+  IsOptional,
   IsString,
   Matches,
+  Max,
+  MaxLength,
+  Min,
   ValidateNested,
   ArrayMaxSize,
   Equals,
@@ -76,6 +82,155 @@ export class SectionConfigDto {
   variant: SectionVariantEnum;
 }
 
+export class TemplateLayoutConfigDto {
+  @IsOptional()
+  @IsIn(['full', 'arch', 'card'])
+  coverStyle?: 'full' | 'arch' | 'card';
+
+  @IsOptional()
+  @IsIn(['solid', 'glass', 'outline'])
+  cardStyle?: 'solid' | 'glass' | 'outline';
+
+  @IsOptional()
+  @IsIn(['sharp', 'soft', 'rounded'])
+  cornerRadius?: 'sharp' | 'soft' | 'rounded';
+
+  @IsOptional()
+  @IsIn(['arch', 'circle', 'oval', 'rounded'])
+  photoFrame?: 'arch' | 'circle' | 'oval' | 'rounded';
+
+  @IsOptional()
+  @IsIn(['grid', 'masonry', 'carousel'])
+  galleryStyle?: 'grid' | 'masonry' | 'carousel';
+
+  @IsOptional()
+  @IsIn(['line', 'diamond', 'wave', 'none'])
+  sectionDivider?: 'line' | 'diamond' | 'wave' | 'none';
+
+  @IsOptional()
+  @IsIn(['dark', 'light'])
+  bgOverlayTone?: 'dark' | 'light';
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(0.85)
+  bgOverlayOpacity?: number;
+
+  @IsOptional()
+  @IsIn(['floating-pill', 'docked', 'dots', 'none'])
+  navbarStyle?: 'floating-pill' | 'docked' | 'dots' | 'none';
+}
+
+export class TemplateEntranceConfigDto {
+  @IsOptional()
+  @IsIn(['slide-up', 'fade-zoom', 'split-curtain'])
+  coverTransition?: 'slide-up' | 'fade-zoom' | 'split-curtain';
+
+  @IsOptional()
+  @IsIn(['fade-up', 'scale-in', 'slide-alternate', 'blur-reveal', 'none'])
+  sectionReveal?: 'fade-up' | 'scale-in' | 'slide-alternate' | 'blur-reveal' | 'none';
+
+  @IsOptional()
+  @IsIn(['fast', 'normal', 'elegant'])
+  speed?: 'fast' | 'normal' | 'elegant';
+}
+
+export class TemplateBackgroundMediaDto {
+  @IsOptional()
+  @IsIn(['color', 'image', 'video'])
+  type?: 'color' | 'image' | 'video';
+
+  @IsOptional()
+  @IsIn(['cover', 'page'])
+  scope?: 'cover' | 'page';
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(7)
+  posterAssetOrder?: number;
+}
+
+export class TemplateCatalogMetaDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  category?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(140)
+  tagline?: string;
+
+  @IsOptional()
+  @IsIn(['id', 'en'])
+  language?: 'id' | 'en';
+}
+
+export class AnimatedLayerConfigDto {
+  @IsString()
+  @MaxLength(40)
+  id: string;
+
+  @IsInt()
+  @Min(0)
+  @Max(7)
+  assetOrder: number;
+
+  @IsString()
+  @MaxLength(60)
+  label: string;
+
+  @IsIn(['cover', 'hero', 'floating'])
+  scope: 'cover' | 'hero' | 'floating';
+
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  x: number;
+
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  y: number;
+
+  @IsNumber()
+  @Min(5)
+  @Max(100)
+  width: number;
+
+  @IsInt()
+  @Min(1)
+  @Max(10)
+  zIndex: number;
+
+  @IsNumber()
+  @Min(0.1)
+  @Max(1)
+  opacity: number;
+
+  @IsOptional()
+  @IsIn(['fade-in', 'zoom-in', 'slide-up', 'none'])
+  enterAnimation?: 'fade-in' | 'zoom-in' | 'slide-up' | 'none';
+
+  @IsIn(['none', 'float-slow', 'float-reverse', 'fly-across', 'sway-gentle', 'pulse-glow'])
+  animation: 'none' | 'float-slow' | 'float-reverse' | 'fly-across' | 'sway-gentle' | 'pulse-glow';
+
+  @IsNumber()
+  @Min(2)
+  @Max(20)
+  durationSec: number;
+
+  @IsOptional()
+  @IsBoolean()
+  parallax?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  hidden?: boolean;
+}
+
 export class TemplateConfigDto {
   @IsInt()
   @Equals(1)
@@ -94,4 +249,31 @@ export class TemplateConfigDto {
   @ValidateNested({ each: true })
   @Type(() => SectionConfigDto)
   sections: SectionConfigDto[];
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => TemplateLayoutConfigDto)
+  layout?: TemplateLayoutConfigDto;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => TemplateEntranceConfigDto)
+  entrance?: TemplateEntranceConfigDto;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => TemplateBackgroundMediaDto)
+  backgroundMedia?: TemplateBackgroundMediaDto;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => TemplateCatalogMetaDto)
+  catalogMeta?: TemplateCatalogMetaDto;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(8)
+  @ValidateNested({ each: true })
+  @Type(() => AnimatedLayerConfigDto)
+  animatedLayers?: AnimatedLayerConfigDto[];
 }

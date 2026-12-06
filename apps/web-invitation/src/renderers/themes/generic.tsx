@@ -386,11 +386,46 @@ function CoverScreen({
   eventDate,
   guestName,
   onOpen,
+  bgSrc,
+  bgIsVideo,
+  overlayTone = 'dark',
+  overlayOpacity = 0.35,
+  coverStyle = 'full',
+  coverTransition = 'slide-up',
+  primaryColor,
+  backgroundColor,
+  textColor,
+  headingFontClass,
+  coverLayers = [],
+  resolveAsset,
 }: {
   title: string;
   eventDate: string;
   guestName?: string;
   onOpen: () => void;
+  bgSrc?: string;
+  bgIsVideo?: boolean;
+  overlayTone?: 'dark' | 'light';
+  overlayOpacity?: number;
+  coverStyle?: 'full' | 'arch' | 'card';
+  coverTransition?: 'slide-up' | 'fade-zoom' | 'split-curtain';
+  primaryColor?: string;
+  backgroundColor?: string;
+  textColor?: string;
+  headingFontClass?: string;
+  coverLayers?: Array<{
+    id: string;
+    src?: string;
+    x: number;
+    y: number;
+    width: number;
+    zIndex: number;
+    opacity: number;
+    animation: string;
+    durationSec: number;
+    hidden?: boolean;
+  }>;
+  resolveAsset?: (src?: string) => string | undefined;
 }) {
   const [exiting, setExiting] = useState(false);
   const formattedDate = new Date(eventDate).toLocaleDateString('id-ID', {
@@ -405,19 +440,79 @@ function CoverScreen({
     setTimeout(onOpen, 680);
   };
 
+  const scrimRgba =
+    overlayTone === 'light'
+      ? `rgba(255, 255, 255, ${overlayOpacity})`
+      : `rgba(10, 15, 22, ${overlayOpacity})`;
+
   return (
-    <div className={`gt-cover${exiting ? ' gt-cover--exiting' : ''}`} role="dialog" aria-label="Undangan Digital" aria-modal="true">
-      <div className="gt-cover__bg-pattern" aria-hidden="true" />
-      <div className="gt-cover__petals" aria-hidden="true">
-        {Array.from({ length: 6 }, (_, i) => (
-          <div key={i} className="gt-cover__petal" />
-        ))}
-      </div>
+    <div
+      className={`gt-cover gt-cover--style-${coverStyle} gt-cover--tx-${coverTransition}${exiting ? ' gt-cover--exiting' : ''}`}
+      style={{
+        backgroundColor: backgroundColor || undefined,
+        color: bgSrc ? '#ffffff' : textColor || undefined,
+      }}
+      role="dialog"
+      aria-label="Undangan Digital"
+      aria-modal="true"
+    >
+      {bgSrc && bgIsVideo ? (
+        <video
+          className="gt-cover__bg-video"
+          src={bgSrc}
+          autoPlay
+          muted
+          loop
+          playsInline
+          aria-hidden="true"
+        />
+      ) : bgSrc ? (
+        <div
+          className="gt-cover__bg-image"
+          style={{ backgroundImage: `url(${bgSrc})` }}
+          aria-hidden="true"
+        />
+      ) : (
+        <div className="gt-cover__bg-pattern" aria-hidden="true" />
+      )}
+
+      {bgSrc && (
+        <div
+          className="gt-cover__scrim"
+          style={{ background: scrimRgba }}
+          aria-hidden="true"
+        />
+      )}
+
+      {coverLayers
+        .filter((l) => !l.hidden && l.src)
+        .map((layer) => {
+          const src = resolveAsset ? resolveAsset(layer.src) : layer.src;
+          if (!src) return null;
+          return (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              key={layer.id}
+              src={src}
+              alt=""
+              aria-hidden="true"
+              className={`gt-anim-layer gt-anim-layer--${layer.animation}`}
+              style={{
+                left: `${layer.x}%`,
+                top: `${layer.y}%`,
+                width: `${layer.width}%`,
+                zIndex: layer.zIndex,
+                opacity: layer.opacity,
+                animationDuration: `${layer.durationSec}s`,
+              }}
+            />
+          );
+        })}
 
       <div className="gt-cover__content">
         <p className="gt-cover__eyebrow">Undangan Pernikahan</p>
 
-        <div className="gt-cover__names" aria-label={`Pasangan: ${title}`}>
+        <div className={`gt-cover__names ${headingFontClass || ''}`} aria-label={`Pasangan: ${title}`}>
           <em>{title}</em>
         </div>
 
@@ -430,6 +525,7 @@ function CoverScreen({
         <button
           id="gt-open-invitation-btn"
           className="gt-cover__cta"
+          style={primaryColor ? { backgroundColor: primaryColor, color: '#ffffff' } : undefined}
           onClick={handleOpen}
           type="button"
           aria-label="Buka undangan"
@@ -546,6 +642,7 @@ export default function GenericTheme({
   uniqueCode = '',
   canonicalUrl,
   isPreview = false,
+  previewFocus,
   mode,
 }: {
   data: Partial<PublicInvitationResponse> & {
@@ -560,13 +657,16 @@ export default function GenericTheme({
   uniqueCode?: string;
   canonicalUrl?: string | null;
   isPreview?: boolean;
+  previewFocus?: 'cover' | 'page';
   mode?: 'PUBLIC' | 'PERSONAL' | 'PERSONALIZED';
 }) {
   const { event, guest, invitation, template, media, mediaBySlot, rsvp } = data;
   const effectiveMode = resolveEffectiveMode(mode === 'PERSONALIZED' ? 'PERSONAL' : mode);
   const effectiveDisplayGuest = useEffectiveDisplayGuest(mode, guest);
   const config = normalizeConfig(template?.config || null);
-  const [isOpened, setIsOpened] = useState(isPreview); // Skip cover in preview mode
+  const [isOpened, setIsOpened] = useState(
+    previewFocus === 'cover' ? false : previewFocus === 'page' ? true : isPreview,
+  );
 
   const resolveMediaSrc = (src?: string) => {
     if (!src) return undefined;
@@ -825,6 +925,46 @@ export default function GenericTheme({
 
   const themeCode = template?.themeCode?.toUpperCase() || 'GENERIC';
   const themeClass = `gt-theme--${themeCode.toLowerCase()}`;
+  const layoutCfg = config.layout ?? {
+    coverStyle: 'full',
+    cardStyle: 'solid',
+    cornerRadius: 'soft',
+    photoFrame: 'arch',
+    galleryStyle: 'grid',
+    sectionDivider: 'diamond',
+    bgOverlayTone: 'dark',
+    bgOverlayOpacity: 0.35,
+    navbarStyle: 'floating-pill',
+  };
+  const entranceCfg = config.entrance ?? {
+    coverTransition: 'slide-up',
+    sectionReveal: 'fade-up',
+    speed: 'normal',
+  };
+  const bgMediaCfg = config.backgroundMedia ?? { type: 'color', scope: 'cover' };
+  const bgResolvedSrc = resolveTemplateAsset(templateBackground?.src);
+  const bgIsVideo =
+    bgMediaCfg.type === 'video' ||
+    Boolean(templateBackground?.mimeType?.startsWith('video/'));
+
+  const radiusPx =
+    layoutCfg.cornerRadius === 'sharp'
+      ? '4px'
+      : layoutCfg.cornerRadius === 'rounded'
+        ? '24px'
+        : '14px';
+
+  const resolvedLayers = (config.animatedLayers ?? []).map((layer) => {
+    const orn = templateOrnaments.find((o) => o.order === layer.assetOrder);
+    return { ...layer, src: orn?.src };
+  });
+  const coverLayers = resolvedLayers.filter((l) => l.scope === 'cover');
+  const pageLayers = resolvedLayers.filter((l) => l.scope !== 'cover');
+
+  const navItems = config.sections
+    .filter((s) => s.enabled && s.id !== 'closing')
+    .sort((a, b) => a.order - b.order)
+    .slice(0, 5);
 
   return (
     <>
@@ -835,33 +975,97 @@ export default function GenericTheme({
           eventDate={event.eventDate}
           guestName={resolveCoverGuestName(effectiveMode, guest?.name) || effectiveDisplayGuest?.name}
           onOpen={handleOpen}
+          bgSrc={bgResolvedSrc}
+          bgIsVideo={bgIsVideo}
+          overlayTone={layoutCfg.bgOverlayTone}
+          overlayOpacity={layoutCfg.bgOverlayOpacity}
+          coverStyle={layoutCfg.coverStyle}
+          coverTransition={entranceCfg.coverTransition}
+          primaryColor={primaryColor}
+          backgroundColor={backgroundColor}
+          textColor={textColor}
+          headingFontClass={headingFontClass}
+          coverLayers={coverLayers}
+          resolveAsset={resolveTemplateAsset}
         />
       )}
 
       {/* Main invitation */}
       <div
         className={`gt-root ${bodyFontClass} ${themeClass}`}
+        data-card-style={layoutCfg.cardStyle}
+        data-photo-frame={layoutCfg.photoFrame}
+        data-gallery-style={layoutCfg.galleryStyle}
+        data-section-reveal={entranceCfg.sectionReveal}
+        data-entrance-speed={entranceCfg.speed}
         style={{
           backgroundColor,
           color: textColor,
-          backgroundImage: templateBackground ? `linear-gradient(${backgroundColor}dd, ${backgroundColor}dd), url(${resolveTemplateAsset(templateBackground.src)})` : undefined,
-          backgroundSize: templateBackground ? 'cover' : undefined,
-          backgroundAttachment: templateBackground ? 'scroll' : undefined,
+          ['--gt-primary' as string]: primaryColor,
+          ['--gt-secondary' as string]: secondaryColor,
+          ['--gt-bg' as string]: backgroundColor,
+          ['--gt-text' as string]: textColor,
+          ['--gt-radius' as string]: radiusPx,
+          backgroundImage:
+            bgResolvedSrc && !bgIsVideo && bgMediaCfg.scope === 'page'
+              ? `linear-gradient(${backgroundColor}dd, ${backgroundColor}dd), url(${bgResolvedSrc})`
+              : templateBackground && !bgIsVideo && !config.backgroundMedia
+                ? `linear-gradient(${backgroundColor}dd, ${backgroundColor}dd), url(${bgResolvedSrc})`
+                : undefined,
+          backgroundSize: bgResolvedSrc ? 'cover' : undefined,
+          backgroundAttachment: bgResolvedSrc ? 'scroll' : undefined,
         }}
       >
+        {bgResolvedSrc && bgIsVideo && bgMediaCfg.scope === 'page' && (
+          <video
+            className="gt-page-bg-video"
+            src={bgResolvedSrc}
+            autoPlay
+            muted
+            loop
+            playsInline
+            aria-hidden="true"
+          />
+        )}
+
         <article className="gt-card">
-          {templateOrnaments.map((asset, index) => (
-            // Package asset signatures are validated by the API before storage.
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              key={`${asset.src}-${asset.order}`}
-              className={`gt-package-ornament gt-package-ornament--${index % 2 === 0 ? 'left' : 'right'}`}
-              src={resolveTemplateAsset(asset.src)}
-              style={{ top: `${templateOrnaments.length === 1 ? 0 : index * 90 / (templateOrnaments.length - 1)}%` }}
-              alt=""
-              aria-hidden="true"
-            />
-          ))}
+          {resolvedLayers.length > 0
+            ? pageLayers
+                .filter((l) => !l.hidden && l.src)
+                .map((layer) => {
+                  const src = resolveTemplateAsset(layer.src);
+                  if (!src) return null;
+                  return (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      key={layer.id}
+                      src={src}
+                      alt=""
+                      aria-hidden="true"
+                      className={`gt-anim-layer gt-anim-layer--${layer.animation}`}
+                      style={{
+                        left: `${layer.x}%`,
+                        top: `${layer.y}%`,
+                        width: `${layer.width}%`,
+                        zIndex: layer.zIndex,
+                        opacity: layer.opacity,
+                        animationDuration: `${layer.durationSec}s`,
+                      }}
+                    />
+                  );
+                })
+            : templateOrnaments.map((asset, index) => (
+                // Package asset signatures are validated by the API before storage.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  key={`${asset.src}-${asset.order}`}
+                  className={`gt-package-ornament gt-package-ornament--${index % 2 === 0 ? 'left' : 'right'}`}
+                  src={resolveTemplateAsset(asset.src)}
+                  style={{ top: `${templateOrnaments.length === 1 ? 0 : (index * 90) / (templateOrnaments.length - 1)}%` }}
+                  alt=""
+                  aria-hidden="true"
+                />
+              ))}
           {config.sections
             .slice()
             .sort((a: { order: number }, b: { order: number }) => a.order - b.order)
@@ -946,6 +1150,51 @@ export default function GenericTheme({
           </Reveal>
         </article>
       </div>
+
+      {/* Auto-Synced Invitation Navbar */}
+      {isOpened && layoutCfg.navbarStyle !== 'none' && navItems.length > 0 && (
+        <nav
+          className={`gt-auto-nav gt-auto-nav--${layoutCfg.navbarStyle}`}
+          style={{
+            ['--gt-primary' as string]: primaryColor,
+            ['--gt-bg' as string]: backgroundColor,
+            ['--gt-text' as string]: textColor,
+          }}
+          aria-label="Navigasi Undangan"
+        >
+          {navItems.map((sec) => (
+            <button
+              key={sec.id}
+              type="button"
+              className="gt-auto-nav__btn"
+              onClick={() => {
+                const el = document.querySelector(sec.id === 'rsvp' ? '#rsvp' : `.gt-${sec.id}`);
+                el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
+              title={sec.id}
+            >
+              <span className="gt-auto-nav__dot" />
+              {layoutCfg.navbarStyle !== 'dots' && (
+                <span className="gt-auto-nav__label">
+                  {sec.id === 'hero'
+                    ? 'Sampul'
+                    : sec.id === 'eventDetails'
+                      ? 'Acara'
+                      : sec.id === 'gallery'
+                        ? 'Galeri'
+                        : sec.id === 'location'
+                          ? 'Lokasi'
+                          : sec.id === 'rsvp'
+                            ? 'RSVP'
+                            : sec.id === 'greeting'
+                              ? 'Salam'
+                              : sec.id}
+                </span>
+              )}
+            </button>
+          ))}
+        </nav>
+      )}
 
       {/* Floating Music FAB */}
       {(audioMedia || templateMusic) && isOpened && (

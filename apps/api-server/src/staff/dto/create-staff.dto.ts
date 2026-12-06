@@ -16,6 +16,6 @@ export class CreateStaffDto {
   password: string;
 
   @IsOptional()
-  @IsIn([Role.ADMIN, Role.STAFF])
+  @IsIn([Role.ADMIN, Role.STAFF, Role.TEMPLATE_EDITOR])
   role?: Role;
 }

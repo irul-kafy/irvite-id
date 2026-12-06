@@ -86,8 +86,8 @@ export function WishesSection({
     const targetUrl = uniqueCode
       ? `/api-proxy/invitations/public/${encodeURIComponent(uniqueCode)}/wishes`
       : eventSlug
-      ? `/api-proxy/events/public/${encodeURIComponent(eventSlug)}/wishes`
-      : null;
+        ? `/api-proxy/events/public/${encodeURIComponent(eventSlug)}/wishes`
+        : null;
 
     try {
       let created: PublicWishItem | null = null;
@@ -215,9 +215,8 @@ export function WishesSection({
 
           {alert && (
             <div
-              className={`${styles.alert} ${
-                alert.type === 'success' ? styles.alertSuccess : styles.alertError
-              }`}
+              className={`${styles.alert} ${alert.type === 'success' ? styles.alertSuccess : styles.alertError
+                }`}
               role="alert"
             >
               {alert.message}

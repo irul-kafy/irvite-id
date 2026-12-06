@@ -70,13 +70,13 @@ export function sanitizePackageOptions(
 
   const extraPetugas =
     typeof record.extraPetugas === 'number' &&
-    Number.isFinite(record.extraPetugas)
+      Number.isFinite(record.extraPetugas)
       ? Math.max(0, Math.min(20, Math.trunc(record.extraPetugas)))
       : (defaults.extraPetugas ?? 0);
 
   const rawExtraHours =
     typeof record.extraHoursPerPetugas === 'number' &&
-    Number.isFinite(record.extraHoursPerPetugas)
+      Number.isFinite(record.extraHoursPerPetugas)
       ? Math.max(0, Math.min(8, Math.trunc(record.extraHoursPerPetugas)))
       : (defaults.extraHoursPerPetugas ?? 0);
 
@@ -639,7 +639,7 @@ export function extractInitialCustomizationState(
   const validTz = ['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura'] as const;
   const timeZone =
     typeof raw.timeZone === 'string' &&
-    (validTz as readonly string[]).includes(raw.timeZone)
+      (validTz as readonly string[]).includes(raw.timeZone)
       ? (raw.timeZone as 'Asia/Jakarta' | 'Asia/Makassar' | 'Asia/Jayapura')
       : 'Asia/Jakarta';
 
@@ -1194,7 +1194,7 @@ export function buildDraftSubmissionPayload(params: {
         : '+07:00';
   const eventDate =
     firstCeremony?.startDateTime &&
-    !isNaN(Date.parse(firstCeremony.startDateTime))
+      !isNaN(Date.parse(firstCeremony.startDateTime))
       ? `${firstCeremony.startDateTime.slice(0, 16)}:00${tzOffset}`
       : new Date(Date.now() + 90 * 86400000).toISOString();
 
@@ -1211,10 +1211,10 @@ export function buildDraftSubmissionPayload(params: {
   const normalizedOptions =
     resolvedPackageCode !== 'UNSELECTED'
       ? calculateOrderPrice({
-          packageCode: resolvedPackageCode,
-          capacityTier: options?.capacityTier,
-          options,
-        }).normalizedOptions
+        packageCode: resolvedPackageCode,
+        capacityTier: options?.capacityTier,
+        options,
+      }).normalizedOptions
       : undefined;
 
   return {
@@ -1264,11 +1264,11 @@ export function buildWhatsappOrderUrl(params: {
   const uploadedPhotoCount = upperTheme
     ? countSupportedUploadedPhotos(upperTheme, params.state)
     : (params.state.heroPhoto ? 1 : 0) +
-      (params.state.bridePhoto ? 1 : 0) +
-      (params.state.groomPhoto ? 1 : 0) +
-      (params.state.storyPhoto ? 1 : 0) +
-      (params.state.closingPhoto ? 1 : 0) +
-      params.state.galleryPhotos.length;
+    (params.state.bridePhoto ? 1 : 0) +
+    (params.state.groomPhoto ? 1 : 0) +
+    (params.state.storyPhoto ? 1 : 0) +
+    (params.state.closingPhoto ? 1 : 0) +
+    params.state.galleryPhotos.length;
 
   const pkgCode =
     params.packageCode && isSelectablePackageCode(params.packageCode)
@@ -1276,10 +1276,10 @@ export function buildWhatsappOrderUrl(params: {
       : null;
   const priceCalc = pkgCode
     ? calculateOrderPrice({
-        packageCode: pkgCode,
-        capacityTier: params.options?.capacityTier,
-        options: params.options,
-      })
+      packageCode: pkgCode,
+      capacityTier: params.options?.capacityTier,
+      options: params.options,
+    })
     : null;
 
   const lines = [

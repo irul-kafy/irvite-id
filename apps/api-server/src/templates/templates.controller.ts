@@ -12,6 +12,7 @@ import {
   UseInterceptors,
   Res,
   Header,
+  ForbiddenException,
 } from '@nestjs/common';
 import { AnyFilesInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
@@ -20,6 +21,7 @@ import { CreateTemplateDto } from './dto/create-template.dto';
 import { UpdateTemplateDto } from './dto/update-template.dto';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { Role } from 'database';
 
@@ -27,13 +29,13 @@ import { Role } from 'database';
 export class TemplatesController {
   constructor(private readonly templatesService: TemplatesService) {}
 
-  @Roles(Role.SUPER_ADMIN)
+  @Roles(Role.SUPER_ADMIN, Role.TEMPLATE_EDITOR)
   @Post()
   create(@Body() createTemplateDto: CreateTemplateDto) {
     return this.templatesService.create(createTemplateDto);
   }
 
-  @Roles(Role.SUPER_ADMIN)
+  @Roles(Role.SUPER_ADMIN, Role.TEMPLATE_EDITOR)
   @Post('package')
   @UseInterceptors(
     AnyFilesInterceptor({
@@ -69,7 +71,7 @@ export class TemplatesController {
     return asset.stream.pipe(response);
   }
 
-  @Roles(Role.SUPER_ADMIN, Role.ADMIN)
+  @Roles(Role.SUPER_ADMIN, Role.ADMIN, Role.TEMPLATE_EDITOR)
   @Get()
   findAll(@Query() query: PaginationQueryDto) {
     return this.templatesService.findAll(query);
@@ -93,19 +95,48 @@ export class TemplatesController {
     return this.templatesService.getPublicAvailability();
   }
 
-  @Roles(Role.SUPER_ADMIN, Role.ADMIN)
+  @Roles(Role.SUPER_ADMIN, Role.ADMIN, Role.TEMPLATE_EDITOR)
   @Get(':id')
   findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.templatesService.findOne(id);
   }
 
-  @Roles(Role.SUPER_ADMIN)
+  @Roles(Role.SUPER_ADMIN, Role.TEMPLATE_EDITOR)
   @Patch(':id')
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateTemplateDto: UpdateTemplateDto,
+    @CurrentUser() user?: { role?: Role },
   ) {
+    if (
+      user?.role === Role.TEMPLATE_EDITOR &&
+      updateTemplateDto.status &&
+      updateTemplateDto.status !== 'DRAFT'
+    ) {
+      throw new ForbiddenException('Only Super Admins can publish or archive templates');
+    }
     return this.templatesService.update(id, updateTemplateDto);
+  }
+
+  @Roles(Role.SUPER_ADMIN, Role.TEMPLATE_EDITOR)
+  @Post(':id/assets')
+  @UseInterceptors(
+    AnyFilesInterceptor({
+      limits: {
+        files: 12,
+        fileSize: 10 * 1024 * 1024,
+        fields: 1,
+        fieldSize: 16 * 1024,
+        parts: 13,
+      },
+    }),
+  )
+  replaceAssets(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body('assets') assets: string,
+    @UploadedFiles() files: Express.Multer.File[] = [],
+  ) {
+    return this.templatesService.replaceAssets(id, assets, files);
   }
 
   @Roles(Role.SUPER_ADMIN)
@@ -114,7 +145,7 @@ export class TemplatesController {
     return this.templatesService.permanentDelete(id);
   }
 
-  @Roles(Role.SUPER_ADMIN, Role.ADMIN)
+  @Roles(Role.SUPER_ADMIN, Role.ADMIN, Role.TEMPLATE_EDITOR)
   @Get(':id/definition')
   getDefinition(@Param('id', ParseUUIDPipe) id: string) {
     return this.templatesService.getDefinition(id);

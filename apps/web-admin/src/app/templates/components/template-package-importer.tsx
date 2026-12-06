@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { getCanonicalInvitationOrigin } from '@/utils/url';
 import {
   buildTemplatePackageFormData,
   ParsedTemplatePackage,
@@ -16,7 +17,7 @@ export function TemplatePackageImporter() {
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const invitationOrigin = process.env.NEXT_PUBLIC_INVITATION_ORIGIN || 'http://localhost:3002';
+  const invitationOrigin = getCanonicalInvitationOrigin();
   const previewSrc = `${invitationOrigin}/preview/template`;
 
   const sendPreview = useCallback(() => {

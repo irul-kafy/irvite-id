@@ -392,9 +392,8 @@ export function SwargaDewataRenderer({
 
   return (
     <div
-      className={`${styles.root} ${styles.pradaDamaskBg} ${
-        !isGateOpen ? styles.rootLocked : ''
-      }`}
+      className={`${styles.root} ${styles.pradaDamaskBg} ${!isGateOpen ? styles.rootLocked : ''
+        }`}
     >
       {media.bgMusicUrl && (
         <audio ref={customAudioRef} src={media.bgMusicUrl} loop preload="none" />
@@ -411,9 +410,8 @@ export function SwargaDewataRenderer({
         aria-label="Putar atau Hentikan Musik Gamelan Rindik Bali"
       >
         <span
-          className={`${styles.eqBars} ${
-            isAudioPlaying ? styles.eqPlaying : ''
-          }`}
+          className={`${styles.eqBars} ${isAudioPlaying ? styles.eqPlaying : ''
+            }`}
         >
           <span className={styles.eqBar} />
           <span className={styles.eqBar} />
@@ -429,9 +427,8 @@ export function SwargaDewataRenderer({
           OPENING GATE: CANDI BENTAR SPLIT TEMPLE DOORS
           ==================================================================== */}
       <div
-        className={`${styles.candiGateOverlay} ${
-          isGateOpen ? styles.candiGateUnlocked : ''
-        }`}
+        className={`${styles.candiGateOverlay} ${isGateOpen ? styles.candiGateUnlocked : ''
+          }`}
         role="dialog"
         aria-modal="true"
         aria-label="Gerbang Undangan Pawiwahan Agung"
@@ -803,9 +800,8 @@ export function SwargaDewataRenderer({
               return (
                 <article
                   key={`${ceremony.title}-${idx}`}
-                  className={`${styles.pradaCard} ${styles.ceremonyCard} ${
-                    isFeatured ? styles.ceremonyCardFeatured : ''
-                  }`}
+                  className={`${styles.pradaCard} ${styles.ceremonyCard} ${isFeatured ? styles.ceremonyCardFeatured : ''
+                    }`}
                 >
                   <div className={`${styles.patraCorner} ${styles.patraTl}`} />
                   <div className={`${styles.patraCorner} ${styles.patraTr}`} />
@@ -1111,9 +1107,8 @@ export function SwargaDewataRenderer({
                 <button
                   type="button"
                   onClick={() => handleCopyAccount(acc.accountNumber, idx)}
-                  className={`${styles.pradaDanaCopyBtn} ${
-                    copiedAccountIdx === idx ? styles.pradaDanaCopyBtnCopied : ''
-                  }`}
+                  className={`${styles.pradaDanaCopyBtn} ${copiedAccountIdx === idx ? styles.pradaDanaCopyBtnCopied : ''
+                    }`}
                   aria-label={`Salin nomor rekening ${acc.bankName}`}
                 >
                   <span>

@@ -263,7 +263,7 @@ export function MediaSlotCard({
       if (!uploadRes.ok) {
         throw new Error(
           uploadData.message ||
-            'Media lama telah terhapus, namun unggahan file baru gagal. Silakan unggah ulang file Anda.'
+          'Media lama telah terhapus, namun unggahan file baru gagal. Silakan unggah ulang file Anda.'
         );
       }
 
@@ -272,12 +272,11 @@ export function MediaSlotCard({
     } catch (uploadErr: unknown) {
       // Backend is not atomic: clearly inform the operator
       const msg = deleteSucceeded
-        ? `Media lama telah dihapus, namun unggahan file baru gagal: ${
-            uploadErr instanceof Error ? uploadErr.message : 'Kesalahan jaringan'
-          }. Silakan unggah ulang file Anda.`
+        ? `Media lama telah dihapus, namun unggahan file baru gagal: ${uploadErr instanceof Error ? uploadErr.message : 'Kesalahan jaringan'
+        }. Silakan unggah ulang file Anda.`
         : uploadErr instanceof Error
-        ? uploadErr.message
-        : 'Gagal mengunggah media pengganti.';
+          ? uploadErr.message
+          : 'Gagal mengunggah media pengganti.';
       setActionError(msg);
       onMediaChanged(); // Refresh to reflect deletion of old media
     } finally {

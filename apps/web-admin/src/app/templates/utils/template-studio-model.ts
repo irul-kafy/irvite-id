@@ -26,11 +26,63 @@ export interface SectionConfig {
   variant: string;
 }
 
+export interface TemplateLayoutConfig {
+  coverStyle?: 'full' | 'arch' | 'card';
+  cardStyle?: 'solid' | 'glass' | 'outline';
+  cornerRadius?: 'sharp' | 'soft' | 'rounded';
+  photoFrame?: 'arch' | 'circle' | 'oval' | 'rounded';
+  galleryStyle?: 'grid' | 'masonry' | 'carousel';
+  sectionDivider?: 'line' | 'diamond' | 'wave' | 'none';
+  bgOverlayTone?: 'dark' | 'light';
+  bgOverlayOpacity?: number;
+  navbarStyle?: 'floating-pill' | 'docked' | 'dots' | 'none';
+}
+
+export interface TemplateEntranceConfig {
+  coverTransition?: 'slide-up' | 'fade-zoom' | 'split-curtain';
+  sectionReveal?: 'fade-up' | 'scale-in' | 'slide-alternate' | 'blur-reveal' | 'none';
+  speed?: 'fast' | 'normal' | 'elegant';
+}
+
+export interface TemplateBackgroundMedia {
+  type?: 'color' | 'image' | 'video';
+  scope?: 'cover' | 'page';
+  posterAssetOrder?: number;
+}
+
+export interface TemplateCatalogMeta {
+  category?: string;
+  tagline?: string;
+  language?: 'id' | 'en';
+}
+
+export interface AnimatedLayerConfig {
+  id: string;
+  assetOrder: number;
+  label: string;
+  scope: 'cover' | 'hero' | 'floating';
+  x: number;
+  y: number;
+  width: number;
+  zIndex: number;
+  opacity: number;
+  enterAnimation?: 'fade-in' | 'zoom-in' | 'slide-up' | 'none';
+  animation: 'none' | 'float-slow' | 'float-reverse' | 'fly-across' | 'sway-gentle' | 'pulse-glow';
+  durationSec: number;
+  parallax?: boolean;
+  hidden?: boolean;
+}
+
 export interface TemplateConfigV1 {
   version: 1;
   theme: ThemeColors;
   typography: Typography;
   sections: SectionConfig[];
+  layout?: TemplateLayoutConfig;
+  entrance?: TemplateEntranceConfig;
+  backgroundMedia?: TemplateBackgroundMedia;
+  catalogMeta?: TemplateCatalogMeta;
+  animatedLayers?: AnimatedLayerConfig[];
 }
 
 export interface EditorSnapshot {
@@ -342,6 +394,86 @@ export function buildPreviewMessage(snapshot: EditorSnapshot): PreviewMessage {
         ),
       },
     },
+  };
+}
+
+export function updateLayoutConfig(
+  config: TemplateConfigV1,
+  patch: Partial<TemplateLayoutConfig>,
+): TemplateConfigV1 {
+  return {
+    ...config,
+    layout: {
+      ...(config.layout ?? {}),
+      ...patch,
+    },
+  };
+}
+
+export function updateEntranceConfig(
+  config: TemplateConfigV1,
+  patch: Partial<TemplateEntranceConfig>,
+): TemplateConfigV1 {
+  return {
+    ...config,
+    entrance: {
+      ...(config.entrance ?? {}),
+      ...patch,
+    },
+  };
+}
+
+export function updateBackgroundMedia(
+  config: TemplateConfigV1,
+  patch: Partial<TemplateBackgroundMedia>,
+): TemplateConfigV1 {
+  return {
+    ...config,
+    backgroundMedia: {
+      ...(config.backgroundMedia ?? {}),
+      ...patch,
+    },
+  };
+}
+
+export function updateCatalogMeta(
+  config: TemplateConfigV1,
+  patch: Partial<TemplateCatalogMeta>,
+): TemplateConfigV1 {
+  return {
+    ...config,
+    catalogMeta: {
+      ...(config.catalogMeta ?? {}),
+      ...patch,
+    },
+  };
+}
+
+export function upsertAnimatedLayer(
+  config: TemplateConfigV1,
+  layer: AnimatedLayerConfig,
+): TemplateConfigV1 {
+  const existing = config.animatedLayers ?? [];
+  const idx = existing.findIndex((item) => item.id === layer.id);
+  const next =
+    idx >= 0
+      ? existing.map((item, i) => (i === idx ? layer : item))
+      : existing.length >= 8
+        ? existing
+        : [...existing, layer];
+  return {
+    ...config,
+    animatedLayers: next,
+  };
+}
+
+export function removeAnimatedLayer(
+  config: TemplateConfigV1,
+  layerId: string,
+): TemplateConfigV1 {
+  return {
+    ...config,
+    animatedLayers: (config.animatedLayers ?? []).filter((item) => item.id !== layerId),
   };
 }
 

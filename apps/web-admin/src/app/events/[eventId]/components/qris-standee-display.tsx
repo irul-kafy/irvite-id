@@ -234,7 +234,7 @@ export function QrisStandeeDisplay({
   );
   const [headline, setHeadline] = useState('AMPLOP DIGITAL');
   const [subheadline, setSubheadline] = useState(
-    'Scan kode QRIS di bawah ini melalui aplikasi m-Banking atau e-Wallet Anda untuk mengirimkan tanda kasih.',
+    'Scan kode QRIS di atas melalui aplikasi m-Banking atau e-Wallet Anda untuk mengirimkan tanda kasih.',
   );
   const [showBankAccounts, setShowBankAccounts] = useState(true);
   const [fullscreenMode, setFullscreenMode] = useState(false);
@@ -380,35 +380,38 @@ export function QrisStandeeDisplay({
 
     const printQrSizeMm = isTwoAccounts
       ? sizeKey === 'A6'
-        ? 34
+        ? 40
         : sizeKey === '5R'
-          ? 44
-          : 52
+          ? 52
+          : 66
       : hasAccounts
         ? sizeKey === 'A6'
-          ? 40
+          ? 44
           : sizeKey === '5R'
-            ? 52
-            : 60
+            ? 56
+            : 70
         : sizeKey === 'A6'
-          ? 46
+          ? 50
           : sizeKey === '5R'
-            ? 58
-            : 68;
+            ? 62
+            : 74;
 
     const accountsHtml =
       showBankAccounts && giftAccounts.length > 0
-        ? `<div class="accounts">
-            ${giftAccounts
-              .slice(0, 2)
-              .map(
-                (acc) => `
-              <div class="account-pill">
-                <span><strong>${acc.bankName}</strong> &bull; ${acc.accountNumber}</span>
-                <span class="acc-holder">a.n. ${acc.accountHolder}</span>
-              </div>`,
-              )
-              .join('')}
+        ? `<div class="accounts-wrap">
+            <div class="accounts-divider"><span>Atau Transfer Bank</span></div>
+            <div class="accounts">
+              ${giftAccounts
+                .slice(0, 2)
+                .map(
+                  (acc) => `
+                <div class="account-pill">
+                  <span><strong>${acc.bankName}</strong> &bull; <span class="acc-num">${acc.accountNumber}</span></span>
+                  <span class="acc-holder">a.n. ${acc.accountHolder}</span>
+                </div>`,
+                )
+                .join('')}
+            </div>
           </div>`
         : '';
 
@@ -465,11 +468,12 @@ export function QrisStandeeDisplay({
       height: ${sizeSpec.heightMm}mm;
       background: ${palette.bgGradient};
       color: ${palette.textColor};
-      padding: ${isTwoAccounts ? '7mm 6mm 7.5mm 6mm' : hasAccounts ? '8mm 7mm 8mm 7mm' : '9mm 8mm 9mm 8mm'};
+      padding: ${sizeKey === 'A6' ? '8mm 7mm' : '11mm 9mm'};
       position: relative;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
+      justify-content: center;
+      gap: ${sizeKey === 'A6' ? (isTwoAccounts ? '2.8mm' : '3.8mm') : (isTwoAccounts ? '4.2mm' : '5.5mm')};
       align-items: center;
       text-align: center;
       overflow: hidden;
@@ -492,29 +496,28 @@ export function QrisStandeeDisplay({
     .top-header {
       position: relative;
       z-index: 2;
-      margin-top: ${isTwoAccounts ? '1mm' : '2mm'};
     }
     .ornament {
-      font-size: ${isTwoAccounts ? '13pt' : '16pt'};
+      font-size: ${sizeKey === 'A6' ? '14pt' : '18pt'};
       color: ${palette.accentColor};
       line-height: 1;
-      margin-bottom: ${isTwoAccounts ? '1mm' : '1.5mm'};
+      margin-bottom: ${sizeKey === 'A6' ? '1.2mm' : '2mm'};
     }
     .badge {
       display: inline-block;
       background: ${palette.badgeBg};
       color: ${palette.badgeText};
       font-family: system-ui, -apple-system, sans-serif;
-      font-size: ${isTwoAccounts ? '6.8pt' : '7.5pt'};
+      font-size: ${sizeKey === 'A6' ? '7pt' : '8.5pt'};
       font-weight: 800;
       letter-spacing: 0.22em;
-      padding: ${isTwoAccounts ? '1mm 3.5mm' : '1.2mm 4mm'};
+      padding: ${sizeKey === 'A6' ? '1.1mm 3.8mm' : '1.4mm 4.8mm'};
       border-radius: 999px;
       text-transform: uppercase;
-      margin-bottom: ${isTwoAccounts ? '1.8mm' : '2.5mm'};
+      margin-bottom: ${sizeKey === 'A6' ? '2mm' : '3mm'};
     }
     .couple-name {
-      font-size: ${sizeKey === 'A6' ? (isTwoAccounts ? '14pt' : '16pt') : (isTwoAccounts ? '18pt' : '21pt')};
+      font-size: ${sizeKey === 'A6' ? (isTwoAccounts ? '17pt' : '19pt') : sizeKey === '5R' ? (isTwoAccounts ? '21pt' : '23pt') : (isTwoAccounts ? '26pt' : '29pt')};
       font-weight: 700;
       color: ${palette.titleColor};
       margin: 0;
@@ -522,24 +525,23 @@ export function QrisStandeeDisplay({
     }
     .event-date {
       font-family: system-ui, -apple-system, sans-serif;
-      font-size: ${isTwoAccounts ? '6.8pt' : '7.5pt'};
-      letter-spacing: 0.14em;
+      font-size: ${sizeKey === 'A6' ? '7.5pt' : sizeKey === '5R' ? '8.5pt' : '9.5pt'};
+      letter-spacing: 0.16em;
       text-transform: uppercase;
       color: ${palette.mutedColor};
-      margin-top: ${isTwoAccounts ? '1mm' : '1.5mm'};
+      margin-top: ${sizeKey === 'A6' ? '1.2mm' : '2mm'};
     }
     .qr-box {
       position: relative;
       z-index: 2;
       background: #ffffff;
-      padding: ${isTwoAccounts ? '2.5mm' : sizeKey === 'A6' ? '3.5mm' : '5mm'};
+      padding: ${sizeKey === 'A6' ? '3.5mm' : '5mm'};
       border-radius: 3.5mm;
       border: 1.8px solid ${palette.borderOuter};
       box-shadow: 0 10px 28px rgba(0,0,0,0.28);
       display: flex;
       flex-direction: column;
       align-items: center;
-      margin: ${isTwoAccounts ? '1mm 0' : '2mm 0'};
     }
     .qr-box img {
       width: ${printQrSizeMm}mm;
@@ -549,39 +551,64 @@ export function QrisStandeeDisplay({
     }
     .qris-caption {
       font-family: system-ui, -apple-system, sans-serif;
-      font-size: ${isTwoAccounts ? '6pt' : '7pt'};
+      font-size: ${sizeKey === 'A6' ? '6.5pt' : '7.8pt'};
       font-weight: 800;
       letter-spacing: 0.18em;
       color: #0f172a;
-      margin-top: ${isTwoAccounts ? '1.2mm' : '2mm'};
+      margin-top: ${sizeKey === 'A6' ? '1.4mm' : '2.2mm'};
       text-transform: uppercase;
     }
     .subheadline {
       position: relative;
       z-index: 2;
       font-family: system-ui, -apple-system, sans-serif;
-      font-size: ${sizeKey === 'A6' ? (isTwoAccounts ? '6.2pt' : '7pt') : (isTwoAccounts ? '7.5pt' : '8.5pt')};
-      line-height: 1.35;
-      color: ${palette.mutedColor};
+      font-size: ${sizeKey === 'A6' ? '7.8pt' : sizeKey === '5R' ? '8.8pt' : '10pt'};
+      line-height: 1.42;
+      color: ${palette.textColor};
+      opacity: 0.9;
       max-width: 90%;
       margin: 0 auto;
     }
-    .accounts {
+    .accounts-wrap {
       position: relative;
       z-index: 2;
+      width: 92%;
       display: flex;
       flex-direction: column;
-      gap: ${isTwoAccounts ? '1.2mm' : '1.8mm'};
-      width: 90%;
-      margin-top: 1mm;
+      gap: ${sizeKey === 'A6' ? '1.8mm' : '2.5mm'};
+    }
+    .accounts-divider {
+      display: flex;
+      align-items: center;
+      gap: 3mm;
+      color: ${palette.accentColor};
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: ${sizeKey === 'A6' ? '6pt' : '7pt'};
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      opacity: 0.9;
+    }
+    .accounts-divider::before,
+    .accounts-divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: ${palette.borderInner};
+    }
+    .accounts {
+      display: flex;
+      flex-direction: column;
+      gap: ${sizeKey === 'A6' ? '1.4mm' : '2mm'};
+      width: 100%;
     }
     .account-pill {
       background: ${palette.cardBg};
       border: 1px solid ${palette.borderInner};
-      border-radius: 2mm;
-      padding: ${isTwoAccounts ? '1.2mm 2.8mm' : '1.5mm 3.2mm'};
+      border-radius: 2.2mm;
+      padding: ${sizeKey === 'A6' ? '1.6mm 3mm' : '2.2mm 3.8mm'};
       font-family: system-ui, -apple-system, sans-serif;
-      font-size: ${sizeKey === 'A6' ? (isTwoAccounts ? '6pt' : '6.8pt') : (isTwoAccounts ? '7pt' : '7.8pt')};
+      font-size: ${sizeKey === 'A6' ? '7.5pt' : sizeKey === '5R' ? '8.5pt' : '9.5pt'};
       color: ${palette.textColor};
       display: flex;
       justify-content: space-between;
@@ -591,20 +618,24 @@ export function QrisStandeeDisplay({
     .account-pill strong {
       color: ${palette.accentColor};
     }
+    .account-pill .acc-num {
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
     .account-pill .acc-holder {
       color: ${palette.mutedColor};
-      font-size: ${sizeKey === 'A6' ? '5.6pt' : '6.4pt'};
+      font-size: ${sizeKey === 'A6' ? '6.6pt' : sizeKey === '5R' ? '7.5pt' : '8.5pt'};
       white-space: nowrap;
     }
     .footer-brand {
       position: relative;
       z-index: 2;
       font-family: system-ui, -apple-system, sans-serif;
-      font-size: ${sizeKey === 'A6' ? '5.6pt' : '6.4pt'};
+      font-size: ${sizeKey === 'A6' ? '6.2pt' : '7.4pt'};
       letter-spacing: 0.2em;
       text-transform: uppercase;
       color: ${palette.mutedColor};
-      margin-bottom: 2mm;
+      margin-top: ${sizeKey === 'A6' ? '1mm' : '1.5mm'};
     }
     .footer-brand strong {
       color: ${palette.accentColor};
@@ -638,10 +669,9 @@ export function QrisStandeeDisplay({
       ${formattedDate ? `<div class="event-date">${formattedDate}</div>` : ''}
     </div>
     <div class="qr-box">
-      ${
-        qrisImageUrl
-          ? `<img src="${qrisImageUrl}" alt="Barcode QRIS ${coupleLabel}" />`
-          : `<div style="width:${printQrSizeMm}mm;height:${printQrSizeMm}mm;display:flex;align-items:center;justify-content:center;color:#64748b;font-family:sans-serif;font-size:8.5pt;">Belum ada QRIS</div>`
+      ${qrisImageUrl
+        ? `<img src="${qrisImageUrl}" alt="Barcode QRIS ${coupleLabel}" />`
+        : `<div style="width:${printQrSizeMm}mm;height:${printQrSizeMm}mm;display:flex;align-items:center;justify-content:center;color:#64748b;font-family:sans-serif;font-size:8.5pt;">Belum ada QRIS</div>`
       }
       <div class="qris-caption">QRIS &bull; All Payment Supported</div>
     </div>

@@ -78,7 +78,7 @@ function triggerScanFeedback(isVip: boolean = false) {
         navigator.vibrate(60);
       }
     }
-  } catch {}
+  } catch { }
 
   // 2. Audio feedback chime (VIP luxury double chime vs normal C6 crisp beep)
   try {
@@ -123,7 +123,7 @@ function triggerScanFeedback(isVip: boolean = false) {
         osc.stop(ctx.currentTime + 0.09);
       }
     }
-  } catch {}
+  } catch { }
 }
 
 
@@ -178,11 +178,11 @@ function EventBannerView({ banner }: { banner: EventBanner | null }) {
   const headline = hasCouple ? `${p1} & ${p2}` : p1 || banner?.title || '';
   const dateLabel = banner?.eventDate
     ? new Date(banner.eventDate).toLocaleDateString('id-ID', {
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      })
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    })
     : null;
 
   return (
@@ -306,7 +306,7 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
   const controlsRef = useRef<IScannerControls | null>(null);
   const lockRef = useRef<boolean>(false);
   const mountedRef = useRef<boolean>(true);
-  const handleRawInputRef = useRef<(input: string) => Promise<void>>(async () => {});
+  const handleRawInputRef = useRef<(input: string) => Promise<void>>(async () => { });
 
   // Quick Check-in by Guest Name State
   const [showQuickCheckIn, setShowQuickCheckIn] = useState(false);
@@ -434,7 +434,7 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
             });
           }
         })
-        .catch(() => {});
+        .catch(() => { });
     }
 
     // Auto-sync interval every 25 seconds when online
@@ -689,8 +689,14 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
     return liveGuests.filter((g) => {
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
+        const normalizedToken = q.includes('/i/')
+          ? (q.split('/i/').pop()?.split('?')[0]?.trim() || '')
+          : q;
         const matchName = g.name.toLowerCase().includes(q);
-        const matchCode = g.code ? g.code.toLowerCase().includes(q) : false;
+        const matchCode =
+          normalizedToken.length >= 6 && g.code
+            ? g.code.toLowerCase().includes(normalizedToken)
+            : false;
         const matchTable = g.tableNumber ? g.tableNumber.toLowerCase().includes(q) : false;
         if (!matchName && !matchCode && !matchTable) return false;
       }
@@ -827,10 +833,10 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
       const BarcodeDetectorCtor =
         typeof window !== 'undefined'
           ? (window as unknown as {
-              BarcodeDetector?: BarcodeDetectorType & {
-                getSupportedFormats?: () => Promise<string[]>;
-              };
-            }).BarcodeDetector
+            BarcodeDetector?: BarcodeDetectorType & {
+              getSupportedFormats?: () => Promise<string[]>;
+            };
+          }).BarcodeDetector
           : undefined;
 
       let useNativeDetector = false;
@@ -874,7 +880,7 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
           }
 
           videoRef.current.srcObject = stream;
-          await videoRef.current.play().catch(() => {});
+          await videoRef.current.play().catch(() => { });
 
           const detector = new BarcodeDetectorCtor({ formats: ['qr_code'] });
           let scanningActive = true;
@@ -1087,8 +1093,8 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
             (alreadyScanned === 0
               ? 'NOT_CHECKED_IN'
               : remainingPax === 0
-              ? 'COMPLETE'
-              : 'PARTIAL');
+                ? 'COMPLETE'
+                : 'PARTIAL');
 
           setResolveData({
             result: 'READY',
@@ -1165,12 +1171,12 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
         setResolveData((prev) =>
           prev
             ? {
-                ...prev,
-                status: 'COMPLETE',
-                scannedPax: data.scannedPax ?? prev.guest.maxPax,
-                remainingPax: 0,
-                attendance: data.attendance ?? prev.attendance,
-              }
+              ...prev,
+              status: 'COMPLETE',
+              scannedPax: data.scannedPax ?? prev.guest.maxPax,
+              remainingPax: 0,
+              attendance: data.attendance ?? prev.attendance,
+            }
             : null,
         );
         setScanState('ALREADY_CHECKED_IN');
@@ -1196,15 +1202,15 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
       setResolveData((prev) =>
         prev
           ? {
-              ...prev,
-              status,
+            ...prev,
+            status,
+            scannedPax: currentTotal,
+            remainingPax: remaining,
+            attendance: data.attendance ?? {
               scannedPax: currentTotal,
-              remainingPax: remaining,
-              attendance: data.attendance ?? {
-                scannedPax: currentTotal,
-                scannedAt: checkInTime,
-              },
-            }
+              scannedAt: checkInTime,
+            },
+          }
           : null,
       );
       setScanState('CHECKED_IN');
@@ -1256,15 +1262,15 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
           setResolveData((prev) =>
             prev
               ? {
-                  ...prev,
-                  status: isComplete ? 'COMPLETE' : 'PARTIAL',
+                ...prev,
+                status: isComplete ? 'COMPLETE' : 'PARTIAL',
+                scannedPax: newScannedPax,
+                remainingPax: remaining,
+                attendance: {
                   scannedPax: newScannedPax,
-                  remainingPax: remaining,
-                  attendance: {
-                    scannedPax: newScannedPax,
-                    scannedAt: checkInTime,
-                  },
-                }
+                  scannedAt: checkInTime,
+                },
+              }
               : null,
           );
 
@@ -1499,8 +1505,8 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
       rsvpResponse === 'YES'
         ? `Hadir (${resolveData.rsvp?.pax || 1} Pax)`
         : rsvpResponse === 'NO'
-        ? 'Tidak Hadir'
-        : 'Belum Konfirmasi';
+          ? 'Tidak Hadir'
+          : 'Belum Konfirmasi';
     const rsvpTone = rsvpResponse === 'YES' ? 'yes' : rsvpResponse === 'NO' ? 'no' : 'pending';
 
     const isVipGuest = checkIsVip(guest.category, guest.tableNumber);
@@ -1939,9 +1945,8 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
       )}
       {/* Viewport Area */}
       <div
-        className={`scanner-viewport-container${
-          scanState !== 'IDLE' ? ' scanner-viewport-container--success' : ''
-        }`}
+        className={`scanner-viewport-container${scanState !== 'IDLE' ? ' scanner-viewport-container--success' : ''
+          }`}
       >
         <video
           ref={videoRef}
@@ -1996,13 +2001,12 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
       <div className="scanner-offline-bar">
         <div className="scanner-offline-status">
           <span
-            className={`scanner-offline-dot ${
-              isOnline ? 'scanner-offline-dot--online' : 'scanner-offline-dot--offline'
-            }`}
+            className={`scanner-offline-dot ${isOnline ? 'scanner-offline-dot--online' : 'scanner-offline-dot--offline'
+              }`}
           />
           <span>{isOnline ? 'Online' : 'Offline'}</span>
           {offlineMeta && (
-            <span style={{ color: 'var(--text-secondary)', fontWeight: 400, marginLeft: '0.25rem' }}>
+            <span style={{ color: '#cbd5e1', fontWeight: 500, marginLeft: '0.25rem' }}>
               • {offlineMeta.totalGuests} Tamu Siap
             </span>
           )}
@@ -2038,8 +2042,8 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
             {offlineDownloadLoading
               ? 'Mengunduh...'
               : offlineMeta
-              ? 'Perbarui Offline'
-              : '⬇ Siapkan Offline'}
+                ? 'Perbarui Offline'
+                : '⬇ Siapkan Offline'}
           </button>
         </div>
       </div>
@@ -2254,347 +2258,347 @@ export default function ScannerClient({ eventId, trustedOrigin }: ScannerClientP
 
       {/* Bottom Sheet: guest data + event banner (slides up after a scan) */}
       {portalReady && createPortal(
-      <>
-      {showQuickCheckIn && (
-        <div
-          className="quick-checkin-backdrop"
-          onClick={() => setShowQuickCheckIn(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Cari dan Check-In Tamu Cepat"
-        >
-          <div
-            className="quick-checkin-dialog"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header */}
-            <div className="quick-checkin-header">
-              <div>
-                <h3>
-                  Quick Check-In Tamu
-                </h3>
-                <p>Cari nama tamu yang tidak membawa QR atau tanpa undangan cetak</p>
-              </div>
-              <button
-                type="button"
-                className="quick-checkin-close-btn"
-                onClick={() => setShowQuickCheckIn(false)}
-                aria-label="Tutup pencarian"
+        <>
+          {showQuickCheckIn && (
+            <div
+              className="quick-checkin-backdrop"
+              onClick={() => setShowQuickCheckIn(false)}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Cari dan Check-In Tamu Cepat"
+            >
+              <div
+                className="quick-checkin-dialog"
+                onClick={(e) => e.stopPropagation()}
               >
-                ✕
-              </button>
-            </div>
-
-            {/* Walk-in Shortcut Banner */}
-            <div style={{ padding: '0.5rem 1.25rem', background: 'rgba(5, 150, 105, 0.15)', borderBottom: '1px solid rgba(5, 150, 105, 0.25)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
-              <span style={{ fontSize: '0.78rem', color: '#6ee7b7' }}>Tamu tidak ada di daftar undangan?</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowQuickCheckIn(false);
-                  setShowWalkInModal(true);
-                  setWalkInError('');
-                }}
-                style={{ background: '#059669', border: 'none', color: '#ffffff', fontSize: '0.75rem', fontWeight: 700, padding: '4px 10px', borderRadius: '6px', cursor: 'pointer', whiteSpace: 'nowrap' }}
-              >
-                + Input Tamu Dadakan
-              </button>
-            </div>
-
-            {/* Search Input Bar */}
-            <div className="quick-checkin-search-bar">
-              <span className="quick-checkin-search-icon" aria-hidden="true">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="11" cy="11" r="8" />
-                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                </svg>
-              </span>
-              <input
-                type="text"
-                className="quick-checkin-search-input"
-                placeholder="Ketik nama tamu, nomor meja, atau kode..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                autoFocus
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  className="quick-checkin-clear-btn"
-                  onClick={() => setSearchQuery('')}
-                  aria-label="Hapus pencarian"
-                >
-                  ✕
-                </button>
-              )}
-            </div>
-
-            {/* Filter Pills */}
-            <div className="quick-checkin-filter-row">
-              <button
-                type="button"
-                className={`quick-checkin-pill${categoryFilter === 'ALL' ? ' quick-checkin-pill--active' : ''}`}
-                onClick={() => setCategoryFilter('ALL')}
-              >
-                Semua ({liveGuests.length})
-              </button>
-              <button
-                type="button"
-                className={`quick-checkin-pill${categoryFilter === 'UNATTENDED' ? ' quick-checkin-pill--active' : ''}`}
-                onClick={() => setCategoryFilter('UNATTENDED')}
-              >
-                Belum Hadir ({unattendedCount})
-              </button>
-              <button
-                type="button"
-                className={`quick-checkin-pill${categoryFilter === 'ATTENDED' ? ' quick-checkin-pill--active' : ''}`}
-                onClick={() => setCategoryFilter('ATTENDED')}
-              >
-                ✓ Sudah Hadir ({attendedCount})
-              </button>
-              {guestCategories.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  className={`quick-checkin-pill${categoryFilter === cat ? ' quick-checkin-pill--active' : ''}`}
-                  onClick={() => setCategoryFilter(cat)}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
-
-            {/* Guest List */}
-            <div className="quick-checkin-list">
-              {loadingGuests ? (
-                <div style={{ textAlign: 'center', padding: '2rem 1rem', color: '#94a3b8', fontSize: '0.875rem' }}>
-                  Memuat daftar tamu acara...
+                {/* Header */}
+                <div className="quick-checkin-header">
+                  <div>
+                    <h3>
+                      Quick Check-In Tamu
+                    </h3>
+                    <p>Cari nama tamu yang tidak membawa QR atau tanpa undangan cetak</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="quick-checkin-close-btn"
+                    onClick={() => setShowQuickCheckIn(false)}
+                    aria-label="Tutup pencarian"
+                  >
+                    ✕
+                  </button>
                 </div>
-              ) : filteredGuests.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '2rem 1rem', color: '#94a3b8', fontSize: '0.875rem' }}>
-                  {searchQuery ? `Tidak ada tamu yang cocok dengan "${searchQuery}"` : 'Belum ada data tamu dalam kategori ini.'}
+
+                {/* Walk-in Shortcut Banner */}
+                <div style={{ padding: '0.5rem 1.25rem', background: 'rgba(5, 150, 105, 0.15)', borderBottom: '1px solid rgba(5, 150, 105, 0.25)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                  <span style={{ fontSize: '0.78rem', color: '#6ee7b7' }}>Tamu tidak ada di daftar undangan?</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowQuickCheckIn(false);
+                      setShowWalkInModal(true);
+                      setWalkInError('');
+                    }}
+                    style={{ background: '#059669', border: 'none', color: '#ffffff', fontSize: '0.75rem', fontWeight: 700, padding: '4px 10px', borderRadius: '6px', cursor: 'pointer', whiteSpace: 'nowrap' }}
+                  >
+                    + Input Tamu Dadakan
+                  </button>
                 </div>
-              ) : (
-                filteredGuests.map((guest) => {
-                  const initial = guest.name.trim().charAt(0).toUpperCase() || '?';
-                  const isBusy = directCheckingInId === guest.id;
-                  return (
-                    <div
-                      key={guest.id}
-                      className={`quick-checkin-guest-card${guest.isCheckedIn ? ' quick-checkin-guest-card--attended' : ''}`}
+
+                {/* Search Input Bar */}
+                <div className="quick-checkin-search-bar">
+                  <span className="quick-checkin-search-icon" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="11" cy="11" r="8" />
+                      <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                    </svg>
+                  </span>
+                  <input
+                    type="text"
+                    className="quick-checkin-search-input"
+                    placeholder="Ketik nama tamu, nomor meja, atau kode..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    autoFocus
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      className="quick-checkin-clear-btn"
+                      onClick={() => setSearchQuery('')}
+                      aria-label="Hapus pencarian"
                     >
-                      <div className="quick-checkin-guest-info">
-                        <div className="quick-checkin-guest-avatar">{initial}</div>
-                        <div style={{ minWidth: 0, flex: 1 }}>
-                          <div className="quick-checkin-guest-name" title={guest.name}>
-                            {guest.name}
+                      ✕
+                    </button>
+                  )}
+                </div>
+
+                {/* Filter Pills */}
+                <div className="quick-checkin-filter-row">
+                  <button
+                    type="button"
+                    className={`quick-checkin-pill${categoryFilter === 'ALL' ? ' quick-checkin-pill--active' : ''}`}
+                    onClick={() => setCategoryFilter('ALL')}
+                  >
+                    Semua ({liveGuests.length})
+                  </button>
+                  <button
+                    type="button"
+                    className={`quick-checkin-pill${categoryFilter === 'UNATTENDED' ? ' quick-checkin-pill--active' : ''}`}
+                    onClick={() => setCategoryFilter('UNATTENDED')}
+                  >
+                    Belum Hadir ({unattendedCount})
+                  </button>
+                  <button
+                    type="button"
+                    className={`quick-checkin-pill${categoryFilter === 'ATTENDED' ? ' quick-checkin-pill--active' : ''}`}
+                    onClick={() => setCategoryFilter('ATTENDED')}
+                  >
+                    ✓ Sudah Hadir ({attendedCount})
+                  </button>
+                  {guestCategories.map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      className={`quick-checkin-pill${categoryFilter === cat ? ' quick-checkin-pill--active' : ''}`}
+                      onClick={() => setCategoryFilter(cat)}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Guest List */}
+                <div className="quick-checkin-list">
+                  {loadingGuests ? (
+                    <div style={{ textAlign: 'center', padding: '2rem 1rem', color: '#94a3b8', fontSize: '0.875rem' }}>
+                      Memuat daftar tamu acara...
+                    </div>
+                  ) : filteredGuests.length === 0 ? (
+                    <div style={{ textAlign: 'center', padding: '2rem 1rem', color: '#94a3b8', fontSize: '0.875rem' }}>
+                      {searchQuery ? `Tidak ada tamu yang cocok dengan "${searchQuery}"` : 'Belum ada data tamu dalam kategori ini.'}
+                    </div>
+                  ) : (
+                    filteredGuests.map((guest) => {
+                      const initial = guest.name.trim().charAt(0).toUpperCase() || '?';
+                      const isBusy = directCheckingInId === guest.id;
+                      return (
+                        <div
+                          key={guest.id}
+                          className={`quick-checkin-guest-card${guest.isCheckedIn ? ' quick-checkin-guest-card--attended' : ''}`}
+                        >
+                          <div className="quick-checkin-guest-info">
+                            <div className="quick-checkin-guest-avatar">{initial}</div>
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <div className="quick-checkin-guest-name" title={guest.name}>
+                                {guest.name}
+                              </div>
+                              <div className="quick-checkin-guest-meta">
+                                <span style={{ background: 'rgba(255,255,255,0.08)', padding: '2px 6px', borderRadius: '4px' }}>
+                                  {guest.category || 'REGULER'}
+                                </span>
+                                {guest.tableNumber && (
+                                  <span style={{ color: '#38bdf8' }}>
+                                    Meja {guest.tableNumber}
+                                  </span>
+                                )}
+                                <span>Max {guest.maxPax} Pax</span>
+                                {guest.isCheckedIn ? (
+                                  <span style={{ color: '#34d399', fontWeight: 600 }}>
+                                    ✓ Hadir ({guest.scannedPax} Pax)
+                                  </span>
+                                ) : guest.rsvpStatus === 'ATTENDING' || guest.rsvpStatus === 'YES' ? (
+                                  <span style={{ color: '#a7f3d0' }}>
+                                    RSVP Hadir ({guest.rsvpPax || 1} Pax)
+                                  </span>
+                                ) : null}
+                              </div>
+                            </div>
                           </div>
-                          <div className="quick-checkin-guest-meta">
-                            <span style={{ background: 'rgba(255,255,255,0.08)', padding: '2px 6px', borderRadius: '4px' }}>
-                              {guest.category || 'REGULER'}
-                            </span>
-                            {guest.tableNumber && (
-                              <span style={{ color: '#38bdf8' }}>
-                                Meja {guest.tableNumber}
-                              </span>
-                            )}
-                            <span>Max {guest.maxPax} Pax</span>
+
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
                             {guest.isCheckedIn ? (
-                              <span style={{ color: '#34d399', fontWeight: 600 }}>
-                                ✓ Hadir ({guest.scannedPax} Pax)
-                              </span>
-                            ) : guest.rsvpStatus === 'ATTENDING' || guest.rsvpStatus === 'YES' ? (
-                              <span style={{ color: '#a7f3d0' }}>
-                                RSVP Hadir ({guest.rsvpPax || 1} Pax)
-                              </span>
-                            ) : null}
+                              <button
+                                type="button"
+                                className="quick-checkin-action-btn quick-checkin-action-btn--secondary"
+                                onClick={() => handleQuickSelectGuest(guest)}
+                              >
+                                Buka Detail
+                              </button>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  className="quick-checkin-action-btn quick-checkin-action-btn--secondary"
+                                  onClick={() => handleQuickSelectGuest(guest)}
+                                  title="Pilih tamu dan tentukan jumlah pax presensi"
+                                >
+                                  Pilih
+                                </button>
+                                <button
+                                  type="button"
+                                  className="quick-checkin-action-btn quick-checkin-action-btn--primary"
+                                  disabled={isBusy}
+                                  onClick={() => void handleDirectCheckIn(guest)}
+                                  title="Check-In langsung 1-klik"
+                                >
+                                  {isBusy ? 'Memproses...' : 'Check-In'}
+                                </button>
+                              </>
+                            )}
                           </div>
                         </div>
-                      </div>
-
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
-                        {guest.isCheckedIn ? (
-                          <button
-                            type="button"
-                            className="quick-checkin-action-btn quick-checkin-action-btn--secondary"
-                            onClick={() => handleQuickSelectGuest(guest)}
-                          >
-                            Buka Detail
-                          </button>
-                        ) : (
-                          <>
-                            <button
-                              type="button"
-                              className="quick-checkin-action-btn quick-checkin-action-btn--secondary"
-                              onClick={() => handleQuickSelectGuest(guest)}
-                              title="Pilih tamu dan tentukan jumlah pax presensi"
-                            >
-                              Pilih
-                            </button>
-                            <button
-                              type="button"
-                              className="quick-checkin-action-btn quick-checkin-action-btn--primary"
-                              disabled={isBusy}
-                              onClick={() => void handleDirectCheckIn(guest)}
-                              title="Check-In langsung 1-klik"
-                            >
-                              {isBusy ? 'Memproses...' : 'Check-In'}
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Modal: Registrasi & Check-In Tamu Dadakan (Walk-In) */}
-      {showWalkInModal && (
-        <div
-          className="quick-checkin-backdrop"
-          onClick={() => !walkInLoading && setShowWalkInModal(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Registrasi Tamu Dadakan (On-The-Spot)"
-        >
-          <div
-            className="quick-checkin-dialog"
-            onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: '480px' }}
-          >
-            {/* Header */}
-            <div className="quick-checkin-header">
-              <div>
-                <h3>
-                  Registrasi Tamu Dadakan (OTS)
-                </h3>
-                <p>Tambah tamu langsung dari meja penerima tamu &amp; presensikan seketika</p>
+                      );
+                    })
+                  )}
+                </div>
               </div>
-              <button
-                type="button"
-                className="quick-checkin-close-btn"
-                onClick={() => setShowWalkInModal(false)}
-                disabled={walkInLoading}
-                aria-label="Tutup formulir"
+            </div>
+          )}
+
+          {/* Modal: Registrasi & Check-In Tamu Dadakan (Walk-In) */}
+          {showWalkInModal && (
+            <div
+              className="quick-checkin-backdrop"
+              onClick={() => !walkInLoading && setShowWalkInModal(false)}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Registrasi Tamu Dadakan (On-The-Spot)"
+            >
+              <div
+                className="quick-checkin-dialog"
+                onClick={(e) => e.stopPropagation()}
+                style={{ maxWidth: '480px' }}
               >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleWalkInSubmit} className="walkin-form">
-              {walkInError && (
-                <div style={{ padding: '0.65rem 0.85rem', borderRadius: '8px', background: 'rgba(220, 38, 38, 0.2)', border: '1px solid rgba(220, 38, 38, 0.4)', color: '#fca5a5', fontSize: '0.8125rem' }}>
-                  {walkInError}
-                </div>
-              )}
-
-              <div className="walkin-form-group">
-                <label className="walkin-form-label" htmlFor="walkin-name">Nama Tamu Dadakan *</label>
-                <input
-                  id="walkin-name"
-                  type="text"
-                  required
-                  className="walkin-form-input"
-                  placeholder="Contoh: Bpk. H. Ahmad & Rekan"
-                  value={walkInName}
-                  onChange={(e) => setWalkInName(e.target.value)}
-                  disabled={walkInLoading}
-                  autoFocus
-                />
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-                <div className="walkin-form-group">
-                  <label className="walkin-form-label" htmlFor="walkin-pax">Jumlah Pax *</label>
-                  <input
-                    id="walkin-pax"
-                    type="number"
-                    min={1}
-                    max={50}
-                    required
-                    className="walkin-form-input"
-                    value={walkInPax}
-                    onChange={(e) => setWalkInPax(Math.max(1, parseInt(e.target.value) || 1))}
+                {/* Header */}
+                <div className="quick-checkin-header">
+                  <div>
+                    <h3>
+                      Registrasi Tamu Dadakan (OTS)
+                    </h3>
+                    <p>Tambah tamu langsung dari meja penerima tamu &amp; presensikan seketika</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="quick-checkin-close-btn"
+                    onClick={() => setShowWalkInModal(false)}
                     disabled={walkInLoading}
-                  />
-                </div>
-
-                <div className="walkin-form-group">
-                  <label className="walkin-form-label" htmlFor="walkin-category">Kategori Tamu</label>
-                  <select
-                    id="walkin-category"
-                    className="walkin-form-select"
-                    value={walkInCategory}
-                    onChange={(e) => setWalkInCategory(e.target.value)}
-                    disabled={walkInLoading}
+                    aria-label="Tutup formulir"
                   >
-                    <option value="ON_THE_SPOT">On-The-Spot (Dadakan)</option>
-                    <option value="VIP">VIP (Kehormatan)</option>
-                    <option value="VVIP">VVIP (Tamu Utama)</option>
-                    <option value="FAMILY">Keluarga Mempelai</option>
-                    <option value="CREW_VENDOR">Kru / Vendor (Band, WO, MUA, Catering)</option>
-                    <option value="REGULAR">Reguler</option>
-                  </select>
+                    ✕
+                  </button>
                 </div>
-              </div>
 
-              <div className="walkin-form-group">
-                <label className="walkin-form-label" htmlFor="walkin-table">Nomor / Nama Meja (Opsional)</label>
-                <input
-                  id="walkin-table"
-                  type="text"
-                  className="walkin-form-input"
-                  placeholder="Contoh: Meja 12 atau VIP-01"
-                  value={walkInTableNumber}
-                  onChange={(e) => setWalkInTableNumber(e.target.value)}
-                  disabled={walkInLoading}
-                />
-              </div>
+                <form onSubmit={handleWalkInSubmit} className="walkin-form">
+                  {walkInError && (
+                    <div style={{ padding: '0.65rem 0.85rem', borderRadius: '8px', background: 'rgba(220, 38, 38, 0.2)', border: '1px solid rgba(220, 38, 38, 0.4)', color: '#fca5a5', fontSize: '0.8125rem' }}>
+                      {walkInError}
+                    </div>
+                  )}
 
-              <button
-                type="submit"
-                className="walkin-submit-btn"
-                disabled={walkInLoading || !walkInName.trim()}
-              >
-                {walkInLoading ? 'Mendaftarkan & Check-In...' : 'Daftarkan & Langsung Check-In'}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-      <div
-        className={`scan-sheet-backdrop${sheetOpen ? ' is-open' : ''}`}
-        onClick={closeSheet}
-        aria-hidden="true"
-      />
-      <section
-        className={`scan-sheet${sheetOpen ? ' is-open' : ''}${dragY > 0 ? ' is-dragging' : ''}`}
-        style={dragY > 0 ? ({ '--drag-y': `${dragY}px` } as React.CSSProperties) : undefined}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Detail tamu hasil scan"
-        aria-hidden={!sheetOpen}
-      >
-        <div
-          className="scan-sheet__grab"
-          onPointerDown={onDragStart}
-          onPointerMove={onDragMove}
-          onPointerUp={onDragEnd}
-          onPointerCancel={onDragEnd}
-        >
-          <span className="scan-sheet__handle" aria-hidden="true" />
-          <EventBannerView banner={resolveData?.event ?? eventBanner} />
-        </div>
-        <div className="scan-sheet__body" aria-live="polite">
-          {renderSheetContent()}
-        </div>
-      </section>
-      </>,
-      document.body
+                  <div className="walkin-form-group">
+                    <label className="walkin-form-label" htmlFor="walkin-name">Nama Tamu Dadakan *</label>
+                    <input
+                      id="walkin-name"
+                      type="text"
+                      required
+                      className="walkin-form-input"
+                      placeholder="Contoh: Bpk. H. Ahmad & Rekan"
+                      value={walkInName}
+                      onChange={(e) => setWalkInName(e.target.value)}
+                      disabled={walkInLoading}
+                      autoFocus
+                    />
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                    <div className="walkin-form-group">
+                      <label className="walkin-form-label" htmlFor="walkin-pax">Jumlah Pax *</label>
+                      <input
+                        id="walkin-pax"
+                        type="number"
+                        min={1}
+                        max={50}
+                        required
+                        className="walkin-form-input"
+                        value={walkInPax}
+                        onChange={(e) => setWalkInPax(Math.max(1, parseInt(e.target.value) || 1))}
+                        disabled={walkInLoading}
+                      />
+                    </div>
+
+                    <div className="walkin-form-group">
+                      <label className="walkin-form-label" htmlFor="walkin-category">Kategori Tamu</label>
+                      <select
+                        id="walkin-category"
+                        className="walkin-form-select"
+                        value={walkInCategory}
+                        onChange={(e) => setWalkInCategory(e.target.value)}
+                        disabled={walkInLoading}
+                      >
+                        <option value="ON_THE_SPOT">On-The-Spot (Dadakan)</option>
+                        <option value="VIP">VIP (Kehormatan)</option>
+                        <option value="VVIP">VVIP (Tamu Utama)</option>
+                        <option value="FAMILY">Keluarga Mempelai</option>
+                        <option value="CREW_VENDOR">Kru / Vendor (Band, WO, MUA, Catering)</option>
+                        <option value="REGULAR">Reguler</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="walkin-form-group">
+                    <label className="walkin-form-label" htmlFor="walkin-table">Nomor / Nama Meja (Opsional)</label>
+                    <input
+                      id="walkin-table"
+                      type="text"
+                      className="walkin-form-input"
+                      placeholder="Contoh: Meja 12 atau VIP-01"
+                      value={walkInTableNumber}
+                      onChange={(e) => setWalkInTableNumber(e.target.value)}
+                      disabled={walkInLoading}
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="walkin-submit-btn"
+                    disabled={walkInLoading || !walkInName.trim()}
+                  >
+                    {walkInLoading ? 'Mendaftarkan & Check-In...' : 'Daftarkan & Langsung Check-In'}
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
+          <div
+            className={`scan-sheet-backdrop${sheetOpen ? ' is-open' : ''}`}
+            onClick={closeSheet}
+            aria-hidden="true"
+          />
+          <section
+            className={`scan-sheet${sheetOpen ? ' is-open' : ''}${dragY > 0 ? ' is-dragging' : ''}`}
+            style={dragY > 0 ? ({ '--drag-y': `${dragY}px` } as React.CSSProperties) : undefined}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Detail tamu hasil scan"
+            aria-hidden={!sheetOpen}
+          >
+            <div
+              className="scan-sheet__grab"
+              onPointerDown={onDragStart}
+              onPointerMove={onDragMove}
+              onPointerUp={onDragEnd}
+              onPointerCancel={onDragEnd}
+            >
+              <span className="scan-sheet__handle" aria-hidden="true" />
+              <EventBannerView banner={resolveData?.event ?? eventBanner} />
+            </div>
+            <div className="scan-sheet__body" aria-live="polite">
+              {renderSheetContent()}
+            </div>
+          </section>
+        </>,
+        document.body
       )}
     </div>
   );

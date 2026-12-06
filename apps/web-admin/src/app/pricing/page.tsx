@@ -95,10 +95,17 @@ export default function MasterPricingPage() {
   const [config, setConfig] = useState<MasterPricingConfig>(() =>
     createDefaultMasterPricingConfig(),
   );
+  const [savedConfig, setSavedConfig] = useState<MasterPricingConfig>(() =>
+    createDefaultMasterPricingConfig(),
+  );
   const [banner, setBanner] = useState<{
     type: 'success' | 'error';
     message: string;
   } | null>(null);
+
+  const isDirty =
+    JSON.stringify(normalizeMasterPricingConfig(config)) !==
+    JSON.stringify(normalizeMasterPricingConfig(savedConfig));
 
   useEffect(() => {
     let mounted = true;
@@ -114,7 +121,9 @@ export default function MasterPricingPage() {
       setUserRole(authJson?.user?.role || null);
       setAuthChecked(true);
       if (cfgJson) {
-        setConfig(normalizeMasterPricingConfig(cfgJson));
+        const normalized = normalizeMasterPricingConfig(cfgJson);
+        setConfig(normalized);
+        setSavedConfig(normalized);
       }
       setLoading(false);
     });
@@ -142,7 +151,9 @@ export default function MasterPricingPage() {
       }
 
       const saved = await res.json();
-      setConfig(normalizeMasterPricingConfig(saved));
+      const normalizedSaved = normalizeMasterPricingConfig(saved);
+      setConfig(normalizedSaved);
+      setSavedConfig(normalizedSaved);
       setBanner({
         type: 'success',
         message:
@@ -159,6 +170,11 @@ export default function MasterPricingPage() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleDiscardChanges = () => {
+    setConfig(normalizeMasterPricingConfig(savedConfig));
+    setBanner(null);
   };
 
   const handleResetDefaults = () => {
@@ -228,8 +244,8 @@ export default function MasterPricingPage() {
       preset.petugasCount * rates.petugasUnit +
       (preset.petugasCount > 0
         ? preset.petugasCount *
-          preset.extraHoursPerPetugas *
-          rates.petugasExtraHour
+        preset.extraHoursPerPetugas *
+        rates.petugasExtraHour
         : 0) +
       (preset.supervisorCount === 1 ? rates.supervisor : 0) +
       (preset.akrilikQris ? rates.akrilik : 0) +
@@ -241,8 +257,8 @@ export default function MasterPricingPage() {
       preset.petugasCount * rates.petugasUnit +
       (preset.petugasCount > 0
         ? preset.petugasCount *
-          preset.extraHoursPerPetugas *
-          rates.petugasExtraHour
+        preset.extraHoursPerPetugas *
+        rates.petugasExtraHour
         : 0) +
       (preset.supervisorCount === 1 ? rates.supervisor : 0) +
       (preset.akrilikQris ? rates.akrilik : 0) +
@@ -1349,183 +1365,183 @@ export default function MasterPricingPage() {
                           </div>
                         )}
 
-                      <div>
-                        <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: '#475569', marginBottom: '2px' }}>
-                          Judul Kartu
-                        </label>
-                        <input
-                          type="text"
-                          value={card.name}
-                          onChange={(e) =>
-                            setConfig((prev) => ({
-                              ...prev,
-                              undanganShowcaseCards:
-                                prev.undanganShowcaseCards.map((c, i) =>
-                                  i === idx ? { ...c, name: e.target.value } : c,
-                                ),
-                            }))
-                          }
-                          style={{ width: '100%', padding: '0.42rem 0.55rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem', fontWeight: 600 }}
-                        />
-                      </div>
-
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                         <div>
-                          <label style={{ display: 'block', fontSize: '0.73rem', fontWeight: 600, color: '#64748b', marginBottom: '2px' }}>
-                            Harga Asli / Coret
+                          <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: '#475569', marginBottom: '2px' }}>
+                            Judul Kartu
                           </label>
                           <input
-                            type="number"
-                            min={0}
-                            step={5000}
-                            value={card.originalPrice}
+                            type="text"
+                            value={card.name}
                             onChange={(e) =>
                               setConfig((prev) => ({
                                 ...prev,
                                 undanganShowcaseCards:
                                   prev.undanganShowcaseCards.map((c, i) =>
-                                    i === idx
-                                      ? {
+                                    i === idx ? { ...c, name: e.target.value } : c,
+                                  ),
+                              }))
+                            }
+                            style={{ width: '100%', padding: '0.42rem 0.55rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem', fontWeight: 600 }}
+                          />
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                          <div>
+                            <label style={{ display: 'block', fontSize: '0.73rem', fontWeight: 600, color: '#64748b', marginBottom: '2px' }}>
+                              Harga Asli / Coret
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              step={5000}
+                              value={card.originalPrice}
+                              onChange={(e) =>
+                                setConfig((prev) => ({
+                                  ...prev,
+                                  undanganShowcaseCards:
+                                    prev.undanganShowcaseCards.map((c, i) =>
+                                      i === idx
+                                        ? {
                                           ...c,
                                           originalPrice: Math.max(
                                             0,
                                             Math.round(Number(e.target.value) || 0),
                                           ),
                                         }
-                                      : c,
-                                  ),
-                              }))
-                            }
-                            style={{ width: '100%', padding: '0.42rem 0.55rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.84rem' }}
-                          />
-                        </div>
-                        <div>
-                          <label style={{ display: 'block', fontSize: '0.73rem', fontWeight: 600, color: '#0f172a', marginBottom: '2px' }}>
-                            Harga Promo / Jual
-                          </label>
-                          <input
-                            type="number"
-                            min={0}
-                            step={5000}
-                            value={card.price}
-                            onChange={(e) =>
-                              setConfig((prev) => ({
-                                ...prev,
-                                undanganShowcaseCards:
-                                  prev.undanganShowcaseCards.map((c, i) =>
-                                    i === idx
-                                      ? {
+                                        : c,
+                                    ),
+                                }))
+                              }
+                              style={{ width: '100%', padding: '0.42rem 0.55rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.84rem' }}
+                            />
+                          </div>
+                          <div>
+                            <label style={{ display: 'block', fontSize: '0.73rem', fontWeight: 600, color: '#0f172a', marginBottom: '2px' }}>
+                              Harga Promo / Jual
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              step={5000}
+                              value={card.price}
+                              onChange={(e) =>
+                                setConfig((prev) => ({
+                                  ...prev,
+                                  undanganShowcaseCards:
+                                    prev.undanganShowcaseCards.map((c, i) =>
+                                      i === idx
+                                        ? {
                                           ...c,
                                           price: Math.max(
                                             0,
                                             Math.round(Number(e.target.value) || 0),
                                           ),
                                         }
-                                      : c,
-                                  ),
-                              }))
-                            }
-                            style={{ width: '100%', padding: '0.42rem 0.55rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.84rem', fontWeight: 700 }}
-                          />
+                                        : c,
+                                    ),
+                                }))
+                              }
+                              style={{ width: '100%', padding: '0.42rem 0.55rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.84rem', fontWeight: 700 }}
+                            />
+                          </div>
                         </div>
-                      </div>
 
-                      <div>
-                        <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: '#475569', marginBottom: '2px' }}>
-                          Deskripsi Paragraf
-                        </label>
-                        <textarea
-                          rows={2}
-                          value={card.description || ''}
-                          onChange={(e) =>
-                            setConfig((prev) => ({
-                              ...prev,
-                              undanganShowcaseCards: prev.undanganShowcaseCards.map((c, i) =>
-                                i === idx ? { ...c, description: e.target.value } : c
-                              ),
-                            }))
-                          }
-                          placeholder="Deskripsi singkat yang tampil di bawah harga..."
-                          style={{ width: '100%', padding: '0.42rem 0.55rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', resize: 'vertical' }}
-                        />
-                      </div>
-
-                      <div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                          <label style={{ fontSize: '0.74rem', fontWeight: 600, color: '#475569', margin: 0 }}>
-                            Fasilitas (Checklist [✓])
+                        <div>
+                          <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: '#475569', marginBottom: '2px' }}>
+                            Deskripsi Paragraf
                           </label>
-                          <button
-                            type="button"
-                            onClick={() =>
+                          <textarea
+                            rows={2}
+                            value={card.description || ''}
+                            onChange={(e) =>
                               setConfig((prev) => ({
                                 ...prev,
                                 undanganShowcaseCards: prev.undanganShowcaseCards.map((c, i) =>
-                                  i === idx
-                                    ? { ...c, features: [...(c.features || []), 'Poin fasilitas baru'] }
-                                    : c
+                                  i === idx ? { ...c, description: e.target.value } : c
                                 ),
                               }))
                             }
-                            style={{ background: '#f0fdf4', color: '#166534', border: '1px solid #bbf7d0', borderRadius: '4px', fontSize: '0.7rem', fontWeight: 600, padding: '2px 6px', cursor: 'pointer' }}
-                          >
-                            + Tambah
-                          </button>
+                            placeholder="Deskripsi singkat yang tampil di bawah harga..."
+                            style={{ width: '100%', padding: '0.42rem 0.55rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', resize: 'vertical' }}
+                          />
                         </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', maxHeight: '130px', overflowY: 'auto' }}>
-                          {(card.features || []).map((feat, fIdx) => (
-                            <div key={fIdx} style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
-                              <span style={{ color: '#16a34a', fontSize: '0.75rem', fontWeight: 700 }}>✓</span>
-                              <input
-                                type="text"
-                                value={feat}
-                                onChange={(e) =>
-                                  setConfig((prev) => ({
-                                    ...prev,
-                                    undanganShowcaseCards: prev.undanganShowcaseCards.map((c, i) =>
-                                      i === idx
-                                        ? {
+
+                        <div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                            <label style={{ fontSize: '0.74rem', fontWeight: 600, color: '#475569', margin: 0 }}>
+                              Fasilitas (Checklist [✓])
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setConfig((prev) => ({
+                                  ...prev,
+                                  undanganShowcaseCards: prev.undanganShowcaseCards.map((c, i) =>
+                                    i === idx
+                                      ? { ...c, features: [...(c.features || []), 'Poin fasilitas baru'] }
+                                      : c
+                                  ),
+                                }))
+                              }
+                              style={{ background: '#f0fdf4', color: '#166534', border: '1px solid #bbf7d0', borderRadius: '4px', fontSize: '0.7rem', fontWeight: 600, padding: '2px 6px', cursor: 'pointer' }}
+                            >
+                              + Tambah
+                            </button>
+                          </div>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', maxHeight: '130px', overflowY: 'auto' }}>
+                            {(card.features || []).map((feat, fIdx) => (
+                              <div key={fIdx} style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
+                                <span style={{ color: '#16a34a', fontSize: '0.75rem', fontWeight: 700 }}>✓</span>
+                                <input
+                                  type="text"
+                                  value={feat}
+                                  onChange={(e) =>
+                                    setConfig((prev) => ({
+                                      ...prev,
+                                      undanganShowcaseCards: prev.undanganShowcaseCards.map((c, i) =>
+                                        i === idx
+                                          ? {
                                             ...c,
                                             features: (c.features || []).map((f, fi) =>
                                               fi === fIdx ? e.target.value : f
                                             ),
                                           }
-                                        : c
-                                    ),
-                                  }))
-                                }
-                                style={{ flex: 1, padding: '0.25rem 0.4rem', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '0.76rem' }}
-                              />
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setConfig((prev) => ({
-                                    ...prev,
-                                    undanganShowcaseCards: prev.undanganShowcaseCards.map((c, i) =>
-                                      i === idx
-                                        ? { ...c, features: (c.features || []).filter((_, fi) => fi !== fIdx) }
-                                        : c
-                                    ),
-                                  }))
-                                }
-                                title="Hapus fasilitas"
-                                style={{ background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca', borderRadius: '4px', fontSize: '0.72rem', width: '22px', height: '22px', padding: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                              >
-                                ✕
-                              </button>
-                            </div>
-                          ))}
+                                          : c
+                                      ),
+                                    }))
+                                  }
+                                  style={{ flex: 1, padding: '0.25rem 0.4rem', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '0.76rem' }}
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setConfig((prev) => ({
+                                      ...prev,
+                                      undanganShowcaseCards: prev.undanganShowcaseCards.map((c, i) =>
+                                        i === idx
+                                          ? { ...c, features: (c.features || []).filter((_, fi) => fi !== fIdx) }
+                                          : c
+                                      ),
+                                    }))
+                                  }
+                                  title="Hapus fasilitas"
+                                  style={{ background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca', borderRadius: '4px', fontSize: '0.72rem', width: '22px', height: '22px', padding: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                                >
+                                  ✕
+                                </button>
+                              </div>
+                            ))}
+                          </div>
                         </div>
-                      </div>
 
-                      <StrikethroughPreviewCard
-                        label="Pratinjau Kartu:"
-                        price={card.price}
-                        originalPrice={card.originalPrice}
-                      />
-                    </div>
-                  );
-                })}
+                        <StrikethroughPreviewCard
+                          label="Pratinjau Kartu:"
+                          price={card.price}
+                          originalPrice={card.originalPrice}
+                        />
+                      </div>
+                    );
+                  })}
                 </div>
               </section>
             </div>
@@ -1711,12 +1727,12 @@ export default function MasterPricingPage() {
                                 customPresets: prev.customPresets.map((p, i) =>
                                   i === idx
                                     ? {
-                                        ...p,
-                                        serviceCategory:
-                                          e.target.value === 'UNDANGAN'
-                                            ? 'UNDANGAN'
-                                            : 'BUKU_TAMU',
-                                      }
+                                      ...p,
+                                      serviceCategory:
+                                        e.target.value === 'UNDANGAN'
+                                          ? 'UNDANGAN'
+                                          : 'BUKU_TAMU',
+                                    }
                                     : p,
                                 ),
                               }))
@@ -1744,12 +1760,12 @@ export default function MasterPricingPage() {
                                 customPresets: prev.customPresets.map((p, i) =>
                                   i === idx
                                     ? {
-                                        ...p,
-                                        maxGuests: Math.max(
-                                          1,
-                                          Math.round(Number(e.target.value) || 50),
-                                        ),
-                                      }
+                                      ...p,
+                                      maxGuests: Math.max(
+                                        1,
+                                        Math.round(Number(e.target.value) || 50),
+                                      ),
+                                    }
                                     : p,
                                 ),
                               }))
@@ -1773,12 +1789,12 @@ export default function MasterPricingPage() {
                                 customPresets: prev.customPresets.map((p, i) =>
                                   i === idx
                                     ? {
-                                        ...p,
-                                        petugasCount: Math.max(
-                                          0,
-                                          Math.min(100, Number(e.target.value) || 0),
-                                        ),
-                                      }
+                                      ...p,
+                                      petugasCount: Math.max(
+                                        0,
+                                        Math.min(100, Number(e.target.value) || 0),
+                                      ),
+                                    }
                                     : p,
                                 ),
                               }))
@@ -1802,12 +1818,12 @@ export default function MasterPricingPage() {
                                 customPresets: prev.customPresets.map((p, i) =>
                                   i === idx
                                     ? {
-                                        ...p,
-                                        originalPrice: Math.max(
-                                          0,
-                                          Math.round(Number(e.target.value) || 0),
-                                        ),
-                                      }
+                                      ...p,
+                                      originalPrice: Math.max(
+                                        0,
+                                        Math.round(Number(e.target.value) || 0),
+                                      ),
+                                    }
                                     : p,
                                 ),
                               }))
@@ -1831,12 +1847,12 @@ export default function MasterPricingPage() {
                                 customPresets: prev.customPresets.map((p, i) =>
                                   i === idx
                                     ? {
-                                        ...p,
-                                        price: Math.max(
-                                          0,
-                                          Math.round(Number(e.target.value) || 0),
-                                        ),
-                                      }
+                                      ...p,
+                                      price: Math.max(
+                                        0,
+                                        Math.round(Number(e.target.value) || 0),
+                                      ),
+                                    }
                                     : p,
                                 ),
                               }))
@@ -1942,10 +1958,10 @@ export default function MasterPricingPage() {
                               customPresets: prev.customPresets.map((p, i) =>
                                 i === idx
                                   ? {
-                                      ...p,
-                                      price: est.promoEstimate,
-                                      originalPrice: est.normalEstimate,
-                                    }
+                                    ...p,
+                                    price: est.promoEstimate,
+                                    originalPrice: est.normalEstimate,
+                                  }
                                   : p,
                               ),
                             }));
@@ -1980,12 +1996,12 @@ export default function MasterPricingPage() {
                                 customPresets: prev.customPresets.map((p, i) =>
                                   i === idx
                                     ? {
-                                        ...p,
-                                        features: e.target.value
-                                          .split('\n')
-                                          .map((s) => s.trim())
-                                          .filter(Boolean),
-                                      }
+                                      ...p,
+                                      features: e.target.value
+                                        .split('\n')
+                                        .map((s) => s.trim())
+                                        .filter(Boolean),
+                                    }
                                     : p,
                                 ),
                               }))
@@ -2006,6 +2022,88 @@ export default function MasterPricingPage() {
               )}
             </section>
           </div>
+
+          {/* Sticky Bottom Save Bar when there are unsaved changes */}
+          {(isDirty || saving) && (
+            <div
+              data-testid="pricing-sticky-save-bar"
+              style={{
+                position: 'sticky',
+                bottom: '16px',
+                zIndex: 40,
+                marginTop: '1.5rem',
+                padding: '0.85rem 1.25rem',
+                borderRadius: '14px',
+                background: '#19382c',
+                color: '#ffffff',
+                boxShadow: '0 14px 34px rgba(25, 56, 44, 0.28)',
+                border: '1px solid rgba(197, 163, 101, 0.35)',
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '0.75rem',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                <span
+                  style={{
+                    width: '8px',
+                    height: '8px',
+                    borderRadius: '999px',
+                    background: '#c5a365',
+                    display: 'inline-block',
+                    flexShrink: 0,
+                  }}
+                />
+                <div>
+                  <div style={{ fontSize: '0.875rem', fontWeight: 700 }}>
+                    Ada perubahan tarif &amp; paket yang belum disimpan
+                  </div>
+                  <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.78)' }}>
+                    Simpan sekarang agar harga di Landing Page, Customizer, dan Pesanan langsung terbarui.
+                  </div>
+                </div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                <button
+                  type="button"
+                  onClick={handleDiscardChanges}
+                  disabled={saving}
+                  style={{
+                    padding: '0.5rem 0.95rem',
+                    borderRadius: '9px',
+                    border: '1px solid rgba(255,255,255,0.28)',
+                    background: 'transparent',
+                    color: '#ffffff',
+                    fontSize: '0.8125rem',
+                    fontWeight: 600,
+                    cursor: saving ? 'not-allowed' : 'pointer',
+                  }}
+                >
+                  Batalkan
+                </button>
+                <button
+                  type="button"
+                  data-testid="sticky-save-master-pricing-btn"
+                  onClick={handleSaveMasterConfig}
+                  disabled={saving || loading}
+                  style={{
+                    padding: '0.5rem 1.15rem',
+                    borderRadius: '9px',
+                    border: 'none',
+                    background: '#c5a365',
+                    color: '#17251e',
+                    fontSize: '0.8125rem',
+                    fontWeight: 700,
+                    cursor: saving ? 'not-allowed' : 'pointer',
+                  }}
+                >
+                  {saving ? 'Menyimpan...' : 'Simpan Semua Perubahan'}
+                </button>
+              </div>
+            </div>
+          )}
         </>
       )}
     </div>

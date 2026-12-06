@@ -30,7 +30,7 @@ type EventData = {
 function IconPlus() {
   return (
     <svg className="btn-icon" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M10 4v12M4 10h12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
+      <path d="M10 4v12M4 10h12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
     </svg>
   );
 }
@@ -38,8 +38,8 @@ function IconPlus() {
 function IconCalendar() {
   return (
     <svg width="15" height="15" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect x="3" y="4" width="14" height="13" rx="2" stroke="currentColor" strokeWidth="1.6" fill="none"/>
-      <path d="M3 8h14M7 2v3M13 2v3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+      <rect x="3" y="4" width="14" height="13" rx="2" stroke="currentColor" strokeWidth="1.6" fill="none" />
+      <path d="M3 8h14M7 2v3M13 2v3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   );
 }
@@ -47,8 +47,8 @@ function IconCalendar() {
 function IconLocation() {
   return (
     <svg width="15" height="15" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M10 18C10 18 4 12.5 4 8a6 6 0 1 1 12 0c0 4.5-6 10-6 10z" stroke="currentColor" strokeWidth="1.6" fill="none"/>
-      <circle cx="10" cy="8" r="2" stroke="currentColor" strokeWidth="1.4"/>
+      <path d="M10 18C10 18 4 12.5 4 8a6 6 0 1 1 12 0c0 4.5-6 10-6 10z" stroke="currentColor" strokeWidth="1.6" fill="none" />
+      <circle cx="10" cy="8" r="2" stroke="currentColor" strokeWidth="1.4" />
     </svg>
   );
 }
@@ -56,8 +56,8 @@ function IconLocation() {
 function IconScan() {
   return (
     <svg className="btn-icon" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M2 6V4.5A1.5 1.5 0 0 1 3.5 3H5M15 3h1.5A1.5 1.5 0 0 1 18 4.5V6M2 14v1.5A1.5 1.5 0 0 0 3.5 17H5M15 17h1.5A1.5 1.5 0 0 0 18 15.5V14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
-      <line x1="4" y1="10" x2="16" y2="10" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+      <path d="M2 6V4.5A1.5 1.5 0 0 1 3.5 3H5M15 3h1.5A1.5 1.5 0 0 1 18 4.5V6M2 14v1.5A1.5 1.5 0 0 0 3.5 17H5M15 17h1.5A1.5 1.5 0 0 0 18 15.5V14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <line x1="4" y1="10" x2="16" y2="10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
     </svg>
   );
 }
@@ -65,10 +65,10 @@ function IconScan() {
 function IconUsers() {
   return (
     <svg className="btn-icon" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <circle cx="8" cy="6" r="3" stroke="currentColor" strokeWidth="1.6"/>
-      <path d="M2 18c0-3.314 2.686-6 6-6s6 2.686 6 6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
-      <path d="M14 3.5c1.5.5 2.5 1.8 2.5 3.5s-1 3-2.5 3.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
-      <path d="M18 18c0-2.5-1.5-4.5-4-5.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
+      <circle cx="8" cy="6" r="3" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M2 18c0-3.314 2.686-6 6-6s6 2.686 6 6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M14 3.5c1.5.5 2.5 1.8 2.5 3.5s-1 3-2.5 3.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      <path d="M18 18c0-2.5-1.5-4.5-4-5.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
     </svg>
   );
 }
@@ -76,7 +76,7 @@ function IconUsers() {
 function IconEdit() {
   return (
     <svg className="btn-icon" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M13.5 3.5l3 3L6 17H3v-3L13.5 3.5z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" fill="none"/>
+      <path d="M13.5 3.5l3 3L6 17H3v-3L13.5 3.5z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" fill="none" />
     </svg>
   );
 }
@@ -84,7 +84,7 @@ function IconEdit() {
 function IconExternal() {
   return (
     <svg className="btn-icon" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M11 3h6v6M17 3l-9 9M8 5H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
+      <path d="M11 3h6v6M17 3l-9 9M8 5H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -92,9 +92,9 @@ function IconExternal() {
 function IconEmpty() {
   return (
     <svg className="empty-state__icon" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ width: 56, height: 56, color: 'var(--text-tertiary)', margin: '0 auto 1rem' }}>
-      <rect x="6" y="10" width="36" height="32" rx="4" stroke="currentColor" strokeWidth="2" fill="none"/>
-      <path d="M6 18h36M16 6v8M32 6v8" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
-      <path d="M16 28h8M16 34h5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity="0.4"/>
+      <rect x="6" y="10" width="36" height="32" rx="4" stroke="currentColor" strokeWidth="2" fill="none" />
+      <path d="M6 18h36M16 6v8M32 6v8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <path d="M16 28h8M16 34h5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity="0.4" />
     </svg>
   );
 }
@@ -590,170 +590,371 @@ export default function EventsPage() {
             </div>
           )}
 
-      {/* Filtered Empty State */}
-      {!loading && !error && events.length > 0 && filteredEvents.length === 0 && (
-        <div className="card">
-          <div className="empty-state" style={{ padding: '2rem' }}>
-            <p className="text-sm text-muted" style={{ margin: 0 }}>
-              {filter === 'archived'
-                ? 'Tidak ada acara yang diarsipkan.'
-                : 'Tidak ada acara aktif saat ini.'}
-            </p>
-          </div>
-        </div>
-      )}
+          {/* Filtered Empty State */}
+          {!loading && !error && events.length > 0 && filteredEvents.length === 0 && (
+            <div className="card">
+              <div className="empty-state" style={{ padding: '2rem' }}>
+                <p className="text-sm text-muted" style={{ margin: 0 }}>
+                  {filter === 'archived'
+                    ? 'Tidak ada acara yang diarsipkan.'
+                    : 'Tidak ada acara aktif saat ini.'}
+                </p>
+              </div>
+            </div>
+          )}
 
-      {/* Events Table (Desktop) & Cards (Mobile) */}
-      {!loading && filteredEvents.length > 0 && (
-        <>
-          <div className="table-wrap events-desktop-table">
-            <table className="data-table">
-            <thead>
-              <tr>
-                <th>Acara</th>
-                <th>Tanggal & Waktu</th>
-                <th>Lokasi</th>
-                {isAdmin && <th>Status</th>}
-                <th style={{ textAlign: 'right' }}>Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredEvents.map((event) => {
-                let canonicalPublicUrl = '';
-                if (event.slug) {
-                  try {
-                    canonicalPublicUrl = getCanonicalPublicEventUrl(event.slug);
-                  } catch {
-                    canonicalPublicUrl = `/e/${event.slug}`;
+          {/* Events Table (Desktop) & Cards (Mobile) */}
+          {!loading && filteredEvents.length > 0 && (
+            <>
+              <div className="table-wrap events-desktop-table">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Acara</th>
+                      <th>Tanggal & Waktu</th>
+                      <th>Lokasi</th>
+                      {isAdmin && <th>Status</th>}
+                      <th style={{ textAlign: 'right' }}>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredEvents.map((event) => {
+                      let canonicalPublicUrl = '';
+                      if (event.slug) {
+                        try {
+                          canonicalPublicUrl = getCanonicalPublicEventUrl(event.slug);
+                        } catch {
+                          canonicalPublicUrl = `/e/${event.slug}`;
+                        }
+                      }
+
+                      return (
+                        <tr key={event.id}>
+                          {/* Event Title & Slug */}
+                          <td>
+                            <div className="font-semibold" style={{ fontSize: '0.9375rem', color: 'var(--text-primary)' }}>
+                              {event.title}
+                            </div>
+                            <div className="text-xs text-muted mt-1 flex-center gap-2" style={{ flexWrap: 'wrap' }}>
+                              {event.slug && (
+                                <span style={{ color: 'var(--admin-accent)', fontWeight: 500 }}>
+                                  /e/{event.slug}
+                                </span>
+                              )}
+                              <span>•</span>
+                              <span>ID: {event.id.slice(0, 8)}...</span>
+                              {userRole === 'SUPER_ADMIN' && event.user?.email && (
+                                <>
+                                  <span>•</span>
+                                  <span
+                                    style={{
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: '0.25rem',
+                                      padding: '0.1rem 0.45rem',
+                                      borderRadius: '999px',
+                                      fontSize: '0.6875rem',
+                                      fontWeight: 600,
+                                      background:
+                                        event.user.role === 'ADMIN'
+                                          ? 'rgba(79, 70, 229, 0.1)'
+                                          : 'var(--admin-bg)',
+                                      color:
+                                        event.user.role === 'ADMIN'
+                                          ? '#4338ca'
+                                          : 'var(--text-secondary)',
+                                      border:
+                                        event.user.role === 'ADMIN'
+                                          ? '1px solid rgba(79, 70, 229, 0.25)'
+                                          : '1px solid var(--admin-border)',
+                                    }}
+                                    title="Penanggung Jawab / Supervisor Acara"
+                                  >
+                                    {event.user.role === 'ADMIN'
+                                      ? `Supervisor: ${event.user.email}`
+                                      : 'Super Admin'}
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                          </td>
+
+                          {/* Event Date */}
+                          <td>
+                            <div className="flex-center gap-2" style={{ color: 'var(--text-secondary)', fontSize: '0.875rem' }}>
+                              <IconCalendar />
+                              <span>
+                                {new Date(event.eventDate).toLocaleDateString('id-ID', {
+                                  weekday: 'short',
+                                  year: 'numeric',
+                                  month: 'short',
+                                  day: 'numeric',
+                                })}
+                              </span>
+                            </div>
+                            {event.activeUntil && (() => {
+                              const diffDays = Math.ceil((new Date(event.activeUntil).getTime() - Date.now()) / 86400000);
+                              if (diffDays <= 0) {
+                                return (
+                                  <span style={{ fontSize: '0.6875rem', fontWeight: 600, color: '#dc2626', background: '#fee2e2', padding: '1px 5px', borderRadius: '4px', marginTop: '2px', display: 'inline-block' }}>
+                                    Kedaluwarsa
+                                  </span>
+                                );
+                              }
+                              if (diffDays <= 7) {
+                                return (
+                                  <span style={{ fontSize: '0.6875rem', fontWeight: 600, color: '#b45309', background: '#fef3c7', padding: '1px 5px', borderRadius: '4px', marginTop: '2px', display: 'inline-block' }}>
+                                    Berakhir dlm {diffDays} hr
+                                  </span>
+                                );
+                              }
+                              return null;
+                            })()}
+                          </td>
+
+                          {/* Location */}
+                          <td>
+                            <div className="flex-center gap-2" style={{ color: 'var(--text-secondary)', fontSize: '0.875rem' }}>
+                              <IconLocation />
+                              <span style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {event.locationDetails || '-'}
+                              </span>
+                            </div>
+                          </td>
+
+                          {/* Status Badge */}
+                          {isAdmin && (
+                            <td>
+                              <span className={statusBadgeClass(event.status)}>
+                                {event.status || 'DRAFT'}
+                              </span>
+                            </td>
+                          )}
+
+                          {/* Actions */}
+                          <td>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.375rem', flexWrap: 'wrap' }}>
+                              {isAdmin && (
+                                <button
+                                  id={`events-manage-${event.id}`}
+                                  className="btn btn-secondary btn-sm"
+                                  onClick={() => router.push(`/events/${event.id}`)}
+                                  type="button"
+                                  title="Buka Pusat Manajemen Event"
+                                  style={{ fontWeight: 600 }}
+                                >
+                                  Kelola
+                                </button>
+                              )}
+
+                              {/* Scanner button (visible to both admin and staff) */}
+                              <button
+                                id={`events-scan-${event.id}`}
+                                className="btn btn-secondary btn-sm"
+                                onClick={() => router.push(`/events/${event.id}/scanner`)}
+                                type="button"
+                                title="Buka Scanner QR"
+                              >
+                                <IconScan />
+                                Scanner
+                              </button>
+
+                              {isAdmin && (
+                                <>
+                                  {/* Guests */}
+                                  <button
+                                    id={`events-guests-${event.id}`}
+                                    className="btn btn-secondary btn-sm"
+                                    onClick={() => router.push(`/events/${event.id}/guests`)}
+                                    type="button"
+                                    title="Kelola Tamu & Undangan"
+                                  >
+                                    <IconUsers />
+                                    Tamu
+                                  </button>
+
+                                  {/* Edit */}
+                                  <button
+                                    id={`events-edit-${event.id}`}
+                                    className="btn btn-ghost btn-sm"
+                                    onClick={() => router.push(`/events/${event.id}/edit`)}
+                                    type="button"
+                                    title="Edit Detail Acara"
+                                  >
+                                    <IconEdit />
+                                    Edit
+                                  </button>
+
+                                  {/* Public Link (if published) */}
+                                  {event.status === 'PUBLISHED' && event.slug && (
+                                    <a
+                                      id={`events-public-${event.id}`}
+                                      href={canonicalPublicUrl}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="btn btn-success btn-sm flex-center gap-1"
+                                      title="Buka Halaman Undangan Publik"
+                                    >
+                                      <IconExternal />
+                                      Publik
+                                    </a>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile Events Cards */}
+              <div className="events-mobile-cards">
+                {filteredEvents.map((event) => {
+                  let canonicalPublicUrl = '';
+                  if (event.slug) {
+                    try {
+                      canonicalPublicUrl = getCanonicalPublicEventUrl(event.slug);
+                    } catch {
+                      canonicalPublicUrl = `/e/${event.slug}`;
+                    }
                   }
-                }
 
-                return (
-                  <tr key={event.id}>
-                    {/* Event Title & Slug */}
-                    <td>
-                      <div className="font-semibold" style={{ fontSize: '0.9375rem', color: 'var(--text-primary)' }}>
-                        {event.title}
-                      </div>
-                      <div className="text-xs text-muted mt-1 flex-center gap-2" style={{ flexWrap: 'wrap' }}>
-                        {event.slug && (
-                          <span style={{ color: 'var(--admin-accent)', fontWeight: 500 }}>
-                            /e/{event.slug}
+                  return (
+                    <div
+                      key={event.id}
+                      className="card"
+                      style={{
+                        padding: '1rem',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '0.75rem',
+                        borderRadius: 'var(--radius-lg)',
+                      }}
+                    >
+                      {/* Header: Title & Status */}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)', wordBreak: 'break-word' }}>
+                            {event.title}
+                          </h3>
+                          <div className="text-xs text-muted mt-1 flex-center gap-2" style={{ flexWrap: 'wrap' }}>
+                            {event.slug && (
+                              <span style={{ color: 'var(--admin-accent)', fontWeight: 500 }}>
+                                /e/{event.slug}
+                              </span>
+                            )}
+                            <span>•</span>
+                            <span>ID: {event.id.slice(0, 8)}...</span>
+                            {userRole === 'SUPER_ADMIN' && event.user?.email && (
+                              <span
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '0.25rem',
+                                  padding: '0.1rem 0.45rem',
+                                  borderRadius: '999px',
+                                  fontSize: '0.6875rem',
+                                  fontWeight: 600,
+                                  background:
+                                    event.user.role === 'ADMIN'
+                                      ? 'rgba(79, 70, 229, 0.1)'
+                                      : 'var(--admin-bg)',
+                                  color:
+                                    event.user.role === 'ADMIN'
+                                      ? '#4338ca'
+                                      : 'var(--text-secondary)',
+                                  border:
+                                    event.user.role === 'ADMIN'
+                                      ? '1px solid rgba(79, 70, 229, 0.25)'
+                                      : '1px solid var(--admin-border)',
+                                }}
+                              >
+                                {event.user.role === 'ADMIN'
+                                  ? `Supervisor: ${event.user.email}`
+                                  : 'Super Admin'}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        {isAdmin && (
+                          <span className={statusBadgeClass(event.status)} style={{ flexShrink: 0 }}>
+                            {event.status || 'DRAFT'}
                           </span>
                         )}
-                        <span>•</span>
-                        <span>ID: {event.id.slice(0, 8)}...</span>
-                        {userRole === 'SUPER_ADMIN' && event.user?.email && (
-                          <>
-                            <span>•</span>
-                            <span
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.25rem',
-                                padding: '0.1rem 0.45rem',
-                                borderRadius: '999px',
-                                fontSize: '0.6875rem',
-                                fontWeight: 600,
-                                background:
-                                  event.user.role === 'ADMIN'
-                                    ? 'rgba(79, 70, 229, 0.1)'
-                                    : 'var(--admin-bg)',
-                                color:
-                                  event.user.role === 'ADMIN'
-                                    ? '#4338ca'
-                                    : 'var(--text-secondary)',
-                                border:
-                                  event.user.role === 'ADMIN'
-                                    ? '1px solid rgba(79, 70, 229, 0.25)'
-                                    : '1px solid var(--admin-border)',
-                              }}
-                              title="Penanggung Jawab / Supervisor Acara"
-                            >
-                              {event.user.role === 'ADMIN'
-                                ? `Supervisor: ${event.user.email}`
-                                : 'Super Admin'}
-                            </span>
-                          </>
+                      </div>
+
+                      {/* Metadata */}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.375rem', fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
+                        <div className="flex-center gap-2">
+                          <IconCalendar />
+                          <span>
+                            {new Date(event.eventDate).toLocaleDateString('id-ID', {
+                              weekday: 'short',
+                              year: 'numeric',
+                              month: 'short',
+                              day: 'numeric',
+                            })}
+                          </span>
+                        </div>
+                        {event.activeUntil && (() => {
+                          const diffDays = Math.ceil((new Date(event.activeUntil).getTime() - Date.now()) / 86400000);
+                          if (diffDays <= 0) {
+                            return (
+                              <div>
+                                <span style={{ fontSize: '0.6875rem', fontWeight: 600, color: '#dc2626', background: '#fee2e2', padding: '1px 5px', borderRadius: '4px', display: 'inline-block' }}>
+                                  Kedaluwarsa
+                                </span>
+                              </div>
+                            );
+                          }
+                          if (diffDays <= 7) {
+                            return (
+                              <div>
+                                <span style={{ fontSize: '0.6875rem', fontWeight: 600, color: '#b45309', background: '#fef3c7', padding: '1px 5px', borderRadius: '4px', display: 'inline-block' }}>
+                                  Berakhir dlm {diffDays} hr
+                                </span>
+                              </div>
+                            );
+                          }
+                          return null;
+                        })()}
+                        {event.locationDetails && (
+                          <div className="flex-center gap-2">
+                            <IconLocation />
+                            <span style={{ wordBreak: 'break-word' }}>{event.locationDetails}</span>
+                          </div>
                         )}
                       </div>
-                    </td>
 
-                    {/* Event Date */}
-                    <td>
-                      <div className="flex-center gap-2" style={{ color: 'var(--text-secondary)', fontSize: '0.875rem' }}>
-                        <IconCalendar />
-                        <span>
-                          {new Date(event.eventDate).toLocaleDateString('id-ID', {
-                            weekday: 'short',
-                            year: 'numeric',
-                            month: 'short',
-                            day: 'numeric',
-                          })}
-                        </span>
-                      </div>
-                      {event.activeUntil && (() => {
-                        const diffDays = Math.ceil((new Date(event.activeUntil).getTime() - Date.now()) / 86400000);
-                        if (diffDays <= 0) {
-                          return (
-                            <span style={{ fontSize: '0.6875rem', fontWeight: 600, color: '#dc2626', background: '#fee2e2', padding: '1px 5px', borderRadius: '4px', marginTop: '2px', display: 'inline-block' }}>
-                              Kedaluwarsa
-                            </span>
-                          );
-                        }
-                        if (diffDays <= 7) {
-                          return (
-                            <span style={{ fontSize: '0.6875rem', fontWeight: 600, color: '#b45309', background: '#fef3c7', padding: '1px 5px', borderRadius: '4px', marginTop: '2px', display: 'inline-block' }}>
-                              Berakhir dlm {diffDays} hr
-                            </span>
-                          );
-                        }
-                        return null;
-                      })()}
-                    </td>
-
-                    {/* Location */}
-                    <td>
-                      <div className="flex-center gap-2" style={{ color: 'var(--text-secondary)', fontSize: '0.875rem' }}>
-                        <IconLocation />
-                        <span style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {event.locationDetails || '-'}
-                        </span>
-                      </div>
-                    </td>
-
-                    {/* Status Badge */}
-                    {isAdmin && (
-                      <td>
-                        <span className={statusBadgeClass(event.status)}>
-                          {event.status || 'DRAFT'}
-                        </span>
-                      </td>
-                    )}
-
-                    {/* Actions */}
-                    <td>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.375rem', flexWrap: 'wrap' }}>
+                      {/* Actions Grid */}
+                      <div
+                        style={{
+                          display: 'grid',
+                          gridTemplateColumns: isAdmin ? 'repeat(auto-fill, minmax(80px, 1fr))' : '1fr',
+                          gap: '0.375rem',
+                          paddingTop: '0.5rem',
+                          borderTop: '1px solid var(--admin-border)',
+                        }}
+                      >
                         {isAdmin && (
                           <button
-                            id={`events-manage-${event.id}`}
                             className="btn btn-secondary btn-sm"
                             onClick={() => router.push(`/events/${event.id}`)}
                             type="button"
-                            title="Buka Pusat Manajemen Event"
-                            style={{ fontWeight: 600 }}
+                            style={{ fontWeight: 600, justifyContent: 'center' }}
                           >
                             Kelola
                           </button>
                         )}
 
-                        {/* Scanner button (visible to both admin and staff) */}
                         <button
-                          id={`events-scan-${event.id}`}
                           className="btn btn-secondary btn-sm"
                           onClick={() => router.push(`/events/${event.id}/scanner`)}
                           type="button"
-                          title="Buka Scanner QR"
+                          style={{ justifyContent: 'center' }}
                         >
                           <IconScan />
                           Scanner
@@ -761,39 +962,33 @@ export default function EventsPage() {
 
                         {isAdmin && (
                           <>
-                            {/* Guests */}
                             <button
-                              id={`events-guests-${event.id}`}
                               className="btn btn-secondary btn-sm"
                               onClick={() => router.push(`/events/${event.id}/guests`)}
                               type="button"
-                              title="Kelola Tamu & Undangan"
+                              style={{ justifyContent: 'center' }}
                             >
                               <IconUsers />
                               Tamu
                             </button>
 
-                            {/* Edit */}
                             <button
-                              id={`events-edit-${event.id}`}
                               className="btn btn-ghost btn-sm"
                               onClick={() => router.push(`/events/${event.id}/edit`)}
                               type="button"
-                              title="Edit Detail Acara"
+                              style={{ justifyContent: 'center' }}
                             >
                               <IconEdit />
                               Edit
                             </button>
 
-                            {/* Public Link (if published) */}
                             {event.status === 'PUBLISHED' && event.slug && (
                               <a
-                                id={`events-public-${event.id}`}
                                 href={canonicalPublicUrl}
                                 target="_blank"
                                 rel="noreferrer"
                                 className="btn btn-success btn-sm flex-center gap-1"
-                                title="Buka Halaman Undangan Publik"
+                                style={{ justifyContent: 'center' }}
                               >
                                 <IconExternal />
                                 Publik
@@ -802,207 +997,12 @@ export default function EventsPage() {
                           </>
                         )}
                       </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Mobile Events Cards */}
-        <div className="events-mobile-cards">
-          {filteredEvents.map((event) => {
-            let canonicalPublicUrl = '';
-            if (event.slug) {
-              try {
-                canonicalPublicUrl = getCanonicalPublicEventUrl(event.slug);
-              } catch {
-                canonicalPublicUrl = `/e/${event.slug}`;
-              }
-            }
-
-            return (
-              <div
-                key={event.id}
-                className="card"
-                style={{
-                  padding: '1rem',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.75rem',
-                  borderRadius: 'var(--radius-lg)',
-                }}
-              >
-                {/* Header: Title & Status */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)', wordBreak: 'break-word' }}>
-                      {event.title}
-                    </h3>
-                    <div className="text-xs text-muted mt-1 flex-center gap-2" style={{ flexWrap: 'wrap' }}>
-                      {event.slug && (
-                        <span style={{ color: 'var(--admin-accent)', fontWeight: 500 }}>
-                          /e/{event.slug}
-                        </span>
-                      )}
-                      <span>•</span>
-                      <span>ID: {event.id.slice(0, 8)}...</span>
-                      {userRole === 'SUPER_ADMIN' && event.user?.email && (
-                        <span
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.25rem',
-                            padding: '0.1rem 0.45rem',
-                            borderRadius: '999px',
-                            fontSize: '0.6875rem',
-                            fontWeight: 600,
-                            background:
-                              event.user.role === 'ADMIN'
-                                ? 'rgba(79, 70, 229, 0.1)'
-                                : 'var(--admin-bg)',
-                            color:
-                              event.user.role === 'ADMIN'
-                                ? '#4338ca'
-                                : 'var(--text-secondary)',
-                            border:
-                              event.user.role === 'ADMIN'
-                                ? '1px solid rgba(79, 70, 229, 0.25)'
-                                : '1px solid var(--admin-border)',
-                          }}
-                        >
-                          {event.user.role === 'ADMIN'
-                            ? `Supervisor: ${event.user.email}`
-                            : 'Super Admin'}
-                        </span>
-                      )}
                     </div>
-                  </div>
-                  {isAdmin && (
-                    <span className={statusBadgeClass(event.status)} style={{ flexShrink: 0 }}>
-                      {event.status || 'DRAFT'}
-                    </span>
-                  )}
-                </div>
-
-                {/* Metadata */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.375rem', fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
-                  <div className="flex-center gap-2">
-                    <IconCalendar />
-                    <span>
-                      {new Date(event.eventDate).toLocaleDateString('id-ID', {
-                        weekday: 'short',
-                        year: 'numeric',
-                        month: 'short',
-                        day: 'numeric',
-                      })}
-                    </span>
-                  </div>
-                  {event.activeUntil && (() => {
-                    const diffDays = Math.ceil((new Date(event.activeUntil).getTime() - Date.now()) / 86400000);
-                    if (diffDays <= 0) {
-                      return (
-                        <div>
-                          <span style={{ fontSize: '0.6875rem', fontWeight: 600, color: '#dc2626', background: '#fee2e2', padding: '1px 5px', borderRadius: '4px', display: 'inline-block' }}>
-                            Kedaluwarsa
-                          </span>
-                        </div>
-                      );
-                    }
-                    if (diffDays <= 7) {
-                      return (
-                        <div>
-                          <span style={{ fontSize: '0.6875rem', fontWeight: 600, color: '#b45309', background: '#fef3c7', padding: '1px 5px', borderRadius: '4px', display: 'inline-block' }}>
-                            Berakhir dlm {diffDays} hr
-                          </span>
-                        </div>
-                      );
-                    }
-                    return null;
-                  })()}
-                  {event.locationDetails && (
-                    <div className="flex-center gap-2">
-                      <IconLocation />
-                      <span style={{ wordBreak: 'break-word' }}>{event.locationDetails}</span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Actions Grid */}
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: isAdmin ? 'repeat(auto-fill, minmax(80px, 1fr))' : '1fr',
-                    gap: '0.375rem',
-                    paddingTop: '0.5rem',
-                    borderTop: '1px solid var(--admin-border)',
-                  }}
-                >
-                  {isAdmin && (
-                    <button
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => router.push(`/events/${event.id}`)}
-                      type="button"
-                      style={{ fontWeight: 600, justifyContent: 'center' }}
-                    >
-                      Kelola
-                    </button>
-                  )}
-
-                  <button
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => router.push(`/events/${event.id}/scanner`)}
-                    type="button"
-                    style={{ justifyContent: 'center' }}
-                  >
-                    <IconScan />
-                    Scanner
-                  </button>
-
-                  {isAdmin && (
-                    <>
-                      <button
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => router.push(`/events/${event.id}/guests`)}
-                        type="button"
-                        style={{ justifyContent: 'center' }}
-                      >
-                        <IconUsers />
-                        Tamu
-                      </button>
-
-                      <button
-                        className="btn btn-ghost btn-sm"
-                        onClick={() => router.push(`/events/${event.id}/edit`)}
-                        type="button"
-                        style={{ justifyContent: 'center' }}
-                      >
-                        <IconEdit />
-                        Edit
-                      </button>
-
-                      {event.status === 'PUBLISHED' && event.slug && (
-                        <a
-                          href={canonicalPublicUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="btn btn-success btn-sm flex-center gap-1"
-                          style={{ justifyContent: 'center' }}
-                        >
-                          <IconExternal />
-                          Publik
-                        </a>
-                      )}
-                    </>
-                  )}
-                </div>
+                  );
+                })}
               </div>
-            );
-          })}
-        </div>
-      </>
-    )}
+            </>
+          )}
         </>
       )}
 

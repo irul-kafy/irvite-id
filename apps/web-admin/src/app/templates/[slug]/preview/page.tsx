@@ -380,11 +380,11 @@ export default function TemplateAdminPreviewPage() {
           style={
             viewportDevice === 'desktop'
               ? {
-                  width: '100%',
-                  height: 'calc(100vh - 60px)',
-                }
+                width: '100%',
+                height: 'calc(100vh - 60px)',
+              }
               : viewportDevice === 'tablet'
-              ? {
+                ? {
                   position: 'relative',
                   width: '796px',
                   maxWidth: '94vw',
@@ -402,7 +402,7 @@ export default function TemplateAdminPreviewPage() {
                   transform: `scale(${deviceZoom / 100})`,
                   transformOrigin: 'top center',
                 }
-              : {
+                : {
                   position: 'relative',
                   width: '414px',
                   height: '848px',
@@ -460,8 +460,8 @@ export default function TemplateAdminPreviewPage() {
                 viewportDevice === 'desktop'
                   ? '0'
                   : viewportDevice === 'tablet'
-                  ? '22px'
-                  : '38px',
+                    ? '22px'
+                    : '38px',
               overflow: 'hidden',
               background: '#ffffff',
               position: 'relative',

@@ -158,7 +158,7 @@ export function RoyalVelvetRenderer({
           setIsPlaying(true);
           showToast('Musik orkestra diputar');
         })
-        .catch(() => {});
+        .catch(() => { });
     } else {
       audioRef.current.pause();
       setIsPlaying(false);
@@ -179,18 +179,18 @@ export function RoyalVelvetRenderer({
   const initialWishItems: WishItem[] =
     data.wishes?.items && data.wishes.items.length > 0
       ? data.wishes.items.map((w) => ({
-          name: w.name,
-          message: w.message,
-          createdAt:
-            w.dateLabel ||
-            (w.createdAt
-              ? new Date(w.createdAt).toLocaleDateString('id-ID', {
-                  day: 'numeric',
-                  month: 'short',
-                  year: 'numeric',
-                })
-              : 'Baru saja'),
-        }))
+        name: w.name,
+        message: w.message,
+        createdAt:
+          w.dateLabel ||
+          (w.createdAt
+            ? new Date(w.createdAt).toLocaleDateString('id-ID', {
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+            })
+            : 'Baru saja'),
+      }))
       : DEFAULT_WISHES;
 
   const [wishes, setWishes] = useState<WishItem[]>(initialWishItems);
@@ -209,10 +209,10 @@ export function RoyalVelvetRenderer({
             w.dateLabel ||
             (w.createdAt
               ? new Date(w.createdAt).toLocaleDateString('id-ID', {
-                  day: 'numeric',
-                  month: 'short',
-                  year: 'numeric',
-                })
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+              })
               : 'Baru saja'),
         })),
       );
@@ -401,9 +401,8 @@ export function RoyalVelvetRenderer({
            OPENING CURTAIN GATE OVERLAY (KONTROL PENUH FULLSCREEN)
            ========================================================================= */}
       <div
-        className={`${styles.coverGateOverlay} ${
-          isOpen ? styles.coverGateUnlocked : ''
-        }`}
+        className={`${styles.coverGateOverlay} ${isOpen ? styles.coverGateUnlocked : ''
+          }`}
         role="dialog"
         aria-modal="true"
         aria-label="Pintu Masuk Undangan Royal Velvet"
@@ -539,517 +538,517 @@ export function RoyalVelvetRenderer({
           </div>
         </header>
 
-      {/* =========================================================================
+        {/* =========================================================================
            SECTION 2: AYAT & FALSAFAH SUCI (SURAH AR-RUM / DOAL)
            ========================================================================= */}
-      <section id="sec-quote" className={styles.irviteSection}>
-        <div className={styles.containerShell} style={{ maxWidth: '680px', textAlign: 'center' }}>
-          <div className={`${styles.revealItem} ${styles.isShown}`}>
-            <BaroqueDividerSvg className="w-48 h-6 mx-auto mb-6 text-[#E5C88E]/60" />
-            <p className="font-serif italic text-lg sm:text-xl text-[#F9F4EC] leading-relaxed mb-6">
-              {content.quote}
-            </p>
-            <span className="text-xs uppercase tracking-[0.24em] text-[#E5C88E] font-semibold">
-              {content.prayerSource}
-            </span>
-            <BaroqueDividerSvg className="w-48 h-6 mx-auto mt-6 text-[#E5C88E]/60" />
+        <section id="sec-quote" className={styles.irviteSection}>
+          <div className={styles.containerShell} style={{ maxWidth: '680px', textAlign: 'center' }}>
+            <div className={`${styles.revealItem} ${styles.isShown}`}>
+              <BaroqueDividerSvg className="w-48 h-6 mx-auto mb-6 text-[#E5C88E]/60" />
+              <p className="font-serif italic text-lg sm:text-xl text-[#F9F4EC] leading-relaxed mb-6">
+                {content.quote}
+              </p>
+              <span className="text-xs uppercase tracking-[0.24em] text-[#E5C88E] font-semibold">
+                {content.prayerSource}
+              </span>
+              <BaroqueDividerSvg className="w-48 h-6 mx-auto mt-6 text-[#E5C88E]/60" />
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* =========================================================================
+        {/* =========================================================================
            SECTION 3: PROFIL KEDUA MEMPELAI (THE BRIDE & THE GROOM)
            ========================================================================= */}
-      <section id="sec-couple" className={styles.irviteSection}>
-        <div className={styles.containerShell}>
-          <div className={`${styles.revealItem} ${styles.isShown}`}>
-            <span className={styles.sectionEyebrow}>The Royal Couple</span>
-            <h2 className={styles.sectionHeading}>Mempelai Wanita &amp; Pria</h2>
-            <p className={styles.sectionSubtitle}>{content.prayer}</p>
-          </div>
-
-          <div className={styles.coupleGrid}>
-            {/* The Bride */}
-            <article className={`${styles.baroqueCard} text-center`}>
-              <div className={styles.royalDomeFrame}>
-                <div className={styles.royalDomeInner}>
-                  <img
-                    src={media.bridePhotoUrl}
-                    alt={content.partnerOneFullName}
-                    onError={(e) => {
-                      (e.currentTarget as HTMLImageElement).src =
-                        '/templates/royal-velvet/photo-bride.webp';
-                    }}
-                  />
-                </div>
-              </div>
-
-              <span className={styles.sectionEyebrow}>The Bride</span>
-              <h3 className={styles.coupleNicknameHighlight}>
-                {content.partnerOneName}
-              </h3>
-              <p className={styles.coupleFullnameTitle}>
-                {content.partnerOneFullName}
-              </p>
-              <div className={styles.goldDividerLine} />
-              <p className="text-sm text-[#D2C2B0] leading-relaxed">
-                {content.partnerOneFamily}
-              </p>
-            </article>
-
-            {/* The Groom */}
-            <article className={`${styles.baroqueCard} text-center`}>
-              <div className={styles.royalDomeFrame}>
-                <div className={styles.royalDomeInner}>
-                  <img
-                    src={media.groomPhotoUrl}
-                    alt={content.partnerTwoFullName}
-                    onError={(e) => {
-                      (e.currentTarget as HTMLImageElement).src =
-                        '/templates/royal-velvet/photo-groom.webp';
-                    }}
-                  />
-                </div>
-              </div>
-
-              <span className={styles.sectionEyebrow}>The Groom</span>
-              <h3 className={styles.coupleNicknameHighlight}>
-                {content.partnerTwoName}
-              </h3>
-              <p className={styles.coupleFullnameTitle}>
-                {content.partnerTwoFullName}
-              </p>
-              <div className={styles.goldDividerLine} />
-              <p className="text-sm text-[#D2C2B0] leading-relaxed">
-                {content.partnerTwoFamily}
-              </p>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      {/* =========================================================================
-           SECTION 4: KISAH CINTA (LOVE STORY TIMELINE)
-           ========================================================================= */}
-      {content.stories.length > 0 && (
-        <section id="sec-story" className={styles.irviteSection}>
+        <section id="sec-couple" className={styles.irviteSection}>
           <div className={styles.containerShell}>
             <div className={`${styles.revealItem} ${styles.isShown}`}>
-              <span className={styles.sectionEyebrow}>Our Journey</span>
-              <h2 className={styles.sectionHeading}>Simfoni Kisah Kasih</h2>
-              <p className={styles.sectionSubtitle}>
-                Untaian babak perjalanan yang merajut dua jiwa dalam ikatan suci
-                penuh restu.
-              </p>
+              <span className={styles.sectionEyebrow}>The Royal Couple</span>
+              <h2 className={styles.sectionHeading}>Mempelai Wanita &amp; Pria</h2>
+              <p className={styles.sectionSubtitle}>{content.prayer}</p>
             </div>
 
-            <div className={styles.storyLayout}>
-              {/* Kolom Kiri: Foto Kisah Kasih */}
-              <div className={styles.cameoPortraitWrap} style={{ width: '100%', maxWidth: '280px', height: '360px' }}>
-                <div className={styles.cameoOvalFrame}>
-                  <div className={styles.cameoOvalInner}>
+            <div className={styles.coupleGrid}>
+              {/* The Bride */}
+              <article className={`${styles.baroqueCard} text-center`}>
+                <div className={styles.royalDomeFrame}>
+                  <div className={styles.royalDomeInner}>
                     <img
-                      src={media.storyPhotoUrl}
-                      alt="Kisah Kasih Mempelai"
+                      src={media.bridePhotoUrl}
+                      alt={content.partnerOneFullName}
                       onError={(e) => {
                         (e.currentTarget as HTMLImageElement).src =
-                          '/templates/royal-velvet/photo-story.webp';
+                          '/templates/royal-velvet/photo-bride.webp';
                       }}
                     />
                   </div>
                 </div>
-              </div>
 
-              {/* Kolom Kanan: Linimasa Babak Kisah */}
-              <div className={styles.storyTimelineList}>
-                {content.stories.map((item, idx) => (
-                  <article key={idx} className={styles.storyStepCard}>
-                    <span className={styles.storyYearPill}>{item.year}</span>
-                    <h3 className="font-serif text-xl font-bold text-white mb-1.5">
-                      {item.title}
-                    </h3>
-                    <p className="text-sm text-[#D2C2B0] leading-relaxed">
-                      {item.description}
-                    </p>
-                  </article>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
+                <span className={styles.sectionEyebrow}>The Bride</span>
+                <h3 className={styles.coupleNicknameHighlight}>
+                  {content.partnerOneName}
+                </h3>
+                <p className={styles.coupleFullnameTitle}>
+                  {content.partnerOneFullName}
+                </p>
+                <div className={styles.goldDividerLine} />
+                <p className="text-sm text-[#D2C2B0] leading-relaxed">
+                  {content.partnerOneFamily}
+                </p>
+              </article>
 
-      {/* =========================================================================
-           SECTION 5: RANGKAIAN ACARA & COUNTDOWN TIMER
-           ========================================================================= */}
-      <section id="sec-event" className={styles.irviteSection}>
-        <div className={styles.containerShell}>
-          <div className={`${styles.revealItem} ${styles.isShown}`}>
-            <span className={styles.sectionEyebrow}>Save The Date</span>
-            <h2 className={styles.sectionHeading}>Rangkaian Acara Bahagia</h2>
-            <p className={styles.sectionSubtitle}>
-              Kami menantikan kehadiran serta doa restu Bapak/Ibu/Saudara/i pada
-              hari istimewa kami:
-            </p>
-          </div>
-
-          {/* Countdown Timer (Hari, Jam, Menit, Detik) */}
-          <CountdownSection
-            datetime={primaryCeremonyDate}
-            className={styles.countdownGrid}
-            itemClassName={styles.countdownBox}
-            numberClassName={styles.countdownNum}
-            labelClassName={styles.countdownUnit}
-          />
-
-          {/* Kartu Sesi Acara (Akad & Resepsi) */}
-          <div className={styles.coupleGrid}>
-            {content.ceremonies.map((cer, idx) => (
-              <article key={idx} className={`${styles.baroqueCard} flex flex-col justify-between text-center`}>
-                <div>
-                  <span className={styles.sectionEyebrow}>
-                    {idx === 0 ? 'Sesi Utama' : 'Sesi Resepsi'}
-                  </span>
-                  <h3 className="font-serif text-2xl sm:text-3xl font-bold text-[#F4DFB0] mb-3">
-                    {cer.title}
-                  </h3>
-                  <div className={styles.goldDividerLine} />
-                  <p className="font-semibold text-base text-white mb-1">
-                    {formatTanggalIndo(cer.startDateTime)}
-                  </p>
-                  <p className="text-sm text-[#E5C88E] mb-5">
-                    {formatJamIndo(cer.startDateTime)}
-                  </p>
-
-                  <div className="bg-[#14080B]/65 border border-[#E5C88E]/30 rounded-xl p-4 mb-6">
-                    <p className="font-serif text-lg font-bold text-white mb-1">
-                      {cer.venue}
-                    </p>
-                    {cer.address && (
-                      <p className="text-xs sm:text-sm text-[#D2C2B0] leading-relaxed">
-                        {cer.address}
-                      </p>
-                    )}
+              {/* The Groom */}
+              <article className={`${styles.baroqueCard} text-center`}>
+                <div className={styles.royalDomeFrame}>
+                  <div className={styles.royalDomeInner}>
+                    <img
+                      src={media.groomPhotoUrl}
+                      alt={content.partnerTwoFullName}
+                      onError={(e) => {
+                        (e.currentTarget as HTMLImageElement).src =
+                          '/templates/royal-velvet/photo-groom.webp';
+                      }}
+                    />
                   </div>
                 </div>
 
-                <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mt-4">
-                  {cer.mapsUrl && (
-                    <a
-                      href={cer.mapsUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={styles.btnRoyalGold}
-                    >
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                      </svg>
-                      <span>Buka Google Maps</span>
-                    </a>
-                  )}
-                  <AddToCalendarButton
-                    event={{
-                      title: `${cer.title} - ${content.partnerOneName} & ${content.partnerTwoName}`,
-                      startDateTime: cer.startDateTime,
-                      endDateTime: cer.endDateTime,
-                      venue: cer.venue,
-                      address: cer.address,
-                      description: `Pernikahan ${content.partnerOneName} & ${content.partnerTwoName}. Merupakan kehormatan bagi kami atas kehadiran dan doa restu Anda.`,
-                      url: canonicalUrl || undefined,
-                      timeZone: content.timeZone,
-                    }}
-                    theme="royal-velvet"
-                  />
-                </div>
+                <span className={styles.sectionEyebrow}>The Groom</span>
+                <h3 className={styles.coupleNicknameHighlight}>
+                  {content.partnerTwoName}
+                </h3>
+                <p className={styles.coupleFullnameTitle}>
+                  {content.partnerTwoFullName}
+                </p>
+                <div className={styles.goldDividerLine} />
+                <p className="text-sm text-[#D2C2B0] leading-relaxed">
+                  {content.partnerTwoFamily}
+                </p>
               </article>
-            ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* =========================================================================
-           SECTION 6: GALERI FOTO MOMEN BAHAGIA
+        {/* =========================================================================
+           SECTION 4: KISAH CINTA (LOVE STORY TIMELINE)
            ========================================================================= */}
-      {media.galleryPhotos.length > 0 && (
-        <section id="sec-gallery" className={styles.irviteSection}>
+        {content.stories.length > 0 && (
+          <section id="sec-story" className={styles.irviteSection}>
+            <div className={styles.containerShell}>
+              <div className={`${styles.revealItem} ${styles.isShown}`}>
+                <span className={styles.sectionEyebrow}>Our Journey</span>
+                <h2 className={styles.sectionHeading}>Simfoni Kisah Kasih</h2>
+                <p className={styles.sectionSubtitle}>
+                  Untaian babak perjalanan yang merajut dua jiwa dalam ikatan suci
+                  penuh restu.
+                </p>
+              </div>
+
+              <div className={styles.storyLayout}>
+                {/* Kolom Kiri: Foto Kisah Kasih */}
+                <div className={styles.cameoPortraitWrap} style={{ width: '100%', maxWidth: '280px', height: '360px' }}>
+                  <div className={styles.cameoOvalFrame}>
+                    <div className={styles.cameoOvalInner}>
+                      <img
+                        src={media.storyPhotoUrl}
+                        alt="Kisah Kasih Mempelai"
+                        onError={(e) => {
+                          (e.currentTarget as HTMLImageElement).src =
+                            '/templates/royal-velvet/photo-story.webp';
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Kolom Kanan: Linimasa Babak Kisah */}
+                <div className={styles.storyTimelineList}>
+                  {content.stories.map((item, idx) => (
+                    <article key={idx} className={styles.storyStepCard}>
+                      <span className={styles.storyYearPill}>{item.year}</span>
+                      <h3 className="font-serif text-xl font-bold text-white mb-1.5">
+                        {item.title}
+                      </h3>
+                      <p className="text-sm text-[#D2C2B0] leading-relaxed">
+                        {item.description}
+                      </p>
+                    </article>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* =========================================================================
+           SECTION 5: RANGKAIAN ACARA & COUNTDOWN TIMER
+           ========================================================================= */}
+        <section id="sec-event" className={styles.irviteSection}>
           <div className={styles.containerShell}>
             <div className={`${styles.revealItem} ${styles.isShown}`}>
-              <span className={styles.sectionEyebrow}>Captured Moments</span>
-              <h2 className={styles.sectionHeading}>Galeri Kenangan Indah</h2>
+              <span className={styles.sectionEyebrow}>Save The Date</span>
+              <h2 className={styles.sectionHeading}>Rangkaian Acara Bahagia</h2>
               <p className={styles.sectionSubtitle}>
-                Sentuhan potret kebahagiaan dalam balutan keanggunan klasik abadi.
+                Kami menantikan kehadiran serta doa restu Bapak/Ibu/Saudara/i pada
+                hari istimewa kami:
               </p>
             </div>
 
-            <div className={styles.galleryGrid}>
-              {media.galleryPhotos.map((photoUrl, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  className={styles.galleryThumbBtn}
-                  onClick={() =>
-                    setLightboxData({
-                      src: photoUrl,
-                      caption: `Momen Bahagia ${idx + 1}`,
-                    })
-                  }
-                >
-                  <img
-                    src={photoUrl}
-                    alt={`Galeri Momen ${idx + 1}`}
-                    loading="lazy"
-                  />
-                </button>
+            {/* Countdown Timer (Hari, Jam, Menit, Detik) */}
+            <CountdownSection
+              datetime={primaryCeremonyDate}
+              className={styles.countdownGrid}
+              itemClassName={styles.countdownBox}
+              numberClassName={styles.countdownNum}
+              labelClassName={styles.countdownUnit}
+            />
+
+            {/* Kartu Sesi Acara (Akad & Resepsi) */}
+            <div className={styles.coupleGrid}>
+              {content.ceremonies.map((cer, idx) => (
+                <article key={idx} className={`${styles.baroqueCard} flex flex-col justify-between text-center`}>
+                  <div>
+                    <span className={styles.sectionEyebrow}>
+                      {idx === 0 ? 'Sesi Utama' : 'Sesi Resepsi'}
+                    </span>
+                    <h3 className="font-serif text-2xl sm:text-3xl font-bold text-[#F4DFB0] mb-3">
+                      {cer.title}
+                    </h3>
+                    <div className={styles.goldDividerLine} />
+                    <p className="font-semibold text-base text-white mb-1">
+                      {formatTanggalIndo(cer.startDateTime)}
+                    </p>
+                    <p className="text-sm text-[#E5C88E] mb-5">
+                      {formatJamIndo(cer.startDateTime)}
+                    </p>
+
+                    <div className="bg-[#14080B]/65 border border-[#E5C88E]/30 rounded-xl p-4 mb-6">
+                      <p className="font-serif text-lg font-bold text-white mb-1">
+                        {cer.venue}
+                      </p>
+                      {cer.address && (
+                        <p className="text-xs sm:text-sm text-[#D2C2B0] leading-relaxed">
+                          {cer.address}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mt-4">
+                    {cer.mapsUrl && (
+                      <a
+                        href={cer.mapsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={styles.btnRoyalGold}
+                      >
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                        <span>Buka Google Maps</span>
+                      </a>
+                    )}
+                    <AddToCalendarButton
+                      event={{
+                        title: `${cer.title} - ${content.partnerOneName} & ${content.partnerTwoName}`,
+                        startDateTime: cer.startDateTime,
+                        endDateTime: cer.endDateTime,
+                        venue: cer.venue,
+                        address: cer.address,
+                        description: `Pernikahan ${content.partnerOneName} & ${content.partnerTwoName}. Merupakan kehormatan bagi kami atas kehadiran dan doa restu Anda.`,
+                        url: canonicalUrl || undefined,
+                        timeZone: content.timeZone,
+                      }}
+                      theme="royal-velvet"
+                    />
+                  </div>
+                </article>
               ))}
             </div>
           </div>
         </section>
-      )}
 
-      {/* =========================================================================
-           SECTION 7: TANDA KASIH DIGITAL / REKENING BANK
+        {/* =========================================================================
+           SECTION 6: GALERI FOTO MOMEN BAHAGIA
            ========================================================================= */}
-      {(content.giftAccounts.length > 0 || Boolean(media.qrisUrl)) && (
-        <section id="sec-gift" className={styles.irviteSection}>
-          <div className={styles.containerShell} style={{ maxWidth: '680px', textAlign: 'center' }}>
-            <div className={`${styles.revealItem} ${styles.isShown}`}>
-              <span className={styles.sectionEyebrow}>Wedding Gift</span>
-              <h2 className={styles.sectionHeading}>{content.giftTitle}</h2>
-              <p className={styles.sectionSubtitle}>{content.giftMessage}</p>
-            </div>
+        {media.galleryPhotos.length > 0 && (
+          <section id="sec-gallery" className={styles.irviteSection}>
+            <div className={styles.containerShell}>
+              <div className={`${styles.revealItem} ${styles.isShown}`}>
+                <span className={styles.sectionEyebrow}>Captured Moments</span>
+                <h2 className={styles.sectionHeading}>Galeri Kenangan Indah</h2>
+                <p className={styles.sectionSubtitle}>
+                  Sentuhan potret kebahagiaan dalam balutan keanggunan klasik abadi.
+                </p>
+              </div>
 
-            {content.giftAccounts.length > 0 && (
-              <div
-                className={styles.coupleGrid}
-                style={
-                  content.giftAccounts.length === 1
-                    ? { maxWidth: '440px', margin: '0 auto' }
-                    : undefined
-                }
-              >
-                {content.giftAccounts.map((acc, idx) => (
-                  <article key={idx} className={`${styles.baroqueCard} text-left flex flex-col justify-between`}>
-                    <div>
-                      <span className="font-serif inline-block px-3 py-1 rounded-lg bg-[#E5C88E]/15 border border-[#E5C88E]/30 text-[#F4DFB0] font-bold text-lg mb-3">
-                        {acc.bankName}
-                      </span>
-                      <p className="text-xs uppercase tracking-wider text-[#D2C2B0] mb-1">
-                        Nomor Rekening
-                      </p>
-                      <p className="font-mono text-2xl font-bold text-white tracking-wider mb-2">
-                        {acc.accountNumber}
-                      </p>
-                      <p className="text-sm text-[#E5C88E] mb-5">
-                        a.n. {acc.accountHolder}
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      className={styles.btnRoyalOutline}
-                      onClick={() =>
-                        handleCopyAccount(acc.accountNumber, idx, acc.bankName)
-                      }
-                    >
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                      </svg>
-                      <span>
-                        {copyStatus[idx] ? 'Nomor Tersalin ✓' : 'Salin Nomor Rekening'}
-                      </span>
-                    </button>
-                  </article>
+              <div className={styles.galleryGrid}>
+                {media.galleryPhotos.map((photoUrl, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    className={styles.galleryThumbBtn}
+                    onClick={() =>
+                      setLightboxData({
+                        src: photoUrl,
+                        caption: `Momen Bahagia ${idx + 1}`,
+                      })
+                    }
+                  >
+                    <img
+                      src={photoUrl}
+                      alt={`Galeri Momen ${idx + 1}`}
+                      loading="lazy"
+                    />
+                  </button>
                 ))}
               </div>
-            )}
+            </div>
+          </section>
+        )}
 
-            <QrisGiftCard
-              qrisUrl={media.qrisUrl}
-              coupleName={`${content.partnerOneName} & ${content.partnerTwoName}`}
-              theme="royal-velvet"
-            />
-          </div>
-        </section>
-      )}
+        {/* =========================================================================
+           SECTION 7: TANDA KASIH DIGITAL / REKENING BANK
+           ========================================================================= */}
+        {(content.giftAccounts.length > 0 || Boolean(media.qrisUrl)) && (
+          <section id="sec-gift" className={styles.irviteSection}>
+            <div className={styles.containerShell} style={{ maxWidth: '680px', textAlign: 'center' }}>
+              <div className={`${styles.revealItem} ${styles.isShown}`}>
+                <span className={styles.sectionEyebrow}>Wedding Gift</span>
+                <h2 className={styles.sectionHeading}>{content.giftTitle}</h2>
+                <p className={styles.sectionSubtitle}>{content.giftMessage}</p>
+              </div>
 
-      {/* =========================================================================
+              {content.giftAccounts.length > 0 && (
+                <div
+                  className={styles.coupleGrid}
+                  style={
+                    content.giftAccounts.length === 1
+                      ? { maxWidth: '440px', margin: '0 auto' }
+                      : undefined
+                  }
+                >
+                  {content.giftAccounts.map((acc, idx) => (
+                    <article key={idx} className={`${styles.baroqueCard} text-left flex flex-col justify-between`}>
+                      <div>
+                        <span className="font-serif inline-block px-3 py-1 rounded-lg bg-[#E5C88E]/15 border border-[#E5C88E]/30 text-[#F4DFB0] font-bold text-lg mb-3">
+                          {acc.bankName}
+                        </span>
+                        <p className="text-xs uppercase tracking-wider text-[#D2C2B0] mb-1">
+                          Nomor Rekening
+                        </p>
+                        <p className="font-mono text-2xl font-bold text-white tracking-wider mb-2">
+                          {acc.accountNumber}
+                        </p>
+                        <p className="text-sm text-[#E5C88E] mb-5">
+                          a.n. {acc.accountHolder}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        className={styles.btnRoyalOutline}
+                        onClick={() =>
+                          handleCopyAccount(acc.accountNumber, idx, acc.bankName)
+                        }
+                      >
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                        </svg>
+                        <span>
+                          {copyStatus[idx] ? 'Nomor Tersalin ✓' : 'Salin Nomor Rekening'}
+                        </span>
+                      </button>
+                    </article>
+                  ))}
+                </div>
+              )}
+
+              <QrisGiftCard
+                qrisUrl={media.qrisUrl}
+                coupleName={`${content.partnerOneName} & ${content.partnerTwoName}`}
+                theme="royal-velvet"
+              />
+            </div>
+          </section>
+        )}
+
+        {/* =========================================================================
            SECTION 8: UNTAIAN DOA & PESAN RESTU (ROYAL GUESTBOOK)
            ========================================================================= */}
-      <section id="sec-wishes" className={styles.irviteSection}>
-        <div className={styles.containerShell} style={{ maxWidth: '680px' }}>
-          <div className={`${styles.revealItem} ${styles.isShown} text-center`}>
-            <span className={styles.sectionEyebrow}>Royal Wishes &amp; Blessings</span>
-            <h2 className={styles.sectionHeading}>Untaian Doa &amp; Pesan Restu</h2>
-            <p className={styles.sectionSubtitle}>
-              Tuliskan doa tulus dan ucapan selamat penuh berkah untuk mengiringi
-              langkah mulia kedua mempelai.
-            </p>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E5C88E]/15 border border-[#E5C88E]/30 text-[#E5C88E] text-xs font-semibold mt-3">
-              <span>{wishes.length} Doa Restu Masuk</span>
-            </div>
-          </div>
-
-          {/* Form Kirim Doa Restu */}
-          <form
-            onSubmit={handleWishSubmit}
-            className={`${styles.baroqueCard} ${styles.wishesFormCard}`}
-          >
-            <div className={styles.formFieldGroup}>
-              <div className="flex justify-between items-baseline mb-1">
-                <label className={styles.formLabel}>Nama Anda / Tamu Kehormatan</label>
-                <span className="text-[10px] text-[#D2C2B0]/80">{formName.length}/120</span>
-              </div>
-              <input
-                type="text"
-                className={styles.formControl}
-                maxLength={120}
-                value={formName}
-                onChange={(e) => setFormName(e.target.value)}
-                placeholder="Tuliskan nama Anda..."
-                required
-              />
-            </div>
-
-            <div className={styles.formFieldGroup}>
-              <div className="flex justify-between items-baseline mb-1">
-                <label className={styles.formLabel}>Untaian Doa &amp; Pesan Restu</label>
-                <span className="text-[10px] text-[#D2C2B0]/80">{formMsg.length}/500</span>
-              </div>
-              <textarea
-                className={styles.formControl}
-                rows={3}
-                maxLength={500}
-                value={formMsg}
-                onChange={(e) => setFormMsg(e.target.value)}
-                placeholder="Tuliskan ucapan selamat dan doa tulus untuk kedua mempelai..."
-                required
-              />
-            </div>
-
-            <button
-              type="submit"
-              className={styles.btnRoyalGold}
-              disabled={isSubmittingWish}
-            >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-              </svg>
-              <span>{isSubmittingWish ? 'Mengirimkan…' : 'Kirim Untaian Doa'}</span>
-            </button>
-          </form>
-
-          {/* Feed Doa Restu */}
-          <div className={styles.wishesFeed}>
-            {wishes.length > 0 ? (
-              wishes.map((w, idx) => (
-                <div key={idx} className={styles.wishEntry}>
-                  <div className="flex items-center gap-3 mb-2">
-                    <div className={styles.wishAvatar}>
-                      <span>{w.name.charAt(0).toUpperCase()}</span>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <strong className="font-serif text-base text-[#F4DFB0] block truncate">
-                        {w.name}
-                      </strong>
-                      <span className="text-[10px] text-[#D2C2B0]">{w.createdAt}</span>
-                    </div>
-                  </div>
-                  <p className="text-xs sm:text-sm text-[#F9F4EC] leading-relaxed pl-11">
-                    {w.message}
-                  </p>
-                </div>
-              ))
-            ) : (
-              <div className="text-center py-10 px-4 rounded-xl border border-dashed border-[#E5C88E]/30 bg-[#14080B]/60 text-[#D2C2B0]">
-                <strong className="block text-sm text-[#F4DFB0] mb-1">Belum Ada Untaian Doa</strong>
-                <p className="text-xs max-w-xs mx-auto">Jadilah yang pertama menitipkan doa dan ucapan restu bagi kedua mempelai.</p>
-              </div>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* =========================================================================
-           SECTION 9: KONFIRMASI KEHADIRAN & AKSES MASUK (RSVP & DIGITAL PASS)
-           ========================================================================= */}
-      {showRsvpAndQr && (
-        <section id="sec-rsvp" className={styles.irviteSection}>
-          <div className={styles.containerShell} style={{ maxWidth: '820px' }}>
+        <section id="sec-wishes" className={styles.irviteSection}>
+          <div className={styles.containerShell} style={{ maxWidth: '680px' }}>
             <div className={`${styles.revealItem} ${styles.isShown} text-center`}>
-              <span className={styles.sectionEyebrow}>Guest Attendance &amp; Check-in</span>
-              <h2 className={styles.sectionHeading}>Konfirmasi Kehadiran &amp; QR Akses</h2>
+              <span className={styles.sectionEyebrow}>Royal Wishes &amp; Blessings</span>
+              <h2 className={styles.sectionHeading}>Untaian Doa &amp; Pesan Restu</h2>
               <p className={styles.sectionSubtitle}>
-                Kehadiran Bapak/Ibu/Saudara/i merupakan kehormatan istimewa bagi kami.
-                Mohon konfirmasikan kehadiran Anda dan simpan kode QR registrasi untuk pemindaian di lokasi acara.
+                Tuliskan doa tulus dan ucapan selamat penuh berkah untuk mengiringi
+                langkah mulia kedua mempelai.
               </p>
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E5C88E]/15 border border-[#E5C88E]/30 text-[#E5C88E] text-xs font-semibold mt-3">
+                <span>{wishes.length} Doa Restu Masuk</span>
+              </div>
             </div>
 
-            <div className={styles.rsvpGridContainer}>
-              <div className={styles.rsvpSectionSlot}>
-                <RsvpForm
-                  key={uniqueCode || 'preview-rsvp'}
-                  uniqueCode={uniqueCode || 'simulasi-tamu'}
-                  maxPax={data?.guest?.maxPax || 2}
-                  initialRsvp={
-                    data?.rsvp || {
-                      canRespond: true,
-                      response: 'PENDING',
-                      pax: 1,
-                    }
-                  }
-                  variant="royal-velvet"
+            {/* Form Kirim Doa Restu */}
+            <form
+              onSubmit={handleWishSubmit}
+              className={`${styles.baroqueCard} ${styles.wishesFormCard}`}
+            >
+              <div className={styles.formFieldGroup}>
+                <div className="flex justify-between items-baseline mb-1">
+                  <label className={styles.formLabel}>Nama Anda / Tamu Kehormatan</label>
+                  <span className="text-[10px] text-[#D2C2B0]/80">{formName.length}/120</span>
+                </div>
+                <input
+                  type="text"
+                  className={styles.formControl}
+                  maxLength={120}
+                  value={formName}
+                  onChange={(e) => setFormName(e.target.value)}
+                  placeholder="Tuliskan nama Anda..."
+                  required
                 />
               </div>
-              {showCheckInQr && (
-                <div className={styles.rsvpSectionSlot}>
-                  <QRDisplay
-                    canonicalUrl={
-                      canonicalUrl ||
-                      (uniqueCode ? getCanonicalInvitationUrl(uniqueCode) : null) ||
-                      'https://irvite.id/i/SIMULASI-TAMU'
-                    }
-                    guestName={guestName}
-                    maxPax={data?.guest?.maxPax || 2}
-                    tableNumber={data?.guest?.tableNumber}
-                    eventTitle={data?.event?.title}
-                    variant="royal-velvet"
-                  />
+
+              <div className={styles.formFieldGroup}>
+                <div className="flex justify-between items-baseline mb-1">
+                  <label className={styles.formLabel}>Untaian Doa &amp; Pesan Restu</label>
+                  <span className="text-[10px] text-[#D2C2B0]/80">{formMsg.length}/500</span>
+                </div>
+                <textarea
+                  className={styles.formControl}
+                  rows={3}
+                  maxLength={500}
+                  value={formMsg}
+                  onChange={(e) => setFormMsg(e.target.value)}
+                  placeholder="Tuliskan ucapan selamat dan doa tulus untuk kedua mempelai..."
+                  required
+                />
+              </div>
+
+              <button
+                type="submit"
+                className={styles.btnRoyalGold}
+                disabled={isSubmittingWish}
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                </svg>
+                <span>{isSubmittingWish ? 'Mengirimkan…' : 'Kirim Untaian Doa'}</span>
+              </button>
+            </form>
+
+            {/* Feed Doa Restu */}
+            <div className={styles.wishesFeed}>
+              {wishes.length > 0 ? (
+                wishes.map((w, idx) => (
+                  <div key={idx} className={styles.wishEntry}>
+                    <div className="flex items-center gap-3 mb-2">
+                      <div className={styles.wishAvatar}>
+                        <span>{w.name.charAt(0).toUpperCase()}</span>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <strong className="font-serif text-base text-[#F4DFB0] block truncate">
+                          {w.name}
+                        </strong>
+                        <span className="text-[10px] text-[#D2C2B0]">{w.createdAt}</span>
+                      </div>
+                    </div>
+                    <p className="text-xs sm:text-sm text-[#F9F4EC] leading-relaxed pl-11">
+                      {w.message}
+                    </p>
+                  </div>
+                ))
+              ) : (
+                <div className="text-center py-10 px-4 rounded-xl border border-dashed border-[#E5C88E]/30 bg-[#14080B]/60 text-[#D2C2B0]">
+                  <strong className="block text-sm text-[#F4DFB0] mb-1">Belum Ada Untaian Doa</strong>
+                  <p className="text-xs max-w-xs mx-auto">Jadilah yang pertama menitipkan doa dan ucapan restu bagi kedua mempelai.</p>
                 </div>
               )}
             </div>
           </div>
         </section>
-      )}
 
-      {/* =========================================================================
+        {/* =========================================================================
+           SECTION 9: KONFIRMASI KEHADIRAN & AKSES MASUK (RSVP & DIGITAL PASS)
+           ========================================================================= */}
+        {showRsvpAndQr && (
+          <section id="sec-rsvp" className={styles.irviteSection}>
+            <div className={styles.containerShell} style={{ maxWidth: '820px' }}>
+              <div className={`${styles.revealItem} ${styles.isShown} text-center`}>
+                <span className={styles.sectionEyebrow}>Guest Attendance &amp; Check-in</span>
+                <h2 className={styles.sectionHeading}>Konfirmasi Kehadiran &amp; QR Akses</h2>
+                <p className={styles.sectionSubtitle}>
+                  Kehadiran Bapak/Ibu/Saudara/i merupakan kehormatan istimewa bagi kami.
+                  Mohon konfirmasikan kehadiran Anda dan simpan kode QR registrasi untuk pemindaian di lokasi acara.
+                </p>
+              </div>
+
+              <div className={styles.rsvpGridContainer}>
+                <div className={styles.rsvpSectionSlot}>
+                  <RsvpForm
+                    key={uniqueCode || 'preview-rsvp'}
+                    uniqueCode={uniqueCode || 'simulasi-tamu'}
+                    maxPax={data?.guest?.maxPax || 2}
+                    initialRsvp={
+                      data?.rsvp || {
+                        canRespond: true,
+                        response: 'PENDING',
+                        pax: 1,
+                      }
+                    }
+                    variant="royal-velvet"
+                  />
+                </div>
+                {showCheckInQr && (
+                  <div className={styles.rsvpSectionSlot}>
+                    <QRDisplay
+                      canonicalUrl={
+                        canonicalUrl ||
+                        (uniqueCode ? getCanonicalInvitationUrl(uniqueCode) : null) ||
+                        'https://irvite.id/i/SIMULASI-TAMU'
+                      }
+                      guestName={guestName}
+                      maxPax={data?.guest?.maxPax || 2}
+                      tableNumber={data?.guest?.tableNumber}
+                      eventTitle={data?.event?.title}
+                      variant="royal-velvet"
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* =========================================================================
            SECTION 10: PENUTUP & SALAM HORMAT
            ========================================================================= */}
-      <footer id="sec-closing" className={styles.irviteSection} style={{ paddingBottom: '128px', textAlign: 'center' }}>
-        <div className={styles.containerShell} style={{ maxWidth: '580px' }}>
-          <div className={styles.royalDomeFrame} style={{ width: '180px', height: '240px' }}>
-            <div className={styles.royalDomeInner}>
-              <img
-                src={media.heroPhotoUrl}
-                alt={`${content.partnerOneName} & ${content.partnerTwoName}`}
-              />
+        <footer id="sec-closing" className={styles.irviteSection} style={{ paddingBottom: '128px', textAlign: 'center' }}>
+          <div className={styles.containerShell} style={{ maxWidth: '580px' }}>
+            <div className={styles.royalDomeFrame} style={{ width: '180px', height: '240px' }}>
+              <div className={styles.royalDomeInner}>
+                <img
+                  src={media.heroPhotoUrl}
+                  alt={`${content.partnerOneName} & ${content.partnerTwoName}`}
+                />
+              </div>
             </div>
+
+            <p className="font-serif italic text-base sm:text-lg text-[#F9F4EC] leading-relaxed mb-6">
+              {content.closingMessage}
+            </p>
+
+            <span className={styles.sectionEyebrow}>Kami Yang Berbahagia</span>
+            <h2 className="font-serif text-3xl sm:text-4xl font-bold text-[#F4DFB0] mb-2">
+              {content.partnerOneName} &amp; {content.partnerTwoName}
+            </h2>
+            <p className="text-xs text-[#D2C2B0] tracking-widest uppercase">
+              Beserta Keluarga Besar Kedua Mempelai
+            </p>
           </div>
-
-          <p className="font-serif italic text-base sm:text-lg text-[#F9F4EC] leading-relaxed mb-6">
-            {content.closingMessage}
-          </p>
-
-          <span className={styles.sectionEyebrow}>Kami Yang Berbahagia</span>
-          <h2 className="font-serif text-3xl sm:text-4xl font-bold text-[#F4DFB0] mb-2">
-            {content.partnerOneName} &amp; {content.partnerTwoName}
-          </h2>
-          <p className="text-xs text-[#D2C2B0] tracking-widest uppercase">
-            Beserta Keluarga Besar Kedua Mempelai
-          </p>
-        </div>
-      </footer>
-    </main>
+        </footer>
+      </main>
 
       {/* =========================================================================
            FLOATING BOTTOM NAVIGATION BAR

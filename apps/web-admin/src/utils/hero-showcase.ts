@@ -388,28 +388,28 @@ export const BUILT_IN_THUMBNAIL_CHOICES: ReadonlyArray<{
   label: string;
   url: string;
 }> = [
-  { label: 'Aetheria Thumbnail', url: '/templates/aetheria/thumbnail.webp' },
-  {
-    label: 'Sekar Kedaton Thumbnail',
-    url: '/templates/sekar-kedaton/thumbnail.webp',
-  },
-  {
-    label: 'Ranah Cinta Thumbnail',
-    url: '/templates/ranah-cinta/thumbnail.webp',
-  },
-  {
-    label: 'Opaline Nocturne Thumbnail',
-    url: '/templates/opaline-nocturne/thumbnail.webp',
-  },
-  {
-    label: 'Royal Velvet Thumbnail',
-    url: '/templates/royal-velvet/thumbnail.webp',
-  },
-  {
-    label: 'Swarga Dewata Thumbnail',
-    url: '/templates/swarga-dewata/thumbnail.webp',
-  },
-];
+    { label: 'Aetheria Thumbnail', url: '/templates/aetheria/thumbnail.webp' },
+    {
+      label: 'Sekar Kedaton Thumbnail',
+      url: '/templates/sekar-kedaton/thumbnail.webp',
+    },
+    {
+      label: 'Ranah Cinta Thumbnail',
+      url: '/templates/ranah-cinta/thumbnail.webp',
+    },
+    {
+      label: 'Opaline Nocturne Thumbnail',
+      url: '/templates/opaline-nocturne/thumbnail.webp',
+    },
+    {
+      label: 'Royal Velvet Thumbnail',
+      url: '/templates/royal-velvet/thumbnail.webp',
+    },
+    {
+      label: 'Swarga Dewata Thumbnail',
+      url: '/templates/swarga-dewata/thumbnail.webp',
+    },
+  ];
 
 export const LUXURY_ACCENT_SWATCHES = [
   '#d8b87e',

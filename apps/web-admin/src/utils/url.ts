@@ -1,4 +1,4 @@
-function remapLegacyPreviewOrigin(baseUrl: string): string {
+export function remapLegacyPreviewOrigin(baseUrl: string): string {
   if (
     baseUrl.includes('irvite-ez56n3ver') ||
     baseUrl.includes('irvite-id-57xk') ||
@@ -8,6 +8,20 @@ function remapLegacyPreviewOrigin(baseUrl: string): string {
     return 'https://irvite-id.vercel.app';
   }
   return baseUrl;
+}
+
+export function getCanonicalInvitationOrigin(
+  env: Record<string, string | undefined> = process.env,
+): string {
+  const raw =
+    env.NEXT_PUBLIC_INVITATION_ORIGIN?.trim() ||
+    env.PUBLIC_INVITATION_URL?.trim();
+  if (raw) {
+    return remapLegacyPreviewOrigin(raw).replace(/\/+$/, '');
+  }
+  const isVercel = Boolean(env.VERCEL && env.VERCEL !== 'undefined' && env.VERCEL !== '0');
+  const isProd = env.NODE_ENV === 'production' || isVercel;
+  return isProd ? 'https://irvite-id.vercel.app' : 'http://localhost:3002';
 }
 
 export const PREVIEW_API_UNCONFIGURED_MESSAGE = 'API preview tidak dikonfigurasi';

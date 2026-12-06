@@ -14,7 +14,7 @@ import { useState, useEffect, use, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 
-const emptySubscribe = () => () => {};
+const emptySubscribe = () => () => { };
 import Link from 'next/link';
 import { TableSkeleton } from '@/components/table-skeleton';
 import { buildExportUrl } from '../../utils/export-url-builder';

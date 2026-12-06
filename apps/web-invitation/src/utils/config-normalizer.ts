@@ -42,12 +42,96 @@ const VALID_SECTION_IDS = [
   "closing",
 ];
 
+export interface NormalizedLayoutConfig {
+  coverStyle: "full" | "arch" | "card";
+  cardStyle: "solid" | "glass" | "outline";
+  cornerRadius: "sharp" | "soft" | "rounded";
+  photoFrame: "arch" | "circle" | "oval" | "rounded";
+  galleryStyle: "grid" | "masonry" | "carousel";
+  sectionDivider: "line" | "diamond" | "wave" | "none";
+  bgOverlayTone: "dark" | "light";
+  bgOverlayOpacity: number;
+  navbarStyle: "floating-pill" | "docked" | "dots" | "none";
+}
+
+export interface NormalizedEntranceConfig {
+  coverTransition: "slide-up" | "fade-zoom" | "split-curtain";
+  sectionReveal: "fade-up" | "scale-in" | "slide-alternate" | "blur-reveal" | "none";
+  speed: "fast" | "normal" | "elegant";
+}
+
+export interface NormalizedBackgroundMediaConfig {
+  type: "color" | "image" | "video";
+  scope: "cover" | "page";
+  posterAssetOrder?: number;
+}
+
+export interface NormalizedCatalogMetaConfig {
+  category?: string;
+  tagline?: string;
+  language: "id" | "en";
+}
+
+export interface NormalizedAnimatedLayerConfig {
+  id: string;
+  assetOrder: number;
+  label: string;
+  scope: "cover" | "hero" | "floating";
+  x: number;
+  y: number;
+  width: number;
+  zIndex: number;
+  opacity: number;
+  enterAnimation: "fade-in" | "zoom-in" | "slide-up" | "none";
+  animation: "none" | "float-slow" | "float-reverse" | "fly-across" | "sway-gentle" | "pulse-glow";
+  durationSec: number;
+  parallax: boolean;
+  hidden: boolean;
+}
+
+export interface NormalizedTemplateConfig {
+  version: number;
+  theme: {
+    primaryColor: string;
+    secondaryColor: string;
+    backgroundColor: string;
+    textColor: string;
+  };
+  typography: {
+    headingFont: string;
+    bodyFont: string;
+  };
+  sections: Array<{
+    id: string;
+    enabled: boolean;
+    order: number;
+    variant: string;
+  }>;
+  layout?: NormalizedLayoutConfig;
+  entrance?: NormalizedEntranceConfig;
+  backgroundMedia?: NormalizedBackgroundMediaConfig;
+  catalogMeta?: NormalizedCatalogMetaConfig;
+  animatedLayers?: NormalizedAnimatedLayerConfig[];
+}
+
+function clampNum(val: unknown, min: number, max: number, fallback: number): number {
+  return typeof val === "number" && Number.isFinite(val)
+    ? Math.min(max, Math.max(min, val))
+    : fallback;
+}
+
+function oneOf<T extends string>(val: unknown, allowed: readonly T[], fallback: T): T {
+  return typeof val === "string" && (allowed as readonly string[]).includes(val)
+    ? (val as T)
+    : fallback;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-export function normalizeConfig(rawConfig: unknown) {
-  const config = structuredClone(DEFAULT_CONFIG);
+export function normalizeConfig(rawConfig: unknown): NormalizedTemplateConfig {
+  const config: NormalizedTemplateConfig = structuredClone(DEFAULT_CONFIG);
 
   if (!isRecord(rawConfig)) {
     return config;
@@ -151,6 +235,72 @@ export function normalizeConfig(rawConfig: unknown) {
 
     safeSections.sort((a, b) => a.order - b.order);
     config.sections = safeSections;
+  }
+
+  if (isRecord(rawConfig.layout)) {
+    config.layout = {
+      coverStyle: oneOf(rawConfig.layout.coverStyle, ["full", "arch", "card"], "full"),
+      cardStyle: oneOf(rawConfig.layout.cardStyle, ["solid", "glass", "outline"], "solid"),
+      cornerRadius: oneOf(rawConfig.layout.cornerRadius, ["sharp", "soft", "rounded"], "soft"),
+      photoFrame: oneOf(rawConfig.layout.photoFrame, ["arch", "circle", "oval", "rounded"], "arch"),
+      galleryStyle: oneOf(rawConfig.layout.galleryStyle, ["grid", "masonry", "carousel"], "grid"),
+      sectionDivider: oneOf(rawConfig.layout.sectionDivider, ["line", "diamond", "wave", "none"], "diamond"),
+      bgOverlayTone: oneOf(rawConfig.layout.bgOverlayTone, ["dark", "light"], "dark"),
+      bgOverlayOpacity: clampNum(rawConfig.layout.bgOverlayOpacity, 0, 0.85, 0.35),
+      navbarStyle: oneOf(rawConfig.layout.navbarStyle, ["floating-pill", "docked", "dots", "none"], "floating-pill"),
+    };
+  }
+
+  if (isRecord(rawConfig.entrance)) {
+    config.entrance = {
+      coverTransition: oneOf(rawConfig.entrance.coverTransition, ["slide-up", "fade-zoom", "split-curtain"], "slide-up"),
+      sectionReveal: oneOf(rawConfig.entrance.sectionReveal, ["fade-up", "scale-in", "slide-alternate", "blur-reveal", "none"], "fade-up"),
+      speed: oneOf(rawConfig.entrance.speed, ["fast", "normal", "elegant"], "normal"),
+    };
+  }
+
+  if (isRecord(rawConfig.backgroundMedia)) {
+    config.backgroundMedia = {
+      type: oneOf(rawConfig.backgroundMedia.type, ["color", "image", "video"], "color"),
+      scope: oneOf(rawConfig.backgroundMedia.scope, ["cover", "page"], "cover"),
+      posterAssetOrder:
+        typeof rawConfig.backgroundMedia.posterAssetOrder === "number" &&
+        Number.isInteger(rawConfig.backgroundMedia.posterAssetOrder) &&
+        rawConfig.backgroundMedia.posterAssetOrder >= 0 &&
+        rawConfig.backgroundMedia.posterAssetOrder <= 7
+          ? rawConfig.backgroundMedia.posterAssetOrder
+          : undefined,
+    };
+  }
+
+  if (isRecord(rawConfig.catalogMeta)) {
+    config.catalogMeta = {
+      category: typeof rawConfig.catalogMeta.category === "string" ? rawConfig.catalogMeta.category.slice(0, 40) : undefined,
+      tagline: typeof rawConfig.catalogMeta.tagline === "string" ? rawConfig.catalogMeta.tagline.slice(0, 140) : undefined,
+      language: oneOf(rawConfig.catalogMeta.language, ["id", "en"], "id"),
+    };
+  }
+
+  if (Array.isArray(rawConfig.animatedLayers)) {
+    config.animatedLayers = rawConfig.animatedLayers
+      .filter((item): item is Record<string, unknown> => isRecord(item) && typeof item.id === "string")
+      .slice(0, 8)
+      .map((item) => ({
+        id: String(item.id).slice(0, 40),
+        assetOrder: Math.round(clampNum(item.assetOrder, 0, 7, 0)),
+        label: typeof item.label === "string" ? item.label.slice(0, 60) : "Ornamen",
+        scope: oneOf(item.scope, ["cover", "hero", "floating"], "cover"),
+        x: clampNum(item.x, 0, 100, 50),
+        y: clampNum(item.y, 0, 100, 30),
+        width: clampNum(item.width, 5, 100, 22),
+        zIndex: Math.round(clampNum(item.zIndex, 1, 10, 4)),
+        opacity: clampNum(item.opacity, 0.1, 1, 1),
+        enterAnimation: oneOf(item.enterAnimation, ["fade-in", "zoom-in", "slide-up", "none"], "fade-in"),
+        animation: oneOf(item.animation, ["none", "float-slow", "float-reverse", "fly-across", "sway-gentle", "pulse-glow"], "float-slow"),
+        durationSec: clampNum(item.durationSec, 2, 20, 6),
+        parallax: Boolean(item.parallax),
+        hidden: Boolean(item.hidden),
+      }));
   }
 
   return config;

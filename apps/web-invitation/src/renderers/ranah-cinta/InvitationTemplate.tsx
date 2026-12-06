@@ -185,20 +185,20 @@ export default function InvitationTemplate({
 
   const longDate = isValidDate
     ? new Intl.DateTimeFormat('id-ID', {
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-        timeZone: data.event.timeZone || 'Asia/Jakarta',
-      }).format(dateObj)
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      timeZone: data.event.timeZone || 'Asia/Jakarta',
+    }).format(dateObj)
     : data.event.dateLabel || '';
 
   const dayNumber = isValidDate ? String(dateObj.getDate()) : '22';
   const monthName = isValidDate
     ? new Intl.DateTimeFormat('id-ID', {
-        month: 'long',
-        timeZone: data.event.timeZone || 'Asia/Jakarta',
-      }).format(dateObj)
+      month: 'long',
+      timeZone: data.event.timeZone || 'Asia/Jakarta',
+    }).format(dateObj)
     : 'November';
   const yearNumber = isValidDate ? String(dateObj.getFullYear()) : '2026';
 
@@ -264,7 +264,7 @@ export default function InvitationTemplate({
     setOpened(true);
     window.scrollTo({ top: 0, behavior: 'instant' });
     if (data.musicUrl && audioRef.current) {
-      audioRef.current.play().then(() => setPlaying(true)).catch(() => {});
+      audioRef.current.play().then(() => setPlaying(true)).catch(() => { });
     }
   };
 

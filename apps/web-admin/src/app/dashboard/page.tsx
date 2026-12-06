@@ -184,8 +184,8 @@ export default function DashboardPage() {
     platformFeeRevenueLabel: 'Rp 4.902.000',
   });
   const [ticketingEvents, setTicketingEvents] = useState<PublicTicketingEvent[]>(PUBLIC_TICKETING_EVENTS);
-  const [csLookupCode, setCsLookupCode] = useState('ORD-IRV-2026-8821');
-  const [csNewEmail, setCsNewEmail] = useState('rizky.pratama@gmail.com');
+  const [csLookupCode, setCsLookupCode] = useState('');
+  const [csNewEmail, setCsNewEmail] = useState('');
   const [csLoading, setCsLoading] = useState(false);
   const [csFeedback, setCsFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [dashFilter, setDashFilter] = useState<'all' | 'wedding' | 'tickets'>('all');
@@ -1278,8 +1278,8 @@ export default function DashboardPage() {
             </div>
           )}
 
-          {/* Section: CS Fast-Resolution — Koreksi Typo Email 5 Detik (hanya tampil saat 'all' atau 'tickets') */}
-          {dashFilter !== 'wedding' && (
+          {/* Section: CS Fast-Resolution — Koreksi Typo Email 5 Detik (khusus tab 'tickets') */}
+          {dashFilter === 'tickets' && (
             <div className="dash-panel">
               <div className="dash-panel__header">
                 <div className="dash-panel__title-group">
@@ -1342,44 +1342,6 @@ export default function DashboardPage() {
             </div>
           )}
 
-          {/* Section: Template Katalog Overview — hanya tampil saat 'all' atau 'wedding' */}
-          {dashFilter !== 'tickets' && (
-            <div className="dash-panel">
-              <div className="dash-panel__header">
-                <div className="dash-panel__title-group">
-                  <h2 className="dash-panel__title">Template Undangan Siap Pakai</h2>
-                  <span className="dash-panel__subtitle">
-                    Desain tetap berbasis kode dengan estetika terkurasi.
-                  </span>
-                </div>
-              </div>
-              <div className="dash-panel__body">
-                <div className="dash-tpl-showcase">
-                  <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                    Setiap template di IRVITE memiliki tipografi dan layout dengan ketentuan baku untuk performa optimal di seluruh perangkat.
-                  </p>
-
-                  <div className="dash-tpl-pill-list">
-                    {!loading && templateHighlights.length === 0 && <p>Belum ada template tersedia.</p>}
-                    {templateHighlights.map((tpl) => (
-                      <div key={tpl.id} className="dash-tpl-pill">
-                        <span className="dash-tpl-pill__name">{tpl.name}</span>
-                        <span className="dash-tpl-pill__tag">{tpl.themeCode}</span>
-                      </div>
-                    ))}
-                  </div>
-
-                  <Link
-                    href="/templates"
-                    className="btn btn-secondary btn-sm"
-                    style={{ width: '100%', marginTop: '0.25rem' }}
-                  >
-                    Buka Katalog Lengkap <IconArrowRight />
-                  </Link>
-                </div>
-              </div>
-            </div>
-          )}
         </div>
       </div>
 

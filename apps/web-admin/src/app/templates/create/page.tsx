@@ -10,7 +10,7 @@ export default function CreateTemplatePage() {
   const router = useRouter();
   const [authorized, setAuthorized] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [creationMode, setCreationMode] = useState<'import' | 'manual'>('import');
+  const [creationMode, setCreationMode] = useState<'import' | 'manual'>('manual');
 
   useEffect(() => {
     const checkRole = async () => {
@@ -28,7 +28,7 @@ export default function CreateTemplatePage() {
         const data = await res.json();
         const role = data.user?.role;
 
-        if (role !== 'SUPER_ADMIN') {
+        if (role !== 'SUPER_ADMIN' && role !== 'TEMPLATE_EDITOR') {
           router.push('/templates');
           return;
         }
@@ -58,13 +58,10 @@ export default function CreateTemplatePage() {
 
   if (creationMode === 'manual') {
     return (
-      <div>
-        <div className="creation-mode-switch" role="tablist" aria-label="Cara menambah template">
-          <button type="button" role="tab" aria-selected="false" onClick={() => setCreationMode('import')}>Impor JSON / ZIP</button>
-          <button type="button" role="tab" aria-selected="true">Buat dari desain dasar</button>
-        </div>
-        <TemplateStudio mode="create" />
-      </div>
+      <TemplateStudio
+        mode="create"
+        onSwitchToImport={() => setCreationMode('import')}
+      />
     );
   }
 

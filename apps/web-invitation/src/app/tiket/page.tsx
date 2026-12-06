@@ -4762,9 +4762,9 @@ export default function ClientTicketingPage() {
                         (email.startsWith('rizky')
                           ? 'Rizky Pratama'
                           : email
-                              .split('@')[0]
-                              .replace(/[._-]+/g, ' ')
-                              .replace(/\b\w/g, (c) => c.toUpperCase()));
+                            .split('@')[0]
+                            .replace(/[._-]+/g, ' ')
+                            .replace(/\b\w/g, (c) => c.toUpperCase()));
                       completeAuthSession({
                         mode: 'email',
                         name: derivedName,

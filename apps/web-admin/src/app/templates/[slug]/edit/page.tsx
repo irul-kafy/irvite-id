@@ -14,6 +14,7 @@ interface TemplateDetail {
   id: string;
   name: string;
   themeCode: string;
+  status?: string;
   config?: TemplateConfigV1 | null;
   assets?: Array<{ id: string; slot: 'thumbnail' | 'background' | 'ornament' | 'music'; order: number; mimeType: string }>;
 }
@@ -23,6 +24,7 @@ export default function EditTemplatePage({ params }: EditTemplatePageProps) {
   const router = useRouter();
 
   const [template, setTemplate] = useState<TemplateDetail | null>(null);
+  const [userRole, setUserRole] = useState<string>('SUPER_ADMIN');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,10 +48,11 @@ export default function EditTemplatePage({ params }: EditTemplatePageProps) {
         const meData = await meRes.json();
         const role = meData.user?.role;
 
-        if (role !== 'SUPER_ADMIN') {
+        if (role !== 'SUPER_ADMIN' && role !== 'TEMPLATE_EDITOR') {
           router.push('/templates');
           return;
         }
+        setUserRole(role);
 
         // 2. Fetch template detail
         const tplRes = await fetch(`/api/templates/${templateId}`);
@@ -110,9 +113,11 @@ export default function EditTemplatePage({ params }: EditTemplatePageProps) {
     <TemplateStudio
       mode="edit"
       templateId={template.id}
+      userRole={userRole}
       initialData={{
         name: template.name,
         themeCode: template.themeCode,
+        status: template.status,
         config: template.config,
         assets: template.assets,
       }}

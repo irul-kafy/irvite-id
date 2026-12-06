@@ -48,7 +48,7 @@ export default function StaffClient() {
   const [statusFilter, setStatusFilter] = useState<
     "all" | "active" | "inactive"
   >("all");
-  const [roleFilter, setRoleFilter] = useState<"ALL" | "ADMIN" | "STAFF">("ALL");
+  const [roleFilter, setRoleFilter] = useState<"ALL" | "ADMIN" | "STAFF" | "TEMPLATE_EDITOR">("ALL");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notification, setNotification] = useState<{
@@ -61,7 +61,7 @@ export default function StaffClient() {
   const [createEmail, setCreateEmail] = useState("");
   const [createPassword, setCreatePassword] = useState("");
   const [createConfirmPassword, setCreateConfirmPassword] = useState("");
-  const [createRole, setCreateRole] = useState<"STAFF" | "ADMIN">("STAFF");
+  const [createRole, setCreateRole] = useState<"STAFF" | "ADMIN" | "TEMPLATE_EDITOR">("STAFF");
   const [createLoading, setCreateLoading] = useState(false);
   const [createError, setCreateError] = useState("");
 
@@ -339,7 +339,7 @@ export default function StaffClient() {
       setShowCreateModal(false);
       setNotification({
         type: "success",
-        message: `Akun ${createRole === "ADMIN" ? "Admin (WO)" : "Operator Staff"} berhasil dibuat.`,
+        message: `Akun ${createRole === "ADMIN" ? "Admin (WO)" : createRole === "TEMPLATE_EDITOR" ? "Desainer / Editor Template" : "Operator Staff"} berhasil dibuat.`,
       });
       refreshStaffList();
     } catch {
@@ -592,13 +592,14 @@ export default function StaffClient() {
               className="staff-filter-select"
               value={roleFilter}
               onChange={(e) => {
-                setRoleFilter(e.target.value as "ALL" | "ADMIN" | "STAFF");
+                setRoleFilter(e.target.value as "ALL" | "ADMIN" | "STAFF" | "TEMPLATE_EDITOR");
                 setPage(1);
               }}
             >
               <option value="ALL">Semua Peran</option>
               <option value="ADMIN">Admin (WO)</option>
               <option value="STAFF">Staff Scanner</option>
+              <option value="TEMPLATE_EDITOR">Editor Template</option>
             </select>
           </div>
 
@@ -825,16 +826,19 @@ export default function StaffClient() {
                     className="staff-filter-select"
                     style={{ width: "100%", padding: "0.625rem" }}
                     value={createRole}
-                    onChange={(e) => setCreateRole(e.target.value as "STAFF" | "ADMIN")}
+                    onChange={(e) => setCreateRole(e.target.value as "STAFF" | "ADMIN" | "TEMPLATE_EDITOR")}
                     disabled={createLoading}
                   >
                     <option value="STAFF">Staff (Operator Scanner Check-In)</option>
                     <option value="ADMIN">Admin (Pengelola Acara / Wedding Organizer)</option>
+                    <option value="TEMPLATE_EDITOR">Editor Template (Desainer Katalog)</option>
                   </select>
                   <div className="form-hint">
                     {createRole === "ADMIN"
                       ? "Admin dapat membuat & mengelola acara, mengimpor/mengedit daftar tamu, dan melihat laporan."
-                      : "Staff hanya dapat memindai tiket / QR check-in pada acara yang ditugaskan."}
+                      : createRole === "TEMPLATE_EDITOR"
+                        ? "Editor Template hanya dapat mengakses Studio Template untuk membuat & mengedit draft template tanpa akses data pesanan atau tamu."
+                        : "Staff hanya dapat memindai tiket / QR check-in pada acara yang ditugaskan."}
                   </div>
                 </div>
 
@@ -1050,13 +1054,13 @@ export default function StaffClient() {
                 style={
                   targetToggleStaff.isActive
                     ? {
-                        background: "#dc2626",
-                        color: "#fff",
-                        border: "none",
-                        padding: "0.4rem 1rem",
-                        borderRadius: "var(--radius-sm, 6px)",
-                        cursor: "pointer",
-                      }
+                      background: "#dc2626",
+                      color: "#fff",
+                      border: "none",
+                      padding: "0.4rem 1rem",
+                      borderRadius: "var(--radius-sm, 6px)",
+                      cursor: "pointer",
+                    }
                     : undefined
                 }
               >

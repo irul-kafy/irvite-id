@@ -70,7 +70,7 @@ export interface OrderItem {
   notes: string | null;
   createdAt: string;
   updatedAt: string;
-  event: {
+  event?: {
     id: string;
     title: string;
     slug: string;
@@ -82,7 +82,7 @@ export interface OrderItem {
       name: string;
       themeCode: string;
     } | null;
-  };
+  } | null;
 }
 
 export function formatRupiah(amount: number): string {
@@ -201,7 +201,7 @@ export default function OrdersPage() {
           setUserRole(data.user.role);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     fetch('/api/pricing-config', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
@@ -210,7 +210,7 @@ export default function OrdersPage() {
           setMasterConfig(normalizeMasterPricingConfig(cfg));
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   const fetchOrders = async () => {
@@ -245,8 +245,8 @@ export default function OrdersPage() {
         throw new Error(errorData.message || 'Gagal mengambil daftar pesanan');
       }
       const data = await res.json();
-      setOrders(data.data || []);
-      setCounts(data.counts || {});
+      setOrders(Array.isArray(data?.data) ? data.data : []);
+      setCounts(data?.counts && typeof data.counts === 'object' ? data.counts : {});
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Terjadi kesalahan sistem');
     } finally {
@@ -304,9 +304,9 @@ export default function OrdersPage() {
     setNewStatus(order.status);
     setNewPaymentProof(order.paymentProofMediaId || '');
     setNotes(order.notes || '');
-    if (order.event.activeUntil) {
+    if (order.event?.activeUntil) {
       const d = new Date(order.event.activeUntil);
-      setNewActiveUntil(d.toISOString().split('T')[0]);
+      setNewActiveUntil(!isNaN(d.getTime()) ? d.toISOString().split('T')[0] : '');
     } else {
       setNewActiveUntil('');
     }
@@ -333,11 +333,11 @@ export default function OrdersPage() {
     });
     const hasSaCustom = Boolean(
       savedSa &&
-        (savedSa.customPackageName ||
-          savedSa.customMaxGuests ||
-          savedSa.unitPrices ||
-          (savedSa.customLineItems && savedSa.customLineItems.length > 0) ||
-          savedSa.entitlements),
+      (savedSa.customPackageName ||
+        savedSa.customMaxGuests ||
+        savedSa.unitPrices ||
+        (savedSa.customLineItems && savedSa.customLineItems.length > 0) ||
+        savedSa.entitlements),
     );
     setEnableSuperAdminCustom(hasSaCustom);
     setCustomPackageName(
@@ -359,13 +359,13 @@ export default function OrdersPage() {
     setCustomGoogleSheetLive(
       Boolean(
         savedSa?.entitlements?.googleSheetLive ??
-          order.options?.entitlements?.googleSheetLive,
+        order.options?.entitlements?.googleSheetLive,
       ),
     );
     setCustomPostEventReport(
       Boolean(
         savedSa?.entitlements?.postEventReport ??
-          order.options?.entitlements?.postEventReport,
+        order.options?.entitlements?.postEventReport,
       ),
     );
     const origPrice =
@@ -547,16 +547,16 @@ export default function OrdersPage() {
           packageCode: newPackageCode || undefined,
           options: isSelectable
             ? {
-                extraPetugas: Number(newOptions.extraPetugas) || 0,
-                extraHoursPerPetugas:
-                  Number(newOptions.extraHoursPerPetugas) || 0,
-                supervisor: newOptions.supervisor ? 1 : 0,
-                akrilik: Boolean(newOptions.akrilik),
-                gladi: Boolean(newOptions.gladi),
-                capacityTier: isCapacityTier(newOptions.capacityTier)
-                  ? newOptions.capacityTier
-                  : 50,
-              }
+              extraPetugas: Number(newOptions.extraPetugas) || 0,
+              extraHoursPerPetugas:
+                Number(newOptions.extraHoursPerPetugas) || 0,
+              supervisor: newOptions.supervisor ? 1 : 0,
+              akrilik: Boolean(newOptions.akrilik),
+              gladi: Boolean(newOptions.gladi),
+              capacityTier: isCapacityTier(newOptions.capacityTier)
+                ? newOptions.capacityTier
+                : 50,
+            }
             : undefined,
           superAdminCustom: enableSuperAdminCustom
             ? superAdminPayload
@@ -694,8 +694,8 @@ export default function OrdersPage() {
                       acc +
                       Number(
                         o.serviceFeeAmount ??
-                          (o as unknown as { serviceFee?: number }).serviceFee ??
-                          (o.quantity ? o.quantity * 3000 : 3000)
+                        (o as unknown as { serviceFee?: number }).serviceFee ??
+                        (o.quantity ? o.quantity * 3000 : 3000)
                       ),
                     0
                   )
@@ -800,60 +800,60 @@ export default function OrdersPage() {
                     }
 
                     return filtered.map((tOrder) => (
-                    <tr key={tOrder.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                      <td style={{ padding: '0.85rem 1rem', fontWeight: 700, color: '#111814' }}>
-                        <code>{tOrder.orderCode}</code>
-                        <div style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 500, marginTop: '2px' }}>
-                          {tOrder.paymentMethod}
-                        </div>
-                      </td>
-                      <td style={{ padding: '0.85rem 1rem' }}>
-                        <div style={{ fontWeight: 600, color: '#111814' }}>{tOrder.buyerName}</div>
-                        <div style={{ fontSize: '0.75rem', color: '#475569' }}>{tOrder.buyerEmail}</div>
-                        <div style={{ fontSize: '0.75rem', color: '#059669' }}>{tOrder.buyerWhatsapp}</div>
-                      </td>
-                      <td style={{ padding: '0.85rem 1rem' }}>
-                        <div style={{ fontWeight: 600, color: '#0f766e' }}>{tOrder.eventTitle}</div>
-                        <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '2px' }}>
-                          Kode E-Ticket: {tOrder.tickets.map((t) => t.ticketCode).join(', ')}
-                        </div>
-                      </td>
-                      <td style={{ padding: '0.85rem 1rem' }}>
-                        <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '2px 6px', borderRadius: '4px', background: '#f1f5f9', color: '#334155' }}>
-                          {tOrder.quantity} Tiket
-                        </span>
-                        <div style={{ fontSize: '0.8125rem', fontWeight: 600, color: '#111814', marginTop: '3px' }}>
-                          {formatRupiah(tOrder.totalAmount)}
-                        </div>
-                      </td>
-                      <td style={{ padding: '0.85rem 1rem' }}>
-                        <span
-                          style={{
-                            display: 'inline-block',
-                            padding: '3px 8px',
-                            borderRadius: '12px',
-                            fontSize: '0.75rem',
-                            fontWeight: 600,
-                            background: '#ecfdf5',
-                            color: '#065f46',
-                            border: '1px solid #a7f3d0',
-                          }}
-                        >
-                          Lunas ({tOrder.status})
-                        </span>
-                      </td>
-                      <td style={{ padding: '0.85rem 1rem', textAlign: 'right' }}>
-                        <Link
-                          href="/dashboard"
-                          className="btn btn-secondary btn-sm"
-                          style={{ fontSize: '0.75rem' }}
-                        >
-                          Koreksi Email CS
-                        </Link>
-                      </td>
-                    </tr>
-                  ));
-                })()}
+                      <tr key={tOrder.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                        <td style={{ padding: '0.85rem 1rem', fontWeight: 700, color: '#111814' }}>
+                          <code>{tOrder.orderCode}</code>
+                          <div style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 500, marginTop: '2px' }}>
+                            {tOrder.paymentMethod}
+                          </div>
+                        </td>
+                        <td style={{ padding: '0.85rem 1rem' }}>
+                          <div style={{ fontWeight: 600, color: '#111814' }}>{tOrder.buyerName}</div>
+                          <div style={{ fontSize: '0.75rem', color: '#475569' }}>{tOrder.buyerEmail}</div>
+                          <div style={{ fontSize: '0.75rem', color: '#059669' }}>{tOrder.buyerWhatsapp}</div>
+                        </td>
+                        <td style={{ padding: '0.85rem 1rem' }}>
+                          <div style={{ fontWeight: 600, color: '#0f766e' }}>{tOrder.eventTitle}</div>
+                          <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '2px' }}>
+                            Kode E-Ticket: {tOrder.tickets.map((t) => t.ticketCode).join(', ')}
+                          </div>
+                        </td>
+                        <td style={{ padding: '0.85rem 1rem' }}>
+                          <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '2px 6px', borderRadius: '4px', background: '#f1f5f9', color: '#334155' }}>
+                            {tOrder.quantity} Tiket
+                          </span>
+                          <div style={{ fontSize: '0.8125rem', fontWeight: 600, color: '#111814', marginTop: '3px' }}>
+                            {formatRupiah(tOrder.totalAmount)}
+                          </div>
+                        </td>
+                        <td style={{ padding: '0.85rem 1rem' }}>
+                          <span
+                            style={{
+                              display: 'inline-block',
+                              padding: '3px 8px',
+                              borderRadius: '12px',
+                              fontSize: '0.75rem',
+                              fontWeight: 600,
+                              background: '#ecfdf5',
+                              color: '#065f46',
+                              border: '1px solid #a7f3d0',
+                            }}
+                          >
+                            Lunas ({tOrder.status})
+                          </span>
+                        </td>
+                        <td style={{ padding: '0.85rem 1rem', textAlign: 'right' }}>
+                          <Link
+                            href="/dashboard"
+                            className="btn btn-secondary btn-sm"
+                            style={{ fontSize: '0.75rem' }}
+                          >
+                            Koreksi Email CS
+                          </Link>
+                        </td>
+                      </tr>
+                    ));
+                  })()}
                 </tbody>
               </table>
             </div>
@@ -862,408 +862,414 @@ export default function OrdersPage() {
       ) : (
         <>
 
-      {/* ── KPI Stats Summary ── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
-        <div style={{ background: '#fff', border: '1px solid var(--admin-border, rgba(17,24,20,0.1))', borderRadius: '10px', padding: '1rem' }}>
-          <div style={{ fontSize: '0.8125rem', color: '#78716c', fontWeight: 500 }}>Total Pesanan</div>
-          <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#111814', marginTop: '0.25rem' }}>
-            {counts.TOTAL ?? 0}
-          </div>
-        </div>
-        <div style={{ background: '#fff', border: '1px solid #fde68a', borderRadius: '10px', padding: '1rem' }}>
-          <div style={{ fontSize: '0.8125rem', color: '#92400e', fontWeight: 500 }}>Menunggu Bayar</div>
-          <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#b45309', marginTop: '0.25rem' }}>
-            {counts.AWAITING_PAYMENT ?? 0}
-          </div>
-        </div>
-        <div style={{ background: '#fff', border: '1px solid #a7f3d0', borderRadius: '10px', padding: '1rem' }}>
-          <div style={{ fontSize: '0.8125rem', color: '#065f46', fontWeight: 500 }}>Lunas & Aktif</div>
-          <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#059669', marginTop: '0.25rem' }}>
-            {(counts.PAID ?? 0) + (counts.LIVE ?? 0)}
-          </div>
-        </div>
-        <div style={{ background: '#fff', border: '1px solid #cbd5e1', borderRadius: '10px', padding: '1rem' }}>
-          <div style={{ fontSize: '0.8125rem', color: '#475569', fontWeight: 500 }}>Selesai / Arsip</div>
-          <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#334155', marginTop: '0.25rem' }}>
-            {counts.COMPLETED ?? 0}
-          </div>
-        </div>
-      </div>
-
-      {/* ── Status Tabs & Search Filter ── */}
-      <div style={{ background: '#fff', border: '1px solid var(--admin-border, rgba(17,24,20,0.1))', borderRadius: '12px', padding: '1rem', marginBottom: '1.5rem' }}>
-        <div style={{ display: 'flex', gap: '0.5rem', overflowX: 'auto', paddingBottom: '0.75rem', borderBottom: '1px solid #f1f5f9', marginBottom: '1rem' }}>
-          {statusTabs.map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() => setSelectedStatus(tab.key)}
-              style={{
-                padding: '0.4rem 0.85rem',
-                borderRadius: '6px',
-                fontSize: '0.8125rem',
-                fontWeight: 600,
-                border: selectedStatus === tab.key ? '1px solid var(--admin-brand, #111814)' : '1px solid transparent',
-                background: selectedStatus === tab.key ? 'var(--admin-brand, #111814)' : '#f8fafc',
-                color: selectedStatus === tab.key ? '#fff' : '#64748b',
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-                transition: 'all 0.15s ease',
-              }}
-            >
-              {tab.label} ({tab.count})
-            </button>
-          ))}
-        </div>
-
-        <form onSubmit={handleSearchSubmit} style={{ display: 'flex', gap: '0.5rem', maxWidth: '480px' }}>
-          <input
-            type="text"
-            placeholder="Cari Ref Code / Nama Klien / WhatsApp..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            style={{
-              flex: 1,
-              padding: '0.5rem 0.75rem',
-              borderRadius: '6px',
-              border: '1px solid #cbd5e1',
-              fontSize: '0.875rem',
-            }}
-          />
-          <button
-            type="submit"
-            style={{
-              padding: '0.5rem 1rem',
-              borderRadius: '6px',
-              background: '#111814',
-              color: '#fff',
-              border: 'none',
-              fontWeight: 600,
-              fontSize: '0.875rem',
-              cursor: 'pointer',
-            }}
-          >
-            Cari
-          </button>
-        </form>
-      </div>
-
-      {/* ── Table Container ── */}
-      <div style={{ background: '#fff', border: '1px solid var(--admin-border, rgba(17,24,20,0.1))', borderRadius: '12px', overflow: 'hidden' }}>
-        {loading ? (
-          <TableSkeleton rows={5} columns={7} label="Memuat daftar pesanan..." />
-        ) : error ? (
-          <div style={{ padding: '2.5rem 1rem', textAlign: 'center' }}>
-            <div
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '12px 20px',
-                borderRadius: '8px',
-                background: '#fef2f2',
-                border: '1px solid #fecaca',
-                color: '#dc2626',
-                fontWeight: 600,
-                marginBottom: '1rem',
-                fontSize: '0.95rem',
-                maxWidth: '650px',
-                textAlign: 'left',
-                lineHeight: 1.5,
-              }}
-            >
-              <div>
-                <div>Gagal Memuat Daftar Pesanan</div>
-                <div style={{ fontWeight: 400, fontSize: '0.85rem', color: '#991b1b', marginTop: '2px' }}>
-                  {error === 'Internal server error' || error === 'Internal Server Error'
-                    ? 'Terjadi kendala saat memuat data pesanan dari server. Silakan muat ulang atau hubungi administrator.'
-                    : error}
-                </div>
+          {/* ── KPI Stats Summary ── */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
+            <div style={{ background: '#fff', border: '1px solid var(--admin-border, rgba(17,24,20,0.1))', borderRadius: '10px', padding: '1rem' }}>
+              <div style={{ fontSize: '0.8125rem', color: '#78716c', fontWeight: 500 }}>Total Pesanan</div>
+              <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#111814', marginTop: '0.25rem' }}>
+                {counts.TOTAL ?? 0}
               </div>
             </div>
-            <div>
-              <button
-                type="button"
-                onClick={fetchOrders}
-                className="btn-sm-action"
+            <div style={{ background: '#fff', border: '1px solid #fde68a', borderRadius: '10px', padding: '1rem' }}>
+              <div style={{ fontSize: '0.8125rem', color: '#92400e', fontWeight: 500 }}>Menunggu Bayar</div>
+              <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#b45309', marginTop: '0.25rem' }}>
+                {counts.AWAITING_PAYMENT ?? 0}
+              </div>
+            </div>
+            <div style={{ background: '#fff', border: '1px solid #a7f3d0', borderRadius: '10px', padding: '1rem' }}>
+              <div style={{ fontSize: '0.8125rem', color: '#065f46', fontWeight: 500 }}>Lunas & Aktif</div>
+              <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#059669', marginTop: '0.25rem' }}>
+                {(counts.PAID ?? 0) + (counts.LIVE ?? 0)}
+              </div>
+            </div>
+            <div style={{ background: '#fff', border: '1px solid #cbd5e1', borderRadius: '10px', padding: '1rem' }}>
+              <div style={{ fontSize: '0.8125rem', color: '#475569', fontWeight: 500 }}>Selesai / Arsip</div>
+              <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#334155', marginTop: '0.25rem' }}>
+                {counts.COMPLETED ?? 0}
+              </div>
+            </div>
+          </div>
+
+          {/* ── Status Tabs & Search Filter ── */}
+          <div style={{ background: '#fff', border: '1px solid var(--admin-border, rgba(17,24,20,0.1))', borderRadius: '12px', padding: '1rem', marginBottom: '1.5rem' }}>
+            <div style={{ display: 'flex', gap: '0.5rem', overflowX: 'auto', paddingBottom: '0.75rem', borderBottom: '1px solid #f1f5f9', marginBottom: '1rem' }}>
+              {statusTabs.map((tab) => (
+                <button
+                  key={tab.key}
+                  onClick={() => setSelectedStatus(tab.key)}
+                  style={{
+                    padding: '0.4rem 0.85rem',
+                    borderRadius: '6px',
+                    fontSize: '0.8125rem',
+                    fontWeight: 600,
+                    border: selectedStatus === tab.key ? '1px solid var(--admin-brand, #111814)' : '1px solid transparent',
+                    background: selectedStatus === tab.key ? 'var(--admin-brand, #111814)' : '#f8fafc',
+                    color: selectedStatus === tab.key ? '#fff' : '#64748b',
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  {tab.label} ({tab.count})
+                </button>
+              ))}
+            </div>
+
+            <form onSubmit={handleSearchSubmit} style={{ display: 'flex', gap: '0.5rem', maxWidth: '480px' }}>
+              <input
+                type="text"
+                placeholder="Cari Ref Code / Nama Klien / WhatsApp..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
                 style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  padding: '8px 18px',
-                  borderRadius: '8px',
-                  background: '#fdfaf5',
-                  color: '#9c7333',
-                  border: '1px solid #e0c89e',
-                  fontSize: '0.8125rem',
+                  flex: 1,
+                  padding: '0.5rem 0.75rem',
+                  borderRadius: '6px',
+                  border: '1px solid #cbd5e1',
+                  fontSize: '0.875rem',
+                }}
+              />
+              <button
+                type="submit"
+                style={{
+                  padding: '0.5rem 1rem',
+                  borderRadius: '6px',
+                  background: '#111814',
+                  color: '#fff',
+                  border: 'none',
                   fontWeight: 600,
+                  fontSize: '0.875rem',
                   cursor: 'pointer',
                 }}
               >
-                Coba Muat Ulang Pesanan
+                Cari
               </button>
-            </div>
+            </form>
           </div>
-        ) : orders.length === 0 ? (
-          <EmptyState
-            title="Tidak Ada Pesanan Ditemukan"
-            description={
-              searchQuery.trim()
-                ? `Tidak ada pesanan yang sesuai dengan kata kunci "${searchQuery}". Coba kata kunci lain atau bersihkan pencarian.`
-                : 'Belum ada pesanan yang tercatat pada filter status ini.'
-            }
-          />
-        ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.875rem' }}>
-              <thead>
-                <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#64748b', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  <th style={{ padding: '0.85rem 1rem' }}>Ref Code</th>
-                  <th style={{ padding: '0.85rem 1rem' }}>Klien</th>
-                  <th style={{ padding: '0.85rem 1rem' }}>Acara</th>
-                  <th style={{ padding: '0.85rem 1rem' }}>Paket & Harga</th>
-                  <th style={{ padding: '0.85rem 1rem' }}>Status</th>
-                  <th style={{ padding: '0.85rem 1rem' }}>Masa Aktif</th>
-                  <th style={{ padding: '0.85rem 1rem', textAlign: 'right' }}>Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {orders.map((order) => {
-                  const badge = getStatusBadgeStyle(order.status);
-                  const expiry = getExpiryStatus(order.event?.activeUntil);
-                  const cleanWa = order.clientWhatsapp?.replace(/[^0-9]/g, '');
 
-                  return (
-                    <tr key={order.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                      <td style={{ padding: '0.85rem 1rem', fontWeight: 700, color: '#111814' }}>
-                        <code>{order.referenceCode}</code>
-                      </td>
-                      <td style={{ padding: '0.85rem 1rem' }}>
-                        <div style={{ fontWeight: 600, color: '#111814' }}>{order.clientName}</div>
-                        {cleanWa && (
-                          <a
-                            href={`https://wa.me/${cleanWa.startsWith('0') ? '62' + cleanWa.slice(1) : cleanWa}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            style={{ fontSize: '0.75rem', color: '#059669', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '3px', marginTop: '2px' }}
-                          >
-                            {order.clientWhatsapp}
-                          </a>
-                        )}
-                      </td>
-                      <td style={{ padding: '0.85rem 1rem' }}>
-                        <Link
-                          href={`/events/${order.event.id}`}
-                          style={{ color: '#0f766e', fontWeight: 600, textDecoration: 'none' }}
-                        >
-                          {order.event.title}
-                        </Link>
-                        <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                          {formatSimpleDate(order.event.eventDate)}
-                        </div>
-                      </td>
-                      <td style={{ padding: '0.85rem 1rem' }}>
-                        {(() => {
-                          const isUnselected =
-                            !order.packageCode ||
-                            order.packageCode.toUpperCase() === 'UNSELECTED';
-                          const computedTotal =
-                            typeof order.options?.computedTotal === 'number'
-                              ? order.options.computedTotal
-                              : null;
-                          const lineItems = Array.isArray(
-                            order.options?.lineItems,
-                          )
-                            ? order.options.lineItems
-                            : [];
-                          const maxGuests =
-                            order.options?.entitlements?.maxGuests;
-                          const originalPrice =
-                            typeof order.options?.originalPriceAmount === 'number'
-                              ? order.options.originalPriceAmount
-                              : typeof order.options?.normalTotal === 'number'
-                                ? order.options.normalTotal
-                                : null;
-                          const customName = order.options?.customPackageName;
+          {/* ── Table Container ── */}
+          <div style={{ background: '#fff', border: '1px solid var(--admin-border, rgba(17,24,20,0.1))', borderRadius: '12px', overflow: 'hidden' }}>
+            {loading ? (
+              <TableSkeleton rows={5} columns={7} label="Memuat daftar pesanan..." />
+            ) : error ? (
+              <div style={{ padding: '2.5rem 1rem', textAlign: 'center' }}>
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    padding: '12px 20px',
+                    borderRadius: '8px',
+                    background: '#fef2f2',
+                    border: '1px solid #fecaca',
+                    color: '#dc2626',
+                    fontWeight: 600,
+                    marginBottom: '1rem',
+                    fontSize: '0.95rem',
+                    maxWidth: '650px',
+                    textAlign: 'left',
+                    lineHeight: 1.5,
+                  }}
+                >
+                  <div>
+                    <div>Gagal Memuat Daftar Pesanan</div>
+                    <div style={{ fontWeight: 400, fontSize: '0.85rem', color: '#991b1b', marginTop: '2px' }}>
+                      {error === 'Internal server error' || error === 'Internal Server Error'
+                        ? 'Terjadi kendala saat memuat data pesanan dari server. Silakan muat ulang atau hubungi administrator.'
+                        : error}
+                    </div>
+                  </div>
+                </div>
+                <div>
+                  <button
+                    type="button"
+                    onClick={fetchOrders}
+                    className="btn-sm-action"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '8px 18px',
+                      borderRadius: '8px',
+                      background: '#fdfaf5',
+                      color: '#9c7333',
+                      border: '1px solid #e0c89e',
+                      fontSize: '0.8125rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Coba Muat Ulang Pesanan
+                  </button>
+                </div>
+              </div>
+            ) : orders.length === 0 ? (
+              <EmptyState
+                title="Tidak Ada Pesanan Ditemukan"
+                description={
+                  searchQuery.trim()
+                    ? `Tidak ada pesanan yang sesuai dengan kata kunci "${searchQuery}". Coba kata kunci lain atau bersihkan pencarian.`
+                    : 'Belum ada pesanan yang tercatat pada filter status ini.'
+                }
+              />
+            ) : (
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.875rem' }}>
+                  <thead>
+                    <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#64748b', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                      <th style={{ padding: '0.85rem 1rem' }}>Ref Code</th>
+                      <th style={{ padding: '0.85rem 1rem' }}>Klien</th>
+                      <th style={{ padding: '0.85rem 1rem' }}>Acara</th>
+                      <th style={{ padding: '0.85rem 1rem' }}>Paket & Harga</th>
+                      <th style={{ padding: '0.85rem 1rem' }}>Status</th>
+                      <th style={{ padding: '0.85rem 1rem' }}>Masa Aktif</th>
+                      <th style={{ padding: '0.85rem 1rem', textAlign: 'right' }}>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {orders.map((order) => {
+                      const badge = getStatusBadgeStyle(order.status);
+                      const expiry = getExpiryStatus(order.event?.activeUntil);
+                      const cleanWa = order.clientWhatsapp?.replace(/[^0-9]/g, '');
 
-                          return (
-                            <div>
-                              <span
-                                data-testid={`order-pkg-badge-${order.referenceCode}`}
-                                style={{
-                                  fontSize: '0.75rem',
-                                  fontWeight: 700,
-                                  padding: '2px 7px',
-                                  borderRadius: '4px',
-                                  background: isUnselected
-                                    ? '#fef3c7'
-                                    : '#f1f5f9',
-                                  color: isUnselected ? '#b45309' : '#334155',
-                                  border: isUnselected
-                                    ? '1px solid #fde68a'
-                                    : '1px solid transparent',
-                                }}
+                      return (
+                        <tr key={order.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                          <td style={{ padding: '0.85rem 1rem', fontWeight: 700, color: '#111814' }}>
+                            <code>{order.referenceCode}</code>
+                          </td>
+                          <td style={{ padding: '0.85rem 1rem' }}>
+                            <div style={{ fontWeight: 600, color: '#111814' }}>{order.clientName}</div>
+                            {cleanWa && (
+                              <a
+                                href={`https://wa.me/${cleanWa.startsWith('0') ? '62' + cleanWa.slice(1) : cleanWa}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                style={{ fontSize: '0.75rem', color: '#059669', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '3px', marginTop: '2px' }}
                               >
-                                {isUnselected
-                                  ? 'Paket belum dipilih'
-                                  : `${getPackageDisplayLabel(order.packageCode, customName)} (${order.packageCode})`}
+                                {order.clientWhatsapp}
+                              </a>
+                            )}
+                          </td>
+                          <td style={{ padding: '0.85rem 1rem' }}>
+                            {order.event?.id ? (
+                              <Link
+                                href={`/events/${order.event.id}`}
+                                style={{ color: '#0f766e', fontWeight: 600, textDecoration: 'none' }}
+                              >
+                                {order.event.title || 'Event Tanpa Judul'}
+                              </Link>
+                            ) : (
+                              <span style={{ color: '#64748b', fontStyle: 'italic' }}>
+                                {order.event?.title || 'Event tidak ditemukan'}
                               </span>
-                              {maxGuests ? (
-                                <span
-                                  style={{
-                                    marginLeft: '6px',
-                                    fontSize: '0.7rem',
-                                    color: '#64748b',
-                                  }}
-                                >
-                                  • Maks. {maxGuests} tamu
-                                </span>
-                              ) : null}
-                              {originalPrice !== null &&
-                                originalPrice > order.priceAmount && (
-                                  <div
-                                    style={{
-                                      fontSize: '0.74rem',
-                                      color: '#64748b',
-                                      marginTop: '4px',
-                                      lineHeight: 1.2,
-                                    }}
-                                  >
-                                    Rp{' '}
-                                    <span style={{ textDecoration: 'line-through' }}>
-                                      {Math.round(originalPrice).toLocaleString('id-ID')}
-                                    </span>
-                                  </div>
-                                )}
-                              <div
-                                style={{
-                                  fontSize: '0.875rem',
-                                  fontWeight: 700,
-                                  color: '#111814',
-                                  marginTop:
-                                    originalPrice !== null &&
-                                    originalPrice > order.priceAmount
-                                      ? '1px'
-                                      : '4px',
-                                }}
-                              >
-                                {formatRupiah(order.priceAmount)}
-                              </div>
-                              {computedTotal !== null &&
-                                computedTotal !== order.priceAmount && (
-                                  <div
-                                    style={{
-                                      fontSize: '0.72rem',
-                                      color: '#64748b',
-                                    }}
-                                  >
-                                    Hasil Hitung: {formatRupiah(computedTotal)}
-                                  </div>
-                                )}
-                              {lineItems.length > 0 && (
-                                <div
-                                  style={{
-                                    fontSize: '0.7rem',
-                                    color: '#475569',
-                                    marginTop: '2px',
-                                  }}
-                                >
-                                  {lineItems
-                                    .map((li) => li.label)
-                                    .join(' + ')}
-                                </div>
-                              )}
+                            )}
+                            <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                              {formatSimpleDate(order.event?.eventDate)}
                             </div>
-                          );
-                        })()}
-                      </td>
-                      <td style={{ padding: '0.85rem 1rem' }}>
-                        <span
-                          style={{
-                            display: 'inline-block',
-                            padding: '3px 8px',
-                            borderRadius: '12px',
-                            fontSize: '0.75rem',
-                            fontWeight: 600,
-                            background: badge.bg,
-                            color: badge.color,
-                            border: `1px solid ${badge.border}`,
-                          }}
-                        >
-                          {badge.label}
-                        </span>
-                      </td>
-                      <td style={{ padding: '0.85rem 1rem' }}>
-                        <div style={{ fontSize: '0.8125rem', color: '#334155' }}>
-                          {formatSimpleDate(order.event.activeUntil)}
-                        </div>
-                        {expiry.variant === 'warning' && (
-                          <span style={{ display: 'inline-block', fontSize: '0.6875rem', fontWeight: 700, padding: '1px 6px', borderRadius: '4px', background: '#fef3c7', color: '#b45309', border: '1px solid #fde68a', marginTop: '2px' }}>
-                            {expiry.label}
-                          </span>
-                        )}
-                        {expiry.variant === 'expired' && (
-                          <span style={{ display: 'inline-block', fontSize: '0.6875rem', fontWeight: 700, padding: '1px 6px', borderRadius: '4px', background: '#fee2e2', color: '#b91c1c', border: '1px solid #fecaca', marginTop: '2px' }}>
-                            {expiry.label}
-                          </span>
-                        )}
-                      </td>
-                      <td style={{ padding: '0.85rem 1rem', textAlign: 'right' }}>
-                        <div
-                          style={{
-                            display: 'inline-flex',
-                            gap: '6px',
-                            flexWrap: 'wrap',
-                            justifyContent: 'flex-end',
-                          }}
-                        >
-                          <button
-                            type="button"
-                            data-testid={`btn-order-status-${order.referenceCode}`}
-                            onClick={() => openStatusModal(order)}
-                            style={{
-                              padding: '0.35rem 0.75rem',
-                              borderRadius: '6px',
-                              border: '1px solid #cbd5e1',
-                              background: '#fff',
-                              color: '#0f172a',
-                              fontSize: '0.75rem',
-                              fontWeight: 600,
-                              cursor: 'pointer',
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            Ubah Status
-                          </button>
-                          {isSuperAdmin && (
-                            <button
-                              type="button"
-                              data-testid={`btn-order-pricing-${order.referenceCode}`}
-                              onClick={() => openPricingModal(order)}
+                          </td>
+                          <td style={{ padding: '0.85rem 1rem' }}>
+                            {(() => {
+                              const isUnselected =
+                                !order.packageCode ||
+                                order.packageCode.toUpperCase() === 'UNSELECTED';
+                              const computedTotal =
+                                typeof order.options?.computedTotal === 'number'
+                                  ? order.options.computedTotal
+                                  : null;
+                              const lineItems = Array.isArray(
+                                order.options?.lineItems,
+                              )
+                                ? order.options.lineItems
+                                : [];
+                              const maxGuests =
+                                order.options?.entitlements?.maxGuests;
+                              const originalPrice =
+                                typeof order.options?.originalPriceAmount === 'number'
+                                  ? order.options.originalPriceAmount
+                                  : typeof order.options?.normalTotal === 'number'
+                                    ? order.options.normalTotal
+                                    : null;
+                              const customName = order.options?.customPackageName;
+
+                              return (
+                                <div>
+                                  <span
+                                    data-testid={`order-pkg-badge-${order.referenceCode}`}
+                                    style={{
+                                      fontSize: '0.75rem',
+                                      fontWeight: 700,
+                                      padding: '2px 7px',
+                                      borderRadius: '4px',
+                                      background: isUnselected
+                                        ? '#fef3c7'
+                                        : '#f1f5f9',
+                                      color: isUnselected ? '#b45309' : '#334155',
+                                      border: isUnselected
+                                        ? '1px solid #fde68a'
+                                        : '1px solid transparent',
+                                    }}
+                                  >
+                                    {isUnselected
+                                      ? 'Paket belum dipilih'
+                                      : `${getPackageDisplayLabel(order.packageCode, customName)} (${order.packageCode})`}
+                                  </span>
+                                  {maxGuests ? (
+                                    <span
+                                      style={{
+                                        marginLeft: '6px',
+                                        fontSize: '0.7rem',
+                                        color: '#64748b',
+                                      }}
+                                    >
+                                      • Maks. {maxGuests} tamu
+                                    </span>
+                                  ) : null}
+                                  {originalPrice !== null &&
+                                    originalPrice > order.priceAmount && (
+                                      <div
+                                        style={{
+                                          fontSize: '0.74rem',
+                                          color: '#64748b',
+                                          marginTop: '4px',
+                                          lineHeight: 1.2,
+                                        }}
+                                      >
+                                        Rp{' '}
+                                        <span style={{ textDecoration: 'line-through' }}>
+                                          {Math.round(originalPrice).toLocaleString('id-ID')}
+                                        </span>
+                                      </div>
+                                    )}
+                                  <div
+                                    style={{
+                                      fontSize: '0.875rem',
+                                      fontWeight: 700,
+                                      color: '#111814',
+                                      marginTop:
+                                        originalPrice !== null &&
+                                          originalPrice > order.priceAmount
+                                          ? '1px'
+                                          : '4px',
+                                    }}
+                                  >
+                                    {formatRupiah(order.priceAmount)}
+                                  </div>
+                                  {computedTotal !== null &&
+                                    computedTotal !== order.priceAmount && (
+                                      <div
+                                        style={{
+                                          fontSize: '0.72rem',
+                                          color: '#64748b',
+                                        }}
+                                      >
+                                        Hasil Hitung: {formatRupiah(computedTotal)}
+                                      </div>
+                                    )}
+                                  {lineItems.length > 0 && (
+                                    <div
+                                      style={{
+                                        fontSize: '0.7rem',
+                                        color: '#475569',
+                                        marginTop: '2px',
+                                      }}
+                                    >
+                                      {lineItems
+                                        .map((li) => li.label)
+                                        .join(' + ')}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })()}
+                          </td>
+                          <td style={{ padding: '0.85rem 1rem' }}>
+                            <span
                               style={{
-                                padding: '0.35rem 0.75rem',
-                                borderRadius: '6px',
-                                border: '1px solid #f59e0b',
-                                background: '#fffbeb',
-                                color: '#92400e',
+                                display: 'inline-block',
+                                padding: '3px 8px',
+                                borderRadius: '12px',
                                 fontSize: '0.75rem',
-                                fontWeight: 700,
-                                cursor: 'pointer',
-                                whiteSpace: 'nowrap',
+                                fontWeight: 600,
+                                background: badge.bg,
+                                color: badge.color,
+                                border: `1px solid ${badge.border}`,
                               }}
                             >
-                              Atur Paket &amp; Harga
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                              {badge.label}
+                            </span>
+                          </td>
+                          <td style={{ padding: '0.85rem 1rem' }}>
+                            <div style={{ fontSize: '0.8125rem', color: '#334155' }}>
+                              {formatSimpleDate(order.event?.activeUntil)}
+                            </div>
+                            {expiry.variant === 'warning' && (
+                              <span style={{ display: 'inline-block', fontSize: '0.6875rem', fontWeight: 700, padding: '1px 6px', borderRadius: '4px', background: '#fef3c7', color: '#b45309', border: '1px solid #fde68a', marginTop: '2px' }}>
+                                {expiry.label}
+                              </span>
+                            )}
+                            {expiry.variant === 'expired' && (
+                              <span style={{ display: 'inline-block', fontSize: '0.6875rem', fontWeight: 700, padding: '1px 6px', borderRadius: '4px', background: '#fee2e2', color: '#b91c1c', border: '1px solid #fecaca', marginTop: '2px' }}>
+                                {expiry.label}
+                              </span>
+                            )}
+                          </td>
+                          <td style={{ padding: '0.85rem 1rem', textAlign: 'right' }}>
+                            <div
+                              style={{
+                                display: 'inline-flex',
+                                gap: '6px',
+                                flexWrap: 'wrap',
+                                justifyContent: 'flex-end',
+                              }}
+                            >
+                              <button
+                                type="button"
+                                data-testid={`btn-order-status-${order.referenceCode}`}
+                                onClick={() => openStatusModal(order)}
+                                style={{
+                                  padding: '0.35rem 0.75rem',
+                                  borderRadius: '6px',
+                                  border: '1px solid #cbd5e1',
+                                  background: '#fff',
+                                  color: '#0f172a',
+                                  fontSize: '0.75rem',
+                                  fontWeight: 600,
+                                  cursor: 'pointer',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                Ubah Status
+                              </button>
+                              {isSuperAdmin && (
+                                <button
+                                  type="button"
+                                  data-testid={`btn-order-pricing-${order.referenceCode}`}
+                                  onClick={() => openPricingModal(order)}
+                                  style={{
+                                    padding: '0.35rem 0.75rem',
+                                    borderRadius: '6px',
+                                    border: '1px solid #f59e0b',
+                                    background: '#fffbeb',
+                                    color: '#92400e',
+                                    fontSize: '0.75rem',
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                    whiteSpace: 'nowrap',
+                                  }}
+                                >
+                                  Atur Paket &amp; Harga
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
-        )}
-      </div>
         </>
       )}
 
@@ -1499,12 +1505,12 @@ export default function OrdersPage() {
               const liveSaOverride = buildSuperAdminOverrideFromState();
               const liveCalc = isSelectablePackageCode(newPackageCode)
                 ? calculateOrderPrice({
-                    packageCode: newPackageCode,
-                    capacityTier: newOptions.capacityTier,
-                    options: newOptions,
-                    superAdminOverride: liveSaOverride,
-                    masterConfig,
-                  })
+                  packageCode: newPackageCode,
+                  capacityTier: newOptions.capacityTier,
+                  options: newOptions,
+                  superAdminOverride: liveSaOverride,
+                  masterConfig,
+                })
                 : null;
               const displayLineItems = liveCalc
                 ? liveCalc.lineItems

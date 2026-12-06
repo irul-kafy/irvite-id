@@ -115,14 +115,74 @@ html.dark .system-check__button:hover:not(:disabled) {
 }
 
 .system-check__pass,
-.system-check__warn {
+.system-check__warn,
+.system-check__fail {
   flex-shrink: 0;
   font-size: 0.75rem;
   font-weight: 700;
-  align-self: flex-start;
-  padding: 0.35rem 0.65rem;
-  border-radius: var(--radius-sm, 6px);
-  white-space: nowrap;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+}
+
+.system-check__fail {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+.system-check__summary-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.system-check__summary-row .system-check__timestamp {
+  margin-top: 0;
+}
+
+.system-check__summary-pills {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.system-check__meta-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.35rem;
+}
+
+.system-check__category {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #19382c;
+  background: rgba(25, 56, 44, 0.08);
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+
+.system-check__telemetry {
+  font-size: 0.7rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--text-secondary);
+  background: rgba(100, 116, 139, 0.1);
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+
+.system-check__target {
+  margin-top: 0.25rem !important;
+  font-size: 0.74rem !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  opacity: 0.85;
+  word-break: break-all;
 }
 
 .system-check__pass {

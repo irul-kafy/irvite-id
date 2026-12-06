@@ -542,47 +542,47 @@ export default function ShowcaseLandingStudioPage() {
         </div>
 
         {studioTab === 'hero' && (
-        <div className="showcase-header__actions">
-          {!confirmReset ? (
-            <button
-              type="button"
-              className="sc-btn sc-btn--secondary"
-              onClick={() => setConfirmReset(true)}
-              disabled={saving || resetting}
-            >
-              Reset ke Default
-            </button>
-          ) : (
-            <>
-              <button
-                type="button"
-                className="sc-btn sc-btn--danger"
-                onClick={handleConfirmReset}
-                disabled={resetting}
-              >
-                {resetting ? 'Mereset…' : 'Ya, Kembalikan 4 Default'}
-              </button>
+          <div className="showcase-header__actions">
+            {!confirmReset ? (
               <button
                 type="button"
                 className="sc-btn sc-btn--secondary"
-                onClick={() => setConfirmReset(false)}
-                disabled={resetting}
+                onClick={() => setConfirmReset(true)}
+                disabled={saving || resetting}
               >
-                Batal
+                Reset ke Default
               </button>
-            </>
-          )}
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="sc-btn sc-btn--danger"
+                  onClick={handleConfirmReset}
+                  disabled={resetting}
+                >
+                  {resetting ? 'Mereset…' : 'Ya, Kembalikan 4 Default'}
+                </button>
+                <button
+                  type="button"
+                  className="sc-btn sc-btn--secondary"
+                  onClick={() => setConfirmReset(false)}
+                  disabled={resetting}
+                >
+                  Batal
+                </button>
+              </>
+            )}
 
-          <button
-            type="button"
-            id="save-showcase-btn"
-            className="sc-btn sc-btn--primary"
-            onClick={handleSave}
-            disabled={saving || resetting}
-          >
-            {saving ? 'Menyimpan…' : 'Simpan & Tayangkan'}
-          </button>
-        </div>
+            <button
+              type="button"
+              id="save-showcase-btn"
+              className="sc-btn sc-btn--primary"
+              onClick={handleSave}
+              disabled={saving || resetting}
+            >
+              {saving ? 'Menyimpan…' : 'Simpan & Tayangkan'}
+            </button>
+          </div>
         )}
       </header>
 
@@ -624,821 +624,821 @@ export default function ShowcaseLandingStudioPage() {
       {studioTab === 'stories' ? (
         <TestimonialsReviewsTab />
       ) : (
-      <>
-      {banner && (
-        <div
-          role="status"
-          className={`showcase-banner showcase-banner--${banner.type}`}
-        >
-          <span>{banner.message}</span>
-          <button
-            type="button"
-            className="sc-icon-btn"
-            onClick={() => setBanner(null)}
-          >
-            Tutup
-          </button>
-        </div>
-      )}
-
-      <div className="showcase-grid">
-        {/* Left Column: Slide List + Global Settings */}
-        <div>
-          <div className="sc-card">
-            <div className="sc-card__header">
-              <h2 className="sc-card__title">Daftar Slide ({config.slides.length})</h2>
+        <>
+          {banner && (
+            <div
+              role="status"
+              className={`showcase-banner showcase-banner--${banner.type}`}
+            >
+              <span>{banner.message}</span>
               <button
                 type="button"
-                className="sc-btn sc-btn--primary sc-btn--sm"
-                onClick={() => setPresetMenuOpen((v) => !v)}
+                className="sc-icon-btn"
+                onClick={() => setBanner(null)}
               >
-                {presetMenuOpen ? 'Tutup Pilihan' : '+ Tambah Slide'}
+                Tutup
               </button>
             </div>
+          )}
 
-            {presetMenuOpen && (
-              <div className="sc-preset-drawer">
-                <div className="sc-label">Pilih Preset atau Buat Custom:</div>
-                <div className="sc-preset-grid">
-                  {SHOWCASE_PRESET_LIBRARY.map((preset) => (
-                    <button
-                      key={preset.key}
-                      type="button"
-                      className="sc-preset-option"
-                      onClick={() => handleAddFromPreset(preset.buildSlide)}
-                    >
-                      <strong style={{ fontSize: '0.82rem' }}>{preset.label}</strong>
-                      <span className="sc-hint">{preset.subtitle}</span>
-                    </button>
-                  ))}
-
-                  {importedTemplates.map((tpl) => (
-                    <button
-                      key={tpl.id}
-                      type="button"
-                      className="sc-preset-option"
-                      onClick={() => handleAddFromImportedTemplate(tpl)}
-                    >
-                      <strong style={{ fontSize: '0.82rem' }}>
-                        {tpl.name}
-                      </strong>
-                      <span className="sc-hint">
-                        Paket Template Impor ({tpl.themeCode})
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div className="sc-slide-list">
-              {config.slides.map((slide, idx) => {
-                const isSelected = selectedSlide?.id === slide.id;
-                const thumbUrl = resolveAdminShowcaseImageUrl(slide.bgImage);
-                return (
-                  <div
-                    key={slide.id}
-                    className={`sc-slide-item ${isSelected ? 'is-selected' : ''} ${!slide.isActive ? 'is-inactive' : ''}`}
-                    onClick={() => {
-                      setSelectedSlideId(slide.id);
-                      setPreviewMode('single');
-                    }}
+          <div className="showcase-grid">
+            {/* Left Column: Slide List + Global Settings */}
+            <div>
+              <div className="sc-card">
+                <div className="sc-card__header">
+                  <h2 className="sc-card__title">Daftar Slide ({config.slides.length})</h2>
+                  <button
+                    type="button"
+                    className="sc-btn sc-btn--primary sc-btn--sm"
+                    onClick={() => setPresetMenuOpen((v) => !v)}
                   >
-                    <div className="sc-slide-item__top">
-                      <div
-                        className="sc-slide-thumb"
-                        style={{
-                          backgroundImage: thumbUrl ? `url("${thumbUrl}")` : undefined,
-                        }}
-                      />
-                      <div className="sc-slide-info">
-                        <div className="sc-slide-name">
-                          #{idx + 1} · {slide.name}
-                        </div>
-                        <div className="sc-slide-couple">{slide.coupleNames}</div>
-                      </div>
-                      <span
-                        className={`sc-slide-badge ${slide.isActive ? 'on' : 'off'}`}
-                      >
-                        {slide.isActive ? 'Aktif' : 'Nonaktif'}
-                      </span>
-                    </div>
+                    {presetMenuOpen ? 'Tutup Pilihan' : '+ Tambah Slide'}
+                  </button>
+                </div>
 
-                    <div
-                      className="sc-slide-controls"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <div style={{ display: 'flex', gap: '0.28rem' }}>
+                {presetMenuOpen && (
+                  <div className="sc-preset-drawer">
+                    <div className="sc-label">Pilih Preset atau Buat Custom:</div>
+                    <div className="sc-preset-grid">
+                      {SHOWCASE_PRESET_LIBRARY.map((preset) => (
                         <button
+                          key={preset.key}
                           type="button"
-                          className="sc-icon-btn"
-                          title="Geser ke atas"
-                          disabled={idx === 0}
-                          onClick={() => handleMoveSlide(idx, -1)}
+                          className="sc-preset-option"
+                          onClick={() => handleAddFromPreset(preset.buildSlide)}
                         >
-                          ↑
+                          <strong style={{ fontSize: '0.82rem' }}>{preset.label}</strong>
+                          <span className="sc-hint">{preset.subtitle}</span>
                         </button>
-                        <button
-                          type="button"
-                          className="sc-icon-btn"
-                          title="Geser ke bawah"
-                          disabled={idx === config.slides.length - 1}
-                          onClick={() => handleMoveSlide(idx, 1)}
-                        >
-                          ↓
-                        </button>
-                        <button
-                          type="button"
-                          className="sc-icon-btn"
-                          title="Duplikat slide"
-                          onClick={() => handleDuplicateSlide(slide)}
-                        >
-                          Duplikat
-                        </button>
-                      </div>
+                      ))}
 
-                      <div style={{ display: 'flex', gap: '0.28rem' }}>
+                      {importedTemplates.map((tpl) => (
                         <button
+                          key={tpl.id}
                           type="button"
-                          className="sc-icon-btn"
-                          onClick={() => handleToggleSlideActive(slide.id)}
+                          className="sc-preset-option"
+                          onClick={() => handleAddFromImportedTemplate(tpl)}
                         >
-                          {slide.isActive ? 'Matikan' : 'Aktifkan'}
+                          <strong style={{ fontSize: '0.82rem' }}>
+                            {tpl.name}
+                          </strong>
+                          <span className="sc-hint">
+                            Paket Template Impor ({tpl.themeCode})
+                          </span>
                         </button>
-                        <button
-                          type="button"
-                          className="sc-icon-btn sc-icon-btn--danger"
-                          title="Hapus slide"
-                          disabled={config.slides.length <= 1}
-                          onClick={() => handleDeleteSlide(slide.id)}
-                        >
-                          Hapus
-                        </button>
-                      </div>
+                      ))}
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          </div>
+                )}
 
-          <div className="sc-card">
-            <h2 className="sc-card__title" style={{ marginBottom: '0.75rem' }}>
-              Pengaturan Rotasi Slider
-            </h2>
+                <div className="sc-slide-list">
+                  {config.slides.map((slide, idx) => {
+                    const isSelected = selectedSlide?.id === slide.id;
+                    const thumbUrl = resolveAdminShowcaseImageUrl(slide.bgImage);
+                    return (
+                      <div
+                        key={slide.id}
+                        className={`sc-slide-item ${isSelected ? 'is-selected' : ''} ${!slide.isActive ? 'is-inactive' : ''}`}
+                        onClick={() => {
+                          setSelectedSlideId(slide.id);
+                          setPreviewMode('single');
+                        }}
+                      >
+                        <div className="sc-slide-item__top">
+                          <div
+                            className="sc-slide-thumb"
+                            style={{
+                              backgroundImage: thumbUrl ? `url("${thumbUrl}")` : undefined,
+                            }}
+                          />
+                          <div className="sc-slide-info">
+                            <div className="sc-slide-name">
+                              #{idx + 1} · {slide.name}
+                            </div>
+                            <div className="sc-slide-couple">{slide.coupleNames}</div>
+                          </div>
+                          <span
+                            className={`sc-slide-badge ${slide.isActive ? 'on' : 'off'}`}
+                          >
+                            {slide.isActive ? 'Aktif' : 'Nonaktif'}
+                          </span>
+                        </div>
 
-            <div className="sc-field">
-              <label className="sc-label" htmlFor="auto-slide-range">
-                Durasi Pergantian Otomatis: {(config.autoSlideMs / 1000).toFixed(1)} detik
-              </label>
-              <input
-                id="auto-slide-range"
-                type="range"
-                min={2000}
-                max={12000}
-                step={500}
-                value={config.autoSlideMs}
-                onChange={(e) =>
-                  setConfig((prev) => ({
-                    ...prev,
-                    autoSlideMs: Number(e.target.value),
-                  }))
-                }
-              />
-              <span className="sc-hint">
-                Rekomendasi ideal: 3.5 – 5.0 detik per slide.
-              </span>
-            </div>
+                        <div
+                          className="sc-slide-controls"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div style={{ display: 'flex', gap: '0.28rem' }}>
+                            <button
+                              type="button"
+                              className="sc-icon-btn"
+                              title="Geser ke atas"
+                              disabled={idx === 0}
+                              onClick={() => handleMoveSlide(idx, -1)}
+                            >
+                              ↑
+                            </button>
+                            <button
+                              type="button"
+                              className="sc-icon-btn"
+                              title="Geser ke bawah"
+                              disabled={idx === config.slides.length - 1}
+                              onClick={() => handleMoveSlide(idx, 1)}
+                            >
+                              ↓
+                            </button>
+                            <button
+                              type="button"
+                              className="sc-icon-btn"
+                              title="Duplikat slide"
+                              onClick={() => handleDuplicateSlide(slide)}
+                            >
+                              Duplikat
+                            </button>
+                          </div>
 
-            <label
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.55rem',
-                fontSize: '0.84rem',
-                cursor: 'pointer',
-                marginTop: '0.5rem',
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={config.showIndicators}
-                onChange={(e) =>
-                  setConfig((prev) => ({
-                    ...prev,
-                    showIndicators: e.target.checked,
-                  }))
-                }
-              />
-              <span>Tampilkan indikator titik navigasi di bawah tombol</span>
-            </label>
-          </div>
-        </div>
+                          <div style={{ display: 'flex', gap: '0.28rem' }}>
+                            <button
+                              type="button"
+                              className="sc-icon-btn"
+                              onClick={() => handleToggleSlideActive(slide.id)}
+                            >
+                              {slide.isActive ? 'Matikan' : 'Aktifkan'}
+                            </button>
+                            <button
+                              type="button"
+                              className="sc-icon-btn sc-icon-btn--danger"
+                              title="Hapus slide"
+                              disabled={config.slides.length <= 1}
+                              onClick={() => handleDeleteSlide(slide.id)}
+                            >
+                              Hapus
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
 
-        {/* Middle Column: Active Slide Editor */}
-        <div className="sc-card">
-          {selectedSlide ? (
-            <>
-              <div className="sc-card__header">
-                <div>
-                  <h2 className="sc-card__title">
-                    Edit Slide: {selectedSlide.name}
-                  </h2>
+              <div className="sc-card">
+                <h2 className="sc-card__title" style={{ marginBottom: '0.75rem' }}>
+                  Pengaturan Rotasi Slider
+                </h2>
+
+                <div className="sc-field">
+                  <label className="sc-label" htmlFor="auto-slide-range">
+                    Durasi Pergantian Otomatis: {(config.autoSlideMs / 1000).toFixed(1)} detik
+                  </label>
+                  <input
+                    id="auto-slide-range"
+                    type="range"
+                    min={2000}
+                    max={12000}
+                    step={500}
+                    value={config.autoSlideMs}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        autoSlideMs: Number(e.target.value),
+                      }))
+                    }
+                  />
                   <span className="sc-hint">
-                    ID: <code>{selectedSlide.id}</code>
+                    Rekomendasi ideal: 3.5 – 5.0 detik per slide.
                   </span>
                 </div>
+
                 <label
                   style={{
-                    display: 'inline-flex',
+                    display: 'flex',
                     alignItems: 'center',
-                    gap: '0.45rem',
-                    fontSize: '0.83rem',
-                    fontWeight: 600,
+                    gap: '0.55rem',
+                    fontSize: '0.84rem',
                     cursor: 'pointer',
+                    marginTop: '0.5rem',
                   }}
                 >
                   <input
                     type="checkbox"
-                    checked={selectedSlide.isActive}
-                    onChange={() => handleToggleSlideActive(selectedSlide.id)}
+                    checked={config.showIndicators}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        showIndicators: e.target.checked,
+                      }))
+                    }
                   />
-                  <span>Tampilkan di Landing Page</span>
+                  <span>Tampilkan indikator titik navigasi di bawah tombol</span>
                 </label>
-              </div>
-
-              <div className="sc-section-label">1. Identitas Tema &amp; Tautan Demo</div>
-              <div className="sc-form-row">
-                <div className="sc-field">
-                  <label className="sc-label">Nama Template / Judul Slide</label>
-                  <input
-                    type="text"
-                    className="sc-input"
-                    maxLength={80}
-                    value={selectedSlide.name}
-                    onChange={(e) => updateSelectedSlide({ name: e.target.value })}
-                    placeholder="Contoh: Sekar Kedaton"
-                  />
-                </div>
-                <div className="sc-field">
-                  <label className="sc-label">Label / Badge Marketing</label>
-                  <input
-                    type="text"
-                    className="sc-input"
-                    maxLength={60}
-                    value={selectedSlide.badge}
-                    onChange={(e) => updateSelectedSlide({ badge: e.target.value })}
-                    placeholder="Contoh: Best Seller / Adat Jawa"
-                  />
-                </div>
-              </div>
-
-              <div className="sc-form-row">
-                <div className="sc-field">
-                  <label className="sc-label">Link Tujuan Tombol (Demo / Undangan)</label>
-                  <input
-                    type="text"
-                    className="sc-input"
-                    value={selectedSlide.demoUrl}
-                    onChange={(e) =>
-                      updateSelectedSlide({ demoUrl: e.target.value })
-                    }
-                    placeholder="/templates/sekar-kedaton/demo"
-                  />
-                  <span className="sc-hint">
-                    Awali dengan <code>/</code> (relatif) atau <code>https://</code>
-                  </span>
-                </div>
-                <div className="sc-field">
-                  <label className="sc-label">Pilih Cepat Link Demo Bawaan</label>
-                  <select
-                    className="sc-select"
-                    value=""
-                    onChange={(e) => {
-                      if (e.target.value) {
-                        updateSelectedSlide({ demoUrl: e.target.value });
-                      }
-                    }}
-                  >
-                    <option value="">— Pilih rute demo cepat —</option>
-                    <option value="/templates/aetheria/demo">
-                      Aetheria (/templates/aetheria/demo)
-                    </option>
-                    <option value="/templates/sekar-kedaton/demo">
-                      Sekar Kedaton (/templates/sekar-kedaton/demo)
-                    </option>
-                    <option value="/templates/ranah-cinta/demo">
-                      Ranah Cinta (/templates/ranah-cinta/demo)
-                    </option>
-                    <option value="/templates/opaline-nocturne/demo">
-                      Opaline Nocturne (/templates/opaline-nocturne/demo)
-                    </option>
-                    <option value="/templates/royal-velvet/demo">
-                      Royal Velvet (/templates/royal-velvet/demo)
-                    </option>
-                    <option value="/templates/swarga-dewata/demo">
-                      Swarga Dewata (/templates/swarga-dewata/demo)
-                    </option>
-                    <option value="/templates">Halaman Semua Katalog (/templates)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="sc-section-label">2. Konten Layar Undangan</div>
-              <div className="sc-form-row">
-                <div className="sc-field">
-                  <label className="sc-label">Teks Eyebrow Atas</label>
-                  <input
-                    type="text"
-                    className="sc-input"
-                    maxLength={100}
-                    value={selectedSlide.eyebrow}
-                    onChange={(e) =>
-                      updateSelectedSlide({ eyebrow: e.target.value })
-                    }
-                    placeholder="UNDANGAN PERNIKAHAN ADAT JAWA"
-                  />
-                </div>
-                <div className="sc-field">
-                  <label className="sc-label">Nama Pasangan Mempelai</label>
-                  <input
-                    type="text"
-                    className="sc-input"
-                    maxLength={80}
-                    value={selectedSlide.coupleNames}
-                    onChange={(e) =>
-                      updateSelectedSlide({ coupleNames: e.target.value })
-                    }
-                    placeholder="Laras & Bagas"
-                  />
-                </div>
-              </div>
-
-              <div className="sc-form-row">
-                <div className="sc-field">
-                  <label className="sc-label">Mode Tanggal Acara</label>
-                  <select
-                    className="sc-select"
-                    value={selectedSlide.dateMode}
-                    onChange={(e) =>
-                      updateSelectedSlide({
-                        dateMode: e.target.value === 'custom' ? 'custom' : 'auto',
-                      })
-                    }
-                  >
-                    <option value="auto">
-                      Otomatis Bergulir (Tidak Pernah Kedaluwarsa)
-                    </option>
-                    <option value="custom">Teks Tanggal Bebas (Custom)</option>
-                  </select>
-                </div>
-
-                {selectedSlide.dateMode === 'custom' ? (
-                  <div className="sc-field">
-                    <label className="sc-label">Teks Tanggal Custom</label>
-                    <input
-                      type="text"
-                      className="sc-input"
-                      maxLength={80}
-                      value={selectedSlide.dateStr}
-                      onChange={(e) =>
-                        updateSelectedSlide({ dateStr: e.target.value })
-                      }
-                      placeholder="SABTU · 20 JUNI 2027"
-                    />
-                  </div>
-                ) : (
-                  <div className="sc-field">
-                    <label className="sc-label">Hari, Tanggal &amp; Bulan Demo</label>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 0.7fr 1.2fr', gap: '0.4rem' }}>
-                      <select
-                        className="sc-select"
-                        value={selectedSlide.autoDayName}
-                        onChange={(e) =>
-                          updateSelectedSlide({
-                            autoDayName: e.target.value as ShowcaseDayName,
-                          })
-                        }
-                      >
-                        {ALLOWED_SHOWCASE_DAYS.map((d) => (
-                          <option key={d} value={d}>
-                            {d}
-                          </option>
-                        ))}
-                      </select>
-                      <input
-                        type="number"
-                        className="sc-input"
-                        min={1}
-                        max={31}
-                        value={selectedSlide.autoDay}
-                        onChange={(e) =>
-                          updateSelectedSlide({
-                            autoDay: Math.max(1, Math.min(31, Number(e.target.value) || 1)),
-                          })
-                        }
-                      />
-                      <select
-                        className="sc-select"
-                        value={selectedSlide.autoMonthIdx}
-                        onChange={(e) =>
-                          updateSelectedSlide({
-                            autoMonthIdx: Number(e.target.value),
-                          })
-                        }
-                      >
-                        {INDO_MONTHS.map((m, i) => (
-                          <option key={m} value={i}>
-                            {m}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="sc-form-row">
-                <div className="sc-field">
-                  <label className="sc-label">Lokasi / Venue Acara</label>
-                  <input
-                    type="text"
-                    className="sc-input"
-                    maxLength={120}
-                    value={selectedSlide.locationStr}
-                    onChange={(e) =>
-                      updateSelectedSlide({ locationStr: e.target.value })
-                    }
-                    placeholder="Pendopo Agung Royal Ambarrukmo"
-                  />
-                </div>
-                <div className="sc-field">
-                  <label className="sc-label">Judul Musik (Tooltip Piringan)</label>
-                  <input
-                    type="text"
-                    className="sc-input"
-                    maxLength={80}
-                    value={selectedSlide.musicTitle}
-                    onChange={(e) =>
-                      updateSelectedSlide({ musicTitle: e.target.value })
-                    }
-                    placeholder="Gending Sekar Senja"
-                  />
-                </div>
-              </div>
-
-              <div className="sc-form-row">
-                <div className="sc-field">
-                  <label className="sc-label">Nama Tamu pada Kartu Undangan</label>
-                  <input
-                    type="text"
-                    className="sc-input"
-                    maxLength={60}
-                    value={selectedSlide.guestName}
-                    onChange={(e) =>
-                      updateSelectedSlide({ guestName: e.target.value })
-                    }
-                    placeholder="Tamu Undangan"
-                  />
-                </div>
-                <div className="sc-field">
-                  <label className="sc-label">Teks Tombol CTA</label>
-                  <input
-                    type="text"
-                    className="sc-input"
-                    maxLength={40}
-                    value={selectedSlide.ctaLabel}
-                    onChange={(e) =>
-                      updateSelectedSlide({ ctaLabel: e.target.value })
-                    }
-                    placeholder="Buka Undangan"
-                  />
-                </div>
-              </div>
-
-              <div className="sc-section-label">3. Visual, Ornamen &amp; Foto</div>
-              <div className="sc-form-row">
-                <div className="sc-field">
-                  <label className="sc-label">Ornamen / Emblem Atas</label>
-                  <select
-                    className="sc-select"
-                    value={selectedSlide.emblemType}
-                    onChange={(e) =>
-                      updateSelectedSlide({
-                        emblemType: e.target.value as ShowcaseEmblemType,
-                      })
-                    }
-                  >
-                    {ALLOWED_SHOWCASE_EMBLEMS.map((emb) => (
-                      <option key={emb} value={emb}>
-                        {EMBLEM_LABELS[emb]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="sc-field">
-                  <label className="sc-label">Warna Aksen (Hex)</label>
-                  <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                    <input
-                      type="color"
-                      value={
-                        /^#[0-9a-fA-F]{6}$/.test(selectedSlide.accentColor)
-                          ? selectedSlide.accentColor
-                          : '#d8b87e'
-                      }
-                      onChange={(e) =>
-                        updateSelectedSlide({ accentColor: e.target.value })
-                      }
-                      style={{
-                        width: 42,
-                        height: 36,
-                        padding: 2,
-                        borderRadius: 8,
-                        border: '1px solid #cbd5e1',
-                        cursor: 'pointer',
-                      }}
-                    />
-                    <input
-                      type="text"
-                      className="sc-input"
-                      maxLength={7}
-                      value={selectedSlide.accentColor}
-                      onChange={(e) =>
-                        updateSelectedSlide({ accentColor: e.target.value })
-                      }
-                      placeholder="#d8b87e"
-                    />
-                  </div>
-                  <div className="sc-swatches">
-                    {LUXURY_ACCENT_SWATCHES.map((hex) => (
-                      <button
-                        key={hex}
-                        type="button"
-                        className={`sc-swatch ${selectedSlide.accentColor.toLowerCase() === hex ? 'is-active' : ''}`}
-                        style={{ backgroundColor: hex }}
-                        title={hex}
-                        onClick={() => updateSelectedSlide({ accentColor: hex })}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Background Image */}
-              <div className="sc-field">
-                <label className="sc-label">Gambar Background Layar HP</label>
-                <input
-                  type="text"
-                  className="sc-input"
-                  value={selectedSlide.bgImage}
-                  onChange={(e) =>
-                    updateSelectedSlide({ bgImage: e.target.value })
-                  }
-                  placeholder="/templates/sekar-kedaton/thumbnail.webp"
-                />
-                <div className="sc-upload-bar">
-                  <input
-                    ref={bgFileInputRef}
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    style={{ display: 'none' }}
-                    onChange={(e) =>
-                      handleUploadImage(e.target.files?.[0], 'bg')
-                    }
-                  />
-                  <button
-                    type="button"
-                    className="sc-btn sc-btn--secondary sc-btn--sm"
-                    disabled={uploadingField !== null}
-                    onClick={() => bgFileInputRef.current?.click()}
-                  >
-                    {uploadingField === 'bg'
-                      ? 'Mengunggah…'
-                      : 'Upload Foto Background (Maks 2MB)'}
-                  </button>
-
-                  <select
-                    className="sc-select"
-                    style={{ width: 'auto', padding: '0.36rem 0.6rem', fontSize: '0.78rem' }}
-                    value=""
-                    onChange={(e) => {
-                      if (e.target.value) {
-                        updateSelectedSlide({ bgImage: e.target.value });
-                      }
-                    }}
-                  >
-                    <option value="">Pilih gambar bawaan…</option>
-                    {BUILT_IN_THUMBNAIL_CHOICES.map((choice) => (
-                      <option key={choice.url} value={choice.url}>
-                        {choice.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* Optional Arch Photo */}
-              <div className="sc-field" style={{ marginBottom: 0 }}>
-                <label className="sc-label">
-                  Foto Bingkai Lengkung Tengah (Opsional — gaya Aetheria)
-                </label>
-                <input
-                  type="text"
-                  className="sc-input"
-                  value={selectedSlide.hasArchPhoto || ''}
-                  onChange={(e) =>
-                    updateSelectedSlide({
-                      hasArchPhoto: e.target.value || undefined,
-                    })
-                  }
-                  placeholder="Kosongkan jika ingin fokus pada foto background penuh"
-                />
-                <div className="sc-upload-bar">
-                  <input
-                    ref={archFileInputRef}
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    style={{ display: 'none' }}
-                    onChange={(e) =>
-                      handleUploadImage(e.target.files?.[0], 'arch')
-                    }
-                  />
-                  <button
-                    type="button"
-                    className="sc-btn sc-btn--secondary sc-btn--sm"
-                    disabled={uploadingField !== null}
-                    onClick={() => archFileInputRef.current?.click()}
-                  >
-                    {uploadingField === 'arch'
-                      ? 'Mengunggah…'
-                      : 'Upload Foto Tengah'}
-                  </button>
-                  {selectedSlide.hasArchPhoto && (
-                    <button
-                      type="button"
-                      className="sc-btn sc-btn--danger sc-btn--sm"
-                      onClick={() =>
-                        updateSelectedSlide({ hasArchPhoto: undefined })
-                      }
-                    >
-                      Hapus Foto Tengah
-                    </button>
-                  )}
-                </div>
-              </div>
-            </>
-          ) : (
-            <p>Pilih salah satu slide di sebelah kiri untuk mengedit.</p>
-          )}
-        </div>
-
-        {/* Right Column: Live Phone Preview */}
-        <div className="showcase-preview-col">
-          <div className="sc-card">
-            <div className="sc-card__header">
-              <h2 className="sc-card__title">Live Preview HP</h2>
-              <div style={{ display: 'flex', gap: '0.3rem' }}>
-                <button
-                  type="button"
-                  className={`sc-icon-btn ${previewMode === 'single' ? 'sc-btn--primary' : ''}`}
-                  onClick={() => setPreviewMode('single')}
-                >
-                  Slide Ini
-                </button>
-                <button
-                  type="button"
-                  className={`sc-icon-btn ${previewMode === 'autoplay' ? 'sc-btn--primary' : ''}`}
-                  onClick={() => {
-                    setAutoPlayIdx(0);
-                    setPreviewMode('autoplay');
-                  }}
-                >
-                  Auto-Play
-                </button>
               </div>
             </div>
 
-            {previewSlide && (
-              <div className="sc-preview-wrap">
-                <div className="sc-preview-phone">
-                  <div className="sc-phone-island" aria-hidden="true">
-                    <span className="sc-island-time">09:41</span>
-                    <div className="sc-island-camera">
-                      <span className="sc-camera-lens" />
+            {/* Middle Column: Active Slide Editor */}
+            <div className="sc-card">
+              {selectedSlide ? (
+                <>
+                  <div className="sc-card__header">
+                    <div>
+                      <h2 className="sc-card__title">
+                        Edit Slide: {selectedSlide.name}
+                      </h2>
+                      <span className="sc-hint">
+                        ID: <code>{selectedSlide.id}</code>
+                      </span>
                     </div>
-                    <span className="sc-island-signal">
-                      <span />
-                      <span />
-                      <span />
-                    </span>
+                    <label
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.45rem',
+                        fontSize: '0.83rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedSlide.isActive}
+                        onChange={() => handleToggleSlideActive(selectedSlide.id)}
+                      />
+                      <span>Tampilkan di Landing Page</span>
+                    </label>
                   </div>
 
-                  <div
-                    className="sc-phone-screen"
-                    style={{
-                      backgroundImage: `linear-gradient(180deg, rgba(12, 18, 15, 0.45) 0%, rgba(12, 18, 15, 0.85) 100%), url("${resolveAdminShowcaseImageUrl(previewSlide.bgImage)}")`,
-                    }}
-                  >
-                    {previewSlide.emblemType !== 'none' && (
-                      <div className="sc-phone-emblem">
-                        <ShowcaseEmblemIcon
-                          type={previewSlide.emblemType}
-                          color={previewSlide.accentColor}
-                        />
-                      </div>
-                    )}
+                  <div className="sc-section-label">1. Identitas Tema &amp; Tautan Demo</div>
+                  <div className="sc-form-row">
+                    <div className="sc-field">
+                      <label className="sc-label">Nama Template / Judul Slide</label>
+                      <input
+                        type="text"
+                        className="sc-input"
+                        maxLength={80}
+                        value={selectedSlide.name}
+                        onChange={(e) => updateSelectedSlide({ name: e.target.value })}
+                        placeholder="Contoh: Sekar Kedaton"
+                      />
+                    </div>
+                    <div className="sc-field">
+                      <label className="sc-label">Label / Badge Marketing</label>
+                      <input
+                        type="text"
+                        className="sc-input"
+                        maxLength={60}
+                        value={selectedSlide.badge}
+                        onChange={(e) => updateSelectedSlide({ badge: e.target.value })}
+                        placeholder="Contoh: Best Seller / Adat Jawa"
+                      />
+                    </div>
+                  </div>
 
-                    <p
-                      className="sc-phone-eyebrow"
-                      style={{ color: previewSlide.accentColor }}
-                    >
-                      {previewSlide.eyebrow}
-                    </p>
-
-                    {previewSlide.hasArchPhoto && (
-                      <div
-                        className="sc-phone-arch"
-                        style={{ borderColor: `${previewSlide.accentColor}88` }}
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={resolveAdminShowcaseImageUrl(
-                            previewSlide.hasArchPhoto,
-                          )}
-                          alt={previewSlide.coupleNames}
-                        />
-                      </div>
-                    )}
-
-                    <h3 className="sc-phone-names">
-                      {previewSlide.coupleNames}
-                    </h3>
-
-                    <div
-                      className="sc-phone-divider"
-                      style={{ background: previewSlide.accentColor }}
-                    />
-
-                    <p className="sc-phone-date" suppressHydrationWarning>
-                      {resolveDisplayDate(previewSlide)}
-                    </p>
-                    <p className="sc-phone-location">
-                      {previewSlide.locationStr}
-                    </p>
-
-                    <div
-                      className="sc-phone-guest"
-                      style={{ borderColor: `${previewSlide.accentColor}59` }}
-                    >
-                      <span className="sc-phone-guest__label">
-                        {previewSlide.guestLabel || 'Kepada Yth.'}
-                      </span>
-                      <span className="sc-phone-guest__title">
-                        {previewSlide.guestTitle || 'Bapak / Ibu / Saudara/i'}
-                      </span>
-                      <span
-                        className="sc-phone-guest__name"
-                        style={{ color: previewSlide.accentColor }}
-                      >
-                        {previewSlide.guestName || 'Tamu Undangan'}
+                  <div className="sc-form-row">
+                    <div className="sc-field">
+                      <label className="sc-label">Link Tujuan Tombol (Demo / Undangan)</label>
+                      <input
+                        type="text"
+                        className="sc-input"
+                        value={selectedSlide.demoUrl}
+                        onChange={(e) =>
+                          updateSelectedSlide({ demoUrl: e.target.value })
+                        }
+                        placeholder="/templates/sekar-kedaton/demo"
+                      />
+                      <span className="sc-hint">
+                        Awali dengan <code>/</code> (relatif) atau <code>https://</code>
                       </span>
                     </div>
+                    <div className="sc-field">
+                      <label className="sc-label">Pilih Cepat Link Demo Bawaan</label>
+                      <select
+                        className="sc-select"
+                        value=""
+                        onChange={(e) => {
+                          if (e.target.value) {
+                            updateSelectedSlide({ demoUrl: e.target.value });
+                          }
+                        }}
+                      >
+                        <option value="">— Pilih rute demo cepat —</option>
+                        <option value="/templates/aetheria/demo">
+                          Aetheria (/templates/aetheria/demo)
+                        </option>
+                        <option value="/templates/sekar-kedaton/demo">
+                          Sekar Kedaton (/templates/sekar-kedaton/demo)
+                        </option>
+                        <option value="/templates/ranah-cinta/demo">
+                          Ranah Cinta (/templates/ranah-cinta/demo)
+                        </option>
+                        <option value="/templates/opaline-nocturne/demo">
+                          Opaline Nocturne (/templates/opaline-nocturne/demo)
+                        </option>
+                        <option value="/templates/royal-velvet/demo">
+                          Royal Velvet (/templates/royal-velvet/demo)
+                        </option>
+                        <option value="/templates/swarga-dewata/demo">
+                          Swarga Dewata (/templates/swarga-dewata/demo)
+                        </option>
+                        <option value="/templates">Halaman Semua Katalog (/templates)</option>
+                      </select>
+                    </div>
+                  </div>
 
-                    <div className="sc-phone-cta">
-                      <span>{previewSlide.ctaLabel || 'Buka Undangan'}</span>
-                      <span>→</span>
+                  <div className="sc-section-label">2. Konten Layar Undangan</div>
+                  <div className="sc-form-row">
+                    <div className="sc-field">
+                      <label className="sc-label">Teks Eyebrow Atas</label>
+                      <input
+                        type="text"
+                        className="sc-input"
+                        maxLength={100}
+                        value={selectedSlide.eyebrow}
+                        onChange={(e) =>
+                          updateSelectedSlide({ eyebrow: e.target.value })
+                        }
+                        placeholder="UNDANGAN PERNIKAHAN ADAT JAWA"
+                      />
+                    </div>
+                    <div className="sc-field">
+                      <label className="sc-label">Nama Pasangan Mempelai</label>
+                      <input
+                        type="text"
+                        className="sc-input"
+                        maxLength={80}
+                        value={selectedSlide.coupleNames}
+                        onChange={(e) =>
+                          updateSelectedSlide({ coupleNames: e.target.value })
+                        }
+                        placeholder="Laras & Bagas"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="sc-form-row">
+                    <div className="sc-field">
+                      <label className="sc-label">Mode Tanggal Acara</label>
+                      <select
+                        className="sc-select"
+                        value={selectedSlide.dateMode}
+                        onChange={(e) =>
+                          updateSelectedSlide({
+                            dateMode: e.target.value === 'custom' ? 'custom' : 'auto',
+                          })
+                        }
+                      >
+                        <option value="auto">
+                          Otomatis Bergulir (Tidak Pernah Kedaluwarsa)
+                        </option>
+                        <option value="custom">Teks Tanggal Bebas (Custom)</option>
+                      </select>
                     </div>
 
-                    {config.showIndicators && activeSlides.length > 1 && (
-                      <div className="sc-phone-dots">
-                        {activeSlides.map((s) => (
+                    {selectedSlide.dateMode === 'custom' ? (
+                      <div className="sc-field">
+                        <label className="sc-label">Teks Tanggal Custom</label>
+                        <input
+                          type="text"
+                          className="sc-input"
+                          maxLength={80}
+                          value={selectedSlide.dateStr}
+                          onChange={(e) =>
+                            updateSelectedSlide({ dateStr: e.target.value })
+                          }
+                          placeholder="SABTU · 20 JUNI 2027"
+                        />
+                      </div>
+                    ) : (
+                      <div className="sc-field">
+                        <label className="sc-label">Hari, Tanggal &amp; Bulan Demo</label>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 0.7fr 1.2fr', gap: '0.4rem' }}>
+                          <select
+                            className="sc-select"
+                            value={selectedSlide.autoDayName}
+                            onChange={(e) =>
+                              updateSelectedSlide({
+                                autoDayName: e.target.value as ShowcaseDayName,
+                              })
+                            }
+                          >
+                            {ALLOWED_SHOWCASE_DAYS.map((d) => (
+                              <option key={d} value={d}>
+                                {d}
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            type="number"
+                            className="sc-input"
+                            min={1}
+                            max={31}
+                            value={selectedSlide.autoDay}
+                            onChange={(e) =>
+                              updateSelectedSlide({
+                                autoDay: Math.max(1, Math.min(31, Number(e.target.value) || 1)),
+                              })
+                            }
+                          />
+                          <select
+                            className="sc-select"
+                            value={selectedSlide.autoMonthIdx}
+                            onChange={(e) =>
+                              updateSelectedSlide({
+                                autoMonthIdx: Number(e.target.value),
+                              })
+                            }
+                          >
+                            {INDO_MONTHS.map((m, i) => (
+                              <option key={m} value={i}>
+                                {m}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="sc-form-row">
+                    <div className="sc-field">
+                      <label className="sc-label">Lokasi / Venue Acara</label>
+                      <input
+                        type="text"
+                        className="sc-input"
+                        maxLength={120}
+                        value={selectedSlide.locationStr}
+                        onChange={(e) =>
+                          updateSelectedSlide({ locationStr: e.target.value })
+                        }
+                        placeholder="Pendopo Agung Royal Ambarrukmo"
+                      />
+                    </div>
+                    <div className="sc-field">
+                      <label className="sc-label">Judul Musik (Tooltip Piringan)</label>
+                      <input
+                        type="text"
+                        className="sc-input"
+                        maxLength={80}
+                        value={selectedSlide.musicTitle}
+                        onChange={(e) =>
+                          updateSelectedSlide({ musicTitle: e.target.value })
+                        }
+                        placeholder="Gending Sekar Senja"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="sc-form-row">
+                    <div className="sc-field">
+                      <label className="sc-label">Nama Tamu pada Kartu Undangan</label>
+                      <input
+                        type="text"
+                        className="sc-input"
+                        maxLength={60}
+                        value={selectedSlide.guestName}
+                        onChange={(e) =>
+                          updateSelectedSlide({ guestName: e.target.value })
+                        }
+                        placeholder="Tamu Undangan"
+                      />
+                    </div>
+                    <div className="sc-field">
+                      <label className="sc-label">Teks Tombol CTA</label>
+                      <input
+                        type="text"
+                        className="sc-input"
+                        maxLength={40}
+                        value={selectedSlide.ctaLabel}
+                        onChange={(e) =>
+                          updateSelectedSlide({ ctaLabel: e.target.value })
+                        }
+                        placeholder="Buka Undangan"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="sc-section-label">3. Visual, Ornamen &amp; Foto</div>
+                  <div className="sc-form-row">
+                    <div className="sc-field">
+                      <label className="sc-label">Ornamen / Emblem Atas</label>
+                      <select
+                        className="sc-select"
+                        value={selectedSlide.emblemType}
+                        onChange={(e) =>
+                          updateSelectedSlide({
+                            emblemType: e.target.value as ShowcaseEmblemType,
+                          })
+                        }
+                      >
+                        {ALLOWED_SHOWCASE_EMBLEMS.map((emb) => (
+                          <option key={emb} value={emb}>
+                            {EMBLEM_LABELS[emb]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="sc-field">
+                      <label className="sc-label">Warna Aksen (Hex)</label>
+                      <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                        <input
+                          type="color"
+                          value={
+                            /^#[0-9a-fA-F]{6}$/.test(selectedSlide.accentColor)
+                              ? selectedSlide.accentColor
+                              : '#d8b87e'
+                          }
+                          onChange={(e) =>
+                            updateSelectedSlide({ accentColor: e.target.value })
+                          }
+                          style={{
+                            width: 42,
+                            height: 36,
+                            padding: 2,
+                            borderRadius: 8,
+                            border: '1px solid #cbd5e1',
+                            cursor: 'pointer',
+                          }}
+                        />
+                        <input
+                          type="text"
+                          className="sc-input"
+                          maxLength={7}
+                          value={selectedSlide.accentColor}
+                          onChange={(e) =>
+                            updateSelectedSlide({ accentColor: e.target.value })
+                          }
+                          placeholder="#d8b87e"
+                        />
+                      </div>
+                      <div className="sc-swatches">
+                        {LUXURY_ACCENT_SWATCHES.map((hex) => (
                           <button
-                            key={s.id}
+                            key={hex}
                             type="button"
-                            className={`sc-phone-dot ${s.id === previewSlide.id ? 'is-active' : ''}`}
-                            title={s.name}
-                            onClick={() => {
-                              setSelectedSlideId(s.id);
-                              setPreviewMode('single');
-                            }}
+                            className={`sc-swatch ${selectedSlide.accentColor.toLowerCase() === hex ? 'is-active' : ''}`}
+                            style={{ backgroundColor: hex }}
+                            title={hex}
+                            onClick={() => updateSelectedSlide({ accentColor: hex })}
                           />
                         ))}
                       </div>
-                    )}
+                    </div>
+                  </div>
+
+                  {/* Background Image */}
+                  <div className="sc-field">
+                    <label className="sc-label">Gambar Background Layar HP</label>
+                    <input
+                      type="text"
+                      className="sc-input"
+                      value={selectedSlide.bgImage}
+                      onChange={(e) =>
+                        updateSelectedSlide({ bgImage: e.target.value })
+                      }
+                      placeholder="/templates/sekar-kedaton/thumbnail.webp"
+                    />
+                    <div className="sc-upload-bar">
+                      <input
+                        ref={bgFileInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        style={{ display: 'none' }}
+                        onChange={(e) =>
+                          handleUploadImage(e.target.files?.[0], 'bg')
+                        }
+                      />
+                      <button
+                        type="button"
+                        className="sc-btn sc-btn--secondary sc-btn--sm"
+                        disabled={uploadingField !== null}
+                        onClick={() => bgFileInputRef.current?.click()}
+                      >
+                        {uploadingField === 'bg'
+                          ? 'Mengunggah…'
+                          : 'Upload Foto Background (Maks 2MB)'}
+                      </button>
+
+                      <select
+                        className="sc-select"
+                        style={{ width: 'auto', padding: '0.36rem 0.6rem', fontSize: '0.78rem' }}
+                        value=""
+                        onChange={(e) => {
+                          if (e.target.value) {
+                            updateSelectedSlide({ bgImage: e.target.value });
+                          }
+                        }}
+                      >
+                        <option value="">Pilih gambar bawaan…</option>
+                        {BUILT_IN_THUMBNAIL_CHOICES.map((choice) => (
+                          <option key={choice.url} value={choice.url}>
+                            {choice.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Optional Arch Photo */}
+                  <div className="sc-field" style={{ marginBottom: 0 }}>
+                    <label className="sc-label">
+                      Foto Bingkai Lengkung Tengah (Opsional — gaya Aetheria)
+                    </label>
+                    <input
+                      type="text"
+                      className="sc-input"
+                      value={selectedSlide.hasArchPhoto || ''}
+                      onChange={(e) =>
+                        updateSelectedSlide({
+                          hasArchPhoto: e.target.value || undefined,
+                        })
+                      }
+                      placeholder="Kosongkan jika ingin fokus pada foto background penuh"
+                    />
+                    <div className="sc-upload-bar">
+                      <input
+                        ref={archFileInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        style={{ display: 'none' }}
+                        onChange={(e) =>
+                          handleUploadImage(e.target.files?.[0], 'arch')
+                        }
+                      />
+                      <button
+                        type="button"
+                        className="sc-btn sc-btn--secondary sc-btn--sm"
+                        disabled={uploadingField !== null}
+                        onClick={() => archFileInputRef.current?.click()}
+                      >
+                        {uploadingField === 'arch'
+                          ? 'Mengunggah…'
+                          : 'Upload Foto Tengah'}
+                      </button>
+                      {selectedSlide.hasArchPhoto && (
+                        <button
+                          type="button"
+                          className="sc-btn sc-btn--danger sc-btn--sm"
+                          onClick={() =>
+                            updateSelectedSlide({ hasArchPhoto: undefined })
+                          }
+                        >
+                          Hapus Foto Tengah
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <p>Pilih salah satu slide di sebelah kiri untuk mengedit.</p>
+              )}
+            </div>
+
+            {/* Right Column: Live Phone Preview */}
+            <div className="showcase-preview-col">
+              <div className="sc-card">
+                <div className="sc-card__header">
+                  <h2 className="sc-card__title">Live Preview HP</h2>
+                  <div style={{ display: 'flex', gap: '0.3rem' }}>
+                    <button
+                      type="button"
+                      className={`sc-icon-btn ${previewMode === 'single' ? 'sc-btn--primary' : ''}`}
+                      onClick={() => setPreviewMode('single')}
+                    >
+                      Slide Ini
+                    </button>
+                    <button
+                      type="button"
+                      className={`sc-icon-btn ${previewMode === 'autoplay' ? 'sc-btn--primary' : ''}`}
+                      onClick={() => {
+                        setAutoPlayIdx(0);
+                        setPreviewMode('autoplay');
+                      }}
+                    >
+                      Auto-Play
+                    </button>
                   </div>
                 </div>
 
-                <p className="sc-hint" style={{ marginTop: '0.75rem', textAlign: 'center' }}>
-                  Sedang menampilkan: <strong>{previewSlide.name}</strong>{' '}
-                  {!previewSlide.isActive && '(Nonaktif — tidak tayang di publik)'}
-                </p>
+                {previewSlide && (
+                  <div className="sc-preview-wrap">
+                    <div className="sc-preview-phone">
+                      <div className="sc-phone-island" aria-hidden="true">
+                        <span className="sc-island-time">09:41</span>
+                        <div className="sc-island-camera">
+                          <span className="sc-camera-lens" />
+                        </div>
+                        <span className="sc-island-signal">
+                          <span />
+                          <span />
+                          <span />
+                        </span>
+                      </div>
+
+                      <div
+                        className="sc-phone-screen"
+                        style={{
+                          backgroundImage: `linear-gradient(180deg, rgba(12, 18, 15, 0.45) 0%, rgba(12, 18, 15, 0.85) 100%), url("${resolveAdminShowcaseImageUrl(previewSlide.bgImage)}")`,
+                        }}
+                      >
+                        {previewSlide.emblemType !== 'none' && (
+                          <div className="sc-phone-emblem">
+                            <ShowcaseEmblemIcon
+                              type={previewSlide.emblemType}
+                              color={previewSlide.accentColor}
+                            />
+                          </div>
+                        )}
+
+                        <p
+                          className="sc-phone-eyebrow"
+                          style={{ color: previewSlide.accentColor }}
+                        >
+                          {previewSlide.eyebrow}
+                        </p>
+
+                        {previewSlide.hasArchPhoto && (
+                          <div
+                            className="sc-phone-arch"
+                            style={{ borderColor: `${previewSlide.accentColor}88` }}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={resolveAdminShowcaseImageUrl(
+                                previewSlide.hasArchPhoto,
+                              )}
+                              alt={previewSlide.coupleNames}
+                            />
+                          </div>
+                        )}
+
+                        <h3 className="sc-phone-names">
+                          {previewSlide.coupleNames}
+                        </h3>
+
+                        <div
+                          className="sc-phone-divider"
+                          style={{ background: previewSlide.accentColor }}
+                        />
+
+                        <p className="sc-phone-date" suppressHydrationWarning>
+                          {resolveDisplayDate(previewSlide)}
+                        </p>
+                        <p className="sc-phone-location">
+                          {previewSlide.locationStr}
+                        </p>
+
+                        <div
+                          className="sc-phone-guest"
+                          style={{ borderColor: `${previewSlide.accentColor}59` }}
+                        >
+                          <span className="sc-phone-guest__label">
+                            {previewSlide.guestLabel || 'Kepada Yth.'}
+                          </span>
+                          <span className="sc-phone-guest__title">
+                            {previewSlide.guestTitle || 'Bapak / Ibu / Saudara/i'}
+                          </span>
+                          <span
+                            className="sc-phone-guest__name"
+                            style={{ color: previewSlide.accentColor }}
+                          >
+                            {previewSlide.guestName || 'Tamu Undangan'}
+                          </span>
+                        </div>
+
+                        <div className="sc-phone-cta">
+                          <span>{previewSlide.ctaLabel || 'Buka Undangan'}</span>
+                          <span>→</span>
+                        </div>
+
+                        {config.showIndicators && activeSlides.length > 1 && (
+                          <div className="sc-phone-dots">
+                            {activeSlides.map((s) => (
+                              <button
+                                key={s.id}
+                                type="button"
+                                className={`sc-phone-dot ${s.id === previewSlide.id ? 'is-active' : ''}`}
+                                title={s.name}
+                                onClick={() => {
+                                  setSelectedSlideId(s.id);
+                                  setPreviewMode('single');
+                                }}
+                              />
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <p className="sc-hint" style={{ marginTop: '0.75rem', textAlign: 'center' }}>
+                      Sedang menampilkan: <strong>{previewSlide.name}</strong>{' '}
+                      {!previewSlide.isActive && '(Nonaktif — tidak tayang di publik)'}
+                    </p>
+                  </div>
+                )}
               </div>
-            )}
+            </div>
           </div>
-        </div>
-      </div>
-      </>
+        </>
       )}
     </div>
   );

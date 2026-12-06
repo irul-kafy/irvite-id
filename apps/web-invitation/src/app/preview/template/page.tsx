@@ -22,6 +22,8 @@ export default function PreviewTemplatePage() {
   // The preview renders from sample data + injected config
   const sampleData = buildPreviewData();
   const [previewData, setPreviewData] = useState<PublicInvitationResponse>(sampleData);
+  const [previewFocus, setPreviewFocus] = useState<'cover' | 'page'>('page');
+  const [replayNonce, setReplayNonce] = useState<number>(0);
 
   // Ref for source-window verification — iframe parent is window.parent
   const expectedSourceRef = useRef<WindowProxy | null>(null);
@@ -64,10 +66,16 @@ export default function PreviewTemplatePage() {
         ...sampleData,
         template: {
           themeCode: 'GENERIC',
-          config: safeConfig,
+          config: safeConfig as unknown as Record<string, unknown>,
           assets,
         },
       });
+      if (msg.payload.previewFocus === 'cover' || msg.payload.previewFocus === 'page') {
+        setPreviewFocus(msg.payload.previewFocus);
+      }
+      if (typeof msg.payload.replayNonce === 'number') {
+        setReplayNonce(msg.payload.replayNonce);
+      }
 
       setStatus('ready');
     },
@@ -120,9 +128,11 @@ export default function PreviewTemplatePage() {
         aria-hidden={status !== 'ready'}
       >
         <GenericTheme
+          key={`${previewFocus}-${replayNonce}`}
           data={previewData}
           uniqueCode={PREVIEW_UNIQUE_CODE}
           isPreview={true}
+          previewFocus={previewFocus}
           mode="PERSONAL"
         />
       </div>

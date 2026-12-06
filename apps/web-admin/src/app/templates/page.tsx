@@ -211,7 +211,7 @@ export default function TemplateCatalogPage() {
             Setiap template terhubung langsung ke basis data produksi untuk pembuatan event.
           </p>
         </div>
-        {userRole === 'SUPER_ADMIN' && (
+        {(userRole === 'SUPER_ADMIN' || userRole === 'TEMPLATE_EDITOR') && (
           <button
             type="button"
             id="add-template-button"
@@ -292,9 +292,8 @@ export default function TemplateCatalogPage() {
               type="button"
               role="tab"
               aria-selected={selectedCategory === cat}
-              className={`catalog-category-tab catalog-tab ${
-                selectedCategory === cat ? 'catalog-category-tab--active catalog-tab--active' : ''
-              }`}
+              className={`catalog-category-tab catalog-tab ${selectedCategory === cat ? 'catalog-category-tab--active catalog-tab--active' : ''
+                }`}
               onClick={() => setSelectedCategory(cat)}
             >
               {cat}
@@ -739,8 +738,8 @@ export default function TemplateCatalogPage() {
                               dynamicTpl.status === 'AVAILABLE'
                                 ? '#16a34a'
                                 : dynamicTpl.status === 'ARCHIVED'
-                                ? '#64748b'
-                                : '#eab308',
+                                  ? '#64748b'
+                                  : '#eab308',
                             color: '#ffffff',
                             fontSize: '0.7rem',
                             padding: '0.15rem 0.4rem',
@@ -794,7 +793,7 @@ export default function TemplateCatalogPage() {
 
                     {/* Actions */}
                     <div className="template-card__actions" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
-                      {userRole === 'SUPER_ADMIN' && <button type="button" className="template-card__btn template-card__btn--preview" onClick={() => router.push(`/templates/${dynamicTpl.id}/edit`)}>Preview &amp; Edit</button>}
+                      {(userRole === 'SUPER_ADMIN' || (userRole === 'TEMPLATE_EDITOR' && dynamicTpl.status !== 'AVAILABLE')) && <button type="button" className="template-card__btn template-card__btn--preview" onClick={() => router.push(`/templates/${dynamicTpl.id}/edit`)}>Preview &amp; Edit</button>}
                       <button
                         type="button"
                         id={`use-template-${dynamicTpl.id}`}

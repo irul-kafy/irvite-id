@@ -205,7 +205,9 @@ export class TemplatesService implements OnModuleInit {
       const limit =
         meta.slot === 'music'
           ? TEMPLATE_PACKAGE_LIMITS.audioBytes
-          : TEMPLATE_PACKAGE_LIMITS.imageBytes;
+          : detected.mimeType.startsWith('video/')
+            ? TEMPLATE_PACKAGE_LIMITS.videoBytes
+            : TEMPLATE_PACKAGE_LIMITS.imageBytes;
       if (file.size > limit)
         throw new PayloadTooLargeException(
           `${meta.slot} asset exceeds its size limit`,
@@ -320,12 +322,130 @@ export class TemplatesService implements OnModuleInit {
     if (slot === 'music' && detected.mime !== 'audio/mpeg') {
       throw new BadRequestException('The music slot only accepts MP3 audio');
     }
+    if (slot === 'background') {
+      if (!['PNG', 'JPEG', 'WEBP', 'MP4', 'WEBM'].includes(detected.kind)) {
+        throw new BadRequestException(
+          'background only accepts PNG, JPEG, WebP images or MP4/WebM videos',
+        );
+      }
+      return { mimeType: detected.mime, extension: detected.extension };
+    }
     if (slot !== 'music' && !['PNG', 'JPEG', 'WEBP'].includes(detected.kind)) {
       throw new BadRequestException(
         `${slot} only accepts PNG, JPEG, or WebP images`,
       );
     }
     return { mimeType: detected.mime, extension: detected.extension };
+  }
+
+  async replaceAssets(
+    id: string,
+    assetMetadataRaw: string,
+    files: Express.Multer.File[],
+  ) {
+    const template = await this.findOne(id);
+    if (files.length === 0) {
+      throw new BadRequestException('No asset files uploaded');
+    }
+    if (files.length > TEMPLATE_PACKAGE_LIMITS.files) {
+      throw new BadRequestException('Too many asset files uploaded');
+    }
+    const metadata = parseTemplateAssetMetadata(assetMetadataRaw ?? '[]');
+    if (metadata.length !== files.length) {
+      throw new BadRequestException(
+        'Asset metadata entries must match uploaded files',
+      );
+    }
+    const metadataByField = new Map(
+      metadata.map((item) => [item.fieldName, item]),
+    );
+    const prepared = files.map((file) => {
+      const meta = metadataByField.get(file.fieldname);
+      if (!meta) {
+        throw new BadRequestException('An undeclared asset was uploaded');
+      }
+      const detected = this.detectTemplateAsset(file.buffer, meta.slot);
+      const limit =
+        meta.slot === 'music'
+          ? TEMPLATE_PACKAGE_LIMITS.audioBytes
+          : detected.mimeType.startsWith('video/')
+            ? TEMPLATE_PACKAGE_LIMITS.videoBytes
+            : TEMPLATE_PACKAGE_LIMITS.imageBytes;
+      if (file.size > limit) {
+        throw new PayloadTooLargeException(
+          `${meta.slot} asset exceeds its size limit`,
+        );
+      }
+      return {
+        id: randomUUID(),
+        slot: meta.slot,
+        order: meta.order,
+        mimeType: detected.mimeType,
+        storageKey: this.storage.generateKey(detected.extension),
+        buffer: file.buffer,
+      };
+    });
+
+    const writtenKeys: string[] = [];
+    const oldKeysToDelete: string[] = [];
+    try {
+      for (const asset of prepared) {
+        writtenKeys.push(asset.storageKey);
+        await this.storage.writeFile(asset.storageKey, asset.buffer);
+      }
+
+      const updated = await this.prisma.$transaction(async (tx) => {
+        for (const asset of prepared) {
+          const existing = await tx.templateAsset.findUnique({
+            where: {
+              templateId_slot_order: {
+                templateId: template.id,
+                slot: asset.slot,
+                order: asset.order,
+              },
+            },
+            select: { id: true, storageKey: true },
+          });
+          if (existing) {
+            oldKeysToDelete.push(existing.storageKey);
+            await tx.templateAsset.delete({ where: { id: existing.id } });
+          }
+          await tx.templateAsset.create({
+            data: {
+              id: asset.id,
+              templateId: template.id,
+              slot: asset.slot,
+              order: asset.order,
+              mimeType: asset.mimeType,
+              storageKey: asset.storageKey,
+            },
+          });
+        }
+        const newThumb = prepared.find((a) => a.slot === 'thumbnail');
+        return tx.template.update({
+          where: { id: template.id },
+          data: newThumb
+            ? { previewImageUrl: `/api/v1/templates/assets/${newThumb.id}/file` }
+            : {},
+          include: {
+            assets: {
+              select: { id: true, slot: true, order: true, mimeType: true },
+              orderBy: { order: 'asc' },
+            },
+          },
+        });
+      });
+
+      await Promise.allSettled(
+        oldKeysToDelete.map((key) => this.storage.deleteFile(key)),
+      );
+      return updated;
+    } catch (error) {
+      await Promise.allSettled(
+        writtenKeys.map((key) => this.storage.deleteFile(key)),
+      );
+      throw error;
+    }
   }
 
   async update(id: string, updateTemplateDto: UpdateTemplateDto) {

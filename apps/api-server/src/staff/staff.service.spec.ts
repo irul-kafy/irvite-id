@@ -177,7 +177,7 @@ describe('StaffService', () => {
       await service.findAll({ role: 'ALL' });
       expect(prisma.user.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { role: { in: [Role.STAFF, Role.ADMIN] } },
+          where: { role: { in: [Role.STAFF, Role.ADMIN, Role.TEMPLATE_EDITOR] } },
         }),
       );
 

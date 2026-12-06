@@ -12,6 +12,7 @@ enum Role {
   SUPER_ADMIN
   ADMIN
   STAFF
+  TEMPLATE_EDITOR
 }
 
 enum InvitationStatus {

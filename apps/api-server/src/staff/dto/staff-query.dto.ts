@@ -24,6 +24,6 @@ export class StaffQueryDto {
   status?: 'all' | 'active' | 'inactive' = 'all';
 
   @IsOptional()
-  @IsIn(['ALL', 'ADMIN', 'STAFF'])
-  role?: 'ALL' | 'ADMIN' | 'STAFF' = 'ALL';
+  @IsIn(['ALL', 'ADMIN', 'STAFF', 'TEMPLATE_EDITOR'])
+  role?: 'ALL' | 'ADMIN' | 'STAFF' | 'TEMPLATE_EDITOR' = 'ALL';
 }

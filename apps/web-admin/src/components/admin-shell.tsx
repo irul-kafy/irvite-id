@@ -411,6 +411,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     if (userRole === 'STAFF') {
       return item.id === 'events';
     }
+    if (userRole === 'TEMPLATE_EDITOR') {
+      return item.id === 'templates';
+    }
     if (item.id === 'orders' || item.id === 'activity-logs') {
       return userRole === 'SUPER_ADMIN' || userRole === 'ADMIN';
     }

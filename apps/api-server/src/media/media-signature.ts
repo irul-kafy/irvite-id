@@ -1,5 +1,5 @@
 export interface SignatureResult {
-  kind: 'JPEG' | 'PNG' | 'WEBP' | 'MP4' | 'MP3';
+  kind: 'JPEG' | 'PNG' | 'WEBP' | 'MP4' | 'WEBM' | 'MP3';
   mime: string;
   extension: string;
 }
@@ -56,6 +56,17 @@ export function detectSignature(buffer: Buffer): SignatureResult | undefined {
     buffer[7] === 0x70 // ftyp
   ) {
     return { kind: 'MP4', mime: 'video/mp4', extension: 'mp4' };
+  }
+
+  // WebM (EBML header): 1A 45 DF A3
+  if (
+    buffer.length >= 4 &&
+    buffer[0] === 0x1a &&
+    buffer[1] === 0x45 &&
+    buffer[2] === 0xdf &&
+    buffer[3] === 0xa3
+  ) {
+    return { kind: 'WEBM', mime: 'video/webm', extension: 'webm' };
   }
 
   // MP3 (ID3 tag): ID3

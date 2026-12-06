@@ -70,9 +70,9 @@ export default async function ScannerPage({
         </div>
       </header>
       <main className="scanner-main">
-        <ScannerClient 
-          eventId={eventId} 
-          trustedOrigin={trustedOrigin} 
+        <ScannerClient
+          eventId={eventId}
+          trustedOrigin={trustedOrigin}
         />
       </main>
     </div>

@@ -1450,7 +1450,12 @@ html.dark .scan-tag--rsvp-pending {
   padding: 0.6rem 1.25rem;
   overflow-x: auto;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  scrollbar-width: thin;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.quick-checkin-filter-row::-webkit-scrollbar {
+  display: none;
 }
 
 .quick-checkin-pill {

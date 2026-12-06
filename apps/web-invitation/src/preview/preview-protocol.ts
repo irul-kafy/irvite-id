@@ -27,6 +27,8 @@ export interface PreviewMessagePayload {
   config: TemplateConfigV1;
   /** Display name for context only. */
   name: string;
+  previewFocus?: 'cover' | 'page';
+  replayNonce?: number;
   assets?: Array<{ slot: 'thumbnail' | 'background' | 'ornament' | 'music'; order: number; blob: Blob }>;
 }
 

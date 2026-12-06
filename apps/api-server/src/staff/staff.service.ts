@@ -67,10 +67,12 @@ export class StaffService {
     const where: Prisma.UserWhereInput = {
       role:
         role === 'ALL'
-          ? { in: [Role.STAFF, Role.ADMIN] }
+          ? { in: [Role.STAFF, Role.ADMIN, Role.TEMPLATE_EDITOR] }
           : role === 'ADMIN'
             ? Role.ADMIN
-            : Role.STAFF,
+            : role === 'TEMPLATE_EDITOR'
+              ? Role.TEMPLATE_EDITOR
+              : Role.STAFF,
     };
 
     if (status === 'active') {
@@ -153,7 +155,12 @@ export class StaffService {
         data: {
           email: normalizedEmail,
           passwordHash,
-          role: dto.role === Role.ADMIN ? Role.ADMIN : Role.STAFF,
+          role:
+            dto.role === Role.ADMIN
+              ? Role.ADMIN
+              : dto.role === Role.TEMPLATE_EDITOR
+                ? Role.TEMPLATE_EDITOR
+                : Role.STAFF,
           isActive: true,
         },
         select: this.selectSafeStaff(),
@@ -210,7 +217,12 @@ export class StaffService {
       },
     });
 
-    if (!user || (user.role !== Role.STAFF && user.role !== Role.ADMIN)) {
+    if (
+      !user ||
+      (user.role !== Role.STAFF &&
+        user.role !== Role.ADMIN &&
+        user.role !== Role.TEMPLATE_EDITOR)
+    ) {
       throw new NotFoundException('Staff not found');
     }
 
@@ -256,7 +268,12 @@ export class StaffService {
       select: { id: true, role: true, email: true },
     });
 
-    if (!user || (user.role !== Role.STAFF && user.role !== Role.ADMIN)) {
+    if (
+      !user ||
+      (user.role !== Role.STAFF &&
+        user.role !== Role.ADMIN &&
+        user.role !== Role.TEMPLATE_EDITOR)
+    ) {
       throw new NotFoundException('Staff not found');
     }
 
@@ -304,7 +321,12 @@ export class StaffService {
       select: { id: true, role: true },
     });
 
-    if (!user || (user.role !== Role.STAFF && user.role !== Role.ADMIN)) {
+    if (
+      !user ||
+      (user.role !== Role.STAFF &&
+        user.role !== Role.ADMIN &&
+        user.role !== Role.TEMPLATE_EDITOR)
+    ) {
       throw new NotFoundException('Staff not found');
     }
 
