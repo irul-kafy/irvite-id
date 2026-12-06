@@ -187,7 +187,7 @@ export function TemplateStudio({
   const [activeInspectorTab, setActiveInspectorTab] = useState<RightInspectorTab>('isi');
   const [previewFocus, setPreviewFocus] = useState<'cover' | 'page'>('cover');
   const [previewDevice, setPreviewDevice] = useState<'mobile' | 'desktop'>('mobile');
-  const [zoomPercent, setZoomPercent] = useState<number>(85);
+  const [zoomPercent, setZoomPercent] = useState<number>(100);
   const [replayNonce, setReplayNonce] = useState<number>(0);
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
   const [mobileSheetOpen, setMobileSheetOpen] = useState<boolean>(false);
@@ -1436,7 +1436,7 @@ export function TemplateStudio({
             </button>
             <button
               type="button"
-              onClick={() => setZoomPercent(85)}
+              onClick={() => setZoomPercent(100)}
               title="Reset zoom"
             >
               {zoomPercent}%

@@ -1,4 +1,4 @@
- 'use client';
+'use client';
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import type { PublicInvitationResponse } from '../../types/public-invitation';
@@ -78,16 +78,16 @@ export function QrPlaceholder() {
     <div className="gt-qr-placeholder" aria-label="Guest QR placeholder">
       <div className="gt-qr-placeholder__box" aria-hidden="true">
         <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <rect x="8" y="8" width="34" height="34" rx="4" stroke="currentColor" strokeWidth="4" fill="none"/>
-          <rect x="18" y="18" width="14" height="14" fill="currentColor"/>
-          <rect x="58" y="8" width="34" height="34" rx="4" stroke="currentColor" strokeWidth="4" fill="none"/>
-          <rect x="68" y="18" width="14" height="14" fill="currentColor"/>
-          <rect x="8" y="58" width="34" height="34" rx="4" stroke="currentColor" strokeWidth="4" fill="none"/>
-          <rect x="18" y="68" width="14" height="14" fill="currentColor"/>
-          <rect x="58" y="58" width="10" height="10" fill="currentColor"/>
-          <rect x="74" y="58" width="10" height="10" fill="currentColor"/>
-          <rect x="58" y="74" width="10" height="10" fill="currentColor"/>
-          <rect x="74" y="74" width="10" height="10" fill="currentColor"/>
+          <rect x="8" y="8" width="34" height="34" rx="4" stroke="currentColor" strokeWidth="4" fill="none" />
+          <rect x="18" y="18" width="14" height="14" fill="currentColor" />
+          <rect x="58" y="8" width="34" height="34" rx="4" stroke="currentColor" strokeWidth="4" fill="none" />
+          <rect x="68" y="18" width="14" height="14" fill="currentColor" />
+          <rect x="8" y="58" width="34" height="34" rx="4" stroke="currentColor" strokeWidth="4" fill="none" />
+          <rect x="18" y="68" width="14" height="14" fill="currentColor" />
+          <rect x="58" y="58" width="10" height="10" fill="currentColor" />
+          <rect x="74" y="58" width="10" height="10" fill="currentColor" />
+          <rect x="58" y="74" width="10" height="10" fill="currentColor" />
+          <rect x="74" y="74" width="10" height="10" fill="currentColor" />
         </svg>
       </div>
       <p className="gt-qr-placeholder__label">Guest QR Code</p>
@@ -104,9 +104,9 @@ function GalleryPlaceholder() {
       {[0, 1, 2].map((i) => (
         <div key={i} className="gt-gallery-placeholder__cell" aria-hidden="true">
           <svg viewBox="0 0 80 60" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect width="80" height="60" rx="6" fill="currentColor" opacity="0.06"/>
-            <circle cx="30" cy="24" r="8" fill="currentColor" opacity="0.15"/>
-            <path d="M4 52 L24 30 L40 46 L56 34 L76 52 Z" fill="currentColor" opacity="0.12"/>
+            <rect width="80" height="60" rx="6" fill="currentColor" opacity="0.06" />
+            <circle cx="30" cy="24" r="8" fill="currentColor" opacity="0.15" />
+            <path d="M4 52 L24 30 L40 46 L56 34 L76 52 Z" fill="currentColor" opacity="0.12" />
           </svg>
         </div>
       ))}
@@ -148,10 +148,10 @@ function Ornament({ color }: { color: string }) {
   return (
     <div className="gt-ornament" aria-hidden="true">
       <svg viewBox="0 0 120 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <line x1="0" y1="8" x2="44" y2="8" stroke={color} strokeWidth="0.8" strokeOpacity="0.3"/>
-        <path d="M52 8 C54 4, 58 4, 60 8 C62 12, 66 12, 68 8" stroke={color} strokeWidth="1.2" strokeOpacity="0.5" fill="none"/>
-        <circle cx="60" cy="8" r="2.5" fill={color} fillOpacity="0.4"/>
-        <line x1="76" y1="8" x2="120" y2="8" stroke={color} strokeWidth="0.8" strokeOpacity="0.3"/>
+        <line x1="0" y1="8" x2="44" y2="8" stroke={color} strokeWidth="0.8" strokeOpacity="0.3" />
+        <path d="M52 8 C54 4, 58 4, 60 8 C62 12, 66 12, 68 8" stroke={color} strokeWidth="1.2" strokeOpacity="0.5" fill="none" />
+        <circle cx="60" cy="8" r="2.5" fill={color} fillOpacity="0.4" />
+        <line x1="76" y1="8" x2="120" y2="8" stroke={color} strokeWidth="0.8" strokeOpacity="0.3" />
       </svg>
     </div>
   );
@@ -250,8 +250,8 @@ function Toast({ message, visible }: { message: string; visible: boolean }) {
   return (
     <div className={`gt-toast${isExiting ? ' gt-toast--out' : ''}`} role="status" aria-live="polite">
       <svg className="gt-toast__icon" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.5"/>
-        <path d="M5 8l2 2 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+        <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M5 8l2 2 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
       {message}
     </div>
@@ -294,15 +294,15 @@ function CopyButton({ text }: { text: string }) {
       {copied ? (
         <>
           <svg viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <path d="M2 7l3.5 3.5L12 3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+            <path d="M2 7l3.5 3.5L12 3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           Disalin!
         </>
       ) : (
         <>
           <svg viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <rect x="4" y="4" width="8" height="9" rx="1.5" stroke="currentColor" strokeWidth="1.4"/>
-            <path d="M10 4V3C10 2.448 9.552 2 9 2H3C2.448 2 2 2.448 2 3v8c0 .552.448 1 1 1h1" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
+            <rect x="4" y="4" width="8" height="9" rx="1.5" stroke="currentColor" strokeWidth="1.4" />
+            <path d="M10 4V3C10 2.448 9.552 2 9 2H3C2.448 2 2 2.448 2 3v8c0 .552.448 1 1 1h1" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
           </svg>
           Salin
         </>
@@ -532,7 +532,7 @@ function CoverScreen({
         >
           <span className="gt-cover__cta-ring" aria-hidden="true" />
           <svg className="gt-cover__cta-icon" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <path d="M2 9l6-6v3.5C10 6.5 16 7 16 13c-2-3-6-3.5-8-3.5V13L2 9z" fill="currentColor"/>
+            <path d="M2 9l6-6v3.5C10 6.5 16 7 16 13c-2-3-6-3.5-8-3.5V13L2 9z" fill="currentColor" />
           </svg>
           Buka Undangan
         </button>
@@ -591,14 +591,14 @@ function MusicFab({ audioSrc }: { audioSrc?: string }) {
       >
         {playing ? (
           <svg className="gt-fab__icon" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="1.5" opacity="0.3"/>
-            <rect x="8" y="7" width="3" height="10" rx="1.5" fill="currentColor"/>
-            <rect x="13" y="7" width="3" height="10" rx="1.5" fill="currentColor"/>
+            <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="1.5" opacity="0.3" />
+            <rect x="8" y="7" width="3" height="10" rx="1.5" fill="currentColor" />
+            <rect x="13" y="7" width="3" height="10" rx="1.5" fill="currentColor" />
           </svg>
         ) : (
           <svg className="gt-fab__icon" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="1.5" opacity="0.3"/>
-            <path d="M10 8.5l6 3.5-6 3.5V8.5z" fill="currentColor"/>
+            <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="1.5" opacity="0.3" />
+            <path d="M10 8.5l6 3.5-6 3.5V8.5z" fill="currentColor" />
           </svg>
         )}
       </button>
@@ -837,8 +837,8 @@ export default function GenericTheme({
               <div className="gt-location__card" style={{ borderColor: `${primaryColor}22` }}>
                 <div className="gt-location__icon" style={{ color: primaryColor }} aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                    <path d="M12 21c-4.418-4.418-7-8.582-7-12a7 7 0 0 1 14 0c0 3.418-2.582 7.582-7 12z"/>
-                    <circle cx="12" cy="9" r="2.5"/>
+                    <path d="M12 21c-4.418-4.418-7-8.582-7-12a7 7 0 0 1 14 0c0 3.418-2.582 7.582-7 12z" />
+                    <circle cx="12" cy="9" r="2.5" />
                   </svg>
                 </div>
                 <p className="gt-location__text" style={{ color: textColor }}>
@@ -855,8 +855,8 @@ export default function GenericTheme({
             <section className="gt-greeting">
               <div className="gt-greeting__envelope-icon" aria-hidden="true">
                 <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="1.5" xmlns="http://www.w3.org/2000/svg" style={{ color: primaryColor }}>
-                  <rect x="4" y="10" width="32" height="22" rx="3"/>
-                  <path d="M4 13l16 11 16-11"/>
+                  <rect x="4" y="10" width="32" height="22" rx="3" />
+                  <path d="M4 13l16 11 16-11" />
                 </svg>
               </div>
               <Ornament color={primaryColor} />
@@ -1031,41 +1031,41 @@ export default function GenericTheme({
         <article className="gt-card">
           {resolvedLayers.length > 0
             ? pageLayers
-                .filter((l) => !l.hidden && l.src)
-                .map((layer) => {
-                  const src = resolveTemplateAsset(layer.src);
-                  if (!src) return null;
-                  return (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      key={layer.id}
-                      src={src}
-                      alt=""
-                      aria-hidden="true"
-                      className={`gt-anim-layer gt-anim-layer--${layer.animation}`}
-                      style={{
-                        left: `${layer.x}%`,
-                        top: `${layer.y}%`,
-                        width: `${layer.width}%`,
-                        zIndex: layer.zIndex,
-                        opacity: layer.opacity,
-                        animationDuration: `${layer.durationSec}s`,
-                      }}
-                    />
-                  );
-                })
+              .filter((l) => !l.hidden && l.src)
+              .map((layer) => {
+                const src = resolveTemplateAsset(layer.src);
+                if (!src) return null;
+                return (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    key={layer.id}
+                    src={src}
+                    alt=""
+                    aria-hidden="true"
+                    className={`gt-anim-layer gt-anim-layer--${layer.animation}`}
+                    style={{
+                      left: `${layer.x}%`,
+                      top: `${layer.y}%`,
+                      width: `${layer.width}%`,
+                      zIndex: layer.zIndex,
+                      opacity: layer.opacity,
+                      animationDuration: `${layer.durationSec}s`,
+                    }}
+                  />
+                );
+              })
             : templateOrnaments.map((asset, index) => (
-                // Package asset signatures are validated by the API before storage.
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  key={`${asset.src}-${asset.order}`}
-                  className={`gt-package-ornament gt-package-ornament--${index % 2 === 0 ? 'left' : 'right'}`}
-                  src={resolveTemplateAsset(asset.src)}
-                  style={{ top: `${templateOrnaments.length === 1 ? 0 : (index * 90) / (templateOrnaments.length - 1)}%` }}
-                  alt=""
-                  aria-hidden="true"
-                />
-              ))}
+              // Package asset signatures are validated by the API before storage.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                key={`${asset.src}-${asset.order}`}
+                className={`gt-package-ornament gt-package-ornament--${index % 2 === 0 ? 'left' : 'right'}`}
+                src={resolveTemplateAsset(asset.src)}
+                style={{ top: `${templateOrnaments.length === 1 ? 0 : (index * 90) / (templateOrnaments.length - 1)}%` }}
+                alt=""
+                aria-hidden="true"
+              />
+            ))}
           {config.sections
             .slice()
             .sort((a: { order: number }, b: { order: number }) => a.order - b.order)
@@ -1185,10 +1185,14 @@ export default function GenericTheme({
                         : sec.id === 'location'
                           ? 'Lokasi'
                           : sec.id === 'rsvp'
-                            ? 'RSVP'
-                            : sec.id === 'greeting'
-                              ? 'Salam'
-                              : sec.id}
+                      ? 'RSVP'
+                      : sec.id === 'greeting'
+                        ? 'Salam'
+                        : sec.id === 'countdown'
+                          ? 'Waktu'
+                          : sec.id === 'guestQr'
+                            ? 'QR'
+                            : sec.id}
                 </span>
               )}
             </button>
