@@ -9,13 +9,17 @@ import '../template-studio.css';
 export default function CreateTemplatePage() {
   const router = useRouter();
   const [authorized, setAuthorized] = useState(false);
+  const [studioV2Enabled, setStudioV2Enabled] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [creationMode, setCreationMode] = useState<'import' | 'manual'>('manual');
+  const [creationMode, setCreationMode] = useState<'import' | 'manual'>('import');
 
   useEffect(() => {
     const checkRole = async () => {
       try {
-        const res = await fetch('/api/auth/me');
+        const [res, flagRes] = await Promise.all([
+          fetch('/api/auth/me'),
+          fetch('/api/studio-config').catch(() => null),
+        ]);
         if (res.status === 401) {
           router.push('/login');
           return;
@@ -33,6 +37,10 @@ export default function CreateTemplatePage() {
           return;
         }
 
+        const flagData = flagRes?.ok ? await flagRes.json().catch(() => ({})) : {};
+        const enabled = Boolean(flagData?.templateStudioV2);
+        setStudioV2Enabled(enabled);
+        setCreationMode(enabled ? 'manual' : 'import');
         setAuthorized(true);
       } catch {
         router.push('/templates');
@@ -56,7 +64,7 @@ export default function CreateTemplatePage() {
     return null;
   }
 
-  if (creationMode === 'manual') {
+  if (studioV2Enabled && creationMode === 'manual') {
     return (
       <TemplateStudio
         mode="create"

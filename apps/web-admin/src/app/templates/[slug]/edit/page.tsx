@@ -25,6 +25,7 @@ export default function EditTemplatePage({ params }: EditTemplatePageProps) {
 
   const [template, setTemplate] = useState<TemplateDetail | null>(null);
   const [userRole, setUserRole] = useState<string>('SUPER_ADMIN');
+  const [studioV2Enabled, setStudioV2Enabled] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,8 +35,11 @@ export default function EditTemplatePage({ params }: EditTemplatePageProps) {
       setError(null);
 
       try {
-        // 1. Role verification
-        const meRes = await fetch('/api/auth/me');
+        // 1. Role & feature flag verification
+        const [meRes, flagRes] = await Promise.all([
+          fetch('/api/auth/me'),
+          fetch('/api/studio-config').catch(() => null),
+        ]);
         if (meRes.status === 401) {
           router.push('/login');
           return;
@@ -53,6 +57,13 @@ export default function EditTemplatePage({ params }: EditTemplatePageProps) {
           return;
         }
         setUserRole(role);
+
+        const flagData = flagRes?.ok ? await flagRes.json().catch(() => ({})) : {};
+        const v2Active = Boolean(flagData?.templateStudioV2);
+        setStudioV2Enabled(v2Active);
+        if (!v2Active) {
+          return;
+        }
 
         // 2. Fetch template detail
         const tplRes = await fetch(`/api/templates/${templateId}`);
@@ -89,6 +100,24 @@ export default function EditTemplatePage({ params }: EditTemplatePageProps) {
     return (
       <div className="studio-page studio-loading">
         Loading template editor...
+      </div>
+    );
+  }
+
+  if (!studioV2Enabled) {
+    return (
+      <div className="studio-page studio-error-page">
+        <h1 className="studio-error-page__title">Template Studio V2 Nonaktif</h1>
+        <p className="studio-error-page__text">
+          Fitur Template Studio V2 saat ini dimatikan secara default (TEMPLATE_STUDIO_V2=false).
+        </p>
+        <button
+          type="button"
+          className="studio-btn studio-btn--secondary"
+          onClick={() => router.push('/templates')}
+        >
+          ← Kembali ke Katalog Template
+        </button>
       </div>
     );
   }

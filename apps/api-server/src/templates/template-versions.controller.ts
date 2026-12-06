@@ -5,12 +5,14 @@ import {
   Param,
   Patch,
   Post,
+  UseGuards,
 } from '@nestjs/common';
 import { Role } from 'database';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 import { TemplateVersionsService } from './template-versions.service';
+import { TemplateStudioV2Guard } from './guards/template-studio-v2.guard';
 import {
   CreateDraftVersionDto,
   PublishTemplateVersionDto,
@@ -19,6 +21,7 @@ import {
 } from './dto/template-version.dto';
 
 @Controller('templates/:templateId/versions')
+@UseGuards(TemplateStudioV2Guard)
 export class TemplateVersionsController {
   constructor(
     private readonly templateVersionsService: TemplateVersionsService,
