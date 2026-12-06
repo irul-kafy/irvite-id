@@ -3,13 +3,39 @@
  * Phase 7B-3
  */
 
+html,
+body {
+  overflow-x: hidden;
+  max-width: 100%;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(25, 56, 44, 0.28) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(25, 56, 44, 0.28);
+  border-radius: 999px;
+}
+
 .preview-host {
   position: relative;
   min-height: 100svh;
+  overflow-x: hidden;
+  max-width: 100%;
 }
 
 .preview-renderer {
   min-height: 100svh;
+  overflow-x: hidden;
+  max-width: 100%;
 }
 
 /* ── Status overlays ────────────────────────────────────────────────────── */

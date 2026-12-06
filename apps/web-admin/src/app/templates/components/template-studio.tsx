@@ -212,7 +212,25 @@ export function TemplateStudio({
 
   // Preview iframe ref & canonical origin (fixes 410 GONE)
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const canvasStageRef = useRef<HTMLElement>(null);
+  const [mobileFitScale, setMobileFitScale] = useState(0.75);
   const invitationOrigin = getCanonicalInvitationOrigin();
+
+  useEffect(() => {
+    const el = canvasStageRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const updateScale = () => {
+      const rect = el.getBoundingClientRect();
+      const availH = Math.max(320, rect.height - 124);
+      const availW = Math.max(260, rect.width - 40);
+      const scale = Math.min(1, availH / 780, availW / 390);
+      setMobileFitScale(Math.max(0.55, Number(scale.toFixed(3))));
+    };
+    updateScale();
+    const ro = new ResizeObserver(updateScale);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const previewSrc = `${invitationOrigin}/preview/template`;
   const [iframeStatus, setIframeStatus] = useState<'loading' | 'ready' | 'error'>('loading');
 
@@ -1687,7 +1705,7 @@ export function TemplateStudio({
         </aside>
 
         {/* 3. Center Dotted Canvas Stage */}
-        <main className="irv-canvas-stage" aria-label="Kanvas preview template">
+        <main ref={canvasStageRef} className="irv-canvas-stage" aria-label="Kanvas preview template">
           <div className="irv-canvas-status-pill">
             <span>
               {previewDevice === 'mobile' ? 'HP · 390 × 844' : 'Desktop · 1024 × 760'}
@@ -1720,11 +1738,27 @@ export function TemplateStudio({
           )}
 
           <div
-            className={`irv-preview-viewport ${
-              previewDevice === 'desktop' ? 'irv-preview-viewport--desktop' : 'irv-preview-viewport--mobile'
-            }`}
-            style={{ transform: `scale(${zoomPercent / 100})` }}
+            className={`irv-preview-fit-slot ${previewDevice === 'desktop' ? 'irv-preview-fit-slot--desktop' : ''}`}
+            style={
+              previewDevice === 'mobile'
+                ? {
+                    width: `${Math.round(390 * mobileFitScale * (zoomPercent / 100))}px`,
+                    height: `${Math.round(780 * mobileFitScale * (zoomPercent / 100))}px`,
+                  }
+                : undefined
+            }
           >
+            <div
+              className={`irv-preview-viewport ${
+                previewDevice === 'desktop' ? 'irv-preview-viewport--desktop' : 'irv-preview-viewport--mobile'
+              }`}
+              style={{
+                transform:
+                  previewDevice === 'mobile'
+                    ? `scale(${(mobileFitScale * zoomPercent) / 100})`
+                    : `scale(${zoomPercent / 100})`,
+              }}
+            >
             {iframeStatus === 'loading' && (
               <div className="irv-preview-overlay">
                 <div className="studio-preview__spinner" />
@@ -1743,6 +1777,7 @@ export function TemplateStudio({
               onError={() => setIframeStatus('error')}
               sandbox="allow-scripts allow-same-origin"
             />
+            </div>
           </div>
 
           {/* Bottom Floating Zoom Bar */}
