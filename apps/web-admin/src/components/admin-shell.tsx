@@ -345,6 +345,11 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const pathname = usePathname();
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const isStudioRoute =
+    pathname === '/templates/create' ||
+    /^\/templates\/[^/]+\/edit$/.test(pathname);
+  const [manualCollapsed, setManualCollapsed] = useState<boolean | null>(null);
+  const sidebarCollapsed = manualCollapsed !== null ? manualCollapsed : isStudioRoute;
 
   // Initial state is null on both SSR and client initial render to ensure 100% hydration match
   const [userRole, setUserRole] = useState<string | null>(null);
@@ -507,7 +512,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     : 'Admin User';
 
   return (
-    <div className="admin-shell">
+    <div className={`admin-shell${sidebarCollapsed ? ' admin-shell--collapsed' : ''}`}>
       {/* Sleek top navigation progress bar when transitioning */}
       {pendingPath && (
         <div className="admin-nav-progress" aria-hidden="true" />
@@ -587,6 +592,16 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       <div className="admin-main">
         {/* Topbar / Header */}
         <header className="admin-header">
+          <button
+            className="admin-header__desktop-toggle"
+            onClick={() => setManualCollapsed(!sidebarCollapsed)}
+            aria-label={sidebarCollapsed ? 'Buka menu sidebar' : 'Tutup menu sidebar'}
+            title={sidebarCollapsed ? 'Buka menu sidebar' : 'Tutup menu sidebar'}
+            type="button"
+          >
+            <IconMenu style={{ width: 17, height: 17 }} />
+          </button>
+
           <button
             className="admin-header__mobile-toggle"
             onClick={() => setSidebarOpen(!sidebarOpen)}

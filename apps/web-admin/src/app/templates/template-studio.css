@@ -3216,3 +3216,156 @@ html.dark .studio-design-summary {
     max-height: none;
   }
 }
+
+
+/* ============================================================================
+   SECTION MANAGER COMPACT FIX & MOBILE STUDIO BOTTOM SHEET
+   ============================================================================ */
+
+.irv-tool-drawer .section-row {
+  padding: 8px 9px;
+  gap: 6px;
+}
+
+.irv-tool-drawer .section-row__handle {
+  width: 16px;
+  font-size: 12px;
+}
+
+.irv-tool-drawer .section-row__label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  font-size: 0.79rem;
+  line-height: 1.25;
+}
+
+.irv-tool-drawer .section-row__name {
+  word-break: break-word;
+}
+
+.irv-tool-drawer .section-row__badge {
+  position: static;
+  display: inline-block;
+  font-size: 0.62rem;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(197, 163, 101, 0.2);
+  color: #8a692b;
+  font-weight: 700;
+}
+
+.irv-tool-drawer .section-row__arrow {
+  width: 24px;
+  height: 24px;
+  font-size: 10px;
+}
+
+.irv-tool-drawer .toggle {
+  width: 38px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.irv-mobile-close-btn,
+.irv-mobile-bottom-nav,
+.irv-mobile-backdrop {
+  display: none;
+}
+
+@media (max-width: 1180px) {
+  .irv-studio {
+    padding: 10px 10px 84px;
+  }
+
+  .irv-studio__topbar {
+    gap: 8px;
+  }
+
+  .irv-pill--left,
+  .irv-pill--center,
+  .irv-pill--right {
+    max-width: 100%;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .irv-left-dock,
+  .irv-right-inspector {
+    display: none;
+  }
+
+  .irv-mobile-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 29, 23, 0.42);
+    z-index: 44;
+    backdrop-filter: blur(2px);
+  }
+
+  .irv-left-dock.irv-mobile-panel--active,
+  .irv-right-inspector.irv-mobile-panel--active {
+    display: flex;
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: 76px;
+    top: auto;
+    width: auto;
+    max-height: 62vh;
+    z-index: 48;
+  }
+
+  .irv-left-dock.irv-mobile-panel--active .irv-icon-rail {
+    display: none;
+  }
+
+  .irv-left-dock.irv-mobile-panel--active .irv-tool-drawer {
+    width: 100%;
+    max-height: 62vh;
+  }
+
+  .irv-mobile-close-btn {
+    display: inline-flex;
+  }
+
+  .irv-preview-viewport--mobile {
+    width: min(100%, 360px);
+    height: 640px;
+  }
+
+  .irv-mobile-bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 4px;
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    z-index: 50;
+    background: #ffffff;
+    border: 1px solid rgba(25, 56, 44, 0.12);
+    border-radius: 18px;
+    padding: 6px;
+    box-shadow: 0 12px 32px rgba(25, 56, 44, 0.16);
+  }
+
+  .irv-mobile-nav-btn {
+    border: none;
+    background: transparent;
+    color: #52645b;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 9px 4px;
+    border-radius: 12px;
+    cursor: pointer;
+    text-align: center;
+  }
+
+  .irv-mobile-nav-btn--active {
+    background: #19382c;
+    color: #ffffff;
+  }
+}

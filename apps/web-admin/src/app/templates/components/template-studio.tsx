@@ -57,6 +57,7 @@ export interface TemplateStudioProps {
 
 type LeftRailTab = 'dasar' | 'latar' | 'layer' | 'gaya' | 'bagian';
 type RightInspectorTab = 'isi' | 'gaya' | 'gerak' | 'atur';
+type MobileSheetTab = LeftRailTab | 'gerak';
 
 interface LocalAssetBlob {
   slot: 'thumbnail' | 'background' | 'ornament' | 'music';
@@ -188,6 +189,8 @@ export function TemplateStudio({
   const [zoomPercent, setZoomPercent] = useState<number>(85);
   const [replayNonce, setReplayNonce] = useState<number>(0);
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState<boolean>(false);
+  const [mobileSheetTab, setMobileSheetTab] = useState<MobileSheetTab>('dasar');
 
   const [saving, setSaving] = useState(false);
   const [previewAssets, setPreviewAssets] = useState<LocalAssetBlob[]>([]);
@@ -771,9 +774,17 @@ export function TemplateStudio({
       )}
 
       {/* Main 3-Zone Workspace */}
-      <div className="irv-studio__workspace">
+      <div className={`irv-studio__workspace ${mobileSheetOpen ? 'irv-studio__workspace--sheet-open' : ''}`}>
+        {mobileSheetOpen && (
+          <div
+            className="irv-mobile-backdrop"
+            onClick={() => setMobileSheetOpen(false)}
+            aria-hidden="true"
+          />
+        )}
+
         {/* 2. Left Floating Icon Rail + Tool Drawer */}
-        <aside className="irv-left-dock">
+        <aside className={`irv-left-dock ${mobileSheetOpen && mobileSheetTab !== 'gerak' ? 'irv-mobile-panel--active' : ''}`}>
           <nav className="irv-icon-rail" aria-label="Menu Alat Studio">
             {(
               [
@@ -805,6 +816,14 @@ export function TemplateStudio({
                 {activeRailTab === 'gaya' && 'Tata Letak & Bingkai'}
                 {activeRailTab === 'bagian' && 'Seksi Undangan'}
               </h2>
+              <button
+                type="button"
+                className="irv-icon-pill-btn irv-mobile-close-btn"
+                onClick={() => setMobileSheetOpen(false)}
+                aria-label="Tutup panel"
+              >
+                ✕
+              </button>
             </div>
 
             <div className="irv-drawer-body">
@@ -1421,7 +1440,10 @@ export function TemplateStudio({
         </main>
 
         {/* 4. Right Floating Properties Inspector */}
-        <aside className="irv-floating-card irv-right-inspector" aria-label="Panel Properti">
+        <aside
+          className={`irv-floating-card irv-right-inspector ${mobileSheetOpen && mobileSheetTab === 'gerak' ? 'irv-mobile-panel--active' : ''}`}
+          aria-label="Panel Properti"
+        >
           {selectedLayer ? (
             <>
               <div className="irv-drawer-head">
@@ -1869,6 +1891,42 @@ export function TemplateStudio({
           )}
         </aside>
       </div>
+
+      {/* Mobile Floating Bottom Navigation Bar (visible <= 1180px) */}
+      <nav className="irv-mobile-bottom-nav" aria-label="Menu Studio Mobile">
+        {(
+          [
+            { id: 'dasar', label: 'Dasar' },
+            { id: 'latar', label: 'Latar' },
+            { id: 'layer', label: 'Layer' },
+            { id: 'gaya', label: 'Gaya' },
+            { id: 'bagian', label: 'Bagian' },
+            { id: 'gerak', label: 'Gerak' },
+          ] as const
+        ).map((tab) => {
+          const isActive = mobileSheetOpen && mobileSheetTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              className={`irv-mobile-nav-btn ${isActive ? 'irv-mobile-nav-btn--active' : ''}`}
+              onClick={() => {
+                if (isActive) {
+                  setMobileSheetOpen(false);
+                } else {
+                  setMobileSheetTab(tab.id);
+                  if (tab.id !== 'gerak') {
+                    setActiveRailTab(tab.id);
+                  }
+                  setMobileSheetOpen(true);
+                }
+              }}
+            >
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </nav>
 
       {toastMessage && (
         <div className={`studio-toast studio-toast--${toastMessage.type}`} role="status">

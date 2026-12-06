@@ -11,16 +11,24 @@ export function remapLegacyPreviewOrigin(baseUrl: string): string {
 }
 
 export function getCanonicalInvitationOrigin(
-  env: Record<string, string | undefined> = process.env,
+  env?: Record<string, string | undefined>,
 ): string {
-  const raw =
-    env.NEXT_PUBLIC_INVITATION_ORIGIN?.trim() ||
-    env.PUBLIC_INVITATION_URL?.trim();
-  if (raw) {
-    return remapLegacyPreviewOrigin(raw).replace(/\/+$/, '');
+  const publicOrigin =
+    (env ? env.NEXT_PUBLIC_INVITATION_ORIGIN : process.env.NEXT_PUBLIC_INVITATION_ORIGIN)?.trim() ||
+    (env ? env.PUBLIC_INVITATION_URL : process.env.PUBLIC_INVITATION_URL)?.trim();
+  if (publicOrigin) {
+    return remapLegacyPreviewOrigin(publicOrigin).replace(/\/+$/, '');
   }
-  const isVercel = Boolean(env.VERCEL && env.VERCEL !== 'undefined' && env.VERCEL !== '0');
-  const isProd = env.NODE_ENV === 'production' || isVercel;
+  if (!env && typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    if (host && host !== 'localhost' && host !== '127.0.0.1' && host !== '::1') {
+      return 'https://irvite-id.vercel.app';
+    }
+    return 'http://localhost:3002';
+  }
+  const sourceEnv = env ?? process.env;
+  const isVercel = Boolean(sourceEnv.VERCEL && sourceEnv.VERCEL !== 'undefined' && sourceEnv.VERCEL !== '0');
+  const isProd = sourceEnv.NODE_ENV === 'production' || isVercel;
   return isProd ? 'https://irvite-id.vercel.app' : 'http://localhost:3002';
 }
 

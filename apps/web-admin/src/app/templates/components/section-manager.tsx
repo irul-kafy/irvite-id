@@ -93,12 +93,11 @@ export function SectionManager({
               </div>
 
               <div className="section-row__label">
-                {label}
+                <span className="section-row__name">{label}</span>
+                {isEventDetails && (
+                  <span className="section-row__badge">Wajib</span>
+                )}
               </div>
-
-              {isEventDetails && (
-                <span className="section-row__badge">Required</span>
-              )}
 
               <div className="section-row__arrows">
                 <button

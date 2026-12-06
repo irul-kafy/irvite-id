@@ -394,6 +394,40 @@ button {
   min-height: 100vh;
   min-width: 0;
   max-width: 100%;
+  transition: margin-left var(--transition-base);
+}
+
+.admin-shell--collapsed .admin-sidebar {
+  transform: translateX(-100%);
+}
+
+.admin-shell--collapsed .admin-main {
+  margin-left: 0;
+}
+
+.admin-header__desktop-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--admin-border);
+  background: var(--admin-surface);
+  color: var(--text-primary);
+  cursor: pointer;
+  flex-shrink: 0;
+  margin-right: 0.25rem;
+}
+
+.admin-header__desktop-toggle:hover {
+  background: var(--admin-bg);
+}
+
+@media (max-width: 1024px) {
+  .admin-header__desktop-toggle {
+    display: none;
+  }
 }
 
 /* â”€â”€ Header / Topbar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
