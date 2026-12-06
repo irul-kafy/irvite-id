@@ -2777,14 +2777,14 @@ html.dark .irv-studio {
 }
 
 .irv-tool-drawer {
-  width: 288px;
+  width: 344px;
   height: 100%;
   max-height: 100%;
   min-height: 0;
 }
 
 .irv-right-inspector {
-  width: 292px;
+  width: 316px;
   height: 100%;
   max-height: 100%;
   min-height: 0;
@@ -3490,115 +3490,174 @@ html.dark .irv-studio {
   margin-top: auto;
 }
 
-.irv-progress-card {
-  padding: 0.75rem 0.85rem;
-  border-radius: 12px;
-  background: rgba(25, 56, 44, 0.05);
-  border: 1px solid rgba(25, 56, 44, 0.12);
+.irv-prep-stack {
+  gap: 1rem;
 }
 
-.irv-progress-card__head {
+.irv-prep-hero {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: #19382c;
-  margin-bottom: 0.5rem;
+  gap: 0.9rem;
+  padding: 0.95rem 1rem;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #19382c 0%, #244f3e 100%);
+  color: #ffffff;
+  box-shadow: 0 10px 24px rgba(25, 56, 44, 0.18);
 }
 
-.irv-progress-card__count {
-  color: #c5a365;
+.irv-prep-hero__ring {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.irv-prep-hero__pct {
+  position: absolute;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #f3e4c3;
   font-variant-numeric: tabular-nums;
 }
 
-.irv-progress-segments {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 4px;
-}
-
-.irv-progress-seg {
-  height: 5px;
-  border-radius: 999px;
-  background: rgba(25, 56, 44, 0.14);
-}
-
-.irv-progress-seg--done {
-  background: #19382c;
-}
-
-.irv-checklist {
+.irv-prep-hero__copy {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 2px;
+  min-width: 0;
 }
 
-.irv-checklist-item {
+.irv-prep-hero__eyebrow {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #c5a365;
+}
+
+.irv-prep-hero__copy strong {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.irv-prep-hero__copy p {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.irv-prep-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.irv-prep-group__label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #64748b;
+  padding-left: 2px;
+}
+
+.irv-prep-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.irv-prep-row {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.55rem 0.65rem;
-  border-radius: 10px;
-  border: 1px solid var(--admin-border, #e2e8f0);
-  background: var(--admin-surface, #ffffff);
+  gap: 0.75rem;
+  padding: 0.72rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  border-left: 3px solid #cbd5e1;
+  background: #ffffff;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.irv-checklist-badge {
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
+.irv-prep-row--done {
+  border-left-color: #19382c;
+  background: linear-gradient(90deg, rgba(25, 56, 44, 0.03) 0%, #ffffff 36%);
+}
+
+.irv-prep-row__status {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  background: rgba(25, 56, 44, 0.08);
-  color: #19382c;
+  background: #f1f5f9;
+  color: #64748b;
 }
 
-.irv-checklist-badge--done {
+.irv-prep-row--done .irv-prep-row__status {
   background: #19382c;
-  color: #ffffff;
+  color: #c5a365;
 }
 
-.irv-checklist-body {
+.irv-prep-row__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #94a3b8;
+}
+
+.irv-prep-row__content {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
 
-.irv-checklist-body strong {
-  font-size: 0.78rem;
+.irv-prep-row__content strong {
+  font-size: 0.86rem;
   font-weight: 600;
-  color: var(--admin-text, #14221b);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  color: #14221b;
+  line-height: 1.3;
 }
 
-.irv-checklist-body span {
-  font-size: 0.7rem;
-  color: var(--admin-text-muted, #64748b);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.irv-prep-row__content span {
+  font-size: 0.76rem;
+  color: #64748b;
+  line-height: 1.35;
+  word-break: break-word;
 }
 
-.irv-checklist-edit {
-  border: none;
-  background: transparent;
+.irv-prep-row__btn {
+  border: 1px solid rgba(25, 56, 44, 0.18);
+  background: #f3f6f4;
   color: #19382c;
-  font-size: 0.72rem;
+  font-size: 0.76rem;
   font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 999px;
   cursor: pointer;
-  padding: 4px 6px;
-  border-radius: 6px;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
 }
 
-.irv-checklist-edit:hover {
-  background: rgba(25, 56, 44, 0.08);
+.irv-prep-row__btn:hover {
+  background: #19382c;
+  color: #ffffff;
+  border-color: #19382c;
+}
+
+.irv-prep-save-btn {
+  padding: 0.78rem 1rem !important;
+  font-size: 0.88rem !important;
+  border-radius: 12px !important;
 }
 
 .irv-btn-full {
