@@ -2472,7 +2472,8 @@ html.dark .studio-design-summary {
   --studio-accent-hover: #11271e;
   --studio-accent-text: #ffffff;
 
-  min-height: calc(100vh - 56px);
+  height: calc(100dvh - 56px);
+  overflow: hidden;
   background-color: var(--studio-canvas-bg);
   background-image: radial-gradient(var(--studio-dot-color) 1px, transparent 1px);
   background-size: 18px 18px;
@@ -2712,18 +2713,18 @@ html.dark .irv-studio {
   display: grid;
   grid-template-columns: auto 1fr 292px;
   gap: 12px;
-  align-items: start;
+  align-items: stretch;
   flex: 1;
-  min-height: calc(100vh - 118px);
+  min-height: 0;
+  overflow: hidden;
 }
 
 .irv-left-dock {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  height: calc(100vh - 122px);
-  position: sticky;
-  top: 64px;
+  height: 100%;
+  min-height: 0;
 }
 
 .irv-icon-rail {
@@ -2777,14 +2778,16 @@ html.dark .irv-studio {
 
 .irv-tool-drawer {
   width: 288px;
-  max-height: calc(100vh - 122px);
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
 }
 
 .irv-right-inspector {
   width: 292px;
-  max-height: calc(100vh - 122px);
-  position: sticky;
-  top: 64px;
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
 }
 
 .irv-drawer-head {
@@ -3120,10 +3123,12 @@ html.dark .irv-studio {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-start;
-  gap: 10px;
-  min-height: calc(100vh - 122px);
-  padding: 2px 6px 20px;
+  justify-content: space-between;
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 6px 4px;
   position: relative;
 }
 
@@ -3147,18 +3152,20 @@ html.dark .irv-studio {
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22);
   overflow: hidden;
   position: relative;
-  transform-origin: top center;
+  transform-origin: center center;
   transition: width 0.2s ease, transform 0.15s ease;
+  flex: 1;
+  min-height: 0;
 }
 
 .irv-preview-viewport--mobile {
-  width: 390px;
-  height: 780px;
+  width: 370px;
+  max-height: 100%;
 }
 
 .irv-preview-viewport--desktop {
   width: min(100%, 840px);
-  height: 740px;
+  max-height: 100%;
   border-radius: 18px;
 }
 
@@ -3336,13 +3343,15 @@ html.dark .irv-studio {
 
 @media (max-width: 1180px) {
   .irv-studio {
-    padding: 8px 10px 76px;
-    min-height: 100dvh;
+    padding: 8px 10px 72px;
+    height: calc(100dvh - 56px);
+    overflow: hidden;
     gap: 8px;
   }
 
   .irv-studio__topbar {
     gap: 6px;
+    flex-shrink: 0;
   }
 
   .irv-pill {
@@ -3359,13 +3368,15 @@ html.dark .irv-studio {
   }
 
   .irv-canvas-stage {
-    min-height: auto;
-    padding: 2px 4px 12px;
+    flex: 1;
+    min-height: 0;
+    padding: 2px 4px 6px;
   }
 
   .irv-preview-viewport--mobile {
     width: min(100%, 340px);
-    height: min(62dvh, 560px);
+    flex: 1;
+    min-height: 0;
     transform: none !important;
   }
 
