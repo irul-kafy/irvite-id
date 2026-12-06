@@ -41,6 +41,83 @@ export function buildApiProxyRewrites(env = process.env) {
   ];
 }
 
+/**
+ * Resolve explicit admin origin(s) allowed to frame /preview/template.
+ * Fails closed (returns null) if unset in production or if any token contains wildcards.
+ * @param {Record<string, string | undefined>} [env]
+ * @returns {string | null}
+ */
+export function resolveStudioAdminOrigin(env = process.env) {
+  const raw =
+    env.STUDIO_ADMIN_ORIGIN?.trim() ||
+    env.NEXT_PUBLIC_TRUSTED_ADMIN_ORIGIN?.trim() ||
+    (env.NODE_ENV !== 'production' && !env.VERCEL
+      ? 'http://localhost:3001'
+      : '');
+
+  if (!raw) return null;
+
+  const tokens = raw
+    .split(/\s+/)
+    .map((t) => t.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+
+  if (tokens.length === 0) return null;
+
+  const validOrigins = [];
+  for (const token of tokens) {
+    if (token.includes('*')) {
+      return null;
+    }
+    try {
+      const parsed = new URL(token);
+      if (
+        (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+        parsed.origin === token
+      ) {
+        validOrigins.push(parsed.origin);
+      } else {
+        return null;
+      }
+    } catch {
+      return null;
+    }
+  }
+
+  return validOrigins.length > 0 ? validOrigins.join(' ') : null;
+}
+
+/**
+ * Build Next.js security headers:
+ * - /preview/template ONLY: CSP frame-ancestors from STUDIO_ADMIN_ORIGIN (never X-Frame-Options: DENY)
+ * - All other routes: X-Frame-Options: DENY
+ * @param {Record<string, string | undefined>} [env]
+ */
+export function buildSecurityHeaders(env = process.env) {
+  const adminOrigin = resolveStudioAdminOrigin(env);
+  const frameAncestorsValue = adminOrigin
+    ? `frame-ancestors 'self' ${adminOrigin}`
+    : "frame-ancestors 'none'";
+
+  return [
+    {
+      source: '/preview/template',
+      headers: [
+        { key: 'Referrer-Policy', value: 'no-referrer' },
+        { key: 'Content-Security-Policy', value: frameAncestorsValue },
+        { key: 'Cache-Control', value: 'no-store' },
+      ],
+    },
+    {
+      source: '/((?!preview/template$).*)',
+      headers: [
+        { key: 'Referrer-Policy', value: 'no-referrer' },
+        { key: 'X-Frame-Options', value: 'DENY' },
+      ],
+    },
+  ];
+}
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   experimental: {
@@ -50,32 +127,7 @@ const nextConfig = {
     return buildApiProxyRewrites(process.env);
   },
   async headers() {
-    const adminOrigin =
-      process.env.NEXT_PUBLIC_TRUSTED_ADMIN_ORIGIN ||
-      'https://irvite-admin.vercel.app http://localhost:3000 http://localhost:3001';
-
-    return [
-      // Preview and Template Demo embed routes: allow framing from trusted admin origin
-      {
-        source: '/(preview/.*|templates/.*/demo)',
-        headers: [
-          { key: 'Referrer-Policy', value: 'no-referrer' },
-          {
-            key: 'Content-Security-Policy',
-            value: `frame-ancestors 'self' ${adminOrigin} https://irvite-admin.vercel.app https://*.vercel.app http://localhost:3000 http://localhost:3001`,
-          },
-          { key: 'Cache-Control', value: 'no-store' },
-        ],
-      },
-      // Default headers for all other routes
-      {
-        source: '/((?!preview|templates/.*/demo).*)',
-        headers: [
-          { key: 'Referrer-Policy', value: 'no-referrer' },
-          { key: 'X-Frame-Options', value: 'DENY' },
-        ],
-      },
-    ];
+    return buildSecurityHeaders(process.env);
   },
 };
 
