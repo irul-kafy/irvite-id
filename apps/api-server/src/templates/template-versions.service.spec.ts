@@ -1,0 +1,366 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
+import { Role, TemplateVersionStatus } from 'database';
+import type { TemplateConfigDto } from './dto/template-config.dto';
+import { TemplateVersionsService } from './template-versions.service';
+
+function makeValidConfig(primaryColor = '#19382C'): TemplateConfigDto {
+  return {
+    version: 1,
+    theme: {
+      primaryColor,
+      secondaryColor: '#C5A365',
+      backgroundColor: '#F3F6F4',
+      textColor: '#1E293B',
+    },
+    typography: {
+      headingFont: 'PLAYFAIR_DISPLAY' as TemplateConfigDto['typography']['headingFont'],
+      bodyFont: 'INTER' as TemplateConfigDto['typography']['bodyFont'],
+    },
+    sections: [
+      { id: 'hero', enabled: true, order: 0, variant: 'default' },
+      { id: 'eventDetails', enabled: true, order: 1, variant: 'default' },
+      { id: 'rsvp', enabled: true, order: 2, variant: 'default' },
+      { id: 'closing', enabled: true, order: 3, variant: 'default' },
+    ] as TemplateConfigDto['sections'],
+  };
+}
+
+describe('TemplateVersionsService (P0 Foundation)', () => {
+  let service: TemplateVersionsService;
+  let prisma: {
+    template: {
+      findUnique: jest.Mock;
+      update: jest.Mock;
+    };
+    templateVersion: {
+      findMany: jest.Mock;
+      findFirst: jest.Mock;
+      aggregate: jest.Mock;
+      create: jest.Mock;
+      update: jest.Mock;
+      updateMany: jest.Mock;
+    };
+    $transaction: jest.Mock;
+  };
+  let activityLogs: { record: jest.Mock };
+
+  beforeEach(() => {
+    prisma = {
+      template: {
+        findUnique: jest.fn(),
+        update: jest.fn(),
+      },
+      templateVersion: {
+        findMany: jest.fn(),
+        findFirst: jest.fn(),
+        aggregate: jest.fn(),
+        create: jest.fn(),
+        update: jest.fn(),
+        updateMany: jest.fn(),
+      },
+      $transaction: jest.fn(async (cb: (tx: typeof prisma) => unknown) => cb(prisma)),
+    };
+    activityLogs = { record: jest.fn() };
+    service = new TemplateVersionsService(
+      prisma as never,
+      activityLogs as never,
+    );
+  });
+
+  it('creates a new DRAFT version cloned from the latest PUBLISHED version', async () => {
+    const pubConfig = makeValidConfig('#19382C');
+    prisma.template.findUnique.mockResolvedValue({
+      id: 'tpl-1',
+      name: 'Royal Emerald',
+      config: pubConfig,
+    });
+    prisma.templateVersion.findFirst.mockResolvedValue({
+      id: 'tv-1',
+      templateId: 'tpl-1',
+      versionNo: 2,
+      status: TemplateVersionStatus.PUBLISHED,
+      config: pubConfig,
+    });
+    prisma.templateVersion.aggregate.mockResolvedValue({
+      _max: { versionNo: 2 },
+    });
+    prisma.templateVersion.create.mockImplementation(async ({ data }) => ({
+      id: 'tv-draft-3',
+      ...data,
+      createdAt: new Date('2026-12-06T10:00:00.000Z'),
+      updatedAt: new Date('2026-12-06T10:00:00.000Z'),
+    }));
+
+    const draft = await service.createDraftFromPublished(
+      'tpl-1',
+      {},
+      { id: 'editor-1', email: 'ed@irvite.id', role: Role.TEMPLATE_EDITOR },
+    );
+
+    expect(draft.versionNo).toBe(3);
+    expect(draft.status).toBe(TemplateVersionStatus.DRAFT);
+    expect(draft.config).toEqual(pubConfig);
+    expect(activityLogs.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'TEMPLATE_VERSION_DRAFT_CREATE',
+        entityId: 'tv-draft-3',
+      }),
+    );
+  });
+
+  it('throws NotFoundException when creating draft for missing template', async () => {
+    prisma.template.findUnique.mockResolvedValue(null);
+    await expect(
+      service.createDraftFromPublished('missing-tpl', {}),
+    ).rejects.toThrow(NotFoundException);
+  });
+
+  it('enforces PUBLISHED immutability: rejects saveDraft on PUBLISHED, IN_REVIEW, and ARCHIVED versions', async () => {
+    const nextCfg = makeValidConfig('#224433');
+
+    for (const lockedStatus of [
+      TemplateVersionStatus.PUBLISHED,
+      TemplateVersionStatus.IN_REVIEW,
+      TemplateVersionStatus.ARCHIVED,
+    ]) {
+      prisma.templateVersion.findFirst.mockResolvedValue({
+        id: 'tv-pub',
+        templateId: 'tpl-1',
+        versionNo: 1,
+        status: lockedStatus,
+        config: makeValidConfig(),
+        updatedAt: new Date('2026-12-06T10:00:00.000Z'),
+      });
+
+      await expect(
+        service.saveDraft(
+          'tpl-1',
+          'tv-pub',
+          {
+            config: nextCfg,
+            expectedUpdatedAt: '2026-12-06T10:00:00.000Z',
+          },
+          { id: 'sa-1', email: 'sa@irvite.id', role: Role.SUPER_ADMIN },
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(prisma.templateVersion.update).not.toHaveBeenCalled();
+    }
+  });
+
+  it('detects concurrent edits via expectedUpdatedAt and throws ConflictException (409)', async () => {
+    prisma.templateVersion.findFirst.mockResolvedValue({
+      id: 'tv-draft',
+      templateId: 'tpl-1',
+      versionNo: 2,
+      status: TemplateVersionStatus.DRAFT,
+      config: makeValidConfig(),
+      updatedAt: new Date('2026-12-06T10:05:00.000Z'),
+    });
+
+    await expect(
+      service.saveDraft(
+        'tpl-1',
+        'tv-draft',
+        {
+          config: makeValidConfig('#335544'),
+          expectedUpdatedAt: '2026-12-06T10:00:00.000Z',
+        },
+        { id: 'ed-1', email: 'ed@irvite.id', role: Role.TEMPLATE_EDITOR },
+      ),
+    ).rejects.toThrow(ConflictException);
+
+    expect(prisma.templateVersion.update).not.toHaveBeenCalled();
+  });
+
+  it('saves DRAFT when expectedUpdatedAt matches and config is valid', async () => {
+    const updatedCfg = makeValidConfig('#112233');
+    const stamp = new Date('2026-12-06T10:05:00.000Z');
+    prisma.templateVersion.findFirst.mockResolvedValue({
+      id: 'tv-draft',
+      templateId: 'tpl-1',
+      versionNo: 2,
+      status: TemplateVersionStatus.DRAFT,
+      config: makeValidConfig(),
+      updatedAt: stamp,
+    });
+    prisma.templateVersion.update.mockImplementation(async ({ data }) => ({
+      id: 'tv-draft',
+      templateId: 'tpl-1',
+      versionNo: 2,
+      status: TemplateVersionStatus.DRAFT,
+      ...data,
+      updatedAt: new Date('2026-12-06T10:06:00.000Z'),
+    }));
+
+    const saved = await service.saveDraft(
+      'tpl-1',
+      'tv-draft',
+      {
+        config: updatedCfg,
+        expectedUpdatedAt: stamp.toISOString(),
+        changelog: 'Adjusted palette',
+      },
+      { id: 'ed-1', email: 'ed@irvite.id', role: Role.TEMPLATE_EDITOR },
+    );
+
+    expect(saved.config).toEqual(updatedCfg);
+    expect(saved.changelog).toBe('Adjusted palette');
+    expect(prisma.templateVersion.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('submits DRAFT to IN_REVIEW and blocks submitting PUBLISHED', async () => {
+    prisma.templateVersion.findFirst.mockResolvedValueOnce({
+      id: 'tv-draft',
+      templateId: 'tpl-1',
+      versionNo: 2,
+      status: TemplateVersionStatus.DRAFT,
+      config: makeValidConfig(),
+    });
+    prisma.templateVersion.update.mockResolvedValueOnce({
+      id: 'tv-draft',
+      templateId: 'tpl-1',
+      versionNo: 2,
+      status: TemplateVersionStatus.IN_REVIEW,
+    });
+
+    const inReview = await service.submitForReview('tpl-1', 'tv-draft', {
+      id: 'ed-1',
+      email: 'ed@irvite.id',
+      role: Role.TEMPLATE_EDITOR,
+    });
+    expect(inReview.status).toBe(TemplateVersionStatus.IN_REVIEW);
+
+    prisma.templateVersion.findFirst.mockResolvedValueOnce({
+      id: 'tv-pub',
+      templateId: 'tpl-1',
+      versionNo: 1,
+      status: TemplateVersionStatus.PUBLISHED,
+      config: makeValidConfig(),
+    });
+    await expect(
+      service.submitForReview('tpl-1', 'tv-pub', {
+        id: 'ed-1',
+        email: 'ed@irvite.id',
+        role: Role.TEMPLATE_EDITOR,
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('restricts publishVersion to SUPER_ADMIN, archives previous PUBLISHED, and blocks re-publishing PUBLISHED', async () => {
+    const reviewConfig = makeValidConfig('#19382C');
+    prisma.templateVersion.findFirst.mockResolvedValue({
+      id: 'tv-2',
+      templateId: 'tpl-1',
+      versionNo: 2,
+      status: TemplateVersionStatus.IN_REVIEW,
+      config: reviewConfig,
+    });
+
+    await expect(
+      service.publishVersion(
+        'tpl-1',
+        'tv-2',
+        {},
+        { id: 'ed-1', email: 'ed@irvite.id', role: Role.TEMPLATE_EDITOR },
+      ),
+    ).rejects.toThrow(ForbiddenException);
+
+    prisma.templateVersion.updateMany.mockResolvedValue({ count: 1 });
+    prisma.templateVersion.update.mockImplementation(async ({ data }) => ({
+      id: 'tv-2',
+      templateId: 'tpl-1',
+      versionNo: 2,
+      config: reviewConfig,
+      ...data,
+    }));
+    prisma.template.update.mockResolvedValue({ id: 'tpl-1' });
+
+    const pub = await service.publishVersion(
+      'tpl-1',
+      'tv-2',
+      { changelog: 'Release v2' },
+      { id: 'sa-1', email: 'sa@irvite.id', role: Role.SUPER_ADMIN },
+    );
+
+    expect(pub.status).toBe(TemplateVersionStatus.PUBLISHED);
+    expect(pub.publishedAt).toBeInstanceOf(Date);
+    expect(prisma.templateVersion.updateMany).toHaveBeenCalledWith({
+      where: {
+        templateId: 'tpl-1',
+        status: TemplateVersionStatus.PUBLISHED,
+        id: { not: 'tv-2' },
+      },
+      data: { status: TemplateVersionStatus.ARCHIVED },
+    });
+    expect(prisma.template.update).toHaveBeenCalledWith({
+      where: { id: 'tpl-1' },
+      data: { config: reviewConfig },
+    });
+
+    // Re-publishing an already PUBLISHED version is blocked
+    prisma.templateVersion.findFirst.mockResolvedValueOnce({
+      id: 'tv-2',
+      templateId: 'tpl-1',
+      versionNo: 2,
+      status: TemplateVersionStatus.PUBLISHED,
+      config: reviewConfig,
+    });
+    await expect(
+      service.publishVersion(
+        'tpl-1',
+        'tv-2',
+        {},
+        { id: 'sa-1', email: 'sa@irvite.id', role: Role.SUPER_ADMIN },
+      ),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('rolls back by creating a new PUBLISHED version from historical version without mutating old version config', async () => {
+    const oldConfig = makeValidConfig('#443322');
+    prisma.templateVersion.findFirst.mockResolvedValue({
+      id: 'tv-1',
+      templateId: 'tpl-1',
+      versionNo: 1,
+      status: TemplateVersionStatus.ARCHIVED,
+      config: oldConfig,
+    });
+
+    await expect(
+      service.rollbackToVersion(
+        'tpl-1',
+        'tv-1',
+        {},
+        { id: 'ed-1', email: 'ed@irvite.id', role: Role.TEMPLATE_EDITOR },
+      ),
+    ).rejects.toThrow(ForbiddenException);
+
+    prisma.templateVersion.aggregate.mockResolvedValue({
+      _max: { versionNo: 3 },
+    });
+    prisma.templateVersion.updateMany.mockResolvedValue({ count: 1 });
+    prisma.templateVersion.create.mockImplementation(async ({ data }) => ({
+      id: 'tv-4',
+      ...data,
+    }));
+    prisma.template.update.mockResolvedValue({ id: 'tpl-1' });
+
+    const rolled = await service.rollbackToVersion(
+      'tpl-1',
+      'tv-1',
+      {},
+      { id: 'sa-1', email: 'sa@irvite.id', role: Role.SUPER_ADMIN },
+    );
+
+    expect(rolled.versionNo).toBe(4);
+    expect(rolled.status).toBe(TemplateVersionStatus.PUBLISHED);
+    expect(rolled.config).toEqual(oldConfig);
+    expect(rolled.changelog).toBe('Rollback to v1');
+    expect(prisma.templateVersion.update).not.toHaveBeenCalled();
+  });
+});
