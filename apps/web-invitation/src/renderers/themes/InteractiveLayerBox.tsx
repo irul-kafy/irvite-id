@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import type { NormalizedAnimatedLayerConfig } from '../../utils/config-normalizer';
 
 interface InteractiveLayerBoxProps {
@@ -23,6 +23,8 @@ export function InteractiveLayerBox({
   onSelect,
   onTransform,
 }: InteractiveLayerBoxProps) {
+  const [liveRect, setLiveRect] = useState<{ x?: number; y?: number; width?: number } | null>(null);
+  const liveRectRef = useRef<{ x?: number; y?: number; width?: number } | null>(null);
   const dragStartRef = useRef<{
     mode: 'move' | 'resize';
     clientX: number;
@@ -64,15 +66,25 @@ export function InteractiveLayerBox({
       if (st.mode === 'move') {
         const nextX = Math.min(100, Math.max(0, Math.round(st.startX + (dx / st.parentW) * 100)));
         const nextY = Math.min(100, Math.max(0, Math.round(st.startY + (dy / st.parentH) * 100)));
-        onTransform?.(layer.id, { x: nextX, y: nextY });
+        const patch = { x: nextX, y: nextY };
+        liveRectRef.current = patch;
+        setLiveRect(patch);
       } else {
         const nextW = Math.min(100, Math.max(5, Math.round(st.startWidth + (dx / st.parentW) * 100)));
-        onTransform?.(layer.id, { width: nextW });
+        const patch = { width: nextW };
+        liveRectRef.current = patch;
+        setLiveRect(patch);
       }
     };
 
     const handleUp = () => {
       dragStartRef.current = null;
+      const finalPatch = liveRectRef.current;
+      liveRectRef.current = null;
+      setLiveRect(null);
+      if (finalPatch) {
+        onTransform?.(layer.id, finalPatch);
+      }
       window.removeEventListener('pointermove', handleMove);
       window.removeEventListener('pointerup', handleUp);
     };
@@ -91,9 +103,9 @@ export function InteractiveLayerBox({
       data-frame-shape={layer.frameShape}
       data-shadow={layer.shadow}
       style={{
-        left: `${layer.x}%`,
-        top: `${layer.y}%`,
-        width: `${layer.width}%`,
+        left: `${liveRect?.x ?? layer.x}%`,
+        top: `${liveRect?.y ?? layer.y}%`,
+        width: `${liveRect?.width ?? layer.width}%`,
         zIndex: layer.zIndex,
         opacity: layer.opacity,
         animationDuration: `${layer.durationSec}s`,
