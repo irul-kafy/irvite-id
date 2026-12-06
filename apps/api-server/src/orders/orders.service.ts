@@ -31,6 +31,24 @@ import {
   saveMasterPricingConfigToPrisma,
 } from './packages';
 
+const BASE_ORDER_SELECT = {
+  id: true,
+  eventId: true,
+  referenceCode: true,
+  clientName: true,
+  clientWhatsapp: true,
+  packageCode: true,
+  priceAmount: true,
+  options: true,
+  pricingVersion: true,
+  status: true,
+  paidAt: true,
+  paymentProofMediaId: true,
+  notes: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
 // Valid transitions mapping
 const VALID_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   [OrderStatus.DRAFT]: [
@@ -179,7 +197,8 @@ export class OrdersService {
         skip,
         take: limit,
         orderBy: { createdAt: 'desc' },
-        include: {
+        select: {
+          ...BASE_ORDER_SELECT,
           event: {
             select: {
               id: true,
@@ -276,7 +295,8 @@ export class OrdersService {
 
     const order = await this.prisma.order.findFirst({
       where,
-      include: {
+      select: {
+        ...BASE_ORDER_SELECT,
         event: {
           include: {
             template: true,
@@ -363,7 +383,8 @@ export class OrdersService {
         status: OrderStatus.DRAFT,
         notes: dto.notes?.trim() || null,
       },
-      include: {
+      select: {
+        ...BASE_ORDER_SELECT,
         event: {
           select: {
             id: true,
@@ -435,7 +456,8 @@ export class OrdersService {
       where: {
         OR: [{ id }, { referenceCode: id }],
       },
-      include: {
+      select: {
+        ...BASE_ORDER_SELECT,
         event: true,
       },
     });
@@ -653,7 +675,8 @@ export class OrdersService {
     const updated = await this.prisma.order.update({
       where: { id: order.id },
       data: updateData,
-      include: {
+      select: {
+        ...BASE_ORDER_SELECT,
         event: {
           select: {
             id: true,

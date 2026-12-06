@@ -215,11 +215,11 @@ describe('OrdersService', () => {
         where: {
           OR: [{ id: 'ord-123' }, { referenceCode: 'ord-123' }],
         },
-        include: {
+        select: expect.objectContaining({
           event: {
             include: { template: true },
           },
-        },
+        }),
       });
     });
 
