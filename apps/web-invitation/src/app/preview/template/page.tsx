@@ -26,8 +26,10 @@ export default function PreviewTemplatePage() {
   // The preview renders from sample data + injected config
   const sampleData = buildPreviewData();
   const [previewData, setPreviewData] = useState<PublicInvitationResponse>(sampleData);
-  const [previewFocus, setPreviewFocus] = useState<'cover' | 'page'>('page');
+  const [previewFocus, setPreviewFocus] = useState<'cover' | 'page'>('cover');
   const [replayNonce, setReplayNonce] = useState<number>(0);
+  const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
+  const [scrollToSectionId, setScrollToSectionId] = useState<string | null>(null);
 
   // Ref for source-window verification — iframe parent is window.parent
   const expectedSourceRef = useRef<WindowProxy | null>(null);
@@ -80,6 +82,12 @@ export default function PreviewTemplatePage() {
       if (typeof msg.payload.replayNonce === 'number') {
         setReplayNonce(msg.payload.replayNonce);
       }
+      if (msg.payload.selectedLayerId !== undefined) {
+        setSelectedLayerId(msg.payload.selectedLayerId ?? null);
+      }
+      if (msg.payload.scrollToSectionId !== undefined) {
+        setScrollToSectionId(msg.payload.scrollToSectionId ?? null);
+      }
 
       setStatus('ready');
     },
@@ -116,30 +124,64 @@ export default function PreviewTemplatePage() {
     );
   }
 
-  return (
-    <div className="preview-host">
-      {status === 'waiting' && (
-        <div className="preview-state preview-state--waiting" aria-live="polite">
-          <div className="preview-state__spinner" aria-hidden="true" />
-          <p className="preview-state__text">Waiting for preview data…</p>
-        </div>
-      )}
+      const handleSelectLayer = (layerId: string | null) => {
+        setSelectedLayerId(layerId);
+        if (window.parent && window.parent !== window && TRUSTED_ADMIN_ORIGIN) {
+          try {
+            window.parent.postMessage(
+              { type: 'PREVIEW_LAYER_SELECTED', version: 1, layerId },
+              TRUSTED_ADMIN_ORIGIN,
+            );
+          } catch {
+            // ignore
+          }
+        }
+      };
 
-      {/* GenericTheme is always rendered so the DOM is ready before the first message */}
-      <div
-        className="preview-renderer"
-        style={{ opacity: status === 'ready' ? 1 : 0, transition: 'opacity 0.3s ease' }}
-        aria-hidden={status !== 'ready'}
-      >
-        <GenericTheme
-          key={`${previewFocus}-${replayNonce}`}
-          data={previewData}
-          uniqueCode={PREVIEW_UNIQUE_CODE}
-          isPreview={true}
-          previewFocus={previewFocus}
-          mode="PERSONAL"
-        />
-      </div>
-    </div>
-  );
+      const handleTransformLayer = (
+        layerId: string,
+        patch: { x?: number; y?: number; width?: number; rotation?: number },
+      ) => {
+        if (window.parent && window.parent !== window && TRUSTED_ADMIN_ORIGIN) {
+          try {
+            window.parent.postMessage(
+              { type: 'PREVIEW_LAYER_TRANSFORM', version: 1, layerId, ...patch },
+              TRUSTED_ADMIN_ORIGIN,
+            );
+          } catch {
+            // ignore
+          }
+        }
+      };
+
+      return (
+        <div className="preview-host">
+          {status === 'waiting' && (
+            <div className="preview-state preview-state--waiting" aria-live="polite">
+              <div className="preview-state__spinner" aria-hidden="true" />
+              <p className="preview-state__text">Waiting for preview data…</p>
+            </div>
+          )}
+
+          {/* GenericTheme is always rendered so the DOM is ready before the first message */}
+          <div
+            className="preview-renderer"
+            style={{ opacity: status === 'ready' ? 1 : 0, transition: 'opacity 0.3s ease' }}
+            aria-hidden={status !== 'ready'}
+          >
+            <GenericTheme
+              key={`${previewFocus}-${replayNonce}`}
+              data={previewData}
+              uniqueCode={PREVIEW_UNIQUE_CODE}
+              isPreview={true}
+              previewFocus={previewFocus}
+              selectedLayerId={selectedLayerId}
+              scrollToSectionId={scrollToSectionId}
+              onSelectLayer={handleSelectLayer}
+              onTransformLayer={handleTransformLayer}
+              mode="PERSONAL"
+            />
+          </div>
+        </div>
+      );
 }

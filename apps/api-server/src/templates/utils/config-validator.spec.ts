@@ -93,9 +93,9 @@ describe('validateTemplateConfig', () => {
     expect(() => validateTemplateConfig(config)).toThrow(BadRequestException);
   });
 
-  it('should throw if config size exceeds 16KB', () => {
+  it('should throw if config size exceeds 64KB', () => {
     const config = getValidConfig();
-    (config as any).largePayload = 'a'.repeat(16385); // inject large payload to test size limit
+    (config as any).largePayload = 'a'.repeat(65537); // inject large payload to test 64KB size limit
     expect(() => validateTemplateConfig(config)).toThrow(BadRequestException);
   });
 });

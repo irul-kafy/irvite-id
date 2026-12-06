@@ -139,6 +139,15 @@ export class TemplatesController {
     return this.templatesService.replaceAssets(id, assets, files);
   }
 
+  @Roles(Role.SUPER_ADMIN, Role.TEMPLATE_EDITOR)
+  @Delete(':id/assets/:assetId')
+  deleteAsset(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('assetId', ParseUUIDPipe) assetId: string,
+  ) {
+    return this.templatesService.deleteAsset(id, assetId);
+  }
+
   @Roles(Role.SUPER_ADMIN)
   @Delete(':id/permanent')
   permanentDelete(@Param('id', ParseUUIDPipe) id: string) {

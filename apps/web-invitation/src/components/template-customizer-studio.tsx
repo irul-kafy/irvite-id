@@ -51,6 +51,7 @@ import {
   ImageCropperModal,
   type ImageCropperResult,
 } from './image-cropper-modal';
+import { ClientAuthModal, type ClientProfile } from './client-auth-modal';
 
 interface TemplateCustomizerStudioProps {
   themeCode: string;
@@ -125,6 +126,7 @@ async function compressImageToDataUrl(
 
 export function TemplateCustomizerStudio({
   themeCode,
+  templateSlug,
   templateDisplayName,
   templateCategory,
   initialFixture,
@@ -254,6 +256,66 @@ export function TemplateCustomizerStudio({
 
   // Active Interactive Cropper & Framing Modal State
   const [activeCropper, setActiveCropper] = useState<ActiveCropperState | null>(null);
+
+  // Client Account & Auth Gate State
+  const [clientAccount, setClientAccount] = useState<ClientProfile | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalReason, setAuthModalReason] = useState<string | undefined>(undefined);
+  const [pendingAuthAction, setPendingAuthAction] = useState<'customize' | 'order' | 'save-draft' | null>(null);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [draftNotice, setDraftNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch('/api/client-auth/me')
+      .then((res) => (res.ok ? res.json() : { client: null }))
+      .then((data) => {
+        if (data?.client) {
+          setClientAccount(data.client);
+        }
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const handleSaveClientDraft = useCallback(async () => {
+    setSavingDraft(true);
+    setDraftNotice(null);
+    try {
+      const title =
+        state.partnerOneName && state.partnerTwoName
+          ? `${state.partnerOneName} & ${state.partnerTwoName}`
+          : templateDisplayName;
+      const res = await fetch('/api/client-auth/drafts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          templateSlug,
+          title,
+          themeCode,
+          customData: state as unknown as Record<string, unknown>,
+        }),
+      });
+      if (!res.ok) throw new Error('Gagal menyimpan draft.');
+      setDraftNotice('Draft tersimpan ke akun Anda.');
+      setTimeout(() => setDraftNotice(null), 3500);
+    } catch {
+      setDraftNotice('Gagal menyimpan draft.');
+    } finally {
+      setSavingDraft(false);
+    }
+  }, [state, templateDisplayName, templateSlug, themeCode]);
+
+  const requireClientAuth = useCallback(
+    (action: 'customize' | 'order' | 'save-draft', reason: string, onAllowed: () => void) => {
+      if (clientAccount) {
+        onAllowed();
+        return;
+      }
+      setPendingAuthAction(action);
+      setAuthModalReason(reason);
+      setAuthModalOpen(true);
+    },
+    [clientAccount],
+  );
 
   // Check URL query ?customize=1 on client mount
   useEffect(() => {
@@ -869,11 +931,56 @@ export function TemplateCustomizerStudio({
 
         {!adminMode && (
           <div className="irv-studio-bar__actions">
+            {clientAccount ? (
+              <>
+                <Link
+                  href="/akun"
+                  className="irv-studio-btn irv-studio-btn--customize"
+                  title="Lihat Akun & Draft Tersimpan"
+                >
+                  <span className="irv-studio-btn__label-full">Akun: {clientAccount.name}</span>
+                  <span className="irv-studio-btn__label-short">Akun</span>
+                </Link>
+                <button
+                  type="button"
+                  className="irv-studio-btn irv-studio-btn--customize"
+                  disabled={savingDraft}
+                  onClick={() => void handleSaveClientDraft()}
+                >
+                  <span className="irv-studio-btn__label-full">{savingDraft ? 'Menyimpan...' : 'Simpan Draft'}</span>
+                  <span className="irv-studio-btn__label-short">Simpan</span>
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="irv-studio-btn irv-studio-btn--customize"
+                onClick={() => {
+                  setPendingAuthAction(null);
+                  setAuthModalReason('Masuk atau daftar akun gratis IRVITE untuk menyimpan draft dan memesan undangan.');
+                  setAuthModalOpen(true);
+                }}
+              >
+                <span className="irv-studio-btn__label-full">Masuk / Daftar</span>
+                <span className="irv-studio-btn__label-short">Masuk</span>
+              </button>
+            )}
+
             <button
               type="button"
               id="btn-toggle-customizer"
               className={`irv-studio-btn irv-studio-btn--customize ${drawerOpen ? 'is-active' : ''}`}
-              onClick={() => setDrawerOpen((prev) => !prev)}
+              onClick={() => {
+                if (drawerOpen) {
+                  setDrawerOpen(false);
+                  return;
+                }
+                requireClientAuth(
+                  'customize',
+                  'Masuk atau daftar akun gratis IRVITE untuk mengubah desain template dan menyimpan draft Anda.',
+                  () => setDrawerOpen(true),
+                );
+              }}
               aria-label={drawerOpen ? 'Tutup Panel Kustomisasi' : 'Buka Panel Kustomisasi Data & Foto'}
             >
               <span className="irv-studio-btn__label-full">{drawerOpen ? '✕ Tutup Panel' : 'Ubah Data & Foto'}</span>
@@ -885,10 +992,16 @@ export function TemplateCustomizerStudio({
               id="btn-open-submit-draft-modal"
               className="irv-studio-btn irv-studio-btn--submit"
               onClick={() => {
-                setSubmittedResult(null);
-                setSubmitError(null);
-                setOrderModalStep(1);
-                setShowOrderModal(true);
+                requireClientAuth(
+                  'order',
+                  'Masuk atau daftar akun gratis IRVITE sebelum melanjutkan pemesanan undangan.',
+                  () => {
+                    setSubmittedResult(null);
+                    setSubmitError(null);
+                    setOrderModalStep(1);
+                    setShowOrderModal(true);
+                  },
+                );
               }}
               aria-label="Pesan Undangan Sekarang"
             >
@@ -3211,6 +3324,54 @@ export function TemplateCustomizerStudio({
           onCancel={handleCropperCancel}
         />
       )}
+
+      {draftNotice && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: '1rem',
+            right: '1rem',
+            zIndex: 1150,
+            background: '#19382C',
+            color: '#FFFFFF',
+            padding: '0.65rem 1rem',
+            borderRadius: '10px',
+            fontSize: '0.84rem',
+            fontWeight: 600,
+            boxShadow: '0 8px 24px rgba(0,0,0,0.2)',
+          }}
+          role="status"
+        >
+          {draftNotice}
+        </div>
+      )}
+
+      <ClientAuthModal
+        open={authModalOpen}
+        reason={authModalReason}
+        onClose={() => {
+          setAuthModalOpen(false);
+          setPendingAuthAction(null);
+        }}
+        onAuthenticated={(client) => {
+          setClientAccount(client);
+          setAuthModalOpen(false);
+          if (!clientName && client.name) setClientName(client.name);
+          if (!clientWhatsapp && client.phone) setClientWhatsapp(client.phone);
+          const action = pendingAuthAction;
+          setPendingAuthAction(null);
+          if (action === 'customize') {
+            setDrawerOpen(true);
+          } else if (action === 'order') {
+            setSubmittedResult(null);
+            setSubmitError(null);
+            setOrderModalStep(1);
+            setShowOrderModal(true);
+          } else if (action === 'save-draft') {
+            void handleSaveClientDraft();
+          }
+        }}
+      />
     </div>
   );
 }

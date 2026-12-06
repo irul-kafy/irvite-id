@@ -2,7 +2,8 @@
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import type { PublicInvitationResponse } from '../../types/public-invitation';
-import { normalizeConfig } from '../../utils/config-normalizer';
+import { normalizeConfig, type NormalizedAnimatedLayerConfig } from '../../utils/config-normalizer';
+import { InteractiveLayerBox } from './InteractiveLayerBox';
 import { FONT_MAP } from '../fonts';
 import {
   resolveEffectiveMode,
@@ -398,6 +399,10 @@ function CoverScreen({
   headingFontClass,
   coverLayers = [],
   resolveAsset,
+  isPreview = false,
+  selectedLayerId = null,
+  onSelectLayer,
+  onTransformLayer,
 }: {
   title: string;
   eventDate: string;
@@ -413,19 +418,12 @@ function CoverScreen({
   backgroundColor?: string;
   textColor?: string;
   headingFontClass?: string;
-  coverLayers?: Array<{
-    id: string;
-    src?: string;
-    x: number;
-    y: number;
-    width: number;
-    zIndex: number;
-    opacity: number;
-    animation: string;
-    durationSec: number;
-    hidden?: boolean;
-  }>;
+  coverLayers?: Array<NormalizedAnimatedLayerConfig & { src?: string }>;
   resolveAsset?: (src?: string) => string | undefined;
+  isPreview?: boolean;
+  selectedLayerId?: string | null;
+  onSelectLayer?: (layerId: string) => void;
+  onTransformLayer?: (layerId: string, patch: { x?: number; y?: number; width?: number }) => void;
 }) {
   const [exiting, setExiting] = useState(false);
   const formattedDate = new Date(eventDate).toLocaleDateString('id-ID', {
@@ -490,21 +488,14 @@ function CoverScreen({
           const src = resolveAsset ? resolveAsset(layer.src) : layer.src;
           if (!src) return null;
           return (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <InteractiveLayerBox
               key={layer.id}
+              layer={layer}
               src={src}
-              alt=""
-              aria-hidden="true"
-              className={`gt-anim-layer gt-anim-layer--${layer.animation}`}
-              style={{
-                left: `${layer.x}%`,
-                top: `${layer.y}%`,
-                width: `${layer.width}%`,
-                zIndex: layer.zIndex,
-                opacity: layer.opacity,
-                animationDuration: `${layer.durationSec}s`,
-              }}
+              isPreview={isPreview}
+              isSelected={Boolean(isPreview && selectedLayerId === layer.id)}
+              onSelect={onSelectLayer}
+              onTransform={onTransformLayer}
             />
           );
         })}
@@ -644,6 +635,10 @@ export default function GenericTheme({
   isPreview = false,
   previewFocus,
   mode,
+  selectedLayerId = null,
+  scrollToSectionId = null,
+  onSelectLayer,
+  onTransformLayer,
 }: {
   data: Partial<PublicInvitationResponse> & {
     event: PublicInvitationResponse['event'];
@@ -659,6 +654,10 @@ export default function GenericTheme({
   isPreview?: boolean;
   previewFocus?: 'cover' | 'page';
   mode?: 'PUBLIC' | 'PERSONAL' | 'PERSONALIZED';
+  selectedLayerId?: string | null;
+  scrollToSectionId?: string | null;
+  onSelectLayer?: (layerId: string) => void;
+  onTransformLayer?: (layerId: string, patch: { x?: number; y?: number; width?: number }) => void;
 }) {
   const { event, guest, invitation, template, media, mediaBySlot, rsvp } = data;
   const effectiveMode = resolveEffectiveMode(mode === 'PERSONALIZED' ? 'PERSONAL' : mode);
@@ -667,6 +666,22 @@ export default function GenericTheme({
   const [isOpened, setIsOpened] = useState(
     previewFocus === 'cover' ? false : previewFocus === 'page' ? true : isPreview,
   );
+  const effectiveIsOpened = isPreview
+    ? scrollToSectionId
+      ? scrollToSectionId !== 'cover'
+      : previewFocus
+        ? previewFocus === 'page'
+        : isOpened
+    : isOpened;
+
+  useEffect(() => {
+    if (!scrollToSectionId || scrollToSectionId === 'cover') return;
+    const timer = setTimeout(() => {
+      const target = document.querySelector(`[data-section-id="${scrollToSectionId}"]`);
+      target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 80);
+    return () => clearTimeout(timer);
+  }, [scrollToSectionId]);
 
   const resolveMediaSrc = (src?: string) => {
     if (!src) return undefined;
@@ -699,21 +714,26 @@ export default function GenericTheme({
   const partnerOneName = typeof rawContent.partnerOneName === 'string' ? rawContent.partnerOneName.trim() : '';
   const partnerTwoName = typeof rawContent.partnerTwoName === 'string' ? rawContent.partnerTwoName.trim() : '';
   const cleanedEventTitle = cleanInvitationEventTitle(event.title, event.title);
+  const sampleData = isPreview ? config.sampleData : undefined;
   const displayCoupleTitle =
     partnerOneName && partnerTwoName
       ? `${partnerOneName} & ${partnerTwoName}`
-      : cleanedEventTitle;
+      : sampleData?.partnerOneName && sampleData?.partnerTwoName
+        ? `${sampleData.partnerOneName} & ${sampleData.partnerTwoName}`
+        : cleanedEventTitle;
   const customIntro =
     (typeof rawContent.intro === 'string' && rawContent.intro.trim()) ||
     (typeof rawContent.openingText === 'string' && rawContent.openingText.trim()) ||
+    sampleData?.introText ||
     event.description ||
     '';
   const customClosingText =
     (typeof rawContent.closingMessage === 'string' && rawContent.closingMessage.trim()) ||
     (typeof rawContent.closing === 'string' && rawContent.closing.trim()) ||
+    sampleData?.closingText ||
     undefined;
 
-  const dateString = formatEventDate(event.eventDate);
+  const dateString = sampleData?.eventDateLabel?.trim() || formatEventDate(event.eventDate);
 
   const headingFontClass = FONT_MAP[config.typography.headingFont] || '';
   const bodyFontClass = FONT_MAP[config.typography.bodyFont] || '';
@@ -969,7 +989,7 @@ export default function GenericTheme({
   return (
     <>
       {/* Cover Screen — hidden after open */}
-      {!isOpened && (
+      {!effectiveIsOpened && (
         <CoverScreen
           title={displayCoupleTitle}
           eventDate={event.eventDate}
@@ -987,6 +1007,10 @@ export default function GenericTheme({
           headingFontClass={headingFontClass}
           coverLayers={coverLayers}
           resolveAsset={resolveTemplateAsset}
+          isPreview={isPreview}
+          selectedLayerId={selectedLayerId}
+          onSelectLayer={onSelectLayer}
+          onTransformLayer={onTransformLayer}
         />
       )}
 
@@ -1036,21 +1060,14 @@ export default function GenericTheme({
                 const src = resolveTemplateAsset(layer.src);
                 if (!src) return null;
                 return (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <InteractiveLayerBox
                     key={layer.id}
+                    layer={layer}
                     src={src}
-                    alt=""
-                    aria-hidden="true"
-                    className={`gt-anim-layer gt-anim-layer--${layer.animation}`}
-                    style={{
-                      left: `${layer.x}%`,
-                      top: `${layer.y}%`,
-                      width: `${layer.width}%`,
-                      zIndex: layer.zIndex,
-                      opacity: layer.opacity,
-                      animationDuration: `${layer.durationSec}s`,
-                    }}
+                    isPreview={isPreview}
+                    isSelected={Boolean(isPreview && selectedLayerId === layer.id)}
+                    onSelect={onSelectLayer}
+                    onTransform={onTransformLayer}
                   />
                 );
               })
@@ -1069,7 +1086,15 @@ export default function GenericTheme({
           {config.sections
             .slice()
             .sort((a: { order: number }, b: { order: number }) => a.order - b.order)
-            .map(renderSection)}
+            .map((section) => {
+              const rendered = renderSection(section);
+              if (!rendered) return null;
+              return (
+                <div key={section.id} data-section-id={section.id}>
+                  {rendered}
+                </div>
+              );
+            })}
 
           {/* Digital Gift Section */}
           {(customGiftAccounts.length > 0 || Boolean(qrisGiftUrl) || shouldRenderGiftSection()) && (
@@ -1185,14 +1210,14 @@ export default function GenericTheme({
                         : sec.id === 'location'
                           ? 'Lokasi'
                           : sec.id === 'rsvp'
-                      ? 'RSVP'
-                      : sec.id === 'greeting'
-                        ? 'Salam'
-                        : sec.id === 'countdown'
-                          ? 'Waktu'
-                          : sec.id === 'guestQr'
-                            ? 'QR'
-                            : sec.id}
+                            ? 'RSVP'
+                            : sec.id === 'greeting'
+                              ? 'Salam'
+                              : sec.id === 'countdown'
+                                ? 'Waktu'
+                                : sec.id === 'guestQr'
+                                  ? 'QR'
+                                  : sec.id}
                 </span>
               )}
             </button>

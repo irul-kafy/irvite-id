@@ -296,6 +296,25 @@ export class TemplatesService implements OnModuleInit {
     }
   }
 
+  async deleteAsset(templateId: string, assetId: string) {
+    const asset = await this.prisma.templateAsset.findFirst({
+      where: { id: assetId, templateId },
+      select: { id: true, slot: true, storageKey: true },
+    });
+    if (!asset) {
+      throw new NotFoundException('Template asset not found');
+    }
+    await this.prisma.templateAsset.delete({ where: { id: asset.id } });
+    if (asset.slot === 'thumbnail') {
+      await this.prisma.template.update({
+        where: { id: templateId },
+        data: { previewImageUrl: null },
+      });
+    }
+    await this.storage.deleteFile(asset.storageKey).catch(() => undefined);
+    return { deleted: true, id: asset.id };
+  }
+
   async getAssetFile(assetId: string) {
     const asset = await this.prisma.templateAsset.findUnique({
       where: { id: assetId },

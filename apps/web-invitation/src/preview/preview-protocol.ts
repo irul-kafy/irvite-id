@@ -29,6 +29,8 @@ export interface PreviewMessagePayload {
   name: string;
   previewFocus?: 'cover' | 'page';
   replayNonce?: number;
+  selectedLayerId?: string | null;
+  scrollToSectionId?: string | null;
   assets?: Array<{ slot: 'thumbnail' | 'background' | 'ornament' | 'music'; order: number; blob: Blob }>;
 }
 

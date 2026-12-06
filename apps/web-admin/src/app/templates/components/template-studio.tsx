@@ -22,6 +22,7 @@ import {
   updateEntranceConfig,
   updateBackgroundMedia,
   updateCatalogMeta,
+  updateSampleData,
   upsertAnimatedLayer,
   removeAnimatedLayer,
 } from '../utils/template-studio-model';
@@ -34,6 +35,9 @@ import { ColorControls } from './color-controls';
 import { TypographyControls } from './typography-controls';
 import { SectionManager } from './section-manager';
 import { AnimatedLayersPanel } from './animated-layers-panel';
+import { StudioPersiapanPanel } from './studio-persiapan-panel';
+import { StudioRiwayatPanel } from './studio-riwayat-panel';
+import { StudioFloatingToolbar } from './studio-floating-toolbar';
 
 export interface TemplateStudioAssetItem {
   id: string;
@@ -56,11 +60,12 @@ export interface TemplateStudioProps {
   };
 }
 
-type LeftRailTab = 'dasar' | 'latar' | 'layer' | 'gaya' | 'bagian';
+type LeftRailTab = 'persiapan' | 'data' | 'media' | 'tambah' | 'gaya' | 'riwayat';
 type RightInspectorTab = 'isi' | 'gaya' | 'gerak' | 'atur';
 type MobileSheetTab = LeftRailTab | 'gerak';
 
 interface LocalAssetBlob {
+  id?: string;
   slot: 'thumbnail' | 'background' | 'ornament' | 'music';
   order: number;
   blob: Blob;
@@ -183,7 +188,10 @@ export function TemplateStudio({
   };
 
   // Studio Workspace UI States
-  const [activeRailTab, setActiveRailTab] = useState<LeftRailTab>('dasar');
+  const [activeRailTab, setActiveRailTab] = useState<LeftRailTab>('data');
+  const [mediaSubTab, setMediaSubTab] = useState<'asetku' | 'latar' | 'ornamen'>('latar');
+  const [inspectorBrowseTab, setInspectorBrowseTab] = useState<'bagian' | 'lapisan'>('bagian');
+  const [scrollToSectionId, setScrollToSectionId] = useState<string | null>(null);
   const [activeInspectorTab, setActiveInspectorTab] = useState<RightInspectorTab>('isi');
   const [previewFocus, setPreviewFocus] = useState<'cover' | 'page'>('cover');
   const [previewDevice, setPreviewDevice] = useState<'mobile' | 'desktop'>('mobile');
@@ -191,7 +199,7 @@ export function TemplateStudio({
   const [replayNonce, setReplayNonce] = useState<number>(0);
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
   const [mobileSheetOpen, setMobileSheetOpen] = useState<boolean>(false);
-  const [mobileSheetTab, setMobileSheetTab] = useState<MobileSheetTab>('dasar');
+  const [mobileSheetTab, setMobileSheetTab] = useState<MobileSheetTab>('data');
 
   const [saving, setSaving] = useState(false);
   const [previewAssets, setPreviewAssets] = useState<LocalAssetBlob[]>([]);
@@ -219,6 +227,7 @@ export function TemplateStudio({
         });
         if (!response.ok) throw new Error('Aset preview belum dapat dimuat. Muat ulang halaman.');
         return {
+          id: asset.id,
           slot: asset.slot,
           order: asset.order,
           blob: await response.blob(),
@@ -276,6 +285,8 @@ export function TemplateStudio({
               ...baseMsg.payload,
               previewFocus: focusOverride ?? previewFocus,
               replayNonce: replayOverride ?? replayNonce,
+              selectedLayerId,
+              scrollToSectionId,
               assets: previewAssets.map(({ slot, order, blob }) => ({
                 slot,
                 order,
@@ -289,20 +300,44 @@ export function TemplateStudio({
         // Ignore cross-origin postMessage failure
       }
     },
-    [invitationOrigin, previewAssets, previewFocus, replayNonce],
+    [invitationOrigin, previewAssets, previewFocus, replayNonce, selectedLayerId, scrollToSectionId],
   );
 
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
       if (event.origin !== invitationOrigin) return;
       if (event.source !== iframeRef.current?.contentWindow) return;
-      if (event.data && typeof event.data === 'object' && event.data.type === 'PREVIEW_READY') {
+      if (!event.data || typeof event.data !== 'object') return;
+
+      if (event.data.type === 'PREVIEW_READY') {
         setIframeStatus('ready');
+      } else if (event.data.type === 'PREVIEW_LAYER_SELECTED') {
+        const layerId = event.data.payload?.layerId ?? null;
+        setSelectedLayerId(layerId);
+        if (layerId) {
+          setActiveInspectorTab('atur');
+        }
+      } else if (event.data.type === 'PREVIEW_LAYER_TRANSFORM') {
+        const { layerId, x, y, width } = event.data.payload || {};
+        if (!layerId) return;
+        applySnapshot((prev) => {
+          const target = (prev.config.animatedLayers ?? []).find((l) => l.id === layerId);
+          if (!target) return prev;
+          return {
+            ...prev,
+            config: upsertAnimatedLayer(prev.config, {
+              ...target,
+              ...(typeof x === 'number' ? { x } : {}),
+              ...(typeof y === 'number' ? { y } : {}),
+              ...(typeof width === 'number' ? { width } : {}),
+            }),
+          };
+        });
       }
     };
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [invitationOrigin]);
+  }, [invitationOrigin, applySnapshot]);
 
   // Send preview update whenever currentSnapshot changes
   useEffect(() => {
@@ -346,7 +381,45 @@ export function TemplateStudio({
   };
 
   const removeLocalAsset = (slot: LocalAssetBlob['slot'], order: number) => {
+    const target = previewAssets.find((a) => a.slot === slot && a.order === order);
     setPreviewAssets((prev) => prev.filter((a) => !(a.slot === slot && a.order === order)));
+    if (mode === 'edit' && templateId && target?.id) {
+      void fetch(`/api/templates/${encodeURIComponent(templateId)}/assets/${encodeURIComponent(target.id)}`, {
+        method: 'DELETE',
+      }).catch(() => undefined);
+    }
+  };
+
+  const handleResetScopeLayout = (scope: 'cover' | 'page') => {
+    applySnapshot((prev) => {
+      const layers = (prev.config.animatedLayers ?? []).map((layer, idx) => {
+        if (layer.scope !== scope) return layer;
+        const positions = [
+          { x: 18, y: 18 },
+          { x: 82, y: 18 },
+          { x: 18, y: 82 },
+          { x: 82, y: 82 },
+        ];
+        const pos = positions[idx % positions.length];
+        return {
+          ...layer,
+          x: pos.x,
+          y: pos.y,
+          width: 28,
+          rotation: 0,
+          flipX: false,
+          flipY: false,
+        };
+      });
+      return {
+        ...prev,
+        config: {
+          ...prev.config,
+          animatedLayers: layers,
+        },
+      };
+    });
+    showToast(`Tata letak ${scope === 'cover' ? 'sampul' : 'isi undangan'} dikembalikan.`);
   };
 
   const handleBackgroundUpload = async (file: File) => {
@@ -477,7 +550,7 @@ export function TemplateStudio({
     }
     if (mode === 'create' && !/^[A-Z][A-Z0-9_]{2,59}$/.test(newThemeCode.trim())) {
       setErrorMessage('Kode template wajib 3-60 karakter huruf kapital, angka, atau underscore (contoh: FANTASY_LAKE).');
-      setActiveRailTab('dasar');
+      setActiveRailTab('data');
       return;
     }
 
@@ -800,17 +873,18 @@ export function TemplateStudio({
           <nav className="irv-icon-rail" aria-label="Menu Alat Studio">
             {(
               [
-                { id: 'dasar', label: 'Dasar', icon: <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg> },
-                { id: 'latar', label: 'Latar', icon: <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><polyline points="21 15 16 10 5 21" /></svg> },
-                { id: 'layer', label: 'Layer', icon: <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><polygon points="12 2 2 7 12 12 22 7 12 2" /><polyline points="2 17 12 22 22 17" /><polyline points="2 12 12 17 22 12" /></svg> },
+                { id: 'persiapan', label: 'Persiapan', icon: <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg> },
+                { id: 'data', label: 'Data', icon: <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg> },
+                { id: 'media', label: 'Media', icon: <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><polyline points="21 15 16 10 5 21" /></svg> },
+                { id: 'tambah', label: 'Tambah', icon: <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><rect x="3" y="3" width="18" height="18" rx="2" /><line x1="12" y1="8" x2="12" y2="16" /><line x1="8" y1="12" x2="16" y2="12" /></svg> },
                 { id: 'gaya', label: 'Gaya', icon: <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><circle cx="13.5" cy="6.5" r=".5" /><circle cx="17.5" cy="10.5" r=".5" /><circle cx="8.5" cy="7.5" r=".5" /><circle cx="6.5" cy="12.5" r=".5" /><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16c3.3 0 6-2.7 6-6 0-4.9-4.5-8.6-10-8.6Z" /></svg> },
-                { id: 'bagian', label: 'Bagian', icon: <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><line x1="8" y1="6" x2="21" y2="6" /><line x1="8" y1="12" x2="21" y2="12" /><line x1="8" y1="18" x2="21" y2="18" /><line x1="3" y1="6" x2="3.01" y2="6" /><line x1="3" y1="12" x2="3.01" y2="12" /><line x1="3" y1="18" x2="3.01" y2="18" /></svg> },
-              ] as const
+                { id: 'riwayat', label: 'Riwayat', icon: <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" /></svg>, bottom: true },
+              ] as ReadonlyArray<{ id: LeftRailTab; label: string; icon: React.ReactNode; bottom?: boolean }>
             ).map((tab) => (
               <button
                 key={tab.id}
                 type="button"
-                className={`irv-rail-btn ${activeRailTab === tab.id ? 'irv-rail-btn--active' : ''}`}
+                className={`irv-rail-btn ${activeRailTab === tab.id ? 'irv-rail-btn--active' : ''} ${tab.bottom ? 'irv-rail-btn--bottom' : ''}`}
                 onClick={() => setActiveRailTab(tab.id)}
               >
                 {tab.icon}
@@ -822,11 +896,12 @@ export function TemplateStudio({
           <div className="irv-floating-card irv-tool-drawer">
             <div className="irv-drawer-head">
               <h2 className="irv-drawer-title">
-                {activeRailTab === 'dasar' && 'Identitas & Warna'}
-                {activeRailTab === 'latar' && 'Latar Belakang & Musik'}
-                {activeRailTab === 'layer' && 'Layer Aset Bergerak'}
+                {activeRailTab === 'persiapan' && 'Persiapan Template'}
+                {activeRailTab === 'data' && 'Data & Isian Cepat'}
+                {activeRailTab === 'media' && 'Media & Ornamen'}
+                {activeRailTab === 'tambah' && 'Tambah Blok & Layer'}
                 {activeRailTab === 'gaya' && 'Tata Letak & Bingkai'}
-                {activeRailTab === 'bagian' && 'Seksi Undangan'}
+                {activeRailTab === 'riwayat' && 'Riwayat & Reset'}
               </h2>
               <button
                 type="button"
@@ -839,8 +914,135 @@ export function TemplateStudio({
             </div>
 
             <div className="irv-drawer-body">
-              {activeRailTab === 'dasar' && (
+              {activeRailTab === 'persiapan' && (
+                <StudioPersiapanPanel
+                  snapshot={currentSnapshot}
+                  hasBackground={Boolean(bgAsset)}
+                  hasMusic={Boolean(musicAsset)}
+                  ornamentCount={ornamentThumbs.length}
+                  onJumpToTab={(tab) => setActiveRailTab(tab)}
+                  onSave={() => void handleSave()}
+                  saving={saving}
+                />
+              )}
+
+              {activeRailTab === 'data' && (
                 <div className="studio-drawer-stack">
+                  <div className="studio-section-block">
+                    <div className="studio-section-block__head">
+                      <span>Data Contoh (Preview &amp; Isian Cepat)</span>
+                    </div>
+                    <div className="studio-drawer-stack" style={{ gap: '0.55rem' }}>
+                      <div className="studio-field">
+                        <label className="studio-label">Mempelai Wanita</label>
+                        <input
+                          className="studio-input"
+                          placeholder="Contoh: Sifa"
+                          value={currentSnapshot.config.sampleData?.partnerOneName ?? ''}
+                          onChange={(e) =>
+                            applySnapshot((prev) => ({
+                              ...prev,
+                              config: updateSampleData(prev.config, { partnerOneName: e.target.value }),
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="studio-field">
+                        <label className="studio-label">Mempelai Pria</label>
+                        <input
+                          className="studio-input"
+                          placeholder="Contoh: Satya"
+                          value={currentSnapshot.config.sampleData?.partnerTwoName ?? ''}
+                          onChange={(e) =>
+                            applySnapshot((prev) => ({
+                              ...prev,
+                              config: updateSampleData(prev.config, { partnerTwoName: e.target.value }),
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="studio-field">
+                        <label className="studio-label">Tanggal Acara Contoh</label>
+                        <input
+                          type="text"
+                          className="studio-input"
+                          placeholder="Contoh: 25 Desember 2026"
+                          value={currentSnapshot.config.sampleData?.eventDateLabel ?? ''}
+                          onChange={(e) =>
+                            applySnapshot((prev) => ({
+                              ...prev,
+                              config: updateSampleData(prev.config, { eventDateLabel: e.target.value }),
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="studio-field">
+                        <label className="studio-label">Kalimat Pembuka</label>
+                        <textarea
+                          className="studio-input"
+                          rows={2}
+                          placeholder="Teks pembuka undangan..."
+                          value={currentSnapshot.config.sampleData?.introText ?? ''}
+                          onChange={(e) =>
+                            applySnapshot((prev) => ({
+                              ...prev,
+                              config: updateSampleData(prev.config, { introText: e.target.value }),
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="studio-field">
+                        <label className="studio-label">Kalimat Penutup</label>
+                        <textarea
+                          className="studio-input"
+                          rows={2}
+                          placeholder="Teks penutup / terima kasih..."
+                          value={currentSnapshot.config.sampleData?.closingText ?? ''}
+                          onChange={(e) =>
+                            applySnapshot((prev) => ({
+                              ...prev,
+                              config: updateSampleData(prev.config, { closingText: e.target.value }),
+                            }))
+                          }
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="studio-section-block">
+                    <div className="studio-section-block__head">
+                      <span>Isian Cepat (Lompat ke Seksi)</span>
+                    </div>
+                    <div className="irv-quick-jump-list">
+                      {[
+                        { id: 'cover', label: 'Sampul Pembuka' },
+                        { id: 'hero', label: 'Profil Mempelai' },
+                        { id: 'eventDetails', label: 'Jadwal & Lokasi' },
+                        { id: 'story', label: 'Kisah Cinta' },
+                        { id: 'gallery', label: 'Galeri Foto' },
+                        { id: 'countdown', label: 'Hitung Mundur' },
+                      ].map((sec) => (
+                        <div key={sec.id} className="irv-quick-jump-row">
+                          <span>{sec.label}</span>
+                          <button
+                            type="button"
+                            className="irv-icon-pill-btn"
+                            title={`Lihat ${sec.label} di kanvas`}
+                            onClick={() => {
+                              setPreviewFocus(sec.id === 'cover' ? 'cover' : 'page');
+                              setScrollToSectionId(sec.id);
+                            }}
+                          >
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                              <circle cx="12" cy="12" r="3" />
+                            </svg>
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
                   {mode === 'create' && (
                     <div className="studio-field">
                       <label className="studio-label" htmlFor="template-code-input">
@@ -1005,8 +1207,83 @@ export function TemplateStudio({
                 </div>
               )}
 
-              {activeRailTab === 'latar' && (
+              {activeRailTab === 'media' && (
                 <div className="studio-drawer-stack">
+                  <div className="irv-segmented-tabs">
+                    {([
+                      { id: 'latar', label: 'Latar & Musik' },
+                      { id: 'ornamen', label: 'Ornamen' },
+                      { id: 'asetku', label: 'Asetku' },
+                    ] as const).map((sub) => (
+                      <button
+                        key={sub.id}
+                        type="button"
+                        className={`irv-segmented-btn ${mediaSubTab === sub.id ? 'irv-segmented-btn--active' : ''}`}
+                        onClick={() => setMediaSubTab(sub.id)}
+                      >
+                        {sub.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {mediaSubTab === 'asetku' && (
+                    <div className="studio-drawer-stack">
+                      <p className="studio-field__hint">
+                        Semua aset lokal &amp; terunggah pada template ini ({previewAssets.length} file).
+                      </p>
+                      {previewAssets.length === 0 ? (
+                        <div className="studio-empty-box">Belum ada aset diunggah.</div>
+                      ) : (
+                        <div className="irv-asset-grid">
+                          {previewAssets.map((asset) => (
+                            <div key={`${asset.slot}-${asset.order}`} className="irv-asset-card">
+                              <span className="irv-asset-slot">{asset.slot} #{asset.order + 1}</span>
+                              <span className="irv-asset-size">{(asset.blob.size / 1024).toFixed(0)} KB</span>
+                              <button
+                                type="button"
+                                className="irv-asset-del"
+                                onClick={() => removeLocalAsset(asset.slot, asset.order)}
+                              >
+                                Hapus
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {mediaSubTab === 'ornamen' && (
+                    <AnimatedLayersPanel
+                      layers={animatedLayers}
+                      selectedLayerId={selectedLayerId}
+                      availableOrnaments={ornamentThumbs}
+                      onSelectLayer={(id) => {
+                        setSelectedLayerId(id);
+                        if (id) setActiveInspectorTab('gerak');
+                      }}
+                      onUploadOrnament={(file) => void handleOrnamentUpload(file)}
+                      onAddLayer={(order) => handleAddLayerFromOrnament(order)}
+                      onToggleHidden={(id) => {
+                        const target = animatedLayers.find((l) => l.id === id);
+                        if (!target) return;
+                        applySnapshot((prev) => ({
+                          ...prev,
+                          config: upsertAnimatedLayer(prev.config, { ...target, hidden: !target.hidden }),
+                        }));
+                      }}
+                      onRemoveLayer={(id) => {
+                        applySnapshot((prev) => ({
+                          ...prev,
+                          config: removeAnimatedLayer(prev.config, id),
+                        }));
+                        if (selectedLayerId === id) setSelectedLayerId(null);
+                      }}
+                    />
+                  )}
+
+                  {mediaSubTab === 'latar' && (
+                    <div className="studio-drawer-stack">
                   <div className="studio-section-block">
                     <div className="studio-section-block__head">
                       <span>Foto / Video Loop Latar</span>
@@ -1141,35 +1418,20 @@ export function TemplateStudio({
                       </div>
                     )}
                   </div>
+                    </div>
+                  )}
                 </div>
               )}
 
-              {activeRailTab === 'layer' && (
-                <AnimatedLayersPanel
-                  layers={animatedLayers}
-                  selectedLayerId={selectedLayerId}
-                  availableOrnaments={ornamentThumbs}
-                  onSelectLayer={(id) => {
-                    setSelectedLayerId(id);
-                    if (id) setActiveInspectorTab('gerak');
+              {activeRailTab === 'riwayat' && (
+                <StudioRiwayatPanel
+                  history={history}
+                  historyIndex={historyIndex}
+                  onRestoreIndex={(idx) => {
+                    setHistoryIndex(idx);
+                    setCurrentSnapshot(history[idx]);
                   }}
-                  onUploadOrnament={(file) => void handleOrnamentUpload(file)}
-                  onAddLayer={(order) => handleAddLayerFromOrnament(order)}
-                  onToggleHidden={(id) => {
-                    const target = animatedLayers.find((l) => l.id === id);
-                    if (!target) return;
-                    applySnapshot((prev) => ({
-                      ...prev,
-                      config: upsertAnimatedLayer(prev.config, { ...target, hidden: !target.hidden }),
-                    }));
-                  }}
-                  onRemoveLayer={(id) => {
-                    applySnapshot((prev) => ({
-                      ...prev,
-                      config: removeAnimatedLayer(prev.config, id),
-                    }));
-                    if (selectedLayerId === id) setSelectedLayerId(null);
-                  }}
+                  onResetScopeLayout={handleResetScopeLayout}
                 />
               )}
 
@@ -1355,8 +1617,43 @@ export function TemplateStudio({
                 </div>
               )}
 
-              {activeRailTab === 'bagian' && (
+              {activeRailTab === 'tambah' && (
                 <div className="studio-drawer-stack">
+                  <div className="studio-section-block">
+                    <div className="studio-section-block__head">
+                      <span>Teks Siap Pakai</span>
+                    </div>
+                    <div className="irv-chip-row">
+                      {[
+                        {
+                          label: 'Salam Pembuka',
+                          introText: 'Dengan memohon rahmat dan ridho-Nya, kami mengundang Bapak/Ibu/Saudara/i untuk hadir di hari bahagia kami.',
+                        },
+                        {
+                          label: 'Doa & Restu',
+                          closingText: 'Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir memberikan doa restu.',
+                        },
+                      ].map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          className="irv-chip"
+                          onClick={() => {
+                            applySnapshot((prev) => ({
+                              ...prev,
+                              config: updateSampleData(prev.config, {
+                                ...(preset.introText ? { introText: preset.introText } : {}),
+                                ...(preset.closingText ? { closingText: preset.closingText } : {}),
+                              }),
+                            }));
+                            showToast(`Preset "${preset.label}" diterapkan.`);
+                          }}
+                        >
+                          + {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <div className="irv-data-connected-note">
                     <span className="irv-green-dot" />
                     <span>Blok RSVP, QR Tamu, Ucapan &amp; Amplop Digital otomatis tersambung ke database IRVITE.</span>
@@ -1398,6 +1695,29 @@ export function TemplateStudio({
             <span className="irv-dot-sep">·</span>
             <span>{enabledSections.length} seksi aktif</span>
           </div>
+
+          {selectedLayer && (
+            <StudioFloatingToolbar
+              layer={selectedLayer}
+              onPatch={(patch) =>
+                applySnapshot((prev) => ({
+                  ...prev,
+                  config: upsertAnimatedLayer(prev.config, { ...selectedLayer, ...patch }),
+                }))
+              }
+              onDelete={() => {
+                applySnapshot((prev) => ({
+                  ...prev,
+                  config: removeAnimatedLayer(prev.config, selectedLayer.id),
+                }));
+                setSelectedLayerId(null);
+              }}
+              onChangeAsset={() => {
+                setActiveRailTab('media');
+                setMediaSubTab('ornamen');
+              }}
+            />
+          )}
 
           <div
             className={`irv-preview-viewport ${
@@ -1604,34 +1924,122 @@ export function TemplateStudio({
                         className="irv-range"
                       />
                     </div>
+                    <div className="studio-field">
+                      <span className="studio-label">Bentuk Bingkai</span>
+                      <div className="irv-chip-row">
+                        {(['none', 'arch', 'circle', 'square'] as const).map((shape) => (
+                          <button
+                            key={shape}
+                            type="button"
+                            className={`irv-chip ${(selectedLayer.frameShape ?? 'none') === shape ? 'irv-chip--active' : ''}`}
+                            onClick={() =>
+                              applySnapshot((prev) => ({
+                                ...prev,
+                                config: upsertAnimatedLayer(prev.config, { ...selectedLayer, frameShape: shape }),
+                              }))
+                            }
+                          >
+                            {shape === 'none' ? 'Asli' : shape === 'arch' ? 'Lengkung' : shape === 'circle' ? 'Bulat' : 'Persegi'}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="studio-field">
+                      <span className="studio-label">Bayangan</span>
+                      <div className="irv-chip-row">
+                        {(['none', 'drop', 'glow', 'float'] as const).map((sh) => (
+                          <button
+                            key={sh}
+                            type="button"
+                            className={`irv-chip ${(selectedLayer.shadow ?? 'none') === sh ? 'irv-chip--active' : ''}`}
+                            onClick={() =>
+                              applySnapshot((prev) => ({
+                                ...prev,
+                                config: upsertAnimatedLayer(prev.config, { ...selectedLayer, shadow: sh }),
+                              }))
+                            }
+                          >
+                            {sh === 'none' ? 'Tanpa' : sh === 'drop' ? 'Halus' : sh === 'glow' ? 'Pendar' : 'Melayang'}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                 )}
 
                 {activeInspectorTab === 'gerak' && (
                   <div className="studio-drawer-stack">
                     <div className="studio-field">
-                      <label className="studio-label">Animasi Masuk</label>
+                      <span className="studio-label">Pemicu Gerak</span>
+                      <div className="irv-chip-row">
+                        {([
+                          { id: 'scroll', label: 'Saat digulir' },
+                          { id: 'open', label: 'Saat dibuka' },
+                          { id: 'off', label: 'Tanpa' },
+                        ] as const).map((trig) => (
+                          <button
+                            key={trig.id}
+                            type="button"
+                            className={`irv-chip ${(selectedLayer.enterTrigger ?? 'scroll') === trig.id ? 'irv-chip--active' : ''}`}
+                            onClick={() =>
+                              applySnapshot((prev) => ({
+                                ...prev,
+                                config: upsertAnimatedLayer(prev.config, { ...selectedLayer, enterTrigger: trig.id }),
+                              }))
+                            }
+                          >
+                            {trig.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="studio-field">
+                      <label className="studio-label">Efek Masuk</label>
                       <select
                         className="studio-select"
-                        value={selectedLayer.enterAnimation ?? 'fade-in'}
+                        value={selectedLayer.enterEffect ?? 'fade'}
                         onChange={(e) =>
                           applySnapshot((prev) => ({
                             ...prev,
                             config: upsertAnimatedLayer(prev.config, {
                               ...selectedLayer,
-                              enterAnimation: e.target.value as AnimatedLayerConfig['enterAnimation'],
+                              enterEffect: e.target.value as AnimatedLayerConfig['enterEffect'],
                             }),
                           }))
                         }
                       >
-                        <option value="fade-in">Fade In</option>
-                        <option value="zoom-in">Zoom In</option>
-                        <option value="slide-up">Slide Up</option>
-                        <option value="none">Tanpa Animasi Masuk</option>
+                        <option value="fade">Fade</option>
+                        <option value="zoom">Zoom</option>
+                        <option value="slide-up">Naik (Slide Up)</option>
+                        <option value="slide-down">Turun (Slide Down)</option>
+                        <option value="none">Tanpa Efek Masuk</option>
                       </select>
                     </div>
+                    <div className="studio-section-block">
+                      <div className="studio-section-block__head">
+                        <span>Tunda Masuk</span>
+                        <span className="studio-pill-count">{selectedLayer.enterDelaySec ?? 0} dtk</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={5}
+                        step={0.5}
+                        value={selectedLayer.enterDelaySec ?? 0}
+                        onChange={(e) =>
+                          applySnapshot((prev) => ({
+                            ...prev,
+                            config: upsertAnimatedLayer(prev.config, {
+                              ...selectedLayer,
+                              enterDelaySec: Number(e.target.value),
+                            }),
+                          }))
+                        }
+                        className="irv-range"
+                      />
+                    </div>
                     <div className="studio-field">
-                      <label className="studio-label">Gerak Berulang (Loop)</label>
+                      <label className="studio-label">Gerak Terus-Menerus</label>
                       <select
                         className="studio-select"
                         value={selectedLayer.animation}
@@ -1696,6 +2104,94 @@ export function TemplateStudio({
 
                 {activeInspectorTab === 'atur' && (
                   <div className="studio-drawer-stack">
+                    <div className="studio-field">
+                      <span className="studio-label">Posisi Elemen</span>
+                      <div className="irv-chip-row">
+                        {([
+                          { id: 'free', label: 'Bebas' },
+                          { id: 'flow', label: 'Ikut alur' },
+                          { id: 'sticky', label: 'Nempel' },
+                        ] as const).map((pm) => (
+                          <button
+                            key={pm.id}
+                            type="button"
+                            className={`irv-chip ${(selectedLayer.positionMode ?? 'free') === pm.id ? 'irv-chip--active' : ''}`}
+                            onClick={() =>
+                              applySnapshot((prev) => ({
+                                ...prev,
+                                config: upsertAnimatedLayer(prev.config, { ...selectedLayer, positionMode: pm.id }),
+                              }))
+                            }
+                          >
+                            {pm.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="studio-section-block">
+                      <div className="studio-section-block__head">
+                        <span>Putar (°)</span>
+                        <span className="studio-pill-count">{selectedLayer.rotation ?? 0}°</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={-180}
+                        max={180}
+                        value={selectedLayer.rotation ?? 0}
+                        onChange={(e) =>
+                          applySnapshot((prev) => ({
+                            ...prev,
+                            config: upsertAnimatedLayer(prev.config, {
+                              ...selectedLayer,
+                              rotation: Number(e.target.value),
+                            }),
+                          }))
+                        }
+                        className="irv-range"
+                      />
+                    </div>
+                    <div className="irv-chip-row">
+                      <button
+                        type="button"
+                        className={`irv-chip ${selectedLayer.flipX ? 'irv-chip--active' : ''}`}
+                        onClick={() =>
+                          applySnapshot((prev) => ({
+                            ...prev,
+                            config: upsertAnimatedLayer(prev.config, { ...selectedLayer, flipX: !selectedLayer.flipX }),
+                          }))
+                        }
+                      >
+                        Balik Horizontal
+                      </button>
+                      <button
+                        type="button"
+                        className={`irv-chip ${selectedLayer.flipY ? 'irv-chip--active' : ''}`}
+                        onClick={() =>
+                          applySnapshot((prev) => ({
+                            ...prev,
+                            config: upsertAnimatedLayer(prev.config, { ...selectedLayer, flipY: !selectedLayer.flipY }),
+                          }))
+                        }
+                      >
+                        Balik Vertikal
+                      </button>
+                    </div>
+                    <label className="irv-toggle-row">
+                      <span>Kunci Posisi di Kanvas</span>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(selectedLayer.locked)}
+                        onChange={(e) =>
+                          applySnapshot((prev) => ({
+                            ...prev,
+                            config: upsertAnimatedLayer(prev.config, {
+                              ...selectedLayer,
+                              locked: e.target.checked,
+                            }),
+                          }))
+                        }
+                      />
+                    </label>
                     <div className="studio-section-block">
                       <div className="studio-section-block__head">
                         <span>Posisi Horizontal (X)</span>
@@ -1802,11 +2298,58 @@ export function TemplateStudio({
             <>
               <div className="irv-drawer-head">
                 <div>
-                  <span className="irv-inspector-eyebrow">Properti Global</span>
-                  <h2 className="irv-drawer-title">Animasi Masuk &amp; Transisi</h2>
+                  <span className="irv-inspector-eyebrow">Inspeksi &amp; Lapisan</span>
+                  <h2 className="irv-drawer-title">
+                    {inspectorBrowseTab === 'bagian' ? 'Animasi Masuk & Transisi' : 'Daftar Lapisan'}
+                  </h2>
                 </div>
               </div>
+              <div className="irv-inspector-tabs">
+                <button
+                  type="button"
+                  className={`irv-inspector-tab ${inspectorBrowseTab === 'bagian' ? 'irv-inspector-tab--active' : ''}`}
+                  onClick={() => setInspectorBrowseTab('bagian')}
+                >
+                  Bagian
+                </button>
+                <button
+                  type="button"
+                  className={`irv-inspector-tab ${inspectorBrowseTab === 'lapisan' ? 'irv-inspector-tab--active' : ''}`}
+                  onClick={() => setInspectorBrowseTab('lapisan')}
+                >
+                  Lapisan ({animatedLayers.length})
+                </button>
+              </div>
               <div className="irv-drawer-body">
+                {inspectorBrowseTab === 'lapisan' ? (
+                  <div className="studio-drawer-stack">
+                    {animatedLayers.length === 0 ? (
+                      <div className="studio-empty-box">
+                        Belum ada layer ornamen. Tambahkan melalui tab <strong>Media &rarr; Ornamen</strong>.
+                      </div>
+                    ) : (
+                      animatedLayers.map((layer) => (
+                        <button
+                          key={layer.id}
+                          type="button"
+                          className="irv-layer-browse-row"
+                          onClick={() => {
+                            setSelectedLayerId(layer.id);
+                            setPreviewFocus(layer.scope === 'cover' ? 'cover' : 'page');
+                          }}
+                        >
+                          <div>
+                            <strong>{layer.label}</strong>
+                            <span>{layer.scope === 'cover' ? 'Sampul' : 'Isi'}</span>
+                          </div>
+                          <span className="irv-layer-mode-badge">
+                            {(layer.positionMode ?? 'free') === 'free' ? '— Bebas' : '-- Ikut alur'}
+                          </span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                ) : (
                 <div className="studio-drawer-stack">
                   <div className="studio-field">
                     <span className="studio-label">Transisi Pembuka Cover</span>
@@ -1895,9 +2438,10 @@ export function TemplateStudio({
                   </button>
 
                   <div className="studio-empty-box">
-                    Pilih salah satu layer di tab <strong>Layer</strong> untuk mengatur posisi X/Y, ukuran, gerak melayang, dan parallax-nya di panel ini.
+                    Klik ornamen langsung di kanvas HP atau pilih dari tab <strong>Lapisan</strong> untuk mengatur posisi, bingkai, dan animasinya.
                   </div>
                 </div>
+                )}
               </div>
             </>
           )}
@@ -1910,11 +2454,12 @@ export function TemplateStudio({
           <nav className="irv-mobile-bottom-nav" aria-label="Menu Studio Mobile">
             {(
               [
-                { id: 'dasar', label: 'Dasar' },
-                { id: 'latar', label: 'Latar' },
-                { id: 'layer', label: 'Layer' },
+                { id: 'persiapan', label: 'Persiapan' },
+                { id: 'data', label: 'Data' },
+                { id: 'media', label: 'Media' },
+                { id: 'tambah', label: 'Tambah' },
                 { id: 'gaya', label: 'Gaya' },
-                { id: 'bagian', label: 'Bagian' },
+                { id: 'riwayat', label: 'Riwayat' },
                 { id: 'gerak', label: 'Gerak' },
               ] as const
             ).map((tab) => {

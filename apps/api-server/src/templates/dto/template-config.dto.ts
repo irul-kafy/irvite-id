@@ -229,6 +229,95 @@ export class AnimatedLayerConfigDto {
   @IsOptional()
   @IsBoolean()
   hidden?: boolean;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  rotation?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  flipX?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  flipY?: boolean;
+
+  @IsOptional()
+  @IsIn(['none', 'arch', 'circle', 'square'])
+  frameShape?: 'none' | 'arch' | 'circle' | 'square';
+
+  @IsOptional()
+  @IsIn(['none', 'glow', 'drop', 'float', 'outline', 'hard'])
+  shadow?: 'none' | 'glow' | 'drop' | 'float' | 'outline' | 'hard';
+
+  @IsOptional()
+  @IsIn(['none', 'shadow', 'lift', 'hollow', 'outline', 'echo', 'neon', 'bg'])
+  textEffect?: 'none' | 'shadow' | 'lift' | 'hollow' | 'outline' | 'echo' | 'neon' | 'bg';
+
+  @IsOptional()
+  @IsIn(['free', 'flow', 'sticky'])
+  positionMode?: 'free' | 'flow' | 'sticky';
+
+  @IsOptional()
+  @IsBoolean()
+  locked?: boolean;
+
+  @IsOptional()
+  @IsIn(['off', 'open', 'scroll'])
+  enterTrigger?: 'off' | 'open' | 'scroll';
+
+  @IsOptional()
+  @IsIn(['none', 'fadeIn', 'fadeInUp', 'fadeInDown', 'fadeInLeft', 'fadeInRight', 'zoomIn', 'rollIn', 'backInUp'])
+  enterEffect?: 'none' | 'fadeIn' | 'fadeInUp' | 'fadeInDown' | 'fadeInLeft' | 'fadeInRight' | 'zoomIn' | 'rollIn' | 'backInUp';
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(5)
+  enterDelaySec?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  infiniteAnimation?: boolean;
+}
+
+export class TemplateSampleDataDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  partnerOneName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  partnerTwoName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  eventDateLabel?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  locationLabel?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  introText?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  closingText?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  musicLabel?: string;
 }
 
 export class TemplateConfigDto {
@@ -276,4 +365,9 @@ export class TemplateConfigDto {
   @ValidateNested({ each: true })
   @Type(() => AnimatedLayerConfigDto)
   animatedLayers?: AnimatedLayerConfigDto[];
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => TemplateSampleDataDto)
+  sampleData?: TemplateSampleDataDto;
 }

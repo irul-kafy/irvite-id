@@ -71,6 +71,28 @@ export interface AnimatedLayerConfig {
   durationSec: number;
   parallax?: boolean;
   hidden?: boolean;
+  rotation?: number;
+  flipX?: boolean;
+  flipY?: boolean;
+  frameShape?: 'none' | 'arch' | 'circle' | 'square';
+  shadow?: 'none' | 'glow' | 'drop' | 'float' | 'outline' | 'hard';
+  textEffect?: 'none' | 'shadow' | 'lift' | 'hollow' | 'outline' | 'echo' | 'neon' | 'bg';
+  positionMode?: 'free' | 'flow' | 'sticky';
+  locked?: boolean;
+  enterTrigger?: 'off' | 'open' | 'scroll';
+  enterEffect?: 'none' | 'fadeIn' | 'fadeInUp' | 'fadeInDown' | 'fadeInLeft' | 'fadeInRight' | 'zoomIn' | 'rollIn' | 'backInUp';
+  enterDelaySec?: number;
+  infiniteAnimation?: boolean;
+}
+
+export interface TemplateSampleData {
+  partnerOneName?: string;
+  partnerTwoName?: string;
+  eventDateLabel?: string;
+  locationLabel?: string;
+  introText?: string;
+  closingText?: string;
+  musicLabel?: string;
 }
 
 export interface TemplateConfigV1 {
@@ -83,6 +105,7 @@ export interface TemplateConfigV1 {
   backgroundMedia?: TemplateBackgroundMedia;
   catalogMeta?: TemplateCatalogMeta;
   animatedLayers?: AnimatedLayerConfig[];
+  sampleData?: TemplateSampleData;
 }
 
 export interface EditorSnapshot {
@@ -474,6 +497,19 @@ export function removeAnimatedLayer(
   return {
     ...config,
     animatedLayers: (config.animatedLayers ?? []).filter((item) => item.id !== layerId),
+  };
+}
+
+export function updateSampleData(
+  config: TemplateConfigV1,
+  patch: Partial<TemplateSampleData>,
+): TemplateConfigV1 {
+  return {
+    ...config,
+    sampleData: {
+      ...(config.sampleData ?? {}),
+      ...patch,
+    },
   };
 }
 

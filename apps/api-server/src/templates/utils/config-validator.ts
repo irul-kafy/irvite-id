@@ -2,10 +2,10 @@ import { BadRequestException } from '@nestjs/common';
 import { TemplateConfigDto, SectionIdEnum } from '../dto/template-config.dto';
 
 export function validateTemplateConfig(config: TemplateConfigDto): void {
-  // 1. Serialize and check size (<= 16384 bytes)
+  // 1. Serialize and check size (<= 65536 bytes / 64KB)
   const serialized = JSON.stringify(config);
-  if (Buffer.byteLength(serialized, 'utf8') > 16384) {
-    throw new BadRequestException('Template configuration exceeds 16KB limit');
+  if (Buffer.byteLength(serialized, 'utf8') > 65536) {
+    throw new BadRequestException('Template configuration exceeds 64KB limit');
   }
 
   // 2. Validate sections array

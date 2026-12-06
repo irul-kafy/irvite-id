@@ -1,0 +1,186 @@
+.irv-auth-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(12, 20, 17, 0.62);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.irv-auth-modal {
+  width: 100%;
+  max-width: 410px;
+  background: #ffffff;
+  color: #14221b;
+  border-radius: 18px;
+  border: 1px solid rgba(25, 56, 44, 0.14);
+  box-shadow: 0 24px 60px rgba(12, 20, 17, 0.28);
+  padding: 1.35rem;
+}
+
+.irv-auth-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.irv-auth-eyebrow {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #c5a365;
+  margin-bottom: 0.2rem;
+}
+
+.irv-auth-head h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #19382c;
+}
+
+.irv-auth-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid rgba(25, 56, 44, 0.15);
+  background: #f3f6f4;
+  color: #19382c;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.irv-auth-reason {
+  margin: 0.75rem 0 0;
+  padding: 0.6rem 0.75rem;
+  border-radius: 10px;
+  background: rgba(197, 163, 101, 0.12);
+  border: 1px solid rgba(197, 163, 101, 0.35);
+  font-size: 0.8rem;
+  color: #19382c;
+  line-height: 1.45;
+}
+
+.irv-auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-top: 1rem;
+  padding: 4px;
+  border-radius: 10px;
+  background: #f3f6f4;
+}
+
+.irv-auth-tab {
+  border: none;
+  background: transparent;
+  padding: 0.5rem;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #475569;
+  cursor: pointer;
+}
+
+.irv-auth-tab--active {
+  background: #ffffff;
+  color: #19382c;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.irv-auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  margin-top: 1rem;
+}
+
+.irv-auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.irv-auth-field span {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #19382c;
+}
+
+.irv-auth-field input {
+  padding: 0.62rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  font-size: 0.88rem;
+  outline: none;
+}
+
+.irv-auth-field input:focus {
+  border-color: #19382c;
+  box-shadow: 0 0 0 3px rgba(25, 56, 44, 0.1);
+}
+
+.irv-auth-error {
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 0.78rem;
+}
+
+.irv-auth-submit {
+  padding: 0.72rem 1rem;
+  border-radius: 10px;
+  border: none;
+  background: #19382c;
+  color: #ffffff;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.irv-auth-submit:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.irv-auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1rem 0;
+  color: #64748b;
+  font-size: 0.76rem;
+}
+
+.irv-auth-divider::before,
+.irv-auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #e2e8f0;
+}
+
+.irv-auth-google-slot {
+  display: flex;
+  justify-content: center;
+}
+
+.irv-auth-google-fallback {
+  width: 100%;
+  padding: 0.65rem 1rem;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #19382c;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}

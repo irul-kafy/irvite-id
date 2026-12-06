@@ -87,6 +87,28 @@ export interface NormalizedAnimatedLayerConfig {
   durationSec: number;
   parallax: boolean;
   hidden: boolean;
+  rotation: number;
+  flipX: boolean;
+  flipY: boolean;
+  frameShape: "none" | "arch" | "circle" | "square";
+  shadow: "none" | "glow" | "drop" | "float" | "outline" | "hard";
+  textEffect: "none" | "shadow" | "lift" | "hollow" | "outline" | "echo" | "neon" | "bg";
+  positionMode: "free" | "flow" | "sticky";
+  locked: boolean;
+  enterTrigger: "off" | "open" | "scroll";
+  enterEffect: "none" | "fadeIn" | "fadeInUp" | "fadeInDown" | "fadeInLeft" | "fadeInRight" | "zoomIn" | "rollIn" | "backInUp";
+  enterDelaySec: number;
+  infiniteAnimation: boolean;
+}
+
+export interface NormalizedTemplateSampleData {
+  partnerOneName?: string;
+  partnerTwoName?: string;
+  eventDateLabel?: string;
+  locationLabel?: string;
+  introText?: string;
+  closingText?: string;
+  musicLabel?: string;
 }
 
 export interface NormalizedTemplateConfig {
@@ -112,6 +134,7 @@ export interface NormalizedTemplateConfig {
   backgroundMedia?: NormalizedBackgroundMediaConfig;
   catalogMeta?: NormalizedCatalogMetaConfig;
   animatedLayers?: NormalizedAnimatedLayerConfig[];
+  sampleData?: NormalizedTemplateSampleData;
 }
 
 function clampNum(val: unknown, min: number, max: number, fallback: number): number {
@@ -300,7 +323,31 @@ export function normalizeConfig(rawConfig: unknown): NormalizedTemplateConfig {
         durationSec: clampNum(item.durationSec, 2, 20, 6),
         parallax: Boolean(item.parallax),
         hidden: Boolean(item.hidden),
+        rotation: clampNum(item.rotation, -180, 180, 0),
+        flipX: Boolean(item.flipX),
+        flipY: Boolean(item.flipY),
+        frameShape: oneOf(item.frameShape, ["none", "arch", "circle", "square"], "none"),
+        shadow: oneOf(item.shadow, ["none", "glow", "drop", "float", "outline", "hard"], "none"),
+        textEffect: oneOf(item.textEffect, ["none", "shadow", "lift", "hollow", "outline", "echo", "neon", "bg"], "none"),
+        positionMode: oneOf(item.positionMode, ["free", "flow", "sticky"], "free"),
+        locked: Boolean(item.locked),
+        enterTrigger: oneOf(item.enterTrigger, ["off", "open", "scroll"], "open"),
+        enterEffect: oneOf(item.enterEffect, ["none", "fadeIn", "fadeInUp", "fadeInDown", "fadeInLeft", "fadeInRight", "zoomIn", "rollIn", "backInUp"], "fadeIn"),
+        enterDelaySec: clampNum(item.enterDelaySec, 0, 5, 0),
+        infiniteAnimation: item.infiniteAnimation !== false,
       }));
+  }
+
+  if (isRecord(rawConfig.sampleData)) {
+    config.sampleData = {
+      partnerOneName: typeof rawConfig.sampleData.partnerOneName === "string" ? rawConfig.sampleData.partnerOneName.slice(0, 60) : undefined,
+      partnerTwoName: typeof rawConfig.sampleData.partnerTwoName === "string" ? rawConfig.sampleData.partnerTwoName.slice(0, 60) : undefined,
+      eventDateLabel: typeof rawConfig.sampleData.eventDateLabel === "string" ? rawConfig.sampleData.eventDateLabel.slice(0, 80) : undefined,
+      locationLabel: typeof rawConfig.sampleData.locationLabel === "string" ? rawConfig.sampleData.locationLabel.slice(0, 120) : undefined,
+      introText: typeof rawConfig.sampleData.introText === "string" ? rawConfig.sampleData.introText.slice(0, 300) : undefined,
+      closingText: typeof rawConfig.sampleData.closingText === "string" ? rawConfig.sampleData.closingText.slice(0, 300) : undefined,
+      musicLabel: typeof rawConfig.sampleData.musicLabel === "string" ? rawConfig.sampleData.musicLabel.slice(0, 60) : undefined,
+    };
   }
 
   return config;
