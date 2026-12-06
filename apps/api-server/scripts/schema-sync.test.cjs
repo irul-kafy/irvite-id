@@ -9,6 +9,7 @@ const {
   syncOrdersForeignKey,
   syncGuestUniqueIndex,
   importLegacyMasterPricingConfig,
+  backfillTemplateVersions,
   cleanOrphansWithSafety,
   runSchemaReport,
   runSchemaSync,
@@ -762,4 +763,87 @@ test('inspectSchemaState logs warning when information_schema query fails', asyn
   assert.equal(state.existingColumns.size, 0);
   assert.equal(warnings.length, 1);
   assert.ok(warnings[0].includes('Unable to inspect information_schema'));
+});
+
+test('schema-sync includes template_versions table and events.template_version_id column', () => {
+  const tvTable = SCHEMA_STATEMENTS.find((s) => s.id === 'template_versions_table');
+  assert.ok(tvTable, 'template_versions_table step must exist');
+  assert.ok(tvTable.sql.includes('CREATE TABLE IF NOT EXISTS `template_versions`'));
+  assert.ok(tvTable.sql.includes("ENUM('DRAFT', 'IN_REVIEW', 'PUBLISHED', 'ARCHIVED')"));
+
+  const evCol = SCHEMA_STATEMENTS.find((s) => s.id === 'events_template_version_id');
+  assert.ok(evCol, 'events_template_version_id step must exist');
+  assert.ok(evCol.sql.includes('ALTER TABLE `events` ADD COLUMN `template_version_id` VARCHAR(191) NULL'));
+});
+
+test('backfillTemplateVersions executes no writes in dry-run and backfills v1 PUBLISHED + maps events on apply', async () => {
+  const executed = [];
+  const mockPrisma = {
+    $queryRawUnsafe: async (sql) => {
+      if (sql.includes('FROM `templates` t LEFT JOIN `template_versions`')) {
+        return [
+          {
+            id: 'tpl-1',
+            config: { version: 1, theme: { primaryColor: '#19382C' } },
+            created_at: new Date('2026-01-01T00:00:00Z'),
+            updated_at: new Date('2026-01-02T00:00:00Z'),
+          },
+        ];
+      }
+      if (sql.includes('unmapped_events_cnt')) {
+        return [{ unmapped_events_cnt: 3 }];
+      }
+      return [];
+    },
+    $executeRawUnsafe: async (sql, ...params) => {
+      executed.push({ sql, params });
+      return sql.startsWith('UPDATE `events`') ? 3 : 1;
+    },
+  };
+
+  const dry = await backfillTemplateVersions({
+    prisma: mockPrisma,
+    apply: false,
+    logger: silentLogger,
+  });
+  assert.equal(dry.status, 'WOULD_BACKFILL');
+  assert.equal(dry.templatesBackfilled, 1);
+  assert.equal(dry.eventsMapped, 3);
+  assert.equal(executed.length, 0);
+
+  const applied = await backfillTemplateVersions({
+    prisma: mockPrisma,
+    apply: true,
+    logger: silentLogger,
+  });
+  assert.equal(applied.status, 'APPLIED');
+  assert.equal(applied.templatesBackfilled, 1);
+  assert.equal(applied.eventsMapped, 3);
+  assert.equal(executed.length, 2);
+  assert.ok(executed[0].sql.includes('INSERT IGNORE INTO `template_versions`'));
+  assert.equal(executed[0].params[1], 'tpl-1');
+  assert.equal(executed[0].params[2], 'PUBLISHED');
+  assert.ok(executed[1].sql.includes('UPDATE `events` e INNER JOIN `template_versions` tv'));
+});
+
+test('backfillTemplateVersions is idempotent when all templates and events are already backfilled', async () => {
+  let writes = 0;
+  const mockPrisma = {
+    $queryRawUnsafe: async (sql) => {
+      if (sql.includes('unmapped_events_cnt')) return [{ unmapped_events_cnt: 0 }];
+      return [];
+    },
+    $executeRawUnsafe: async () => {
+      writes += 1;
+      return 0;
+    },
+  };
+
+  const res = await backfillTemplateVersions({
+    prisma: mockPrisma,
+    apply: true,
+    logger: silentLogger,
+  });
+  assert.equal(res.status, 'SKIPPED');
+  assert.equal(writes, 0);
 });

@@ -46,6 +46,13 @@ enum MediaType {
   THUMBNAIL
 }
 
+enum TemplateVersionStatus {
+  DRAFT
+  IN_REVIEW
+  PUBLISHED
+  ARCHIVED
+}
+
 model User {
   id           String   @id @default(uuid())
   email        String   @unique
@@ -75,10 +82,31 @@ model Template {
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 
-  events Event[]
-  assets TemplateAsset[]
+  events   Event[]
+  assets   TemplateAsset[]
+  versions TemplateVersion[]
 
   @@map("templates")
+}
+
+model TemplateVersion {
+  id          String                @id @default(uuid())
+  templateId  String                @map("template_id")
+  versionNo   Int                   @map("version_no")
+  status      TemplateVersionStatus @default(DRAFT)
+  config      Json
+  createdBy   String?               @map("created_by")
+  createdAt   DateTime              @default(now()) @map("created_at")
+  updatedAt   DateTime              @updatedAt @map("updated_at")
+  publishedAt DateTime?             @map("published_at")
+  changelog   String?               @db.Text
+
+  template Template @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  events   Event[]
+
+  @@unique([templateId, versionNo])
+  @@index([templateId, status])
+  @@map("template_versions")
 }
 
 model TemplateAsset {
@@ -98,10 +126,11 @@ model TemplateAsset {
 }
 
 model Event {
-  id              String   @id @default(uuid())
-  userId          String   @map("user_id")
-  templateId      String?  @map("template_id")
-  title           String
+  id                String   @id @default(uuid())
+  userId            String   @map("user_id")
+  templateId        String?  @map("template_id")
+  templateVersionId String?  @map("template_version_id")
+  title             String
   slug            String   @unique
   description     String?
   eventDate       DateTime @map("event_date")
@@ -112,9 +141,10 @@ model Event {
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 
-  user        User         @relation(fields: [userId], references: [id], onDelete: Restrict)
-  template    Template?    @relation(fields: [templateId], references: [id], onDelete: Restrict)
-  guests      Guest[]
+  user            User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  template        Template?        @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  templateVersion TemplateVersion? @relation(fields: [templateVersionId], references: [id], onDelete: Restrict)
+  guests          Guest[]
   invitations Invitation[]
   attendances Attendance[]
   medias      Media[]
@@ -129,6 +159,7 @@ model Event {
   clientReview   ClientReview?
 
   @@index([userId])
+  @@index([templateVersionId])
   @@map("events")
 }
 

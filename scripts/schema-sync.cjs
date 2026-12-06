@@ -312,6 +312,33 @@ const SCHEMA_STATEMENTS = [
       PRIMARY KEY (\`id\`)
     ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
   },
+  {
+    id: 'template_versions_table',
+    name: 'template_versions table',
+    table: 'template_versions',
+    sql: `CREATE TABLE IF NOT EXISTS \`template_versions\` (
+      \`id\` VARCHAR(191) NOT NULL,
+      \`template_id\` VARCHAR(191) NOT NULL,
+      \`version_no\` INT NOT NULL,
+      \`status\` ENUM('DRAFT', 'IN_REVIEW', 'PUBLISHED', 'ARCHIVED') NOT NULL DEFAULT 'DRAFT',
+      \`config\` JSON NOT NULL,
+      \`created_by\` VARCHAR(191) NULL,
+      \`created_at\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+      \`updated_at\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+      \`published_at\` DATETIME(3) NULL,
+      \`changelog\` TEXT NULL,
+      UNIQUE INDEX \`template_versions_template_id_version_no_key\`(\`template_id\`, \`version_no\`),
+      INDEX \`template_versions_template_id_status_idx\`(\`template_id\`, \`status\`),
+      PRIMARY KEY (\`id\`)
+    ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
+  },
+  {
+    id: 'events_template_version_id',
+    name: 'events.template_version_id column',
+    table: 'events',
+    column: 'template_version_id',
+    sql: 'ALTER TABLE `events` ADD COLUMN `template_version_id` VARCHAR(191) NULL',
+  },
 ];
 
 const ORPHAN_CLEANUP_STEPS = [
@@ -905,6 +932,93 @@ async function cleanOrphansWithSafety({ prisma, apply, force, logger = console }
   };
 }
 
+async function backfillTemplateVersions({ prisma, apply, logger = console }) {
+  let unversionedTemplates = [];
+  let unmappedEventsCount = 0;
+
+  try {
+    const rows = await prisma.$queryRawUnsafe(
+      'SELECT t.`id`, t.`config`, t.`created_at`, t.`updated_at` FROM `templates` t LEFT JOIN `template_versions` tv ON tv.`template_id` = t.`id` AND tv.`version_no` = 1 WHERE tv.`id` IS NULL',
+    );
+    if (Array.isArray(rows)) {
+      unversionedTemplates = rows.filter((r) => r && typeof r.id === 'string');
+    }
+  } catch {
+    // Table may not exist yet in dry-run before DDL
+  }
+
+  try {
+    const countRows = await prisma.$queryRawUnsafe(
+      'SELECT COUNT(*) AS unmapped_events_cnt FROM `events` e WHERE e.`template_id` IS NOT NULL AND e.`template_version_id` IS NULL',
+    );
+    const rawCnt =
+      Array.isArray(countRows) && countRows[0]
+        ? countRows[0].unmapped_events_cnt
+        : 0;
+    unmappedEventsCount = Number(rawCnt || 0);
+  } catch {
+    // Column may not exist yet in dry-run before DDL
+  }
+
+  if (unversionedTemplates.length === 0 && unmappedEventsCount === 0) {
+    logger.log('  [BACKFILL SKIPPED] All templates have version 1 and all events are mapped.');
+    return { status: 'SKIPPED', templatesBackfilled: 0, eventsMapped: 0 };
+  }
+
+  if (!apply) {
+    logger.log(
+      `  [DRY-RUN: WOULD BACKFILL] Would create version 1 PUBLISHED for ${unversionedTemplates.length} template(s) and map ${unmappedEventsCount} event(s).`,
+    );
+    return {
+      status: 'WOULD_BACKFILL',
+      templatesBackfilled: unversionedTemplates.length,
+      eventsMapped: unmappedEventsCount,
+    };
+  }
+
+  let insertedCount = 0;
+  for (const tpl of unversionedTemplates) {
+    const versionId = crypto.randomUUID ? crypto.randomUUID() : `tv_${Date.now()}_${insertedCount}`;
+    const configJson =
+      tpl.config === null || tpl.config === undefined
+        ? JSON.stringify({ version: 1 })
+        : typeof tpl.config === 'string'
+          ? tpl.config
+          : JSON.stringify(tpl.config);
+    const createdAt = tpl.created_at || new Date();
+    const publishedAt = tpl.updated_at || createdAt;
+
+    await prisma.$executeRawUnsafe(
+      'INSERT IGNORE INTO `template_versions` (`id`, `template_id`, `version_no`, `status`, `config`, `created_by`, `created_at`, `updated_at`, `published_at`, `changelog`) VALUES (?, ?, 1, ?, ?, NULL, ?, CURRENT_TIMESTAMP(3), ?, ?)',
+      versionId,
+      tpl.id,
+      'PUBLISHED',
+      configJson,
+      createdAt,
+      publishedAt,
+      'Initial backfill from templates.config',
+    );
+    insertedCount += 1;
+  }
+
+  let updatedEvents = 0;
+  if (unmappedEventsCount > 0 || insertedCount > 0) {
+    const affected = await prisma.$executeRawUnsafe(
+      'UPDATE `events` e INNER JOIN `template_versions` tv ON tv.`template_id` = e.`template_id` AND tv.`version_no` = 1 SET e.`template_version_id` = tv.`id` WHERE e.`template_id` IS NOT NULL AND e.`template_version_id` IS NULL',
+    );
+    updatedEvents = Number(affected || 0);
+  }
+
+  logger.log(
+    `  [BACKFILLED] Created ${insertedCount} PUBLISHED v1 template_versions and mapped ${updatedEvents} event(s).`,
+  );
+  return {
+    status: 'APPLIED',
+    templatesBackfilled: insertedCount,
+    eventsMapped: updatedEvents,
+  };
+}
+
 async function runSchemaSync({
   prisma,
   apply = false,
@@ -1029,6 +1143,25 @@ async function runSchemaSync({
     }
   }
 
+  logger.log('\n--- Checking Template Versions Backfill ---');
+  let templateVersionsBackfillResult = null;
+  try {
+    templateVersionsBackfillResult = await backfillTemplateVersions({ prisma, apply, logger });
+  } catch (err) {
+    const errMsg = err && err.message ? err.message : String(err);
+    templateVersionsBackfillResult = { status: 'FAILED', message: errMsg };
+    if (apply) {
+      logger.error(`  [FAILED] backfill_template_versions: ${errMsg}`);
+      results.push({
+        name: 'backfill_template_versions',
+        status: 'FAILED',
+        message: errMsg,
+      });
+    } else {
+      logger.warn(`  [BACKFILL WARN] ${errMsg}`);
+    }
+  }
+
   logger.log('\n====================================================');
   logger.log(` Synchronization Summary (${mode}):`);
   const appliedCount = results.filter((r) => r.status === 'APPLIED').length;
@@ -1060,6 +1193,7 @@ async function runSchemaSync({
     results,
     fkResult,
     pricingImportResult,
+    templateVersionsBackfillResult,
     orphanResult,
     success: failedCount === 0 && (apply ? blockedCount === 0 : true),
   };
@@ -1149,6 +1283,7 @@ module.exports = {
   syncGuestUniqueIndex,
   normalizePhoneForComparison,
   importLegacyMasterPricingConfig,
+  backfillTemplateVersions,
   cleanOrphansWithSafety,
   runSchemaReport,
   runSchemaSync,
