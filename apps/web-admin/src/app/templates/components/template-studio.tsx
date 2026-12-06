@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { getCanonicalInvitationOrigin } from '@/utils/url';
 import {
@@ -265,7 +266,7 @@ export function TemplateStudio({
   const sendPreviewUpdate = useCallback(
     (snapshot: EditorSnapshot, focusOverride?: 'cover' | 'page', replayOverride?: number) => {
       const iframe = iframeRef.current;
-      if (!iframe || !iframe.contentWindow || iframeStatus !== 'ready' || !invitationOrigin) return;
+      if (!iframe || !iframe.contentWindow || !invitationOrigin) return;
       try {
         const baseMsg = buildPreviewMessage(snapshot);
         iframe.contentWindow.postMessage(
@@ -275,13 +276,11 @@ export function TemplateStudio({
               ...baseMsg.payload,
               previewFocus: focusOverride ?? previewFocus,
               replayNonce: replayOverride ?? replayNonce,
-              assets: previewAssets.map(({ slot, order, blob, name }, idx) => ({
-            fieldName: `asset_${idx}`,
-            slot,
-            order,
-            path: name || `${slot}_${order}`,
-            blob,
-          })),
+              assets: previewAssets.map(({ slot, order, blob }) => ({
+                slot,
+                order,
+                blob,
+              })),
             },
           },
           invitationOrigin,
@@ -290,7 +289,7 @@ export function TemplateStudio({
         // Ignore cross-origin postMessage failure
       }
     },
-    [iframeStatus, invitationOrigin, previewAssets, previewFocus, replayNonce],
+    [invitationOrigin, previewAssets, previewFocus, replayNonce],
   );
 
   useEffect(() => {
@@ -1892,41 +1891,45 @@ export function TemplateStudio({
         </aside>
       </div>
 
-      {/* Mobile Floating Bottom Navigation Bar (visible <= 1180px) */}
-      <nav className="irv-mobile-bottom-nav" aria-label="Menu Studio Mobile">
-        {(
-          [
-            { id: 'dasar', label: 'Dasar' },
-            { id: 'latar', label: 'Latar' },
-            { id: 'layer', label: 'Layer' },
-            { id: 'gaya', label: 'Gaya' },
-            { id: 'bagian', label: 'Bagian' },
-            { id: 'gerak', label: 'Gerak' },
-          ] as const
-        ).map((tab) => {
-          const isActive = mobileSheetOpen && mobileSheetTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              className={`irv-mobile-nav-btn ${isActive ? 'irv-mobile-nav-btn--active' : ''}`}
-              onClick={() => {
-                if (isActive) {
-                  setMobileSheetOpen(false);
-                } else {
-                  setMobileSheetTab(tab.id);
-                  if (tab.id !== 'gerak') {
-                    setActiveRailTab(tab.id);
-                  }
-                  setMobileSheetOpen(true);
-                }
-              }}
-            >
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
-      </nav>
+      {/* Mobile Floating Bottom Navigation Bar (portaled to body so it stays truly fixed) */}
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <nav className="irv-mobile-bottom-nav" aria-label="Menu Studio Mobile">
+            {(
+              [
+                { id: 'dasar', label: 'Dasar' },
+                { id: 'latar', label: 'Latar' },
+                { id: 'layer', label: 'Layer' },
+                { id: 'gaya', label: 'Gaya' },
+                { id: 'bagian', label: 'Bagian' },
+                { id: 'gerak', label: 'Gerak' },
+              ] as const
+            ).map((tab) => {
+              const isActive = mobileSheetOpen && mobileSheetTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  className={`irv-mobile-nav-btn ${isActive ? 'irv-mobile-nav-btn--active' : ''}`}
+                  onClick={() => {
+                    if (isActive) {
+                      setMobileSheetOpen(false);
+                    } else {
+                      setMobileSheetTab(tab.id);
+                      if (tab.id !== 'gerak') {
+                        setActiveRailTab(tab.id);
+                      }
+                      setMobileSheetOpen(true);
+                    }
+                  }}
+                >
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </nav>,
+          document.body,
+        )}
 
       {toastMessage && (
         <div className={`studio-toast studio-toast--${toastMessage.type}`} role="status">

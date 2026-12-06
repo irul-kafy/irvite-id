@@ -11,8 +11,12 @@ import {
 import type { PublicInvitationResponse } from '../../../types/public-invitation';
 import './preview.css';
 
-// Trusted admin origin — resolved at build time from env, never from headers.
-const TRUSTED_ADMIN_ORIGIN = process.env.NEXT_PUBLIC_TRUSTED_ADMIN_ORIGIN || '';
+// Trusted admin origin — resolved at build time from env, with safe production fallback.
+const TRUSTED_ADMIN_ORIGIN =
+  process.env.NEXT_PUBLIC_TRUSTED_ADMIN_ORIGIN?.trim() ||
+  (process.env.NODE_ENV === 'production'
+    ? 'https://irvite-admin.vercel.app'
+    : 'http://localhost:3001');
 
 type Status = 'waiting' | 'ready' | 'error';
 

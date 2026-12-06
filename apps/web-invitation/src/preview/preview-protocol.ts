@@ -101,8 +101,19 @@ export function parsePreviewMessage(data: unknown): PreviewMessage | null {
       const position = `${a.slot}:${a.order}`;
       if (positions.has(position)) return null;
       positions.add(position);
-      const allowed = a.slot === 'music' ? ['audio/mpeg'] : ['image/png', 'image/jpeg', 'image/webp'];
-      if (!allowed.includes(a.blob.type) || a.blob.size > (a.slot === 'music' ? 10 : 5) * 1024 * 1024) return null;
+      const allowed =
+        a.slot === 'music'
+          ? ['audio/mpeg']
+          : a.slot === 'background'
+            ? ['image/png', 'image/jpeg', 'image/webp', 'video/mp4', 'video/webm']
+            : ['image/png', 'image/jpeg', 'image/webp'];
+      const maxSize =
+        a.slot === 'music'
+          ? 10 * 1024 * 1024
+          : a.blob.type.startsWith('video/')
+            ? 8 * 1024 * 1024
+            : 5 * 1024 * 1024;
+      if (!allowed.includes(a.blob.type) || a.blob.size > maxSize) return null;
       bytes += a.blob.size;
     }
     if (bytes > 30 * 1024 * 1024) return null;

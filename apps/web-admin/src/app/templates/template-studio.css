@@ -3276,11 +3276,18 @@ html.dark .studio-design-summary {
 
 @media (max-width: 1180px) {
   .irv-studio {
-    padding: 10px 10px 84px;
+    padding: 8px 10px 76px;
+    min-height: 100dvh;
+    gap: 8px;
   }
 
   .irv-studio__topbar {
-    gap: 8px;
+    gap: 6px;
+  }
+
+  .irv-pill {
+    padding: 5px 8px;
+    border-radius: 16px;
   }
 
   .irv-pill--left,
@@ -3289,6 +3296,21 @@ html.dark .studio-design-summary {
     max-width: 100%;
     width: 100%;
     justify-content: space-between;
+  }
+
+  .irv-canvas-stage {
+    min-height: auto;
+    padding: 2px 4px 12px;
+  }
+
+  .irv-preview-viewport--mobile {
+    width: min(100%, 340px);
+    height: min(62dvh, 560px);
+    transform: none !important;
+  }
+
+  .irv-zoom-pill {
+    display: none;
   }
 
   .irv-left-dock,
