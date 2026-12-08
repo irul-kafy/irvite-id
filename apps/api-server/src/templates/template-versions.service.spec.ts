@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, Role, TemplateVersionStatus } from 'database';
@@ -508,5 +509,95 @@ describe('TemplateVersionsService (P0 Foundation)', () => {
     await expect(
       service.createDraftFromPublished('tpl-1', {}),
     ).rejects.toThrow(ConflictException);
+  });
+
+  it('awaits activityLogs.record and catches rejections with a logger warning without failing the action', async () => {
+    const warnSpy = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+
+    try {
+      const cfg = makeValidConfig('#19382C');
+      const stamp = new Date('2026-12-06T12:00:00.000Z');
+      prisma.template.findUnique.mockResolvedValue({
+        id: 'tpl-1',
+        name: 'Royal Emerald',
+        config: cfg,
+      });
+      prisma.templateVersion.findFirst.mockResolvedValue({
+        id: 'tv-1',
+        templateId: 'tpl-1',
+        versionNo: 1,
+        status: TemplateVersionStatus.DRAFT,
+        config: cfg,
+        updatedAt: stamp,
+      });
+      prisma.templateVersion.aggregate.mockResolvedValue({
+        _max: { versionNo: 1 },
+      });
+      prisma.templateVersion.create.mockImplementation(
+        ({ data }: { data: Record<string, unknown> }) =>
+          Promise.resolve({
+            id: 'tv-2',
+            ...data,
+            updatedAt: stamp,
+          }),
+      );
+      prisma.templateVersion.updateMany.mockResolvedValue({ count: 1 });
+      prisma.templateVersion.update.mockImplementation(
+        ({ data }: { data: Record<string, unknown> }) =>
+          Promise.resolve({
+            id: 'tv-1',
+            templateId: 'tpl-1',
+            versionNo: 1,
+            config: cfg,
+            ...data,
+          }),
+      );
+      prisma.template.update.mockResolvedValue({ id: 'tpl-1' });
+
+      // 1. Verify await completion order before method resolves
+      let logFinished = false;
+      activityLogs.record.mockImplementationOnce(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 15));
+        logFinished = true;
+      });
+
+      await service.createDraftFromPublished(
+        'tpl-1',
+        {},
+        { id: 'ed-1', email: 'ed@irvite.id', role: Role.TEMPLATE_EDITOR },
+      );
+      expect(logFinished).toBe(true);
+
+      // 2. Verify rejection is caught and logged as warning without failing actions
+      activityLogs.record.mockRejectedValue(new Error('DB audit sink offline'));
+
+      const saved = await service.saveDraft(
+        'tpl-1',
+        'tv-1',
+        {
+          config: cfg,
+          expectedUpdatedAt: stamp.toISOString(),
+        },
+        { id: 'ed-1', email: 'ed@irvite.id', role: Role.TEMPLATE_EDITOR },
+      );
+      expect(saved.id).toBe('tv-1');
+
+      const published = await service.publishVersion(
+        'tpl-1',
+        'tv-1',
+        {},
+        { id: 'sa-1', email: 'sa@irvite.id', role: Role.SUPER_ADMIN },
+      );
+      expect(published.status).toBe(TemplateVersionStatus.PUBLISHED);
+
+      expect(warnSpy).toHaveBeenCalledTimes(2);
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('DB audit sink offline'),
+      );
+    } finally {
+      warnSpy.mockRestore();
+    }
   });
 });

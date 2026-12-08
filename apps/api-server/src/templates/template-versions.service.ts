@@ -3,12 +3,16 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
 import { Prisma, Role, TemplateVersionStatus } from 'database';
 import { PrismaService } from '../database/prisma.service';
-import { ActivityLogsService } from '../activity-logs/activity-logs.service';
+import {
+  ActivityLogsService,
+  type RecordActivityLogParams,
+} from '../activity-logs/activity-logs.service';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 import { validateTemplateConfig } from './utils/config-validator';
 import type { TemplateConfigDto } from './dto/template-config.dto';
@@ -21,10 +25,29 @@ import type {
 
 @Injectable()
 export class TemplateVersionsService {
+  private readonly logger = new Logger(TemplateVersionsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly activityLogs?: ActivityLogsService,
   ) {}
+
+  private async recordActivitySafely(
+    params: RecordActivityLogParams,
+  ): Promise<void> {
+    if (!this.activityLogs) {
+      return;
+    }
+    try {
+      await this.activityLogs.record(params);
+    } catch (error: unknown) {
+      this.logger.warn(
+        `Failed to record activity log '${params.action}' on ${params.entityType}:${params.entityId}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
+  }
 
   private getActorId(actor?: AuthenticatedUser): string | null {
     if (!actor) return null;
@@ -136,7 +159,7 @@ export class TemplateVersionsService {
       });
     }
 
-    void this.activityLogs?.record({
+    await this.recordActivitySafely({
       actorUserId: this.getActorId(actor) ?? undefined,
       actorRole: actor?.role,
       action: 'TEMPLATE_VERSION_DRAFT_CREATE',
@@ -219,7 +242,7 @@ export class TemplateVersionsService {
       throw new NotFoundException(`Template version '${versionId}' not found`);
     }
 
-    void this.activityLogs?.record({
+    await this.recordActivitySafely({
       actorUserId: this.getActorId(actor) ?? undefined,
       actorRole: actor?.role,
       action: 'TEMPLATE_VERSION_DRAFT_SAVE',
@@ -265,7 +288,7 @@ export class TemplateVersionsService {
       },
     });
 
-    void this.activityLogs?.record({
+    await this.recordActivitySafely({
       actorUserId: this.getActorId(actor) ?? undefined,
       actorRole: actor?.role,
       action: 'TEMPLATE_VERSION_SUBMIT_REVIEW',
@@ -348,7 +371,7 @@ export class TemplateVersionsService {
       return promoted;
     });
 
-    void this.activityLogs?.record({
+    await this.recordActivitySafely({
       actorUserId: this.getActorId(actor) ?? undefined,
       actorRole: actor?.role,
       action: 'TEMPLATE_VERSION_PUBLISH',
@@ -436,7 +459,7 @@ export class TemplateVersionsService {
       return createdNewPublished;
     });
 
-    void this.activityLogs?.record({
+    await this.recordActivitySafely({
       actorUserId: this.getActorId(actor) ?? undefined,
       actorRole: actor?.role,
       action: 'TEMPLATE_VERSION_ROLLBACK',
