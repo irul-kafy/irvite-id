@@ -5,12 +5,14 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { Role } from 'database';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
+import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { TemplateVersionsService } from './template-versions.service';
 import { TemplateStudioV2Guard } from './guards/template-studio-v2.guard';
 import {
@@ -20,7 +22,10 @@ import {
   SaveDraftVersionDto,
 } from './dto/template-version.dto';
 
-@Controller('templates/:templateId/versions')
+@Controller([
+  'api/v1/templates/:templateId/versions',
+  'templates/:templateId/versions',
+])
 @UseGuards(TemplateStudioV2Guard)
 export class TemplateVersionsController {
   constructor(
@@ -29,8 +34,20 @@ export class TemplateVersionsController {
 
   @Get()
   @Roles(Role.SUPER_ADMIN, Role.TEMPLATE_EDITOR)
-  listVersions(@Param('templateId') templateId: string) {
-    return this.templateVersionsService.listVersions(templateId);
+  listVersions(
+    @Param('templateId') templateId: string,
+    @Query() query: PaginationQueryDto,
+  ) {
+    return this.templateVersionsService.listVersions(templateId, query);
+  }
+
+  @Get(':versionId')
+  @Roles(Role.SUPER_ADMIN, Role.TEMPLATE_EDITOR)
+  getVersion(
+    @Param('templateId') templateId: string,
+    @Param('versionId') versionId: string,
+  ) {
+    return this.templateVersionsService.getVersion(templateId, versionId);
   }
 
   @Post('draft')

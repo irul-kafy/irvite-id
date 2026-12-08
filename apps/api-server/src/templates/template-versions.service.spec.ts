@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { Prisma, Role, TemplateVersionStatus } from 'database';
 import type { TemplateConfigDto } from './dto/template-config.dto';
+import { TemplateVersionsController } from './template-versions.controller';
 import { TemplateVersionsService } from './template-versions.service';
 
 function makeValidConfig(primaryColor = '#19382C'): TemplateConfigDto {
@@ -41,6 +42,7 @@ describe('TemplateVersionsService (P0 Foundation)', () => {
     templateVersion: {
       findMany: jest.Mock;
       findFirst: jest.Mock;
+      count: jest.Mock;
       aggregate: jest.Mock;
       create: jest.Mock;
       update: jest.Mock;
@@ -59,6 +61,7 @@ describe('TemplateVersionsService (P0 Foundation)', () => {
       templateVersion: {
         findMany: jest.fn(),
         findFirst: jest.fn(),
+        count: jest.fn(),
         aggregate: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
@@ -599,5 +602,99 @@ describe('TemplateVersionsService (P0 Foundation)', () => {
     } finally {
       warnSpy.mockRestore();
     }
+  });
+
+  it('paginates listVersions without returning full config and exposes single version config via getVersion', async () => {
+    const fullCfg = makeValidConfig('#19382C');
+    prisma.template.findUnique.mockResolvedValue({
+      id: 'tpl-1',
+      name: 'Royal Emerald',
+      config: fullCfg,
+    });
+    const summaryRows = [
+      {
+        id: 'tv-3',
+        templateId: 'tpl-1',
+        versionNo: 3,
+        status: TemplateVersionStatus.DRAFT,
+        createdBy: 'ed-1',
+        createdAt: new Date('2026-12-08T10:00:00.000Z'),
+        updatedAt: new Date('2026-12-08T10:05:00.000Z'),
+        publishedAt: null,
+        changelog: 'Draft v3',
+      },
+      {
+        id: 'tv-2',
+        templateId: 'tpl-1',
+        versionNo: 2,
+        status: TemplateVersionStatus.PUBLISHED,
+        createdBy: 'sa-1',
+        createdAt: new Date('2026-12-07T10:00:00.000Z'),
+        updatedAt: new Date('2026-12-07T10:00:00.000Z'),
+        publishedAt: new Date('2026-12-07T10:00:00.000Z'),
+        changelog: 'Release v2',
+      },
+    ];
+    prisma.templateVersion.findMany.mockResolvedValue(summaryRows);
+    prisma.templateVersion.count.mockResolvedValue(5);
+
+    const controller = new TemplateVersionsController(service);
+    const listed = await controller.listVersions('tpl-1', {
+      page: 2,
+      limit: 2,
+    });
+
+    expect(prisma.templateVersion.findMany).toHaveBeenCalledWith({
+      where: { templateId: 'tpl-1' },
+      skip: 2,
+      take: 2,
+      orderBy: { versionNo: 'desc' },
+      select: {
+        id: true,
+        templateId: true,
+        versionNo: true,
+        status: true,
+        createdBy: true,
+        createdAt: true,
+        updatedAt: true,
+        publishedAt: true,
+        changelog: true,
+      },
+    });
+    const findManyCallArg = (
+      prisma.templateVersion.findMany.mock.calls[0] as [
+        { select: Record<string, unknown> },
+      ]
+    )[0];
+    expect(findManyCallArg.select.config).toBeUndefined();
+    expect(listed).toEqual({
+      data: summaryRows,
+      meta: {
+        total: 5,
+        page: 2,
+        limit: 2,
+        lastPage: 3,
+      },
+    });
+    for (const item of listed.data) {
+      expect('config' in item).toBe(false);
+    }
+
+    // Separate single-version endpoint returns full config
+    prisma.templateVersion.findFirst.mockResolvedValueOnce({
+      ...summaryRows[1],
+      config: fullCfg,
+    });
+    const single = await controller.getVersion('tpl-1', 'tv-2');
+    expect(prisma.templateVersion.findFirst).toHaveBeenCalledWith({
+      where: { id: 'tv-2', templateId: 'tpl-1' },
+    });
+    expect(single.config).toEqual(fullCfg);
+
+    // Missing version throws 404
+    prisma.templateVersion.findFirst.mockResolvedValueOnce(null);
+    await expect(controller.getVersion('tpl-1', 'tv-missing')).rejects.toThrow(
+      NotFoundException,
+    );
   });
 });

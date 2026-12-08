@@ -15,6 +15,7 @@ import {
 } from '../activity-logs/activity-logs.service';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 import { validateTemplateConfig } from './utils/config-validator';
+import type { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import type { TemplateConfigDto } from './dto/template-config.dto';
 import type {
   CreateDraftVersionDto,
@@ -72,12 +73,54 @@ export class TemplateVersionsService {
     return template;
   }
 
-  async listVersions(templateId: string) {
+  async listVersions(templateId: string, query: PaginationQueryDto = {}) {
     await this.ensureTemplateExists(templateId);
-    return this.prisma.templateVersion.findMany({
-      where: { templateId },
-      orderBy: { versionNo: 'desc' },
+    const page = Math.max(1, Number(query.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(query.limit) || 20));
+    const skip = (page - 1) * limit;
+
+    const [data, total] = await Promise.all([
+      this.prisma.templateVersion.findMany({
+        where: { templateId },
+        skip,
+        take: limit,
+        orderBy: { versionNo: 'desc' },
+        select: {
+          id: true,
+          templateId: true,
+          versionNo: true,
+          status: true,
+          createdBy: true,
+          createdAt: true,
+          updatedAt: true,
+          publishedAt: true,
+          changelog: true,
+        },
+      }),
+      this.prisma.templateVersion.count({
+        where: { templateId },
+      }),
+    ]);
+
+    return {
+      data,
+      meta: {
+        total,
+        page,
+        limit,
+        lastPage: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  async getVersion(templateId: string, versionId: string) {
+    const version = await this.prisma.templateVersion.findFirst({
+      where: { id: versionId, templateId },
     });
+    if (!version) {
+      throw new NotFoundException(`Template version '${versionId}' not found`);
+    }
+    return version;
   }
 
   private isUniqueConstraintError(error: unknown): boolean {
