@@ -531,30 +531,30 @@ export class TemplatesService implements OnModuleInit {
       );
     }
 
-    // 5. count Event references
-    const eventUsageCount = await this.prisma.event.count({
-      where: { templateId: id },
-    });
-
-    // 6. if count > 0 -> ConflictException (409)
-    if (eventUsageCount > 0) {
-      throw new ConflictException(
-        `Cannot delete template: it is referenced by ${eventUsageCount} event(s). Templates with event references cannot be permanently deleted.`,
-      );
-    }
-
-    // 7. delete template
+    // 5. verify zero event references (template or any of its versions) and delete inside a single transaction
     try {
-      if (template.assets.length > 0) {
-        await this.prisma.$transaction(async (tx) => {
-          await tx.templateAsset.deleteMany({ where: { templateId: id } });
-          await tx.template.delete({ where: { id } });
+      await this.prisma.$transaction(async (tx) => {
+        const eventUsageCount = await tx.event.count({
+          where: {
+            OR: [{ templateId: id }, { templateVersion: { templateId: id } }],
+          },
         });
-      } else {
-        await this.prisma.template.delete({ where: { id } });
-      }
 
-      if (this.storage) {
+        if (eventUsageCount > 0) {
+          throw new ConflictException(
+            `Cannot delete template: it is referenced by ${eventUsageCount} event(s). Templates with event references cannot be permanently deleted.`,
+          );
+        }
+
+        if (template.assets.length > 0) {
+          await tx.templateAsset.deleteMany({ where: { templateId: id } });
+        }
+
+        await tx.templateVersion.deleteMany({ where: { templateId: id } });
+        await tx.template.delete({ where: { id } });
+      });
+
+      if (this.storage && template.assets.length > 0) {
         const cleanup = await Promise.allSettled(
           template.assets.map((asset) =>
             this.storage.deleteFile(asset.storageKey),

@@ -15,7 +15,26 @@ jest.mock('./utils/config-validator');
 describe('TemplatesService', () => {
   let service: TemplatesService;
 
-  const mockPrismaService = {
+  const mockPrismaService: {
+    template: {
+      findMany: jest.Mock;
+      count: jest.Mock;
+      findUnique: jest.Mock;
+      create: jest.Mock;
+      update: jest.Mock;
+      delete: jest.Mock;
+    };
+    templateAsset: {
+      deleteMany: jest.Mock;
+    };
+    templateVersion: {
+      deleteMany: jest.Mock;
+    };
+    event: {
+      count: jest.Mock;
+    };
+    $transaction: jest.Mock;
+  } = {
     template: {
       findMany: jest.fn(),
       count: jest.fn(),
@@ -24,12 +43,23 @@ describe('TemplatesService', () => {
       update: jest.fn(),
       delete: jest.fn(),
     },
+    templateAsset: {
+      deleteMany: jest.fn(),
+    },
+    templateVersion: {
+      deleteMany: jest.fn(),
+    },
     event: {
       count: jest.fn(),
     },
+    $transaction: jest.fn(),
   };
 
   beforeEach(async () => {
+    mockPrismaService.$transaction.mockImplementation(
+      async (callback: (tx: typeof mockPrismaService) => Promise<unknown>) =>
+        callback(mockPrismaService),
+    );
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         TemplatesService,
@@ -254,12 +284,13 @@ describe('TemplatesService', () => {
       expect(mockPrismaService.template.delete).not.toHaveBeenCalled();
     });
 
-    it('should throw ConflictException if dynamic archived template is referenced by 1 or more events', async () => {
+    it('should throw ConflictException if dynamic archived template or any of its versions is referenced by 1 or more events', async () => {
       mockPrismaService.template.findUnique.mockResolvedValue({
         id: validDynamicUuid,
         name: 'Custom Theme',
         themeCode: 'CUSTOM_THEME',
         status: 'ARCHIVED',
+        assets: [],
       });
       mockPrismaService.event.count.mockResolvedValue(2);
 
@@ -269,9 +300,18 @@ describe('TemplatesService', () => {
       await expect(service.permanentDelete(validDynamicUuid)).rejects.toThrow(
         /referenced by 2 event\(s\)/,
       );
+      expect(mockPrismaService.$transaction).toHaveBeenCalled();
       expect(mockPrismaService.event.count).toHaveBeenCalledWith({
-        where: { templateId: validDynamicUuid },
+        where: {
+          OR: [
+            { templateId: validDynamicUuid },
+            { templateVersion: { templateId: validDynamicUuid } },
+          ],
+        },
       });
+      expect(
+        mockPrismaService.templateVersion.deleteMany,
+      ).not.toHaveBeenCalled();
       expect(mockPrismaService.template.delete).not.toHaveBeenCalled();
     });
 
@@ -302,19 +342,34 @@ describe('TemplatesService', () => {
       );
     });
 
-    it('should successfully permanently delete dynamic template with ARCHIVED status and 0 event usage', async () => {
+    it('should successfully permanently delete dynamic template and its template_versions inside a single transaction when 0 events reference it', async () => {
+      const callOrder: string[] = [];
       mockPrismaService.template.findUnique.mockResolvedValue({
-        assets: [],
+        assets: [{ storageKey: 'templates/custom/hero.webp' }],
         id: validDynamicUuid,
         name: 'Custom Theme',
         themeCode: 'CUSTOM_THEME',
         status: 'ARCHIVED',
       });
-      mockPrismaService.event.count.mockResolvedValue(0);
-      mockPrismaService.template.delete.mockResolvedValue({
-        id: validDynamicUuid,
-        name: 'Custom Theme',
-        themeCode: 'CUSTOM_THEME',
+      mockPrismaService.event.count.mockImplementation(() => {
+        callOrder.push('event.count');
+        return Promise.resolve(0);
+      });
+      mockPrismaService.templateAsset.deleteMany.mockImplementation(() => {
+        callOrder.push('templateAsset.deleteMany');
+        return Promise.resolve({ count: 1 });
+      });
+      mockPrismaService.templateVersion.deleteMany.mockImplementation(() => {
+        callOrder.push('templateVersion.deleteMany');
+        return Promise.resolve({ count: 3 });
+      });
+      mockPrismaService.template.delete.mockImplementation(() => {
+        callOrder.push('template.delete');
+        return Promise.resolve({
+          id: validDynamicUuid,
+          name: 'Custom Theme',
+          themeCode: 'CUSTOM_THEME',
+        });
       });
 
       const result = await service.permanentDelete(validDynamicUuid);
@@ -329,12 +384,32 @@ describe('TemplatesService', () => {
           assets: { select: { storageKey: true } },
         },
       });
+      expect(mockPrismaService.$transaction).toHaveBeenCalledTimes(1);
       expect(mockPrismaService.event.count).toHaveBeenCalledWith({
+        where: {
+          OR: [
+            { templateId: validDynamicUuid },
+            { templateVersion: { templateId: validDynamicUuid } },
+          ],
+        },
+      });
+      expect(mockPrismaService.templateAsset.deleteMany).toHaveBeenCalledWith({
         where: { templateId: validDynamicUuid },
       });
+      expect(mockPrismaService.templateVersion.deleteMany).toHaveBeenCalledWith(
+        {
+          where: { templateId: validDynamicUuid },
+        },
+      );
       expect(mockPrismaService.template.delete).toHaveBeenCalledWith({
         where: { id: validDynamicUuid },
       });
+      expect(callOrder).toEqual([
+        'event.count',
+        'templateAsset.deleteMany',
+        'templateVersion.deleteMany',
+        'template.delete',
+      ]);
       expect(result).toEqual({
         status: 'success',
         message: 'Template "Custom Theme" permanently deleted successfully',
@@ -343,6 +418,38 @@ describe('TemplatesService', () => {
           name: 'Custom Theme',
           themeCode: 'CUSTOM_THEME',
         },
+      });
+    });
+
+    it('should delete template_versions in a transaction even when template has 0 assets', async () => {
+      mockPrismaService.template.findUnique.mockResolvedValue({
+        assets: [],
+        id: validDynamicUuid,
+        name: 'Versioned No-Asset Theme',
+        themeCode: 'CUSTOM_NO_ASSET',
+        status: 'ARCHIVED',
+      });
+      mockPrismaService.event.count.mockResolvedValue(0);
+      mockPrismaService.templateVersion.deleteMany.mockResolvedValue({
+        count: 2,
+      });
+      mockPrismaService.template.delete.mockResolvedValue({
+        id: validDynamicUuid,
+        name: 'Versioned No-Asset Theme',
+        themeCode: 'CUSTOM_NO_ASSET',
+      });
+
+      await service.permanentDelete(validDynamicUuid);
+
+      expect(mockPrismaService.$transaction).toHaveBeenCalledTimes(1);
+      expect(mockPrismaService.templateAsset.deleteMany).not.toHaveBeenCalled();
+      expect(mockPrismaService.templateVersion.deleteMany).toHaveBeenCalledWith(
+        {
+          where: { templateId: validDynamicUuid },
+        },
+      );
+      expect(mockPrismaService.template.delete).toHaveBeenCalledWith({
+        where: { id: validDynamicUuid },
       });
     });
   });
