@@ -4,7 +4,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { Role, TemplateVersionStatus } from 'database';
+import { Prisma, Role, TemplateVersionStatus } from 'database';
 import type { TemplateConfigDto } from './dto/template-config.dto';
 import { TemplateVersionsService } from './template-versions.service';
 
@@ -128,6 +128,7 @@ describe('TemplateVersionsService (P0 Foundation)', () => {
       TemplateVersionStatus.IN_REVIEW,
       TemplateVersionStatus.ARCHIVED,
     ]) {
+      prisma.templateVersion.updateMany.mockResolvedValue({ count: 0 });
       prisma.templateVersion.findFirst.mockResolvedValue({
         id: 'tv-pub',
         templateId: 'tpl-1',
@@ -153,7 +154,8 @@ describe('TemplateVersionsService (P0 Foundation)', () => {
     }
   });
 
-  it('detects concurrent edits via expectedUpdatedAt and throws ConflictException (409)', async () => {
+  it('detects concurrent edits via atomic updateMany(count=0) and throws ConflictException (409)', async () => {
+    prisma.templateVersion.updateMany.mockResolvedValue({ count: 0 });
     prisma.templateVersion.findFirst.mockResolvedValue({
       id: 'tv-draft',
       templateId: 'tpl-1',
@@ -175,28 +177,32 @@ describe('TemplateVersionsService (P0 Foundation)', () => {
       ),
     ).rejects.toThrow(ConflictException);
 
+    expect(prisma.templateVersion.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          id: 'tv-draft',
+          templateId: 'tpl-1',
+          status: TemplateVersionStatus.DRAFT,
+          updatedAt: new Date('2026-12-06T10:00:00.000Z'),
+        },
+      }),
+    );
     expect(prisma.templateVersion.update).not.toHaveBeenCalled();
   });
 
-  it('saves DRAFT when expectedUpdatedAt matches and config is valid', async () => {
+  it('saves DRAFT atomically via updateMany when expectedUpdatedAt matches and config is valid', async () => {
     const updatedCfg = makeValidConfig('#112233');
     const stamp = new Date('2026-12-06T10:05:00.000Z');
+    prisma.templateVersion.updateMany.mockResolvedValue({ count: 1 });
     prisma.templateVersion.findFirst.mockResolvedValue({
       id: 'tv-draft',
       templateId: 'tpl-1',
       versionNo: 2,
       status: TemplateVersionStatus.DRAFT,
-      config: makeValidConfig(),
-      updatedAt: stamp,
-    });
-    prisma.templateVersion.update.mockImplementation(async ({ data }) => ({
-      id: 'tv-draft',
-      templateId: 'tpl-1',
-      versionNo: 2,
-      status: TemplateVersionStatus.DRAFT,
-      ...data,
+      config: updatedCfg,
+      changelog: 'Adjusted palette',
       updatedAt: new Date('2026-12-06T10:06:00.000Z'),
-    }));
+    });
 
     const saved = await service.saveDraft(
       'tpl-1',
@@ -211,7 +217,8 @@ describe('TemplateVersionsService (P0 Foundation)', () => {
 
     expect(saved.config).toEqual(updatedCfg);
     expect(saved.changelog).toBe('Adjusted palette');
-    expect(prisma.templateVersion.update).toHaveBeenCalledTimes(1);
+    expect(prisma.templateVersion.updateMany).toHaveBeenCalledTimes(1);
+    expect(prisma.templateVersion.update).not.toHaveBeenCalled();
   });
 
   it('submits DRAFT to IN_REVIEW and blocks submitting PUBLISHED', async () => {
@@ -362,5 +369,144 @@ describe('TemplateVersionsService (P0 Foundation)', () => {
     expect(rolled.config).toEqual(oldConfig);
     expect(rolled.changelog).toBe('Rollback to v1');
     expect(prisma.templateVersion.update).not.toHaveBeenCalled();
+  });
+
+  it('race test: concurrent saveDraft calls with identical expectedUpdatedAt allow only one winner and reject loser with 409', async () => {
+    const initialStamp = new Date('2026-12-06T12:00:00.000Z');
+    let storedRow = {
+      id: 'tv-race',
+      templateId: 'tpl-1',
+      versionNo: 2,
+      status: TemplateVersionStatus.DRAFT,
+      config: makeValidConfig('#19382C'),
+      changelog: null as string | null,
+      updatedAt: initialStamp,
+    };
+
+    prisma.templateVersion.updateMany.mockImplementation(
+      async ({
+        where,
+        data,
+      }: {
+        where: {
+          id: string;
+          templateId: string;
+          status: TemplateVersionStatus;
+          updatedAt: Date;
+        };
+        data: { config: TemplateConfigDto; updatedAt: Date; changelog?: string | null };
+      }) => {
+        if (
+          where.id === storedRow.id &&
+          where.templateId === storedRow.templateId &&
+          where.status === storedRow.status &&
+          where.updatedAt.getTime() === storedRow.updatedAt.getTime()
+        ) {
+          storedRow = {
+            ...storedRow,
+            config: data.config,
+            updatedAt:
+              data.updatedAt.getTime() === storedRow.updatedAt.getTime()
+                ? new Date(storedRow.updatedAt.getTime() + 1)
+                : data.updatedAt,
+            changelog:
+              data.changelog !== undefined ? data.changelog : storedRow.changelog,
+          };
+          return { count: 1 };
+        }
+        return { count: 0 };
+      },
+    );
+    prisma.templateVersion.findFirst.mockImplementation(async () => storedRow);
+
+    const results = await Promise.allSettled([
+      service.saveDraft(
+        'tpl-1',
+        'tv-race',
+        {
+          config: makeValidConfig('#114422'),
+          expectedUpdatedAt: initialStamp.toISOString(),
+          changelog: 'Writer A',
+        },
+        { id: 'ed-a', email: 'a@irvite.id', role: Role.TEMPLATE_EDITOR },
+      ),
+      service.saveDraft(
+        'tpl-1',
+        'tv-race',
+        {
+          config: makeValidConfig('#441122'),
+          expectedUpdatedAt: initialStamp.toISOString(),
+          changelog: 'Writer B',
+        },
+        { id: 'ed-b', email: 'b@irvite.id', role: Role.TEMPLATE_EDITOR },
+      ),
+    ]);
+
+    const fulfilled = results.filter((r) => r.status === 'fulfilled');
+    const rejected = results.filter(
+      (r): r is PromiseRejectedResult => r.status === 'rejected',
+    );
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0].reason).toBeInstanceOf(ConflictException);
+  });
+
+  it('race test: createDraftFromPublished retries on P2002 duplicate versionNo and throws 409 if retries exhausted', async () => {
+    const pubConfig = makeValidConfig('#19382C');
+    prisma.template.findUnique.mockResolvedValue({
+      id: 'tpl-1',
+      name: 'Royal Emerald',
+      config: pubConfig,
+    });
+    prisma.templateVersion.findFirst.mockResolvedValue({
+      id: 'tv-1',
+      templateId: 'tpl-1',
+      versionNo: 1,
+      status: TemplateVersionStatus.PUBLISHED,
+      config: pubConfig,
+    });
+
+    // Simulate two concurrent draft creations both seeing max=1 initially:
+    // first create(v2) wins, second create(v2) hits P2002, re-reads max=2, and creates v3!
+    const usedNumbers = new Set<number>([1]);
+    prisma.templateVersion.aggregate.mockImplementation(async () => ({
+      _max: { versionNo: Math.max(...Array.from(usedNumbers)) },
+    }));
+    let forceInitialRace = true;
+    prisma.templateVersion.create.mockImplementation(
+      async ({ data }: { data: { versionNo: number; templateId: string } }) => {
+        const attemptedNo = forceInitialRace ? 2 : data.versionNo;
+        if (usedNumbers.has(attemptedNo)) {
+          forceInitialRace = false;
+          throw new Prisma.PrismaClientKnownRequestError(
+            'Unique constraint failed',
+            { code: 'P2002', clientVersion: '5.22.0' },
+          );
+        }
+        usedNumbers.add(attemptedNo);
+        return {
+          id: `tv-${attemptedNo}`,
+          ...data,
+          versionNo: attemptedNo,
+        };
+      },
+    );
+
+    const [draftA, draftB] = await Promise.all([
+      service.createDraftFromPublished('tpl-1', {}),
+      service.createDraftFromPublished('tpl-1', {}),
+    ]);
+    expect([draftA.versionNo, draftB.versionNo].sort()).toEqual([2, 3]);
+
+    // Exhausted retries -> 409 ConflictException
+    prisma.templateVersion.create.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+        code: 'P2002',
+        clientVersion: '5.22.0',
+      }),
+    );
+    await expect(
+      service.createDraftFromPublished('tpl-1', {}),
+    ).rejects.toThrow(ConflictException);
   });
 });

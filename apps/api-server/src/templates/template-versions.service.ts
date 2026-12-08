@@ -57,42 +57,84 @@ export class TemplateVersionsService {
     });
   }
 
+  private isUniqueConstraintError(error: unknown): boolean {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2002'
+    ) {
+      return true;
+    }
+    return (
+      typeof error === 'object' &&
+      error !== null &&
+      (error as { code?: unknown }).code === 'P2002'
+    );
+  }
+
   async createDraftFromPublished(
     templateId: string,
     dto: CreateDraftVersionDto,
     actor?: AuthenticatedUser,
   ) {
     const template = await this.ensureTemplateExists(templateId);
+    const latestPublished = await this.prisma.templateVersion.findFirst({
+      where: { templateId, status: TemplateVersionStatus.PUBLISHED },
+      orderBy: { versionNo: 'desc' },
+    });
 
-    const [latestPublished, maxVersionAgg] = await Promise.all([
-      this.prisma.templateVersion.findFirst({
-        where: { templateId, status: TemplateVersionStatus.PUBLISHED },
-        orderBy: { versionNo: 'desc' },
-      }),
-      this.prisma.templateVersion.aggregate({
-        where: { templateId },
-        _max: { versionNo: true },
-      }),
-    ]);
-
-    const nextVersionNo = (maxVersionAgg._max.versionNo ?? 0) + 1;
     const baseConfig =
       latestPublished?.config ?? template.config ?? { version: 1 };
 
-    const created = await this.prisma.templateVersion.create({
-      data: {
-        templateId,
-        versionNo: nextVersionNo,
-        status: TemplateVersionStatus.DRAFT,
-        config: baseConfig as Prisma.InputJsonValue,
-        createdBy: this.getActorId(actor),
-        changelog:
-          dto?.changelog?.trim() ||
-          (latestPublished
-            ? `Draft created from v${latestPublished.versionNo}`
-            : 'Initial draft'),
-      },
-    });
+    const maxRetries = 3;
+    let created: Awaited<
+      ReturnType<typeof this.prisma.templateVersion.create>
+    > | null = null;
+
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      const maxVersionAgg = await this.prisma.templateVersion.aggregate({
+        where: { templateId },
+        _max: { versionNo: true },
+      });
+      const nextVersionNo = (maxVersionAgg._max.versionNo ?? 0) + 1;
+
+      try {
+        created = await this.prisma.templateVersion.create({
+          data: {
+            templateId,
+            versionNo: nextVersionNo,
+            status: TemplateVersionStatus.DRAFT,
+            config: baseConfig as Prisma.InputJsonValue,
+            createdBy: this.getActorId(actor),
+            changelog:
+              dto?.changelog?.trim() ||
+              (latestPublished
+                ? `Draft created from v${latestPublished.versionNo}`
+                : 'Initial draft'),
+          },
+        });
+        break;
+      } catch (error: unknown) {
+        if (this.isUniqueConstraintError(error)) {
+          if (attempt < maxRetries) {
+            continue;
+          }
+          throw new ConflictException({
+            code: 'VERSION_NUMBER_CONFLICT',
+            message:
+              'Terjadi konflik pembuatan nomor versi draf secara bersamaan. Silakan coba lagi.',
+          });
+        }
+        throw error;
+      }
+    }
+
+    if (!created) {
+      throw new ConflictException({
+        code: 'VERSION_NUMBER_CONFLICT',
+        message:
+          'Terjadi konflik pembuatan nomor versi draf secara bersamaan. Silakan coba lagi.',
+      });
+    }
 
     void this.activityLogs?.record({
       actorUserId: this.getActorId(actor) ?? undefined,
@@ -116,46 +158,66 @@ export class TemplateVersionsService {
     dto: SaveDraftVersionDto,
     actor?: AuthenticatedUser,
   ) {
-    const version = await this.prisma.templateVersion.findFirst({
-      where: { id: versionId, templateId },
-    });
-    if (!version) {
-      throw new NotFoundException(`Template version '${versionId}' not found`);
-    }
-
-    if (version.status === TemplateVersionStatus.PUBLISHED) {
-      throw new BadRequestException(
-        'Versi PUBLISHED bersifat immutable dan tidak dapat diubah. Buat draf versi baru.',
-      );
-    }
-    if (version.status !== TemplateVersionStatus.DRAFT) {
-      throw new BadRequestException(
-        `Versi dengan status ${version.status} tidak dapat diedit secara langsung.`,
-      );
-    }
-
-    const expectedMs = new Date(dto.expectedUpdatedAt).getTime();
-    const actualMs = version.updatedAt.getTime();
-    if (!Number.isFinite(expectedMs) || expectedMs !== actualMs) {
+    const expectedDate = new Date(dto.expectedUpdatedAt);
+    if (!Number.isFinite(expectedDate.getTime())) {
       throw new ConflictException({
         code: 'VERSION_CONFLICT',
-        message:
-          'Draf ini telah diperbarui dari sesi lain. Silakan muat ulang versi terbaru.',
-        currentUpdatedAt: version.updatedAt.toISOString(),
+        message: 'Penanda waktu expectedUpdatedAt tidak valid.',
       });
     }
 
     validateTemplateConfig(dto.config);
 
-    const updated = await this.prisma.templateVersion.update({
-      where: { id: version.id },
+    const nextUpdatedAt = new Date();
+    const updateResult = await this.prisma.templateVersion.updateMany({
+      where: {
+        id: versionId,
+        templateId,
+        status: TemplateVersionStatus.DRAFT,
+        updatedAt: expectedDate,
+      },
       data: {
         config: dto.config as unknown as Prisma.InputJsonValue,
+        updatedAt: nextUpdatedAt,
         ...(dto.changelog !== undefined
           ? { changelog: dto.changelog.trim() || null }
           : {}),
       },
     });
+
+    if (updateResult.count === 0) {
+      const existing = await this.prisma.templateVersion.findFirst({
+        where: { id: versionId, templateId },
+      });
+      if (!existing) {
+        throw new NotFoundException(
+          `Template version '${versionId}' not found`,
+        );
+      }
+      if (existing.status === TemplateVersionStatus.PUBLISHED) {
+        throw new BadRequestException(
+          'Versi PUBLISHED bersifat immutable dan tidak dapat diubah. Buat draf versi baru.',
+        );
+      }
+      if (existing.status !== TemplateVersionStatus.DRAFT) {
+        throw new BadRequestException(
+          `Versi dengan status ${existing.status} tidak dapat diedit secara langsung.`,
+        );
+      }
+      throw new ConflictException({
+        code: 'VERSION_CONFLICT',
+        message:
+          'Draf ini telah diperbarui dari sesi lain. Silakan muat ulang versi terbaru.',
+        currentUpdatedAt: existing.updatedAt.toISOString(),
+      });
+    }
+
+    const updated = await this.prisma.templateVersion.findFirst({
+      where: { id: versionId, templateId },
+    });
+    if (!updated) {
+      throw new NotFoundException(`Template version '${versionId}' not found`);
+    }
 
     void this.activityLogs?.record({
       actorUserId: this.getActorId(actor) ?? undefined,
