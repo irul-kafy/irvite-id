@@ -310,6 +310,12 @@ export class InvitationsService {
         eventDate: Date;
         locationDetails: string | null;
         content: unknown;
+        templateVersionId?: string | null;
+        templateVersion?: {
+          id: string;
+          versionNo: number;
+          config: unknown;
+        } | null;
         order?: {
           packageCode: string;
           options: unknown;
@@ -350,6 +356,14 @@ export class InvitationsService {
               eventDate: true,
               locationDetails: true,
               content: true,
+              templateVersionId: true,
+              templateVersion: {
+                select: {
+                  id: true,
+                  versionNo: true,
+                  config: true,
+                },
+              },
               order: {
                 select: {
                   packageCode: true,
@@ -401,6 +415,14 @@ export class InvitationsService {
                 eventDate: true,
                 locationDetails: true,
                 content: true,
+                templateVersionId: true,
+                templateVersion: {
+                  select: {
+                    id: true,
+                    versionNo: true,
+                    config: true,
+                  },
+                },
                 template: {
                   select: {
                     themeCode: true,
@@ -539,7 +561,11 @@ export class InvitationsService {
       template: invitation.event.template
         ? {
             themeCode: invitation.event.template.themeCode,
-            config: invitation.event.template.config,
+            config:
+              invitation.event.templateVersionId !== null &&
+              invitation.event.templateVersionId !== undefined
+                ? (invitation.event.templateVersion?.config ?? null)
+                : invitation.event.template.config,
             ...(invitation.event.template.assets?.length
               ? {
                   assets: invitation.event.template.assets.map((asset) => ({

@@ -35,6 +35,12 @@ describe('Supervisor (ADMIN) Event Assignment & Isolation', () => {
     activityLog: {
       create: jest.Mock;
     };
+    template?: {
+      findUnique: jest.Mock;
+    };
+    templateVersion?: {
+      findFirst: jest.Mock;
+    };
   };
 
   beforeEach(async () => {
@@ -56,6 +62,9 @@ describe('Supervisor (ADMIN) Event Assignment & Isolation', () => {
       },
       activityLog: {
         create: jest.fn(),
+      },
+      templateVersion: {
+        findFirst: jest.fn().mockResolvedValue(null),
       },
     };
 
