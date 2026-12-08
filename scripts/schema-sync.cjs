@@ -157,7 +157,7 @@ const SCHEMA_STATEMENTS = [
     sql: `CREATE TABLE IF NOT EXISTS \`activity_logs\` (
       \`id\` VARCHAR(191) NOT NULL,
       \`actor_user_id\` VARCHAR(191) NULL,
-      \`actor_role\` ENUM('SUPER_ADMIN', 'ADMIN', 'STAFF') NULL,
+      \`actor_role\` ENUM('SUPER_ADMIN', 'ADMIN', 'STAFF', 'TEMPLATE_EDITOR') NULL,
       \`action\` VARCHAR(100) NOT NULL,
       \`entity_type\` VARCHAR(60) NOT NULL,
       \`entity_id\` VARCHAR(191) NOT NULL,
@@ -339,6 +339,26 @@ const SCHEMA_STATEMENTS = [
     column: 'template_version_id',
     sql: 'ALTER TABLE `events` ADD COLUMN `template_version_id` VARCHAR(191) NULL',
   },
+  {
+    id: 'users_role_template_editor',
+    name: 'users.role enum includes TEMPLATE_EDITOR',
+    table: 'users',
+    column: 'role',
+    checkEnumValue: 'TEMPLATE_EDITOR',
+    baseEnumValues: ['SUPER_ADMIN', 'ADMIN', 'STAFF', 'TEMPLATE_EDITOR'],
+    defaultNullable: false,
+    sql: "ALTER TABLE `users` MODIFY COLUMN `role` ENUM('SUPER_ADMIN', 'ADMIN', 'STAFF', 'TEMPLATE_EDITOR') NOT NULL",
+  },
+  {
+    id: 'activity_logs_actor_role_template_editor',
+    name: 'activity_logs.actor_role enum includes TEMPLATE_EDITOR',
+    table: 'activity_logs',
+    column: 'actor_role',
+    checkEnumValue: 'TEMPLATE_EDITOR',
+    baseEnumValues: ['SUPER_ADMIN', 'ADMIN', 'STAFF', 'TEMPLATE_EDITOR'],
+    defaultNullable: true,
+    sql: "ALTER TABLE `activity_logs` MODIFY COLUMN `actor_role` ENUM('SUPER_ADMIN', 'ADMIN', 'STAFF', 'TEMPLATE_EDITOR') NULL",
+  },
 ];
 
 const ORPHAN_CLEANUP_STEPS = [
@@ -428,10 +448,60 @@ function isAlreadyAppliedError(err) {
   );
 }
 
+function parseMysqlEnumValues(columnType) {
+  if (!columnType || typeof columnType !== 'string') return [];
+  const trimmed = columnType.trim();
+  if (!/^enum\s*\(/i.test(trimmed)) return [];
+  const values = [];
+  const regex = /'((?:[^'\\]|\\.|'')*)'/g;
+  let match;
+  while ((match = regex.exec(trimmed)) !== null) {
+    values.push(match[1].replace(/''/g, "'"));
+  }
+  return values;
+}
+
+function buildModifyEnumSql(step, columnMeta) {
+  if (!columnMeta || !Array.isArray(step.baseEnumValues)) {
+    return step.sql;
+  }
+  const existingValues = parseMysqlEnumValues(columnMeta.columnType);
+  const mergedValues = [];
+  for (const val of [...existingValues, ...step.baseEnumValues]) {
+    if (val && !mergedValues.includes(val)) {
+      mergedValues.push(val);
+    }
+  }
+  const enumSql = mergedValues
+    .map((v) => `'${String(v).replace(/'/g, "''")}'`)
+    .join(', ');
+  const isNullable =
+    typeof columnMeta.isNullable === 'boolean'
+      ? columnMeta.isNullable
+      : Boolean(step.defaultNullable);
+  const nullClause = isNullable ? 'NULL' : 'NOT NULL';
+
+  let defaultClause = '';
+  const rawDefault = columnMeta.columnDefault;
+  if (
+    rawDefault !== undefined &&
+    rawDefault !== null &&
+    String(rawDefault).toUpperCase() !== 'NULL'
+  ) {
+    const cleanDefault = String(rawDefault).replace(/^'|'$/g, '').replace(/'/g, "''");
+    if (mergedValues.includes(cleanDefault)) {
+      defaultClause = ` DEFAULT '${cleanDefault}'`;
+    }
+  }
+
+  return `ALTER TABLE \`${step.table}\` MODIFY COLUMN \`${step.column}\` ENUM(${enumSql}) ${nullClause}${defaultClause}`;
+}
+
 async function inspectSchemaState(prisma, logger = console) {
   const existingTables = new Set();
   const existingColumns = new Set();
   const columnNullability = new Map();
+  const columnMetadata = new Map();
 
   try {
     const tableRows = await prisma.$queryRawUnsafe(
@@ -445,17 +515,25 @@ async function inspectSchemaState(prisma, logger = console) {
     }
 
     const columnRows = await prisma.$queryRawUnsafe(
-      'SELECT TABLE_NAME, COLUMN_NAME, IS_NULLABLE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()'
+      'SELECT TABLE_NAME, COLUMN_NAME, IS_NULLABLE, COLUMN_TYPE, COLUMN_DEFAULT FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()'
     );
     if (Array.isArray(columnRows)) {
       for (const r of columnRows) {
         const t = r.TABLE_NAME || r.table_name;
         const c = r.COLUMN_NAME || r.column_name;
         const isNull = (r.IS_NULLABLE || r.is_nullable) === 'YES';
+        const colType = r.COLUMN_TYPE ?? r.column_type ?? null;
+        const colDefault =
+          r.COLUMN_DEFAULT !== undefined ? r.COLUMN_DEFAULT : r.column_default;
         if (t && c) {
           const key = `${String(t).toLowerCase()}.${String(c).toLowerCase()}`;
           existingColumns.add(key);
           columnNullability.set(key, isNull);
+          columnMetadata.set(key, {
+            isNullable: isNull,
+            columnType: colType !== null ? String(colType) : null,
+            columnDefault: colDefault !== undefined ? colDefault : null,
+          });
         }
       }
     }
@@ -465,7 +543,7 @@ async function inspectSchemaState(prisma, logger = console) {
     }
   }
 
-  return { existingTables, existingColumns, columnNullability };
+  return { existingTables, existingColumns, columnNullability, columnMetadata };
 }
 
 async function syncOrdersForeignKey({ prisma, apply, logger = console }) {
@@ -1039,11 +1117,28 @@ async function runSchemaSync({
   logger.log('====================================================\n');
 
   const results = [];
-  const { existingTables, existingColumns, columnNullability } = await inspectSchemaState(prisma, logger);
+  const {
+    existingTables,
+    existingColumns,
+    columnNullability,
+    columnMetadata,
+  } = await inspectSchemaState(prisma, logger);
 
   for (const step of SCHEMA_STATEMENTS) {
     let alreadyExists = false;
-    if (step.checkNullable && step.column && step.table) {
+    let statementSql = step.sql;
+    if (step.checkEnumValue && step.column && step.table) {
+      const colKey = `${step.table.toLowerCase()}.${step.column.toLowerCase()}`;
+      const meta = columnMetadata ? columnMetadata.get(colKey) : null;
+      if (meta && meta.columnType) {
+        const values = parseMysqlEnumValues(meta.columnType);
+        if (values.includes(step.checkEnumValue)) {
+          alreadyExists = true;
+        } else {
+          statementSql = buildModifyEnumSql(step, meta);
+        }
+      }
+    } else if (step.checkNullable && step.column && step.table) {
       const isNull = columnNullability.get(`${step.table.toLowerCase()}.${step.column.toLowerCase()}`);
       if (isNull === true) {
         alreadyExists = true;
@@ -1068,7 +1163,7 @@ async function runSchemaSync({
         logger.log(`  [ALREADY EXIST] ${step.name}`);
       } else {
         try {
-          await prisma.$executeRawUnsafe(step.sql);
+          await prisma.$executeRawUnsafe(statementSql);
           results.push({ name: step.name, status: 'APPLIED', message: 'Executed successfully' });
           logger.log(`  [APPLIED]       ${step.name}`);
         } catch (err) {
