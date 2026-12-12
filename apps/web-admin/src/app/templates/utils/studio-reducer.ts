@@ -77,6 +77,18 @@ export function createStudioState(snapshot: EditorSnapshot): StudioState {
   };
 }
 
+/**
+ * Element move/resize/rotate from the preview. The preview posts one transform per gesture
+ * (on pointer-up), so every drag is its own undo step: no mergeKey.
+ */
+export function previewTransformAction(
+  blockId: string,
+  elementId: string,
+  patch: Partial<CanvasElement>,
+): StudioAction {
+  return { type: 'updateElement', blockId, elementId, patch };
+}
+
 const blocksOf = (c: TemplateConfigV1): StudioBlock[] => c.blocks ?? [];
 
 function focusOf(config: TemplateConfigV1, blockId: string | null): 'cover' | 'page' | null {

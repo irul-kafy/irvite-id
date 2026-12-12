@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { studioReducer, createStudioState, type StudioState, type StudioAction } from './studio-reducer';
+import { studioReducer, createStudioState, previewTransformAction, type StudioState, type StudioAction } from './studio-reducer';
 import { createBlock, type StudioBlock } from './studio-blocks';
 import type { CanvasElement, TemplateConfigV1 } from './template-studio-model';
 
@@ -252,4 +252,12 @@ test('updateBlock with the same mergeKey is one undo step; other actions end the
   assert.strictEqual(find(s, 'b1').background?.overlay?.opacity, 1);
   s = run(s, { type: 'undo' });
   assert.strictEqual(find(s, 'b1').background, undefined);
+});
+
+test('each preview drag (one transform on pointer-up) is its own undo step', () => {
+  let s = base();
+  s = run(s, previewTransformAction('b1', 'e1', { x: 50 }), previewTransformAction('b1', 'e1', { x: 80 }));
+  assert.strictEqual(s.past.length, 2);
+  s = run(s, { type: 'undo' });
+  assert.strictEqual(find(s, 'b1').elements[0].x, 50);
 });

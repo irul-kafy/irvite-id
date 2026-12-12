@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } 
 import { useRouter } from 'next/navigation';
 import { getCanonicalInvitationOrigin } from '@/utils/url';
 import { validateEditorState, type CanvasElement, type TemplateConfigV1 } from '../../utils/template-studio-model';
-import { createStudioState, studioReducer } from '../../utils/studio-reducer';
+import { createStudioState, previewTransformAction, studioReducer } from '../../utils/studio-reducer';
 import { shortcutToAction } from '../../utils/studio-shortcuts';
 import { buildStudioInitial } from '../../utils/studio-initial';
 import { designHeightOfBlock, findBlockOfElement, setBlockImageBackground } from '../../utils/studio-blocks';
@@ -206,7 +206,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
     assets: previewSelection.assets,
     onBlockSelected: (blockId) => dispatch({ type: 'selectBlock', blockId }),
     onElementTransform: (blockId, elementId, patch) =>
-      dispatch({ type: 'updateElement', blockId, elementId, patch, mergeKey: `drag-${elementId}` }),
+      dispatch(previewTransformAction(blockId, elementId, patch)),
     onLayerSelected: (layerId) => {
       if (layerId) {
         const owner = findBlockOfElement(configRef.current, layerId);
