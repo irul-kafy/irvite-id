@@ -27,6 +27,7 @@ import QRDisplay from '../../components/QRDisplay';
 import { QrisGiftCard } from '../../components/qris';
 import { WishesSection } from '../../components/wishes/WishesSection';
 import { cleanInvitationEventTitle } from '../adapter-utils';
+import { resolveTemplateAssetSrc } from '../blocks/template-asset-src';
 import { formatCeremonyTime } from '../datetime-formatter';
 import { resolveBindingText as resolveBoundText } from '../blocks/bindings';
 import { BlocksRenderer, type ElementTransformPatch } from '../blocks/BlocksRenderer';
@@ -809,11 +810,7 @@ export default function GenericTheme({
   const templateMusic = templateAssets.find((asset) => asset.slot === 'music');
   const templateOrnaments = templateAssets.filter((asset) => asset.slot === 'ornament');
   const templateImages = templateAssets.filter((asset) => asset.slot === 'image');
-  const resolveTemplateAsset = (src?: string) => {
-    if (!src) return undefined;
-    if (src.startsWith('blob:') || src.startsWith('data:') || src.startsWith('/templates/')) return src;
-    return /^\/templates\/assets\/[0-9a-f-]{36}\/file$/i.test(src) ? `/api-proxy${src}` : undefined;
-  };
+  const resolveTemplateAsset = resolveTemplateAssetSrc;
   const resolveImageAsset = (order: number) =>
     resolveTemplateAsset(templateImages.find((asset) => asset.order === order)?.src);
 
