@@ -329,7 +329,9 @@ export function useStudioPersistence({
       if (!patchRes.ok) {
         const errData = await patchRes.json().catch(() => ({}));
         console.error('[studio] PATCH template failed', errData.message);
-        throw new Error('Gagal memperbarui template. Periksa isian lalu coba lagi.');
+        throw new Error(
+          friendlyPackageError(errData.message, 'Gagal memperbarui template. Periksa isian lalu coba lagi.'),
+        );
       }
 
       const dirtyAssets = previewAssets.filter((a) => a.dirty);
@@ -347,7 +349,10 @@ export function useStudioPersistence({
         });
         if (!assetRes.ok) {
           const errAsset = await assetRes.json().catch(() => ({}));
-          throw new Error(errAsset.message || 'Konfigurasi tersimpan, tetapi upload aset gagal.');
+          console.error('[studio] asset upload failed', errAsset.message);
+          throw new Error(
+            `Konfigurasi tersimpan, tetapi upload aset gagal. ${friendlyPackageError(errAsset.message, '')}`.trim(),
+          );
         }
       }
 

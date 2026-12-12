@@ -124,13 +124,38 @@ export function remapConfigAssetOrders(
   return next;
 }
 
-/** Indonesian message for known API errors; the raw text stays in the console only. */
+const API_ERROR_MESSAGES: Array<[RegExp, string]> = [
+  [/must match the manifest declarations|declared exactly once|metadata entries must match|undeclared asset/i,
+    'Aset yang diunggah tidak cocok dengan paket. Coba simpan lagi.'],
+  [/themeCode is already used/i, 'Kode template sudah dipakai template lain. Gunakan kode lain.'],
+  [/built-in theme codes are reserved/i, 'Kode template bawaan sistem tidak boleh dipakai. Gunakan kode lain.'],
+  [/assets exceed the .*package limit/i,
+    'Total aset melebihi batas 30 MB. Hapus beberapa foto atau ganti dengan ukuran lebih kecil.'],
+  [/asset exceeds its size limit|file too large/i,
+    'Ukuran salah satu aset melebihi batas (foto 5 MB, video 8 MB, musik 10 MB).'],
+  [/manifest\.json exceeds|configuration exceeds|field value too long|payload too large|request entity too large/i,
+    'Desain terlalu besar untuk disimpan (maks 256 KB). Kurangi elemen atau bagian.'],
+  [/requires TEMPLATE_STUDIO_V2/i,
+    'Tata letak Bagian belum diaktifkan di server (TEMPLATE_STUDIO_V2). Hubungi admin teknis.'],
+  [/import is in progress/i, 'Impor template lain sedang berjalan. Periksa katalog sebelum mencoba lagi.'],
+  [/unrecognized asset file signature|only accepts|music slot only/i,
+    'Format aset tidak didukung. Gunakan PNG, JPG, atau WebP untuk foto dan MP3 untuk musik.'],
+  [/too many asset files|at most \d+ assets|too many files/i, 'Terlalu banyak aset dalam satu penyimpanan.'],
+  [/can be used only once/i, 'Ada widget yang dipakai lebih dari sekali. Setiap widget hanya boleh dipakai satu kali.'],
+];
+
+/**
+ * Indonesian message for known API errors. Unknown (usually English) API text is never shown:
+ * it goes to the console and the caller's Indonesian fallback is returned.
+ */
 export function friendlyPackageError(raw: unknown, fallback: string): string {
-  if (typeof raw !== 'string' || !raw) return fallback;
-  if (/must match the manifest declarations|declared exactly once/i.test(raw)) {
-    return 'Aset yang diunggah tidak cocok dengan paket. Coba simpan lagi.';
+  if (raw === undefined || raw === null || raw === '') return fallback;
+  const text = Array.isArray(raw) ? raw.join('; ') : typeof raw === 'string' ? raw : '';
+  for (const [pattern, message] of API_ERROR_MESSAGES) {
+    if (pattern.test(text)) return message;
   }
-  return raw;
+  console.error('[studio] unmapped API error', raw);
+  return fallback;
 }
 
 /** Legacy (non-blocks) configs keep the API's original 64 KB limit. */

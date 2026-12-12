@@ -9,6 +9,7 @@ import {
   readTemplatePackage,
   TEMPLATE_PACKAGE_EXAMPLE,
 } from '../utils/template-package';
+import { friendlyPackageError } from '../utils/package-assets';
 
 export function TemplatePackageImporter() {
   const router = useRouter();
@@ -77,7 +78,7 @@ export function TemplatePackageImporter() {
         router.push('/login');
         return;
       }
-      if (!response.ok) throw new Error(result.message || 'Paket gagal disimpan.');
+      if (!response.ok) throw new Error(friendlyPackageError(result.message, 'Paket gagal disimpan.'));
       setSaved(true);
       window.setTimeout(() => router.push('/templates'), 700);
     } catch (cause) {

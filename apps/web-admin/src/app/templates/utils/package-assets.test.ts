@@ -100,10 +100,43 @@ test('remapConfigAssetOrders', () => {
   assert.equal((config.blocks as unknown as Array<{ background: { imageAssetOrder: number } }>)[0].background.imageAssetOrder, 5);
 });
 
-test('friendlyPackageError', () => {
-  assert.match(friendlyPackageError('Uploaded assets must match the manifest declarations', 'x'), /Aset yang diunggah tidak cocok/);
-  assert.equal(friendlyPackageError('Gagal sesuatu', 'fallback'), 'Gagal sesuatu');
-  assert.equal(friendlyPackageError(undefined, 'fallback'), 'fallback');
+test('friendlyPackageError', async (t) => {
+  await t.test('maps known API messages to Indonesian', () => {
+    const cases: Array<[string, RegExp]> = [
+      ['Uploaded assets must match the manifest declarations', /Aset yang diunggah tidak cocok/],
+      ['Every uploaded asset must be declared exactly once', /Aset yang diunggah tidak cocok/],
+      ['themeCode is already used by another template', /Kode template sudah dipakai/],
+      ['Use a new themeCode; built-in theme codes are reserved', /Kode template bawaan/],
+      ['Template assets exceed the 30MB package limit', /Total aset melebihi batas 30 MB/],
+      ['image asset exceeds its size limit', /Ukuran salah satu aset/],
+      ['manifest.json exceeds the 288KB limit', /Desain terlalu besar/],
+      ['Template configuration exceeds 256KB limit', /Desain terlalu besar/],
+      ['Field value too long', /Desain terlalu besar/],
+      ['Block layout requires TEMPLATE_STUDIO_V2', /TEMPLATE_STUDIO_V2/],
+      ['Another template import is in progress. Check the catalog before retrying.', /Impor template lain/],
+      ['Unsupported or unrecognized asset file signature', /Format aset tidak didukung/],
+      ['image only accepts PNG, JPEG, or WebP images', /Format aset tidak didukung/],
+      ['Widget rsvp can be used only once', /lebih dari sekali/],
+    ];
+    for (const [raw, expected] of cases) {
+      const out = friendlyPackageError(raw, 'fallback');
+      assert.match(out, expected, raw);
+      if (!/TEMPLATE_STUDIO_V2/.test(raw)) assert.ok(!out.includes(raw), `raw text leaked: ${raw}`);
+    }
+  });
+  await t.test('unknown messages fall back to the Indonesian generic text and log the raw one', () => {
+    const logged: unknown[] = [];
+    const original = console.error;
+    console.error = (...args: unknown[]) => { logged.push(args); };
+    try {
+      assert.equal(friendlyPackageError('Some new English server error', 'Gagal menyimpan'), 'Gagal menyimpan');
+      assert.equal(friendlyPackageError(['a', 'b'], 'Gagal menyimpan'), 'Gagal menyimpan');
+    } finally {
+      console.error = original;
+    }
+    assert.equal(logged.length, 2);
+    assert.equal(friendlyPackageError(undefined, 'fallback'), 'fallback');
+  });
 });
 
 test('video extensions', () => {
