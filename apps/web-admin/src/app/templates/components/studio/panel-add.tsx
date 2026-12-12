@@ -99,7 +99,11 @@ interface PanelAddProps {
   blocks: StudioBlock[];
   onAdd: (kind: ElementPresetKind) => void;
   onDragStateChange: (kind: ElementPresetKind | null) => void;
+  /** False when the template has no ornament asset yet: the Hiasan tile is disabled. */
+  hasOrnament: boolean;
 }
+
+export const NO_ORNAMENT_TITLE = 'Unggah hiasan dulu di Aset';
 
 /** Block label owning each widget key currently used. */
 function widgetOwners(blocks: StudioBlock[]): Map<CanvasWidgetKey, string> {
@@ -112,21 +116,27 @@ function widgetOwners(blocks: StudioBlock[]): Map<CanvasWidgetKey, string> {
   return owners;
 }
 
-export function PanelAdd({ blocks, onAdd, onDragStateChange }: PanelAddProps) {
+export function PanelAdd({ blocks, onAdd, onDragStateChange, hasOrnament }: PanelAddProps) {
   const owners = widgetOwners(blocks);
 
   const tile = (kind: ElementPresetKind) => {
     const widgetKey = PRESET_WIDGET_KEY[kind];
     const owner = widgetKey ? owners.get(widgetKey) : undefined;
-    const disabled = owner !== undefined;
+    const noOrnament = kind === 'ornament' && !hasOrnament;
+    const disabled = owner !== undefined || noOrnament;
     const label = ELEMENT_PRESET_LABELS[kind];
+    const title = noOrnament
+      ? NO_ORNAMENT_TITLE
+      : owner !== undefined
+        ? `Sudah dipakai di bagian ${owner}`
+        : `Tambah ${label.toLowerCase()}`;
     return (
       <button
         key={kind}
         type="button"
         className="sx-tile"
         disabled={disabled}
-        title={disabled ? `Sudah dipakai di bagian ${owner}` : `Tambah ${label.toLowerCase()}`}
+        title={title}
         draggable={!disabled}
         onClick={() => onAdd(kind)}
         onDragStart={(e) => {

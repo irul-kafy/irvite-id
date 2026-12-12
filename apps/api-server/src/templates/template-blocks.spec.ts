@@ -194,6 +194,21 @@ describe('blocks DTO', () => {
     ];
     expect(dtoErrors(cfg)).toHaveLength(0);
   });
+  it('accepts element imageAssetOrder 0..23 and rejects 24, -1 and 1.5', () => {
+    const ok = blocksConfig();
+    ok.blocks[0].elements = [
+      el('p0', { kind: 'photoFrame', imageAssetOrder: 0 }),
+      el('p23', { kind: 'photoFrame', imageAssetOrder: 23 }),
+    ];
+    expect(dtoErrors(ok)).toHaveLength(0);
+    for (const bad of [24, -1, 1.5]) {
+      const cfg = blocksConfig();
+      cfg.blocks[0].elements = [
+        el('p', { kind: 'photoFrame', imageAssetOrder: bad }),
+      ];
+      expect(dtoErrors(cfg).length).toBeGreaterThan(0);
+    }
+  });
 });
 
 describe('validateTemplateConfig blocks mode', () => {

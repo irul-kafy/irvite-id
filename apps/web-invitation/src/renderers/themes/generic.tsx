@@ -31,6 +31,7 @@ import { formatCeremonyTime } from '../datetime-formatter';
 import { resolveBindingText as resolveBoundText } from '../blocks/bindings';
 import { BlocksRenderer, type ElementTransformPatch } from '../blocks/BlocksRenderer';
 import { InteractiveBlockElementBox } from '../blocks/InteractiveBlockElementBox';
+import { resolvePhotoFrameSrc } from '../blocks/photo-frame';
 import type { CanvasWidgetKey } from '../../preview/preview-types';
 import './generic-theme.css';
 
@@ -897,10 +898,12 @@ export default function GenericTheme({
         );
 
       case 'photoFrame': {
-        const frameImgSrc =
-          el.assetOrder !== undefined
-            ? resolveTemplateAsset(templateOrnaments.find((o) => o.order === el.assetOrder)?.src)
-            : resolveMediaSrc(heroSlotPhoto?.src) || resolveTemplateAsset(templateBackground?.src);
+        const frameImgSrc = resolvePhotoFrameSrc(el, {
+          resolveImageAsset,
+          resolveOrnament: (order) =>
+            resolveTemplateAsset(templateOrnaments.find((o) => o.order === order)?.src),
+          fallback: () => resolveMediaSrc(heroSlotPhoto?.src) || resolveTemplateAsset(templateBackground?.src),
+        });
         return (
           <HeroArch
             heroImageSrc={frameImgSrc}

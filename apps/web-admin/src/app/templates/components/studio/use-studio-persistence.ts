@@ -145,7 +145,12 @@ export function useStudioPersistence({
       }),
     )
       .then((assets) => {
-        if (!controller.signal.aborted) setPreviewAssets(assets);
+        if (controller.signal.aborted) return;
+        // Assets added while loading (an upload) win over the stored copy of the same slot/order.
+        setPreviewAssets((prev) => [
+          ...assets.filter((a) => !prev.some((p) => p.slot === a.slot && p.order === a.order)),
+          ...prev,
+        ]);
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
@@ -180,6 +185,14 @@ export function useStudioPersistence({
     setPreviewAssets((prev) => [
       ...prev.filter((a) => !(a.slot === slot && a.order === order)),
       { slot, order, blob, name, dirty: true },
+    ]);
+  }, []);
+
+  /** Asset already stored on the server (edit-mode upload): shown in the preview, not re-uploaded on save. */
+  const upsertSavedAsset = useCallback((asset: { id: string; slot: StudioAssetSlot; order: number; blob: Blob; name?: string }) => {
+    setPreviewAssets((prev) => [
+      ...prev.filter((a) => !(a.slot === asset.slot && a.order === asset.order)),
+      { ...asset, dirty: false },
     ]);
   }, []);
 
@@ -364,6 +377,7 @@ export function useStudioPersistence({
     lastSavedAt,
     previewAssets,
     upsertLocalAsset,
+    upsertSavedAsset,
     removeLocalAsset,
     handleThumbnailUpload,
     handleUseBgAsThumbnail,

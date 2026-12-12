@@ -156,6 +156,8 @@ export interface NormalizedCanvasElement {
   bindingKey: CanvasBindingKey;
   widgetKey?: CanvasWidgetKey;
   assetOrder?: number;
+  /** Blocks mode: photoFrame shows the template `image` asset with this order (0..23). */
+  imageAssetOrder?: number;
   buttonAction: 'open-cover' | 'scroll-rsvp' | 'scroll-map' | 'none';
   fontFamily: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
   fontSizePx: number;
@@ -376,6 +378,10 @@ function normalizeBlockElement(item: Record<string, unknown>, index: number): No
     assetOrder:
       typeof item.assetOrder === "number" && Number.isFinite(item.assetOrder)
         ? Math.round(clampNum(item.assetOrder, 0, BLOCK_LIMITS.maxImageAssets - 1, 0))
+        : undefined,
+    imageAssetOrder:
+      typeof item.imageAssetOrder === "number" && Number.isFinite(item.imageAssetOrder)
+        ? Math.round(clampNum(item.imageAssetOrder, 0, BLOCK_LIMITS.maxImageAssets - 1, 0))
         : undefined,
     buttonAction: oneOf(item.buttonAction, ["open-cover", "scroll-rsvp", "scroll-map", "none"] as const, "none"),
     fontFamily: oneOf(item.fontFamily, ["heading", "body", "INTER", "PLAYFAIR_DISPLAY", "LORA", "MONTSERRAT"] as const, "body"),

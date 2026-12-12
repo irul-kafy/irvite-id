@@ -7,7 +7,6 @@ import {
   updateSampleData,
   updateThemeColor,
   updateTypography,
-  type CanvasElement,
   type PresetId,
   type TemplateConfigV1,
 } from '../../utils/template-studio-model';
@@ -209,116 +208,8 @@ export function DataPanel({ config, dispatch, hasThumbnail, onThumbnailUpload, o
   );
 }
 
-/* ── Right inspector (minimal until Task 11) ── */
-
-const ELEMENT_KIND_LABELS: Record<CanvasElement['kind'], string> = {
-  text: 'Teks',
-  photoFrame: 'Foto',
-  button: 'Tombol',
-  divider: 'Garis',
-  ornament: 'Hiasan',
-  widget: 'Isi undangan',
-  shape: 'Bentuk',
-  gradientOverlay: 'Gradasi',
-};
-
-const POSITION_MODES: ReadonlyArray<{ id: 'free' | 'flow' | 'sticky'; label: string }> = [
-  { id: 'free', label: 'Bebas' },
-  { id: 'flow', label: 'Ikut alur' },
-  { id: 'sticky', label: 'Nempel' },
-];
+/* ── Shared labels ── */
 
 export function blockLabel(block: StudioBlock): string {
   return block.label?.trim() || BLOCK_KIND_LABELS[block.kind];
 }
-
-interface InspectorProps {
-  block: StudioBlock | null;
-  element: CanvasElement | null;
-  dispatch: Dispatch;
-}
-
-export function StudioInspector({ block, element, dispatch }: InspectorProps) {
-  if (block && element) {
-    const mode = element.positionMode ?? 'free';
-    return (
-      <aside className="sx-insp" aria-label="Pengaturan elemen">
-        <div className="sx-insp__h">
-          <div className="sx-insp__ic" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M5 6V4h14v2M12 4v16M9 20h6" />
-            </svg>
-          </div>
-          <div>
-            <b>{element.label || ELEMENT_KIND_LABELS[element.kind]}</b>
-            <div className="sx-crumb">
-              {blockLabel(block)} › <span>{ELEMENT_KIND_LABELS[element.kind] ?? element.kind}</span>
-            </div>
-          </div>
-        </div>
-        <div className="sx-insp__b">
-          <div className="sx-field">
-            <span>Posisi</span>
-            <div className="sx-seg">
-              {POSITION_MODES.map((pm) => (
-                <button
-                  key={pm.id}
-                  type="button"
-                  className={mode === pm.id ? 'on' : ''}
-                  aria-pressed={mode === pm.id}
-                  onClick={() => dispatch({ type: 'setPositionMode', mode: pm.id })}
-                >
-                  {pm.label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="sx-field sx-row">
-            <button type="button" className="sx-btn sx-btn--ghost" onClick={() => dispatch({ type: 'duplicateElement' })}>
-              Duplikat
-            </button>
-            <button type="button" className="sx-btn sx-btn--ghost sx-btn--danger" onClick={() => dispatch({ type: 'removeElement' })}>
-              Hapus
-            </button>
-          </div>
-          <div className="sx-hint">
-            <b>Pengaturan elemen</b> lengkap (isi, gaya, gerak) segera hadir. Geser elemen langsung di HP untuk memindahkannya.
-          </div>
-        </div>
-      </aside>
-    );
-  }
-
-  if (block) {
-    return (
-      <aside className="sx-insp" aria-label="Pengaturan bagian">
-        <div className="sx-insp__h">
-          <div className="sx-insp__ic" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <rect x="3" y="3" width="18" height="6" rx="1.5" />
-              <rect x="3" y="11" width="18" height="10" rx="1.5" />
-            </svg>
-          </div>
-          <div>
-            <b>Bagian · {blockLabel(block)}</b>
-            <div className="sx-crumb">
-              {block.kind === 'cover' ? 'Sampul' : 'Isi undangan'} › <span>{block.elements.length} elemen di dalamnya</span>
-            </div>
-          </div>
-        </div>
-        <div className="sx-insp__b">
-          <div className="sx-hint">Klik elemen di dalam bagian untuk mengeditnya. Pengaturan latar dan tinggi bagian segera hadir.</div>
-        </div>
-      </aside>
-    );
-  }
-
-  return (
-    <aside className="sx-insp" aria-label="Pengaturan">
-      <div className="sx-insp__b">
-        <div className="sx-hint">Klik bagian atau elemen di HP untuk mengaturnya.</div>
-      </div>
-    </aside>
-  );
-}
-

@@ -246,6 +246,20 @@ test('normalizeConfig', async (t) => {
     assert.strictEqual(c.blocks[1].background, undefined);
   });
 
+  await t.test('element imageAssetOrder is an integer clamped to 0..23', () => {
+    const c: any = normalizeConfig({ version: 1, layoutMode: 'blocks', blocks: [
+      { id: 'c', kind: 'cover', label: 'c', elements: [
+        { id: 'a', kind: 'photoFrame', imageAssetOrder: 2.6 },
+        { id: 'b', kind: 'photoFrame', imageAssetOrder: 99 },
+        { id: 'd', kind: 'photoFrame', imageAssetOrder: -4 },
+        { id: 'e', kind: 'photoFrame', imageAssetOrder: 'x' },
+        { id: 'f', kind: 'photoFrame' },
+      ] },
+      { id: 'd', kind: 'eventDetails', label: 'd', elements: [] },
+    ] });
+    assert.deepStrictEqual(c.blocks[0].elements.map((e: any) => e.imageAssetOrder), [3, 23, 0, undefined, undefined]);
+  });
+
   await t.test('strings truncated and hostile input never throws', () => {
     const c: any = normalizeConfig({
       version: 1,

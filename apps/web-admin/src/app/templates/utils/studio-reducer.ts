@@ -45,7 +45,13 @@ export type StudioAction =
   | { type: 'addBlock'; kind: StudioBlockKind; afterBlockId?: string }
   | { type: 'removeBlock'; blockId: string }
   | { type: 'moveBlock'; blockId: string; toIndex: number }
-  | { type: 'updateBlock'; blockId: string; patch: Partial<Omit<StudioBlock, 'id' | 'kind' | 'elements'>> }
+  | {
+      type: 'updateBlock';
+      blockId: string;
+      patch: Partial<Omit<StudioBlock, 'id' | 'kind' | 'elements'>>;
+      /** Same key as the previous update (slider drag) merges into one undo step. */
+      mergeKey?: string;
+    }
   | { type: 'addElement'; element: CanvasElement; blockId?: string }
   | { type: 'updateElement'; blockId: string; elementId: string; patch: Partial<CanvasElement>; mergeKey?: string }
   | { type: 'removeElement' }
@@ -109,12 +115,27 @@ function commitConfig(state: StudioState, config: TemplateConfigV1, extra: Parti
   return commit(state, { ...state.snapshot, config }, extra);
 }
 
+/** Commit, or replace the current snapshot when continuing the same merge run. */
+function commitMergeable(state: StudioState, next: TemplateConfigV1, mergeKey?: string): StudioState {
+  if (next === state.snapshot.config) return state;
+  const key = mergeKey || null;
+  if (key && state.mergeKey === key && state.past.length > 0) {
+    return validSelection({ ...state, snapshot: { ...state.snapshot, config: next } }, next);
+  }
+  return commitConfig(state, next, { mergeKey: key });
+}
+
 function selectedElement(state: StudioState): { block: StudioBlock; element: CanvasElement } | null {
   const { selectedBlockId, selectedElementId } = state;
   if (!selectedElementId) return null;
   const block = blocksOf(state.snapshot.config).find((b) => b.id === selectedBlockId);
   const element = block?.elements.find((e) => e.id === selectedElementId);
   return block && element ? { block, element } : null;
+}
+
+/** The eventDetails widget is required content: it can never be deleted. */
+export function canRemoveElement(element: Pick<CanvasElement, 'kind' | 'widgetKey'>): boolean {
+  return !(element.kind === 'widget' && element.widgetKey === 'eventDetails');
 }
 
 export function addBlockAllowed(config: TemplateConfigV1, kind: StudioBlockKind): boolean {
@@ -180,7 +201,7 @@ function reduce(state: StudioState, action: StudioAction): StudioState {
       return commitConfig(state, moveBlock(config, action.blockId, action.toIndex));
 
     case 'updateBlock':
-      return commitConfig(state, updateBlock(config, action.blockId, action.patch));
+      return commitMergeable(state, updateBlock(config, action.blockId, action.patch), action.mergeKey);
 
     case 'addElement': {
       const blocks = blocksOf(config);
@@ -193,19 +214,16 @@ function reduce(state: StudioState, action: StudioAction): StudioState {
       return commitConfig(state, next, { selectedBlockId: targetId, selectedElementId: action.element.id });
     }
 
-    case 'updateElement': {
-      const next = updateElementInBlock(config, action.blockId, action.elementId, action.patch);
-      if (next === config) return state;
-      const key = action.mergeKey || null;
-      if (key && state.mergeKey === key && state.past.length > 0) {
-        return validSelection({ ...state, snapshot: { ...state.snapshot, config: next } }, next);
-      }
-      return commitConfig(state, next, { mergeKey: key });
-    }
+    case 'updateElement':
+      return commitMergeable(
+        state,
+        updateElementInBlock(config, action.blockId, action.elementId, action.patch),
+        action.mergeKey,
+      );
 
     case 'removeElement': {
       const sel = selectedElement(state);
-      if (!sel) return state;
+      if (!sel || !canRemoveElement(sel.element)) return state;
       return commitConfig(state, removeElementFromBlock(config, sel.block.id, sel.element.id), {
         selectedElementId: null,
       });
@@ -273,7 +291,7 @@ function reduce(state: StudioState, action: StudioAction): StudioState {
 
 export function studioReducer(state: StudioState, action: StudioAction): StudioState {
   const next = reduce(state, action);
-  // Any action other than updateElement ends a merge run.
-  if (action.type !== 'updateElement' && next.mergeKey) return { ...next, mergeKey: null };
+  // Any action other than a mergeable update ends a merge run.
+  if (action.type !== 'updateElement' && action.type !== 'updateBlock' && next.mergeKey) return { ...next, mergeKey: null };
   return next;
 }

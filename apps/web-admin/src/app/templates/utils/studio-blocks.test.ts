@@ -19,6 +19,8 @@ import {
   widgetsInUse,
   findBlockOfElement,
   validateBlocks,
+  nextFreeImageOrder,
+  clampBackground,
 } from './studio-blocks';
 import { createPresetConfig, getPresetIds } from './template-studio-model';
 import type { CanvasElement, TemplateConfigV1 } from './template-studio-model';
@@ -247,4 +249,42 @@ test('moveBlock ignores non-finite index', async () => {
   const cfg = { version: 1, blocks: [{ id: 'c', kind: 'cover', label: 'c', height: { mode: 'screen' }, elements: [] }, { id: 'a', kind: 'custom', label: 'a', height: { mode: 'auto' }, elements: [] }] } as never;
   void addBlock;
   assert.strictEqual(moveBlock(cfg, 'a', Number.NaN), cfg);
+});
+
+test('nextFreeImageOrder returns the lowest free order, null when all 24 are used', () => {
+  assert.strictEqual(nextFreeImageOrder([0, 1, 3]), 2);
+  assert.strictEqual(nextFreeImageOrder([]), 0);
+  assert.strictEqual(nextFreeImageOrder(Array.from({ length: 24 }, (_, i) => i)), null);
+  assert.strictEqual(nextFreeImageOrder(Array.from({ length: 24 }, (_, i) => 23 - i)), null);
+});
+
+test('clampBackground clamps overlay, gradient angle and image order', () => {
+  const bg = clampBackground({
+    type: 'image',
+    imageAssetOrder: 30.4,
+    fit: 'cover',
+    gradient: { from: '#000000', to: '#ffffff', angle: 400 },
+    overlay: { direction: 'bottom', color: '#000000', opacity: 1.7, reach: 4 },
+  });
+  assert.strictEqual(bg.overlay?.opacity, 1);
+  assert.strictEqual(bg.overlay?.reach, 10);
+  assert.strictEqual(bg.gradient?.angle, 360);
+  assert.strictEqual(bg.imageAssetOrder, 23);
+  const low = clampBackground({
+    type: 'gradient',
+    gradient: { from: '#000000', to: '#ffffff', angle: -20 },
+    overlay: { direction: 'top', color: '#000000', opacity: -1, reach: 400 },
+  });
+  assert.deepStrictEqual([low.gradient?.angle, low.overlay?.opacity, low.overlay?.reach], [0, 0, 100]);
+  const nan = clampBackground({ type: 'none', overlay: { direction: 'even', color: '#000000', opacity: Number.NaN, reach: Number.NaN } });
+  assert.deepStrictEqual([nan.overlay?.opacity, nan.overlay?.reach], [0.5, 60]);
+});
+
+test('updateBlock clamps a background patch', () => {
+  const cfg = base();
+  const coverId = cfg.blocks![0].id;
+  const next = updateBlock(cfg, coverId, {
+    background: { type: 'color', color: '#ffffff', overlay: { direction: 'bottom', color: '#000000', opacity: 5, reach: 0 } },
+  });
+  assert.deepStrictEqual(next.blocks![0].background?.overlay, { direction: 'bottom', color: '#000000', opacity: 1, reach: 10 });
 });

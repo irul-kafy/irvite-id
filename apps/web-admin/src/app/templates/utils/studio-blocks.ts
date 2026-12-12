@@ -163,6 +163,37 @@ export function moveBlock(
   return withBlocks(config, [...rest.slice(0, to), blocks[from], ...rest.slice(to)]);
 }
 
+function clampNum(value: number, min: number, max: number, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, value));
+}
+
+/** Clamp background numbers to the ranges the API accepts (opacity 0..1, reach 10..100, angle 0..360). */
+export function clampBackground(bg: BlockBackground): BlockBackground {
+  const next: BlockBackground = { ...bg };
+  if (bg.gradient) next.gradient = { ...bg.gradient, angle: clampNum(bg.gradient.angle, 0, 360, 180) };
+  if (bg.overlay) {
+    next.overlay = {
+      ...bg.overlay,
+      opacity: clampNum(bg.overlay.opacity, 0, 1, 0.5),
+      reach: clampNum(bg.overlay.reach, 10, 100, 60),
+    };
+  }
+  if (bg.imageAssetOrder !== undefined) {
+    next.imageAssetOrder = Math.round(clampNum(bg.imageAssetOrder, 0, BLOCK_LIMITS.maxImageAssets - 1, 0));
+  }
+  return next;
+}
+
+/** Lowest unused `image` asset order (0..23), or null when all are taken. */
+export function nextFreeImageOrder(orders: readonly number[]): number | null {
+  const used = new Set(orders);
+  for (let order = 0; order < BLOCK_LIMITS.maxImageAssets; order++) {
+    if (!used.has(order)) return order;
+  }
+  return null;
+}
+
 export function updateBlock(
   config: TemplateConfigV1,
   blockId: string,
@@ -170,6 +201,7 @@ export function updateBlock(
 ): TemplateConfigV1 {
   return mapBlock(config, blockId, (b) => {
     const next = { ...b, ...patch };
+    if (patch.background) next.background = clampBackground(patch.background);
     if (b.kind === 'eventDetails' && next.hidden) next.hidden = b.hidden;
     return next;
   });

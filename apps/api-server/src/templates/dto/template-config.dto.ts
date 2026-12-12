@@ -482,6 +482,13 @@ export class CanvasElementDto {
   @Max(7)
   assetOrder?: number;
 
+  /** Blocks mode: photoFrame shows the template `image` asset with this order. */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(23)
+  imageAssetOrder?: number;
+
   @IsOptional()
   @IsIn(['open-cover', 'scroll-rsvp', 'scroll-map', 'none'])
   buttonAction?: 'open-cover' | 'scroll-rsvp' | 'scroll-map' | 'none';

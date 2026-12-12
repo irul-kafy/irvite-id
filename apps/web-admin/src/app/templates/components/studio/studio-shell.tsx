@@ -3,16 +3,10 @@
 import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getCanonicalInvitationOrigin } from '@/utils/url';
-import {
-  createEditorSnapshot,
-  hydrateCanvasElementsFromConfig,
-  type EditorSnapshot,
-  type TemplateConfigV1,
-} from '../../utils/template-studio-model';
-import { FIXED_CATALOG_TEMPLATES } from '../../utils/catalog-registry';
+import type { CanvasElement, TemplateConfigV1 } from '../../utils/template-studio-model';
 import { createStudioState, studioReducer } from '../../utils/studio-reducer';
 import { shortcutToAction } from '../../utils/studio-shortcuts';
-import { isBlocksConfig, legacyConfigToBlocks } from '../../utils/legacy-to-blocks';
+import { buildStudioInitial } from '../../utils/studio-initial';
 import { designHeightOfBlock, findBlockOfElement } from '../../utils/studio-blocks';
 import { ELEMENT_PRESET_KINDS, createElementPreset, type ElementPresetKind } from '../../utils/element-presets';
 import type { FrameRect } from '../../utils/stage-geometry';
@@ -21,7 +15,11 @@ import { StudioRiwayatPanel } from '../studio-riwayat-panel';
 import { StudioTopBar, type StudioSaveStatus } from './studio-top-bar';
 import { DEFAULT_RAIL_TAB, StudioPanel, StudioRail, type StudioRailTab } from './studio-rail';
 import { StudioStage } from './studio-stage';
-import { DataPanel, GayaPanel, PlaceholderPanel, StudioInspector, blockLabel } from './studio-panels';
+import { DataPanel, GayaPanel, blockLabel } from './studio-panels';
+import { BlocksElementInspector, type ElementInspectorTab } from '../studio-element-inspector';
+import { BlockInspector, type BlockInspectorTab } from './block-inspector';
+import { PanelAssets } from './panel-assets';
+import { useImageAssets, type StudioImageAsset } from './use-image-assets';
 import { usePreviewBridge } from './use-preview-bridge';
 import { PanelAdd, PRESET_DRAG_TYPE } from './panel-add';
 import { PanelBlocks } from './panel-blocks';
@@ -50,6 +48,12 @@ function isPresetKind(value: unknown): value is ElementPresetKind {
   return typeof value === 'string' && (ELEMENT_PRESET_KINDS as readonly string[]).includes(value);
 }
 
+/** Ornament presets use the template's first ornament asset. */
+function withOrnamentOrder(kind: ElementPresetKind, ornamentOrders: readonly number[]): Partial<CanvasElement> {
+  if (kind !== 'ornament' || ornamentOrders.length === 0) return {};
+  return { assetOrder: Math.min(...ornamentOrders) };
+}
+
 export const LEGACY_CONVERTED_BANNER = 'Template ini diubah ke format bagian bebas. Simpan untuk menerapkan.';
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -59,31 +63,12 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT';
 }
 
-interface InitialStudio {
-  original: EditorSnapshot;
-  editing: EditorSnapshot;
-  converted: boolean;
-}
-
-function buildInitial(mode: 'create' | 'edit', initialData: StudioShellProps['initialData']): InitialStudio {
-  const raw = initialData?.config || FIXED_CATALOG_TEMPLATES[0].config;
-  const name = initialData?.name || (mode === 'create' ? 'Template Baru' : 'Untitled Template');
-  if (isBlocksConfig(raw)) {
-    const snap = createEditorSnapshot(name, raw);
-    return { original: snap, editing: snap, converted: false };
-  }
-  // Legacy: the persisted baseline stays the ORIGINAL config, the editor works on blocks.
-  const original = createEditorSnapshot(name, hydrateCanvasElementsFromConfig(raw));
-  const editing = createEditorSnapshot(name, legacyConfigToBlocks(original.config));
-  return { original, editing, converted: true };
-}
-
 export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwitchToImport, initialData }: StudioShellProps) {
   const router = useRouter();
   const isSuperAdmin = userRole === 'SUPER_ADMIN';
 
   // Computed once: the legacy converter generates random ids.
-  const [initial] = useState(() => buildInitial(mode, initialData));
+  const [initial] = useState(() => buildStudioInitial(mode, initialData?.name, initialData?.config));
   const [state, dispatch] = useReducer(studioReducer, initial.editing, createStudioState);
   const { snapshot, past, future, selectedBlockId, selectedElementId, focus, device } = state;
 
@@ -94,6 +79,8 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   const [dragKind, setDragKind] = useState<ElementPresetKind | null>(null);
   const [elementRect, setElementRect] = useState<{ elementId: string; rect: FrameRect | null } | null>(null);
   const pendingDropRef = useRef<{ kind: ElementPresetKind; timer: number } | null>(null);
+  const [blockTab, setBlockTab] = useState<BlockInspectorTab>('latar');
+  const [elementTab, setElementTab] = useState<ElementInspectorTab>('isi');
 
   const revealThemeCode = useCallback(() => {
     setMenuOpen(true);
@@ -116,9 +103,24 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
     onInvalidThemeCode: revealThemeCode,
   });
 
+  const imageAssets = useImageAssets({
+    mode,
+    templateId,
+    initialAssets: initialData?.assets,
+    persistence,
+    onUnauthorized: () => router.push('/login'),
+  });
+
   const blocks = useMemo(() => snapshot.config.blocks ?? [], [snapshot.config.blocks]);
   const selectedBlock = blocks.find((b) => b.id === selectedBlockId) ?? null;
   const selectedElement = selectedBlock?.elements.find((e) => e.id === selectedElementId) ?? null;
+  // With nothing selected the inspector shows the cover block.
+  const inspectorBlock = selectedBlock ?? blocks.find((b) => b.kind === 'cover') ?? null;
+  const ornamentOrders = useMemo(() => imageAssets.ornaments.map((a) => a.order), [imageAssets.ornaments]);
+  const ornamentOrdersRef = useRef(ornamentOrders);
+  useEffect(() => {
+    ornamentOrdersRef.current = ornamentOrders;
+  }, [ornamentOrders]);
 
   // ── Keyboard shortcuts ──
   useEffect(() => {
@@ -153,7 +155,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   }, [selectedBlockId, selectedElementId, focus]);
 
   // ── Tambah: click adds to the selected block (or cover / first content block) ──
-  const addPreset = useCallback((kind: ElementPresetKind) => {
+  const addPreset = useCallback((kind: ElementPresetKind, extra?: Partial<CanvasElement>) => {
     const config = configRef.current;
     const all = config.blocks ?? [];
     const sel = selectionRef.current;
@@ -162,7 +164,8 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
       (sel.focus === 'cover' ? all.find((b) => b.kind === 'cover') : all.find((b) => b.kind !== 'cover')) ??
       all[0];
     if (!target) return;
-    dispatch({ type: 'addElement', element: createElementPreset(kind, config.theme), blockId: target.id });
+    const element = { ...createElementPreset(kind, config.theme), ...withOrnamentOrder(kind, ornamentOrdersRef.current), ...extra };
+    dispatch({ type: 'addElement', element, blockId: target.id });
   }, []);
 
   const takePendingDrop = () => {
@@ -207,7 +210,10 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
         addPreset(kind);
         return;
       }
-      const element = createElementPreset(kind, config.theme, { yPx, blockHeightPx: designHeightOfBlock(block) });
+      const element = {
+        ...createElementPreset(kind, config.theme, { yPx, blockHeightPx: designHeightOfBlock(block) }),
+        ...withOrnamentOrder(kind, ornamentOrdersRef.current),
+      };
       dispatch({ type: 'addElement', element, blockId: block.id });
     },
     onElementRect: (elementId, rect) => setElementRect({ elementId, rect }),
@@ -276,6 +282,30 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   const hasMusic = assets.some((a) => a.slot === 'music' && a.order === 0);
   const hasThumbnail = assets.some((a) => a.slot === 'thumbnail' && a.order === 0);
   const ornamentCount = assets.filter((a) => a.slot === 'ornament').length;
+  const imageOrders = imageAssets.images.map((a) => a.order);
+  const pickForBackground = !selectedElement && inspectorBlock !== null && blockTab === 'latar';
+
+  const handlePickAsset = (asset: StudioImageAsset) => {
+    if (asset.slot === 'image' && pickForBackground && inspectorBlock) {
+      const bg = inspectorBlock.background;
+      dispatch({
+        type: 'updateBlock',
+        blockId: inspectorBlock.id,
+        patch: {
+          background: {
+            type: 'image',
+            imageAssetOrder: asset.order,
+            fit: bg?.fit ?? 'cover',
+            color: bg?.color,
+            overlay: bg?.overlay,
+          },
+        },
+      });
+      return;
+    }
+    if (asset.slot === 'image') addPreset('photo', { imageAssetOrder: asset.order, label: `Foto ${asset.order + 1}` });
+    else addPreset('ornament', { assetOrder: asset.order });
+  };
 
   let panelBody: React.ReactNode;
   switch (railTab) {
@@ -304,10 +334,22 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
       );
       break;
     case 'tambah':
-      panelBody = <PanelAdd blocks={blocks} onAdd={addPreset} onDragStateChange={setDragKind} />;
+      panelBody = (
+        <PanelAdd blocks={blocks} onAdd={addPreset} onDragStateChange={setDragKind} hasOrnament={ornamentCount > 0} />
+      );
       break;
     case 'aset':
-      panelBody = <PlaceholderPanel text="Pustaka foto, ornamen, video dan musik segera hadir di sini." />;
+      panelBody = (
+        <PanelAssets
+          images={imageAssets.images}
+          ornaments={imageAssets.ornaments}
+          uploading={imageAssets.uploading}
+          pickForBackground={pickForBackground}
+          backgroundBlockLabel={inspectorBlock ? blockLabel(inspectorBlock) : undefined}
+          onUpload={(file) => void imageAssets.uploadImage(file)}
+          onPick={handlePickAsset}
+        />
+      );
       break;
     case 'gaya':
       panelBody = <GayaPanel config={snapshot.config} dispatch={dispatch} disabled={persistence.saving} />;
@@ -416,7 +458,35 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
           />
         </div>
 
-        <StudioInspector block={selectedBlock} element={selectedElement} dispatch={dispatch} />
+        {selectedBlock && selectedElement ? (
+          <BlocksElementInspector
+            block={selectedBlock}
+            blockLabel={blockLabel(selectedBlock)}
+            element={selectedElement}
+            tab={elementTab}
+            onTabChange={setElementTab}
+            dispatch={dispatch}
+            imageOrders={imageOrders}
+          />
+        ) : inspectorBlock ? (
+          <BlockInspector
+            block={inspectorBlock}
+            config={snapshot.config}
+            tab={blockTab}
+            onTabChange={setBlockTab}
+            dispatch={dispatch}
+            images={imageAssets.images}
+            uploading={imageAssets.uploading}
+            onUploadImage={imageAssets.uploadImage}
+            onOpenAssets={() => setRailTab('aset')}
+          />
+        ) : (
+          <aside className="sx-insp" aria-label="Pengaturan">
+            <div className="sx-insp__b">
+              <div className="sx-hint">Klik bagian atau elemen di HP untuk mengaturnya.</div>
+            </div>
+          </aside>
+        )}
       </div>
 
       {persistence.toastMessage && (

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { bumpZIndex, colorFieldOf, toColorInputValue } from '../../utils/element-presets';
-import type { StudioAction } from '../../utils/studio-reducer';
+import { canRemoveElement, type StudioAction } from '../../utils/studio-reducer';
 import { toolbarPlacement, type FrameRect } from '../../utils/stage-geometry';
 import type { CanvasElement, ThemeColors } from '../../utils/template-studio-model';
 
@@ -67,6 +67,7 @@ export function SelectionToolbar({ blockId, element, theme, rect, scale, offset,
   const align = element.textAlign ?? 'center';
   const z = element.zIndex;
   const isWidget = element.kind === 'widget';
+  const removable = canRemoveElement(element);
 
   return (
     <div
@@ -141,7 +142,7 @@ export function SelectionToolbar({ blockId, element, theme, rect, scale, offset,
         type="button"
         className={`sx-seltb__btn${element.locked ? ' on' : ''}`}
         title={element.locked ? 'Buka kunci' : 'Kunci'}
-        aria-label="Kunci"
+        aria-label={element.locked ? 'Buka kunci' : 'Kunci'}
         aria-pressed={Boolean(element.locked)}
         onClick={() => update({ locked: !element.locked })}
       >
@@ -150,7 +151,14 @@ export function SelectionToolbar({ blockId, element, theme, rect, scale, offset,
           <path d={element.locked ? 'M8 11V7a4 4 0 018 0v4' : 'M8 11V7a4 4 0 017.5-2'} />
         </svg>
       </button>
-      <button type="button" className="sx-seltb__btn sx-seltb__del" title="Hapus" aria-label="Hapus" onClick={() => dispatch({ type: 'removeElement' })}>
+      <button
+        type="button"
+        className="sx-seltb__btn sx-seltb__del"
+        title={removable ? 'Hapus' : 'Detail acara wajib ada dan tidak bisa dihapus'}
+        aria-label="Hapus"
+        disabled={!removable}
+        onClick={() => dispatch({ type: 'removeElement' })}
+      >
         <svg {...ICON}>
           <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
         </svg>

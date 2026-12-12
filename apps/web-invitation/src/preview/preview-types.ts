@@ -129,6 +129,8 @@ export interface CanvasElement {
   bindingKey?: CanvasBindingKey;
   widgetKey?: CanvasWidgetKey;
   assetOrder?: number;
+  /** Blocks mode: photoFrame shows the template `image` asset with this order (0..23). */
+  imageAssetOrder?: number;
   buttonAction?: 'open-cover' | 'scroll-rsvp' | 'scroll-map' | 'none';
   fontFamily?: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
   fontSizePx?: number;

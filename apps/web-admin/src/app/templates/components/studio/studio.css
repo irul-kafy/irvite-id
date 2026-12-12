@@ -1114,6 +1114,416 @@
   padding: 0;
 }
 
+/* ── Inspector tabs and controls (Task 11) ── */
+.sx-tabs {
+  display: flex;
+  margin: 12px 16px 0;
+  border-bottom: 1px solid var(--sx-line);
+}
+
+.sx-studio .sx-tabs button {
+  flex: 1;
+  height: 36px;
+  font-weight: 500;
+  color: var(--sx-muted);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+
+.sx-studio .sx-tabs button.on {
+  color: var(--sx-green);
+  border-bottom-color: var(--sx-green);
+  font-weight: 600;
+}
+
+.sx-field > label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 7px;
+}
+
+.sx-field > .sx-field__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.sx-field__row em {
+  font-style: normal;
+  font-weight: 500;
+  color: var(--sx-muted);
+}
+
+.sx-input {
+  width: 100%;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: var(--sx-line-2);
+  padding: 0 11px;
+  font: inherit;
+  color: var(--sx-ink);
+}
+
+.sx-input:focus,
+.sx-num input:focus {
+  outline: none;
+  border-color: var(--sx-gold);
+  background: #fff;
+}
+
+.sx-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 4px;
+  margin: 10px 0 4px;
+  background: linear-gradient(90deg, var(--sx-gold) var(--sx-fill, 50%), var(--sx-line) var(--sx-fill, 50%));
+  cursor: pointer;
+}
+
+.sx-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid var(--sx-gold);
+}
+
+.sx-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid var(--sx-gold);
+}
+
+.sx-nums {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.sx-num {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--sx-line-2);
+  padding: 0 10px;
+  min-width: 0;
+}
+
+.sx-num > span {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--sx-muted);
+}
+
+.sx-num input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  color: var(--sx-ink);
+  text-align: right;
+  padding: 2px 4px;
+}
+
+.sx-num em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--sx-muted-2);
+}
+
+.sx-color {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  flex: 1;
+  border-radius: 10px;
+  background: var(--sx-line-2);
+  padding: 0 8px;
+  cursor: pointer;
+}
+
+.sx-color__sw {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.sx-color__v {
+  font-size: 12px;
+  color: var(--sx-muted);
+}
+
+.sx-color input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.sx-toggle {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sx-toggle input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--sx-green);
+}
+
+.sx-toggle.is-disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Latar */
+.sx-bgopts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+}
+
+.sx-studio .sx-bgopt {
+  border: 1px solid var(--sx-line);
+  border-radius: 10px;
+  height: 58px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 5px;
+  font-size: 10px;
+  color: #fff;
+  font-weight: 600;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+.sx-studio .sx-bgopt--none {
+  background: #fbf8f2;
+  color: var(--sx-muted);
+  text-shadow: none;
+}
+
+.sx-studio .sx-bgopt--color {
+  background: var(--sx-gold);
+}
+
+.sx-studio .sx-bgopt--gradient {
+  background: linear-gradient(180deg, #e9d9bc, #8f7b5e);
+}
+
+.sx-studio .sx-bgopt--image {
+  background: radial-gradient(90% 80% at 50% 0%, #d8c3a0, #8f7b5e 70%);
+}
+
+.sx-studio .sx-bgopt.on {
+  outline: 2px solid var(--sx-gold);
+  outline-offset: 2px;
+}
+
+.sx-imgpick {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  border: 1px solid var(--sx-line);
+  border-radius: 12px;
+  padding: 8px;
+}
+
+.sx-imgpick__th {
+  width: 52px;
+  height: 52px;
+  border-radius: 9px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: radial-gradient(90% 80% at 50% 0%, #d8c3a0 0%, #b9a07a 35%, #8f7b5e 70%, #6b5a44 100%);
+}
+
+.sx-imgpick__th img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.sx-imgpick b {
+  display: block;
+  font-size: 12.5px;
+}
+
+.sx-studio .sx-linkbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--sx-gold-dark);
+  font-weight: 600;
+  cursor: pointer;
+  margin-top: 6px;
+  padding: 0;
+}
+
+.sx-studio .sx-linkbtn.is-disabled,
+.sx-upload.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.sx-grad {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+}
+
+.sx-studio .sx-grad button {
+  height: 46px;
+  border-radius: 9px;
+  border: 1px solid var(--sx-line);
+  font-size: 10px;
+  color: var(--sx-muted);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 4px;
+  background-color: #fff;
+}
+
+.sx-studio .sx-grad button.on {
+  border-color: var(--sx-gold);
+  color: var(--sx-ink);
+  background-color: var(--sx-gold-soft);
+}
+
+/* Aset */
+.sx-assets {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.sx-assets--mini {
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.sx-studio .sx-asset {
+  aspect-ratio: 1;
+  border-radius: 10px;
+  border: 1px solid var(--sx-line);
+  background-color: #fff;
+  position: relative;
+  overflow: hidden;
+  padding: 0;
+}
+
+.sx-studio .sx-asset:hover,
+.sx-studio .sx-asset.on {
+  outline: 2px solid var(--sx-gold);
+  outline-offset: 1px;
+}
+
+.sx-asset img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.sx-asset.sx-checker {
+  background-image: conic-gradient(#efebe3 25%, #fff 0 50%, #efebe3 0 75%, #fff 0);
+  background-size: 14px 14px;
+}
+
+.sx-asset.sx-checker img {
+  object-fit: contain;
+}
+
+.sx-asset small {
+  position: absolute;
+  left: 5px;
+  bottom: 4px;
+  font-size: 9px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  border-radius: 5px;
+  padding: 1px 5px;
+}
+
+.sx-upload {
+  width: 100%;
+  justify-content: center;
+  cursor: pointer;
+  height: 38px;
+}
+
+.sx-upload-note {
+  font-size: 11px;
+  color: var(--sx-muted);
+  margin-top: 6px;
+  text-align: center;
+}
+
+.sx-count {
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.sx-assets-panel > .sx-label:first-child {
+  margin-top: 4px;
+}
+
+/* Reused Isi / Gaya / Gerak fields inside the new inspector */
+.sx-insp__b--fields .studio-drawer-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 14px;
+}
+
+.sx-insp__b--fields .studio-label,
+.sx-insp__b--fields .studio-section-block__head {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sx-ink);
+}
+
+.sx-insp__b--fields .studio-input,
+.sx-insp__b--fields .studio-select {
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: var(--sx-line-2);
+  font: inherit;
+  color: var(--sx-ink);
+  padding: 8px 11px;
+}
+
+.sx-insp__b--fields .sx-hint {
+  margin-top: 0;
+}
+
 /* Narrow screens: keep the stage usable by dropping the inspector column. */
 @media (max-width: 1180px) {
   .sx-body {

@@ -214,3 +214,42 @@ test('setPositionMode to the current mode is a no-op (undefined counts as free)'
   assert.strictEqual(s.past.length, 0);
   assert.strictEqual(find(s, 'b1').elements[0].anchorY, undefined);
 });
+
+test('setPositionMode round trip free -> flow -> free keeps width and x', () => {
+  let s = run(base(), { type: 'selectElement', blockId: 'b1', elementId: 'e1' });
+  const before = find(s, 'b1').elements.find((e) => e.id === 'e1')!;
+  s = run(s, { type: 'setPositionMode', mode: 'flow' });
+  assert.strictEqual(find(s, 'b1').elements.find((e) => e.id === 'e1')!.positionMode, 'flow');
+  s = run(s, { type: 'setPositionMode', mode: 'free' });
+  const after = find(s, 'b1').elements.find((e) => e.id === 'e1')!;
+  assert.deepStrictEqual([after.positionMode, after.width, after.x, after.y], ['free', before.width, before.x, before.y]);
+  assert.strictEqual(s.past.length, 2);
+});
+
+test('removeElement refuses the eventDetails widget', () => {
+  const config = {
+    version: 1,
+    layoutMode: 'blocks',
+    blocks: [blk('cover', 'cover'), blk('ev', 'eventDetails', [el('w', { kind: 'widget', widgetKey: 'eventDetails' }), el('t')])],
+  } as unknown as TemplateConfigV1;
+  let s = run(createStudioState({ name: 'T', config }), { type: 'selectElement', blockId: 'ev', elementId: 'w' }, { type: 'removeElement' });
+  assert.deepStrictEqual(find(s, 'ev').elements.map((e) => e.id), ['w', 't']);
+  assert.strictEqual(s.past.length, 0);
+  assert.strictEqual(s.selectedElementId, 'w');
+  s = run(s, { type: 'selectElement', blockId: 'ev', elementId: 't' }, { type: 'removeElement' });
+  assert.deepStrictEqual(find(s, 'ev').elements.map((e) => e.id), ['w']);
+});
+
+test('updateBlock with the same mergeKey is one undo step; other actions end the run', () => {
+  const bg = (opacity: number) => ({ type: 'color' as const, color: '#ffffff', overlay: { direction: 'bottom' as const, color: '#000000', opacity, reach: 50 } });
+  let s = base();
+  for (let i = 1; i <= 10; i++) s = run(s, { type: 'updateBlock', blockId: 'b1', patch: { background: bg(i / 10) }, mergeKey: 'ov' });
+  assert.strictEqual(s.past.length, 1);
+  assert.strictEqual(find(s, 'b1').background?.overlay?.opacity, 1);
+  s = run(s, { type: 'selectBlock', blockId: 'b1' }, { type: 'updateBlock', blockId: 'b1', patch: { background: bg(0.2) }, mergeKey: 'ov' });
+  assert.strictEqual(s.past.length, 2);
+  s = run(s, { type: 'undo' });
+  assert.strictEqual(find(s, 'b1').background?.overlay?.opacity, 1);
+  s = run(s, { type: 'undo' });
+  assert.strictEqual(find(s, 'b1').background, undefined);
+});
