@@ -16,6 +16,8 @@ interface StudioTopBarProps {
   name: string;
   onRename: (name: string) => void;
   saveStatus: StudioSaveStatus;
+  /** Edit mode: which template version is being edited (e.g. "Draft v3 · belum ditayangkan"). */
+  versionLabel?: string | null;
   canUndo: boolean;
   canRedo: boolean;
   onUndo: () => void;
@@ -119,6 +121,7 @@ export function StudioTopBar(props: StudioTopBarProps) {
     name,
     onRename,
     saveStatus,
+    versionLabel,
     canUndo,
     canRedo,
     onUndo,
@@ -182,6 +185,7 @@ export function StudioTopBar(props: StudioTopBarProps) {
         <span className={`sx-doc__status sx-doc__status--${saveStatus}`} role="status">
           <i />
           {SAVE_STATUS_LABELS[saveStatus]}
+          {versionLabel && <span className="sx-doc__version">· {versionLabel}</span>}
         </span>
       </div>
 

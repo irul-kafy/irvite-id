@@ -159,6 +159,13 @@
   background: var(--sx-muted-2);
 }
 
+.sx-doc__version {
+  max-width: 220px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .sx-top__center {
   flex: 1;
   display: flex;

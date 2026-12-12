@@ -4,6 +4,7 @@ import React, { useEffect, useState, use } from 'react';
 import { useRouter } from 'next/navigation';
 import { StudioShell } from '../../components/studio/studio-shell';
 import { TemplateConfigV1 } from '../../utils/template-studio-model';
+import { pickEditingSource, type EditingSource, type VersionSummary } from '../../utils/studio-versions';
 import '../../template-studio.css';
 
 interface EditTemplatePageProps {
@@ -24,6 +25,7 @@ export default function EditTemplatePage({ params }: EditTemplatePageProps) {
   const router = useRouter();
 
   const [template, setTemplate] = useState<TemplateDetail | null>(null);
+  const [versions, setVersions] = useState<EditingSource | null>(null);
   const [userRole, setUserRole] = useState<string>('SUPER_ADMIN');
   const [studioV2Enabled, setStudioV2Enabled] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -84,7 +86,42 @@ export default function EditTemplatePage({ params }: EditTemplatePageProps) {
           throw new Error(errData.message || 'Failed to fetch template');
         }
 
-        const data = await tplRes.json();
+        const data: TemplateDetail = await tplRes.json();
+
+        // 3. Versions: the studio edits the latest DRAFT when there is one, else templates.config.
+        //    Read-only requests: opening and leaving the studio writes nothing.
+        const versionsRes = await fetch(`/api/templates/${encodeURIComponent(templateId)}/versions?limit=100`);
+        if (versionsRes.status === 401) {
+          router.push('/login');
+          return;
+        }
+        if (!versionsRes.ok) {
+          const errData = await versionsRes.json().catch(() => ({}));
+          console.error('[studio] GET versions failed', versionsRes.status, errData.message);
+          throw new Error('Riwayat versi template gagal dimuat. Muat ulang halaman.');
+        }
+        const versionList = await versionsRes.json().catch(() => ({}));
+        const source = pickEditingSource(Array.isArray(versionList?.data) ? (versionList.data as VersionSummary[]) : []);
+
+        if (source.draft) {
+          const draftRes = await fetch(
+            `/api/templates/${encodeURIComponent(templateId)}/versions/${encodeURIComponent(source.draft.id)}`,
+          );
+          if (draftRes.status === 401) {
+            router.push('/login');
+            return;
+          }
+          if (!draftRes.ok) {
+            const errData = await draftRes.json().catch(() => ({}));
+            console.error('[studio] GET draft version failed', draftRes.status, errData.message);
+            throw new Error('Draft template gagal dimuat. Muat ulang halaman.');
+          }
+          const draftVersion = await draftRes.json();
+          data.config = draftVersion.config ?? data.config;
+          source.draft = { ...source.draft, updatedAt: String(draftVersion.updatedAt ?? source.draft.updatedAt) };
+        }
+
+        setVersions(source);
         setTemplate(data);
       } catch (err: unknown) {
         setError(err instanceof Error ? err.message : 'An error occurred while loading the template');
@@ -149,6 +186,7 @@ export default function EditTemplatePage({ params }: EditTemplatePageProps) {
         status: template.status,
         config: template.config,
         assets: template.assets,
+        versions: versions ?? undefined,
       }}
     />
   );

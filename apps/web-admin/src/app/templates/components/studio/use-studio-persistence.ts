@@ -10,7 +10,15 @@ import {
   type EditorSnapshot,
 } from '../../utils/template-studio-model';
 import { buildTemplatePackageFormData, parsePackageManifest } from '../../utils/template-package';
-import { createPublishOutcome, withPublishStatus } from '../../utils/publish-status';
+import { TEMPLATE_PUBLISH_STATUS, createPublishOutcome, withPublishStatus } from '../../utils/publish-status';
+import {
+  VERSION_CONFLICT_MESSAGE,
+  describeVersionStatus,
+  isVersionConflict,
+  planStudioSave,
+  publishedToast,
+  type EditingSource,
+} from '../../utils/studio-versions';
 import { compressImageForUpload } from '../../utils/image-compression';
 import {
   buildPackageAssetDeclarations,
@@ -58,6 +66,35 @@ export interface StudioPersistenceOptions {
   router: AppRouter;
   /** Called when the template code is invalid, so the shell can reveal and focus its field. */
   onInvalidThemeCode?: () => void;
+  /** Edit mode: the draft being edited (if any) and the latest published version. */
+  initialVersions?: EditingSource;
+  /** Edit mode: stored template status (publish sets AVAILABLE when it is not). */
+  initialStatus?: string;
+}
+
+const NO_VERSIONS: EditingSource = { draft: null, published: null };
+
+/** 401 anywhere in a save sequence: the hook sends the user to /login. */
+class UnauthorizedError extends Error {}
+
+function versionsUrl(templateId: string, suffix = ''): string {
+  return `/api/templates/${encodeURIComponent(templateId)}/versions${suffix}`;
+}
+
+/** JSON request for the save sequence; never throws on HTTP errors except 401. */
+async function callApi(
+  url: string,
+  method: 'POST' | 'PATCH',
+  body: unknown,
+): Promise<{ ok: boolean; status: number; data: Record<string, unknown> }> {
+  const res = await fetch(url, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (res.status === 401) throw new UnauthorizedError();
+  const data = (await res.json().catch(() => ({}))) as Record<string, unknown> | null;
+  return { ok: res.ok, status: res.status, data: data && typeof data === 'object' ? data : {} };
 }
 
 /** Thumbnail and photo uploads share the same compression rules. */
@@ -105,7 +142,11 @@ export function useStudioPersistence({
   snapshot: currentSnapshot,
   router,
   onInvalidThemeCode,
+  initialVersions,
+  initialStatus,
 }: StudioPersistenceOptions) {
+  const [versionSource, setVersionSource] = useState<EditingSource>(initialVersions ?? NO_VERSIONS);
+  const [templateStatus, setTemplateStatus] = useState<string | undefined>(initialStatus);
   const [initialSnapshot, setInitialSnapshot] = useState<EditorSnapshot>(initialSnapshotArg);
   const [saving, setSaving] = useState(false);
   const [previewAssets, setPreviewAssets] = useState<LocalAssetBlob[]>([]);
@@ -277,29 +318,20 @@ export function useStudioPersistence({
         if (outcome === 'missing-id') {
           throw new Error('Template tersimpan, tetapi tidak dapat ditayangkan otomatis. Buka daftar template untuk menayangkannya.');
         }
-        let published = false;
+        let publishedVersionNo: number | null = null;
         if (outcome === 'publish') {
-          let publishFailed = false;
+          // A new draft copies templates.config (the package config); publishing it pins it for new events.
           try {
-            const publishRes = await fetch(`/api/templates/${created.id}`, {
-              method: 'PATCH',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(withPublishStatus({}, true)),
-            });
-            if (publishRes.status === 401) {
-              router.push('/login');
-              return;
-            }
-            if (!publishRes.ok) {
-              const pubErr = await publishRes.json().catch(() => ({}));
-              console.error('[studio] publish after create failed', pubErr.message);
-              publishFailed = true;
-            }
+            const draftRes = await callApi(versionsUrl(created.id, '/draft'), 'POST', {});
+            if (!draftRes.ok) throw new Error(`create draft ${draftRes.status} ${String(draftRes.data.message ?? '')}`);
+            const pubRes = await callApi(versionsUrl(created.id, `/${String(draftRes.data.id)}/publish`), 'POST', {});
+            if (!pubRes.ok) throw new Error(`publish ${pubRes.status} ${String(pubRes.data.message ?? '')}`);
+            const statusRes = await callApi(`/api/templates/${encodeURIComponent(created.id)}`, 'PATCH', withPublishStatus({}, true));
+            if (!statusRes.ok) throw new Error(`status ${statusRes.status} ${String(statusRes.data.message ?? '')}`);
+            publishedVersionNo = Number(pubRes.data.versionNo) || 1;
           } catch (publishError) {
+            if (publishError instanceof UnauthorizedError) throw publishError;
             console.error('[studio] publish after create failed', publishError);
-            publishFailed = true;
-          }
-          if (publishFailed) {
             // The draft exists: continue in edit mode so another save cannot create a duplicate.
             // The toast lives in this hook, so keep it on screen before navigating away.
             showToast('Draft tersimpan, tetapi template gagal ditayangkan. Silakan tayangkan lagi.', 'error');
@@ -307,60 +339,143 @@ export function useStudioPersistence({
             setTimeout(() => router.push(`/templates/${created.id}/edit`), 2500);
             return;
           }
-          published = true;
         }
         setInitialSnapshot(currentSnapshot);
         setLastSavedAt(Date.now());
-        showToast(published ? 'Template disimpan & ditayangkan.' : 'Draft template berhasil disimpan.');
+        showToast(publishedVersionNo !== null ? publishedToast(publishedVersionNo) : 'Draft template berhasil disimpan.');
         setTimeout(() => router.push('/templates'), 900);
         return;
       }
 
-      // Edit mode
-      const patchRes = await fetch(`/api/templates/${templateId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(withPublishStatus(payload, publishAfterSave && isSuperAdmin)),
-      });
-      if (patchRes.status === 401) {
-        router.push('/login');
-        return;
-      }
-      if (!patchRes.ok) {
-        const errData = await patchRes.json().catch(() => ({}));
-        console.error('[studio] PATCH template failed', errData.message);
-        throw new Error(
-          friendlyPackageError(errData.message, 'Gagal memperbarui template. Periksa isian lalu coba lagi.'),
-        );
-      }
-
+      // Edit mode: config goes to a DRAFT version only; templates.config changes on "Tayangkan" (publish).
+      if (!templateId) throw new Error('Template tidak ditemukan. Muat ulang halaman.');
       const dirtyAssets = previewAssets.filter((a) => a.dirty);
-      if (dirtyAssets.length > 0 && templateId) {
-        const assetForm = new FormData();
-        const meta = dirtyAssets.map((a, idx) => {
-          const fieldName = `asset_${idx}`;
-          assetForm.append(fieldName, a.blob, a.name || `${a.slot}_${a.order}`);
-          return { fieldName, slot: a.slot, order: a.order };
-        });
-        assetForm.append('assets', JSON.stringify(meta));
-        const assetRes = await fetch(`/api/templates/${templateId}/assets`, {
-          method: 'POST',
-          body: assetForm,
-        });
-        if (!assetRes.ok) {
-          const errAsset = await assetRes.json().catch(() => ({}));
-          console.error('[studio] asset upload failed', errAsset.message);
-          throw new Error(
-            `Konfigurasi tersimpan, tetapi upload aset gagal. ${friendlyPackageError(errAsset.message, '')}`.trim(),
-          );
+      const steps = planStudioSave({
+        mode: 'edit',
+        isSuperAdmin,
+        publish: publishAfterSave,
+        hasDraft: versionSource.draft !== null,
+        fieldsChanged: currentSnapshot.name !== initialSnapshot.name,
+        hasDirtyAssets: dirtyAssets.length > 0,
+        isAvailable: templateStatus === TEMPLATE_PUBLISH_STATUS,
+      });
+      let draft = versionSource.draft;
+      let published = versionSource.published;
+      let publishedNow = false;
+      const commitVersions = () => setVersionSource({ draft, published });
+      const markSaved = () => {
+        setPreviewAssets((prev) => prev.map((a) => ({ ...a, dirty: false })));
+        setInitialSnapshot(currentSnapshot);
+        setLastSavedAt(Date.now());
+      };
+
+      for (const step of steps) {
+        switch (step) {
+          case 'createDraft': {
+            const res = await callApi(versionsUrl(templateId, '/draft'), 'POST', {});
+            if (!res.ok) {
+              console.error('[studio] POST versions/draft failed', res.status, res.data.message);
+              throw new Error(friendlyPackageError(res.data.message, 'Gagal membuat draft versi. Coba lagi.'));
+            }
+            draft = { id: String(res.data.id), versionNo: Number(res.data.versionNo), updatedAt: String(res.data.updatedAt) };
+            commitVersions();
+            break;
+          }
+          case 'saveDraft': {
+            if (!draft) throw new Error('Draft versi tidak ditemukan. Muat ulang halaman.');
+            const res = await callApi(versionsUrl(templateId, `/${draft.id}`), 'PATCH', {
+              config: payload.config,
+              expectedUpdatedAt: draft.updatedAt,
+            });
+            if (isVersionConflict(res.status, res.data)) {
+              console.error('[studio] PATCH version conflict', res.data);
+              throw new Error(VERSION_CONFLICT_MESSAGE);
+            }
+            if (!res.ok) {
+              console.error('[studio] PATCH version failed', res.status, res.data.message);
+              throw new Error(
+                friendlyPackageError(res.data.message, 'Gagal menyimpan draft. Periksa isian lalu coba lagi.'),
+              );
+            }
+            draft = { ...draft, updatedAt: String(res.data.updatedAt) };
+            commitVersions();
+            break;
+          }
+          case 'patchTemplateFields': {
+            // Template fields outside the version (name) still go to the template, WITHOUT config.
+            const res = await callApi(`/api/templates/${encodeURIComponent(templateId)}`, 'PATCH', {
+              name: currentSnapshot.name,
+            });
+            if (!res.ok) {
+              console.error('[studio] PATCH template name failed', res.status, res.data.message);
+              throw new Error(
+                `Draft tersimpan, tetapi nama template gagal diperbarui. ${friendlyPackageError(res.data.message, '')}`.trim(),
+              );
+            }
+            break;
+          }
+          case 'uploadAssets': {
+            const assetForm = new FormData();
+            const meta = dirtyAssets.map((a, idx) => {
+              const fieldName = `asset_${idx}`;
+              assetForm.append(fieldName, a.blob, a.name || `${a.slot}_${a.order}`);
+              return { fieldName, slot: a.slot, order: a.order };
+            });
+            assetForm.append('assets', JSON.stringify(meta));
+            const assetRes = await fetch(`/api/templates/${templateId}/assets`, {
+              method: 'POST',
+              body: assetForm,
+            });
+            if (assetRes.status === 401) throw new UnauthorizedError();
+            if (!assetRes.ok) {
+              const errAsset = await assetRes.json().catch(() => ({}));
+              console.error('[studio] asset upload failed', errAsset.message);
+              throw new Error(
+                `Konfigurasi tersimpan, tetapi upload aset gagal. ${friendlyPackageError(errAsset.message, '')}`.trim(),
+              );
+            }
+            break;
+          }
+          case 'publishVersion': {
+            if (!draft) throw new Error('Draft versi tidak ditemukan. Muat ulang halaman.');
+            // Everything before publish succeeded: the draft is saved even if publishing fails.
+            markSaved();
+            const res = await callApi(versionsUrl(templateId, `/${draft.id}/publish`), 'POST', {});
+            if (!res.ok) {
+              console.error('[studio] publish version failed', res.status, res.data.message);
+              throw new Error('Draft tersimpan, tetapi template gagal ditayangkan. Silakan tayangkan lagi.');
+            }
+            published = { id: String(res.data.id), versionNo: Number(res.data.versionNo) };
+            draft = null;
+            publishedNow = true;
+            commitVersions();
+            break;
+          }
+          case 'setAvailable': {
+            const res = await callApi(`/api/templates/${encodeURIComponent(templateId)}`, 'PATCH', withPublishStatus({}, true));
+            if (!res.ok) {
+              console.error('[studio] PATCH template status failed', res.status, res.data.message);
+              throw new Error('Versi sudah ditayangkan, tetapi template belum muncul di katalog. Coba tayangkan lagi.');
+            }
+            setTemplateStatus(TEMPLATE_PUBLISH_STATUS);
+            break;
+          }
+          default:
+            break;
         }
       }
 
-      setPreviewAssets((prev) => prev.map((a) => ({ ...a, dirty: false })));
-      setInitialSnapshot(currentSnapshot);
-      setLastSavedAt(Date.now());
-      showToast(publishAfterSave ? 'Perubahan disimpan & ditayangkan.' : 'Perubahan template tersimpan.');
+      markSaved();
+      showToast(
+        publishedNow && published
+          ? publishedToast(published.versionNo)
+          : 'Draft tersimpan. Undangan yang sudah tayang tidak berubah.',
+      );
     } catch (err: unknown) {
+      if (err instanceof UnauthorizedError) {
+        router.push('/login');
+        return;
+      }
       setErrorMessage(err instanceof Error ? err.message : 'Terjadi kesalahan saat menyimpan.');
     } finally {
       setSaving(false);
@@ -419,6 +534,8 @@ export function useStudioPersistence({
     showToast,
     handleSave,
     handleDuplicate,
+    versionSource,
+    versionLabel: mode === 'edit' ? describeVersionStatus(versionSource) : null,
   };
 }
 

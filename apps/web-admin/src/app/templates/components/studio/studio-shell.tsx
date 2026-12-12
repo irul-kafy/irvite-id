@@ -27,6 +27,7 @@ import { PanelAdd, PRESET_DRAG_TYPE } from './panel-add';
 import { PanelBlocks } from './panel-blocks';
 import { SelectionToolbar } from './selection-toolbar';
 import { useStudioPersistence, type StudioAssetItem } from './use-studio-persistence';
+import type { EditingSource } from '../../utils/studio-versions';
 import './studio.css';
 
 export interface StudioShellProps {
@@ -40,6 +41,8 @@ export interface StudioShellProps {
     status?: string;
     config?: TemplateConfigV1 | null;
     assets?: StudioAssetItem[];
+    /** Edit mode: `config` above is this draft's config when a draft exists. */
+    versions?: EditingSource;
   };
 }
 
@@ -103,6 +106,8 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
     snapshot,
     router,
     onInvalidThemeCode: revealThemeCode,
+    initialVersions: initialData?.versions,
+    initialStatus: initialData?.status,
   });
 
   const imageAssets = useImageAssets({
@@ -398,6 +403,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
         name={snapshot.name}
         onRename={(name) => dispatch({ type: 'rename', name })}
         saveStatus={saveStatus}
+        versionLabel={persistence.versionLabel}
         canUndo={past.length > 0}
         canRedo={future.length > 0}
         onUndo={() => dispatch({ type: 'undo' })}
