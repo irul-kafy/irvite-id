@@ -297,22 +297,32 @@ export function useStudioPersistence({
         }
         let published = false;
         if (outcome === 'publish') {
-          const publishRes = await fetch(`/api/templates/${created.id}`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(withPublishStatus({}, true)),
-          });
-          if (publishRes.status === 401) {
-            router.push('/login');
-            return;
+          let publishFailed = false;
+          try {
+            const publishRes = await fetch(`/api/templates/${created.id}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(withPublishStatus({}, true)),
+            });
+            if (publishRes.status === 401) {
+              router.push('/login');
+              return;
+            }
+            if (!publishRes.ok) {
+              const pubErr = await publishRes.json().catch(() => ({}));
+              console.error('[studio] publish after create failed', pubErr.message);
+              publishFailed = true;
+            }
+          } catch (publishError) {
+            console.error('[studio] publish after create failed', publishError);
+            publishFailed = true;
           }
-          if (!publishRes.ok) {
-            const pubErr = await publishRes.json().catch(() => ({}));
-            console.error('[studio] publish after create failed', pubErr.message);
+          if (publishFailed) {
             // The draft exists: continue in edit mode so another save cannot create a duplicate.
+            // The toast lives in this hook, so keep it on screen before navigating away.
             showToast('Draft tersimpan, tetapi template gagal ditayangkan. Silakan tayangkan lagi.', 'error');
             setInitialSnapshot(currentSnapshot);
-            setTimeout(() => router.push(`/templates/${created.id}/edit`), 900);
+            setTimeout(() => router.push(`/templates/${created.id}/edit`), 2500);
             return;
           }
           published = true;
