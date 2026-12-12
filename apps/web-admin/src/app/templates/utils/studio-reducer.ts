@@ -3,7 +3,7 @@
  * Content changes push undo history; selection/view changes do not.
  */
 
-import type { CanvasElement, EditorSnapshot, TemplateConfigV1 } from './template-studio-model';
+import type { CanvasElement, CanvasWidgetKey, EditorSnapshot, TemplateConfigV1 } from './template-studio-model';
 import {
   BLOCK_LIMITS,
   addBlock,
@@ -123,13 +123,14 @@ function addBlockAllowed(config: TemplateConfigV1, kind: StudioBlockKind): boole
   if (kind === 'cover' || kind === 'eventDetails') {
     if (blocks.some((b) => b.kind === kind)) return false;
   }
-  const widgetOfKind: Partial<Record<StudioBlockKind, string>> = {
+  const widgetOfKind: Partial<Record<StudioBlockKind, CanvasWidgetKey>> = {
     countdown: 'countdown',
     gallery: 'gallery',
     rsvp: 'rsvp',
     guestQr: 'guestQr',
     gift: 'gift',
     wishes: 'wishes',
+    location: 'map',
   };
   const widget = widgetOfKind[kind];
   if (widget && [...widgetsInUse(config)].some((w) => w === widget)) return false;
@@ -236,6 +237,7 @@ function reduce(state: StudioState, action: StudioAction): StudioState {
     case 'setPositionMode': {
       const sel = selectedElement(state);
       if (!sel) return state;
+      if ((sel.element.positionMode ?? 'free') === action.mode) return state;
       const changed = setElementPositionMode(sel.element, action.mode, designHeightOfBlock(sel.block));
       return commitConfig(state, updateElementInBlock(config, sel.block.id, sel.element.id, changed));
     }

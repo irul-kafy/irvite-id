@@ -198,3 +198,19 @@ test('updateBlock and updateConfig push history', () => {
   s = run(s, { type: 'updateConfig', recipe: (c) => ({ ...c, version: 1 as const, theme: { ...c.theme } }) });
   assert.strictEqual(s.past.length, 2);
 });
+
+test('addBlock location is refused when a map widget already exists', () => {
+  const c = {
+    version: 1, layoutMode: 'blocks',
+    blocks: [blk('cover', 'cover'), blk('ev', 'eventDetails'), blk('m', 'custom', [el('w', { kind: 'widget', widgetKey: 'map' })])],
+  } as unknown as TemplateConfigV1;
+  const s = run(createStudioState({ name: 'x', config: c }), { type: 'addBlock', kind: 'location' });
+  assert.strictEqual(s.past.length, 0);
+  assert.strictEqual(ids(s).length, 3);
+});
+
+test('setPositionMode to the current mode is a no-op (undefined counts as free)', () => {
+  const s = run(base(), { type: 'selectElement', blockId: 'b1', elementId: 'e1' }, { type: 'setPositionMode', mode: 'free' });
+  assert.strictEqual(s.past.length, 0);
+  assert.strictEqual(find(s, 'b1').elements[0].anchorY, undefined);
+});
