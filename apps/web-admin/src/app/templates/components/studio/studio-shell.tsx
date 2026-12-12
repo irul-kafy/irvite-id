@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getCanonicalInvitationOrigin } from '@/utils/url';
-import type { CanvasElement, TemplateConfigV1 } from '../../utils/template-studio-model';
+import { validateEditorState, type CanvasElement, type TemplateConfigV1 } from '../../utils/template-studio-model';
 import { createStudioState, studioReducer } from '../../utils/studio-reducer';
 import { shortcutToAction } from '../../utils/studio-shortcuts';
 import { buildStudioInitial } from '../../utils/studio-initial';
@@ -251,6 +251,12 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
     router.push('/templates');
   };
 
+  // Save/publish stays disabled while the editor state would be refused (validateBlocks included).
+  const validationErrors = useMemo(
+    () => validateEditorState(snapshot).errors.map((e) => e.message),
+    [snapshot],
+  );
+
   const saveStatus: StudioSaveStatus = persistence.saving ? 'saving' : persistence.dirty ? 'dirty' : 'saved';
   const showLegacyBanner = mode === 'edit' && initial.converted && persistence.lastSavedAt === null;
 
@@ -398,6 +404,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
         onThemeCodeChange={persistence.setNewThemeCode}
         menuOpen={menuOpen}
         onMenuOpenChange={setMenuOpen}
+        validationErrors={validationErrors}
       />
 
       <div className="sx-body">

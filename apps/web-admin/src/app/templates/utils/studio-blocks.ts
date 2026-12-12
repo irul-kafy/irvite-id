@@ -351,6 +351,49 @@ export function designHeightOfBlock(block: StudioBlock): number {
   return Math.max(bottom, BLOCK_LIMITS.fixedHeightMin);
 }
 
+/**
+ * Rough design-space height (px) of a block's flow content: margins plus each flow/sticky
+ * element's height. Widgets have no stored height, so a typical rendered height is used.
+ * Only an estimate: the real flow height is measured by the renderer.
+ */
+const WIDGET_HEIGHT_ESTIMATE: Record<CanvasWidgetKey, number> = {
+  eventDetails: 360,
+  countdown: 160,
+  gallery: 420,
+  rsvp: 520,
+  rsvpQr: 520,
+  guestQr: 360,
+  gift: 320,
+  wishes: 480,
+  map: 360,
+};
+const FLOW_ELEMENT_HEIGHT_DEFAULT = 60;
+
+export function estimateFlowHeightPx(block: StudioBlock): number {
+  let total = 0;
+  for (const e of block.elements) {
+    if ((e.positionMode ?? 'free') === 'free' || e.hidden) continue;
+    const own =
+      e.heightPx ??
+      (e.kind === 'widget' && e.widgetKey ? WIDGET_HEIGHT_ESTIMATE[e.widgetKey] : FLOW_ELEMENT_HEIGHT_DEFAULT);
+    total += (e.marginTopPx ?? 0) + own + (e.marginBottomPx ?? 0);
+  }
+  return total;
+}
+
+/**
+ * Starting px when a block switches to a fixed ("Atur") height: its current height, so the
+ * content is not clipped. 1 layar → one reference screen; Ikut isi → free-element bottom or
+ * estimated flow content, whichever is taller. Clamped to the fixed-height range.
+ */
+export function fixedHeightSeedPx(block: StudioBlock): number {
+  const raw =
+    block.height.mode === 'auto'
+      ? Math.max(designHeightOfBlock(block), estimateFlowHeightPx(block))
+      : designHeightOfBlock(block);
+  return Math.min(BLOCK_LIMITS.fixedHeightMax, Math.max(BLOCK_LIMITS.fixedHeightMin, Math.round(raw)));
+}
+
 // ── Validation ──
 
 export function validateBlocks(config: TemplateConfigV1): string[] {

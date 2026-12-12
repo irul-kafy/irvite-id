@@ -1,4 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { BadRequestException } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
@@ -334,6 +336,31 @@ describe('validateTemplateConfig blocks mode', () => {
   it('still requires legacy sections in blocks mode', () => {
     const cfg = blocksConfig({ sections: [] });
     expect(run(cfg)).toThrow('The eventDetails section must be present');
+  });
+});
+
+describe('converted legacy preset (web-admin legacyConfigToBlocks output)', () => {
+  // Produced by the web-admin converter from the default catalog preset with its legacy
+  // canvasElements hydrated (what the studio saves after opening a legacy template).
+  const converted = (): any =>
+    JSON.parse(
+      readFileSync(
+        join(__dirname, '__fixtures__', 'converted-default-preset.json'),
+        'utf8',
+      ),
+    );
+
+  it('is a blocks config that still carries the legacy canvasElements', () => {
+    const cfg = converted();
+    expect(cfg.layoutMode).toBe('blocks');
+    expect(cfg.blocks[0].kind).toBe('cover');
+    expect(cfg.canvasElements.length).toBeGreaterThan(0);
+  });
+
+  it('passes the DTO whitelist and validateTemplateConfig', () => {
+    const cfg = converted();
+    expect(dtoErrors(cfg)).toHaveLength(0);
+    expect(() => validateTemplateConfig(toDto(cfg))).not.toThrow();
   });
 });
 

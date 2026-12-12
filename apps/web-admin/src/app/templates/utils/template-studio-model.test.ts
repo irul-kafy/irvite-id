@@ -17,6 +17,8 @@ import {
   buildPreviewMessage,
   validateEditorState,
   PRESET_META,
+  createDefaultCanvasElements,
+  type TemplateConfigV1,
 } from './template-studio-model';
 
 test('Template Studio Pure Model', async (t) => {
@@ -266,4 +268,62 @@ test('deriveThemeCode builds a valid unique code from the template name', async 
   assert.ok(valid.test(deriveThemeCode('123 !!', 'zz')));
   assert.ok(valid.test(deriveThemeCode('', 'zz')));
   assert.ok(valid.test(deriveThemeCode('x'.repeat(200), 'abcd')));
+});
+
+test('Task 12: block-layout save path', async (t) => {
+  const { legacyConfigToBlocks } = await import('./legacy-to-blocks');
+  const { buildStudioInitial } = await import('./studio-initial');
+  const { createStudioState, studioReducer } = await import('./studio-reducer');
+  const { createBlock } = await import('./studio-blocks');
+  const { FIXED_CATALOG_TEMPLATES } = await import('./catalog-registry');
+
+  await t.test('payload of a converted preset carries layoutMode and its blocks unchanged', () => {
+    const converted = legacyConfigToBlocks(createPresetConfig('classic-elegance'));
+    const snap = createEditorSnapshot('Konversi', converted);
+    for (const mode of ['create', 'edit'] as const) {
+      const payload = buildTemplatePayload(snap, mode);
+      assert.strictEqual(payload.config.layoutMode, 'blocks');
+      assert.deepStrictEqual(payload.config.blocks, converted.blocks);
+    }
+  });
+
+  await t.test('converted presets (and the default catalog template) pass validateEditorState', () => {
+    const configs = [
+      ...getPresetIds().map((id) => createPresetConfig(id)),
+      FIXED_CATALOG_TEMPLATES[0].config,
+    ];
+    for (const cfg of configs) {
+      const res = validateEditorState(createEditorSnapshot('Konversi', legacyConfigToBlocks(cfg)));
+      assert.deepStrictEqual(res.errors, []);
+      assert.strictEqual(res.valid, true);
+    }
+  });
+
+  await t.test('17 blocks is invalid with "Maksimal 16 bagian"', () => {
+    const converted = legacyConfigToBlocks(createPresetConfig('classic-elegance'));
+    const blocks = [...(converted.blocks ?? [])];
+    while (blocks.length < 17) blocks.push(createBlock('custom'));
+    const res = validateEditorState(createEditorSnapshot('Banyak', { ...converted, blocks }));
+    assert.strictEqual(res.valid, false);
+    assert.ok(res.errors.some((e) => e.message === 'Maksimal 16 bagian'));
+    assert.ok(res.errors.some((e) => e.field === 'blocks'));
+  });
+
+  await t.test('Review Focus 5: loading a legacy template and not saving leaves the stored config untouched', () => {
+    // A legacy config as the old studio stored it (with canvas elements).
+    const preset = createPresetConfig('romantic-garden');
+    const stored: TemplateConfigV1 = { ...preset, canvasElements: createDefaultCanvasElements(preset) };
+    const input = JSON.parse(JSON.stringify(stored)) as TemplateConfigV1;
+    const init = buildStudioInitial('edit', 'Lama', input);
+    let state = createStudioState(init.editing);
+    const cover = state.snapshot.config.blocks?.[0];
+    assert.ok(cover);
+    state = studioReducer(state, { type: 'rename', name: 'Diubah' });
+    state = studioReducer(state, { type: 'undo' });
+    assert.deepStrictEqual(input, stored, 'input config object is not mutated');
+    // The persistence baseline is the stored config itself, not the converted one.
+    assert.deepStrictEqual(init.original.config, stored);
+    assert.strictEqual(init.original.config.blocks, undefined);
+    assert.strictEqual(state.snapshot.config.layoutMode, 'blocks');
+  });
 });

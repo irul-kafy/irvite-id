@@ -9,161 +9,6 @@ import { BLOCK_LIMITS, type AnchorY, type StudioBlock } from '../utils/studio-bl
 import { canRemoveElement, type StudioAction } from '../utils/studio-reducer';
 import { Field, InspectorTabs, NumberBox, Seg, Slider, Toggle } from './studio/inspector-controls';
 
-interface StudioElementInspectorProps {
-  element: CanvasElement;
-  activeTab: 'isi' | 'gaya' | 'gerak' | 'atur';
-  onTabChange: (tab: 'isi' | 'gaya' | 'gerak' | 'atur') => void;
-  onPatch: (patch: Partial<CanvasElement>) => void;
-  onDelete: () => void;
-  onClose: () => void;
-}
-
-export function StudioElementInspector({
-  element,
-  activeTab,
-  onTabChange,
-  onPatch,
-  onDelete,
-  onClose,
-}: StudioElementInspectorProps) {
-  return (
-    <>
-      <div className="irv-drawer-head">
-        <div>
-          <span className="irv-inspector-eyebrow">
-            {element.scope === 'cover' ? 'Sampul' : 'Isi Undangan'} • {element.kind}
-          </span>
-          <h2 className="irv-drawer-title">{element.label}</h2>
-        </div>
-        <button
-          type="button"
-          className="irv-icon-pill-btn"
-          onClick={onClose}
-          aria-label="Tutup inspeksi elemen"
-        >
-          ✕
-        </button>
-      </div>
-
-      <div className="irv-inspector-tabs">
-        {(['isi', 'gaya', 'gerak', 'atur'] as const).map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            className={`irv-inspector-tab ${activeTab === tab ? 'irv-inspector-tab--active' : ''}`}
-            onClick={() => onTabChange(tab)}
-          >
-            {tab.charAt(0).toUpperCase() + tab.slice(1)}
-          </button>
-        ))}
-      </div>
-
-      <div className="irv-drawer-body">
-        {activeTab !== 'atur' && (
-          <ElementTabBody element={element} tab={activeTab} variant="legacy" onPatch={(patch) => onPatch(patch)} />
-        )}
-
-        {activeTab === 'atur' && (
-          <div className="studio-drawer-stack">
-            <div className="studio-field">
-              <span className="studio-label">Posisi Elemen</span>
-              <div className="irv-chip-row">
-                {([
-                  { id: 'free', label: 'Bebas' },
-                  { id: 'flow', label: 'Ikut alur' },
-                ] as const).map((pm) => (
-                  <button
-                    key={pm.id}
-                    type="button"
-                    className={`irv-chip ${(element.positionMode ?? 'free') === pm.id ? 'irv-chip--active' : ''}`}
-                    onClick={() => onPatch({ positionMode: pm.id })}
-                  >
-                    {pm.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="studio-section-block">
-              <div className="studio-section-block__head">
-                <span>Lebar Elemen</span>
-                <span className="studio-pill-count">{element.width}%</span>
-              </div>
-              <input
-                type="range"
-                min={8}
-                max={100}
-                value={element.width}
-                onChange={(e) => onPatch({ width: Number(e.target.value) })}
-                className="irv-range"
-              />
-            </div>
-
-            <div className="studio-section-block">
-              <div className="studio-section-block__head">
-                <span>Posisi X</span>
-                <span className="studio-pill-count">{element.x}%</span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={element.x}
-                onChange={(e) => onPatch({ x: Number(e.target.value) })}
-                className="irv-range"
-              />
-            </div>
-
-            <div className="studio-section-block">
-              <div className="studio-section-block__head">
-                <span>Posisi Y</span>
-                <span className="studio-pill-count">{element.y}%</span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={element.y}
-                onChange={(e) => onPatch({ y: Number(e.target.value) })}
-                className="irv-range"
-              />
-            </div>
-
-            <div className="studio-section-block">
-              <div className="studio-section-block__head">
-                <span>Putar (°)</span>
-                <span className="studio-pill-count">{element.rotation ?? 0}°</span>
-              </div>
-              <input
-                type="range"
-                min={-180}
-                max={180}
-                value={element.rotation ?? 0}
-                onChange={(e) => onPatch({ rotation: Number(e.target.value) })}
-                className="irv-range"
-              />
-            </div>
-
-            <label className="irv-toggle-row">
-              <span>Kunci Posisi di Kanvas</span>
-              <input
-                type="checkbox"
-                checked={Boolean(element.locked)}
-                onChange={(e) => onPatch({ locked: e.target.checked })}
-              />
-            </label>
-
-            <button type="button" className="irv-btn-danger-outline" onClick={onDelete}>
-              Hapus Elemen Ini
-            </button>
-          </div>
-        )}
-      </div>
-    </>
-  );
-}
-
-const LEGACY_BINDING_KEYS: readonly CanvasBindingKey[] = ['none', 'coupleTitle', 'eventDate', 'guestName', 'introText', 'closingText'];
 const BLOCKS_BINDING_KEYS: readonly CanvasBindingKey[] = [
   'none',
   'coupleTitle',
@@ -212,16 +57,13 @@ export type ElementPatchFn = (patch: Partial<CanvasElement>, mergeKey?: string) 
 interface ElementTabBodyProps {
   element: CanvasElement;
   tab: 'isi' | 'gaya' | 'gerak';
-  /** `blocks`: new studio (no scope, all binding keys, fallback text, photo from Aset). */
-  variant: 'legacy' | 'blocks';
   onPatch: ElementPatchFn;
-  /** Orders of the template's `image` assets (blocks variant, photoFrame). */
+  /** Orders of the template's `image` assets (photoFrame). */
   imageOrders?: readonly number[];
 }
 
-/** Isi / Gaya / Gerak fields shared by the legacy studio and the blocks studio. */
-export function ElementTabBody({ element, tab, variant, onPatch, imageOrders = [] }: ElementTabBodyProps) {
-  const blocks = variant === 'blocks';
+/** Isi / Gaya / Gerak fields of the blocks studio element inspector. */
+export function ElementTabBody({ element, tab, onPatch, imageOrders = [] }: ElementTabBodyProps) {
   const bound = Boolean(element.bindingKey && element.bindingKey !== 'none');
   return (
     <>
@@ -237,27 +79,6 @@ export function ElementTabBody({ element, tab, variant, onPatch, imageOrders = [
               />
             </div>
 
-            {!blocks && (
-            <div className="studio-field">
-              <span className="studio-label">Area Tampil</span>
-              <div className="irv-chip-row">
-                {([
-                  { id: 'cover', label: 'Sampul' },
-                  { id: 'page', label: 'Isi Undangan' },
-                ] as const).map((sc) => (
-                  <button
-                    key={sc.id}
-                    type="button"
-                    className={`irv-chip ${element.scope === sc.id ? 'irv-chip--active' : ''}`}
-                    onClick={() => onPatch({ scope: sc.id })}
-                  >
-                    {sc.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            )}
-
             {(element.kind === 'text' || element.kind === 'button') && (
               <>
                 {element.kind === 'text' && (
@@ -270,7 +91,7 @@ export function ElementTabBody({ element, tab, variant, onPatch, imageOrders = [
                         onPatch({ bindingKey: e.target.value as CanvasBindingKey })
                       }
                     >
-                      {(blocks ? BLOCKS_BINDING_KEYS : LEGACY_BINDING_KEYS).map((key) => (
+                      {BLOCKS_BINDING_KEYS.map((key) => (
                         <option key={key} value={key}>
                           {BINDING_OPTION_LABELS[key]}
                         </option>
@@ -294,7 +115,7 @@ export function ElementTabBody({ element, tab, variant, onPatch, imageOrders = [
                   </div>
                 )}
 
-                {blocks && element.kind === 'text' && bound && (
+                {element.kind === 'text' && bound && (
                   <>
                     <div className="sx-hint">
                       <b>Teks ini tersambung ke data {BINDING_DATA_LABELS[element.bindingKey!]}.</b> Isinya otomatis
@@ -319,7 +140,7 @@ export function ElementTabBody({ element, tab, variant, onPatch, imageOrders = [
               </>
             )}
 
-            {blocks && element.kind === 'photoFrame' && (
+            {element.kind === 'photoFrame' && (
               <div className="studio-field">
                 <label className="studio-label" htmlFor={`photo-${element.id}`}>
                   Foto di bingkai
@@ -342,7 +163,7 @@ export function ElementTabBody({ element, tab, variant, onPatch, imageOrders = [
               </div>
             )}
 
-            {blocks && element.kind === 'widget' && (
+            {element.kind === 'widget' && (
               <div className="sx-hint">
                 <b>Isi undangan ini tersambung ke data.</b> Isinya otomatis mengikuti data acara klien.
               </div>
@@ -718,7 +539,6 @@ export function BlocksElementInspector({ block, blockLabel, element, tab, onTabC
           <ElementTabBody
             element={element}
             tab={tab}
-            variant="blocks"
             imageOrders={imageOrders}
             onPatch={(patch, mergeKey) =>
               dispatch({ type: 'updateElement', blockId: block.id, elementId: element.id, patch, mergeKey })

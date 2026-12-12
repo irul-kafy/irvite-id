@@ -3,7 +3,7 @@
 import React from 'react';
 import {
   BLOCK_LIMITS,
-  designHeightOfBlock,
+  fixedHeightSeedPx,
   setBlockImageBackground,
   type BlockBackground,
   type BlockOverlay,
@@ -122,8 +122,8 @@ export function BlockInspector({
   const showOverlay = bg.type === 'image' || (bg.type === 'none' && isCover);
   const selectedImage = images.find((a) => a.order === bg.imageAssetOrder);
 
-  const designHeight = designHeightOfBlock(block);
-  const fixedPx = Math.min(BLOCK_LIMITS.fixedHeightMax, Math.max(BLOCK_LIMITS.fixedHeightMin, Math.round(block.height.px ?? designHeight)));
+  // Switching to Atur starts at the block's current height so its content is not clipped.
+  const fixedPx = fixedHeightSeedPx(block);
 
   return (
     <aside className="sx-insp" aria-label="Pengaturan bagian">

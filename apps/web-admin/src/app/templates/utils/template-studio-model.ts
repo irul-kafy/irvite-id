@@ -3,7 +3,7 @@
  * No React, no DOM, no side effects. Testable with node:test.
  */
 
-import type { AnchorY, StudioBlock } from './studio-blocks';
+import { validateBlocks, type AnchorY, type StudioBlock } from './studio-blocks';
 
 // ── Types ──
 
@@ -509,45 +509,6 @@ export function buildPreviewMessage(snapshot: EditorSnapshot): PreviewMessage {
   };
 }
 
-export function updateLayoutConfig(
-  config: TemplateConfigV1,
-  patch: Partial<TemplateLayoutConfig>,
-): TemplateConfigV1 {
-  return {
-    ...config,
-    layout: {
-      ...(config.layout ?? {}),
-      ...patch,
-    },
-  };
-}
-
-export function updateEntranceConfig(
-  config: TemplateConfigV1,
-  patch: Partial<TemplateEntranceConfig>,
-): TemplateConfigV1 {
-  return {
-    ...config,
-    entrance: {
-      ...(config.entrance ?? {}),
-      ...patch,
-    },
-  };
-}
-
-export function updateBackgroundMedia(
-  config: TemplateConfigV1,
-  patch: Partial<TemplateBackgroundMedia>,
-): TemplateConfigV1 {
-  return {
-    ...config,
-    backgroundMedia: {
-      ...(config.backgroundMedia ?? {}),
-      ...patch,
-    },
-  };
-}
-
 export function updateCatalogMeta(
   config: TemplateConfigV1,
   patch: Partial<TemplateCatalogMeta>,
@@ -561,34 +522,6 @@ export function updateCatalogMeta(
   };
 }
 
-export function upsertAnimatedLayer(
-  config: TemplateConfigV1,
-  layer: AnimatedLayerConfig,
-): TemplateConfigV1 {
-  const existing = config.animatedLayers ?? [];
-  const idx = existing.findIndex((item) => item.id === layer.id);
-  const next =
-    idx >= 0
-      ? existing.map((item, i) => (i === idx ? layer : item))
-      : existing.length >= 8
-        ? existing
-        : [...existing, layer];
-  return {
-    ...config,
-    animatedLayers: next,
-  };
-}
-
-export function removeAnimatedLayer(
-  config: TemplateConfigV1,
-  layerId: string,
-): TemplateConfigV1 {
-  return {
-    ...config,
-    animatedLayers: (config.animatedLayers ?? []).filter((item) => item.id !== layerId),
-  };
-}
-
 export function updateSampleData(
   config: TemplateConfigV1,
   patch: Partial<TemplateSampleData>,
@@ -599,32 +532,6 @@ export function updateSampleData(
       ...(config.sampleData ?? {}),
       ...patch,
     },
-  };
-}
-
-export function upsertCanvasElement(
-  config: TemplateConfigV1,
-  element: CanvasElement,
-): TemplateConfigV1 {
-  const existing = config.canvasElements ?? [];
-  const idx = existing.findIndex((el) => el.id === element.id);
-  const next =
-    idx >= 0
-      ? existing.map((el, i) => (i === idx ? element : el))
-      : [...existing.slice(0, 39), element];
-  return {
-    ...config,
-    canvasElements: next,
-  };
-}
-
-export function removeCanvasElement(
-  config: TemplateConfigV1,
-  elementId: string,
-): TemplateConfigV1 {
-  return {
-    ...config,
-    canvasElements: (config.canvasElements ?? []).filter((el) => el.id !== elementId),
   };
 }
 
@@ -829,35 +736,40 @@ export function validateEditorState(snapshot: EditorSnapshot): ValidationResult 
   const errors: ValidationError[] = [];
 
   if (!snapshot.name || snapshot.name.trim().length === 0) {
-    errors.push({ field: 'name', message: 'Template name is required' });
+    errors.push({ field: 'name', message: 'Nama template wajib diisi' });
   }
 
   const { theme } = snapshot.config;
   const colorKeys: ThemeColorKey[] = ['primaryColor', 'secondaryColor', 'backgroundColor', 'textColor'];
   for (const key of colorKeys) {
     if (!isValidHexColor(theme[key])) {
-      errors.push({ field: `theme.${key}`, message: `Invalid hex color: ${theme[key]}` });
+      errors.push({ field: `theme.${key}`, message: `Warna tidak valid: ${theme[key]}` });
     }
   }
 
   if (!isAllowedFont(snapshot.config.typography.headingFont)) {
-    errors.push({ field: 'typography.headingFont', message: 'Invalid heading font' });
+    errors.push({ field: 'typography.headingFont', message: 'Font judul tidak valid' });
   }
   if (!isAllowedFont(snapshot.config.typography.bodyFont)) {
-    errors.push({ field: 'typography.bodyFont', message: 'Invalid body font' });
+    errors.push({ field: 'typography.bodyFont', message: 'Font isi tidak valid' });
   }
 
+  // The API still requires the legacy sections list in blocks mode, so keep checking it.
   const hasEventDetails = snapshot.config.sections.some(
     (s) => s.id === 'eventDetails' && s.enabled
   );
   if (!hasEventDetails) {
-    errors.push({ field: 'sections', message: 'Event Details section must be enabled' });
+    errors.push({ field: 'sections', message: 'Bagian Detail Acara wajib aktif' });
   }
 
   const orders = snapshot.config.sections.map((s) => s.order);
   const uniqueOrders = new Set(orders);
   if (uniqueOrders.size !== orders.length) {
-    errors.push({ field: 'sections', message: 'Section orders must be unique' });
+    errors.push({ field: 'sections', message: 'Urutan bagian tidak boleh sama' });
+  }
+
+  for (const message of validateBlocks(snapshot.config)) {
+    errors.push({ field: 'blocks', message });
   }
 
   return { valid: errors.length === 0, errors };

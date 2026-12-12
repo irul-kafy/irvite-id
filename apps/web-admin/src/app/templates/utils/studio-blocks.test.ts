@@ -308,3 +308,29 @@ test('setBlockImageBackground keeps the current overlay, fit and color', () => {
   assert.deepStrictEqual(fresh.blocks![0].background, { type: 'image', imageAssetOrder: 0, fit: 'cover' });
   assert.strictEqual(setBlockImageBackground(cfg, 'missing', 0), cfg);
 });
+
+test('fixedHeightSeedPx: switching to Atur keeps the block at its current height', async () => {
+  const { fixedHeightSeedPx, createBlock } = await import('./studio-blocks');
+  const free = (y: number, heightPx?: number) =>
+    ({ id: `f${y}`, kind: 'text', label: 't', scope: 'page', positionMode: 'free', x: 0, y, width: 100, zIndex: 1, opacity: 1, heightPx }) as CanvasElement;
+  const flow = (over: Partial<CanvasElement>) =>
+    ({ id: 'w', kind: 'widget', label: 'w', scope: 'page', positionMode: 'flow', x: 0, y: 0, width: 390, zIndex: 1, opacity: 1, ...over }) as CanvasElement;
+  const auto = createBlock('custom');
+  // 1 layar → one reference screen.
+  assert.strictEqual(fixedHeightSeedPx({ ...auto, height: { mode: 'screen' } }), 844);
+  // Already fixed: keep the stored px, clamped.
+  assert.strictEqual(fixedHeightSeedPx({ ...auto, height: { mode: 'fixed', px: 500 } }), 500);
+  assert.strictEqual(fixedHeightSeedPx({ ...auto, height: { mode: 'fixed', px: 9000 } }), 2400);
+  // Ikut isi: the design height of free elements, never below 120.
+  assert.strictEqual(fixedHeightSeedPx(auto), 120);
+  assert.strictEqual(fixedHeightSeedPx({ ...auto, elements: [free(100, 40), free(300)] }), 360);
+  assert.strictEqual(fixedHeightSeedPx({ ...auto, elements: [free(3000)] }), 2400);
+  // Ikut isi with flow content (widgets, flow text) must not start at 120 and clip it.
+  const withWidget = fixedHeightSeedPx({ ...createBlock('eventDetails'), elements: [flow({ widgetKey: 'eventDetails' })] });
+  assert.ok(withWidget > 120, `flow widget block seeds above the minimum (got ${withWidget})`);
+  const stacked = fixedHeightSeedPx({
+    ...auto,
+    elements: [flow({ kind: 'text', widgetKey: undefined, heightPx: 200, marginTopPx: 10, marginBottomPx: 20 }), flow({ kind: 'divider', widgetKey: undefined, heightPx: 100 })],
+  });
+  assert.strictEqual(stacked, 330);
+});

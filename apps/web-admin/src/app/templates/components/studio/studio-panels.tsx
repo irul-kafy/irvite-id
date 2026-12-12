@@ -74,12 +74,6 @@ function BufferedField({ id, label, value, placeholder, multiline, maxLength, on
   );
 }
 
-/* ── Placeholder for panels built in later tasks ── */
-
-export function PlaceholderPanel({ text }: { text: string }) {
-  return <div className="sx-placeholder">{text}</div>;
-}
-
 /* ── Gaya: preset, colors, typography ── */
 
 export function GayaPanel({ config, dispatch, disabled }: { config: TemplateConfigV1; dispatch: Dispatch; disabled?: boolean }) {

@@ -36,6 +36,24 @@ interface StudioTopBarProps {
   onThemeCodeChange: (code: string) => void;
   menuOpen: boolean;
   onMenuOpenChange: (open: boolean) => void;
+  /** Validation messages (Indonesian); saving is disabled while any exist. */
+  validationErrors?: readonly string[];
+}
+
+export const SAVE_BLOCKED_TITLE = 'Perbaiki dulu sebelum menyimpan';
+
+function ValidationList({ errors, className }: { errors: readonly string[]; className: string }) {
+  if (errors.length === 0) return null;
+  return (
+    <div className={className} role="alert">
+      <b>{SAVE_BLOCKED_TITLE}:</b>
+      <ul>
+        {errors.map((msg, i) => (
+          <li key={`${i}-${msg}`}>{msg}</li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 const Svg = ({ children, size = 17, fill = 'none' }: { children: React.ReactNode; size?: number; fill?: string }) => (
@@ -121,7 +139,12 @@ export function StudioTopBar(props: StudioTopBarProps) {
     onThemeCodeChange,
     menuOpen,
     onMenuOpenChange,
+    validationErrors = [],
   } = props;
+
+  const blocked = validationErrors.length > 0;
+  const saveDisabled = saving || blocked;
+  const blockedTitle = blocked ? `${SAVE_BLOCKED_TITLE}: ${validationErrors.join('; ')}` : undefined;
 
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -224,15 +247,18 @@ export function StudioTopBar(props: StudioTopBarProps) {
             </button>
           </span>
         )}
-        {isSuperAdmin ? (
-          <button type="button" className="sx-btn sx-btn--primary" onClick={onPublish} disabled={saving}>
-            Tayangkan
-          </button>
-        ) : (
-          <button type="button" className="sx-btn sx-btn--primary" onClick={onSaveDraft} disabled={saving}>
-            Simpan draft
-          </button>
-        )}
+        <div className="sx-publish">
+          {isSuperAdmin ? (
+            <button type="button" className="sx-btn sx-btn--primary" onClick={onPublish} disabled={saveDisabled} title={blockedTitle}>
+              Tayangkan
+            </button>
+          ) : (
+            <button type="button" className="sx-btn sx-btn--primary" onClick={onSaveDraft} disabled={saveDisabled} title={blockedTitle}>
+              Simpan draft
+            </button>
+          )}
+          {!menuOpen && <ValidationList errors={validationErrors} className="sx-publish__errors" />}
+        </div>
         <div className="sx-menu" ref={menuRef}>
           <button
             type="button"
@@ -254,7 +280,8 @@ export function StudioTopBar(props: StudioTopBarProps) {
               <button
                 type="button"
                 role="menuitem"
-                disabled={saving}
+                disabled={saveDisabled}
+                title={blockedTitle}
                 onClick={() => {
                   onMenuOpenChange(false);
                   onSaveDraft();
@@ -262,6 +289,7 @@ export function StudioTopBar(props: StudioTopBarProps) {
               >
                 {saving ? 'Menyimpan…' : 'Simpan draft'}
               </button>
+              <ValidationList errors={validationErrors} className="sx-menu__errors" />
               {mode === 'edit' && (
                 <button
                   type="button"

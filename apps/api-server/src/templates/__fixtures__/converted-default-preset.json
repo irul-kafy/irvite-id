@@ -1,0 +1,714 @@
+{
+  "version": 1,
+  "theme": {
+    "primaryColor": "#1d3e33",
+    "secondaryColor": "#c59a58",
+    "backgroundColor": "#f8f4ee",
+    "textColor": "#211c18"
+  },
+  "typography": {
+    "headingFont": "PLAYFAIR_DISPLAY",
+    "bodyFont": "LORA"
+  },
+  "sections": [
+    {
+      "id": "hero",
+      "enabled": true,
+      "order": 1,
+      "variant": "default"
+    },
+    {
+      "id": "greeting",
+      "enabled": true,
+      "order": 2,
+      "variant": "default"
+    },
+    {
+      "id": "eventDetails",
+      "enabled": true,
+      "order": 3,
+      "variant": "default"
+    },
+    {
+      "id": "countdown",
+      "enabled": true,
+      "order": 4,
+      "variant": "default"
+    },
+    {
+      "id": "gallery",
+      "enabled": true,
+      "order": 5,
+      "variant": "default"
+    },
+    {
+      "id": "location",
+      "enabled": true,
+      "order": 6,
+      "variant": "default"
+    },
+    {
+      "id": "rsvp",
+      "enabled": true,
+      "order": 7,
+      "variant": "default"
+    },
+    {
+      "id": "guestQr",
+      "enabled": false,
+      "order": 8,
+      "variant": "default"
+    },
+    {
+      "id": "closing",
+      "enabled": true,
+      "order": 9,
+      "variant": "default"
+    }
+  ],
+  "canvasElements": [
+    {
+      "id": "el_cover_eyebrow",
+      "kind": "text",
+      "label": "Teks Pembuka Sampul",
+      "scope": "cover",
+      "positionMode": "free",
+      "x": 50,
+      "y": 22,
+      "width": 82,
+      "zIndex": 5,
+      "opacity": 1,
+      "text": "Undangan Pernikahan",
+      "bindingKey": "none",
+      "fontFamily": "body",
+      "fontSizePx": 12,
+      "fontWeight": "semibold",
+      "textAlign": "center",
+      "color": "#E8D5A0",
+      "enterTrigger": "open",
+      "enterEffect": "fadeInDown"
+    },
+    {
+      "id": "el_cover_names",
+      "kind": "text",
+      "label": "Nama Mempelai (Sampul)",
+      "scope": "cover",
+      "positionMode": "free",
+      "x": 50,
+      "y": 35,
+      "width": 88,
+      "zIndex": 6,
+      "opacity": 1,
+      "bindingKey": "coupleTitle",
+      "fontFamily": "heading",
+      "fontSizePx": 34,
+      "fontStyle": "italic",
+      "textAlign": "center",
+      "color": "#FDF9F4",
+      "enterTrigger": "open",
+      "enterEffect": "fadeInUp"
+    },
+    {
+      "id": "el_cover_divider",
+      "kind": "divider",
+      "label": "Pemisah Sampul",
+      "scope": "cover",
+      "positionMode": "free",
+      "x": 50,
+      "y": 46,
+      "width": 48,
+      "zIndex": 5,
+      "opacity": 0.85,
+      "color": "#E8D5A0"
+    },
+    {
+      "id": "el_cover_date",
+      "kind": "text",
+      "label": "Tanggal Acara (Sampul)",
+      "scope": "cover",
+      "positionMode": "free",
+      "x": 50,
+      "y": 54,
+      "width": 78,
+      "zIndex": 5,
+      "opacity": 0.9,
+      "bindingKey": "eventDate",
+      "fontFamily": "body",
+      "fontSizePx": 14,
+      "textAlign": "center",
+      "color": "#FDF9F4"
+    },
+    {
+      "id": "el_cover_guest",
+      "kind": "text",
+      "label": "Sapaan Tamu (Kepada Yth.)",
+      "scope": "cover",
+      "positionMode": "free",
+      "x": 50,
+      "y": 66,
+      "width": 80,
+      "zIndex": 5,
+      "opacity": 1,
+      "bindingKey": "guestName",
+      "fontFamily": "body",
+      "fontSizePx": 13,
+      "textAlign": "center",
+      "color": "#FDF9F4"
+    },
+    {
+      "id": "el_cover_open_btn",
+      "kind": "button",
+      "label": "Tombol Buka Undangan",
+      "scope": "cover",
+      "positionMode": "free",
+      "x": 50,
+      "y": 79,
+      "width": 56,
+      "zIndex": 7,
+      "opacity": 1,
+      "text": "Buka Undangan",
+      "buttonAction": "open-cover",
+      "color": "#FFFFFF",
+      "bgColor": "#1d3e33",
+      "fontSizePx": 14,
+      "fontWeight": "semibold"
+    },
+    {
+      "id": "el_page_hero_arch",
+      "kind": "photoFrame",
+      "label": "Bingkai Foto Utama",
+      "scope": "page",
+      "positionMode": "free",
+      "x": 50,
+      "y": 16,
+      "width": 54,
+      "zIndex": 5,
+      "opacity": 1,
+      "frameShape": "arch",
+      "shadow": "drop"
+    },
+    {
+      "id": "el_page_hero_sub",
+      "kind": "text",
+      "label": "Teks Pengantar Hero",
+      "scope": "page",
+      "positionMode": "free",
+      "x": 50,
+      "y": 34,
+      "width": 84,
+      "zIndex": 6,
+      "opacity": 0.95,
+      "text": "Bersama keluarga tercinta, kami mengundang Anda",
+      "bindingKey": "none",
+      "fontFamily": "body",
+      "fontSizePx": 12,
+      "fontWeight": "medium",
+      "textAlign": "center",
+      "color": "#c59a58"
+    },
+    {
+      "id": "el_page_hero_title",
+      "kind": "text",
+      "label": "Judul Pasangan (Isi)",
+      "scope": "page",
+      "positionMode": "free",
+      "x": 50,
+      "y": 43,
+      "width": 88,
+      "zIndex": 7,
+      "opacity": 1,
+      "bindingKey": "coupleTitle",
+      "fontFamily": "heading",
+      "fontSizePx": 32,
+      "fontWeight": "bold",
+      "textAlign": "center",
+      "color": "#1d3e33"
+    },
+    {
+      "id": "el_page_hero_divider",
+      "kind": "divider",
+      "label": "Pemisah Hero",
+      "scope": "page",
+      "positionMode": "free",
+      "x": 50,
+      "y": 52,
+      "width": 50,
+      "zIndex": 5,
+      "opacity": 0.85,
+      "color": "#c59a58"
+    }
+  ],
+  "layoutMode": "blocks",
+  "blocks": [
+    {
+      "id": "blk_z33das5l",
+      "kind": "cover",
+      "label": "Sampul",
+      "height": {
+        "mode": "screen"
+      },
+      "elements": [
+        {
+          "id": "el_cover_eyebrow",
+          "kind": "text",
+          "label": "Teks Pembuka Sampul",
+          "scope": "cover",
+          "positionMode": "free",
+          "x": 35,
+          "y": 156,
+          "width": 320,
+          "zIndex": 5,
+          "opacity": 1,
+          "text": "Undangan Pernikahan",
+          "bindingKey": "none",
+          "fontFamily": "body",
+          "fontSizePx": 12,
+          "fontWeight": "semibold",
+          "textAlign": "center",
+          "color": "#E8D5A0",
+          "enterTrigger": "open",
+          "enterEffect": "fadeInDown",
+          "anchorY": "top"
+        },
+        {
+          "id": "el_cover_names",
+          "kind": "text",
+          "label": "Nama Mempelai (Sampul)",
+          "scope": "cover",
+          "positionMode": "free",
+          "x": 24,
+          "y": 265,
+          "width": 343,
+          "zIndex": 6,
+          "opacity": 1,
+          "bindingKey": "coupleTitle",
+          "fontFamily": "heading",
+          "fontSizePx": 34,
+          "fontStyle": "italic",
+          "textAlign": "center",
+          "color": "#FDF9F4",
+          "enterTrigger": "open",
+          "enterEffect": "fadeInUp",
+          "anchorY": "center"
+        },
+        {
+          "id": "el_cover_divider",
+          "kind": "divider",
+          "label": "Pemisah Sampul",
+          "scope": "cover",
+          "positionMode": "free",
+          "x": 102,
+          "y": 358,
+          "width": 187,
+          "zIndex": 5,
+          "opacity": 0.85,
+          "color": "#E8D5A0",
+          "anchorY": "center"
+        },
+        {
+          "id": "el_cover_date",
+          "kind": "text",
+          "label": "Tanggal Acara (Sampul)",
+          "scope": "cover",
+          "positionMode": "free",
+          "x": 43,
+          "y": 426,
+          "width": 304,
+          "zIndex": 5,
+          "opacity": 0.9,
+          "bindingKey": "eventDate",
+          "fontFamily": "body",
+          "fontSizePx": 14,
+          "textAlign": "center",
+          "color": "#FDF9F4",
+          "anchorY": "center"
+        },
+        {
+          "id": "el_cover_guest",
+          "kind": "text",
+          "label": "Sapaan Tamu (Kepada Yth.)",
+          "scope": "cover",
+          "positionMode": "free",
+          "x": 39,
+          "y": 527,
+          "width": 312,
+          "zIndex": 5,
+          "opacity": 1,
+          "bindingKey": "guestName",
+          "fontFamily": "body",
+          "fontSizePx": 13,
+          "textAlign": "center",
+          "color": "#FDF9F4",
+          "anchorY": "center"
+        },
+        {
+          "id": "el_cover_open_btn",
+          "kind": "button",
+          "label": "Tombol Buka Undangan",
+          "scope": "cover",
+          "positionMode": "free",
+          "x": 86,
+          "y": 637,
+          "width": 218,
+          "zIndex": 7,
+          "opacity": 1,
+          "text": "Buka Undangan",
+          "buttonAction": "open-cover",
+          "color": "#FFFFFF",
+          "bgColor": "#1d3e33",
+          "fontSizePx": 14,
+          "fontWeight": "semibold",
+          "anchorY": "bottom"
+        }
+      ],
+      "background": {
+        "type": "none",
+        "overlay": {
+          "direction": "even",
+          "color": "#0a0f16",
+          "opacity": 0.35,
+          "reach": 100
+        }
+      }
+    },
+    {
+      "id": "blk_v4uwbbqi",
+      "kind": "custom",
+      "label": "Pembuka",
+      "height": {
+        "mode": "auto"
+      },
+      "elements": [
+        {
+          "id": "el_page_hero_arch",
+          "kind": "photoFrame",
+          "label": "Bingkai Foto Utama",
+          "scope": "page",
+          "positionMode": "flow",
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "zIndex": 5,
+          "opacity": 1,
+          "frameShape": "arch",
+          "shadow": "drop"
+        },
+        {
+          "id": "el_page_hero_sub",
+          "kind": "text",
+          "label": "Teks Pengantar Hero",
+          "scope": "page",
+          "positionMode": "flow",
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "zIndex": 6,
+          "opacity": 0.95,
+          "text": "Bersama keluarga tercinta, kami mengundang Anda",
+          "bindingKey": "none",
+          "fontFamily": "body",
+          "fontSizePx": 12,
+          "fontWeight": "medium",
+          "textAlign": "center",
+          "color": "#c59a58"
+        },
+        {
+          "id": "el_page_hero_title",
+          "kind": "text",
+          "label": "Judul Pasangan (Isi)",
+          "scope": "page",
+          "positionMode": "flow",
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "zIndex": 7,
+          "opacity": 1,
+          "bindingKey": "coupleTitle",
+          "fontFamily": "heading",
+          "fontSizePx": 32,
+          "fontWeight": "bold",
+          "textAlign": "center",
+          "color": "#1d3e33"
+        },
+        {
+          "id": "el_page_hero_divider",
+          "kind": "divider",
+          "label": "Pemisah Hero",
+          "scope": "page",
+          "positionMode": "flow",
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "zIndex": 5,
+          "opacity": 0.85,
+          "color": "#c59a58"
+        }
+      ]
+    },
+    {
+      "id": "blk_dck1unul",
+      "kind": "greeting",
+      "label": "Salam",
+      "height": {
+        "mode": "auto"
+      },
+      "elements": [
+        {
+          "id": "el_jzv29bpy",
+          "kind": "text",
+          "label": "Judul Salam",
+          "scope": "page",
+          "positionMode": "flow",
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "zIndex": 1,
+          "opacity": 1,
+          "text": "Salam",
+          "bindingKey": "none",
+          "fontFamily": "heading",
+          "fontSizePx": 26,
+          "fontWeight": "bold",
+          "textAlign": "center",
+          "color": "#1d3e33"
+        },
+        {
+          "id": "el_rs0bcxcl",
+          "kind": "text",
+          "label": "Teks Pengantar",
+          "scope": "page",
+          "positionMode": "flow",
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "zIndex": 1,
+          "opacity": 1,
+          "bindingKey": "introText",
+          "fontFamily": "body",
+          "fontSizePx": 14,
+          "textAlign": "center",
+          "color": "#211c18"
+        },
+        {
+          "id": "el_o9z99bgl",
+          "kind": "photoFrame",
+          "label": "Bingkai Foto",
+          "scope": "page",
+          "positionMode": "flow",
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "zIndex": 1,
+          "opacity": 1,
+          "frameShape": "arch",
+          "shadow": "drop"
+        }
+      ]
+    },
+    {
+      "id": "blk_nfn240v2",
+      "kind": "eventDetails",
+      "label": "Detail Acara",
+      "height": {
+        "mode": "auto"
+      },
+      "elements": [
+        {
+          "id": "el_9m9ng5bo",
+          "kind": "widget",
+          "label": "Detail Acara",
+          "scope": "page",
+          "positionMode": "flow",
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "zIndex": 1,
+          "opacity": 1,
+          "widgetKey": "eventDetails"
+        }
+      ]
+    },
+    {
+      "id": "blk_ka5nk6ss",
+      "kind": "countdown",
+      "label": "Hitung Mundur",
+      "height": {
+        "mode": "auto"
+      },
+      "elements": [
+        {
+          "id": "el_xmcacqz9",
+          "kind": "widget",
+          "label": "Hitung Mundur",
+          "scope": "page",
+          "positionMode": "flow",
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "zIndex": 1,
+          "opacity": 1,
+          "widgetKey": "countdown"
+        }
+      ]
+    },
+    {
+      "id": "blk_ar6aybaq",
+      "kind": "gallery",
+      "label": "Galeri",
+      "height": {
+        "mode": "auto"
+      },
+      "elements": [
+        {
+          "id": "el_hgpid0f6",
+          "kind": "widget",
+          "label": "Galeri",
+          "scope": "page",
+          "positionMode": "flow",
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "zIndex": 1,
+          "opacity": 1,
+          "widgetKey": "gallery"
+        }
+      ]
+    },
+    {
+      "id": "blk_952z0d1u",
+      "kind": "location",
+      "label": "Lokasi",
+      "height": {
+        "mode": "auto"
+      },
+      "elements": [
+        {
+          "id": "el_mqfoge9m",
+          "kind": "widget",
+          "label": "Lokasi",
+          "scope": "page",
+          "positionMode": "flow",
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "zIndex": 1,
+          "opacity": 1,
+          "widgetKey": "map"
+        }
+      ]
+    },
+    {
+      "id": "blk_kwdj8dbg",
+      "kind": "rsvp",
+      "label": "RSVP",
+      "height": {
+        "mode": "auto"
+      },
+      "elements": [
+        {
+          "id": "el_dk07r2a0",
+          "kind": "widget",
+          "label": "RSVP",
+          "scope": "page",
+          "positionMode": "flow",
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "zIndex": 1,
+          "opacity": 1,
+          "widgetKey": "rsvp"
+        }
+      ]
+    },
+    {
+      "id": "blk_urtpf2f9",
+      "kind": "gift",
+      "label": "Hadiah",
+      "height": {
+        "mode": "auto"
+      },
+      "elements": [
+        {
+          "id": "el_fes4018h",
+          "kind": "widget",
+          "label": "Hadiah",
+          "scope": "page",
+          "positionMode": "flow",
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "zIndex": 1,
+          "opacity": 1,
+          "widgetKey": "gift"
+        }
+      ]
+    },
+    {
+      "id": "blk_3mq9nlm4",
+      "kind": "wishes",
+      "label": "Ucapan",
+      "height": {
+        "mode": "auto"
+      },
+      "elements": [
+        {
+          "id": "el_aa1hxa55",
+          "kind": "widget",
+          "label": "Ucapan",
+          "scope": "page",
+          "positionMode": "flow",
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "zIndex": 1,
+          "opacity": 1,
+          "widgetKey": "wishes"
+        }
+      ]
+    },
+    {
+      "id": "blk_vh31h8e5",
+      "kind": "closing",
+      "label": "Penutup",
+      "height": {
+        "mode": "auto"
+      },
+      "elements": [
+        {
+          "id": "el_pdw7li8v",
+          "kind": "text",
+          "label": "Teks Penutup",
+          "scope": "page",
+          "positionMode": "flow",
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "zIndex": 1,
+          "opacity": 1,
+          "bindingKey": "closingText",
+          "fontFamily": "body",
+          "fontSizePx": 14,
+          "textAlign": "center",
+          "color": "#211c18"
+        },
+        {
+          "id": "el_hj8oqta9",
+          "kind": "text",
+          "label": "Nama Mempelai",
+          "scope": "page",
+          "positionMode": "flow",
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "zIndex": 1,
+          "opacity": 1,
+          "bindingKey": "coupleTitle",
+          "fontFamily": "heading",
+          "fontSizePx": 28,
+          "textAlign": "center",
+          "color": "#1d3e33"
+        }
+      ]
+    }
+  ]
+}
