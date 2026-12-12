@@ -1,0 +1,41 @@
+import type { StudioAction } from './studio-reducer';
+
+export interface ShortcutEvent {
+  key: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+  targetIsInput: boolean;
+}
+
+export function shortcutToAction(e: ShortcutEvent): StudioAction | null {
+  if (e.targetIsInput) return null;
+  const mod = e.ctrlKey || e.metaKey;
+  const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+
+  if (mod) {
+    if (key === 'd') return { type: 'duplicateElement' };
+    if (key === 'z') return e.shiftKey ? { type: 'redo' } : { type: 'undo' };
+    if (key === 'y' && e.ctrlKey) return { type: 'redo' };
+    return null;
+  }
+
+  const step = e.shiftKey ? 10 : 1;
+  switch (key) {
+    case 'Delete':
+    case 'Backspace':
+      return { type: 'removeElement' };
+    case 'ArrowLeft':
+      return { type: 'nudge', dx: -step, dy: 0 };
+    case 'ArrowRight':
+      return { type: 'nudge', dx: step, dy: 0 };
+    case 'ArrowUp':
+      return { type: 'nudge', dx: 0, dy: -step };
+    case 'ArrowDown':
+      return { type: 'nudge', dx: 0, dy: step };
+    case 'Escape':
+      return { type: 'clearSelection' };
+    default:
+      return null;
+  }
+}

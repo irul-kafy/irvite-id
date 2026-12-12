@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert';
+import { shortcutToAction } from './studio-shortcuts';
+
+const base = { key: '', ctrlKey: false, metaKey: false, shiftKey: false, targetIsInput: false };
+const k = (o: Partial<typeof base>) => shortcutToAction({ ...base, ...o });
+
+test('delete and backspace remove element', () => {
+  assert.deepStrictEqual(k({ key: 'Delete' }), { type: 'removeElement' });
+  assert.deepStrictEqual(k({ key: 'Backspace' }), { type: 'removeElement' });
+});
+
+test('ctrl/cmd D duplicates, Z undoes, shift+Z and Y redo', () => {
+  assert.deepStrictEqual(k({ key: 'd', ctrlKey: true }), { type: 'duplicateElement' });
+  assert.deepStrictEqual(k({ key: 'D', metaKey: true }), { type: 'duplicateElement' });
+  assert.deepStrictEqual(k({ key: 'z', ctrlKey: true }), { type: 'undo' });
+  assert.deepStrictEqual(k({ key: 'z', metaKey: true }), { type: 'undo' });
+  assert.deepStrictEqual(k({ key: 'Z', ctrlKey: true, shiftKey: true }), { type: 'redo' });
+  assert.deepStrictEqual(k({ key: 'y', ctrlKey: true }), { type: 'redo' });
+});
+
+test('arrows nudge 1px, shift 10px', () => {
+  assert.deepStrictEqual(k({ key: 'ArrowLeft' }), { type: 'nudge', dx: -1, dy: 0 });
+  assert.deepStrictEqual(k({ key: 'ArrowRight' }), { type: 'nudge', dx: 1, dy: 0 });
+  assert.deepStrictEqual(k({ key: 'ArrowUp' }), { type: 'nudge', dx: 0, dy: -1 });
+  assert.deepStrictEqual(k({ key: 'ArrowDown', shiftKey: true }), { type: 'nudge', dx: 0, dy: 10 });
+});
+
+test('escape clears selection; unknown keys and input targets give null', () => {
+  assert.deepStrictEqual(k({ key: 'Escape' }), { type: 'clearSelection' });
+  assert.strictEqual(k({ key: 'a' }), null);
+  assert.strictEqual(k({ key: 'd' }), null);
+  assert.strictEqual(k({ key: 'Delete', targetIsInput: true }), null);
+  assert.strictEqual(k({ key: 'z', ctrlKey: true, targetIsInput: true }), null);
+  assert.strictEqual(k({ key: 'ArrowUp', targetIsInput: true }), null);
+});

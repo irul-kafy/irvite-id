@@ -154,6 +154,7 @@ export function moveBlock(
   blockId: string,
   toIndex: number,
 ): TemplateConfigV1 {
+  if (!Number.isFinite(toIndex)) return config;
   const blocks = blocksOf(config);
   const from = blocks.findIndex((b) => b.id === blockId);
   if (from < 0 || blocks[from].kind === 'cover') return config;
@@ -291,6 +292,18 @@ export function setElementPositionMode(
   const x = Number.isFinite(el.x) ? el.x : (BLOCK_LIMITS.refWidth - el.width) / 2;
   const y = Number.isFinite(el.y) ? el.y : 0;
   return { ...el, positionMode: 'free', x, y, anchorY: anchorFromDropY(y, blockHeightPx) };
+}
+
+/** Design-space height (px, 390-wide frame) of a block, used for anchoring. */
+export function designHeightOfBlock(block: StudioBlock): number {
+  if (block.height.mode === 'screen') return BLOCK_LIMITS.refHeight;
+  if (block.height.mode === 'fixed' && typeof block.height.px === 'number') return block.height.px;
+  let bottom = 0;
+  for (const e of block.elements) {
+    if ((e.positionMode ?? 'free') !== 'free') continue;
+    bottom = Math.max(bottom, e.y + (e.heightPx ?? 60));
+  }
+  return Math.max(bottom, BLOCK_LIMITS.fixedHeightMin);
 }
 
 // ── Validation ──

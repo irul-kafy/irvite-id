@@ -227,3 +227,24 @@ test('validateBlocks total element limit', () => {
   const out = validateBlocks({ ...cfg, blocks: [...blocks, ...filled] });
   assert.ok(out.includes('Maksimal 240 elemen'));
 });
+
+test('designHeightOfBlock: screen, fixed, auto', async () => {
+  const { designHeightOfBlock, createBlock } = await import('./studio-blocks');
+  const el = (y: number, heightPx?: number) =>
+    ({ id: 'e', kind: 'text', label: 't', scope: 'page', positionMode: 'free', x: 0, y, width: 100, zIndex: 1, opacity: 1, heightPx }) as never;
+  const screen = { ...createBlock('custom'), height: { mode: 'screen' as const } };
+  assert.strictEqual(designHeightOfBlock(screen), 844);
+  const fixed = { ...createBlock('custom'), height: { mode: 'fixed' as const, px: 500 } };
+  assert.strictEqual(designHeightOfBlock(fixed), 500);
+  const auto = createBlock('custom');
+  assert.strictEqual(designHeightOfBlock(auto), 120);
+  assert.strictEqual(designHeightOfBlock({ ...auto, elements: [el(100, 40), el(300)] }), 360);
+  assert.strictEqual(designHeightOfBlock({ ...auto, elements: [el(10)] }), 120);
+});
+
+test('moveBlock ignores non-finite index', async () => {
+  const { addBlock, moveBlock } = await import('./studio-blocks');
+  const cfg = { version: 1, blocks: [{ id: 'c', kind: 'cover', label: 'c', height: { mode: 'screen' }, elements: [] }, { id: 'a', kind: 'custom', label: 'a', height: { mode: 'auto' }, elements: [] }] } as never;
+  void addBlock;
+  assert.strictEqual(moveBlock(cfg, 'a', Number.NaN), cfg);
+});

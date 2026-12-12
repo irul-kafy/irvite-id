@@ -1,0 +1,200 @@
+import test from 'node:test';
+import assert from 'node:assert';
+import { studioReducer, createStudioState, type StudioState, type StudioAction } from './studio-reducer';
+import { createBlock, type StudioBlock } from './studio-blocks';
+import type { CanvasElement, TemplateConfigV1 } from './template-studio-model';
+
+function el(id: string, over: Partial<CanvasElement> = {}): CanvasElement {
+  return { id, kind: 'text', label: id, scope: 'page', positionMode: 'free', x: 10, y: 20, width: 100, zIndex: 1, opacity: 1, ...over };
+}
+function blk(id: string, kind: StudioBlock['kind'], elements: CanvasElement[] = []): StudioBlock {
+  return { ...createBlock(kind), id, elements };
+}
+function base(): StudioState {
+  const config = {
+    version: 1,
+    layoutMode: 'blocks',
+    blocks: [blk('cover', 'cover', [el('c1')]), blk('ev', 'eventDetails'), blk('b1', 'custom', [el('e1'), el('f1', { positionMode: 'flow' })])],
+  } as unknown as TemplateConfigV1;
+  return createStudioState({ name: 'T', config });
+}
+function run(s: StudioState, ...actions: StudioAction[]): StudioState {
+  return actions.reduce(studioReducer, s);
+}
+const ids = (s: StudioState) => s.snapshot.config.blocks!.map((b) => b.id);
+const find = (s: StudioState, id: string) => s.snapshot.config.blocks!.find((b) => b.id === id)!;
+
+test('createStudioState defaults', () => {
+  const s = base();
+  assert.deepStrictEqual([s.past.length, s.future.length, s.selectedBlockId, s.selectedElementId, s.focus, s.device], [0, 0, null, null, 'page', 'mobile']);
+});
+
+test('add / move / remove / undo / redo round trip', () => {
+  let s = base();
+  s = run(s, { type: 'addBlock', kind: 'gallery', afterBlockId: 'ev' });
+  assert.strictEqual(ids(s).length, 4);
+  assert.strictEqual(ids(s)[2] !== 'b1', true);
+  const gid = ids(s)[2];
+  s = run(s, { type: 'moveBlock', blockId: gid, toIndex: 3 });
+  assert.strictEqual(ids(s)[3], gid);
+  s = run(s, { type: 'removeBlock', blockId: gid });
+  assert.strictEqual(ids(s).length, 3);
+  s = run(s, { type: 'undo' }, { type: 'undo' }, { type: 'undo' });
+  assert.deepStrictEqual(ids(s), ['cover', 'ev', 'b1']);
+  assert.strictEqual(s.future.length, 3);
+  s = run(s, { type: 'redo' }, { type: 'redo' }, { type: 'redo' });
+  assert.deepStrictEqual(ids(s), ['cover', 'ev', 'b1']);
+  assert.strictEqual(s.past.length, 3);
+});
+
+test('new action after undo clears future', () => {
+  let s = run(base(), { type: 'rename', name: 'A' }, { type: 'undo' });
+  assert.strictEqual(s.future.length, 1);
+  s = run(s, { type: 'rename', name: 'B' });
+  assert.strictEqual(s.future.length, 0);
+  assert.strictEqual(s.snapshot.name, 'B');
+});
+
+test('Review Focus 4: delete block with selected element, undo, redo', () => {
+  let s = run(base(), { type: 'selectElement', blockId: 'b1', elementId: 'e1' });
+  s = run(s, { type: 'removeBlock', blockId: 'b1' });
+  assert.strictEqual(s.selectedElementId, null);
+  assert.strictEqual(s.selectedBlockId, null);
+  s = run(s, { type: 'undo' });
+  assert.ok(ids(s).includes('b1'));
+  assert.strictEqual(s.selectedElementId, null);
+  s = run(s, { type: 'redo' });
+  assert.ok(!ids(s).includes('b1'));
+  assert.strictEqual(s.selectedElementId, null);
+});
+
+test('undo clears selection that no longer exists', () => {
+  let s = run(base(), { type: 'addElement', element: el('n1'), blockId: 'b1' });
+  assert.strictEqual(s.selectedElementId, 'n1');
+  s = run(s, { type: 'undo' });
+  assert.strictEqual(s.selectedElementId, null);
+});
+
+test('30 updateElement with same mergeKey is one undo step', () => {
+  let s = run(base(), { type: 'selectElement', blockId: 'b1', elementId: 'e1' });
+  for (let i = 1; i <= 30; i++) {
+    s = run(s, { type: 'updateElement', blockId: 'b1', elementId: 'e1', patch: { x: i }, mergeKey: 'drag' });
+  }
+  assert.strictEqual(s.past.length, 1);
+  assert.strictEqual(find(s, 'b1').elements[0].x, 30);
+  s = run(s, { type: 'undo' });
+  assert.strictEqual(find(s, 'b1').elements[0].x, 10);
+});
+
+test('other action ends a merge run; different or empty key does not merge', () => {
+  let s = base();
+  const up = (x: number, mergeKey?: string): StudioAction => ({ type: 'updateElement', blockId: 'b1', elementId: 'e1', patch: { x }, mergeKey });
+  s = run(s, up(1, 'k'), up(2, 'k'));
+  assert.strictEqual(s.past.length, 1);
+  s = run(s, { type: 'selectBlock', blockId: 'b1' }, up(3, 'k'));
+  assert.strictEqual(s.past.length, 2);
+  s = run(s, up(4, 'other'));
+  assert.strictEqual(s.past.length, 3);
+  s = run(s, up(5, ''), up(6, ''));
+  assert.strictEqual(s.past.length, 5);
+});
+
+test('history cap 100 drops oldest', () => {
+  let s = base();
+  for (let i = 0; i < 120; i++) s = run(s, { type: 'rename', name: `n${i}` });
+  assert.strictEqual(s.past.length, 100);
+  assert.strictEqual(s.past[0].name, 'n19');
+});
+
+test('no-op results push no history', () => {
+  let s = base();
+  s = run(s, { type: 'removeBlock', blockId: 'cover' }, { type: 'removeBlock', blockId: 'ev' }, { type: 'moveBlock', blockId: 'b1', toIndex: Number.NaN },
+    { type: 'addBlock', kind: 'cover' }, { type: 'addBlock', kind: 'eventDetails' }, { type: 'updateConfig', recipe: (c) => c },
+    { type: 'removeElement' }, { type: 'duplicateElement' }, { type: 'nudge', dx: 1, dy: 1 }, { type: 'undo' });
+  assert.strictEqual(s.past.length, 0);
+});
+
+test('addBlock refuses past 16 blocks and duplicate widget kinds', () => {
+  let s = base();
+  for (let i = 0; i < 20; i++) s = run(s, { type: 'addBlock', kind: 'custom' });
+  assert.strictEqual(ids(s).length, 16);
+  assert.strictEqual(s.past.length, 13);
+  const w = el('w', { kind: 'widget', widgetKey: 'gallery' });
+  const c = {
+    version: 1, layoutMode: 'blocks',
+    blocks: [blk('cover', 'cover'), blk('ev', 'eventDetails'), blk('g', 'custom', [w])],
+  } as unknown as TemplateConfigV1;
+  const s2 = run(createStudioState({ name: 'x', config: c }), { type: 'addBlock', kind: 'gallery' });
+  assert.strictEqual(s2.past.length, 0);
+});
+
+test('addBlock selects the new block', () => {
+  const s = run(base(), { type: 'addBlock', kind: 'gallery' });
+  assert.strictEqual(s.selectedBlockId, ids(s)[3]);
+});
+
+test('selectElement sets block and focus', () => {
+  let s = run(base(), { type: 'selectElement', blockId: 'cover', elementId: 'c1' });
+  assert.deepStrictEqual([s.selectedBlockId, s.selectedElementId, s.focus], ['cover', 'c1', 'cover']);
+  s = run(s, { type: 'selectElement', blockId: 'b1', elementId: 'e1' });
+  assert.strictEqual(s.focus, 'page');
+  s = run(s, { type: 'clearSelection' });
+  assert.deepStrictEqual([s.selectedBlockId, s.selectedElementId], [null, null]);
+  assert.strictEqual(s.past.length, 0);
+});
+
+test('addElement defaults to selected block, else first non-cover', () => {
+  let s = run(base(), { type: 'addElement', element: el('n1') });
+  assert.ok(find(s, 'ev').elements.some((e) => e.id === 'n1'));
+  s = run(s, { type: 'selectBlock', blockId: 'b1' }, { type: 'addElement', element: el('n2') });
+  assert.ok(find(s, 'b1').elements.some((e) => e.id === 'n2'));
+});
+
+test('load resets history and selection; rename pushes history', () => {
+  let s = run(base(), { type: 'selectElement', blockId: 'b1', elementId: 'e1' }, { type: 'rename', name: 'X' });
+  assert.strictEqual(s.past.length, 1);
+  s = run(s, { type: 'load', snapshot: base().snapshot });
+  assert.deepStrictEqual([s.past.length, s.future.length, s.selectedBlockId, s.selectedElementId], [0, 0, null, null]);
+});
+
+test('nudge: flow element is a no-op, free moves, locked is no-op, shift amount passes through', () => {
+  let s = run(base(), { type: 'selectElement', blockId: 'b1', elementId: 'f1' }, { type: 'nudge', dx: 5, dy: 5 });
+  assert.strictEqual(s.past.length, 0);
+  s = run(s, { type: 'selectElement', blockId: 'b1', elementId: 'e1' }, { type: 'nudge', dx: 10, dy: -1 });
+  const e = find(s, 'b1').elements[0];
+  assert.deepStrictEqual([e.x, e.y], [20, 19]);
+  s = run(s, { type: 'updateElement', blockId: 'b1', elementId: 'e1', patch: { locked: true } }, { type: 'nudge', dx: 1, dy: 1 });
+  assert.strictEqual(find(s, 'b1').elements[0].x, 20);
+});
+
+test('duplicateElement selects copy; widget duplicate is a no-op keeping selection', () => {
+  let s = run(base(), { type: 'selectElement', blockId: 'b1', elementId: 'e1' }, { type: 'duplicateElement' });
+  assert.strictEqual(find(s, 'b1').elements.length, 3);
+  assert.notStrictEqual(s.selectedElementId, 'e1');
+  const c = { version: 1, layoutMode: 'blocks', blocks: [blk('cover', 'cover'), blk('ev', 'eventDetails', [el('w', { kind: 'widget', widgetKey: 'eventDetails' })])] } as unknown as TemplateConfigV1;
+  s = run(createStudioState({ name: 'x', config: c }), { type: 'selectElement', blockId: 'ev', elementId: 'w' }, { type: 'duplicateElement' });
+  assert.strictEqual(s.selectedElementId, 'w');
+  assert.strictEqual(s.past.length, 0);
+});
+
+test('removeElement clears selection; setPositionMode uses block height', () => {
+  let s = run(base(), { type: 'selectElement', blockId: 'b1', elementId: 'f1' }, { type: 'setPositionMode', mode: 'free' });
+  const f = find(s, 'b1').elements[1];
+  assert.strictEqual(f.positionMode, 'free');
+  assert.strictEqual(f.anchorY, 'top');
+  s = run(s, { type: 'removeElement' });
+  assert.strictEqual(find(s, 'b1').elements.length, 1);
+  assert.strictEqual(s.selectedElementId, null);
+});
+
+test('setFocus and setDevice do not touch history', () => {
+  const s = run(base(), { type: 'setFocus', focus: 'cover' }, { type: 'setDevice', device: 'desktop' });
+  assert.deepStrictEqual([s.focus, s.device, s.past.length], ['cover', 'desktop', 0]);
+});
+
+test('updateBlock and updateConfig push history', () => {
+  let s = run(base(), { type: 'updateBlock', blockId: 'b1', patch: { label: 'Z' } });
+  assert.strictEqual(find(s, 'b1').label, 'Z');
+  s = run(s, { type: 'updateConfig', recipe: (c) => ({ ...c, version: 1 as const, theme: { ...c.theme } }) });
+  assert.strictEqual(s.past.length, 2);
+});
