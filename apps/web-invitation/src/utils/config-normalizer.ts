@@ -301,7 +301,11 @@ function normalizeBlockHeight(val: unknown, kind: StudioBlockKind): BlockHeight 
 function normalizeBlockBackground(val: unknown): BlockBackground | undefined {
   if (!isRecord(val)) return undefined;
   const type = oneOf(val.type, ["none", "color", "gradient", "image"] as const, "none");
-  if (type === "none") return { type };
+  if (type === "none") {
+    // A scrim over the cover's fallback template image is valid without a fill.
+    const overlay = normalizeBlockOverlay(val.overlay);
+    return overlay ? { type, overlay } : { type };
+  }
   if (type === "color") {
     const color = hexOrUndef(val.color);
     return color ? { type, color } : undefined;
@@ -325,18 +329,21 @@ function normalizeBlockBackground(val: unknown): BlockBackground | undefined {
   // Kept so the renderer can fall back to it when the image asset is missing.
   const fallbackColor = hexOrUndef(val.color);
   if (fallbackColor) bg.color = fallbackColor;
-  if (isRecord(val.overlay)) {
-    const color = hexOrUndef(val.overlay.color);
-    if (color) {
-      bg.overlay = {
-        direction: oneOf(val.overlay.direction, ["none", "bottom", "top", "left", "right", "edges", "even"] as const, "none"),
-        color,
-        opacity: clampNum(val.overlay.opacity, 0, 1, 0.5),
-        reach: clampNum(val.overlay.reach, 10, 100, 60),
-      };
-    }
-  }
+  const overlay = normalizeBlockOverlay(val.overlay);
+  if (overlay) bg.overlay = overlay;
   return bg;
+}
+
+function normalizeBlockOverlay(val: unknown): BlockBackground["overlay"] {
+  if (!isRecord(val)) return undefined;
+  const color = hexOrUndef(val.color);
+  if (!color) return undefined;
+  return {
+    direction: oneOf(val.direction, ["none", "bottom", "top", "left", "right", "edges", "even"] as const, "none"),
+    color,
+    opacity: clampNum(val.opacity, 0, 1, 0.5),
+    reach: clampNum(val.reach, 10, 100, 60),
+  };
 }
 
 function normalizeBlockElement(item: Record<string, unknown>, index: number): NormalizedBlockElement | null {

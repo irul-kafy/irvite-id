@@ -8,6 +8,7 @@ import {
   anchorFromDropY,
   createBlock,
   newId,
+  type BlockBackground,
   type StudioBlock,
   type StudioBlockKind,
 } from './studio-blocks';
@@ -137,6 +138,21 @@ function fillBlock(
   return block;
 }
 
+// The legacy cover always sits on a dark backdrop (.gt-cover gradient), or on the
+// template background image under a scrim. Blocks gradients have two stops, so the
+// 4-stop legacy gradient is approximated by its darkest and lightest stops.
+function legacyCoverBackground(config: TemplateConfigV1): BlockBackground {
+  if (config.backgroundMedia?.type === 'image') {
+    // 'none' lets the renderer draw the template background asset (fallbackCoverImage)
+    // under the overlay; block backgrounds cannot reference that asset by order.
+    const tone = config.layout?.bgOverlayTone === 'light' ? '#ffffff' : '#0a0f16';
+    const opacity = config.layout?.bgOverlayOpacity ?? 0.35;
+    return { type: 'none', overlay: { direction: 'even', color: tone, opacity, reach: 100 } };
+  }
+  // Video has no block equivalent in Tahap 1: fall back to the dark gradient.
+  return { type: 'gradient', color: '#1a1208', gradient: { from: '#1a1208', to: '#3d2a10', angle: 160 } };
+}
+
 export function legacyConfigToBlocks(config: TemplateConfigV1): TemplateConfigV1 {
   if (isBlocksConfig(config)) return config;
 
@@ -192,7 +208,7 @@ export function legacyConfigToBlocks(config: TemplateConfigV1): TemplateConfigV1
     });
 
   const cover = createBlock('cover');
-  cover.background = { type: 'none' };
+  cover.background = legacyCoverBackground(config);
   cover.elements = dedupeWidgets(coverSource.map(convertCoverElement)).slice(
     0,
     BLOCK_LIMITS.maxElementsPerBlock,

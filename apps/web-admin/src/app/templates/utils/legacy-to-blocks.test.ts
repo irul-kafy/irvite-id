@@ -132,6 +132,36 @@ describe('legacyConfigToBlocks', () => {
     assert.deepEqual(validateBlocks(out), []);
   });
 
+  it('default legacy cover gets the dark legacy gradient, not none', () => {
+    const legacy = createPresetConfig('classic-elegance');
+    const out = legacyConfigToBlocks(legacy);
+    const bg = out.blocks![0].background!;
+    assert.equal(bg.type, 'gradient');
+    assert.equal(bg.gradient!.from, '#1a1208');
+    assert.equal(bg.gradient!.to, '#3d2a10');
+    assert.equal(bg.gradient!.angle, 160);
+    assert.equal(bg.color, '#1a1208');
+    assert.deepEqual(validateBlocks(out), []);
+  });
+
+  it('video backgroundMedia falls back to the dark gradient', () => {
+    const legacy = createPresetConfig('classic-elegance');
+    legacy.backgroundMedia = { type: 'video', scope: 'cover' };
+    assert.equal(legacyConfigToBlocks(legacy).blocks![0].background!.type, 'gradient');
+  });
+
+  it('cover image backgroundMedia keeps the template image with a scrim overlay', () => {
+    const legacy = createPresetConfig('classic-elegance');
+    legacy.backgroundMedia = { type: 'image', scope: 'cover' };
+    legacy.layout = { ...(legacy.layout ?? {}), bgOverlayTone: 'dark', bgOverlayOpacity: 0.4 } as typeof legacy.layout;
+    const out = legacyConfigToBlocks(legacy);
+    const bg = out.blocks![0].background!;
+    // type 'none' lets the renderer draw the template background asset (fallbackCoverImage).
+    assert.equal(bg.type, 'none');
+    assert.deepEqual(bg.overlay, { direction: 'even', color: '#0a0f16', opacity: 0.4, reach: 100 });
+    assert.deepEqual(validateBlocks(out), []);
+  });
+
   it('page-scope rsvp widget does not duplicate the rsvp section widget', () => {
     const legacy = createPresetConfig('classic-elegance');
     legacy.canvasElements = [pageEl('w1', { kind: 'widget', widgetKey: 'rsvp' })];

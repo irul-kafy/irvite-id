@@ -262,6 +262,15 @@ test('normalizeConfig', async (t) => {
     }
   });
 
+  await t.test('none background keeps its overlay and gradient background survives', () => {
+    const c: any = normalizeConfig({ version: 1, layoutMode: 'blocks', blocks: [
+      { id: 'c', kind: 'cover', label: 'c', height: { mode: 'screen' }, elements: [], background: { type: 'none', overlay: { direction: 'even', color: '#0a0f16', opacity: 0.4, reach: 100 } } },
+      { id: 'd', kind: 'eventDetails', label: 'd', height: { mode: 'auto' }, elements: [], background: { type: 'none' } },
+    ] });
+    assert.deepStrictEqual(c.blocks[0].background, { type: 'none', overlay: { direction: 'even', color: '#0a0f16', opacity: 0.4, reach: 100 } });
+    assert.deepStrictEqual(c.blocks[1].background, { type: 'none' });
+  });
+
   await t.test('studio block shape type-checks against the mirrored types', () => {
     const sample: StudioBlock = {
       id: 'b', kind: 'cover', label: 'c', hidden: false, height: { mode: 'fixed', px: 300 },
