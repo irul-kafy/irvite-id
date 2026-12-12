@@ -20,7 +20,17 @@
 
 import test from 'node:test';
 import assert from 'node:assert';
-import { parsePreviewMessage, isTrustedOrigin, PREVIEW_MESSAGE_TYPE, PREVIEW_PROTOCOL_VERSION } from './preview-protocol';
+import {
+  parsePreviewMessage,
+  isTrustedOrigin,
+  PREVIEW_MESSAGE_TYPE,
+  PREVIEW_PROTOCOL_VERSION,
+  parseStudioHitTest,
+  parsePreviewHitResult,
+  parsePreviewElementRect,
+  buildPreviewHitResult,
+  buildPreviewElementRect,
+} from './preview-protocol';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -378,4 +388,61 @@ test('parsePreviewMessage accepts image asset orders 0-23 only', () => {
   );
   const many = Array.from({ length: 24 }, (_, i) => blob(i));
   assert.ok(parsePreviewMessage({ ...base, payload: { name: 'T', config: validConfig(), assets: many } }));
+});
+
+test('STUDIO_HIT_TEST parses finite client coordinates only', () => {
+  assert.deepStrictEqual(parseStudioHitTest({ type: 'STUDIO_HIT_TEST', version: 1, clientX: 120, clientY: 300.5 }), {
+    type: 'STUDIO_HIT_TEST',
+    version: 1,
+    clientX: 120,
+    clientY: 300.5,
+  });
+  assert.strictEqual(parseStudioHitTest({ type: 'STUDIO_HIT_TEST', version: 1, clientX: Number.NaN, clientY: 1 }), null);
+  assert.strictEqual(parseStudioHitTest({ type: 'STUDIO_HIT_TEST', version: 1, clientX: 1, clientY: Infinity }), null);
+  assert.strictEqual(parseStudioHitTest({ type: 'STUDIO_HIT_TEST', version: 1, clientX: '1', clientY: 1 }), null);
+  assert.strictEqual(parseStudioHitTest({ type: 'STUDIO_HIT_TEST', version: 2, clientX: 1, clientY: 1 }), null);
+  assert.strictEqual(parseStudioHitTest({ type: 'TEMPLATE_PREVIEW_UPDATE', version: 1, clientX: 1, clientY: 1 }), null);
+  assert.strictEqual(parseStudioHitTest(null), null);
+  // A hit test is never mistaken for a preview update.
+  assert.strictEqual(parsePreviewMessage({ type: 'STUDIO_HIT_TEST', version: 1, clientX: 1, clientY: 1 }), null);
+});
+
+test('PREVIEW_HIT_RESULT round-trips and rejects non-finite yPx', () => {
+  const msg = buildPreviewHitResult('blk_a', 412.25);
+  assert.deepStrictEqual(msg, { type: 'PREVIEW_HIT_RESULT', version: 1, blockId: 'blk_a', yPx: 412.25 });
+  assert.deepStrictEqual(parsePreviewHitResult(msg), msg);
+  assert.deepStrictEqual(parsePreviewHitResult(buildPreviewHitResult(null, 0)), {
+    type: 'PREVIEW_HIT_RESULT',
+    version: 1,
+    blockId: null,
+    yPx: 0,
+  });
+  assert.strictEqual(parsePreviewHitResult({ type: 'PREVIEW_HIT_RESULT', version: 1, blockId: 'b', yPx: Number.NaN }), null);
+  assert.strictEqual(parsePreviewHitResult({ type: 'PREVIEW_HIT_RESULT', version: 1, blockId: 'b', yPx: -Infinity }), null);
+  assert.strictEqual(parsePreviewHitResult({ type: 'PREVIEW_HIT_RESULT', version: 1, blockId: 7, yPx: 1 }), null);
+  assert.strictEqual(parsePreviewHitResult({ type: 'PREVIEW_HIT_RESULT', version: 1, blockId: 'x'.repeat(121), yPx: 1 }), null);
+});
+
+test('PREVIEW_ELEMENT_RECT round-trips; null rect means hidden; bad numbers rejected', () => {
+  const msg = buildPreviewElementRect('el_a', { x: 10, y: 20, width: 100, height: 40 });
+  assert.deepStrictEqual(msg, {
+    type: 'PREVIEW_ELEMENT_RECT',
+    version: 1,
+    elementId: 'el_a',
+    rect: { x: 10, y: 20, width: 100, height: 40 },
+  });
+  assert.deepStrictEqual(parsePreviewElementRect(msg), msg);
+  assert.deepStrictEqual(parsePreviewElementRect(buildPreviewElementRect('el_a', null)), {
+    type: 'PREVIEW_ELEMENT_RECT',
+    version: 1,
+    elementId: 'el_a',
+    rect: null,
+  });
+  const bad = (rect: unknown) => parsePreviewElementRect({ type: 'PREVIEW_ELEMENT_RECT', version: 1, elementId: 'el_a', rect });
+  assert.strictEqual(bad({ x: Number.NaN, y: 0, width: 1, height: 1 }), null);
+  assert.strictEqual(bad({ x: 0, y: Infinity, width: 1, height: 1 }), null);
+  assert.strictEqual(bad({ x: 0, y: 0, width: -1, height: 1 }), null);
+  assert.strictEqual(bad({ x: 0, y: 0, width: 1 }), null);
+  assert.strictEqual(bad('rect'), null);
+  assert.strictEqual(parsePreviewElementRect({ type: 'PREVIEW_ELEMENT_RECT', version: 1, elementId: '', rect: null }), null);
 });

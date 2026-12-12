@@ -117,7 +117,7 @@ function selectedElement(state: StudioState): { block: StudioBlock; element: Can
   return block && element ? { block, element } : null;
 }
 
-function addBlockAllowed(config: TemplateConfigV1, kind: StudioBlockKind): boolean {
+export function addBlockAllowed(config: TemplateConfigV1, kind: StudioBlockKind): boolean {
   const blocks = blocksOf(config);
   if (blocks.length >= BLOCK_LIMITS.maxBlocks) return false;
   if (kind === 'cover' || kind === 'eventDetails') {

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useRef, useState, type RefObject } from 'react';
+import { clientToFramePoint } from '../../utils/stage-geometry';
 import { STUDIO_FRAMES } from '../../utils/studio-layout';
 import type { StudioBlock } from '../../utils/studio-blocks';
 import { BlockListRail } from './block-list-rail';
@@ -24,6 +25,12 @@ interface StudioStageProps {
   selectedBlockLabel: string | null;
   onSelectBlock: (blockId: string) => void;
   onAddBlock?: () => void;
+  /** True while a Tambah tile is dragged: a transparent overlay catches the drop. */
+  dropActive?: boolean;
+  /** Drop point in the iframe's own viewport (CSS px). */
+  onDropAt?: (point: { x: number; y: number }, dataTransfer: DataTransfer) => void;
+  /** Extra layer over the frame (e.g. the selection toolbar), positioned in stage px. */
+  renderFrameOverlay?: (geo: { scale: number; offset: number; frame: { w: number; h: number } }) => React.ReactNode;
 }
 
 export function StudioStage({
@@ -38,6 +45,9 @@ export function StudioStage({
   selectedBlockLabel,
   onSelectBlock,
   onAddBlock,
+  dropActive = false,
+  onDropAt,
+  renderFrameOverlay,
 }: StudioStageProps) {
   const stageRef = useRef<HTMLElement>(null);
   const fit = useFitScale(stageRef, device);
@@ -85,6 +95,24 @@ export function StudioStage({
                     )}
                   </div>
                 )}
+                {dropActive && (
+                  <div
+                    className="sx-drop-overlay"
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = 'copy';
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const rect = iframeRef.current?.getBoundingClientRect();
+                      if (!rect || !onDropAt) return;
+                      const point = clientToFramePoint({ x: e.clientX, y: e.clientY }, rect, scale);
+                      if (point) onDropAt(point, e.dataTransfer);
+                    }}
+                  >
+                    <span>Lepas untuk menaruh di sini</span>
+                  </div>
+                )}
                 <iframe
                   ref={iframeRef}
                   src={previewSrc}
@@ -97,6 +125,7 @@ export function StudioStage({
                 />
               </div>
             </div>
+            {renderFrameOverlay?.({ scale, offset: bezel * scale, frame })}
           </div>
           {device === 'mobile' && (
             <BlockListRail

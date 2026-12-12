@@ -801,6 +801,319 @@
   color: var(--sx-ink);
 }
 
+/* ── Tambah panel ── */
+.sx-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sx-muted-2);
+  margin: 16px 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sx-label em {
+  font-style: normal;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+  color: #3e9b6b;
+  background: #e6f3ec;
+  border-radius: 20px;
+  padding: 2px 8px;
+  font-size: 10.5px;
+}
+
+.sx-add > .sx-label:first-child {
+  margin-top: 4px;
+}
+
+.sx-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.sx-studio .sx-tile {
+  border: 1px solid var(--sx-line);
+  border-radius: 12px;
+  padding: 12px 4px 9px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--sx-ink);
+  background: #fff;
+  cursor: grab;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.sx-tile svg {
+  width: 20px;
+  height: 20px;
+  color: var(--sx-green-2);
+}
+
+.sx-studio .sx-tile:hover:not(:disabled) {
+  border-color: var(--sx-gold);
+  background: var(--sx-gold-soft);
+}
+
+.sx-studio .sx-tile:disabled {
+  cursor: not-allowed;
+}
+
+/* ── Bagian panel ── */
+.sx-blist {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sx-blist__row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--sx-line);
+  border-radius: 12px;
+  background: #fff;
+  padding: 4px 4px 4px 6px;
+}
+
+.sx-blist__row.on {
+  border-color: var(--sx-gold);
+  background: var(--sx-gold-soft);
+}
+
+.sx-blist__row.is-hidden .sx-blist__name {
+  opacity: 0.55;
+}
+
+.sx-blist__row.is-dragging {
+  opacity: 0.45;
+}
+
+.sx-blist__row.is-over {
+  box-shadow: 0 -2px 0 var(--sx-gold-dark);
+}
+
+.sx-blist__grip {
+  width: 16px;
+  color: var(--sx-muted-2);
+  font-size: 11px;
+  letter-spacing: -2px;
+  cursor: grab;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.sx-blist__grip.is-fixed {
+  cursor: default;
+  opacity: 0.35;
+}
+
+.sx-studio .sx-blist__name {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  padding: 4px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.sx-blist__name b {
+  font-size: 12.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sx-blist__name small {
+  font-size: 11px;
+  color: var(--sx-muted);
+}
+
+.sx-studio .sx-blist__ic {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: var(--sx-muted);
+  flex-shrink: 0;
+}
+
+.sx-studio .sx-blist__ic:hover:not(:disabled) {
+  background: var(--sx-line-2);
+  color: var(--sx-ink);
+}
+
+.sx-studio .sx-blist__ic[aria-pressed='true'] {
+  color: var(--sx-gold-dark);
+}
+
+.sx-studio .sx-blist__ic--del:hover:not(:disabled) {
+  color: #c0392b;
+}
+
+.sx-addblock {
+  position: relative;
+  margin-top: 12px;
+}
+
+.sx-studio .sx-addblock__btn {
+  width: 100%;
+  justify-content: center;
+  border-style: dashed;
+  color: var(--sx-green);
+}
+
+.sx-addblock__menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  background: #fff;
+  border: 1px solid var(--sx-line);
+  border-radius: 12px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12);
+  padding: 4px;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+}
+
+.sx-studio .sx-addblock__menu button {
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.sx-studio .sx-addblock__menu button:hover:not(:disabled) {
+  background: var(--sx-gold-soft);
+}
+
+/* ── Drop overlay over the preview while a tile is dragged ── */
+.sx-drop-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: rgba(197, 163, 101, 0.08);
+  outline: 2px dashed var(--sx-gold);
+  outline-offset: -6px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 28px;
+  pointer-events: auto;
+}
+
+.sx-drop-overlay span {
+  background: var(--sx-green);
+  color: #fff;
+  font-size: 22px;
+  font-weight: 600;
+  border-radius: 20px;
+  padding: 8px 18px;
+  pointer-events: none;
+}
+
+/* ── Floating selection toolbar ── */
+.sx-seltb {
+  position: absolute;
+  transform: translateX(-50%);
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  gap: 2px;
+  z-index: 4;
+  white-space: nowrap;
+}
+
+.sx-studio .sx-seltb__btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: #3b433f;
+  position: relative;
+}
+
+.sx-studio .sx-seltb__btn:hover:not(:disabled) {
+  background: var(--sx-line-2);
+}
+
+.sx-studio .sx-seltb__btn.on {
+  background: var(--sx-gold-soft);
+  color: var(--sx-gold-dark);
+}
+
+.sx-studio .sx-seltb__del {
+  color: #c0392b;
+}
+
+.sx-seltb__s {
+  width: 1px;
+  height: 18px;
+  background: var(--sx-line);
+  margin: 0 3px;
+}
+
+.sx-seltb__font select {
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--sx-ink);
+  padding: 0 4px 0 8px;
+  cursor: pointer;
+}
+
+.sx-seltb__font select:hover {
+  background: var(--sx-line-2);
+}
+
+.sx-seltb__color {
+  cursor: pointer;
+}
+
+.sx-seltb__swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid #ccc;
+  display: block;
+}
+
+.sx-seltb__color input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  border: 0;
+  padding: 0;
+}
+
 /* Narrow screens: keep the stage usable by dropping the inspector column. */
 @media (max-width: 1180px) {
   .sx-body {

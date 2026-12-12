@@ -13,7 +13,9 @@ import { FIXED_CATALOG_TEMPLATES } from '../../utils/catalog-registry';
 import { createStudioState, studioReducer } from '../../utils/studio-reducer';
 import { shortcutToAction } from '../../utils/studio-shortcuts';
 import { isBlocksConfig, legacyConfigToBlocks } from '../../utils/legacy-to-blocks';
-import { findBlockOfElement } from '../../utils/studio-blocks';
+import { designHeightOfBlock, findBlockOfElement } from '../../utils/studio-blocks';
+import { ELEMENT_PRESET_KINDS, createElementPreset, type ElementPresetKind } from '../../utils/element-presets';
+import type { FrameRect } from '../../utils/stage-geometry';
 import { StudioPersiapanPanel } from '../studio-persiapan-panel';
 import { StudioRiwayatPanel } from '../studio-riwayat-panel';
 import { StudioTopBar, type StudioSaveStatus } from './studio-top-bar';
@@ -21,6 +23,9 @@ import { DEFAULT_RAIL_TAB, StudioPanel, StudioRail, type StudioRailTab } from '.
 import { StudioStage } from './studio-stage';
 import { DataPanel, GayaPanel, PlaceholderPanel, StudioInspector, blockLabel } from './studio-panels';
 import { usePreviewBridge } from './use-preview-bridge';
+import { PanelAdd, PRESET_DRAG_TYPE } from './panel-add';
+import { PanelBlocks } from './panel-blocks';
+import { SelectionToolbar } from './selection-toolbar';
 import { useStudioPersistence, type StudioAssetItem } from './use-studio-persistence';
 import './studio.css';
 
@@ -36,6 +41,13 @@ export interface StudioShellProps {
     config?: TemplateConfigV1 | null;
     assets?: StudioAssetItem[];
   };
+}
+
+/** A tile drop waits this long for PREVIEW_HIT_RESULT before falling back to a click add. */
+const HIT_TEST_TIMEOUT_MS = 1500;
+
+function isPresetKind(value: unknown): value is ElementPresetKind {
+  return typeof value === 'string' && (ELEMENT_PRESET_KINDS as readonly string[]).includes(value);
 }
 
 export const LEGACY_CONVERTED_BANNER = 'Template ini diubah ke format bagian bebas. Simpan untuk menerapkan.';
@@ -79,6 +91,9 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   const [menuOpen, setMenuOpen] = useState(false);
   const [replayNonce, setReplayNonce] = useState(0);
   const [scrollToBlockId, setScrollToBlockId] = useState<string | null>(null);
+  const [dragKind, setDragKind] = useState<ElementPresetKind | null>(null);
+  const [elementRect, setElementRect] = useState<{ elementId: string; rect: FrameRect | null } | null>(null);
+  const pendingDropRef = useRef<{ kind: ElementPresetKind; timer: number } | null>(null);
 
   const revealThemeCode = useCallback(() => {
     setMenuOpen(true);
@@ -132,10 +147,34 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   useEffect(() => {
     configRef.current = snapshot.config;
   }, [snapshot.config]);
-  const selectionRef = useRef({ selectedBlockId, selectedElementId });
+  const selectionRef = useRef({ selectedBlockId, selectedElementId, focus });
   useEffect(() => {
-    selectionRef.current = { selectedBlockId, selectedElementId };
-  }, [selectedBlockId, selectedElementId]);
+    selectionRef.current = { selectedBlockId, selectedElementId, focus };
+  }, [selectedBlockId, selectedElementId, focus]);
+
+  // ── Tambah: click adds to the selected block (or cover / first content block) ──
+  const addPreset = useCallback((kind: ElementPresetKind) => {
+    const config = configRef.current;
+    const all = config.blocks ?? [];
+    const sel = selectionRef.current;
+    const target =
+      all.find((b) => b.id === sel.selectedBlockId) ??
+      (sel.focus === 'cover' ? all.find((b) => b.kind === 'cover') : all.find((b) => b.kind !== 'cover')) ??
+      all[0];
+    if (!target) return;
+    dispatch({ type: 'addElement', element: createElementPreset(kind, config.theme), blockId: target.id });
+  }, []);
+
+  const takePendingDrop = () => {
+    const pending = pendingDropRef.current;
+    if (!pending) return null;
+    window.clearTimeout(pending.timer);
+    pendingDropRef.current = null;
+    return pending.kind;
+  };
+  useEffect(() => () => {
+    if (pendingDropRef.current) window.clearTimeout(pendingDropRef.current.timer);
+  }, []);
 
   const bridge = usePreviewBridge({
     iframeRef,
@@ -159,7 +198,36 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
       const sel = selectionRef.current;
       if (sel.selectedElementId) dispatch({ type: 'selectBlock', blockId: sel.selectedBlockId });
     },
+    onHitResult: (blockId, yPx) => {
+      const kind = takePendingDrop();
+      if (!kind) return;
+      const config = configRef.current;
+      const block = blockId ? (config.blocks ?? []).find((b) => b.id === blockId) : undefined;
+      if (!block) {
+        addPreset(kind);
+        return;
+      }
+      const element = createElementPreset(kind, config.theme, { yPx, blockHeightPx: designHeightOfBlock(block) });
+      dispatch({ type: 'addElement', element, blockId: block.id });
+    },
+    onElementRect: (elementId, rect) => setElementRect({ elementId, rect }),
   });
+
+  const handleDropAt = (point: { x: number; y: number }, dataTransfer: DataTransfer) => {
+    const raw = dataTransfer.getData(PRESET_DRAG_TYPE) || dragKind;
+    setDragKind(null);
+    if (!isPresetKind(raw)) return;
+    takePendingDrop();
+    if (!bridge.hitTest(point.x, point.y)) {
+      addPreset(raw);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const kind = takePendingDrop();
+      if (kind) addPreset(kind);
+    }, HIT_TEST_TIMEOUT_MS);
+    pendingDropRef.current = { kind: raw, timer };
+  };
 
   const handleSelectBlockFromRail = (blockId: string) => {
     dispatch({ type: 'selectBlock', blockId });
@@ -225,10 +293,18 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
       );
       break;
     case 'bagian':
-      panelBody = <PlaceholderPanel text="Daftar bagian dan pengaturannya segera hadir di sini. Sementara, pilih bagian lewat daftar di samping HP." />;
+      panelBody = (
+        <PanelBlocks
+          config={snapshot.config}
+          blocks={blocks}
+          selectedBlockId={selectedBlockId}
+          dispatch={dispatch}
+          onSelectBlock={handleSelectBlockFromRail}
+        />
+      );
       break;
     case 'tambah':
-      panelBody = <PlaceholderPanel text="Elemen siap tambah (teks, foto, tombol, hiasan, isi undangan) segera hadir di sini." />;
+      panelBody = <PanelAdd blocks={blocks} onAdd={addPreset} onDragStateChange={setDragKind} />;
       break;
     case 'aset':
       panelBody = <PlaceholderPanel text="Pustaka foto, ornamen, video dan musik segera hadir di sini." />;
@@ -321,6 +397,22 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
             selectedBlockLabel={selectedBlock ? blockLabel(selectedBlock) : null}
             onSelectBlock={handleSelectBlockFromRail}
             onAddBlock={() => setRailTab('bagian')}
+            dropActive={dragKind !== null}
+            onDropAt={handleDropAt}
+            renderFrameOverlay={({ scale, offset, frame }) =>
+              selectedBlock && selectedElement && !dragKind && elementRect?.elementId === selectedElement.id ? (
+                <SelectionToolbar
+                  blockId={selectedBlock.id}
+                  element={selectedElement}
+                  theme={snapshot.config.theme}
+                  rect={elementRect.rect}
+                  scale={scale}
+                  offset={offset}
+                  frame={frame}
+                  dispatch={dispatch}
+                />
+              ) : null
+            }
           />
         </div>
 

@@ -175,3 +175,91 @@ export function isTrustedOrigin(
   // Exact string match — no wildcard, no prefix
   return eventOrigin === trustedOrigin;
 }
+
+// ── Studio ↔ preview interaction messages (blocks studio) ──────────────────────
+
+export interface StudioHitTestMessage {
+  type: 'STUDIO_HIT_TEST';
+  version: typeof PREVIEW_PROTOCOL_VERSION;
+  /** Point in the iframe's own viewport (CSS px). */
+  clientX: number;
+  clientY: number;
+}
+
+export interface PreviewHitResultMessage {
+  type: 'PREVIEW_HIT_RESULT';
+  version: typeof PREVIEW_PROTOCOL_VERSION;
+  /** Block under the point, or null when none. */
+  blockId: string | null;
+  /** Y within that block, in design px (390-wide frame). */
+  yPx: number;
+}
+
+export interface PreviewElementRectValue {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface PreviewElementRectMessage {
+  type: 'PREVIEW_ELEMENT_RECT';
+  version: typeof PREVIEW_PROTOCOL_VERSION;
+  elementId: string;
+  /** Rect in iframe viewport px; null when the element is not visible (or being dragged). */
+  rect: PreviewElementRectValue | null;
+}
+
+const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const isShortId = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 120;
+
+function header(data: unknown, type: string): Record<string, unknown> | null {
+  if (!data || typeof data !== 'object') return null;
+  const msg = data as Record<string, unknown>;
+  if (msg.type !== type || msg.version !== PREVIEW_PROTOCOL_VERSION) return null;
+  return msg;
+}
+
+export function parseStudioHitTest(data: unknown): StudioHitTestMessage | null {
+  const msg = header(data, 'STUDIO_HIT_TEST');
+  if (!msg || !isFiniteNumber(msg.clientX) || !isFiniteNumber(msg.clientY)) return null;
+  return { type: 'STUDIO_HIT_TEST', version: PREVIEW_PROTOCOL_VERSION, clientX: msg.clientX, clientY: msg.clientY };
+}
+
+export function parsePreviewHitResult(data: unknown): PreviewHitResultMessage | null {
+  const msg = header(data, 'PREVIEW_HIT_RESULT');
+  if (!msg) return null;
+  if (msg.blockId !== null && !isShortId(msg.blockId)) return null;
+  if (!isFiniteNumber(msg.yPx)) return null;
+  return { type: 'PREVIEW_HIT_RESULT', version: PREVIEW_PROTOCOL_VERSION, blockId: msg.blockId as string | null, yPx: msg.yPx };
+}
+
+function parseRect(raw: unknown): PreviewElementRectValue | null | undefined {
+  if (raw === null) return null;
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Record<string, unknown>;
+  if (!isFiniteNumber(r.x) || !isFiniteNumber(r.y) || !isFiniteNumber(r.width) || !isFiniteNumber(r.height)) {
+    return undefined;
+  }
+  if (r.width < 0 || r.height < 0) return undefined;
+  return { x: r.x, y: r.y, width: r.width, height: r.height };
+}
+
+export function parsePreviewElementRect(data: unknown): PreviewElementRectMessage | null {
+  const msg = header(data, 'PREVIEW_ELEMENT_RECT');
+  if (!msg || !isShortId(msg.elementId)) return null;
+  const rect = parseRect(msg.rect);
+  if (rect === undefined) return null;
+  return { type: 'PREVIEW_ELEMENT_RECT', version: PREVIEW_PROTOCOL_VERSION, elementId: msg.elementId, rect };
+}
+
+export function buildPreviewHitResult(blockId: string | null, yPx: number): PreviewHitResultMessage {
+  return { type: 'PREVIEW_HIT_RESULT', version: PREVIEW_PROTOCOL_VERSION, blockId, yPx };
+}
+
+export function buildPreviewElementRect(
+  elementId: string,
+  rect: PreviewElementRectValue | null,
+): PreviewElementRectMessage {
+  return { type: 'PREVIEW_ELEMENT_RECT', version: PREVIEW_PROTOCOL_VERSION, elementId, rect };
+}

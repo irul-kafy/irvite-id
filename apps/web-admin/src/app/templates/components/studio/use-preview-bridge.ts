@@ -35,6 +35,17 @@ export interface PreviewBridgeOptions {
   onBlockSelected?: (blockId: string) => void;
   onElementTransform?: (blockId: string, elementId: string, patch: ElementTransformPatch) => void;
   onLayerSelected?: (layerId: string | null) => void;
+  /** Answer to `hitTest`: the block under the point (null = none) and y in design px. */
+  onHitResult?: (blockId: string | null, yPx: number) => void;
+  /** Rect (iframe viewport px) of the selected element; null when it is not visible. */
+  onElementRect?: (elementId: string, rect: PreviewElementRect | null) => void;
+}
+
+export interface PreviewElementRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 export type PreviewStatus = 'loading' | 'ready' | 'error';
@@ -58,6 +69,31 @@ export function sanitizeTransformPatch(raw: unknown): ElementTransformPatch | nu
     out.anchorY = r.anchorY as AnchorY;
   }
   return Object.keys(out).length > 0 ? out : null;
+}
+
+export function sanitizeHitResult(raw: unknown): { blockId: string | null; yPx: number } | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (r.blockId !== null && !isId(r.blockId)) return null;
+  if (typeof r.yPx !== 'number' || !Number.isFinite(r.yPx)) return null;
+  return { blockId: r.blockId as string | null, yPx: r.yPx };
+}
+
+export function sanitizeElementRect(raw: unknown): { elementId: string; rect: PreviewElementRect | null } | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (!isId(r.elementId)) return null;
+  if (r.rect === null) return { elementId: r.elementId, rect: null };
+  if (!r.rect || typeof r.rect !== 'object') return null;
+  const rect = r.rect as Record<string, unknown>;
+  const out: Partial<PreviewElementRect> = {};
+  for (const key of ['x', 'y', 'width', 'height'] as const) {
+    const v = rect[key];
+    if (typeof v !== 'number' || !Number.isFinite(v)) return null;
+    out[key] = v;
+  }
+  if ((out.width as number) < 0 || (out.height as number) < 0) return null;
+  return { elementId: r.elementId, rect: out as PreviewElementRect };
 }
 
 /**
@@ -155,6 +191,16 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
           else if (isId(raw)) h.onLayerSelected?.(raw);
           break;
         }
+        case 'PREVIEW_HIT_RESULT': {
+          const hit = sanitizeHitResult(data);
+          if (hit) h.onHitResult?.(hit.blockId, hit.yPx);
+          break;
+        }
+        case 'PREVIEW_ELEMENT_RECT': {
+          const res = sanitizeElementRect(data);
+          if (res) h.onElementRect?.(res.elementId, res.rect);
+          break;
+        }
         default:
           break;
       }
@@ -187,5 +233,20 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
 
   const onIframeError = useCallback(() => setStatus('error'), []);
 
-  return { status, onIframeLoad, onIframeError };
+  /** Ask the preview which block is under a point of its own viewport (answer: onHitResult). */
+  const hitTest = useCallback(
+    (clientX: number, clientY: number) => {
+      const win = iframeRef.current?.contentWindow;
+      if (!win || !origin || !Number.isFinite(clientX) || !Number.isFinite(clientY)) return false;
+      try {
+        win.postMessage({ type: 'STUDIO_HIT_TEST', version: 1, clientX, clientY }, origin);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [iframeRef, origin],
+  );
+
+  return { status, onIframeLoad, onIframeError, hitTest };
 }

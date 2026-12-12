@@ -1,0 +1,136 @@
+import test from 'node:test';
+import assert from 'node:assert';
+import {
+  ELEMENT_PRESET_KINDS,
+  PRESET_WIDGET_KEY,
+  Z_INDEX_MAX,
+  Z_INDEX_MIN,
+  bumpZIndex,
+  colorFieldOf,
+  createElementPreset,
+  toColorInputValue,
+} from './element-presets';
+import { BLOCK_LIMITS, createBlock, validateBlocks } from './studio-blocks';
+import type { CanvasElement, TemplateConfigV1, ThemeColors } from './template-studio-model';
+
+const THEME: ThemeColors = {
+  primaryColor: '#19382C',
+  secondaryColor: '#C5A365',
+  backgroundColor: '#FAF7F0',
+  textColor: '#1C2420',
+};
+
+function configWith(element: CanvasElement): TemplateConfigV1 {
+  const custom = { ...createBlock('custom'), elements: [element] };
+  return {
+    version: 1,
+    theme: THEME,
+    typography: { headingFont: 'PLAYFAIR_DISPLAY', bodyFont: 'LORA' },
+    sections: [],
+    layoutMode: 'blocks',
+    blocks: [createBlock('cover'), createBlock('eventDetails'), custom],
+  };
+}
+
+const KINDS = ['text', 'photoFrame', 'button', 'divider', 'ornament', 'widget', 'shape', 'gradientOverlay'];
+
+test('every preset kind returns a valid element', () => {
+  assert.strictEqual(ELEMENT_PRESET_KINDS.length, 15);
+  for (const kind of ELEMENT_PRESET_KINDS) {
+    const el = createElementPreset(kind, THEME);
+    assert.deepStrictEqual(validateBlocks(configWith(el)), [], kind);
+    assert.ok(KINDS.includes(el.kind), `${kind} kind`);
+    assert.ok(el.id.startsWith('el_'), `${kind} id`);
+    assert.ok(el.label.length > 0, `${kind} label`);
+    for (const n of [el.x, el.y, el.width, el.zIndex, el.opacity]) assert.ok(Number.isFinite(n), `${kind} numbers`);
+    assert.ok(el.width > 0 && el.width <= BLOCK_LIMITS.refWidth, `${kind} width`);
+    assert.ok(el.zIndex >= Z_INDEX_MIN && el.zIndex <= Z_INDEX_MAX, `${kind} zIndex`);
+  }
+});
+
+test('preset ids are unique per call', () => {
+  assert.notStrictEqual(createElementPreset('text', THEME).id, createElementPreset('text', THEME).id);
+});
+
+test('free presets are centered in the 390 frame, top anchored at y 120 by default', () => {
+  for (const kind of ELEMENT_PRESET_KINDS) {
+    const el = createElementPreset(kind, THEME);
+    if (el.positionMode !== 'free') continue;
+    assert.strictEqual(el.x, (BLOCK_LIMITS.refWidth - el.width) / 2, kind);
+    assert.strictEqual(el.y, 120, kind);
+    assert.strictEqual(el.anchorY, 'top', kind);
+  }
+});
+
+test('date preset is text bound to eventDate', () => {
+  const el = createElementPreset('date', THEME);
+  assert.strictEqual(el.kind, 'text');
+  assert.strictEqual(el.bindingKey, 'eventDate');
+  assert.strictEqual(el.positionMode, 'free');
+});
+
+test('widget presets are flow widgets with their key', () => {
+  const expected = { countdown: 'countdown', map: 'map', guestQr: 'guestQr', rsvp: 'rsvp', gallery: 'gallery' } as const;
+  for (const [kind, key] of Object.entries(expected)) {
+    const el = createElementPreset(kind as keyof typeof expected, THEME);
+    assert.strictEqual(el.kind, 'widget', kind);
+    assert.strictEqual(el.widgetKey, key, kind);
+    assert.strictEqual(el.positionMode, 'flow', kind);
+    assert.strictEqual(PRESET_WIDGET_KEY[kind as keyof typeof expected], key);
+  }
+  assert.strictEqual(PRESET_WIDGET_KEY.text, undefined);
+});
+
+test('title uses heading font 32 px, text body 16 px, colors from theme', () => {
+  const title = createElementPreset('title', THEME);
+  assert.deepStrictEqual([title.kind, title.fontFamily, title.fontSizePx, title.color], ['text', 'heading', 32, THEME.primaryColor]);
+  const text = createElementPreset('text', THEME);
+  assert.deepStrictEqual([text.kind, text.fontFamily, text.fontSizePx, text.color], ['text', 'body', 16, THEME.textColor]);
+  assert.strictEqual(createElementPreset('shape', THEME).fillColor, THEME.secondaryColor);
+  assert.strictEqual(createElementPreset('button', THEME).bgColor, THEME.primaryColor);
+});
+
+test('drop position decides the anchor', () => {
+  const bottom = createElementPreset('text', THEME, { yPx: 800, blockHeightPx: 844 });
+  assert.strictEqual(bottom.anchorY, 'bottom');
+  const center = createElementPreset('text', THEME, { yPx: 420, blockHeightPx: 844 });
+  assert.strictEqual(center.anchorY, 'center');
+  const top = createElementPreset('text', THEME, { yPx: 40, blockHeightPx: 844 });
+  assert.strictEqual(top.anchorY, 'top');
+  assert.ok(top.y >= 0);
+});
+
+test('drop position centers the element on the drop point, never above the block', () => {
+  const el = createElementPreset('shape', THEME, { yPx: 400, blockHeightPx: 844 });
+  assert.strictEqual(el.y, 400 - (el.heightPx ?? 0) / 2);
+  const nearTop = createElementPreset('shape', THEME, { yPx: 5, blockHeightPx: 844 });
+  assert.strictEqual(nearTop.y, 0);
+});
+
+test('non-finite drop values fall back to the default position', () => {
+  const el = createElementPreset('text', THEME, { yPx: Number.NaN, blockHeightPx: 844 });
+  assert.deepStrictEqual([el.y, el.anchorY], [120, 'top']);
+});
+
+test('bumpZIndex clamps to 1..30', () => {
+  assert.strictEqual(bumpZIndex(5, 1), 6);
+  assert.strictEqual(bumpZIndex(30, 1), 30);
+  assert.strictEqual(bumpZIndex(1, -1), 1);
+  assert.strictEqual(bumpZIndex(99, -1), 29);
+  assert.strictEqual(bumpZIndex(Number.NaN, 1), Z_INDEX_MIN + 1);
+});
+
+test('colorFieldOf maps kinds to the field the toolbar color edits', () => {
+  assert.strictEqual(colorFieldOf('text'), 'color');
+  assert.strictEqual(colorFieldOf('shape'), 'fillColor');
+  assert.strictEqual(colorFieldOf('divider'), 'color');
+  assert.strictEqual(colorFieldOf('widget'), null);
+  assert.strictEqual(colorFieldOf('ornament'), null);
+});
+
+test('toColorInputValue normalizes to #rrggbb', () => {
+  assert.strictEqual(toColorInputValue('#ABC', '#000000'), '#aabbcc');
+  assert.strictEqual(toColorInputValue('#19382C', '#000000'), '#19382c');
+  assert.strictEqual(toColorInputValue(undefined, '#C5A365'), '#c5a365');
+  assert.strictEqual(toColorInputValue('red', 'bad'), '#000000');
+});

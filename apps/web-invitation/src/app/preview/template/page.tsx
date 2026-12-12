@@ -6,8 +6,12 @@ import { normalizeConfig } from '../../../utils/config-normalizer';
 import { buildPreviewData, PREVIEW_UNIQUE_CODE } from '../../../preview/preview-sample-data';
 import {
   parsePreviewMessage,
+  parseStudioHitTest,
+  buildPreviewHitResult,
+  buildPreviewElementRect,
   isTrustedOrigin,
 } from '../../../preview/preview-protocol';
+import { columnWidth, layoutScale } from '../../../renderers/blocks/block-layout';
 import type { ElementTransformPatch } from '../../../renderers/blocks/BlocksRenderer';
 import type { PublicInvitationResponse } from '../../../types/public-invitation';
 import './preview.css';
@@ -20,6 +24,31 @@ const TRUSTED_ADMIN_ORIGIN =
     : 'http://localhost:3001');
 
 type Status = 'waiting' | 'ready' | 'error';
+
+function postToParent(message: object) {
+  if (typeof window === 'undefined' || !window.parent || window.parent === window) return;
+  try {
+    window.parent.postMessage(message, TRUSTED_ADMIN_ORIGIN);
+  } catch {
+    // ignore
+  }
+}
+
+/** Block under a viewport point and the point's y inside it in design px. */
+function hitTestBlock(clientX: number, clientY: number): { blockId: string | null; yPx: number } {
+  const hit = document.elementFromPoint(clientX, clientY);
+  const blockEl = hit instanceof Element ? hit.closest<HTMLElement>('[data-block-id]') : null;
+  const blockId = blockEl?.dataset.blockId;
+  if (!blockEl || !blockId) return { blockId: null, yPx: 0 };
+  const scale = layoutScale(columnWidth(window.innerWidth));
+  const yPx = (clientY - blockEl.getBoundingClientRect().top) / (scale > 0 ? scale : 1);
+  return { blockId, yPx: Number.isFinite(yPx) ? Math.max(0, yPx) : 0 };
+}
+
+function findElementNode(elementId: string): HTMLElement | null {
+  const escaped = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(elementId) : elementId.replace(/["\\]/g, '');
+  return document.querySelector<HTMLElement>(`[data-element-id="${escaped}"]`);
+}
 
 export default function PreviewTemplatePage() {
   const [status, setStatus] = useState<Status>('waiting');
@@ -48,6 +77,14 @@ export default function PreviewTemplatePage() {
 
       // 2. Source check — must be our parent window
       if (event.source !== window.parent) {
+        return;
+      }
+
+      // 3a. Studio drop hit test: answer with the block under the point.
+      const hitTest = parseStudioHitTest(event.data);
+      if (hitTest) {
+        const res = hitTestBlock(hitTest.clientX, hitTest.clientY);
+        postToParent(buildPreviewHitResult(res.blockId, res.yPx));
         return;
       }
 
@@ -124,6 +161,54 @@ export default function PreviewTemplatePage() {
       for (const url of assetUrlsRef.current) URL.revokeObjectURL(url);
     };
   }, [handleMessage]);
+
+  // Selected element rect → studio (floating toolbar). Re-posted after renders, on
+  // scroll/resize (rAF-throttled) and once more after enter animations settle.
+  // While an element is being dragged the rect is posted as null to hide the toolbar.
+  useEffect(() => {
+    const elementId = selectedLayerId;
+    if (!elementId || status !== 'ready') return;
+    let frame = 0;
+    let dragging = false;
+    const post = () => {
+      frame = 0;
+      if (dragging) return;
+      const node = findElementNode(elementId);
+      const r = node?.getBoundingClientRect();
+      const rect = r && r.width > 0 && r.height > 0 ? { x: r.left, y: r.top, width: r.width, height: r.height } : null;
+      postToParent(buildPreviewElementRect(elementId, rect));
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(post);
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target instanceof Element ? e.target.closest('[data-element-id]') : null;
+      if (!target || target.getAttribute('data-element-id') !== elementId) return;
+      dragging = true;
+      postToParent(buildPreviewElementRect(elementId, null));
+    };
+    const onPointerUp = () => {
+      if (!dragging) return;
+      dragging = false;
+      schedule();
+    };
+    schedule();
+    const settle = window.setTimeout(schedule, 900);
+    window.addEventListener('scroll', schedule, { capture: true, passive: true });
+    window.addEventListener('resize', schedule);
+    window.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('pointerup', onPointerUp, true);
+    window.addEventListener('pointercancel', onPointerUp, true);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      window.clearTimeout(settle);
+      window.removeEventListener('scroll', schedule, { capture: true });
+      window.removeEventListener('resize', schedule);
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('pointerup', onPointerUp, true);
+      window.removeEventListener('pointercancel', onPointerUp, true);
+    };
+  }, [selectedLayerId, status, previewData, previewFocus, replayNonce]);
 
   if (status === 'error') {
     return (

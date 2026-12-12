@@ -1,0 +1,166 @@
+'use client';
+
+import React, { useState } from 'react';
+import { BLOCK_KIND_LABELS, BLOCK_LIMITS, type StudioBlock, type StudioBlockKind } from '../../utils/studio-blocks';
+import { addBlockAllowed, type StudioAction } from '../../utils/studio-reducer';
+import type { TemplateConfigV1 } from '../../utils/template-studio-model';
+import { blockLabel } from './studio-panels';
+
+const ADDABLE_KINDS: readonly StudioBlockKind[] = [
+  'custom',
+  'greeting',
+  'eventDetails',
+  'countdown',
+  'gallery',
+  'location',
+  'rsvp',
+  'guestQr',
+  'gift',
+  'wishes',
+  'closing',
+];
+
+const BLOCK_DRAG_TYPE = 'application/x-irvite-block';
+
+const ICON = { width: 15, height: 15, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, 'aria-hidden': true } as const;
+
+interface PanelBlocksProps {
+  config: TemplateConfigV1;
+  blocks: StudioBlock[];
+  selectedBlockId: string | null;
+  dispatch: (action: StudioAction) => void;
+  onSelectBlock: (blockId: string) => void;
+}
+
+export function PanelBlocks({ config, blocks, selectedBlockId, dispatch, onSelectBlock }: PanelBlocksProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overIndex, setOverIndex] = useState<number | null>(null);
+  const full = blocks.length >= BLOCK_LIMITS.maxBlocks;
+
+  const endDrag = () => {
+    setDragId(null);
+    setOverIndex(null);
+  };
+
+  return (
+    <div className="sx-blist-wrap">
+      <ul className="sx-blist" aria-label="Urutan bagian">
+        {blocks.map((block, index) => {
+          const isCover = block.kind === 'cover';
+          const isDetails = block.kind === 'eventDetails';
+          const label = blockLabel(block);
+          const on = block.id === selectedBlockId;
+          const classes = ['sx-blist__row'];
+          if (on) classes.push('on');
+          if (block.hidden) classes.push('is-hidden');
+          if (dragId === block.id) classes.push('is-dragging');
+          if (overIndex === index && dragId && dragId !== block.id) classes.push('is-over');
+          return (
+            <li
+              key={block.id}
+              className={classes.join(' ')}
+              draggable={!isCover}
+              onDragStart={(e) => {
+                e.dataTransfer.setData(BLOCK_DRAG_TYPE, block.id);
+                e.dataTransfer.effectAllowed = 'move';
+                setDragId(block.id);
+              }}
+              onDragOver={(e) => {
+                if (!dragId || isCover) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                if (overIndex !== index) setOverIndex(index);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                const id = e.dataTransfer.getData(BLOCK_DRAG_TYPE) || dragId;
+                if (id && id !== block.id && !isCover) dispatch({ type: 'moveBlock', blockId: id, toIndex: index });
+                endDrag();
+              }}
+              onDragEnd={endDrag}
+            >
+              <span className={`sx-blist__grip${isCover ? ' is-fixed' : ''}`} aria-hidden="true" title={isCover ? 'Sampul selalu paling atas' : 'Seret untuk mengubah urutan'}>
+                ⋮⋮
+              </span>
+              <button type="button" className="sx-blist__name" aria-pressed={on} onClick={() => onSelectBlock(block.id)}>
+                <b>{label}</b>
+                <small>
+                  {block.hidden ? 'Disembunyikan · ' : ''}
+                  {block.elements.length} elemen
+                </small>
+              </button>
+              <button
+                type="button"
+                className="sx-blist__ic"
+                disabled={isDetails}
+                aria-pressed={Boolean(block.hidden)}
+                title={isDetails ? 'Detail Acara tidak bisa disembunyikan' : block.hidden ? 'Tampilkan bagian' : 'Sembunyikan bagian'}
+                aria-label={block.hidden ? `Tampilkan ${label}` : `Sembunyikan ${label}`}
+                onClick={() => dispatch({ type: 'updateBlock', blockId: block.id, patch: { hidden: !block.hidden } })}
+              >
+                {block.hidden ? (
+                  <svg {...ICON}>
+                    <path d="M3 3l18 18M10.6 6.1A10 10 0 0112 6c7 0 11 6 11 6a17 17 0 01-3.2 3.8M6.6 6.6A17 17 0 001 12s4 7 11 7a10 10 0 004.4-1" />
+                  </svg>
+                ) : (
+                  <svg {...ICON}>
+                    <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                )}
+              </button>
+              <button
+                type="button"
+                className="sx-blist__ic sx-blist__ic--del"
+                disabled={isCover || isDetails}
+                title={isCover ? 'Sampul tidak bisa dihapus' : isDetails ? 'Detail Acara tidak bisa dihapus' : 'Hapus bagian'}
+                aria-label={`Hapus ${label}`}
+                onClick={() => dispatch({ type: 'removeBlock', blockId: block.id })}
+              >
+                <svg {...ICON}>
+                  <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+                </svg>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="sx-addblock">
+        <button
+          type="button"
+          className="sx-btn sx-btn--ghost sx-addblock__btn"
+          aria-expanded={menuOpen}
+          disabled={full}
+          title={full ? `Maksimal ${BLOCK_LIMITS.maxBlocks} bagian` : undefined}
+          onClick={() => setMenuOpen((o) => !o)}
+        >
+          + Bagian
+        </button>
+        {menuOpen && (
+          <div className="sx-addblock__menu" role="menu">
+            {ADDABLE_KINDS.map((kind) => {
+              const allowed = addBlockAllowed(config, kind);
+              return (
+                <button
+                  key={kind}
+                  type="button"
+                  role="menuitem"
+                  disabled={!allowed}
+                  title={allowed ? undefined : `${BLOCK_KIND_LABELS[kind]} sudah ada`}
+                  onClick={() => {
+                    dispatch({ type: 'addBlock', kind, afterBlockId: selectedBlockId ?? undefined });
+                    setMenuOpen(false);
+                  }}
+                >
+                  {BLOCK_KIND_LABELS[kind]}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
