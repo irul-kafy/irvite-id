@@ -84,6 +84,19 @@ export const BLOCK_KIND_LABELS: Record<StudioBlockKind, string> = {
   closing: 'Penutup',
 };
 
+/** Indonesian widget names, shared with the Bagian names (same words as the Tambah panel). */
+export const WIDGET_LABELS: Record<CanvasWidgetKey, string> = {
+  eventDetails: BLOCK_KIND_LABELS.eventDetails,
+  countdown: BLOCK_KIND_LABELS.countdown,
+  gallery: BLOCK_KIND_LABELS.gallery,
+  rsvp: BLOCK_KIND_LABELS.rsvp,
+  rsvpQr: BLOCK_KIND_LABELS.rsvp,
+  guestQr: BLOCK_KIND_LABELS.guestQr,
+  gift: BLOCK_KIND_LABELS.gift,
+  wishes: BLOCK_KIND_LABELS.wishes,
+  map: 'Peta Lokasi',
+};
+
 const ID_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
 export function newId(prefix: 'blk' | 'el'): string {
@@ -425,7 +438,9 @@ export function validateBlocks(config: TemplateConfigV1): string[] {
     }
     for (const e of block.elements) {
       if (e.kind === 'widget' && e.widgetKey) {
-        counts.set(e.widgetKey, (counts.get(e.widgetKey) ?? 0) + 1);
+        // Legacy rsvpQr renders as rsvp: count them as one widget.
+        const key: CanvasWidgetKey = e.widgetKey === 'rsvpQr' ? 'rsvp' : e.widgetKey;
+        counts.set(key, (counts.get(key) ?? 0) + 1);
       }
     }
     if (block.height.mode === 'fixed') {
@@ -444,7 +459,7 @@ export function validateBlocks(config: TemplateConfigV1): string[] {
     errors.push(`Maksimal ${BLOCK_LIMITS.maxElementsTotal} elemen`);
   }
   for (const [key, n] of counts) {
-    if (n > 1) errors.push(`Widget ${key} dipakai lebih dari sekali`);
+    if (n > 1) errors.push(`Widget ${WIDGET_LABELS[key] ?? key} dipakai lebih dari sekali`);
   }
   if (badFixed) {
     errors.push(`Tinggi tetap harus ${BLOCK_LIMITS.fixedHeightMin}–${BLOCK_LIMITS.fixedHeightMax} px`);

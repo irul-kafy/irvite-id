@@ -212,7 +212,24 @@ test('validateBlocks', () => {
       { ...cfg.blocks![1], elements: [el('w2', { kind: 'widget', widgetKey: 'gift' })] },
     ],
   };
-  assert.deepStrictEqual(validateBlocks(dup), ['Widget gift dipakai lebih dari sekali']);
+  assert.deepStrictEqual(validateBlocks(dup), ['Widget Hadiah dipakai lebih dari sekali']);
+  const dupMap = {
+    ...cfg,
+    blocks: [
+      { ...cfg.blocks![0], elements: [el('m1', { kind: 'widget', widgetKey: 'map' })] },
+      { ...cfg.blocks![1], elements: [el('m2', { kind: 'widget', widgetKey: 'map' })] },
+    ],
+  };
+  assert.deepStrictEqual(validateBlocks(dupMap), ['Widget Peta Lokasi dipakai lebih dari sekali']);
+  // Legacy rsvpQr is the same widget as rsvp (the renderer normalizes it).
+  const dupRsvp = {
+    ...cfg,
+    blocks: [
+      { ...cfg.blocks![0], elements: [el('r1', { kind: 'widget', widgetKey: 'rsvp' })] },
+      { ...cfg.blocks![1], elements: [el('r2', { kind: 'widget', widgetKey: 'rsvpQr' })] },
+    ],
+  };
+  assert.deepStrictEqual(validateBlocks(dupRsvp), ['Widget RSVP dipakai lebih dari sekali']);
 
   const fixed = { ...cfg, blocks: [{ ...cfg.blocks![0], height: { mode: 'fixed' as const, px: 50 } }, cfg.blocks![1]] };
   assert.deepStrictEqual(validateBlocks(fixed), ['Tinggi tetap harus 120–2400 px']);
