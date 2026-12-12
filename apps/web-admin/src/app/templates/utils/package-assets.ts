@@ -23,6 +23,8 @@ const EXTENSIONS: Record<string, string> = {
   'image/jpeg': 'jpg',
   'image/webp': 'webp',
   'audio/mpeg': 'mp3',
+  'video/mp4': 'mp4',
+  'video/webm': 'webm',
 };
 
 const byOrder = (a: PackageSourceAsset, b: PackageSourceAsset) => a.order - b.order;
@@ -102,6 +104,11 @@ export function remapConfigAssetOrders(
   const next: TemplateConfigV1 = { ...config };
   if (config.canvasElements) {
     next.canvasElements = config.canvasElements.map((el) => remapElement(el, imageMap, ornamentMap));
+  }
+  if (config.animatedLayers) {
+    next.animatedLayers = config.animatedLayers.map((layer) =>
+      ornamentMap.has(layer.assetOrder) ? { ...layer, assetOrder: ornamentMap.get(layer.assetOrder) as number } : layer,
+    );
   }
   if (config.blocks) {
     next.blocks = config.blocks.map((block): StudioBlock => {

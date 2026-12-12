@@ -72,6 +72,7 @@ test('remapConfigAssetOrders', () => {
   const config = {
     version: 1,
     canvasElements: [{ id: 'o', kind: 'ornament', assetOrder: 3 }],
+    animatedLayers: [{ id: 'a', assetOrder: 3 }, { id: 'b', assetOrder: 6 }],
     blocks: [
       {
         id: 'b1',
@@ -93,6 +94,9 @@ test('remapConfigAssetOrders', () => {
   assert.equal(out.blocks[0].elements[1].assetOrder, 0);
   assert.equal(out.blocks[0].elements[2].imageAssetOrder, 9);
   assert.equal(out.canvasElements[0].assetOrder, 0);
+  const layers = (out as unknown as { animatedLayers: Array<{ assetOrder: number }> }).animatedLayers;
+  assert.equal(layers[0].assetOrder, 0);
+  assert.equal(layers[1].assetOrder, 6);
   assert.equal((config.blocks as unknown as Array<{ background: { imageAssetOrder: number } }>)[0].background.imageAssetOrder, 5);
 });
 
@@ -100,4 +104,9 @@ test('friendlyPackageError', () => {
   assert.match(friendlyPackageError('Uploaded assets must match the manifest declarations', 'x'), /Aset yang diunggah tidak cocok/);
   assert.equal(friendlyPackageError('Gagal sesuatu', 'fallback'), 'Gagal sesuatu');
   assert.equal(friendlyPackageError(undefined, 'fallback'), 'fallback');
+});
+
+test('video extensions', () => {
+  const { orderedAssets } = buildPackageAssetDeclarations([asset('background', 0, 'video/mp4')]);
+  assert.ok(orderedAssets[0].path.endsWith('.mp4'));
 });
