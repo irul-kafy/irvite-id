@@ -4,6 +4,7 @@ import {
   parseTemplatePackageManifest,
   TEMPLATE_PACKAGE_LIMITS,
 } from './template-package';
+import { PACKAGE_UPLOAD_LIMITS } from './templates.controller';
 
 const validManifest = {
   schemaVersion: 1,
@@ -65,8 +66,6 @@ describe('template package validation', () => {
   });
 
   it('lets multer accept a manifest field as large as the manifest limit', () => {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { PACKAGE_UPLOAD_LIMITS } = require('./templates.controller');
     expect(PACKAGE_UPLOAD_LIMITS.fieldSize).toBeGreaterThanOrEqual(
       TEMPLATE_PACKAGE_LIMITS.manifestBytes,
     );

@@ -2,10 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { TemplateConfigDto } from './dto/template-config.dto';
-import {
-  BLOCK_LIMITS,
-  validateTemplateConfig,
-} from './utils/config-validator';
+import { BLOCK_LIMITS, validateTemplateConfig } from './utils/config-validator';
 import { isBuiltInTemplate } from './sync-templates';
 
 export const TEMPLATE_PACKAGE_LIMITS = {
