@@ -1,0 +1,308 @@
+'use client';
+
+import React, { useEffect, useRef, useState } from 'react';
+
+export type StudioSaveStatus = 'saved' | 'dirty' | 'saving';
+
+export const SAVE_STATUS_LABELS: Record<StudioSaveStatus, string> = {
+  saved: 'Tersimpan · baru saja',
+  dirty: 'Ada perubahan',
+  saving: 'Menyimpan…',
+};
+
+interface StudioTopBarProps {
+  mode: 'create' | 'edit';
+  templateId?: string;
+  name: string;
+  onRename: (name: string) => void;
+  saveStatus: StudioSaveStatus;
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
+  focus: 'cover' | 'page';
+  onFocusChange: (focus: 'cover' | 'page') => void;
+  device: 'mobile' | 'desktop';
+  onDeviceChange: (device: 'mobile' | 'desktop') => void;
+  onReplay: () => void;
+  onBack: () => void;
+  isSuperAdmin: boolean;
+  saving: boolean;
+  onPublish: () => void;
+  onSaveDraft: () => void;
+  onDuplicate: () => void;
+  onSwitchToImport?: () => void;
+  themeCode: string;
+  onThemeCodeChange: (code: string) => void;
+  menuOpen: boolean;
+  onMenuOpenChange: (open: boolean) => void;
+}
+
+const Svg = ({ children, size = 17, fill = 'none' }: { children: React.ReactNode; size?: number; fill?: string }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill={fill}
+    stroke={fill === 'none' ? 'currentColor' : undefined}
+    strokeWidth={2}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    {children}
+  </svg>
+);
+
+/** Name input that commits on blur/Enter only (the reducer has no merge for rename). */
+function NameField({ name, onRename }: { name: string; onRename: (name: string) => void }) {
+  const [draft, setDraft] = useState(name);
+  const [prevName, setPrevName] = useState(name);
+  if (name !== prevName) {
+    // External change (undo/redo/load): show it.
+    setPrevName(name);
+    setDraft(name);
+  }
+
+  const commit = () => {
+    const next = draft.trim();
+    if (!next) {
+      setDraft(name);
+      return;
+    }
+    if (next !== name) onRename(next);
+  };
+
+  return (
+    <input
+      className="sx-doc__name"
+      value={draft}
+      maxLength={120}
+      aria-label="Nama template"
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          (e.target as HTMLInputElement).blur();
+        } else if (e.key === 'Escape') {
+          setDraft(name);
+          (e.target as HTMLInputElement).blur();
+        }
+      }}
+    />
+  );
+}
+
+export function StudioTopBar(props: StudioTopBarProps) {
+  const {
+    mode,
+    templateId,
+    name,
+    onRename,
+    saveStatus,
+    canUndo,
+    canRedo,
+    onUndo,
+    onRedo,
+    focus,
+    onFocusChange,
+    device,
+    onDeviceChange,
+    onReplay,
+    onBack,
+    isSuperAdmin,
+    saving,
+    onPublish,
+    onSaveDraft,
+    onDuplicate,
+    onSwitchToImport,
+    themeCode,
+    onThemeCodeChange,
+    menuOpen,
+    onMenuOpenChange,
+  } = props;
+
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) onMenuOpenChange(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onMenuOpenChange(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [menuOpen, onMenuOpenChange]);
+
+  const canPreview = mode === 'edit' && Boolean(templateId);
+  const previewHref = canPreview ? `/templates/${encodeURIComponent(templateId as string)}/preview` : undefined;
+
+  return (
+    <header className="sx-top">
+      <button type="button" className="sx-top__back" onClick={onBack} title="Kembali" aria-label="Kembali ke katalog">
+        <Svg size={18}>
+          <path d="M15 18l-6-6 6-6" />
+        </Svg>
+      </button>
+      <div className="sx-brand" aria-hidden="true">
+        i
+      </div>
+      <div className="sx-doc">
+        <NameField name={name} onRename={onRename} />
+        <span className={`sx-doc__status sx-doc__status--${saveStatus}`} role="status">
+          <i />
+          {SAVE_STATUS_LABELS[saveStatus]}
+        </span>
+      </div>
+
+      <div className="sx-top__center">
+        <button type="button" className="sx-icon-btn" onClick={onUndo} disabled={!canUndo} title="Urungkan (Ctrl+Z)" aria-label="Urungkan">
+          <Svg>
+            <path d="M9 14L4 9l5-5" />
+            <path d="M4 9h11a5 5 0 010 10h-3" />
+          </Svg>
+        </button>
+        <button type="button" className="sx-icon-btn" onClick={onRedo} disabled={!canRedo} title="Ulangi (Ctrl+Shift+Z)" aria-label="Ulangi">
+          <Svg>
+            <path d="M15 14l5-5-5-5" />
+            <path d="M20 9H9a5 5 0 000 10h3" />
+          </Svg>
+        </button>
+        <div className="sx-sep" />
+        <div className="sx-grp" role="group" aria-label="Bagian yang ditampilkan">
+          <button type="button" className={focus === 'cover' ? 'on' : ''} aria-pressed={focus === 'cover'} onClick={() => onFocusChange('cover')}>
+            Sampul
+          </button>
+          <button type="button" className={focus === 'page' ? 'on' : ''} aria-pressed={focus === 'page'} onClick={() => onFocusChange('page')}>
+            Isi undangan
+          </button>
+        </div>
+        <div className="sx-grp" role="group" aria-label="Perangkat pratinjau">
+          <button type="button" className={device === 'mobile' ? 'on' : ''} aria-pressed={device === 'mobile'} title="HP" aria-label="HP" onClick={() => onDeviceChange('mobile')}>
+            <Svg size={15}>
+              <rect x="7" y="2" width="10" height="20" rx="2" />
+            </Svg>
+          </button>
+          <button type="button" className={device === 'desktop' ? 'on' : ''} aria-pressed={device === 'desktop'} title="Desktop" aria-label="Desktop" onClick={() => onDeviceChange('desktop')}>
+            <Svg size={16}>
+              <rect x="2" y="4" width="20" height="13" rx="2" />
+              <path d="M8 21h8" />
+            </Svg>
+          </button>
+        </div>
+        <button type="button" className="sx-icon-btn" onClick={onReplay} title="Putar ulang animasi" aria-label="Putar ulang animasi">
+          <Svg size={16} fill="currentColor">
+            <path d="M8 5v14l11-7z" />
+          </Svg>
+        </button>
+      </div>
+
+      <div className="sx-top__right">
+        {previewHref ? (
+          <a className="sx-btn sx-btn--ghost" href={previewHref} target="_blank" rel="noopener noreferrer">
+            <Svg size={15}>
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+              <circle cx="12" cy="12" r="3" />
+            </Svg>
+            Pratinjau
+          </a>
+        ) : (
+          <span title="Simpan dulu" className="sx-btn-wrap">
+            <button type="button" className="sx-btn sx-btn--ghost" disabled aria-label="Pratinjau (simpan dulu)">
+              <Svg size={15}>
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
+              </Svg>
+              Pratinjau
+            </button>
+          </span>
+        )}
+        {isSuperAdmin ? (
+          <button type="button" className="sx-btn sx-btn--primary" onClick={onPublish} disabled={saving}>
+            Tayangkan
+          </button>
+        ) : (
+          <button type="button" className="sx-btn sx-btn--primary" onClick={onSaveDraft} disabled={saving}>
+            Simpan draft
+          </button>
+        )}
+        <div className="sx-menu" ref={menuRef}>
+          <button
+            type="button"
+            className="sx-icon-btn"
+            title="Lainnya"
+            aria-label="Menu lainnya"
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            onClick={() => onMenuOpenChange(!menuOpen)}
+          >
+            <Svg fill="currentColor">
+              <circle cx="5" cy="12" r="1.8" />
+              <circle cx="12" cy="12" r="1.8" />
+              <circle cx="19" cy="12" r="1.8" />
+            </Svg>
+          </button>
+          {menuOpen && (
+            <div className="sx-menu__pop" role="menu">
+              <button
+                type="button"
+                role="menuitem"
+                disabled={saving}
+                onClick={() => {
+                  onMenuOpenChange(false);
+                  onSaveDraft();
+                }}
+              >
+                {saving ? 'Menyimpan…' : 'Simpan draft'}
+              </button>
+              {mode === 'edit' && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={saving}
+                  onClick={() => {
+                    onMenuOpenChange(false);
+                    onDuplicate();
+                  }}
+                >
+                  Duplikat
+                </button>
+              )}
+              {onSwitchToImport && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    onMenuOpenChange(false);
+                    onSwitchToImport();
+                  }}
+                >
+                  Impor paket ZIP
+                </button>
+              )}
+              {mode === 'create' && (
+                <div className="sx-menu__field">
+                  <label htmlFor="template-code-input">Kode template</label>
+                  <input
+                    id="template-code-input"
+                    value={themeCode}
+                    onChange={(e) => onThemeCodeChange(e.target.value.toUpperCase())}
+                    placeholder="Kosongkan untuk dibuat otomatis dari nama"
+                    maxLength={60}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}

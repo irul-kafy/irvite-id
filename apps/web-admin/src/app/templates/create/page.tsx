@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { TemplateStudio } from '../components/template-studio';
+import { StudioShell } from '../components/studio/studio-shell';
 import { TemplatePackageImporter } from '../components/template-package-importer';
 import '../template-studio.css';
 
@@ -66,7 +66,7 @@ export default function CreateTemplatePage() {
 
   if (studioV2Enabled && creationMode === 'manual') {
     return (
-      <TemplateStudio
+      <StudioShell
         mode="create"
         onSwitchToImport={() => setCreationMode('import')}
       />

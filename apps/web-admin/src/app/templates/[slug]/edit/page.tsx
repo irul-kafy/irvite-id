@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, use } from 'react';
 import { useRouter } from 'next/navigation';
-import { TemplateStudio } from '../../components/template-studio';
+import { StudioShell } from '../../components/studio/studio-shell';
 import { TemplateConfigV1 } from '../../utils/template-studio-model';
 import '../../template-studio.css';
 
@@ -16,7 +16,7 @@ interface TemplateDetail {
   themeCode: string;
   status?: string;
   config?: TemplateConfigV1 | null;
-  assets?: Array<{ id: string; slot: 'thumbnail' | 'background' | 'ornament' | 'music'; order: number; mimeType: string }>;
+  assets?: Array<{ id: string; slot: 'thumbnail' | 'background' | 'ornament' | 'image' | 'music'; order: number; mimeType: string }>;
 }
 
 export default function EditTemplatePage({ params }: EditTemplatePageProps) {
@@ -139,7 +139,7 @@ export default function EditTemplatePage({ params }: EditTemplatePageProps) {
   }
 
   return (
-    <TemplateStudio
+    <StudioShell
       mode="edit"
       templateId={template.id}
       userRole={userRole}
