@@ -21,6 +21,7 @@ import {
   validateBlocks,
   nextFreeImageOrder,
   clampBackground,
+  setBlockImageBackground,
 } from './studio-blocks';
 import { createPresetConfig, getPresetIds } from './template-studio-model';
 import type { CanvasElement, TemplateConfigV1 } from './template-studio-model';
@@ -287,4 +288,23 @@ test('updateBlock clamps a background patch', () => {
     background: { type: 'color', color: '#ffffff', overlay: { direction: 'bottom', color: '#000000', opacity: 5, reach: 0 } },
   });
   assert.deepStrictEqual(next.blocks![0].background?.overlay, { direction: 'bottom', color: '#000000', opacity: 1, reach: 10 });
+});
+
+test('setBlockImageBackground keeps the current overlay, fit and color', () => {
+  const cfg = base();
+  const coverId = cfg.blocks![0].id;
+  const withBg = updateBlock(cfg, coverId, {
+    background: { type: 'color', color: '#123456', fit: 'contain', overlay: { direction: 'top', color: '#000000', opacity: 0.3, reach: 40 } },
+  });
+  const next = setBlockImageBackground(withBg, coverId, 4);
+  assert.deepStrictEqual(next.blocks![0].background, {
+    type: 'image',
+    color: '#123456',
+    fit: 'contain',
+    imageAssetOrder: 4,
+    overlay: { direction: 'top', color: '#000000', opacity: 0.3, reach: 40 },
+  });
+  const fresh = setBlockImageBackground(cfg, coverId, 0);
+  assert.deepStrictEqual(fresh.blocks![0].background, { type: 'image', imageAssetOrder: 0, fit: 'cover' });
+  assert.strictEqual(setBlockImageBackground(cfg, 'missing', 0), cfg);
 });

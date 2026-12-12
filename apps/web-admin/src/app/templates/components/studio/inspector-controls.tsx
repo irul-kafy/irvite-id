@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { finalNumberCommit, liveNumberCommit } from '../../utils/number-draft';
 
 /** Small form controls shared by the block and element inspectors (mockup look). */
 
@@ -115,8 +116,9 @@ export function Slider({
 }
 
 /**
- * Number box: typing keeps a local draft; a finite value is clamped and committed
- * on change, the draft resets to the stored value on blur.
+ * Number box. While typing only a complete in-range value is committed (the draft is
+ * never overwritten under the cursor); blur / Enter clamps and commits; Escape reverts
+ * to the value it had when focused.
  */
 export function NumberBox({
   label,
@@ -136,10 +138,16 @@ export function NumberBox({
   const shown = String(Math.round(value));
   const [draft, setDraft] = useState(shown);
   const [prev, setPrev] = useState(shown);
+  const [focused, setFocused] = useState(false);
+  const startRef = useRef(Math.round(value));
+  const skipBlurRef = useRef(false);
   if (shown !== prev) {
     setPrev(shown);
-    setDraft(shown);
+    if (!focused) setDraft(shown);
   }
+  const commit = (n: number) => {
+    if (n !== Math.round(value)) onCommit(n);
+  };
   return (
     <label className="sx-num">
       <span>{label}</span>
@@ -149,12 +157,36 @@ export function NumberBox({
         min={min}
         max={max}
         value={draft}
+        onFocus={() => {
+          setFocused(true);
+          startRef.current = Math.round(value);
+        }}
         onChange={(e) => {
           setDraft(e.target.value);
-          const n = Number(e.target.value);
-          if (e.target.value.trim() !== '' && Number.isFinite(n)) onCommit(Math.min(max, Math.max(min, Math.round(n))));
+          const live = liveNumberCommit(e.target.value, min, max);
+          if (live !== null) commit(live);
         }}
-        onBlur={() => setDraft(shown)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.currentTarget.blur();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            skipBlurRef.current = true;
+            commit(startRef.current);
+            setDraft(String(startRef.current));
+            e.currentTarget.blur();
+          }
+        }}
+        onBlur={(e) => {
+          setFocused(false);
+          if (skipBlurRef.current) {
+            skipBlurRef.current = false;
+            return;
+          }
+          const final = finalNumberCommit(e.currentTarget.value, min, max, Math.round(value));
+          commit(final);
+          setDraft(String(final));
+        }}
       />
       <em>{unit}</em>
     </label>

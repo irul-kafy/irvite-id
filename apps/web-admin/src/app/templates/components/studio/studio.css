@@ -1524,10 +1524,17 @@
   margin-top: 0;
 }
 
-/* Narrow screens: keep the stage usable by dropping the inspector column. */
+/* Narrow screens: narrow the side columns; the inspector stays (the stage fit-scales). */
 @media (max-width: 1180px) {
   .sx-body {
-    grid-template-columns: 72px 260px minmax(0, 1fr);
+    grid-template-columns: 72px 220px minmax(0, 1fr) 260px;
+  }
+}
+
+/* Very narrow: drop the inspector column so the stage stays usable. Keep in sync with INSPECTOR_MIN_WIDTH_QUERY. */
+@media (max-width: 899.98px) {
+  .sx-body {
+    grid-template-columns: 72px 220px minmax(0, 1fr);
   }
 
   .sx-insp {

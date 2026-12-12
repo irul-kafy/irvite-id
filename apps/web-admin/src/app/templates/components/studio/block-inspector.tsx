@@ -4,6 +4,7 @@ import React from 'react';
 import {
   BLOCK_LIMITS,
   designHeightOfBlock,
+  setBlockImageBackground,
   type BlockBackground,
   type BlockOverlay,
   type StudioBlock,
@@ -217,7 +218,11 @@ export function BlockInspector({
                         disabled={images.length >= BLOCK_LIMITS.maxImageAssets}
                         onFile={(file) => {
                           void onUploadImage(file).then((order) => {
-                            if (order !== null) setBg({ ...bg, imageAssetOrder: order, fit: bg.fit ?? 'cover' });
+                            // Applied to the block's background at that moment, not the one captured here.
+                            if (order !== null) {
+                              const blockId = block.id;
+                              dispatch({ type: 'updateConfig', recipe: (c) => setBlockImageBackground(c, blockId, order) });
+                            }
                           });
                         }}
                       />

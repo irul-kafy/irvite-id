@@ -207,6 +207,19 @@ export function updateBlock(
   });
 }
 
+/**
+ * Switch a block to a photo background using the block's CURRENT background:
+ * only type, imageAssetOrder and a default fit change (overlay and color are kept).
+ */
+export function setBlockImageBackground(config: TemplateConfigV1, blockId: string, imageAssetOrder: number): TemplateConfigV1 {
+  const block = blocksOf(config).find((b) => b.id === blockId);
+  if (!block) return config;
+  const current = block.background;
+  return updateBlock(config, blockId, {
+    background: { ...current, type: 'image', imageAssetOrder, fit: current?.fit ?? 'cover' },
+  });
+}
+
 // ── Element operations ──
 
 export function widgetsInUse(config: TemplateConfigV1): Set<CanvasWidgetKey> {

@@ -7,7 +7,8 @@ import type { CanvasElement, TemplateConfigV1 } from '../../utils/template-studi
 import { createStudioState, studioReducer } from '../../utils/studio-reducer';
 import { shortcutToAction } from '../../utils/studio-shortcuts';
 import { buildStudioInitial } from '../../utils/studio-initial';
-import { designHeightOfBlock, findBlockOfElement } from '../../utils/studio-blocks';
+import { designHeightOfBlock, findBlockOfElement, setBlockImageBackground } from '../../utils/studio-blocks';
+import { INSPECTOR_MIN_WIDTH_QUERY, useMediaQuery } from './use-media-query';
 import { ELEMENT_PRESET_KINDS, createElementPreset, type ElementPresetKind } from '../../utils/element-presets';
 import type { FrameRect } from '../../utils/stage-geometry';
 import { StudioPersiapanPanel } from '../studio-persiapan-panel';
@@ -283,24 +284,14 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   const hasThumbnail = assets.some((a) => a.slot === 'thumbnail' && a.order === 0);
   const ornamentCount = assets.filter((a) => a.slot === 'ornament').length;
   const imageOrders = imageAssets.images.map((a) => a.order);
-  const pickForBackground = !selectedElement && inspectorBlock !== null && blockTab === 'latar';
+  const inspectorVisible = useMediaQuery(INSPECTOR_MIN_WIDTH_QUERY);
+  // Only an explicitly selected block, with its inspector visible on Latar, takes a photo as background.
+  const pickForBackground = inspectorVisible && selectedBlock !== null && !selectedElement && blockTab === 'latar';
 
   const handlePickAsset = (asset: StudioImageAsset) => {
-    if (asset.slot === 'image' && pickForBackground && inspectorBlock) {
-      const bg = inspectorBlock.background;
-      dispatch({
-        type: 'updateBlock',
-        blockId: inspectorBlock.id,
-        patch: {
-          background: {
-            type: 'image',
-            imageAssetOrder: asset.order,
-            fit: bg?.fit ?? 'cover',
-            color: bg?.color,
-            overlay: bg?.overlay,
-          },
-        },
-      });
+    if (asset.slot === 'image' && pickForBackground && selectedBlock) {
+      const blockId = selectedBlock.id;
+      dispatch({ type: 'updateConfig', recipe: (c) => setBlockImageBackground(c, blockId, asset.order) });
       return;
     }
     if (asset.slot === 'image') addPreset('photo', { imageAssetOrder: asset.order, label: `Foto ${asset.order + 1}` });
@@ -345,7 +336,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
           ornaments={imageAssets.ornaments}
           uploading={imageAssets.uploading}
           pickForBackground={pickForBackground}
-          backgroundBlockLabel={inspectorBlock ? blockLabel(inspectorBlock) : undefined}
+          backgroundBlockLabel={selectedBlock ? blockLabel(selectedBlock) : undefined}
           onUpload={(file) => void imageAssets.uploadImage(file)}
           onPick={handlePickAsset}
         />
