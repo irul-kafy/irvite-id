@@ -25,6 +25,23 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { Role } from 'database';
 
+// Multer counts files and fields together as parts.
+export const PACKAGE_UPLOAD_LIMITS = {
+  files: 36,
+  fileSize: 10 * 1024 * 1024,
+  fields: 2,
+  fieldSize: 64 * 1024,
+  parts: 38,
+} as const;
+
+export const ASSET_UPLOAD_LIMITS = {
+  files: 36,
+  fileSize: 10 * 1024 * 1024,
+  fields: 1,
+  fieldSize: 16 * 1024,
+  parts: 37,
+} as const;
+
 @Controller(['api/v1/templates', 'templates'])
 export class TemplatesController {
   constructor(private readonly templatesService: TemplatesService) {}
@@ -40,11 +57,7 @@ export class TemplatesController {
   @UseInterceptors(
     AnyFilesInterceptor({
       limits: {
-        files: 36,
-        fileSize: 10 * 1024 * 1024,
-        fields: 2,
-        fieldSize: 64 * 1024,
-        parts: 14,
+        ...PACKAGE_UPLOAD_LIMITS,
       },
     }),
   )
@@ -123,11 +136,7 @@ export class TemplatesController {
   @UseInterceptors(
     AnyFilesInterceptor({
       limits: {
-        files: 36,
-        fileSize: 10 * 1024 * 1024,
-        fields: 1,
-        fieldSize: 16 * 1024,
-        parts: 13,
+        ...ASSET_UPLOAD_LIMITS,
       },
     }),
   )

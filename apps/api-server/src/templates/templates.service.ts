@@ -257,14 +257,9 @@ export class TemplatesService implements OnModuleInit {
               themeCode: manifest.themeCode,
               renderer: 'GENERIC',
               status: TEMPLATE_STATUS.HIDDEN,
-              config: {
-                version: manifest.config.version,
-                theme: { ...manifest.config.theme },
-                typography: { ...manifest.config.typography },
-                sections: manifest.config.sections.map((section) => ({
-                  ...section,
-                })),
-              },
+              // Validated DTO (whitelisted, nested), so a JSON round trip keeps
+              // layoutMode/blocks and every other allowed field.
+              config: JSON.parse(JSON.stringify(manifest.config)) as object,
               previewImageUrl: thumbnail
                 ? `/templates/assets/${thumbnail.id}/file`
                 : undefined,

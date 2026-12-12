@@ -457,3 +457,109 @@ describe('flag gate for blocks', () => {
     expect(prisma.templateVersion.updateMany).not.toHaveBeenCalled();
   });
 });
+
+describe('upload limits', () => {
+  it('keeps multer parts >= files + fields on both upload routes', () => {
+    const {
+      PACKAGE_UPLOAD_LIMITS,
+      ASSET_UPLOAD_LIMITS,
+    } = require('./templates.controller');
+    for (const l of [PACKAGE_UPLOAD_LIMITS, ASSET_UPLOAD_LIMITS]) {
+      expect(l.files).toBeGreaterThanOrEqual(36);
+      expect(l.parts).toBeGreaterThanOrEqual(l.files + l.fields);
+    }
+  });
+});
+
+describe('image slot through the service', () => {
+  const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0]);
+  const file = (name: string) =>
+    ({ fieldname: name, size: png.length, buffer: png }) as Express.Multer.File;
+
+  const makeTx = () => ({
+    templateAsset: {
+      findUnique: jest.fn().mockResolvedValue(null),
+      delete: jest.fn(),
+      create: jest.fn().mockResolvedValue({}),
+      createMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
+    template: {
+      findFirst: jest.fn().mockResolvedValue(null),
+      create: jest
+        .fn()
+        .mockImplementation(({ data }) => ({ id: 'tpl-1', ...data })),
+      update: jest.fn().mockResolvedValue({ id: 't1', assets: [] }),
+    },
+  });
+  const makeService = () => {
+    const tx = makeTx();
+    const prisma: any = {
+      template: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ id: 't1', _count: { events: 0 } }),
+        findFirst: jest.fn().mockResolvedValue(null),
+      },
+      $transaction: jest.fn().mockImplementation((cb) => cb(tx)),
+    };
+    const storage: any = {
+      generateKey: jest.fn().mockReturnValue('media/x.png'),
+      writeFile: jest.fn().mockResolvedValue(undefined),
+      deleteFile: jest.fn().mockResolvedValue(undefined),
+    };
+    return { tx, storage, service: new TemplatesService(prisma, storage) };
+  };
+
+  it('replaceAssets stores slot image order 23 and rejects order 24', async () => {
+    const { tx, service } = makeService();
+    await service.replaceAssets(
+      't1',
+      JSON.stringify([{ fieldName: 'asset_0', slot: 'image', order: 23 }]),
+      [file('asset_0')],
+    );
+    expect(tx.templateAsset.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ slot: 'image', order: 23 }),
+    });
+    await expect(
+      service.replaceAssets(
+        't1',
+        JSON.stringify([{ fieldName: 'asset_0', slot: 'image', order: 24 }]),
+        [file('asset_0')],
+      ),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('importPackage stores image assets and keeps layoutMode and blocks', async () => {
+    const { tx, service } = makeService();
+    process.env.TEMPLATE_STUDIO_V2 = 'true';
+    try {
+      const manifest = JSON.stringify({
+        schemaVersion: 1,
+        name: 'Blocks',
+        themeCode: 'B_TPL',
+        renderer: 'GENERIC',
+        config: blocksConfig(),
+        assets: { images: ['images/0.png', 'images/1.png'] },
+      });
+      await service.importPackage(
+        manifest,
+        JSON.stringify([
+          { fieldName: 'asset_0', slot: 'image', order: 0 },
+          { fieldName: 'asset_1', slot: 'image', order: 1 },
+        ]),
+        [file('asset_0'), file('asset_1')],
+      );
+    } finally {
+      delete process.env.TEMPLATE_STUDIO_V2;
+    }
+    const created = tx.template.create.mock.calls[0][0].data.config;
+    expect(created.layoutMode).toBe('blocks');
+    expect(created.blocks).toHaveLength(2);
+    expect(created.blocks[0].kind).toBe('cover');
+    const rows = tx.templateAsset.createMany.mock.calls[0][0].data;
+    expect(rows.map((r: any) => [r.slot, r.order])).toEqual([
+      ['image', 0],
+      ['image', 1],
+    ]);
+  });
+});
