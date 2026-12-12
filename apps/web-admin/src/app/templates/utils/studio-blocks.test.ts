@@ -1,0 +1,229 @@
+import test from 'node:test';
+import assert from 'node:assert';
+import {
+  BLOCK_LIMITS,
+  BLOCK_KIND_LABELS,
+  newId,
+  createBlock,
+  addBlock,
+  removeBlock,
+  moveBlock,
+  updateBlock,
+  addElementToBlock,
+  updateElementInBlock,
+  removeElementFromBlock,
+  duplicateElementInBlock,
+  moveElementBetweenBlocks,
+  anchorFromDropY,
+  setElementPositionMode,
+  widgetsInUse,
+  findBlockOfElement,
+  validateBlocks,
+} from './studio-blocks';
+import { createPresetConfig, getPresetIds } from './template-studio-model';
+import type { CanvasElement, TemplateConfigV1 } from './template-studio-model';
+
+function el(id: string, over: Partial<CanvasElement> = {}): CanvasElement {
+  return { id, kind: 'text', label: id, scope: 'page', x: 10, y: 20, width: 200, zIndex: 1, opacity: 1, ...over };
+}
+
+function base(): TemplateConfigV1 {
+  const cfg = createPresetConfig(getPresetIds()[0]) as TemplateConfigV1;
+  const cover = createBlock('cover');
+  const details = createBlock('eventDetails');
+  return { ...cfg, layoutMode: 'blocks', blocks: [cover, details] };
+}
+
+const ids = (c: TemplateConfigV1) => (c.blocks ?? []).map((b) => b.id);
+
+test('limits and labels', () => {
+  assert.strictEqual(BLOCK_LIMITS.maxBlocks, 16);
+  assert.strictEqual(BLOCK_LIMITS.maxElementsPerBlock, 40);
+  assert.strictEqual(BLOCK_LIMITS.maxElementsTotal, 240);
+  assert.strictEqual(BLOCK_LIMITS.maxConfigBytesBlocks, 262144);
+  assert.strictEqual(BLOCK_LIMITS.refWidth, 390);
+  assert.strictEqual(BLOCK_LIMITS.refHeight, 844);
+  assert.strictEqual(BLOCK_KIND_LABELS.cover, 'Sampul');
+  assert.strictEqual(BLOCK_KIND_LABELS.eventDetails, 'Detail Acara');
+});
+
+test('newId and createBlock', () => {
+  assert.match(newId('blk'), /^blk_[a-z0-9]{8}$/);
+  assert.match(newId('el'), /^el_[a-z0-9]{8}$/);
+  assert.strictEqual(createBlock('cover').height.mode, 'screen');
+  assert.strictEqual(createBlock('greeting').height.mode, 'auto');
+  assert.deepStrictEqual(createBlock('greeting').elements, []);
+  assert.match(createBlock('greeting').id, /^blk_[a-z0-9]{8}$/);
+});
+
+test('addBlock inserts after id or appends, without mutating', () => {
+  const cfg = base();
+  const [coverId] = ids(cfg);
+  const r1 = addBlock(cfg, 'greeting', coverId);
+  assert.strictEqual(ids(r1.config)[1], r1.blockId);
+  assert.strictEqual(ids(cfg).length, 2);
+  const r2 = addBlock(cfg, 'closing');
+  assert.strictEqual(ids(r2.config)[2], r2.blockId);
+});
+
+test('moveBlock keeps cover first and clamps index', () => {
+  let cfg = addBlock(base(), 'greeting').config;
+  cfg = addBlock(cfg, 'closing').config;
+  const [coverId, , , x] = ids(cfg);
+  assert.deepStrictEqual(ids(moveBlock(cfg, coverId, 3)), ids(cfg));
+  assert.strictEqual(ids(moveBlock(cfg, x, 0))[1], x);
+  assert.strictEqual(ids(moveBlock(cfg, x, 0))[0], coverId);
+});
+
+test('removeBlock protects cover and eventDetails', () => {
+  const cfg = addBlock(base(), 'greeting').config;
+  const [coverId, , detailsId] = [cfg.blocks![0].id, 0, cfg.blocks!.find((b) => b.kind === 'eventDetails')!.id];
+  assert.deepStrictEqual(ids(removeBlock(cfg, coverId)), ids(cfg));
+  assert.deepStrictEqual(ids(removeBlock(cfg, detailsId)), ids(cfg));
+  const g = cfg.blocks!.find((b) => b.kind === 'greeting')!.id;
+  assert.strictEqual(removeBlock(cfg, g).blocks!.length, 2);
+});
+
+test('updateBlock cannot hide eventDetails', () => {
+  const cfg = base();
+  const d = cfg.blocks!.find((b) => b.kind === 'eventDetails')!.id;
+  const out = updateBlock(cfg, d, { hidden: true });
+  assert.ok(!out.blocks!.find((b) => b.id === d)!.hidden);
+  const out2 = updateBlock(cfg, d, { label: 'X' });
+  assert.strictEqual(out2.blocks!.find((b) => b.id === d)!.label, 'X');
+  const c = cfg.blocks![0].id;
+  assert.strictEqual(updateBlock(cfg, c, { hidden: true }).blocks![0].hidden, true);
+});
+
+test('addElementToBlock enforces limits and widget uniqueness', () => {
+  let cfg = base();
+  const c = cfg.blocks![0].id;
+  for (let i = 0; i < 40; i++) cfg = addElementToBlock(cfg, c, el(`e${i}`));
+  assert.strictEqual(cfg.blocks![0].elements.length, 40);
+  cfg = addElementToBlock(cfg, c, el('e41'));
+  assert.strictEqual(cfg.blocks![0].elements.length, 40);
+
+  let cfg2 = addBlock(base(), 'rsvp').config;
+  const [, , r] = ids(cfg2);
+  const w = el('w1', { kind: 'widget', widgetKey: 'rsvp' });
+  cfg2 = addElementToBlock(cfg2, r, w);
+  assert.strictEqual(widgetsInUse(cfg2).has('rsvp'), true);
+  const d = cfg2.blocks!.find((b) => b.kind === 'eventDetails')!.id;
+  const again = addElementToBlock(cfg2, d, el('w2', { kind: 'widget', widgetKey: 'rsvp' }));
+  assert.strictEqual(findBlockOfElement(again, 'w2'), undefined);
+});
+
+test('addElementToBlock refuses past total of 240', () => {
+  let cfg = base();
+  for (let i = 0; i < 5; i++) cfg = addBlock(cfg, 'custom').config;
+  // 6 blocks x 40 = 240
+  const bs = cfg.blocks!.slice(0, 6);
+  for (const b of bs) for (let i = 0; i < 40; i++) cfg = addElementToBlock(cfg, b.id, el(`${b.id}-${i}`));
+  assert.strictEqual(cfg.blocks!.reduce((n, b) => n + b.elements.length, 0), 240);
+  const extra = addBlock(cfg, 'custom');
+  const out = addElementToBlock(extra.config, extra.blockId, el('more'));
+  assert.strictEqual(findBlockOfElement(out, 'more'), undefined);
+});
+
+test('update, remove, duplicate element', () => {
+  let cfg = base();
+  const c = cfg.blocks![0].id;
+  cfg = addElementToBlock(cfg, c, el('a'));
+  cfg = updateElementInBlock(cfg, c, 'a', { x: 99 });
+  assert.strictEqual(cfg.blocks![0].elements[0].x, 99);
+  const d = duplicateElementInBlock(cfg, c, 'a');
+  assert.notStrictEqual(d.elementId, 'a');
+  const copy = d.config.blocks![0].elements.find((e) => e.id === d.elementId)!;
+  assert.strictEqual(copy.x, 111);
+  assert.strictEqual(copy.y, 32);
+  assert.strictEqual(cfg.blocks![0].elements.length, 1);
+  const rm = removeElementFromBlock(d.config, c, 'a');
+  assert.strictEqual(rm.blocks![0].elements.length, 1);
+});
+
+test('duplicate does not duplicate widgets', () => {
+  let cfg = addBlock(base(), 'rsvp').config;
+  const r = cfg.blocks![2].id;
+  cfg = addElementToBlock(cfg, r, el('w', { kind: 'widget', widgetKey: 'rsvp' }));
+  const d = duplicateElementInBlock(cfg, r, 'w');
+  assert.strictEqual(d.config.blocks![2].elements.length, 1);
+});
+
+test('moveElementBetweenBlocks', () => {
+  let cfg = base();
+  const [c, d] = ids(cfg);
+  cfg = addElementToBlock(cfg, c, el('a'));
+  const out = moveElementBetweenBlocks(cfg, c, d, 'a', 300);
+  assert.strictEqual(out.blocks![0].elements.length, 0);
+  assert.strictEqual(out.blocks![1].elements[0].y, 300);
+  assert.strictEqual(cfg.blocks![0].elements.length, 1);
+});
+
+test('anchorFromDropY', () => {
+  assert.strictEqual(anchorFromDropY(100, 844), 'top');
+  assert.strictEqual(anchorFromDropY(420, 844), 'center');
+  assert.strictEqual(anchorFromDropY(800, 844), 'bottom');
+});
+
+test('setElementPositionMode', () => {
+  const e = el('a', { x: 5, y: 700, width: 100 });
+  const free = setElementPositionMode(e, 'free', 844);
+  assert.strictEqual(free.positionMode, 'free');
+  assert.strictEqual(free.anchorY, 'bottom');
+  assert.strictEqual(free.x, 5);
+  const noX = setElementPositionMode({ ...e, x: undefined as unknown as number }, 'free', 844);
+  assert.strictEqual(noX.x, 145);
+  const sticky = setElementPositionMode(e, 'sticky', 844);
+  assert.strictEqual(sticky.positionMode, 'sticky');
+  assert.strictEqual(sticky.stickyTopPx, 16);
+  assert.strictEqual(setElementPositionMode(e, 'flow', 844).positionMode, 'flow');
+  assert.strictEqual(e.positionMode, undefined);
+});
+
+test('validateBlocks', () => {
+  assert.deepStrictEqual(validateBlocks(base()), []);
+  assert.deepStrictEqual(validateBlocks({ ...base(), layoutMode: 'legacy' }), []);
+
+  let many = base();
+  for (let i = 0; i < 15; i++) many = addBlock(many, 'custom').config;
+  assert.deepStrictEqual(validateBlocks(many), ['Maksimal 16 bagian']);
+
+  const cfg = base();
+  const noCover = { ...cfg, blocks: cfg.blocks!.slice(1) };
+  assert.ok(validateBlocks(noCover).includes('Bagian Sampul harus ada dan paling atas'));
+  const swapped = { ...cfg, blocks: [cfg.blocks![1], cfg.blocks![0]] };
+  assert.ok(validateBlocks(swapped).includes('Bagian Sampul harus ada dan paling atas'));
+
+  const hidden = { ...cfg, blocks: [cfg.blocks![0], { ...cfg.blocks![1], hidden: true }] };
+  assert.deepStrictEqual(validateBlocks(hidden), ['Bagian Detail Acara wajib ada dan tidak boleh disembunyikan']);
+  const noDetails = { ...cfg, blocks: [cfg.blocks![0]] };
+  assert.deepStrictEqual(validateBlocks(noDetails), ['Bagian Detail Acara wajib ada dan tidak boleh disembunyikan']);
+
+  const over = { ...cfg, blocks: [{ ...cfg.blocks![0], label: 'Sampul', elements: Array.from({ length: 41 }, (_, i) => el(`o${i}`)) }, cfg.blocks![1]] };
+  assert.deepStrictEqual(validateBlocks(over), ['Bagian "Sampul" melebihi 40 elemen']);
+
+  const dup = {
+    ...cfg,
+    blocks: [
+      { ...cfg.blocks![0], elements: [el('w1', { kind: 'widget', widgetKey: 'gift' })] },
+      { ...cfg.blocks![1], elements: [el('w2', { kind: 'widget', widgetKey: 'gift' })] },
+    ],
+  };
+  assert.deepStrictEqual(validateBlocks(dup), ['Widget gift dipakai lebih dari sekali']);
+
+  const fixed = { ...cfg, blocks: [{ ...cfg.blocks![0], height: { mode: 'fixed' as const, px: 50 } }, cfg.blocks![1]] };
+  assert.deepStrictEqual(validateBlocks(fixed), ['Tinggi tetap harus 120–2400 px']);
+  const fixedOk = { ...cfg, blocks: [{ ...cfg.blocks![0], height: { mode: 'fixed' as const, px: 600 } }, cfg.blocks![1]] };
+  assert.deepStrictEqual(validateBlocks(fixedOk), []);
+});
+
+test('validateBlocks total element limit', () => {
+  const cfg = base();
+  const blocks = [cfg.blocks![0], cfg.blocks![1]];
+  const filled = Array.from({ length: 7 }, (_, b) => ({
+    ...createBlock('custom'),
+    elements: Array.from({ length: 40 }, (_, i) => el(`t${b}-${i}`)),
+  }));
+  const out = validateBlocks({ ...cfg, blocks: [...blocks, ...filled] });
+  assert.ok(out.includes('Maksimal 240 elemen'));
+});

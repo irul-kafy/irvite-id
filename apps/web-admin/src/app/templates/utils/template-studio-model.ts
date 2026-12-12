@@ -3,6 +3,8 @@
  * No React, no DOM, no side effects. Testable with node:test.
  */
 
+import type { AnchorY, StudioBlock } from './studio-blocks';
+
 // ── Types ──
 
 export interface ThemeColors {
@@ -101,12 +103,19 @@ export type CanvasElementKind =
   | 'button'
   | 'divider'
   | 'ornament'
-  | 'widget';
+  | 'widget'
+  | 'shape'
+  | 'gradientOverlay';
 
 export type CanvasBindingKey =
   | 'none'
   | 'coupleTitle'
+  | 'partnerOneName'
+  | 'partnerTwoName'
   | 'eventDate'
+  | 'eventTime'
+  | 'locationName'
+  | 'locationAddress'
   | 'guestName'
   | 'introText'
   | 'closingText';
@@ -115,6 +124,9 @@ export type CanvasWidgetKey =
   | 'eventDetails'
   | 'countdown'
   | 'gallery'
+  | 'rsvp'
+  | 'guestQr'
+  | 'map'
   | 'rsvpQr'
   | 'gift'
   | 'wishes';
@@ -155,6 +167,16 @@ export interface CanvasElement {
   enterDelaySec?: number;
   animation?: 'none' | 'float-slow' | 'float-reverse' | 'fly-across' | 'sway-gentle' | 'pulse-glow';
   durationSec?: number;
+  // Blocks mode: x, y, width are px in the 390-wide frame and scope is ignored.
+  anchorY?: AnchorY;
+  heightPx?: number;
+  marginTopPx?: number;
+  marginBottomPx?: number;
+  stickyTopPx?: number;
+  fallbackText?: string;
+  shapeKind?: 'rect' | 'circle' | 'arch';
+  fillColor?: string;
+  gradient?: { from: string; to: string; angle: number };
 }
 
 export interface TemplateConfigV1 {
@@ -168,6 +190,8 @@ export interface TemplateConfigV1 {
   catalogMeta?: TemplateCatalogMeta;
   animatedLayers?: AnimatedLayerConfig[];
   canvasElements?: CanvasElement[];
+  layoutMode?: 'legacy' | 'blocks';
+  blocks?: StudioBlock[];
   sampleData?: TemplateSampleData;
 }
 

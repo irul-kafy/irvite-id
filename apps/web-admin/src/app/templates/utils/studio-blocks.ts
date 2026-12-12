@@ -1,0 +1,352 @@
+/**
+ * Studio Blocks — block model and pure block operations.
+ * No React, no DOM, no side effects. Every function returns new objects.
+ */
+
+import type {
+  CanvasElement,
+  CanvasWidgetKey,
+  TemplateConfigV1,
+} from './template-studio-model';
+
+export type AnchorY = 'top' | 'center' | 'bottom';
+
+export type StudioBlockKind =
+  | 'cover'
+  | 'custom'
+  | 'greeting'
+  | 'eventDetails'
+  | 'countdown'
+  | 'gallery'
+  | 'location'
+  | 'rsvp'
+  | 'guestQr'
+  | 'gift'
+  | 'wishes'
+  | 'closing';
+
+export interface BlockHeight {
+  mode: 'auto' | 'screen' | 'fixed';
+  px?: number;
+}
+
+export interface BlockOverlay {
+  direction: 'none' | 'bottom' | 'top' | 'left' | 'right' | 'edges' | 'even';
+  color: string;
+  opacity: number;
+  reach: number;
+}
+
+export interface BlockBackground {
+  type: 'none' | 'color' | 'gradient' | 'image';
+  color?: string;
+  gradient?: { from: string; to: string; angle: number };
+  imageAssetOrder?: number;
+  fit?: 'cover' | 'contain' | 'repeat';
+  overlay?: BlockOverlay;
+}
+
+export interface StudioBlock {
+  id: string;
+  kind: StudioBlockKind;
+  label: string;
+  hidden?: boolean;
+  height: BlockHeight;
+  background?: BlockBackground;
+  elements: CanvasElement[];
+}
+
+export const BLOCK_LIMITS = {
+  maxBlocks: 16,
+  maxElementsPerBlock: 40,
+  maxElementsTotal: 240,
+  maxConfigBytesBlocks: 262144,
+  refWidth: 390,
+  refHeight: 844,
+  fixedHeightMin: 120,
+  fixedHeightMax: 2400,
+  maxImageAssets: 24,
+  desktopColumnMax: 480,
+} as const;
+
+export const BLOCK_KIND_LABELS: Record<StudioBlockKind, string> = {
+  cover: 'Sampul',
+  custom: 'Bagian Baru',
+  greeting: 'Salam',
+  eventDetails: 'Detail Acara',
+  countdown: 'Hitung Mundur',
+  gallery: 'Galeri',
+  location: 'Lokasi',
+  rsvp: 'RSVP',
+  guestQr: 'QR Tamu',
+  gift: 'Hadiah',
+  wishes: 'Ucapan',
+  closing: 'Penutup',
+};
+
+const ID_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
+
+export function newId(prefix: 'blk' | 'el'): string {
+  let out = '';
+  for (let i = 0; i < 8; i++) {
+    out += ID_CHARS[Math.floor(Math.random() * ID_CHARS.length)];
+  }
+  return `${prefix}_${out}`;
+}
+
+export function createBlock(kind: StudioBlockKind): StudioBlock {
+  return {
+    id: newId('blk'),
+    kind,
+    label: BLOCK_KIND_LABELS[kind],
+    height: kind === 'cover' ? { mode: 'screen' } : { mode: 'auto' },
+    elements: [],
+  };
+}
+
+// ── Internal helpers ──
+
+function blocksOf(config: TemplateConfigV1): StudioBlock[] {
+  return config.blocks ?? [];
+}
+
+function withBlocks(config: TemplateConfigV1, blocks: StudioBlock[]): TemplateConfigV1 {
+  return { ...config, blocks };
+}
+
+function mapBlock(
+  config: TemplateConfigV1,
+  blockId: string,
+  fn: (block: StudioBlock) => StudioBlock,
+): TemplateConfigV1 {
+  const blocks = blocksOf(config);
+  if (!blocks.some((b) => b.id === blockId)) return config;
+  return withBlocks(config, blocks.map((b) => (b.id === blockId ? fn(b) : b)));
+}
+
+function totalElements(config: TemplateConfigV1): number {
+  return blocksOf(config).reduce((n, b) => n + b.elements.length, 0);
+}
+
+// ── Block operations ──
+
+export function addBlock(
+  config: TemplateConfigV1,
+  kind: StudioBlockKind,
+  afterBlockId?: string,
+): { config: TemplateConfigV1; blockId: string } {
+  const block = createBlock(kind);
+  const blocks = blocksOf(config);
+  const afterIndex = afterBlockId ? blocks.findIndex((b) => b.id === afterBlockId) : -1;
+  const at = afterIndex >= 0 ? afterIndex + 1 : blocks.length;
+  const next = [...blocks.slice(0, at), block, ...blocks.slice(at)];
+  return { config: withBlocks(config, next), blockId: block.id };
+}
+
+export function removeBlock(config: TemplateConfigV1, blockId: string): TemplateConfigV1 {
+  const target = blocksOf(config).find((b) => b.id === blockId);
+  if (!target || target.kind === 'cover' || target.kind === 'eventDetails') return config;
+  return withBlocks(config, blocksOf(config).filter((b) => b.id !== blockId));
+}
+
+export function moveBlock(
+  config: TemplateConfigV1,
+  blockId: string,
+  toIndex: number,
+): TemplateConfigV1 {
+  const blocks = blocksOf(config);
+  const from = blocks.findIndex((b) => b.id === blockId);
+  if (from < 0 || blocks[from].kind === 'cover') return config;
+  const rest = blocks.filter((b) => b.id !== blockId);
+  const to = Math.min(Math.max(1, Math.trunc(toIndex)), rest.length);
+  return withBlocks(config, [...rest.slice(0, to), blocks[from], ...rest.slice(to)]);
+}
+
+export function updateBlock(
+  config: TemplateConfigV1,
+  blockId: string,
+  patch: Partial<Omit<StudioBlock, 'id' | 'kind' | 'elements'>>,
+): TemplateConfigV1 {
+  return mapBlock(config, blockId, (b) => {
+    const next = { ...b, ...patch };
+    if (b.kind === 'eventDetails' && next.hidden) next.hidden = b.hidden;
+    return next;
+  });
+}
+
+// ── Element operations ──
+
+export function widgetsInUse(config: TemplateConfigV1): Set<CanvasWidgetKey> {
+  const used = new Set<CanvasWidgetKey>();
+  for (const block of blocksOf(config)) {
+    for (const element of block.elements) {
+      if (element.kind === 'widget' && element.widgetKey) used.add(element.widgetKey);
+    }
+  }
+  return used;
+}
+
+export function findBlockOfElement(
+  config: TemplateConfigV1,
+  elementId: string,
+): StudioBlock | undefined {
+  return blocksOf(config).find((b) => b.elements.some((e) => e.id === elementId));
+}
+
+export function addElementToBlock(
+  config: TemplateConfigV1,
+  blockId: string,
+  element: CanvasElement,
+): TemplateConfigV1 {
+  const block = blocksOf(config).find((b) => b.id === blockId);
+  if (!block) return config;
+  if (block.elements.length >= BLOCK_LIMITS.maxElementsPerBlock) return config;
+  if (totalElements(config) >= BLOCK_LIMITS.maxElementsTotal) return config;
+  if (element.kind === 'widget' && element.widgetKey && widgetsInUse(config).has(element.widgetKey)) {
+    return config;
+  }
+  return mapBlock(config, blockId, (b) => ({ ...b, elements: [...b.elements, element] }));
+}
+
+export function updateElementInBlock(
+  config: TemplateConfigV1,
+  blockId: string,
+  elementId: string,
+  patch: Partial<CanvasElement>,
+): TemplateConfigV1 {
+  return mapBlock(config, blockId, (b) => ({
+    ...b,
+    elements: b.elements.map((e) => (e.id === elementId ? { ...e, ...patch, id: e.id } : e)),
+  }));
+}
+
+export function removeElementFromBlock(
+  config: TemplateConfigV1,
+  blockId: string,
+  elementId: string,
+): TemplateConfigV1 {
+  return mapBlock(config, blockId, (b) => ({
+    ...b,
+    elements: b.elements.filter((e) => e.id !== elementId),
+  }));
+}
+
+export function duplicateElementInBlock(
+  config: TemplateConfigV1,
+  blockId: string,
+  elementId: string,
+): { config: TemplateConfigV1; elementId: string } {
+  const block = blocksOf(config).find((b) => b.id === blockId);
+  const source = block?.elements.find((e) => e.id === elementId);
+  if (!block || !source || source.kind === 'widget') return { config, elementId };
+  if (block.elements.length >= BLOCK_LIMITS.maxElementsPerBlock) return { config, elementId };
+  if (totalElements(config) >= BLOCK_LIMITS.maxElementsTotal) return { config, elementId };
+  const copy: CanvasElement = { ...source, id: newId('el'), x: source.x + 12, y: source.y + 12 };
+  return {
+    config: mapBlock(config, blockId, (b) => ({ ...b, elements: [...b.elements, copy] })),
+    elementId: copy.id,
+  };
+}
+
+export function moveElementBetweenBlocks(
+  config: TemplateConfigV1,
+  fromBlockId: string,
+  toBlockId: string,
+  elementId: string,
+  yPx: number,
+): TemplateConfigV1 {
+  const blocks = blocksOf(config);
+  const from = blocks.find((b) => b.id === fromBlockId);
+  const to = blocks.find((b) => b.id === toBlockId);
+  const element = from?.elements.find((e) => e.id === elementId);
+  if (!from || !to || !element) return config;
+  if (fromBlockId === toBlockId) {
+    return updateElementInBlock(config, fromBlockId, elementId, { y: yPx });
+  }
+  if (to.elements.length >= BLOCK_LIMITS.maxElementsPerBlock) return config;
+  const moved: CanvasElement = { ...element, y: yPx };
+  return withBlocks(
+    config,
+    blocks.map((b) => {
+      if (b.id === fromBlockId) return { ...b, elements: b.elements.filter((e) => e.id !== elementId) };
+      if (b.id === toBlockId) return { ...b, elements: [...b.elements, moved] };
+      return b;
+    }),
+  );
+}
+
+export function anchorFromDropY(yPx: number, blockHeightPx: number): AnchorY {
+  if (yPx < blockHeightPx / 3) return 'top';
+  if (yPx > (blockHeightPx * 2) / 3) return 'bottom';
+  return 'center';
+}
+
+export function setElementPositionMode(
+  el: CanvasElement,
+  mode: 'free' | 'flow' | 'sticky',
+  blockHeightPx: number,
+): CanvasElement {
+  if (mode === 'flow') return { ...el, positionMode: 'flow' };
+  if (mode === 'sticky') return { ...el, positionMode: 'sticky', stickyTopPx: el.stickyTopPx ?? 16 };
+  const x = Number.isFinite(el.x) ? el.x : (BLOCK_LIMITS.refWidth - el.width) / 2;
+  const y = Number.isFinite(el.y) ? el.y : 0;
+  return { ...el, positionMode: 'free', x, y, anchorY: anchorFromDropY(y, blockHeightPx) };
+}
+
+// ── Validation ──
+
+export function validateBlocks(config: TemplateConfigV1): string[] {
+  if (config.layoutMode !== 'blocks' || !config.blocks) return [];
+  const blocks = config.blocks;
+  const errors: string[] = [];
+
+  if (blocks.length > BLOCK_LIMITS.maxBlocks) {
+    errors.push(`Maksimal ${BLOCK_LIMITS.maxBlocks} bagian`);
+  }
+
+  const coverCount = blocks.filter((b) => b.kind === 'cover').length;
+  if (coverCount !== 1 || blocks[0]?.kind !== 'cover') {
+    errors.push('Bagian Sampul harus ada dan paling atas');
+  }
+
+  const details = blocks.filter((b) => b.kind === 'eventDetails');
+  if (details.length === 0 || details.some((b) => b.hidden)) {
+    errors.push('Bagian Detail Acara wajib ada dan tidak boleh disembunyikan');
+  }
+
+  let total = 0;
+  const counts = new Map<CanvasWidgetKey, number>();
+  let badFixed = false;
+  for (const block of blocks) {
+    total += block.elements.length;
+    if (block.elements.length > BLOCK_LIMITS.maxElementsPerBlock) {
+      errors.push(`Bagian "${block.label}" melebihi ${BLOCK_LIMITS.maxElementsPerBlock} elemen`);
+    }
+    for (const e of block.elements) {
+      if (e.kind === 'widget' && e.widgetKey) {
+        counts.set(e.widgetKey, (counts.get(e.widgetKey) ?? 0) + 1);
+      }
+    }
+    if (block.height.mode === 'fixed') {
+      const px = block.height.px;
+      if (
+        typeof px !== 'number' ||
+        !Number.isFinite(px) ||
+        px < BLOCK_LIMITS.fixedHeightMin ||
+        px > BLOCK_LIMITS.fixedHeightMax
+      ) {
+        badFixed = true;
+      }
+    }
+  }
+  if (total > BLOCK_LIMITS.maxElementsTotal) {
+    errors.push(`Maksimal ${BLOCK_LIMITS.maxElementsTotal} elemen`);
+  }
+  for (const [key, n] of counts) {
+    if (n > 1) errors.push(`Widget ${key} dipakai lebih dari sekali`);
+  }
+  if (badFixed) {
+    errors.push(`Tinggi tetap harus ${BLOCK_LIMITS.fixedHeightMin}–${BLOCK_LIMITS.fixedHeightMax} px`);
+  }
+  return errors;
+}
