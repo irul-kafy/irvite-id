@@ -12,6 +12,7 @@ import {
 } from './template-package';
 import { TemplatesService } from './templates.service';
 import { TemplateVersionsService } from './template-versions.service';
+import { SaveDraftVersionDto } from './dto/template-version.dto';
 
 export const el = (id: string, extra: Record<string, unknown> = {}) => ({
   id,
@@ -612,5 +613,106 @@ describe('image slot through the service', () => {
       ['image', 0],
       ['image', 1],
     ]);
+  });
+});
+
+describe('studio saves blocks through template versions', () => {
+  const original = process.env.TEMPLATE_STUDIO_V2;
+  beforeEach(() => {
+    process.env.TEMPLATE_STUDIO_V2 = 'true';
+  });
+  afterEach(() => {
+    if (original === undefined) delete process.env.TEMPLATE_STUDIO_V2;
+    else process.env.TEMPLATE_STUDIO_V2 = original;
+  });
+
+  const updatedAt = new Date('2026-12-12T10:00:00.000Z');
+
+  it('SaveDraftVersionDto keeps blocks under whitelist + forbidNonWhitelisted', () => {
+    const dto = plainToInstance(SaveDraftVersionDto, {
+      config: blocksConfig(),
+      expectedUpdatedAt: updatedAt.toISOString(),
+    });
+    expect(
+      validateSync(dto as object, {
+        whitelist: true,
+        forbidNonWhitelisted: true,
+      }),
+    ).toEqual([]);
+    expect((dto.config as any).blocks).toHaveLength(2);
+  });
+
+  it('saveDraft stores a blocks config with the flag on', async () => {
+    const prisma: any = {
+      templateVersion: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'v1',
+          versionNo: 2,
+          status: 'DRAFT',
+          updatedAt,
+        }),
+      },
+    };
+    const service = new TemplateVersionsService(prisma);
+    const body: SaveDraftVersionDto = {
+      config: blocksConfig(),
+      expectedUpdatedAt: updatedAt.toISOString(),
+    };
+    await service.saveDraft('t1', 'v1', body);
+    const call = prisma.templateVersion.updateMany.mock.calls[0][0];
+    expect(call.where).toEqual(
+      expect.objectContaining({ id: 'v1', status: 'DRAFT', updatedAt }),
+    );
+    expect(call.data.config.layoutMode).toBe('blocks');
+  });
+
+  it('saveDraft applies the same 256 KB blocks limit as template update', async () => {
+    const prisma: any = { templateVersion: { updateMany: jest.fn() } };
+    const service = new TemplateVersionsService(prisma);
+    const big = blocksConfig();
+    big.blocks[1].elements = [el('el_big', { text: 'x'.repeat(270 * 1024) })];
+    await expect(
+      service.saveDraft('t1', 'v1', {
+        config: big,
+        expectedUpdatedAt: updatedAt.toISOString(),
+      } as any),
+    ).rejects.toThrow(BadRequestException);
+    expect(prisma.templateVersion.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('publishVersion promotes a blocks draft and copies it to templates.config', async () => {
+    const config = blocksConfig();
+    const prisma: any = {
+      templateVersion: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'v1',
+          versionNo: 2,
+          status: 'DRAFT',
+          config,
+        }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        update: jest.fn().mockResolvedValue({
+          id: 'v1',
+          versionNo: 2,
+          status: 'PUBLISHED',
+        }),
+      },
+      template: { update: jest.fn().mockResolvedValue({ id: 't1' }) },
+    };
+    prisma.$transaction = jest.fn((cb: (tx: any) => unknown) =>
+      Promise.resolve(cb(prisma)),
+    );
+    const service = new TemplateVersionsService(prisma);
+    const published = await service.publishVersion('t1', 'v1', {}, {
+      id: 'sa',
+      email: 'sa@irvite.id',
+      role: 'SUPER_ADMIN',
+    } as any);
+    expect(published.status).toBe('PUBLISHED');
+    expect(prisma.template.update).toHaveBeenCalledWith({
+      where: { id: 't1' },
+      data: { config },
+    });
   });
 });
