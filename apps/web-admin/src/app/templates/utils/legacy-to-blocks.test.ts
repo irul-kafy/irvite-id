@@ -134,6 +134,7 @@ describe('legacyConfigToBlocks', () => {
 
   it('default legacy cover gets the dark legacy gradient, not none', () => {
     const legacy = createPresetConfig('classic-elegance');
+    legacy.backgroundMedia = { type: 'color', scope: 'cover' };
     const out = legacyConfigToBlocks(legacy);
     const bg = out.blocks![0].background!;
     assert.equal(bg.type, 'gradient');
@@ -142,6 +143,20 @@ describe('legacyConfigToBlocks', () => {
     assert.equal(bg.gradient!.angle, 160);
     assert.equal(bg.color, '#1a1208');
     assert.deepEqual(validateBlocks(out), []);
+  });
+
+  it('absent backgroundMedia keeps the template image path (none + scrim)', () => {
+    const legacy = createPresetConfig('classic-elegance');
+    delete legacy.backgroundMedia;
+    const bg = legacyConfigToBlocks(legacy).blocks![0].background!;
+    assert.equal(bg.type, 'none');
+    assert.equal(bg.overlay!.direction, 'even');
+  });
+
+  it('color backgroundMedia gets the dark gradient', () => {
+    const legacy = createPresetConfig('classic-elegance');
+    legacy.backgroundMedia = { type: 'color', scope: 'cover' };
+    assert.equal(legacyConfigToBlocks(legacy).blocks![0].background!.type, 'gradient');
   });
 
   it('video backgroundMedia falls back to the dark gradient', () => {

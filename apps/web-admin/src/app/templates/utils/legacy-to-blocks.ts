@@ -142,7 +142,9 @@ function fillBlock(
 // template background image under a scrim. Blocks gradients have two stops, so the
 // 4-stop legacy gradient is approximated by its darkest and lightest stops.
 function legacyCoverBackground(config: TemplateConfigV1): BlockBackground {
-  if (config.backgroundMedia?.type === 'image') {
+  const mediaType = config.backgroundMedia?.type;
+  // Absent backgroundMedia: the legacy cover still shows the template background asset if any.
+  if (mediaType === 'image' || mediaType === undefined) {
     // 'none' lets the renderer draw the template background asset (fallbackCoverImage)
     // under the overlay; block backgrounds cannot reference that asset by order.
     const tone = config.layout?.bgOverlayTone === 'light' ? '#ffffff' : '#0a0f16';

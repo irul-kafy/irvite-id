@@ -239,6 +239,8 @@ function BlockView({
   );
 }
 
+const LEGACY_COVER_BACKDROP = 'linear-gradient(160deg, #1a1208 0%, #2d1e08 40%, #3d2a10 70%, #1a1208 100%)';
+
 export function BlocksRenderer(props: BlocksRendererProps) {
   const { blocks, isOpened, onOpenCover, themeBackground, isPreview, scrollToBlockId, coverTransition = 'slide-up' } = props;
   const viewport = useViewportSize();
@@ -265,12 +267,17 @@ export function BlocksRenderer(props: BlocksRendererProps) {
   const rest = cover ? visible.slice(1) : visible;
   const eagerBlockId = rest[0]?.id;
 
+  // A cover with no fill and no template image would show the ivory theme color
+  // under light cover text; use the legacy dark backdrop instead (cover only).
+  const coverNeedsDarkBackdrop = (cover?.background?.type ?? 'none') === 'none' && !props.fallbackCoverImage;
+  const coverBackdrop = coverNeedsDarkBackdrop ? LEGACY_COVER_BACKDROP : themeBackground;
+
   return (
     <>
       {cover && !isOpened && (
         <div
           className={`gt-cover gt-blocks-cover gt-cover--tx-${coverTransition}${exiting ? ' gt-cover--exiting' : ''}`}
-          style={{ background: themeBackground }}
+          style={{ background: coverBackdrop }}
           role="dialog"
           aria-label="Undangan Digital"
           aria-modal="true"

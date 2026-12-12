@@ -290,6 +290,20 @@ describe('BlocksRenderer', () => {
     assert.match(opened, /data-block-id="g"/);
   });
 
+  it('cover with background none and no fallback image uses the dark legacy backdrop, not the theme color', () => {
+    const blocks = blocksOf([{ ...coverBlock, background: { type: 'none' } }, { id: 'g', kind: 'greeting', label: 'G', elements: [] }]);
+    const closed = renderToStaticMarkup(React.createElement(BlocksRenderer, { ...baseProps, blocks, isOpened: false } as any));
+    const coverTag = closed.match(/<div class="gt-cover[^"]*"[^>]*>/)![0];
+    assert.match(coverTag, /#1a1208/);
+    assert.doesNotMatch(coverTag, /#ffffff/);
+  });
+
+  it('cover with background none and a fallback image keeps the image and no dark override', () => {
+    const blocks = blocksOf([{ ...coverBlock, background: { type: 'none' } }, { id: 'g', kind: 'greeting', label: 'G', elements: [] }]);
+    const closed = renderToStaticMarkup(React.createElement(BlocksRenderer, { ...baseProps, blocks, isOpened: false, fallbackCoverImage: '/templates/bg.jpg' } as any));
+    assert.match(blockHtml(closed, 'cv'), /\/templates\/bg.jpg/);
+  });
+
   it('marks the selected block in preview only', () => {
     const blocks = blocksOf([coverBlock, { id: 'g', kind: 'greeting', label: 'G', elements: [] }]);
     const prev = renderToStaticMarkup(React.createElement(BlocksRenderer, { ...baseProps, blocks, isPreview: true, selectedBlockId: 'g' } as any));
