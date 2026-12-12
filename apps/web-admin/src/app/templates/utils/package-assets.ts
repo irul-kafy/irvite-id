@@ -82,42 +82,66 @@ export function buildPackageAssetDeclarations(assets: readonly PackageSourceAsse
   };
 }
 
-function remapElement(el: CanvasElement, imageMap: Map<number, number>, ornamentMap: Map<number, number>): CanvasElement {
-  let next = el;
-  if (el.imageAssetOrder !== undefined && imageMap.has(el.imageAssetOrder)) {
-    next = { ...next, imageAssetOrder: imageMap.get(el.imageAssetOrder) };
-  }
-  if (el.assetOrder !== undefined && ornamentMap.has(el.assetOrder)) {
-    next = { ...next, assetOrder: ornamentMap.get(el.assetOrder) };
-  }
+type OrderRemap = (order: number) => number | undefined;
+
+const identity: OrderRemap = (order) => order;
+
+/**
+ * Remap for one slot. When the slot is renumbered, an order missing from the map (its asset is
+ * gone) returns undefined: keeping the old number could hit a renumbered asset, a wrong photo.
+ */
+function remapperFor(map: Map<number, number>): OrderRemap {
+  const renumbered = [...map].some(([from, to]) => from !== to);
+  return renumbered ? (order) => map.get(order) : identity;
+}
+
+function withOrder<T extends object, K extends keyof T>(obj: T, key: K, value: number | undefined): T {
+  if (obj[key] === value) return obj;
+  const next = { ...obj };
+  if (value === undefined) delete next[key];
+  else (next as Record<K, unknown>)[key] = value;
   return next;
 }
 
-/** Rewrites image/ornament order references after renumbering. Returns the input when nothing changes. */
+function remapElement(el: CanvasElement, image: OrderRemap, ornament: OrderRemap): CanvasElement {
+  let next = el;
+  if (el.imageAssetOrder !== undefined) next = withOrder(next, 'imageAssetOrder', image(el.imageAssetOrder));
+  if (el.assetOrder !== undefined) next = withOrder(next, 'assetOrder', ornament(el.assetOrder));
+  return next;
+}
+
+/**
+ * Rewrites image/ornament order references after renumbering; references to assets that are
+ * not in the package are cleared (animated layers dropped). Returns the input when no slot
+ * was renumbered.
+ */
 export function remapConfigAssetOrders(
   config: TemplateConfigV1,
   imageMap: Map<number, number>,
   ornamentMap: Map<number, number>,
 ): TemplateConfigV1 {
-  const changes = (m: Map<number, number>) => [...m].some(([from, to]) => from !== to);
-  if (!changes(imageMap) && !changes(ornamentMap)) return config;
+  const image = remapperFor(imageMap);
+  const ornament = remapperFor(ornamentMap);
+  if (image === identity && ornament === identity) return config;
   const next: TemplateConfigV1 = { ...config };
   if (config.canvasElements) {
-    next.canvasElements = config.canvasElements.map((el) => remapElement(el, imageMap, ornamentMap));
+    next.canvasElements = config.canvasElements.map((el) => remapElement(el, image, ornament));
   }
   if (config.animatedLayers) {
-    next.animatedLayers = config.animatedLayers.map((layer) =>
-      ornamentMap.has(layer.assetOrder) ? { ...layer, assetOrder: ornamentMap.get(layer.assetOrder) as number } : layer,
-    );
+    next.animatedLayers = config.animatedLayers.flatMap((layer) => {
+      const order = ornament(layer.assetOrder);
+      if (order === undefined) return [];
+      return [order === layer.assetOrder ? layer : { ...layer, assetOrder: order }];
+    });
   }
   if (config.blocks) {
     next.blocks = config.blocks.map((block): StudioBlock => {
       const bg = block.background;
-      const bgOrder = bg?.imageAssetOrder;
       return {
         ...block,
-        background: bg && bgOrder !== undefined && imageMap.has(bgOrder) ? { ...bg, imageAssetOrder: imageMap.get(bgOrder) } : bg,
-        elements: block.elements.map((el) => remapElement(el, imageMap, ornamentMap)),
+        background:
+          bg && bg.imageAssetOrder !== undefined ? withOrder(bg, 'imageAssetOrder', image(bg.imageAssetOrder)) : bg,
+        elements: block.elements.map((el) => remapElement(el, image, ornament)),
       };
     });
   }

@@ -92,12 +92,39 @@ test('remapConfigAssetOrders', () => {
   assert.equal(out.blocks[0].background.imageAssetOrder, 1);
   assert.equal(out.blocks[0].elements[0].imageAssetOrder, 0);
   assert.equal(out.blocks[0].elements[1].assetOrder, 0);
-  assert.equal(out.blocks[0].elements[2].imageAssetOrder, 9);
+  // Stale reference (no asset 9): cleared, so it cannot collide with a renumbered order.
+  assert.equal(out.blocks[0].elements[2].imageAssetOrder, undefined);
+  assert.ok(!('imageAssetOrder' in out.blocks[0].elements[2]));
   assert.equal(out.canvasElements[0].assetOrder, 0);
   const layers = (out as unknown as { animatedLayers: Array<{ assetOrder: number }> }).animatedLayers;
   assert.equal(layers[0].assetOrder, 0);
-  assert.equal(layers[1].assetOrder, 6);
+  assert.equal(layers.length, 1, 'layer with a missing ornament is dropped');
   assert.equal((config.blocks as unknown as Array<{ background: { imageAssetOrder: number } }>)[0].background.imageAssetOrder, 5);
+});
+
+test('remapConfigAssetOrders clears stale references that would collide after renumbering', () => {
+  const config = {
+    version: 1,
+    blocks: [
+      {
+        id: 'b1',
+        background: { type: 'image', imageAssetOrder: 0 },
+        elements: [
+          { id: 'kept', kind: 'photoFrame', imageAssetOrder: 3 },
+          { id: 'stale', kind: 'photoFrame', imageAssetOrder: 0 },
+          { id: 'orn', kind: 'ornament', assetOrder: 0 },
+        ],
+      },
+    ],
+  } as unknown as TemplateConfigV1;
+  // Only image 3 exists (-> 0); old order 0 is gone, ornament map unchanged.
+  const out = remapConfigAssetOrders(config, new Map([[3, 0]]), new Map([[0, 0]])) as unknown as {
+    blocks: Array<{ background: { imageAssetOrder?: number }; elements: Array<{ imageAssetOrder?: number; assetOrder?: number }> }>;
+  };
+  assert.equal(out.blocks[0].elements[0].imageAssetOrder, 0);
+  assert.equal(out.blocks[0].elements[1].imageAssetOrder, undefined, 'stale 0 must not show the photo that was 3');
+  assert.equal(out.blocks[0].background.imageAssetOrder, undefined);
+  assert.equal(out.blocks[0].elements[2].assetOrder, 0, 'unchanged ornament map leaves ornaments alone');
 });
 
 test('friendlyPackageError', async (t) => {
