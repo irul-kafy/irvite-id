@@ -40,7 +40,7 @@ export class TemplatesController {
   @UseInterceptors(
     AnyFilesInterceptor({
       limits: {
-        files: 12,
+        files: 36,
         fileSize: 10 * 1024 * 1024,
         fields: 2,
         fieldSize: 64 * 1024,
@@ -123,7 +123,7 @@ export class TemplatesController {
   @UseInterceptors(
     AnyFilesInterceptor({
       limits: {
-        files: 12,
+        files: 36,
         fileSize: 10 * 1024 * 1024,
         fields: 1,
         fieldSize: 16 * 1024,

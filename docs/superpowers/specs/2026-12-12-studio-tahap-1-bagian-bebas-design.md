@@ -86,7 +86,7 @@ interface BlockBackground {
   type: 'none' | 'color' | 'gradient' | 'image';
   color?: string;                                     // hex
   gradient?: { from: string; to: string; angle: number };
-  imageAssetId?: string;                              // template_assets.id, slot 'image'
+  imageAssetOrder?: number;                         // 0–23, urutan aset slot 'image'
   fit?: 'cover' | 'contain' | 'repeat';
   overlay?: {
     direction: 'none' | 'bottom' | 'top' | 'left' | 'right' | 'edges' | 'even';
@@ -100,13 +100,13 @@ interface BlockBackground {
 - `scope` tidak dipakai lagi dalam mode `blocks` (elemen milik bloknya).
 - `positionMode`: `free` (x/y dalam px pada bingkai acuan 390 relatif blok, `width` dalam px, `anchorY` top/center/bottom — lihat 7.7 no. 1), `flow` (diabaikan x/y; ada `marginTop/marginBottom` px dan `align`), `sticky` (seperti flow, plus `stickyTop` px).
 - `bindingKey` menjadi: `none, coupleTitle, partnerOneName, partnerTwoName, eventDate, eventTime, locationName, locationAddress, guestName, introText, closingText` (5 yang baru diambil dari data event yang sudah ada).
-- `kind` ditambah `shape` (persegi/lingkaran/garis lengkung, warna isi) dan `gradientOverlay` (gradasi lepas di atas elemen lain), sesuai mockup "Bentuk" dan "Gradasi". `photoFrame` boleh merujuk `imageAssetId`.
+- `kind` ditambah `shape` (persegi/lingkaran/garis lengkung, warna isi) dan `gradientOverlay` (gradasi lepas di atas elemen lain), sesuai mockup "Bentuk" dan "Gradasi". `photoFrame` boleh merujuk `imageAssetOrder` (0–23).
 - `widgetKey` tetap: `eventDetails, countdown, gallery, rsvpQr, gift, wishes`, ditambah `map`, `rsvp`, `guestQr` (lihat 7.7 no. 6).
 
 Batas (sama di API, studio, renderer): maks 16 blok; maks 40 elemen per blok; maks 240 elemen total; konfigurasi maks **256 KB** (naik dari 64 KB, hanya untuk `layoutMode: 'blocks'`); tepat satu blok `cover` dan selalu di urutan pertama; blok `eventDetails` wajib ada dan tidak boleh disembunyikan (mengikuti aturan lama). `sections[]` lama tetap ada dan tetap divalidasi; dalam mode `blocks` renderer mengabaikannya.
 
 ### 7.2 Aset foto latar
-Slot aset baru `image` di `template_assets` (maks 24, PNG/JPEG/WebP, 5 MB, perlu migrasi enum/validasi bila slot disimpan sebagai string terbatas). Studio mengunggahnya lewat rute aset yang sudah ada (`/api/templates/[templateId]/assets`). Blok merujuk `imageAssetId`. Saat preview sebelum simpan, foto dikirim sebagai blob seperti aset lain (protokol preview menerima slot `image`).
+Slot aset baru `image` di `template_assets` (maks 24, PNG/JPEG/WebP, 5 MB, perlu migrasi enum/validasi bila slot disimpan sebagai string terbatas). Studio mengunggahnya lewat rute aset yang sudah ada (`/api/templates/[templateId]/assets`). Foto dirujuk lewat urutan (`imageAssetOrder`, 0–23) pada slot `image`, sama seperti ornamen memakai `assetOrder`; tidak ada id aset di config. Saat preview sebelum simpan, foto dikirim sebagai blob seperti aset lain (protokol preview menerima slot `image`).
 
 ### 7.3 Renderer (`web-invitation`)
 - `GenericTheme` bercabang: `layoutMode === 'blocks'` → komponen baru `BlocksRenderer`; selain itu jalur lama tanpa perubahan.

@@ -1,0 +1,459 @@
+/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access */
+import { BadRequestException } from '@nestjs/common';
+import { plainToInstance } from 'class-transformer';
+import { validateSync } from 'class-validator';
+import { TemplateConfigDto } from './dto/template-config.dto';
+import { validateTemplateConfig } from './utils/config-validator';
+import {
+  parseTemplateAssetMetadata,
+  parseTemplatePackageManifest,
+} from './template-package';
+import { TemplatesService } from './templates.service';
+import { TemplateVersionsService } from './template-versions.service';
+
+export const el = (id: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  kind: 'text',
+  label: 'Teks',
+  scope: 'page',
+  positionMode: 'free',
+  x: 20,
+  y: 40,
+  width: 200,
+  zIndex: 1,
+  opacity: 1,
+  text: 'Halo',
+  ...extra,
+});
+
+export const blocksConfig = (overrides: Record<string, unknown> = {}): any => ({
+  version: 1,
+  theme: {
+    primaryColor: '#111827',
+    secondaryColor: '#4b5563',
+    backgroundColor: '#f9fafb',
+    textColor: '#111827',
+  },
+  typography: { headingFont: 'INTER', bodyFont: 'INTER' },
+  sections: [
+    { id: 'eventDetails', enabled: true, order: 1, variant: 'default' },
+  ],
+  layoutMode: 'blocks',
+  blocks: [
+    {
+      id: 'blk_cover',
+      kind: 'cover',
+      label: 'Sampul',
+      height: { mode: 'screen' },
+      elements: [el('el_1', { anchorY: 'bottom' })],
+    },
+    {
+      id: 'blk_ev',
+      kind: 'eventDetails',
+      label: 'Detail',
+      height: { mode: 'auto' },
+      elements: [],
+    },
+  ],
+  ...overrides,
+});
+
+const toDto = (raw: unknown) => plainToInstance(TemplateConfigDto, raw);
+const dtoErrors = (raw: unknown) =>
+  validateSync(toDto(raw) as object, {
+    whitelist: true,
+    forbidNonWhitelisted: true,
+  });
+
+describe('blocks DTO', () => {
+  it('accepts a full blocks config', () => {
+    const cfg = blocksConfig();
+    cfg.blocks[0].background = {
+      type: 'image',
+      imageAssetOrder: 23,
+      fit: 'cover',
+      overlay: {
+        direction: 'bottom',
+        color: '#000000',
+        opacity: 0.5,
+        reach: 60,
+      },
+    };
+    cfg.blocks[1].background = {
+      type: 'gradient',
+      gradient: { from: '#ffffff', to: '#000000', angle: 180 },
+    };
+    cfg.blocks[1].height = { mode: 'fixed', px: 600 };
+    cfg.blocks[1].elements = [
+      el('el_s', {
+        kind: 'shape',
+        shapeKind: 'arch',
+        fillColor: '#ff0000',
+        heightPx: 100,
+        marginTopPx: 4,
+        marginBottomPx: 4,
+      }),
+      el('el_g', {
+        kind: 'gradientOverlay',
+        gradient: { from: '#ffffff', to: '#000000', angle: 90 },
+        fallbackText: 'x',
+        stickyTopPx: 16,
+      }),
+      el('el_w', {
+        kind: 'widget',
+        widgetKey: 'map',
+        bindingKey: 'locationName',
+      }),
+    ];
+    expect(dtoErrors(cfg)).toHaveLength(0);
+  });
+
+  it('rejects a non-hex color in a block element', () => {
+    const cfg = blocksConfig();
+    cfg.blocks[0].elements[0].color = 'red';
+    expect(dtoErrors(cfg).length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ['imageAssetOrder 24', { type: 'image', imageAssetOrder: 24 }],
+    [
+      'overlay opacity 2',
+      {
+        type: 'color',
+        overlay: {
+          direction: 'bottom',
+          color: '#000000',
+          opacity: 2,
+          reach: 50,
+        },
+      },
+    ],
+    [
+      'overlay reach 5',
+      {
+        type: 'color',
+        overlay: {
+          direction: 'bottom',
+          color: '#000000',
+          opacity: 1,
+          reach: 5,
+        },
+      },
+    ],
+    [
+      'gradient angle 400',
+      {
+        type: 'gradient',
+        gradient: { from: '#000000', to: '#ffffff', angle: 400 },
+      },
+    ],
+    ['bad bg color', { type: 'color', color: 'javascript:1' }],
+  ])('rejects background with %s', (_n, bg) => {
+    const cfg = blocksConfig();
+    cfg.blocks[0].background = bg;
+    expect(dtoErrors(cfg).length).toBeGreaterThan(0);
+  });
+
+  it('rejects fixed height outside 120..2400', () => {
+    const cfg = blocksConfig();
+    cfg.blocks[1].height = { mode: 'fixed', px: 100 };
+    expect(dtoErrors(cfg).length).toBeGreaterThan(0);
+  });
+
+  it('rejects 17 blocks and 41 elements per block at DTO level', () => {
+    const many = blocksConfig();
+    many.blocks = Array.from({ length: 17 }, (_, i) => ({
+      id: `b${i}`,
+      kind: 'custom',
+      label: 'x',
+      height: { mode: 'auto' },
+      elements: [],
+    }));
+    expect(dtoErrors(many).length).toBeGreaterThan(0);
+    const dense = blocksConfig();
+    dense.blocks[0].elements = Array.from({ length: 41 }, (_, i) =>
+      el(`e${i}`),
+    );
+    expect(dtoErrors(dense).length).toBeGreaterThan(0);
+  });
+
+  it('allows pixel positions for block elements but legacy still bounded by validator', () => {
+    const cfg = blocksConfig();
+    cfg.blocks[0].elements[0].x = 300;
+    cfg.blocks[0].elements[0].y = 2000;
+    expect(dtoErrors(cfg)).toHaveLength(0);
+  });
+
+  it('accepts new binding keys and the map/rsvp widget keys', () => {
+    const cfg = blocksConfig();
+    cfg.blocks[0].elements = [
+      el('a', { bindingKey: 'partnerOneName' }),
+      el('b', { bindingKey: 'eventTime' }),
+      el('c', { kind: 'widget', widgetKey: 'rsvp' }),
+      el('d', { kind: 'widget', widgetKey: 'rsvpQr' }),
+    ];
+    expect(dtoErrors(cfg)).toHaveLength(0);
+  });
+});
+
+describe('validateTemplateConfig blocks mode', () => {
+  const run = (cfg: any) => () =>
+    validateTemplateConfig(cfg as TemplateConfigDto);
+
+  it('passes a valid blocks config', () => {
+    expect(run(blocksConfig())).not.toThrow();
+  });
+
+  it('rejects 17 blocks', () => {
+    const cfg = blocksConfig();
+    for (let i = 0; i < 14; i++) {
+      cfg.blocks.push({
+        id: `b${i}`,
+        kind: 'custom',
+        label: 'x',
+        height: { mode: 'auto' },
+        elements: [],
+      });
+    }
+    expect(run(cfg)).not.toThrow();
+    cfg.blocks.push({
+      id: 'b99',
+      kind: 'custom',
+      label: 'x',
+      height: { mode: 'auto' },
+      elements: [],
+    });
+    expect(run(cfg)).toThrow('Maximum 16 blocks allowed');
+  });
+
+  it('rejects cover at index 1', () => {
+    const cfg = blocksConfig();
+    cfg.blocks.reverse();
+    expect(run(cfg)).toThrow(
+      'Exactly one cover block is required and it must be first',
+    );
+  });
+
+  it('rejects two cover blocks', () => {
+    const cfg = blocksConfig();
+    cfg.blocks.push({ ...cfg.blocks[0], id: 'blk_c2' });
+    expect(run(cfg)).toThrow(
+      'Exactly one cover block is required and it must be first',
+    );
+  });
+
+  it('rejects hidden or missing eventDetails', () => {
+    const hidden = blocksConfig();
+    hidden.blocks[1].hidden = true;
+    expect(run(hidden)).toThrow(
+      'The eventDetails block must be present and visible',
+    );
+    const missing = blocksConfig();
+    missing.blocks.pop();
+    expect(run(missing)).toThrow(
+      'The eventDetails block must be present and visible',
+    );
+  });
+
+  it('rejects the same widget used twice', () => {
+    const cfg = blocksConfig();
+    cfg.blocks[0].elements = [el('w1', { kind: 'widget', widgetKey: 'rsvp' })];
+    cfg.blocks[1].elements = [el('w2', { kind: 'widget', widgetKey: 'rsvp' })];
+    expect(run(cfg)).toThrow('Widget rsvp can be used only once');
+  });
+
+  it('rejects more than 240 elements total', () => {
+    const cfg = blocksConfig();
+    cfg.blocks = [cfg.blocks[0], cfg.blocks[1]];
+    for (let b = 0; b < 7; b++) {
+      cfg.blocks.push({
+        id: `b${b}`,
+        kind: 'custom',
+        label: 'x',
+        height: { mode: 'auto' },
+        elements: Array.from({ length: 35 }, (_, i) => el(`e${b}_${i}`)),
+      });
+    }
+    expect(run(cfg)).toThrow('Maximum 240 elements allowed');
+  });
+
+  it('rejects more than 40 elements in one block', () => {
+    const cfg = blocksConfig();
+    cfg.blocks[0].elements = Array.from({ length: 41 }, (_, i) => el(`e${i}`));
+    expect(run(cfg)).toThrow('Maximum 40 elements per block allowed');
+  });
+
+  it('rejects fixed heights outside the range', () => {
+    const cfg = blocksConfig();
+    cfg.blocks[1].height = { mode: 'fixed', px: 3000 };
+    expect(run(cfg)).toThrow(
+      'Fixed block height must be between 120 and 2400 px',
+    );
+  });
+
+  it('allows ~200KB blocks configs and rejects ~300KB', () => {
+    const big = (kb: number) => {
+      const cfg = blocksConfig();
+      cfg.blocks[0].label = 'x'.repeat(kb * 1024);
+      return cfg;
+    };
+    expect(run(big(200))).not.toThrow();
+    expect(run(big(300))).toThrow('Template configuration exceeds 256KB limit');
+  });
+
+  it('keeps legacy 64KB limit and legacy percent ranges', () => {
+    const legacy = blocksConfig({ layoutMode: undefined, blocks: undefined });
+    legacy.sampleData = { introText: 'x' };
+    legacy.catalogMeta = { tagline: 'y'.repeat(70 * 1024) };
+    expect(run(legacy)).toThrow('Template configuration exceeds 64KB limit');
+
+    const legacyEl = blocksConfig({ layoutMode: 'legacy', blocks: undefined });
+    legacyEl.canvasElements = [el('el_1', { x: 300 })];
+    expect(run(legacyEl)).toThrow(BadRequestException);
+    legacyEl.canvasElements = [el('el_1', { x: 50, y: 50, width: 80 })];
+    expect(run(legacyEl)).not.toThrow();
+    legacyEl.canvasElements = [el('el_1', { x: 50, y: 50, width: 2 })];
+    expect(run(legacyEl)).toThrow(BadRequestException);
+  });
+
+  it('still requires legacy sections in blocks mode', () => {
+    const cfg = blocksConfig({ sections: [] });
+    expect(run(cfg)).toThrow('The eventDetails section must be present');
+  });
+});
+
+describe('template package: image slot', () => {
+  it('accepts image slot orders 0..23 and rejects 24', () => {
+    const ok = parseTemplateAssetMetadata(
+      JSON.stringify([{ fieldName: 'asset_0', slot: 'image', order: 23 }]),
+    );
+    expect(ok[0]).toMatchObject({ slot: 'image', order: 23 });
+    expect(() =>
+      parseTemplateAssetMetadata(
+        JSON.stringify([{ fieldName: 'asset_0', slot: 'image', order: 24 }]),
+      ),
+    ).toThrow(BadRequestException);
+  });
+
+  it('still rejects non-zero order for single-slot assets', () => {
+    expect(() =>
+      parseTemplateAssetMetadata(
+        JSON.stringify([{ fieldName: 'asset_0', slot: 'thumbnail', order: 1 }]),
+      ),
+    ).toThrow(BadRequestException);
+  });
+
+  const manifestWith = (assets: unknown) =>
+    JSON.stringify({
+      schemaVersion: 1,
+      name: 'Blocks',
+      themeCode: 'BLOCKS_TPL',
+      renderer: 'GENERIC',
+      config: blocksConfig(),
+      assets,
+    });
+
+  it('accepts 24 images and rejects 25', () => {
+    const paths = (n: number) =>
+      Array.from({ length: n }, (_, i) => `images/${i}.png`);
+    expect(
+      parseTemplatePackageManifest(manifestWith({ images: paths(24) })).assets
+        ?.images,
+    ).toHaveLength(24);
+    expect(() =>
+      parseTemplatePackageManifest(manifestWith({ images: paths(25) })),
+    ).toThrow(BadRequestException);
+  });
+});
+
+describe('flag gate for blocks', () => {
+  const original = process.env.TEMPLATE_STUDIO_V2;
+  afterEach(() => {
+    if (original === undefined) delete process.env.TEMPLATE_STUDIO_V2;
+    else process.env.TEMPLATE_STUDIO_V2 = original;
+  });
+
+  const makeService = () => {
+    const prisma: any = {
+      template: {
+        create: jest.fn().mockResolvedValue({ id: 't1' }),
+        update: jest.fn().mockResolvedValue({ id: 't1' }),
+        findUnique: jest.fn().mockResolvedValue({
+          id: 't1',
+          renderer: 'GENERIC',
+          _count: { events: 0 },
+        }),
+        findFirst: jest.fn().mockResolvedValue(null),
+      },
+      $transaction: jest.fn(),
+    };
+    return { prisma, service: new TemplatesService(prisma, {} as never) };
+  };
+
+  it('create rejects blocks with flag off, accepts with flag on', async () => {
+    const { service, prisma } = makeService();
+    const dto: any = { name: 'x', themeCode: 'X_TPL', config: blocksConfig() };
+    delete process.env.TEMPLATE_STUDIO_V2;
+    await expect(service.create(dto)).rejects.toThrow(
+      'Block layout requires TEMPLATE_STUDIO_V2',
+    );
+    expect(prisma.template.create).not.toHaveBeenCalled();
+    process.env.TEMPLATE_STUDIO_V2 = 'true';
+    await expect(service.create(dto)).resolves.toBeDefined();
+  });
+
+  it('update rejects blocks with flag off, accepts with flag on', async () => {
+    const { service, prisma } = makeService();
+    const dto: any = { config: blocksConfig() };
+    delete process.env.TEMPLATE_STUDIO_V2;
+    await expect(service.update('t1', dto)).rejects.toThrow(
+      'Block layout requires TEMPLATE_STUDIO_V2',
+    );
+    expect(prisma.template.update).not.toHaveBeenCalled();
+    process.env.TEMPLATE_STUDIO_V2 = '1';
+    await expect(service.update('t1', dto)).resolves.toBeDefined();
+  });
+
+  it('legacy configs are never gated', async () => {
+    const { service } = makeService();
+    delete process.env.TEMPLATE_STUDIO_V2;
+    const dto: any = {
+      name: 'x',
+      themeCode: 'X_TPL',
+      config: blocksConfig({ layoutMode: 'legacy', blocks: undefined }),
+    };
+    await expect(service.create(dto)).resolves.toBeDefined();
+  });
+
+  it('import package rejects blocks with flag off', async () => {
+    const prisma: any = {
+      template: { findFirst: jest.fn().mockResolvedValue(null) },
+      $transaction: jest.fn(),
+    };
+    const service = new TemplatesService(prisma, {} as never);
+    delete process.env.TEMPLATE_STUDIO_V2;
+    const manifest = JSON.stringify({
+      schemaVersion: 1,
+      name: 'Blocks',
+      themeCode: 'B_TPL',
+      renderer: 'GENERIC',
+      config: blocksConfig(),
+    });
+    await expect(service.importPackage(manifest, '[]', [])).rejects.toThrow(
+      'Block layout requires TEMPLATE_STUDIO_V2',
+    );
+  });
+
+  it('version draft save rejects blocks with flag off', async () => {
+    const prisma: any = { templateVersion: { updateMany: jest.fn() } };
+    const service = new TemplateVersionsService(prisma);
+    delete process.env.TEMPLATE_STUDIO_V2;
+    await expect(
+      service.saveDraft('t1', 'v1', {
+        config: blocksConfig(),
+        expectedUpdatedAt: new Date().toISOString(),
+      } as any),
+    ).rejects.toThrow('Block layout requires TEMPLATE_STUDIO_V2');
+    expect(prisma.templateVersion.updateMany).not.toHaveBeenCalled();
+  });
+});

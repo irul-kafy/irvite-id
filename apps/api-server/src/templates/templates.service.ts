@@ -12,6 +12,7 @@ import { CreateTemplateDto } from './dto/create-template.dto';
 import { UpdateTemplateDto } from './dto/update-template.dto';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { validateTemplateConfig } from './utils/config-validator';
+import { assertBlocksAllowed } from './utils/studio-feature-flag';
 import {
   GENERIC_TEMPLATE_DEFINITION,
   getTemplateDefinition,
@@ -119,6 +120,7 @@ export class TemplatesService implements OnModuleInit {
 
   async create(createTemplateDto: CreateTemplateDto) {
     if (createTemplateDto.config) {
+      assertBlocksAllowed(createTemplateDto.config);
       validateTemplateConfig(createTemplateDto.config);
     }
 
@@ -144,6 +146,7 @@ export class TemplatesService implements OnModuleInit {
     files: Express.Multer.File[],
   ) {
     const manifest = parseTemplatePackageManifest(manifestJson);
+    assertBlocksAllowed(manifest.config);
     const metadata = parseTemplateAssetMetadata(assetMetadataJson);
     const expectedSlots: Array<{ slot: string; order: number }> = [];
     if (manifest.assets?.thumbnail)
@@ -152,6 +155,9 @@ export class TemplatesService implements OnModuleInit {
       expectedSlots.push({ slot: 'background', order: 0 });
     manifest.assets?.ornaments?.forEach((_, order) =>
       expectedSlots.push({ slot: 'ornament', order }),
+    );
+    manifest.assets?.images?.forEach((_, order) =>
+      expectedSlots.push({ slot: 'image', order }),
     );
     if (manifest.assets?.music) expectedSlots.push({ slot: 'music', order: 0 });
     if (
@@ -487,6 +493,7 @@ export class TemplatesService implements OnModuleInit {
       status: updateTemplateDto.status,
     };
     if (updateTemplateDto.config !== undefined) {
+      assertBlocksAllowed(updateTemplateDto.config);
       validateTemplateConfig(updateTemplateDto.config);
       data.config = updateTemplateDto.config as object;
     }

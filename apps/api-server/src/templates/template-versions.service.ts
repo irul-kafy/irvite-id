@@ -15,6 +15,7 @@ import {
 } from '../activity-logs/activity-logs.service';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 import { validateTemplateConfig } from './utils/config-validator';
+import { assertBlocksAllowed } from './utils/studio-feature-flag';
 import type { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import type { TemplateConfigDto } from './dto/template-config.dto';
 import type {
@@ -59,6 +60,7 @@ export class TemplateVersionsService {
     if (!rawConfig || typeof rawConfig !== 'object' || Array.isArray(rawConfig)) {
       throw new BadRequestException('Konfigurasi versi template tidak valid.');
     }
+    assertBlocksAllowed(rawConfig as unknown as TemplateConfigDto);
     validateTemplateConfig(rawConfig as unknown as TemplateConfigDto);
   }
 
@@ -232,6 +234,7 @@ export class TemplateVersionsService {
       });
     }
 
+    assertBlocksAllowed(dto.config);
     validateTemplateConfig(dto.config);
 
     const nextUpdatedAt = new Date();

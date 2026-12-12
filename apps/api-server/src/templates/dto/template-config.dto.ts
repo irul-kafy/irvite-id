@@ -40,6 +40,23 @@ export enum SectionVariantEnum {
   default = 'default',
 }
 
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+
+export class BlockGradientDto {
+  @IsString()
+  @Matches(HEX_COLOR)
+  from: string;
+
+  @IsString()
+  @Matches(HEX_COLOR)
+  to: string;
+
+  @IsNumber()
+  @Min(0)
+  @Max(360)
+  angle: number;
+}
+
 export class ThemeConfigDto {
   @IsString()
   @Matches(/^#[0-9A-Fa-f]{6}$/, {
@@ -325,8 +342,25 @@ export class CanvasElementDto {
   @MaxLength(64)
   id: string;
 
-  @IsIn(['text', 'photoFrame', 'button', 'divider', 'ornament', 'widget'])
-  kind: 'text' | 'photoFrame' | 'button' | 'divider' | 'ornament' | 'widget';
+  @IsIn([
+    'text',
+    'photoFrame',
+    'button',
+    'divider',
+    'ornament',
+    'widget',
+    'shape',
+    'gradientOverlay',
+  ])
+  kind:
+    | 'text'
+    | 'photoFrame'
+    | 'button'
+    | 'divider'
+    | 'ornament'
+    | 'widget'
+    | 'shape'
+    | 'gradientOverlay';
 
   @IsString()
   @MaxLength(80)
@@ -339,19 +373,20 @@ export class CanvasElementDto {
   @IsIn(['free', 'flow', 'sticky'])
   positionMode?: 'free' | 'flow' | 'sticky';
 
+  // Wide DTO ranges: legacy percent ranges are enforced by validateTemplateConfig.
   @IsNumber()
-  @Min(-20)
-  @Max(120)
+  @Min(-200)
+  @Max(2600)
   x: number;
 
   @IsNumber()
-  @Min(-20)
-  @Max(120)
+  @Min(-200)
+  @Max(2600)
   y: number;
 
   @IsNumber()
   @Min(5)
-  @Max(100)
+  @Max(780)
   width: number;
 
   @IsInt()
@@ -360,7 +395,7 @@ export class CanvasElementDto {
   zIndex: number;
 
   @IsNumber()
-  @Min(0.1)
+  @Min(0)
   @Max(1)
   opacity: number;
 
@@ -392,12 +427,54 @@ export class CanvasElementDto {
   text?: string;
 
   @IsOptional()
-  @IsIn(['none', 'coupleTitle', 'eventDate', 'guestName', 'introText', 'closingText'])
-  bindingKey?: 'none' | 'coupleTitle' | 'eventDate' | 'guestName' | 'introText' | 'closingText';
+  @IsIn([
+    'none',
+    'coupleTitle',
+    'partnerOneName',
+    'partnerTwoName',
+    'eventDate',
+    'eventTime',
+    'locationName',
+    'locationAddress',
+    'guestName',
+    'introText',
+    'closingText',
+  ])
+  bindingKey?:
+    | 'none'
+    | 'coupleTitle'
+    | 'partnerOneName'
+    | 'partnerTwoName'
+    | 'eventDate'
+    | 'eventTime'
+    | 'locationName'
+    | 'locationAddress'
+    | 'guestName'
+    | 'introText'
+    | 'closingText';
 
   @IsOptional()
-  @IsIn(['eventDetails', 'countdown', 'gallery', 'rsvpQr', 'gift', 'wishes'])
-  widgetKey?: 'eventDetails' | 'countdown' | 'gallery' | 'rsvpQr' | 'gift' | 'wishes';
+  @IsIn([
+    'eventDetails',
+    'countdown',
+    'gallery',
+    'rsvp',
+    'guestQr',
+    'map',
+    'rsvpQr',
+    'gift',
+    'wishes',
+  ])
+  widgetKey?:
+    | 'eventDetails'
+    | 'countdown'
+    | 'gallery'
+    | 'rsvp'
+    | 'guestQr'
+    | 'map'
+    | 'rsvpQr'
+    | 'gift'
+    | 'wishes';
 
   @IsOptional()
   @IsInt()
@@ -476,6 +553,171 @@ export class CanvasElementDto {
   @Min(2)
   @Max(20)
   durationSec?: number;
+
+  // Blocks mode: x, y, width are px in the 390-wide frame and scope is ignored.
+  @IsOptional()
+  @IsIn(['top', 'center', 'bottom'])
+  anchorY?: 'top' | 'center' | 'bottom';
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(2400)
+  heightPx?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(2400)
+  marginTopPx?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(2400)
+  marginBottomPx?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(2400)
+  stickyTopPx?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  fallbackText?: string;
+
+  @IsOptional()
+  @IsIn(['rect', 'circle', 'arch'])
+  shapeKind?: 'rect' | 'circle' | 'arch';
+
+  @IsOptional()
+  @IsString()
+  @Matches(HEX_COLOR)
+  fillColor?: string;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => BlockGradientDto)
+  gradient?: BlockGradientDto;
+}
+
+export class BlockHeightDto {
+  @IsIn(['auto', 'screen', 'fixed'])
+  mode: 'auto' | 'screen' | 'fixed';
+
+  @IsOptional()
+  @IsNumber()
+  @Min(120)
+  @Max(2400)
+  px?: number;
+}
+
+export class BlockOverlayDto {
+  @IsIn(['none', 'bottom', 'top', 'left', 'right', 'edges', 'even'])
+  direction: 'none' | 'bottom' | 'top' | 'left' | 'right' | 'edges' | 'even';
+
+  @IsString()
+  @Matches(HEX_COLOR)
+  color: string;
+
+  @IsNumber()
+  @Min(0)
+  @Max(1)
+  opacity: number;
+
+  @IsNumber()
+  @Min(10)
+  @Max(100)
+  reach: number;
+}
+
+export class BlockBackgroundDto {
+  @IsIn(['none', 'color', 'gradient', 'image'])
+  type: 'none' | 'color' | 'gradient' | 'image';
+
+  @IsOptional()
+  @IsString()
+  @Matches(HEX_COLOR)
+  color?: string;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => BlockGradientDto)
+  gradient?: BlockGradientDto;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(23)
+  imageAssetOrder?: number;
+
+  @IsOptional()
+  @IsIn(['cover', 'contain', 'repeat'])
+  fit?: 'cover' | 'contain' | 'repeat';
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => BlockOverlayDto)
+  overlay?: BlockOverlayDto;
+}
+
+export class StudioBlockDto {
+  @IsString()
+  @MaxLength(64)
+  id: string;
+
+  @IsIn([
+    'cover',
+    'custom',
+    'greeting',
+    'eventDetails',
+    'countdown',
+    'gallery',
+    'location',
+    'rsvp',
+    'guestQr',
+    'gift',
+    'wishes',
+    'closing',
+  ])
+  kind:
+    | 'cover'
+    | 'custom'
+    | 'greeting'
+    | 'eventDetails'
+    | 'countdown'
+    | 'gallery'
+    | 'location'
+    | 'rsvp'
+    | 'guestQr'
+    | 'gift'
+    | 'wishes'
+    | 'closing';
+
+  @IsString()
+  @MaxLength(80)
+  label: string;
+
+  @IsOptional()
+  @IsBoolean()
+  hidden?: boolean;
+
+  @ValidateNested()
+  @Type(() => BlockHeightDto)
+  height: BlockHeightDto;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => BlockBackgroundDto)
+  background?: BlockBackgroundDto;
+
+  @IsArray()
+  @ArrayMaxSize(40)
+  @ValidateNested({ each: true })
+  @Type(() => CanvasElementDto)
+  elements: CanvasElementDto[];
 }
 
 export class TemplateConfigDto {
@@ -530,6 +772,17 @@ export class TemplateConfigDto {
   @ValidateNested({ each: true })
   @Type(() => CanvasElementDto)
   canvasElements?: CanvasElementDto[];
+
+  @IsOptional()
+  @IsIn(['legacy', 'blocks'])
+  layoutMode?: 'legacy' | 'blocks';
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(16)
+  @ValidateNested({ each: true })
+  @Type(() => StudioBlockDto)
+  blocks?: StudioBlockDto[];
 
   @IsOptional()
   @ValidateNested()

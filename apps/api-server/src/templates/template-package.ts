@@ -7,7 +7,7 @@ import { isBuiltInTemplate } from './sync-templates';
 
 export const TEMPLATE_PACKAGE_LIMITS = {
   manifestBytes: 64 * 1024,
-  files: 12,
+  files: 36,
   totalAssetBytes: 30 * 1024 * 1024,
   imageBytes: 5 * 1024 * 1024,
   videoBytes: 8 * 1024 * 1024,
@@ -15,7 +15,7 @@ export const TEMPLATE_PACKAGE_LIMITS = {
 } as const;
 
 export type TemplateAssetSlot =
-  'thumbnail' | 'background' | 'ornament' | 'music';
+  'thumbnail' | 'background' | 'ornament' | 'image' | 'music';
 
 export interface TemplatePackageManifest {
   schemaVersion: 1;
@@ -27,6 +27,7 @@ export interface TemplatePackageManifest {
     thumbnail?: string;
     background?: string;
     ornaments?: string[];
+    images?: string[];
     music?: string;
   };
 }
@@ -43,6 +44,7 @@ const VALID_SLOTS = new Set<TemplateAssetSlot>([
   'thumbnail',
   'background',
   'ornament',
+  'image',
   'music',
 ]);
 
@@ -132,7 +134,7 @@ export function parseTemplatePackageManifest(
       !isRecord(value.assets) ||
       Object.keys(value.assets).some(
         (key) =>
-          !['thumbnail', 'background', 'ornaments', 'music'].includes(key),
+          !['thumbnail', 'background', 'ornaments', 'images', 'music'].includes(key),
       )
     )
       throw new BadRequestException('Invalid asset declarations');
@@ -156,6 +158,14 @@ export function parseTemplatePackageManifest(
         ornaments.some((item) => typeof item !== 'string'))
     )
       throw new BadRequestException('At most 8 ornament paths are allowed');
+    const images = value.assets.images;
+    if (
+      images !== undefined &&
+      (!Array.isArray(images) ||
+        images.length > 24 ||
+        images.some((item) => typeof item !== 'string'))
+    )
+      throw new BadRequestException('At most 24 image paths are allowed');
     assets = {
       thumbnail: path(value.assets.thumbnail),
       background: path(value.assets.background),
@@ -163,6 +173,7 @@ export function parseTemplatePackageManifest(
       ornaments: (ornaments as string[] | undefined)?.map((item) =>
         path(item)!,
       ),
+      images: (images as string[] | undefined)?.map((item) => path(item)!),
     };
   }
 
@@ -189,7 +200,7 @@ export function parseTemplateAssetMetadata(
     throw new BadRequestException('Asset metadata is not valid JSON');
   }
   if (!Array.isArray(value) || value.length > TEMPLATE_PACKAGE_LIMITS.files) {
-    throw new BadRequestException('A package can contain at most 12 assets');
+    throw new BadRequestException('A package can contain at most 36 assets');
   }
 
   const seenFields = new Set<string>();
@@ -214,7 +225,7 @@ export function parseTemplateAssetMetadata(
     if (
       !Number.isSafeInteger(entry.order) ||
       (entry.order as number) < 0 ||
-      (entry.order as number) > 20
+      (entry.order as number) > 23
     ) {
       throw new BadRequestException('Asset order is invalid');
     }
@@ -223,10 +234,11 @@ export function parseTemplateAssetMetadata(
     const order = entry.order as number;
     if (
       (slot === 'ornament' && order > 7) ||
-      (slot !== 'ornament' && order !== 0)
+      (slot === 'image' && order > 23) ||
+      (!['ornament', 'image'].includes(slot) && order !== 0)
     ) {
       throw new BadRequestException(
-        'Only ornaments support multiple assets (maximum 8)',
+        'Only ornaments (maximum 8) and images (maximum 24) support multiple assets',
       );
     }
     const position = `${slot}:${order}`;
