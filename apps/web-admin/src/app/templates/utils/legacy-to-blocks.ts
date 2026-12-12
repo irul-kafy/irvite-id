@@ -67,26 +67,22 @@ function widgetElement(widgetKey: CanvasWidgetKey, label: string): CanvasElement
   return { ...flowBase('widget', label), widgetKey };
 }
 
+// Legacy x/y are CENTER points in percent; blocks mode uses the TOP-LEFT corner in px.
 function convertCoverElement(el: CanvasElement): CanvasElement {
-  const y = Math.round((el.y * BLOCK_LIMITS.refHeight) / 100);
+  const widthPx = Math.round((el.width * BLOCK_LIMITS.refWidth) / 100);
+  const centerY = (el.y * BLOCK_LIMITS.refHeight) / 100;
   return {
     ...el,
     positionMode: 'free',
-    x: Math.round((el.x * BLOCK_LIMITS.refWidth) / 100),
-    y,
-    width: Math.round((el.width * BLOCK_LIMITS.refWidth) / 100),
-    anchorY: anchorFromDropY(y, BLOCK_LIMITS.refHeight),
+    x: Math.round((el.x * BLOCK_LIMITS.refWidth) / 100 - widthPx / 2),
+    y: Math.round(centerY - (el.heightPx ?? 60) / 2),
+    width: widthPx,
+    anchorY: anchorFromDropY(centerY, BLOCK_LIMITS.refHeight),
   };
 }
 
 function convertPageElement(el: CanvasElement): CanvasElement {
-  return {
-    ...el,
-    positionMode: 'flow',
-    x: Math.round((el.x * BLOCK_LIMITS.refWidth) / 100),
-    y: Math.round((el.y * BLOCK_LIMITS.refHeight) / 100),
-    width: Math.round((el.width * BLOCK_LIMITS.refWidth) / 100),
-  };
+  return { ...el, positionMode: 'flow', x: 0, y: 0, width: BLOCK_LIMITS.refWidth };
 }
 
 function fillBlock(

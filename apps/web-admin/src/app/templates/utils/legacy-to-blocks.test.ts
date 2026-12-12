@@ -84,4 +84,20 @@ describe('legacyConfigToBlocks', () => {
     const kinds = legacyConfigToBlocks(legacy).blocks!.map((b) => b.kind);
     assert.deepEqual(kinds.slice(-2), ['gift', 'wishes']);
   });
+
+  it('converts center-percent cover element to top-left px', () => {
+    const legacy = createPresetConfig('classic-elegance');
+    legacy.canvasElements = [
+      { id: 'el_c', kind: 'text', label: 'c', scope: 'cover', positionMode: 'free', x: 50, y: 50, width: 80, zIndex: 1, opacity: 1 },
+      { id: 'el_p', kind: 'text', label: 'p', scope: 'page', positionMode: 'free', x: 50, y: 30, width: 70, zIndex: 1, opacity: 1 },
+    ];
+    const out = legacyConfigToBlocks(legacy);
+    const el = out.blocks![0].elements.find((e) => e.id === 'el_c')!;
+    assert.equal(el.width, 312);
+    assert.equal(el.x, 39);
+    assert.equal(el.y, 392);
+    assert.equal(el.anchorY, 'center');
+    const flow = out.blocks!.find((b) => b.kind === 'custom')!.elements.find((e) => e.id === 'el_p')!;
+    assert.deepEqual([flow.x, flow.y, flow.width, flow.positionMode], [0, 0, 390, 'flow']);
+  });
 });
