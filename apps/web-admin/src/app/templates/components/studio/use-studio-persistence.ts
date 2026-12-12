@@ -11,10 +11,12 @@ import {
 } from '../../utils/template-studio-model';
 import { buildTemplatePackageFormData, parsePackageManifest } from '../../utils/template-package';
 import { createPublishOutcome, withPublishStatus } from '../../utils/publish-status';
+import { compressImageForUpload } from '../../utils/image-compression';
 import {
   buildPackageAssetDeclarations,
   configSizeError,
   friendlyPackageError,
+  packageAssetTotalError,
   remapConfigAssetOrders,
 } from '../../utils/package-assets';
 
@@ -58,38 +60,9 @@ export interface StudioPersistenceOptions {
   onInvalidThemeCode?: () => void;
 }
 
+/** Thumbnail and photo uploads share the same compression rules. */
 export async function compressImageIfNeeded(file: File): Promise<Blob> {
-  if (!file.type.startsWith('image/') || file.size <= 1.5 * 1024 * 1024 || file.type === 'image/png') {
-    return file;
-  }
-  return new Promise((resolve) => {
-    const img = new Image();
-    const url = URL.createObjectURL(file);
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      const maxDim = 1600;
-      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.round(img.width * scale);
-      canvas.height = Math.round(img.height * scale);
-      const ctx = canvas.getContext('2d');
-      if (!ctx) {
-        resolve(file);
-        return;
-      }
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      canvas.toBlob(
-        (blob) => resolve(blob && blob.size < file.size ? blob : file),
-        'image/webp',
-        0.86,
-      );
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      resolve(file);
-    };
-    img.src = url;
-  });
+  return compressImageForUpload(file);
 }
 
 /**
@@ -272,7 +245,9 @@ export function useStudioPersistence({
 
     const themeCode = mode === 'create' ? effectiveThemeCode : initialThemeCode || 'GENERIC';
     const payload = buildTemplatePayload(currentSnapshot, mode, themeCode);
-    const sizeError = configSizeError(payload.config);
+    const sizeError =
+      configSizeError(payload.config) ??
+      packageAssetTotalError(mode === 'create' ? previewAssets : previewAssets.filter((a) => a.dirty));
     if (sizeError) {
       setErrorMessage(sizeError);
       return;
@@ -398,7 +373,7 @@ export function useStudioPersistence({
         config: currentSnapshot.config,
       };
       const payload = buildTemplatePayload(dupSnapshot, 'create', dupCode);
-      const sizeError = configSizeError(payload.config);
+      const sizeError = configSizeError(payload.config) ?? packageAssetTotalError(previewAssets);
       if (sizeError) throw new Error(sizeError);
       const formData = buildCreatePackage(payload, previewAssets, 'StudioDuplicate');
       const res = await fetch('/api/templates/package', { method: 'POST', body: formData });

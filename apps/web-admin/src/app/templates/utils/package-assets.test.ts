@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPackageAssetDeclarations, remapConfigAssetOrders, friendlyPackageError, configSizeError } from './package-assets';
+import { buildPackageAssetDeclarations, remapConfigAssetOrders, friendlyPackageError, configSizeError, packageAssetTotalError } from './package-assets';
 import { parsePackageManifest, TEMPLATE_PACKAGE_EXAMPLE } from './template-package';
 import type { TemplateConfigV1 } from './template-studio-model';
 
@@ -126,4 +126,13 @@ test('configSizeError', async (t) => {
     assert.match(configSizeError(config) ?? '', /maks 64 KB/);
     assert.equal(configSizeError(base), null);
   });
+});
+
+test('packageAssetTotalError', () => {
+  const MB = 1024 * 1024;
+  const sized = (size: number) => ({ blob: new Blob([new Uint8Array(size)]) });
+  assert.equal(packageAssetTotalError([sized(10 * MB), sized(20 * MB)]), null);
+  const message = packageAssetTotalError([sized(20 * MB), sized(11 * MB)]);
+  assert.match(message ?? '', /^Total aset 31 MB melebihi batas 30 MB/);
+  assert.equal(packageAssetTotalError([]), null);
 });

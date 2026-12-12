@@ -2,12 +2,24 @@
 
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { nextFreeImageOrder } from '../../utils/studio-blocks';
+import { compressImageForUpload } from '../../utils/image-compression';
+import { friendlyPackageError, packageAssetTotalError } from '../../utils/package-assets';
 import type { LocalAssetBlob, StudioAssetItem, StudioPersistence } from './use-studio-persistence';
 
 export const IMAGE_UPLOAD_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
 export const IMAGE_UPLOAD_MAX_BYTES = 5 * 1024 * 1024;
 export const IMAGE_TOO_BIG_MESSAGE = 'Foto maksimal 5 MB (PNG, JPG, WebP)';
 export const IMAGE_LIMIT_MESSAGE = 'Maksimal 24 foto';
+/** Raw files above this are not decoded for compression. */
+export const IMAGE_SOURCE_MAX_BYTES = 25 * 1024 * 1024;
+
+/** File name matching the (possibly re-encoded) blob type. */
+export function nameForBlob(name: string, type: string): string {
+  const ext = ({ 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png' } as Record<string, string>)[type];
+  if (!ext) return name;
+  const base = name.replace(/\.[^./\\]*$/, '') || 'foto';
+  return `${base}.${ext}`;
+}
 
 export interface StudioImageAsset {
   slot: 'image' | 'ornament';
@@ -68,9 +80,9 @@ export function useImageAssets({ mode, templateId, initialAssets, persistence, o
     async (file: File): Promise<number | null> => {
       if (busyRef.current) return null;
       setErrorMessage(null);
-      const invalid = imageUploadError(file);
-      if (invalid) {
-        setErrorMessage(invalid);
+      // Type first; size is checked after compression so large phone photos still fit 5 MB.
+      if (imageUploadError({ type: file.type, size: 0 }) || file.size > IMAGE_SOURCE_MAX_BYTES) {
+        setErrorMessage(IMAGE_TOO_BIG_MESSAGE);
         return null;
       }
       const order = nextFreeImageOrder(usedImageOrders);
@@ -78,18 +90,31 @@ export function useImageAssets({ mode, templateId, initialAssets, persistence, o
         setErrorMessage(IMAGE_LIMIT_MESSAGE);
         return null;
       }
-
-      if (mode !== 'edit' || !templateId) {
-        upsertLocalAsset('image', order, file, file.name);
-        showToast('Foto ditambahkan. Tersimpan ke server saat template disimpan.');
-        return order;
-      }
-
+      // Busy from here on: compression is async, so a second pick must not take the same order.
       busyRef.current = true;
       setUploading(true);
       try {
+        const blob = await compressImageForUpload(file);
+        const invalid = imageUploadError(blob);
+        if (invalid) {
+          setErrorMessage(invalid);
+          return null;
+        }
+        const name = nameForBlob(file.name || `image_${order}`, blob.type);
+
+        if (mode !== 'edit' || !templateId) {
+          upsertLocalAsset('image', order, blob, name);
+          const totalWarning = packageAssetTotalError([
+            ...previewAssets.filter((a) => !(a.slot === 'image' && a.order === order)),
+            { blob },
+          ]);
+          if (totalWarning) showToast(totalWarning, 'error');
+          else showToast('Foto ditambahkan. Tersimpan ke server saat template disimpan.');
+          return order;
+        }
+
         const form = new FormData();
-        form.append('asset_0', file, file.name || `image_${order}`);
+        form.append('asset_0', blob, name);
         form.append('assets', JSON.stringify([{ fieldName: 'asset_0', slot: 'image', order }]));
         const res = await fetch(`/api/templates/${encodeURIComponent(templateId)}/assets`, {
           method: 'POST',
@@ -103,13 +128,16 @@ export function useImageAssets({ mode, templateId, initialAssets, persistence, o
           message?: string;
           assets?: Array<{ id: string; slot: string; order: number }>;
         } | null;
-        if (!res.ok) throw new Error(data?.message || 'Upload foto gagal.');
+        if (!res.ok) {
+          console.error('[studio] image upload failed', data?.message);
+          throw new Error(friendlyPackageError(data?.message, 'Upload foto gagal.'));
+        }
         const stored = data?.assets?.find((a) => a.slot === 'image' && a.order === order);
         if (stored) {
-          upsertSavedAsset({ id: stored.id, slot: 'image', order, blob: file, name: file.name });
+          upsertSavedAsset({ id: stored.id, slot: 'image', order, blob, name });
         } else {
           // Response without the asset list: keep it dirty so the next save uploads it again.
-          upsertLocalAsset('image', order, file, file.name);
+          upsertLocalAsset('image', order, blob, name);
         }
         showToast('Foto diunggah.');
         return order;
@@ -121,7 +149,7 @@ export function useImageAssets({ mode, templateId, initialAssets, persistence, o
         setUploading(false);
       }
     },
-    [mode, templateId, usedImageOrders, upsertLocalAsset, upsertSavedAsset, setErrorMessage, showToast, onUnauthorized],
+    [mode, templateId, usedImageOrders, previewAssets, upsertLocalAsset, upsertSavedAsset, setErrorMessage, showToast, onUnauthorized],
   );
 
   return { images, ornaments, uploading, uploadImage };

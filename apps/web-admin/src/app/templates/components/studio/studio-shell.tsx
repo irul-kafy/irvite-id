@@ -22,6 +22,7 @@ import { BlockInspector, type BlockInspectorTab } from './block-inspector';
 import { PanelAssets } from './panel-assets';
 import { useImageAssets, type StudioImageAsset } from './use-image-assets';
 import { usePreviewBridge } from './use-preview-bridge';
+import { selectPreviewAssets } from '../../utils/preview-assets';
 import { PanelAdd, PRESET_DRAG_TYPE } from './panel-add';
 import { PanelBlocks } from './panel-blocks';
 import { SelectionToolbar } from './selection-toolbar';
@@ -112,6 +113,19 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
     onUnauthorized: () => router.push('/login'),
   });
 
+  // Only what the preview can show, within its 30 MB message guard (otherwise it freezes).
+  const previewSelection = useMemo(
+    () => selectPreviewAssets(snapshot.config, persistence.previewAssets),
+    [snapshot.config, persistence.previewAssets],
+  );
+  const droppedPreviewAssets = previewSelection.dropped;
+  const { showToast } = persistence;
+  useEffect(() => {
+    if (droppedPreviewAssets > 0) {
+      showToast('Sebagian foto tidak ditampilkan di pratinjau karena total ukurannya melebihi 30 MB.', 'error');
+    }
+  }, [droppedPreviewAssets, showToast]);
+
   const blocks = useMemo(() => snapshot.config.blocks ?? [], [snapshot.config.blocks]);
   const selectedBlock = blocks.find((b) => b.id === selectedBlockId) ?? null;
   const selectedElement = selectedBlock?.elements.find((e) => e.id === selectedElementId) ?? null;
@@ -189,7 +203,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
     selectedBlockId,
     selectedElementId,
     scrollToBlockId,
-    assets: persistence.previewAssets,
+    assets: previewSelection.assets,
     onBlockSelected: (blockId) => dispatch({ type: 'selectBlock', blockId }),
     onElementTransform: (blockId, elementId, patch) =>
       dispatch({ type: 'updateElement', blockId, elementId, patch, mergeKey: `drag-${elementId}` }),

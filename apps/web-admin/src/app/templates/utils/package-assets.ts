@@ -1,4 +1,4 @@
-import type { PackageAssetSlot, PackageManifest, ParsedPackageAsset } from './template-package';
+import { CLIENT_PACKAGE_LIMITS, type PackageAssetSlot, type PackageManifest, type ParsedPackageAsset } from './template-package';
 import type { CanvasElement, TemplateConfigV1 } from './template-studio-model';
 import { BLOCK_LIMITS, type StudioBlock } from './studio-blocks';
 
@@ -145,4 +145,13 @@ export function configSizeError(config: TemplateConfigV1): string | null {
   const bytes = new TextEncoder().encode(JSON.stringify(config)).byteLength;
   if (bytes <= max) return null;
   return `Desain terlalu besar untuk disimpan (maks ${max / 1024} KB). Kurangi elemen atau bagian.`;
+}
+
+/** Blocks a save the API would reject: the package (and asset upload) total is 30 MB. */
+export function packageAssetTotalError(assets: ReadonlyArray<{ blob: Blob }>): string | null {
+  const total = assets.reduce((sum, a) => sum + a.blob.size, 0);
+  const max = CLIENT_PACKAGE_LIMITS.totalAssetBytes;
+  if (total <= max) return null;
+  const mb = (bytes: number) => Math.ceil(bytes / (1024 * 1024));
+  return `Total aset ${mb(total)} MB melebihi batas ${mb(max)} MB. Hapus beberapa foto atau ganti dengan ukuran lebih kecil sebelum menyimpan.`;
 }
