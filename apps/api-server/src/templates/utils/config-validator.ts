@@ -64,7 +64,9 @@ function validateBlocks(config: TemplateConfigDto): void {
     total += block.elements.length;
     for (const el of block.elements) {
       if (el.kind === 'widget' && el.widgetKey) {
-        widgetCounts.set(el.widgetKey, (widgetCounts.get(el.widgetKey) ?? 0) + 1);
+        // The renderer normalizes legacy rsvpQr to rsvp: count them as one widget.
+        const key = el.widgetKey === 'rsvpQr' ? 'rsvp' : el.widgetKey;
+        widgetCounts.set(key, (widgetCounts.get(key) ?? 0) + 1);
       }
     }
     if (block.height.mode === 'fixed') {

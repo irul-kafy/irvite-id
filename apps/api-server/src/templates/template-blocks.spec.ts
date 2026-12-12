@@ -279,6 +279,15 @@ describe('validateTemplateConfig blocks mode', () => {
     expect(run(cfg)).toThrow('Widget rsvp can be used only once');
   });
 
+  it('treats legacy rsvpQr and rsvp as the same widget', () => {
+    const cfg = blocksConfig();
+    cfg.blocks[0].elements = [el('w1', { kind: 'widget', widgetKey: 'rsvp' })];
+    cfg.blocks[1].elements = [
+      el('w2', { kind: 'widget', widgetKey: 'rsvpQr' }),
+    ];
+    expect(run(cfg)).toThrow('Widget rsvp can be used only once');
+  });
+
   it('rejects more than 240 elements total', () => {
     const cfg = blocksConfig();
     cfg.blocks = [cfg.blocks[0], cfg.blocks[1]];
