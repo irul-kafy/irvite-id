@@ -1,3 +1,27 @@
+import type {
+  AnchorY,
+  BlockBackground,
+  BlockHeight,
+  CanvasBindingKey,
+  CanvasElementBlockFields,
+  CanvasElementKind,
+  CanvasWidgetKey,
+  StudioBlockKind,
+} from "../preview/preview-types";
+
+export const BLOCK_LIMITS = {
+  maxBlocks: 16,
+  maxElementsPerBlock: 40,
+  maxElementsTotal: 240,
+  maxConfigBytesBlocks: 262144,
+  refWidth: 390,
+  refHeight: 844,
+  fixedHeightMin: 120,
+  fixedHeightMax: 2400,
+  maxImageAssets: 24,
+  desktopColumnMax: 480,
+} as const;
+
 export const ALLOWED_FONTS = [
   "INTER",
   "PLAYFAIR_DISPLAY",
@@ -7,6 +31,7 @@ export const ALLOWED_FONTS = [
 
 const DEFAULT_CONFIG = {
   version: 1,
+  layoutMode: "legacy" as "legacy" | "blocks",
   theme: {
     primaryColor: "#111827",
     secondaryColor: "#4b5563",
@@ -113,7 +138,7 @@ export interface NormalizedTemplateSampleData {
 
 export interface NormalizedCanvasElement {
   id: string;
-  kind: 'text' | 'photoFrame' | 'button' | 'divider' | 'ornament' | 'widget';
+  kind: CanvasElementKind;
   label: string;
   scope: 'cover' | 'page';
   positionMode: 'free' | 'flow' | 'sticky';
@@ -128,8 +153,8 @@ export interface NormalizedCanvasElement {
   hidden: boolean;
   locked: boolean;
   text?: string;
-  bindingKey: 'none' | 'coupleTitle' | 'eventDate' | 'guestName' | 'introText' | 'closingText';
-  widgetKey?: 'eventDetails' | 'countdown' | 'gallery' | 'rsvpQr' | 'gift' | 'wishes';
+  bindingKey: CanvasBindingKey;
+  widgetKey?: CanvasWidgetKey;
   assetOrder?: number;
   buttonAction: 'open-cover' | 'scroll-rsvp' | 'scroll-map' | 'none';
   fontFamily: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
@@ -147,9 +172,40 @@ export interface NormalizedCanvasElement {
   enterDelaySec: number;
   animation: 'none' | 'float-slow' | 'float-reverse' | 'fly-across' | 'sway-gentle' | 'pulse-glow';
   durationSec: number;
+  // Blocks mode only (see NormalizedBlockElement for the filled-in form).
+  anchorY?: AnchorY;
+  heightPx?: number;
+  marginTopPx?: number;
+  marginBottomPx?: number;
+  stickyTopPx?: number;
+  fallbackText?: string;
+  shapeKind?: CanvasElementBlockFields["shapeKind"];
+  fillColor?: string;
+  gradient?: CanvasElementBlockFields["gradient"];
+}
+
+export type NormalizedBlockElement = Omit<
+  NormalizedCanvasElement,
+  "anchorY" | "marginTopPx" | "marginBottomPx"
+> & {
+  anchorY: AnchorY;
+  marginTopPx: number;
+  marginBottomPx: number;
+};
+
+export interface NormalizedBlock {
+  id: string;
+  kind: StudioBlockKind;
+  label: string;
+  hidden: boolean;
+  height: BlockHeight;
+  background?: BlockBackground;
+  elements: NormalizedBlockElement[];
 }
 
 export interface NormalizedTemplateConfig {
+  layoutMode: "legacy" | "blocks";
+  blocks?: NormalizedBlock[];
   version: number;
   theme: {
     primaryColor: string;
@@ -190,6 +246,216 @@ function oneOf<T extends string>(val: unknown, allowed: readonly T[], fallback: 
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+
+const HEX6 = /^#[0-9a-fA-F]{6}$/;
+
+const BLOCK_KINDS: readonly StudioBlockKind[] = [
+  "cover", "custom", "greeting", "eventDetails", "countdown", "gallery",
+  "location", "rsvp", "guestQr", "gift", "wishes", "closing",
+];
+const ELEMENT_KINDS: readonly CanvasElementKind[] = [
+  "text", "photoFrame", "button", "divider", "ornament", "widget", "shape", "gradientOverlay",
+];
+const BINDING_KEYS: readonly CanvasBindingKey[] = [
+  "none", "coupleTitle", "partnerOneName", "partnerTwoName", "eventDate", "eventTime",
+  "locationName", "locationAddress", "guestName", "introText", "closingText",
+];
+const WIDGET_KEYS: readonly CanvasWidgetKey[] = [
+  "eventDetails", "countdown", "gallery", "rsvp", "guestQr", "map", "rsvpQr", "gift", "wishes",
+];
+
+function hexOrUndef(val: unknown): string | undefined {
+  return typeof val === "string" && HEX6.test(val) ? val : undefined;
+}
+
+function optStr(val: unknown, max: number): string | undefined {
+  return typeof val === "string" ? val.slice(0, max) : undefined;
+}
+
+function optClamp(val: unknown, min: number, max: number): number | undefined {
+  return typeof val === "number" && Number.isFinite(val)
+    ? Math.min(max, Math.max(min, val))
+    : undefined;
+}
+
+function normalizeGradient(val: unknown): { from: string; to: string; angle: number } | undefined {
+  if (!isRecord(val)) return undefined;
+  const from = hexOrUndef(val.from);
+  const to = hexOrUndef(val.to);
+  if (!from || !to) return undefined;
+  return { from, to, angle: clampNum(val.angle, 0, 360, 180) };
+}
+
+function normalizeBlockHeight(val: unknown, kind: StudioBlockKind): BlockHeight {
+  const fallback = kind === "cover" ? "screen" : "auto";
+  const mode = isRecord(val) ? oneOf(val.mode, ["auto", "screen", "fixed"] as const, fallback) : fallback;
+  if (mode !== "fixed") return { mode };
+  const px = isRecord(val)
+    ? clampNum(val.px, BLOCK_LIMITS.fixedHeightMin, BLOCK_LIMITS.fixedHeightMax, 600)
+    : 600;
+  return { mode, px };
+}
+
+function normalizeBlockBackground(val: unknown): BlockBackground | undefined {
+  if (!isRecord(val)) return undefined;
+  const type = oneOf(val.type, ["none", "color", "gradient", "image"] as const, "none");
+  if (type === "none") return { type };
+  if (type === "color") {
+    const color = hexOrUndef(val.color);
+    return color ? { type, color } : undefined;
+  }
+  if (type === "gradient") {
+    const gradient = normalizeGradient(val.gradient);
+    return gradient ? { type, gradient } : undefined;
+  }
+  const order = val.imageAssetOrder;
+  const bg: BlockBackground = {
+    type,
+    imageAssetOrder:
+      typeof order === "number" &&
+      Number.isInteger(order) &&
+      order >= 0 &&
+      order < BLOCK_LIMITS.maxImageAssets
+        ? order
+        : undefined,
+    fit: oneOf(val.fit, ["cover", "contain", "repeat"] as const, "cover"),
+  };
+  if (isRecord(val.overlay)) {
+    const color = hexOrUndef(val.overlay.color);
+    if (color) {
+      bg.overlay = {
+        direction: oneOf(val.overlay.direction, ["none", "bottom", "top", "left", "right", "edges", "even"] as const, "none"),
+        color,
+        opacity: clampNum(val.overlay.opacity, 0, 1, 0.5),
+        reach: clampNum(val.overlay.reach, 10, 100, 60),
+      };
+    }
+  }
+  return bg;
+}
+
+function normalizeBlockElement(item: Record<string, unknown>, index: number): NormalizedBlockElement | null {
+  if (typeof item.kind !== "string" || !(ELEMENT_KINDS as readonly string[]).includes(item.kind)) return null;
+  const kind = item.kind as CanvasElementKind;
+  let widgetKey: CanvasWidgetKey | undefined;
+  if (kind === "widget") {
+    if (typeof item.widgetKey !== "string" || !(WIDGET_KEYS as readonly string[]).includes(item.widgetKey)) return null;
+    widgetKey = item.widgetKey as CanvasWidgetKey;
+  }
+  return {
+    id: typeof item.id === "string" && item.id ? item.id.slice(0, 64) : `el_${index}`,
+    kind,
+    label: typeof item.label === "string" ? item.label.slice(0, 80) : "Elemen",
+    scope: "page",
+    positionMode: oneOf(item.positionMode, ["free", "flow", "sticky"] as const, "free"),
+    x: clampNum(item.x, -200, 2600, 0),
+    y: clampNum(item.y, -200, 2600, 0),
+    width: clampNum(item.width, 5, 780, 240),
+    zIndex: Math.round(clampNum(item.zIndex, 1, 30, 1)),
+    opacity: clampNum(item.opacity, 0, 1, 1),
+    rotation: clampNum(item.rotation, -180, 180, 0),
+    flipX: Boolean(item.flipX),
+    flipY: Boolean(item.flipY),
+    hidden: Boolean(item.hidden),
+    locked: Boolean(item.locked),
+    text: optStr(item.text, 500),
+    bindingKey: oneOf(item.bindingKey, BINDING_KEYS, "none"),
+    widgetKey,
+    assetOrder:
+      typeof item.assetOrder === "number" && Number.isFinite(item.assetOrder)
+        ? Math.round(clampNum(item.assetOrder, 0, BLOCK_LIMITS.maxImageAssets - 1, 0))
+        : undefined,
+    buttonAction: oneOf(item.buttonAction, ["open-cover", "scroll-rsvp", "scroll-map", "none"] as const, "none"),
+    fontFamily: oneOf(item.fontFamily, ["heading", "body", "INTER", "PLAYFAIR_DISPLAY", "LORA", "MONTSERRAT"] as const, "body"),
+    fontSizePx: clampNum(item.fontSizePx, 10, 72, 16),
+    fontWeight: oneOf(item.fontWeight, ["normal", "medium", "semibold", "bold"] as const, "normal"),
+    fontStyle: oneOf(item.fontStyle, ["normal", "italic"] as const, "normal"),
+    textAlign: oneOf(item.textAlign, ["left", "center", "right"] as const, "center"),
+    color: hexOrUndef(item.color),
+    bgColor: hexOrUndef(item.bgColor),
+    textEffect: oneOf(item.textEffect, ["none", "shadow", "lift", "hollow", "outline", "echo", "neon", "bg"] as const, "none"),
+    frameShape: oneOf(item.frameShape, ["none", "arch", "circle", "square"] as const, "none"),
+    shadow: oneOf(item.shadow, ["none", "glow", "drop", "float", "outline", "hard"] as const, "none"),
+    enterTrigger: oneOf(item.enterTrigger, ["off", "open", "scroll"] as const, "open"),
+    enterEffect: oneOf(item.enterEffect, ["none", "fadeIn", "fadeInUp", "fadeInDown", "fadeInLeft", "fadeInRight", "zoomIn", "rollIn", "backInUp"] as const, "fadeIn"),
+    enterDelaySec: clampNum(item.enterDelaySec, 0, 5, 0),
+    animation: oneOf(item.animation, ["none", "float-slow", "float-reverse", "fly-across", "sway-gentle", "pulse-glow"] as const, "none"),
+    durationSec: clampNum(item.durationSec, 2, 20, 6),
+    anchorY: oneOf(item.anchorY, ["top", "center", "bottom"] as const, "top"),
+    heightPx: optClamp(item.heightPx, 0, 2400),
+    marginTopPx: clampNum(item.marginTopPx, 0, 2400, 0),
+    marginBottomPx: clampNum(item.marginBottomPx, 0, 2400, 0),
+    stickyTopPx: optClamp(item.stickyTopPx, 0, 2400),
+    fallbackText: optStr(item.fallbackText, 500),
+    shapeKind: typeof item.shapeKind === "string" ? oneOf(item.shapeKind, ["rect", "circle", "arch"] as const, "rect") : undefined,
+    fillColor: hexOrUndef(item.fillColor),
+    gradient: normalizeGradient(item.gradient),
+  };
+}
+
+function normalizeBlocks(raw: unknown[]): NormalizedBlock[] {
+  const parsed: Array<{ block: Record<string, unknown>; kind: StudioBlockKind }> = [];
+  for (const b of raw) {
+    if (
+      isRecord(b) &&
+      typeof b.kind === "string" &&
+      (BLOCK_KINDS as readonly string[]).includes(b.kind)
+    ) {
+      parsed.push({ block: b, kind: b.kind as StudioBlockKind });
+    }
+  }
+  const coverIdx = parsed.findIndex((p) => p.kind === "cover");
+  const ordered: typeof parsed = [];
+  if (coverIdx >= 0) ordered.push(parsed[coverIdx]);
+  // Extra covers are dropped: exactly one cover, always first.
+  for (const p of parsed) if (p.kind !== "cover") ordered.push(p);
+  const used = new Set<string>();
+  const blocks: NormalizedBlock[] = [];
+  let total = 0;
+  const seenWidgets = new Set<string>();
+
+  const build = (p: { block: Record<string, unknown>; kind: StudioBlockKind } | null, i: number): NormalizedBlock => {
+    const src = p?.block ?? {};
+    const kind = p?.kind ?? "cover";
+    let id = typeof src.id === "string" && src.id ? src.id.slice(0, 64) : `blk_${i}`;
+    while (used.has(id)) id = `${id.slice(0, 58)}_${i}`;
+    used.add(id);
+    const elements: NormalizedBlockElement[] = [];
+    if (Array.isArray(src.elements)) {
+      for (let j = 0; j < src.elements.length; j++) {
+        if (elements.length >= BLOCK_LIMITS.maxElementsPerBlock || total >= BLOCK_LIMITS.maxElementsTotal) break;
+        const el = src.elements[j];
+        if (!isRecord(el)) continue;
+        const normalized = normalizeBlockElement(el, j);
+        if (!normalized) continue;
+        if (normalized.kind === "widget" && normalized.widgetKey) {
+          const key = normalized.widgetKey === "rsvpQr" ? "rsvp" : normalized.widgetKey;
+          if (seenWidgets.has(key)) continue;
+          seenWidgets.add(key);
+        }
+        elements.push(normalized);
+        total++;
+      }
+    }
+    const block: NormalizedBlock = {
+      id,
+      kind,
+      label: typeof src.label === "string" ? src.label.slice(0, 80) : p ? kind : "Sampul",
+      hidden: kind === "eventDetails" || kind === "cover" ? false : Boolean(src.hidden),
+      height: normalizeBlockHeight(src.height, kind),
+      elements,
+    };
+    const background = normalizeBlockBackground(src.background);
+    if (background) block.background = background;
+    return block;
+  };
+
+  const list = coverIdx >= 0 ? ordered : [null, ...ordered];
+  const limited = list.slice(0, BLOCK_LIMITS.maxBlocks);
+  limited.forEach((p, i) => blocks.push(build(p, i)));
+  return blocks;
 }
 
 export function normalizeConfig(rawConfig: unknown): NormalizedTemplateConfig {
@@ -430,6 +696,11 @@ export function normalizeConfig(rawConfig: unknown): NormalizedTemplateConfig {
       closingText: typeof rawConfig.sampleData.closingText === "string" ? rawConfig.sampleData.closingText.slice(0, 300) : undefined,
       musicLabel: typeof rawConfig.sampleData.musicLabel === "string" ? rawConfig.sampleData.musicLabel.slice(0, 60) : undefined,
     };
+  }
+
+  if (rawConfig.layoutMode === "blocks" && Array.isArray(rawConfig.blocks)) {
+    config.layoutMode = "blocks";
+    config.blocks = normalizeBlocks(rawConfig.blocks);
   }
 
   return config;
