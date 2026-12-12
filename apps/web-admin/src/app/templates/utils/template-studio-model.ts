@@ -220,15 +220,15 @@ export const SECTION_IDS = [
 ] as const;
 
 export const SECTION_LABELS: Record<string, string> = {
-  hero: 'Hero',
-  greeting: 'Greeting',
-  eventDetails: 'Event Details',
-  countdown: 'Countdown',
-  gallery: 'Gallery',
-  location: 'Location',
-  rsvp: 'RSVP',
-  guestQr: 'Guest QR',
-  closing: 'Closing',
+  hero: 'Sampul Utama',
+  greeting: 'Salam Pembuka',
+  eventDetails: 'Detail Acara',
+  countdown: 'Hitung Mundur',
+  gallery: 'Galeri Foto',
+  location: 'Lokasi Acara',
+  rsvp: 'Konfirmasi Kehadiran (RSVP)',
+  guestQr: 'QR Tamu',
+  closing: 'Penutup',
 };
 
 export type PresetId = 'classic-elegance' | 'modern-minimal' | 'romantic-garden';
@@ -602,10 +602,16 @@ export function removeCanvasElement(
   };
 }
 
+export const COVER_TEXT_LIGHT = '#FDF9F4';
+export const COVER_TEXT_ACCENT = '#E8D5A0';
+
 export function createDefaultCanvasElements(config: TemplateConfigV1): CanvasElement[] {
   const primary = config.theme.primaryColor || '#19382C';
   const secondary = config.theme.secondaryColor || '#C5A365';
-  const text = config.theme.textColor || '#1E293B';
+  // The GENERIC cover always renders on a dark backdrop (or a photo/video with
+  // a scrim), so cover text uses light tones instead of the page text colours.
+  const coverText = COVER_TEXT_LIGHT;
+  const coverAccent = COVER_TEXT_ACCENT;
 
   return [
     {
@@ -625,7 +631,7 @@ export function createDefaultCanvasElements(config: TemplateConfigV1): CanvasEle
       fontSizePx: 12,
       fontWeight: 'semibold',
       textAlign: 'center',
-      color: secondary,
+      color: coverAccent,
       enterTrigger: 'open',
       enterEffect: 'fadeInDown',
     },
@@ -645,7 +651,7 @@ export function createDefaultCanvasElements(config: TemplateConfigV1): CanvasEle
       fontSizePx: 34,
       fontStyle: 'italic',
       textAlign: 'center',
-      color: primary,
+      color: coverText,
       enterTrigger: 'open',
       enterEffect: 'fadeInUp',
     },
@@ -660,7 +666,7 @@ export function createDefaultCanvasElements(config: TemplateConfigV1): CanvasEle
       width: 48,
       zIndex: 5,
       opacity: 0.85,
-      color: secondary,
+      color: coverAccent,
     },
     {
       id: 'el_cover_date',
@@ -677,7 +683,7 @@ export function createDefaultCanvasElements(config: TemplateConfigV1): CanvasEle
       fontFamily: 'body',
       fontSizePx: 14,
       textAlign: 'center',
-      color: text,
+      color: coverText,
     },
     {
       id: 'el_cover_guest',
@@ -694,7 +700,7 @@ export function createDefaultCanvasElements(config: TemplateConfigV1): CanvasEle
       fontFamily: 'body',
       fontSizePx: 13,
       textAlign: 'center',
-      color: text,
+      color: coverText,
     },
     {
       id: 'el_cover_open_btn',
@@ -829,4 +835,22 @@ export function validateEditorState(snapshot: EditorSnapshot): ValidationResult 
   }
 
   return { valid: errors.length === 0, errors };
+}
+
+/**
+ * Builds a valid template code (A-Z, 0-9, _; 3-60 chars, starting with a letter)
+ * from a human template name, e.g. "Template Baru" -> "TEMPLATE_BARU".
+ * A short suffix keeps auto-generated codes from colliding.
+ */
+export function deriveThemeCode(name: string, suffix: string): string {
+  const base = name
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .replace(/^[0-9_]+/, '');
+  const cleanSuffix = suffix.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const head = (base || 'TEMPLATE').slice(0, 60 - cleanSuffix.length - 1);
+  return cleanSuffix ? `${head}_${cleanSuffix}` : head;
 }

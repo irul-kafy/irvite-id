@@ -299,3 +299,52 @@ test('Preview Protocol', async (t) => {
     assert.strictEqual(isTrustedOrigin('http://127.0.0.1:3001', trusted), false);
   });
 });
+
+test('preview UI state (focus, replay, selection, section jump) survives parsing', () => {
+  const base = {
+    type: PREVIEW_MESSAGE_TYPE,
+    version: PREVIEW_PROTOCOL_VERSION,
+  };
+  const msg = parsePreviewMessage({
+    ...base,
+    payload: {
+      name: 'T',
+      config: validConfig(),
+      previewFocus: 'page',
+      replayNonce: 3,
+      selectedLayerId: 'el_cover_names',
+      scrollToSectionId: 'gallery',
+    },
+  });
+  assert.ok(msg);
+  assert.strictEqual(msg.payload.previewFocus, 'page');
+  assert.strictEqual(msg.payload.replayNonce, 3);
+  assert.strictEqual(msg.payload.selectedLayerId, 'el_cover_names');
+  assert.strictEqual(msg.payload.scrollToSectionId, 'gallery');
+
+  const cleared = parsePreviewMessage({
+    ...base,
+    payload: { name: 'T', config: validConfig(), selectedLayerId: null, scrollToSectionId: null },
+  });
+  assert.ok(cleared);
+  assert.strictEqual(cleared.payload.selectedLayerId, null);
+  assert.strictEqual(cleared.payload.scrollToSectionId, null);
+
+  // Invalid values are dropped instead of trusted.
+  const bad = parsePreviewMessage({
+    ...base,
+    payload: {
+      name: 'T',
+      config: validConfig(),
+      previewFocus: 'everything',
+      replayNonce: 'x',
+      selectedLayerId: 42,
+      scrollToSectionId: 'a'.repeat(500),
+    },
+  });
+  assert.ok(bad);
+  assert.strictEqual(bad.payload.previewFocus, undefined);
+  assert.strictEqual(bad.payload.replayNonce, undefined);
+  assert.strictEqual(bad.payload.selectedLayerId, undefined);
+  assert.strictEqual(bad.payload.scrollToSectionId, undefined);
+});

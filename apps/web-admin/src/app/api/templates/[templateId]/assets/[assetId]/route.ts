@@ -7,13 +7,13 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 
 export async function DELETE(
   request: Request,
-  context: { params: Promise<{ id: string; assetId: string }> },
+  context: { params: Promise<{ templateId: string; assetId: string }> },
 ) {
   try {
     if (!isValidAdminOrigin(request)) {
       return NextResponse.json({ message: 'Forbidden' }, { status: 403 });
     }
-    const { id, assetId } = await context.params;
+    const { templateId: id, assetId } = await context.params;
     if (!UUID_PATTERN.test(id) || !UUID_PATTERN.test(assetId)) {
       return NextResponse.json({ message: 'Invalid ID' }, { status: 400 });
     }

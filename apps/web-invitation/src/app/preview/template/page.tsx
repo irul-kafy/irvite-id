@@ -159,7 +159,7 @@ export default function PreviewTemplatePage() {
           {status === 'waiting' && (
             <div className="preview-state preview-state--waiting" aria-live="polite">
               <div className="preview-state__spinner" aria-hidden="true" />
-              <p className="preview-state__text">Waiting for preview data…</p>
+              <p className="preview-state__text">Menunggu data pratinjau…</p>
             </div>
           )}
 

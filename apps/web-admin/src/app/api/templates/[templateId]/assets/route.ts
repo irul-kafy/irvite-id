@@ -8,13 +8,13 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 
 export async function POST(
   request: Request,
-  context: { params: Promise<{ id: string }> },
+  context: { params: Promise<{ templateId: string }> },
 ) {
   try {
     if (!isValidAdminOrigin(request)) {
       return NextResponse.json({ message: 'Forbidden' }, { status: 403 });
     }
-    const { id } = await context.params;
+    const { templateId: id } = await context.params;
     if (!UUID_PATTERN.test(id)) {
       return NextResponse.json({ message: 'Invalid template ID' }, { status: 400 });
     }

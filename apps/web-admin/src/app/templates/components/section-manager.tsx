@@ -59,10 +59,10 @@ export function SectionManager({
   return (
     <div className="section-manager">
       <p style={{ fontSize: 'var(--admin-font-size-xs)', color: 'var(--admin-text-secondary)', marginBottom: 'var(--admin-space-md)' }}>
-        Configure which sections appear on the invitation and their display order. Event Details is required and always enabled.
+        Atur bagian yang tampil di undangan dan urutannya. Detail Acara wajib dan selalu aktif.
       </p>
 
-      <div className="section-list" role="list" aria-label="Invitation Sections">
+      <div className="section-list" role="list" aria-label="Bagian undangan">
         {sortedSections.map((section, index) => {
           const isFirst = index === 0;
           const isLast = index === sortedSections.length - 1;
@@ -86,7 +86,7 @@ export function SectionManager({
             >
               <div
                 className="section-row__handle"
-                title="Drag to reorder"
+                title="Seret untuk mengubah urutan"
                 aria-hidden="true"
               >
                 ⋮⋮
@@ -105,8 +105,8 @@ export function SectionManager({
                   className="section-row__arrow"
                   disabled={disabled || isFirst}
                   onClick={() => onMove(section.id, 'up')}
-                  aria-label={`Move ${label} section up`}
-                  title="Move Up"
+                  aria-label={`Naikkan bagian ${label}`}
+                  title="Naikkan"
                 >
                   ▲
                 </button>
@@ -115,21 +115,21 @@ export function SectionManager({
                   className="section-row__arrow"
                   disabled={disabled || isLast}
                   onClick={() => onMove(section.id, 'down')}
-                  aria-label={`Move ${label} section down`}
-                  title="Move Down"
+                  aria-label={`Turunkan bagian ${label}`}
+                  title="Turunkan"
                 >
                   ▼
                 </button>
               </div>
 
-              <label className="toggle" title={isEventDetails ? 'Event Details cannot be disabled' : undefined}>
+              <label className="toggle" title={isEventDetails ? 'Detail Acara tidak bisa dinonaktifkan' : undefined}>
                 <input
                   type="checkbox"
                   className="toggle__input"
                   checked={section.enabled}
                   disabled={disabled || isEventDetails}
                   onChange={(e) => onToggle(section.id, e.target.checked)}
-                  aria-label={`Enable ${label} section`}
+                  aria-label={`Aktifkan bagian ${label}`}
                 />
                 <span className="toggle__slider" />
               </label>

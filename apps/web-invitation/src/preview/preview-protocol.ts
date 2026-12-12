@@ -121,15 +121,36 @@ export function parsePreviewMessage(data: unknown): PreviewMessage | null {
     if (bytes > 30 * 1024 * 1024) return null;
   }
 
+  const payloadOut: PreviewMessagePayload = {
+    name: p.name as string,
+    config: config as TemplateConfigV1,
+    assets: p.assets as PreviewMessagePayload['assets'],
+  };
+
+  // Editor UI state: copy only well-formed values; anything else is ignored.
+  if (p.previewFocus === 'cover' || p.previewFocus === 'page') {
+    payloadOut.previewFocus = p.previewFocus;
+  }
+  if (typeof p.replayNonce === 'number' && Number.isFinite(p.replayNonce)) {
+    payloadOut.replayNonce = p.replayNonce;
+  }
+  const selectedLayerId = parseOptionalId(p.selectedLayerId);
+  if (selectedLayerId !== undefined) payloadOut.selectedLayerId = selectedLayerId;
+  const scrollToSectionId = parseOptionalId(p.scrollToSectionId);
+  if (scrollToSectionId !== undefined) payloadOut.scrollToSectionId = scrollToSectionId;
+
   return {
     type: PREVIEW_MESSAGE_TYPE,
     version: PREVIEW_PROTOCOL_VERSION,
-    payload: {
-      name: p.name as string,
-      config: config as TemplateConfigV1,
-      assets: p.assets as PreviewMessagePayload['assets'],
-    },
+    payload: payloadOut,
   };
+}
+
+/** null clears the value; a short id string is kept; anything else is ignored. */
+function parseOptionalId(value: unknown): string | null | undefined {
+  if (value === null) return null;
+  if (typeof value === 'string' && value.length > 0 && value.length <= 120) return value;
+  return undefined;
 }
 
 /**

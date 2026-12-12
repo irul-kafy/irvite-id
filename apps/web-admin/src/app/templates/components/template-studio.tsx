@@ -9,6 +9,7 @@ import {
   EditorSnapshot,
   AnimatedLayerConfig,
   createEditorSnapshot,
+  deriveThemeCode,
   isEditorDirty,
   validateEditorState,
   buildTemplatePayload,
@@ -241,6 +242,7 @@ export function TemplateStudio({
   }, []);
   const previewSrc = `${invitationOrigin}/preview/template`;
   const [iframeStatus, setIframeStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [previewHandshakeNonce, setPreviewHandshakeNonce] = useState(0);
 
   const dirty = isEditorDirty(initialSnapshot, currentSnapshot) || previewAssets.some((a) => a.dirty);
 
@@ -336,7 +338,10 @@ export function TemplateStudio({
       if (!event.data || typeof event.data !== 'object') return;
 
       if (event.data.type === 'PREVIEW_READY') {
+        // The preview's listener is attached only after hydration, which can
+        // happen after the iframe onLoad event. Always resend on READY.
         setIframeStatus('ready');
+        setPreviewHandshakeNonce((n) => n + 1);
       } else if (event.data.type === 'PREVIEW_LAYER_SELECTED') {
         const layerId = event.data.payload?.layerId ?? null;
         setSelectedLayerId(layerId);
@@ -382,7 +387,7 @@ export function TemplateStudio({
     if (iframeStatus === 'ready') {
       sendPreviewUpdate(currentSnapshot);
     }
-  }, [currentSnapshot, iframeStatus, previewFocus, replayNonce, sendPreviewUpdate]);
+  }, [currentSnapshot, iframeStatus, previewFocus, replayNonce, sendPreviewUpdate, previewHandshakeNonce]);
 
   // Retry initial handshake briefly in case iframe finishes hydrating after onLoad
   useEffect(() => {
@@ -586,15 +591,26 @@ export function TemplateStudio({
       setErrorMessage(validation.errors[0]?.message || 'Validasi gagal');
       return;
     }
-    if (mode === 'create' && !/^[A-Z][A-Z0-9_]{2,59}$/.test(newThemeCode.trim())) {
+    let effectiveThemeCode = newThemeCode.trim();
+    if (mode === 'create' && !effectiveThemeCode) {
+      // Code left empty: generate one from the template name.
+      effectiveThemeCode = deriveThemeCode(currentSnapshot.name, Date.now().toString(36).slice(-4));
+      setNewThemeCode(effectiveThemeCode);
+    }
+    if (mode === 'create' && !/^[A-Z][A-Z0-9_]{2,59}$/.test(effectiveThemeCode)) {
       setErrorMessage('Kode template wajib 3-60 karakter huruf kapital, angka, atau underscore (contoh: FANTASY_LAKE).');
       setActiveRailTab('data');
+      window.setTimeout(() => {
+        const input = document.getElementById('template-code-input');
+        input?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        input?.focus();
+      }, 50);
       return;
     }
 
     setSaving(true);
     try {
-      const themeCode = mode === 'create' ? newThemeCode.trim() : initialData?.themeCode || 'GENERIC';
+      const themeCode = mode === 'create' ? effectiveThemeCode : initialData?.themeCode || 'GENERIC';
       const payload = buildTemplatePayload(currentSnapshot, mode, themeCode);
 
       if (mode === 'create') {
@@ -873,14 +889,20 @@ export function TemplateStudio({
             <button
               type="button"
               className={`irv-segmented__btn ${previewFocus === 'cover' ? 'irv-segmented__btn--active' : ''}`}
-              onClick={() => setPreviewFocus('cover')}
+              onClick={() => {
+                setScrollToSectionId(null);
+                setPreviewFocus('cover');
+              }}
             >
               Sampul
             </button>
             <button
               type="button"
               className={`irv-segmented__btn ${previewFocus === 'page' ? 'irv-segmented__btn--active' : ''}`}
-              onClick={() => setPreviewFocus('page')}
+              onClick={() => {
+                setScrollToSectionId(null);
+                setPreviewFocus('page');
+              }}
             >
               Isi Undangan
             </button>
@@ -1154,7 +1176,7 @@ export function TemplateStudio({
                         className="studio-input"
                         value={newThemeCode}
                         onChange={(e) => setNewThemeCode(e.target.value.toUpperCase())}
-                        placeholder="CONTOH_FANTASY_LAKE"
+                        placeholder="Kosongkan untuk dibuat otomatis dari nama"
                         maxLength={60}
                       />
                     </div>
@@ -1882,7 +1904,8 @@ export function TemplateStudio({
               title="Pratinjau undangan IRVITE"
               className="irv-preview-iframe"
               onLoad={() => {
-                setIframeStatus('ready');
+                // Do not mark ready here: wait for PREVIEW_READY from the
+                // hydrated preview page (the retry loop keeps sending meanwhile).
                 sendPreviewUpdate(currentSnapshot);
               }}
               onError={() => setIframeStatus('error')}
@@ -1997,7 +2020,7 @@ export function TemplateStudio({
                       <div className="irv-chip-row">
                         {([
                           { id: 'cover', label: 'Sampul' },
-                          { id: 'hero', label: 'Hero' },
+                          { id: 'hero', label: 'Sampul Utama' },
                           { id: 'floating', label: 'Mengambang' },
                         ] as const).map((sc) => (
                           <button

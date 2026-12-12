@@ -238,3 +238,32 @@ test('Template Studio Pure Model', async (t) => {
     assert.deepStrictEqual(orders, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
   });
 });
+
+test('default cover text elements stay readable on the dark cover backdrop', async () => {
+  const { createDefaultCanvasElements, COVER_TEXT_LIGHT, COVER_TEXT_ACCENT } = await import(
+    './template-studio-model'
+  );
+  for (const presetId of getPresetIds()) {
+    const elements = createDefaultCanvasElements(createPresetConfig(presetId));
+    const coverText = elements.filter(
+      (el) => el.scope === 'cover' && (el.kind === 'text' || el.kind === 'divider'),
+    );
+    assert.ok(coverText.length > 0, `${presetId} has cover text elements`);
+    for (const el of coverText) {
+      assert.ok(
+        el.color === COVER_TEXT_LIGHT || el.color === COVER_TEXT_ACCENT,
+        `${presetId}:${el.id} uses a light cover colour (got ${el.color})`,
+      );
+    }
+  }
+});
+
+test('deriveThemeCode builds a valid unique code from the template name', async () => {
+  const { deriveThemeCode } = await import('./template-studio-model');
+  const valid = /^[A-Z][A-Z0-9_]{2,59}$/;
+  assert.strictEqual(deriveThemeCode('Template Baru', 'k3x9'), 'TEMPLATE_BARU_K3X9');
+  assert.strictEqual(deriveThemeCode('Sekar Kedaton — Jawa', 'a1'), 'SEKAR_KEDATON_JAWA_A1');
+  assert.ok(valid.test(deriveThemeCode('123 !!', 'zz')));
+  assert.ok(valid.test(deriveThemeCode('', 'zz')));
+  assert.ok(valid.test(deriveThemeCode('x'.repeat(200), 'abcd')));
+});

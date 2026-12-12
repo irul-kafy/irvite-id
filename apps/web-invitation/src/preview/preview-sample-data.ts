@@ -20,17 +20,17 @@ export function buildPreviewData(): PublicInvitationResponse {
   return {
     invitation: {
       customMessage:
-        'Together with our families, we joyfully invite you to celebrate this special occasion with us.',
+        'Dengan penuh rasa syukur, kami mengundang Bapak/Ibu/Saudara/i untuk hadir di hari bahagia kami.',
     },
     guest: {
-      name: 'Invited Guest',
-      customGreeting: 'We are delighted to have you join us.',
+      name: 'Bapak/Ibu Tamu Undangan',
+      customGreeting: 'Kehadiran Anda adalah kebahagiaan bagi kami.',
       maxPax: 2,
     },
     event: {
-      title: 'Reza & Amira Wedding',
+      title: 'Reza & Amira',
       description:
-        'A celebration of love and new beginnings, surrounded by the people who matter most.',
+        'Merayakan cinta dan awal yang baru, bersama orang-orang tersayang.',
       eventDate: '2026-10-18T08:00:00.000Z',
       locationDetails:
         'The Grand Ballroom\nHotel Mulia, Jakarta\nJl. Asia Afrika, Jakarta 10270',
