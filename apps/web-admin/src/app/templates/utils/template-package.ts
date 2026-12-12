@@ -13,7 +13,7 @@ export const CLIENT_PACKAGE_LIMITS = {
   totalAssetBytes: 30 * 1024 * 1024,
 } as const;
 
-export type PackageAssetSlot = 'thumbnail' | 'background' | 'ornament' | 'music';
+export type PackageAssetSlot = 'thumbnail' | 'background' | 'ornament' | 'image' | 'music';
 
 export interface PackageManifest {
   schemaVersion: 1;
@@ -25,6 +25,7 @@ export interface PackageManifest {
     thumbnail?: string;
     background?: string;
     ornaments?: string[];
+    images?: string[];
     music?: string;
   };
 }
@@ -104,7 +105,7 @@ export function parsePackageManifest(raw: string): PackageManifest {
   let assets: PackageManifest['assets'];
   if (value.assets !== undefined) {
     if (!isRecord(value.assets)) throw new Error('assets harus berupa object.');
-    if (Object.keys(value.assets).some((key) => !['thumbnail', 'background', 'ornaments', 'music'].includes(key))) throw new Error('Properti aset tidak dikenal.');
+    if (Object.keys(value.assets).some((key) => !['thumbnail', 'background', 'ornaments', 'images', 'music'].includes(key))) throw new Error('Properti aset tidak dikenal.');
     const ornamentsValue = value.assets.ornaments;
     let ornaments: string[] | undefined;
     if (ornamentsValue !== undefined) {
@@ -113,10 +114,19 @@ export function parsePackageManifest(raw: string): PackageManifest {
       }
       ornaments = ornamentsValue.map((item, index) => safeAssetPath(item, `ornaments[${index}]`) as string);
     }
+    const imagesValue = value.assets.images;
+    let images: string[] | undefined;
+    if (imagesValue !== undefined) {
+      if (!Array.isArray(imagesValue) || imagesValue.length > 24 || imagesValue.some((item) => typeof item !== 'string')) {
+        throw new Error('Maksimal 24 foto dalam satu paket.');
+      }
+      images = imagesValue.map((item, index) => safeAssetPath(item, `images[${index}]`) as string);
+    }
     assets = {
       thumbnail: safeAssetPath(value.assets.thumbnail, 'thumbnail'),
       background: safeAssetPath(value.assets.background, 'background'),
       ornaments,
+      images,
       music: safeAssetPath(value.assets.music, 'music'),
     };
   }
@@ -136,6 +146,7 @@ function declaredAssets(manifest: PackageManifest) {
   if (manifest.assets?.thumbnail) items.push({ path: manifest.assets.thumbnail, slot: 'thumbnail', order: 0 });
   if (manifest.assets?.background) items.push({ path: manifest.assets.background, slot: 'background', order: 0 });
   manifest.assets?.ornaments?.forEach((path, order) => items.push({ path, slot: 'ornament', order }));
+  manifest.assets?.images?.forEach((path, order) => items.push({ path, slot: 'image', order }));
   if (manifest.assets?.music) items.push({ path: manifest.assets.music, slot: 'music', order: 0 });
   return items;
 }

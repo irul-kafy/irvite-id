@@ -1,0 +1,127 @@
+import type { PackageAssetSlot, PackageManifest, ParsedPackageAsset } from './template-package';
+import type { CanvasElement, TemplateConfigV1 } from './template-studio-model';
+import type { StudioBlock } from './studio-blocks';
+
+export interface PackageSourceAsset {
+  slot: PackageAssetSlot;
+  order: number;
+  blob: Blob;
+  name?: string;
+}
+
+export interface PackageAssetDeclarations {
+  manifestAssets: PackageManifest['assets'];
+  /** Files in the exact sequence the API derives from the manifest (asset_<index>). */
+  orderedAssets: ParsedPackageAsset[];
+  /** Old order -> contiguous order (0..n-1). */
+  imageOrderMap: Map<number, number>;
+  ornamentOrderMap: Map<number, number>;
+}
+
+const EXTENSIONS: Record<string, string> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/webp': 'webp',
+  'audio/mpeg': 'mp3',
+};
+
+const byOrder = (a: PackageSourceAsset, b: PackageSourceAsset) => a.order - b.order;
+
+/**
+ * Declares local assets in the package manifest and orders the files the way the API expects:
+ * thumbnail, background, ornaments (by order), images (by order), music. Ornament and image
+ * orders must equal their array position, so gaps are renumbered; use the returned maps with
+ * remapConfigAssetOrders to keep config references pointing at the same files.
+ */
+export function buildPackageAssetDeclarations(assets: readonly PackageSourceAsset[]): PackageAssetDeclarations {
+  const single = (slot: PackageAssetSlot) => assets.find((a) => a.slot === slot);
+  const many = (slot: PackageAssetSlot) => assets.filter((a) => a.slot === slot).sort(byOrder);
+  const ornaments = many('ornament');
+  const images = many('image');
+
+  const entries: Array<{ asset: PackageSourceAsset; order: number; path: string }> = [];
+  const pathFor = (asset: PackageSourceAsset, base: string) => {
+    const ext = EXTENSIONS[asset.blob.type] ?? 'bin';
+    return `assets/${base}.${ext}`;
+  };
+  const thumbnail = single('thumbnail');
+  const background = single('background');
+  const music = single('music');
+  if (thumbnail) entries.push({ asset: thumbnail, order: 0, path: pathFor(thumbnail, 'thumbnail') });
+  if (background) entries.push({ asset: background, order: 0, path: pathFor(background, 'background') });
+  ornaments.forEach((asset, order) => entries.push({ asset, order, path: pathFor(asset, `ornament-${order}`) }));
+  images.forEach((asset, order) => entries.push({ asset, order, path: pathFor(asset, `image-${order}`) }));
+  if (music) entries.push({ asset: music, order: 0, path: pathFor(music, 'music') });
+
+  const orderedAssets: ParsedPackageAsset[] = entries.map(({ asset, order, path }, index) => ({
+    fieldName: `asset_${index}`,
+    slot: asset.slot,
+    order,
+    path,
+    blob: asset.blob,
+  }));
+
+  const pathsOf = (slot: PackageAssetSlot) => orderedAssets.filter((a) => a.slot === slot).map((a) => a.path);
+  let manifestAssets: PackageManifest['assets'];
+  if (orderedAssets.length > 0) {
+    manifestAssets = {};
+    if (thumbnail) manifestAssets.thumbnail = pathsOf('thumbnail')[0];
+    if (background) manifestAssets.background = pathsOf('background')[0];
+    if (ornaments.length) manifestAssets.ornaments = pathsOf('ornament');
+    if (images.length) manifestAssets.images = pathsOf('image');
+    if (music) manifestAssets.music = pathsOf('music')[0];
+  }
+
+  return {
+    manifestAssets,
+    orderedAssets,
+    imageOrderMap: new Map(images.map((a, i) => [a.order, i])),
+    ornamentOrderMap: new Map(ornaments.map((a, i) => [a.order, i])),
+  };
+}
+
+function remapElement(el: CanvasElement, imageMap: Map<number, number>, ornamentMap: Map<number, number>): CanvasElement {
+  let next = el;
+  if (el.imageAssetOrder !== undefined && imageMap.has(el.imageAssetOrder)) {
+    next = { ...next, imageAssetOrder: imageMap.get(el.imageAssetOrder) };
+  }
+  if (el.assetOrder !== undefined && ornamentMap.has(el.assetOrder)) {
+    next = { ...next, assetOrder: ornamentMap.get(el.assetOrder) };
+  }
+  return next;
+}
+
+/** Rewrites image/ornament order references after renumbering. Returns the input when nothing changes. */
+export function remapConfigAssetOrders(
+  config: TemplateConfigV1,
+  imageMap: Map<number, number>,
+  ornamentMap: Map<number, number>,
+): TemplateConfigV1 {
+  const changes = (m: Map<number, number>) => [...m].some(([from, to]) => from !== to);
+  if (!changes(imageMap) && !changes(ornamentMap)) return config;
+  const next: TemplateConfigV1 = { ...config };
+  if (config.canvasElements) {
+    next.canvasElements = config.canvasElements.map((el) => remapElement(el, imageMap, ornamentMap));
+  }
+  if (config.blocks) {
+    next.blocks = config.blocks.map((block): StudioBlock => {
+      const bg = block.background;
+      const bgOrder = bg?.imageAssetOrder;
+      return {
+        ...block,
+        background: bg && bgOrder !== undefined && imageMap.has(bgOrder) ? { ...bg, imageAssetOrder: imageMap.get(bgOrder) } : bg,
+        elements: block.elements.map((el) => remapElement(el, imageMap, ornamentMap)),
+      };
+    });
+  }
+  return next;
+}
+
+/** Indonesian message for known API errors; the raw text stays in the console only. */
+export function friendlyPackageError(raw: unknown, fallback: string): string {
+  if (typeof raw !== 'string' || !raw) return fallback;
+  if (/must match the manifest declarations|declared exactly once/i.test(raw)) {
+    return 'Aset yang diunggah tidak cocok dengan paket. Coba simpan lagi.';
+  }
+  return raw;
+}

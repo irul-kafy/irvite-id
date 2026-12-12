@@ -9,11 +9,12 @@ import {
   validateEditorState,
   type EditorSnapshot,
 } from '../../utils/template-studio-model';
+import { buildTemplatePackageFormData, parsePackageManifest } from '../../utils/template-package';
 import {
-  buildTemplatePackageFormData,
-  parsePackageManifest,
-  type PackageAssetSlot,
-} from '../../utils/template-package';
+  buildPackageAssetDeclarations,
+  friendlyPackageError,
+  remapConfigAssetOrders,
+} from '../../utils/package-assets';
 
 export type StudioAssetSlot = 'thumbnail' | 'background' | 'ornament' | 'image' | 'music';
 
@@ -89,15 +90,30 @@ export async function compressImageIfNeeded(file: File): Promise<Blob> {
   });
 }
 
-function packageAssets(assets: LocalAssetBlob[]) {
-  return assets.map(({ slot, order, blob, name }, idx) => ({
-    fieldName: `asset_${idx}`,
-    // The API accepts the 'image' slot (order 0-23) in packages as well.
-    slot: slot as PackageAssetSlot,
-    order,
-    path: name || `${slot}_${order}`,
-    blob,
-  }));
+/**
+ * Package create body: the manifest declares the local assets (the API checks the uploaded files
+ * against it) and the config references follow any renumbered image/ornament orders.
+ */
+function buildCreatePackage(
+  payload: { name: string; themeCode?: string; config: EditorSnapshot['config'] },
+  assets: LocalAssetBlob[],
+  sourceName: string,
+) {
+  const { manifestAssets, orderedAssets, imageOrderMap, ornamentOrderMap } = buildPackageAssetDeclarations(assets);
+  const config = remapConfigAssetOrders(payload.config, imageOrderMap, ornamentOrderMap);
+  const manifestJson = JSON.stringify({
+    ...payload,
+    config,
+    schemaVersion: 1,
+    renderer: 'GENERIC',
+    ...(manifestAssets ? { assets: manifestAssets } : {}),
+  });
+  return buildTemplatePackageFormData({
+    manifest: parsePackageManifest(manifestJson),
+    manifestJson,
+    assets: orderedAssets,
+    sourceName,
+  });
 }
 
 /**
@@ -258,13 +274,7 @@ export function useStudioPersistence({
       const payload = buildTemplatePayload(currentSnapshot, mode, themeCode);
 
       if (mode === 'create') {
-        const manifestJson = JSON.stringify({ ...payload, schemaVersion: 1, renderer: 'GENERIC' });
-        const formData = buildTemplatePackageFormData({
-          manifest: parsePackageManifest(manifestJson),
-          manifestJson,
-          assets: packageAssets(previewAssets),
-          sourceName: 'Studio',
-        });
+        const formData = buildCreatePackage(payload, previewAssets, 'Studio');
         const res = await fetch('/api/templates/package', { method: 'POST', body: formData });
         if (res.status === 401) {
           router.push('/login');
@@ -272,7 +282,8 @@ export function useStudioPersistence({
         }
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.message || 'Gagal menyimpan draft template');
+          console.error('[studio] POST /api/templates/package failed', errData.message);
+          throw new Error(friendlyPackageError(errData.message, 'Gagal menyimpan draft template'));
         }
         const created = await res.json().catch(() => null);
         if (publishAfterSave && isSuperAdmin && created?.id) {
@@ -345,17 +356,12 @@ export function useStudioPersistence({
         config: currentSnapshot.config,
       };
       const payload = buildTemplatePayload(dupSnapshot, 'create', dupCode);
-      const manifestJson = JSON.stringify({ ...payload, schemaVersion: 1, renderer: 'GENERIC' });
-      const formData = buildTemplatePackageFormData({
-        manifest: parsePackageManifest(manifestJson),
-        manifestJson,
-        assets: packageAssets(previewAssets),
-        sourceName: 'StudioDuplicate',
-      });
+      const formData = buildCreatePackage(payload, previewAssets, 'StudioDuplicate');
       const res = await fetch('/api/templates/package', { method: 'POST', body: formData });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.message || 'Gagal menduplikat template');
+        console.error('[studio] duplicate package failed', err.message);
+        throw new Error(friendlyPackageError(err.message, 'Gagal menduplikat template'));
       }
       const created = await res.json();
       showToast('Template berhasil diduplikat.');
