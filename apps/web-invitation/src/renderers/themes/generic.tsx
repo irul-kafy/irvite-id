@@ -27,6 +27,10 @@ import QRDisplay from '../../components/QRDisplay';
 import { QrisGiftCard } from '../../components/qris';
 import { WishesSection } from '../../components/wishes/WishesSection';
 import { cleanInvitationEventTitle } from '../adapter-utils';
+import { formatCeremonyTime } from '../datetime-formatter';
+import { resolveBindingText as resolveBoundText } from '../blocks/bindings';
+import { BlocksRenderer, type ElementTransformPatch } from '../blocks/BlocksRenderer';
+import type { CanvasWidgetKey } from '../../preview/preview-types';
 import './generic-theme.css';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -667,6 +671,10 @@ export default function GenericTheme({
   scrollToSectionId = null,
   onSelectLayer,
   onTransformLayer,
+  selectedBlockId = null,
+  scrollToBlockId = null,
+  onSelectBlock,
+  onTransformElement,
 }: {
   data: Partial<PublicInvitationResponse> & {
     event: PublicInvitationResponse['event'];
@@ -686,6 +694,10 @@ export default function GenericTheme({
   scrollToSectionId?: string | null;
   onSelectLayer?: (layerId: string) => void;
   onTransformLayer?: (layerId: string, patch: { x?: number; y?: number; width?: number }) => void;
+  selectedBlockId?: string | null;
+  scrollToBlockId?: string | null;
+  onSelectBlock?: (blockId: string) => void;
+  onTransformElement?: (blockId: string, elementId: string, patch: ElementTransformPatch) => void;
 }) {
   const { event, guest, invitation, template, media, mediaBySlot, rsvp } = data;
   const effectiveMode = resolveEffectiveMode(mode === 'PERSONALIZED' ? 'PERSONAL' : mode);
@@ -794,11 +806,14 @@ export default function GenericTheme({
   const templateBackground = templateAssets.find((asset) => asset.slot === 'background');
   const templateMusic = templateAssets.find((asset) => asset.slot === 'music');
   const templateOrnaments = templateAssets.filter((asset) => asset.slot === 'ornament');
+  const templateImages = templateAssets.filter((asset) => asset.slot === 'image');
   const resolveTemplateAsset = (src?: string) => {
     if (!src) return undefined;
     if (src.startsWith('blob:') || src.startsWith('data:') || src.startsWith('/templates/')) return src;
     return /^\/templates\/assets\/[0-9a-f-]{36}\/file$/i.test(src) ? `/api-proxy${src}` : undefined;
   };
+  const resolveImageAsset = (order: number) =>
+    resolveTemplateAsset(templateImages.find((asset) => asset.order === order)?.src);
 
   // Handle cover open — also unlocks audio via user gesture
   const handleOpen = useCallback(() => {
@@ -826,22 +841,30 @@ export default function GenericTheme({
   const coverGuestName =
     resolveCoverGuestName(effectiveMode, guest?.name) || effectiveDisplayGuest?.name;
 
-  const resolveBindingText = (el: NormalizedCanvasElement): string => {
-    switch (el.bindingKey) {
-      case 'coupleTitle':
-        return displayCoupleTitle;
-      case 'eventDate':
-        return dateString;
-      case 'guestName':
-        return coverGuestName ? `Kepada Yth. ${coverGuestName}` : 'Kepada Yth. Tamu Undangan';
-      case 'introText':
-        return customIntro || 'Dengan memohon rahmat dan ridho-Nya, kami mengundang Anda.';
-      case 'closingText':
-        return customClosingText || 'Terima kasih atas doa restu Anda.';
-      default:
-        return el.text || '';
-    }
+  const isBlocksLayout = config.layoutMode === 'blocks';
+  const firstCeremony = (
+    Array.isArray(rawContent.ceremonies) && rawContent.ceremonies[0] && typeof rawContent.ceremonies[0] === 'object'
+      ? rawContent.ceremonies[0]
+      : {}
+  ) as Record<string, unknown>;
+  const ceremonyText = (key: string) =>
+    typeof firstCeremony[key] === 'string' ? (firstCeremony[key] as string).trim() : '';
+  const bindingContext = {
+    coupleTitle: displayCoupleTitle,
+    partnerOneName: partnerOneName || sampleData?.partnerOneName || '',
+    partnerTwoName: partnerTwoName || sampleData?.partnerTwoName || '',
+    eventDate: dateString,
+    eventTime: formatCeremonyTime(
+      ceremonyText('startDateTime') || null,
+      typeof rawContent.timeZone === 'string' ? rawContent.timeZone : null,
+    ),
+    locationName: ceremonyText('venue') || sampleData?.locationLabel || '',
+    locationAddress: ceremonyText('address') || event.locationDetails || '',
+    guestName: coverGuestName,
+    introText: customIntro,
+    closingText: customClosingText,
   };
+  const resolveBindingText = (el: NormalizedCanvasElement): string => resolveBoundText(el, bindingContext);
 
   const renderCanvasNode = (el: NormalizedCanvasElement, onOpenCover: () => void) => {
     const fontClass =
@@ -923,6 +946,175 @@ export default function GenericTheme({
         );
       }
 
+      case 'shape': {
+        const size = el.heightPx ?? el.width;
+        return (
+          <div
+            style={{
+              width: '100%',
+              height: `${size}px`,
+              backgroundColor: el.fillColor || primaryColor,
+              borderRadius:
+                el.shapeKind === 'circle' ? '50%' : el.shapeKind === 'arch' ? '9999px 9999px 0 0' : undefined,
+            }}
+          />
+        );
+      }
+
+      case 'gradientOverlay': {
+        const g = el.gradient ?? { from: primaryColor, to: backgroundColor, angle: 180 };
+        return (
+          <div
+            style={{
+              width: '100%',
+              height: `${el.heightPx ?? el.width}px`,
+              background: `linear-gradient(${g.angle}deg, ${g.from}, ${g.to})`,
+            }}
+          />
+        );
+      }
+
+      case 'widget':
+        // Legacy canvas widgets never rendered; keep that output unchanged.
+        return isBlocksLayout && el.widgetKey ? renderWidget(el.widgetKey) : null;
+
+      default:
+        return null;
+    }
+  };
+
+  // ── Section / widget pieces (shared by legacy sections and block widgets) ──
+
+  const renderEventDetails = () => (
+    <section className="gt-event-details">
+      <h2 className={`gt-section-title ${headingFontClass}`} style={{ color: primaryColor }}>
+        Tanggal Pelaksanaan
+      </h2>
+      <p className="gt-event-details__date" style={{ color: primaryColor }}>
+        {dateString}
+      </p>
+      {customIntro && (
+        <p className="gt-event-details__desc" style={{ color: secondaryColor }}>
+          {customIntro}
+        </p>
+      )}
+    </section>
+  );
+
+  const renderLocation = () =>
+    event.locationDetails ? (
+      <section className="gt-location">
+        <h2 className={`gt-section-title ${headingFontClass}`} style={{ color: primaryColor }}>
+          Lokasi Acara
+        </h2>
+        <div className="gt-location__card" style={{ borderColor: `${primaryColor}22` }}>
+          <div className="gt-location__icon" style={{ color: primaryColor }} aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <path d="M12 21c-4.418-4.418-7-8.582-7-12a7 7 0 0 1 14 0c0 3.418-2.582 7.582-7 12z" />
+              <circle cx="12" cy="9" r="2.5" />
+            </svg>
+          </div>
+          <p className="gt-location__text" style={{ color: textColor }}>
+            {event.locationDetails}
+          </p>
+        </div>
+      </section>
+    ) : null;
+
+  const renderGallery = () => {
+    const galleryItems =
+      media?.filter((m) => m.type === 'PHOTO' || m.type === 'VIDEO') ?? [];
+    if (galleryItems.length === 0 && !isPreview) return null;
+    return (
+      <section className="gt-gallery-wrapper">
+        <h2 className={`gt-section-title ${headingFontClass}`} style={{ color: primaryColor }}>
+          Galeri
+        </h2>
+        {galleryItems.length > 0 ? <MediaGallery media={galleryItems} /> : <GalleryPlaceholder />}
+      </section>
+    );
+  };
+
+  const renderCountdown = () => (
+    <section className="gt-countdown-wrapper">
+      <h2 className={`gt-section-title ${headingFontClass}`} style={{ color: primaryColor }}>
+        Hitung Mundur
+      </h2>
+      <CountdownPlaceholder eventDate={event.eventDate} />
+    </section>
+  );
+
+  const showGift = customGiftAccounts.length > 0 || Boolean(qrisGiftUrl) || shouldRenderGiftSection();
+  const renderGift = () => (
+    <GiftSection
+      primaryColor={primaryColor}
+      headingFontClass={headingFontClass}
+      accounts={customGiftAccounts}
+      qrisUrl={qrisGiftUrl}
+      coupleName={displayCoupleTitle}
+    />
+  );
+
+  const renderRsvpForm = () => (
+    <RsvpForm
+      uniqueCode={uniqueCode || 'preview-tamu'}
+      maxPax={guest?.maxPax ?? 2}
+      initialRsvp={
+        rsvp ?? {
+          response: 'PENDING',
+          pax: null,
+          canRespond: false,
+        }
+      }
+      variant={themeVariant}
+    />
+  );
+
+  const renderGuestQr = () => (
+    <QRDisplay
+      canonicalUrl={resolvedQrUrl}
+      guestName={guest?.name || 'Tamu Undangan'}
+      maxPax={guest?.maxPax ?? 2}
+      tableNumber={data.guest?.tableNumber}
+      eventTitle={event?.title || data.event?.title}
+      variant={themeVariant}
+    />
+  );
+
+  const renderWishes = () => (
+    <WishesSection
+      uniqueCode={uniqueCode}
+      eventSlug={data.event?.slug}
+      defaultName={effectiveDisplayGuest?.name || ''}
+      initialWishes={data.wishes?.items}
+      title={data.wishes?.title}
+      description={data.wishes?.description}
+      variant={themeVariant}
+    />
+  );
+
+  /** Block widgets; null when the widget has nothing to show (same gates as legacy). */
+  const renderWidget = (key: CanvasWidgetKey): React.ReactNode | null => {
+    switch (key) {
+      case 'eventDetails':
+        return renderEventDetails();
+      case 'countdown':
+        return renderCountdown();
+      case 'gallery':
+        return renderGallery();
+      case 'map':
+        return renderLocation();
+      case 'rsvp':
+      case 'rsvpQr':
+        return showUnifiedRsvpAndQr ? <div className="gt-rsvp-qr-col">{renderRsvpForm()}</div> : null;
+      case 'guestQr':
+        return showUnifiedRsvpAndQr && showCheckInQr ? (
+          <div className="gt-rsvp-qr-col">{renderGuestQr()}</div>
+        ) : null;
+      case 'gift':
+        return showGift ? renderGift() : null;
+      case 'wishes':
+        return renderWishes();
       default:
         return null;
     }
@@ -987,43 +1179,18 @@ export default function GenericTheme({
       case 'eventDetails':
         return (
           <Reveal key={section.id} index={idx}>
-            <section className="gt-event-details">
-              <h2 className={`gt-section-title ${headingFontClass}`} style={{ color: primaryColor }}>
-                Tanggal Pelaksanaan
-              </h2>
-              <p className="gt-event-details__date" style={{ color: primaryColor }}>
-                {dateString}
-              </p>
-              {customIntro && (
-                <p className="gt-event-details__desc" style={{ color: secondaryColor }}>
-                  {customIntro}
-                </p>
-              )}
-            </section>
+            {renderEventDetails()}
           </Reveal>
         );
 
-      case 'location':
-        return event.locationDetails ? (
+      case 'location': {
+        const location = renderLocation();
+        return location ? (
           <Reveal key={section.id} index={idx}>
-            <section className="gt-location">
-              <h2 className={`gt-section-title ${headingFontClass}`} style={{ color: primaryColor }}>
-                Lokasi Acara
-              </h2>
-              <div className="gt-location__card" style={{ borderColor: `${primaryColor}22` }}>
-                <div className="gt-location__icon" style={{ color: primaryColor }} aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                    <path d="M12 21c-4.418-4.418-7-8.582-7-12a7 7 0 0 1 14 0c0 3.418-2.582 7.582-7 12z" />
-                    <circle cx="12" cy="9" r="2.5" />
-                  </svg>
-                </div>
-                <p className="gt-location__text" style={{ color: textColor }}>
-                  {event.locationDetails}
-                </p>
-              </div>
-            </section>
+            {location}
           </Reveal>
         ) : null;
+      }
 
       case 'greeting':
         return shouldRenderGuestPersonalization(effectiveMode, !!guest) && guest ? (
@@ -1059,25 +1226,10 @@ export default function GenericTheme({
         ) : null;
 
       case 'gallery': {
-        const galleryItems =
-          media?.filter((m) => m.type === 'PHOTO' || m.type === 'VIDEO') ?? [];
-        return galleryItems.length > 0 ? (
+        const gallery = renderGallery();
+        return gallery ? (
           <Reveal key={section.id} index={idx}>
-            <section className="gt-gallery-wrapper">
-              <h2 className={`gt-section-title ${headingFontClass}`} style={{ color: primaryColor }}>
-                Galeri
-              </h2>
-              <MediaGallery media={galleryItems} />
-            </section>
-          </Reveal>
-        ) : isPreview ? (
-          <Reveal key={section.id} index={idx}>
-            <section className="gt-gallery-wrapper">
-              <h2 className={`gt-section-title ${headingFontClass}`} style={{ color: primaryColor }}>
-                Galeri
-              </h2>
-              <GalleryPlaceholder />
-            </section>
+            {gallery}
           </Reveal>
         ) : null;
       }
@@ -1085,12 +1237,7 @@ export default function GenericTheme({
       case 'countdown':
         return (
           <Reveal key={section.id} index={idx}>
-            <section className="gt-countdown-wrapper">
-              <h2 className={`gt-section-title ${headingFontClass}`} style={{ color: primaryColor }}>
-                Hitung Mundur
-              </h2>
-              <CountdownPlaceholder eventDate={event.eventDate} />
-            </section>
+            {renderCountdown()}
           </Reveal>
         );
 
@@ -1141,6 +1288,52 @@ export default function GenericTheme({
     .filter((s) => s.enabled && s.id !== 'closing')
     .sort((a, b) => a.order - b.order)
     .slice(0, 5);
+
+  if (isBlocksLayout && config.blocks) {
+    return (
+      <>
+        <div
+          className={`gt-blocks-page ${bodyFontClass} ${themeClass}`}
+          style={{
+            backgroundColor,
+            color: textColor,
+            ['--gt-primary' as string]: primaryColor,
+            ['--gt-secondary' as string]: secondaryColor,
+            ['--gt-bg' as string]: backgroundColor,
+            ['--gt-text' as string]: textColor,
+            ['--gt-radius' as string]: radiusPx,
+          }}
+        >
+          <BlocksRenderer
+            blocks={config.blocks}
+            isOpened={
+              isPreview && scrollToBlockId && config.blocks[0]?.id === scrollToBlockId
+                ? false
+                : effectiveIsOpened
+            }
+            onOpenCover={handleOpen}
+            renderElement={(el, openCover) => renderCanvasNode(el, openCover)}
+            renderWidget={renderWidget}
+            resolveImageAsset={resolveImageAsset}
+            fallbackCoverImage={bgIsVideo ? undefined : bgResolvedSrc}
+            themeBackground={backgroundColor}
+            isPreview={isPreview}
+            selectedLayerId={selectedLayerId}
+            selectedBlockId={selectedBlockId}
+            scrollToBlockId={scrollToBlockId}
+            coverTransition={entranceCfg.coverTransition}
+            onSelectBlock={onSelectBlock}
+            onSelectLayer={onSelectLayer}
+            onTransformElement={onTransformElement}
+          />
+        </div>
+
+        {(audioMedia || templateMusic) && isOpened && (
+          <MusicFab audioSrc={resolveMediaSrc(audioMedia?.src) || resolveTemplateAsset(templateMusic?.src) || ''} />
+        )}
+      </>
+    );
+  }
 
   return (
     <>
@@ -1255,15 +1448,7 @@ export default function GenericTheme({
             })}
 
           {/* Digital Gift Section */}
-          {(customGiftAccounts.length > 0 || Boolean(qrisGiftUrl) || shouldRenderGiftSection()) && (
-            <GiftSection
-              primaryColor={primaryColor}
-              headingFontClass={headingFontClass}
-              accounts={customGiftAccounts}
-              qrisUrl={qrisGiftUrl}
-              coupleName={displayCoupleTitle}
-            />
-          )}
+          {showGift && renderGift()}
 
           {/* Unified RSVP & Guest Check-in QR Pass right above the Closing Slide */}
           {showUnifiedRsvpAndQr && (
@@ -1280,29 +1465,11 @@ export default function GenericTheme({
                 </p>
                 <div className="gt-rsvp-qr-grid">
                   <div className="gt-rsvp-qr-col">
-                    <RsvpForm
-                      uniqueCode={uniqueCode || 'preview-tamu'}
-                      maxPax={guest?.maxPax ?? 2}
-                      initialRsvp={
-                        rsvp ?? {
-                          response: 'PENDING',
-                          pax: null,
-                          canRespond: false,
-                        }
-                      }
-                      variant={themeVariant}
-                    />
+                    {renderRsvpForm()}
                   </div>
                   {showCheckInQr && (
                     <div className="gt-rsvp-qr-col">
-                      <QRDisplay
-                        canonicalUrl={resolvedQrUrl}
-                        guestName={guest?.name || 'Tamu Undangan'}
-                        maxPax={guest?.maxPax ?? 2}
-                        tableNumber={data.guest?.tableNumber}
-                        eventTitle={event?.title || data.event?.title}
-                        variant={themeVariant}
-                      />
+                      {renderGuestQr()}
                     </div>
                   )}
                 </div>
@@ -1312,15 +1479,7 @@ export default function GenericTheme({
 
           {/* Section: Doa & Ucapan Tamu */}
           <Reveal index={sectionIndex++}>
-            <WishesSection
-              uniqueCode={uniqueCode}
-              eventSlug={data.event?.slug}
-              defaultName={effectiveDisplayGuest?.name || ''}
-              initialWishes={data.wishes?.items}
-              title={data.wishes?.title}
-              description={data.wishes?.description}
-              variant={themeVariant}
-            />
+            {renderWishes()}
           </Reveal>
 
           {/* Final Slide: Closing Section */}

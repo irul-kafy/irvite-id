@@ -1,0 +1,81 @@
+/* Blocks layout (layoutMode: 'blocks') for the GENERIC theme. */
+.gt-blocks-page {
+  min-height: 100svh;
+  display: flex;
+  justify-content: center;
+  font-family: var(--gt-font-body);
+}
+
+.gt-blocks-column {
+  position: relative;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.gt-blocks-cover {
+  justify-content: flex-start;
+  align-items: center;
+  overflow-y: auto;
+}
+
+.gt-block {
+  position: relative;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+/* screen / fixed heights clip their content (spec: fixed clips). */
+.gt-block--exact { overflow: hidden; }
+.gt-block--hidden { opacity: 0.4; }
+.gt-block--selected { outline: 2px solid var(--gt-primary, #2563eb); outline-offset: -2px; }
+
+.gt-block__hidden-label {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 40;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.75);
+  color: #ffffff;
+  font-size: 11px;
+  pointer-events: none;
+}
+
+.gt-block__bg,
+.gt-block__bg-fill,
+.gt-block__bg-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.gt-block__bg { z-index: 0; overflow: hidden; }
+.gt-block__bg-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.gt-block__flow {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.gt-flow-el { max-width: 100%; }
+
+.gt-block__free {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.gt-free-el { pointer-events: auto; transform-origin: center; }
+
+.gt-free-el--selected { outline: 1px dashed var(--gt-primary, #2563eb); }

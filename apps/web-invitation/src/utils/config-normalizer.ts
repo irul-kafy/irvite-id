@@ -322,6 +322,9 @@ function normalizeBlockBackground(val: unknown): BlockBackground | undefined {
         : undefined,
     fit: oneOf(val.fit, ["cover", "contain", "repeat"] as const, "cover"),
   };
+  // Kept so the renderer can fall back to it when the image asset is missing.
+  const fallbackColor = hexOrUndef(val.color);
+  if (fallbackColor) bg.color = fallbackColor;
   if (isRecord(val.overlay)) {
     const color = hexOrUndef(val.overlay.color);
     if (color) {
