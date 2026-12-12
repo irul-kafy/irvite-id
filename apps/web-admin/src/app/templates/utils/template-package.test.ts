@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parsePackageManifest, readTemplatePackage, TEMPLATE_PACKAGE_EXAMPLE } from './template-package';
+import { CLIENT_PACKAGE_LIMITS, parsePackageManifest, readTemplatePackage, TEMPLATE_PACKAGE_EXAMPLE } from './template-package';
 import JSZip from 'jszip';
 
 test('template package manifest parser', async (t) => {
@@ -20,6 +20,20 @@ test('template package manifest parser', async (t) => {
       ...TEMPLATE_PACKAGE_EXAMPLE,
       assets: { background: '../secret.png' },
     })), /tidak aman/);
+  });
+
+  await t.test('accepts manifests above 64 KB that fit the blocks config limit', () => {
+    const raw = JSON.stringify(TEMPLATE_PACKAGE_EXAMPLE) + ' '.repeat(100 * 1024);
+    assert.equal(parsePackageManifest(raw).schemaVersion, 1);
+    assert.ok(CLIENT_PACKAGE_LIMITS.manifestBytes > 262144);
+    assert.throws(
+      () => parsePackageManifest(JSON.stringify(TEMPLATE_PACKAGE_EXAMPLE) + ' '.repeat(CLIENT_PACKAGE_LIMITS.manifestBytes)),
+      /288 KB/,
+    );
+  });
+
+  await t.test('allows as many package files as the API (36)', () => {
+    assert.equal(CLIENT_PACKAGE_LIMITS.files, 36);
   });
 
   await t.test('rejects malformed configs without throwing implementation errors', () => {

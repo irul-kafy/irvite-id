@@ -2,11 +2,16 @@ import { BadRequestException } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { TemplateConfigDto } from './dto/template-config.dto';
-import { validateTemplateConfig } from './utils/config-validator';
+import {
+  BLOCK_LIMITS,
+  validateTemplateConfig,
+} from './utils/config-validator';
 import { isBuiltInTemplate } from './sync-templates';
 
 export const TEMPLATE_PACKAGE_LIMITS = {
-  manifestBytes: 64 * 1024,
+  // The manifest carries the whole config, so it must fit the largest blocks
+  // config (256 KB) plus the manifest envelope (name, themeCode, assets).
+  manifestBytes: BLOCK_LIMITS.maxConfigBytesBlocks + 32 * 1024,
   files: 36,
   totalAssetBytes: 30 * 1024 * 1024,
   imageBytes: 5 * 1024 * 1024,
@@ -59,7 +64,7 @@ export function parseTemplatePackageManifest(
     typeof raw !== 'string' ||
     Buffer.byteLength(raw, 'utf8') > TEMPLATE_PACKAGE_LIMITS.manifestBytes
   ) {
-    throw new BadRequestException('manifest.json exceeds the 64KB limit');
+    throw new BadRequestException('manifest.json exceeds the 288KB limit');
   }
 
   let value: unknown;

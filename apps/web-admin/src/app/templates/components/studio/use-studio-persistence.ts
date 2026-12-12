@@ -13,6 +13,7 @@ import { buildTemplatePackageFormData, parsePackageManifest } from '../../utils/
 import { createPublishOutcome, withPublishStatus } from '../../utils/publish-status';
 import {
   buildPackageAssetDeclarations,
+  configSizeError,
   friendlyPackageError,
   remapConfigAssetOrders,
 } from '../../utils/package-assets';
@@ -269,10 +270,16 @@ export function useStudioPersistence({
       return;
     }
 
+    const themeCode = mode === 'create' ? effectiveThemeCode : initialThemeCode || 'GENERIC';
+    const payload = buildTemplatePayload(currentSnapshot, mode, themeCode);
+    const sizeError = configSizeError(payload.config);
+    if (sizeError) {
+      setErrorMessage(sizeError);
+      return;
+    }
+
     setSaving(true);
     try {
-      const themeCode = mode === 'create' ? effectiveThemeCode : initialThemeCode || 'GENERIC';
-      const payload = buildTemplatePayload(currentSnapshot, mode, themeCode);
 
       if (mode === 'create') {
         const formData = buildCreatePackage(payload, previewAssets, 'Studio');
@@ -391,6 +398,8 @@ export function useStudioPersistence({
         config: currentSnapshot.config,
       };
       const payload = buildTemplatePayload(dupSnapshot, 'create', dupCode);
+      const sizeError = configSizeError(payload.config);
+      if (sizeError) throw new Error(sizeError);
       const formData = buildCreatePackage(payload, previewAssets, 'StudioDuplicate');
       const res = await fetch('/api/templates/package', { method: 'POST', body: formData });
       if (!res.ok) {

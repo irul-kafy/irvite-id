@@ -17,6 +17,7 @@ import {
 import { AnyFilesInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { TemplatesService } from './templates.service';
+import { TEMPLATE_PACKAGE_LIMITS } from './template-package';
 import { CreateTemplateDto } from './dto/create-template.dto';
 import { UpdateTemplateDto } from './dto/update-template.dto';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
@@ -30,7 +31,7 @@ export const PACKAGE_UPLOAD_LIMITS = {
   files: 36,
   fileSize: 10 * 1024 * 1024,
   fields: 2,
-  fieldSize: 64 * 1024,
+  fieldSize: TEMPLATE_PACKAGE_LIMITS.manifestBytes,
   parts: 38,
 } as const;
 

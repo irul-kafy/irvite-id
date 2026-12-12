@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import {
   parseTemplateAssetMetadata,
   parseTemplatePackageManifest,
+  TEMPLATE_PACKAGE_LIMITS,
 } from './template-package';
 
 const validManifest = {
@@ -44,6 +45,31 @@ describe('template package validation', () => {
     expect(() =>
       parseTemplatePackageManifest(JSON.stringify(manifest)),
     ).toThrow(BadRequestException);
+  });
+
+  it('accepts a manifest larger than 64KB that fits a blocks config', () => {
+    const raw = JSON.stringify(validManifest) + ' '.repeat(100 * 1024);
+    expect(parseTemplatePackageManifest(raw)).toMatchObject({
+      themeCode: 'BLUE_SYMPHONY',
+    });
+  });
+
+  it('sizes the manifest limit for the largest blocks config plus headroom', () => {
+    expect(TEMPLATE_PACKAGE_LIMITS.manifestBytes).toBeGreaterThan(262144);
+    expect(() =>
+      parseTemplatePackageManifest(
+        JSON.stringify(validManifest) +
+          ' '.repeat(TEMPLATE_PACKAGE_LIMITS.manifestBytes),
+      ),
+    ).toThrow(BadRequestException);
+  });
+
+  it('lets multer accept a manifest field as large as the manifest limit', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { PACKAGE_UPLOAD_LIMITS } = require('./templates.controller');
+    expect(PACKAGE_UPLOAD_LIMITS.fieldSize).toBeGreaterThanOrEqual(
+      TEMPLATE_PACKAGE_LIMITS.manifestBytes,
+    );
   });
 
   it('rejects duplicate asset positions', () => {

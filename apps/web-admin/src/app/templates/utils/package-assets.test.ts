@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPackageAssetDeclarations, remapConfigAssetOrders, friendlyPackageError } from './package-assets';
+import { buildPackageAssetDeclarations, remapConfigAssetOrders, friendlyPackageError, configSizeError } from './package-assets';
 import { parsePackageManifest, TEMPLATE_PACKAGE_EXAMPLE } from './template-package';
 import type { TemplateConfigV1 } from './template-studio-model';
 
@@ -109,4 +109,21 @@ test('friendlyPackageError', () => {
 test('video extensions', () => {
   const { orderedAssets } = buildPackageAssetDeclarations([asset('background', 0, 'video/mp4')]);
   assert.ok(orderedAssets[0].path.endsWith('.mp4'));
+});
+
+test('configSizeError', async (t) => {
+  const base = { ...TEMPLATE_PACKAGE_EXAMPLE.config } as TemplateConfigV1;
+  await t.test('accepts a blocks config up to 256 KB', () => {
+    const config = { ...base, layoutMode: 'blocks', pad: 'a'.repeat(200 * 1024) } as unknown as TemplateConfigV1;
+    assert.equal(configSizeError(config), null);
+  });
+  await t.test('rejects a blocks config above 256 KB with an Indonesian message', () => {
+    const config = { ...base, layoutMode: 'blocks', pad: 'a'.repeat(262144) } as unknown as TemplateConfigV1;
+    assert.equal(configSizeError(config), 'Desain terlalu besar untuk disimpan (maks 256 KB). Kurangi elemen atau bagian.');
+  });
+  await t.test('keeps the 64 KB limit for legacy configs', () => {
+    const config = { ...base, pad: 'a'.repeat(65536) } as unknown as TemplateConfigV1;
+    assert.match(configSizeError(config) ?? '', /maks 64 KB/);
+    assert.equal(configSizeError(base), null);
+  });
 });

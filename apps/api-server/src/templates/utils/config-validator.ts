@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { TemplateConfigDto, SectionIdEnum } from '../dto/template-config.dto';
 
-const BLOCK_LIMITS = {
+export const BLOCK_LIMITS = {
   maxBlocks: 16,
   maxElementsPerBlock: 40,
   maxElementsTotal: 240,

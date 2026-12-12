@@ -5,11 +5,14 @@ import {
   TemplateConfigV1,
   validateEditorState,
 } from './template-studio-model';
+import { BLOCK_LIMITS } from './studio-blocks';
 
 export const CLIENT_PACKAGE_LIMITS = {
   inputBytes: 30 * 1024 * 1024,
-  manifestBytes: 64 * 1024,
-  files: 12,
+  // The manifest carries the whole config: room for the largest blocks config
+  // (256 KB) plus the manifest envelope. Mirrors the API's TEMPLATE_PACKAGE_LIMITS.
+  manifestBytes: BLOCK_LIMITS.maxConfigBytesBlocks + 32 * 1024,
+  files: 36,
   totalAssetBytes: 30 * 1024 * 1024,
 } as const;
 
@@ -63,7 +66,7 @@ function safeAssetPath(value: unknown, label: string): string | undefined {
 
 export function parsePackageManifest(raw: string): PackageManifest {
   if (new TextEncoder().encode(raw).byteLength > CLIENT_PACKAGE_LIMITS.manifestBytes) {
-    throw new Error('manifest.json melebihi batas 64 KB.');
+    throw new Error('manifest.json melebihi batas 288 KB.');
   }
   let value: unknown;
   try {
@@ -186,7 +189,7 @@ export async function readTemplatePackage(file: File): Promise<ParsedTemplatePac
   const lowerName = file.name.toLowerCase();
 
   if (lowerName.endsWith('.json')) {
-    if (file.size > CLIENT_PACKAGE_LIMITS.manifestBytes) throw new Error('manifest.json melebihi batas 64 KB.');
+    if (file.size > CLIENT_PACKAGE_LIMITS.manifestBytes) throw new Error('manifest.json melebihi batas 288 KB.');
     const manifestJson = await file.text();
     const manifest = parsePackageManifest(manifestJson);
     if (declaredAssets(manifest).length > 0) {
@@ -219,7 +222,7 @@ export async function readTemplatePackage(file: File): Promise<ParsedTemplatePac
   const declaredPaths = new Set(['manifest.json', ...declarations.map((item) => item.path)]);
   const undeclared = fileEntries.find((entry) => !declaredPaths.has(entry.name));
   if (undeclared) throw new Error(`File ${undeclared.name} tidak dideklarasikan di manifest.`);
-  if (declarations.length > CLIENT_PACKAGE_LIMITS.files) throw new Error('Maksimal 12 aset per paket.');
+  if (declarations.length > CLIENT_PACKAGE_LIMITS.files) throw new Error(`Maksimal ${CLIENT_PACKAGE_LIMITS.files} aset per paket.`);
 
   const assets: ParsedPackageAsset[] = [];
   let totalBytes = 0;

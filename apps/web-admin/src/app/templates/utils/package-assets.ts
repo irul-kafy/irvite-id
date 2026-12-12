@@ -1,6 +1,6 @@
 import type { PackageAssetSlot, PackageManifest, ParsedPackageAsset } from './template-package';
 import type { CanvasElement, TemplateConfigV1 } from './template-studio-model';
-import type { StudioBlock } from './studio-blocks';
+import { BLOCK_LIMITS, type StudioBlock } from './studio-blocks';
 
 export interface PackageSourceAsset {
   slot: PackageAssetSlot;
@@ -131,4 +131,18 @@ export function friendlyPackageError(raw: unknown, fallback: string): string {
     return 'Aset yang diunggah tidak cocok dengan paket. Coba simpan lagi.';
   }
   return raw;
+}
+
+/** Legacy (non-blocks) configs keep the API's original 64 KB limit. */
+export const LEGACY_CONFIG_MAX_BYTES = 65536;
+
+/**
+ * Same size rule as the API's validateTemplateConfig (UTF-8 bytes of the JSON config):
+ * 256 KB for blocks, 64 KB for legacy. Returns an Indonesian message, or null when it fits.
+ */
+export function configSizeError(config: TemplateConfigV1): string | null {
+  const max = config.layoutMode === 'blocks' ? BLOCK_LIMITS.maxConfigBytesBlocks : LEGACY_CONFIG_MAX_BYTES;
+  const bytes = new TextEncoder().encode(JSON.stringify(config)).byteLength;
+  if (bytes <= max) return null;
+  return `Desain terlalu besar untuk disimpan (maks ${max / 1024} KB). Kurangi elemen atau bagian.`;
 }
