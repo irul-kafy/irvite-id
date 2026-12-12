@@ -348,3 +348,34 @@ test('preview UI state (focus, replay, selection, section jump) survives parsing
   assert.strictEqual(bad.payload.selectedLayerId, undefined);
   assert.strictEqual(bad.payload.scrollToSectionId, undefined);
 });
+
+test('parsePreviewMessage keeps block ids and rejects overlong ones', () => {
+  const base = { type: PREVIEW_MESSAGE_TYPE, version: PREVIEW_PROTOCOL_VERSION };
+  const ok = parsePreviewMessage({
+    ...base,
+    payload: { name: 'T', config: validConfig(), selectedBlockId: 'blk_1', scrollToBlockId: null },
+  });
+  assert.ok(ok);
+  assert.strictEqual(ok.payload.selectedBlockId, 'blk_1');
+  assert.strictEqual(ok.payload.scrollToBlockId, null);
+
+  const bad = parsePreviewMessage({
+    ...base,
+    payload: { name: 'T', config: validConfig(), selectedBlockId: 'a'.repeat(200), scrollToBlockId: 7 },
+  });
+  assert.ok(bad);
+  assert.strictEqual(bad.payload.selectedBlockId, undefined);
+  assert.strictEqual(bad.payload.scrollToBlockId, undefined);
+});
+
+test('parsePreviewMessage accepts image asset orders 0-23 only', () => {
+  const base = { type: PREVIEW_MESSAGE_TYPE, version: PREVIEW_PROTOCOL_VERSION };
+  const blob = (order: number) => ({ slot: 'image', order, blob: new Blob(['x'], { type: 'image/png' }) });
+  assert.ok(parsePreviewMessage({ ...base, payload: { name: 'T', config: validConfig(), assets: [blob(23)] } }));
+  assert.strictEqual(
+    parsePreviewMessage({ ...base, payload: { name: 'T', config: validConfig(), assets: [blob(24)] } }),
+    null,
+  );
+  const many = Array.from({ length: 24 }, (_, i) => blob(i));
+  assert.ok(parsePreviewMessage({ ...base, payload: { name: 'T', config: validConfig(), assets: many } }));
+});

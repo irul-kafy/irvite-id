@@ -8,6 +8,7 @@ import {
   parsePreviewMessage,
   isTrustedOrigin,
 } from '../../../preview/preview-protocol';
+import type { ElementTransformPatch } from '../../../renderers/blocks/BlocksRenderer';
 import type { PublicInvitationResponse } from '../../../types/public-invitation';
 import './preview.css';
 
@@ -30,6 +31,8 @@ export default function PreviewTemplatePage() {
   const [replayNonce, setReplayNonce] = useState<number>(0);
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
   const [scrollToSectionId, setScrollToSectionId] = useState<string | null>(null);
+  const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
+  const [scrollToBlockId, setScrollToBlockId] = useState<string | null>(null);
 
   // Ref for source-window verification — iframe parent is window.parent
   const expectedSourceRef = useRef<WindowProxy | null>(null);
@@ -87,6 +90,12 @@ export default function PreviewTemplatePage() {
       }
       if (msg.payload.scrollToSectionId !== undefined) {
         setScrollToSectionId(msg.payload.scrollToSectionId ?? null);
+      }
+      if (msg.payload.selectedBlockId !== undefined) {
+        setSelectedBlockId(msg.payload.selectedBlockId ?? null);
+      }
+      if (msg.payload.scrollToBlockId !== undefined) {
+        setScrollToBlockId(msg.payload.scrollToBlockId ?? null);
       }
 
       setStatus('ready');
@@ -154,6 +163,29 @@ export default function PreviewTemplatePage() {
         }
       };
 
+      const postToStudio = (message: Record<string, unknown>) => {
+        if (window.parent && window.parent !== window && TRUSTED_ADMIN_ORIGIN) {
+          try {
+            window.parent.postMessage({ ...message, version: 1 }, TRUSTED_ADMIN_ORIGIN);
+          } catch {
+            // ignore
+          }
+        }
+      };
+
+      const handleSelectBlock = (blockId: string) => {
+        setSelectedBlockId(blockId);
+        postToStudio({ type: 'PREVIEW_BLOCK_SELECTED', blockId });
+      };
+
+      const handleTransformElement = (
+        blockId: string,
+        elementId: string,
+        patch: ElementTransformPatch,
+      ) => {
+        postToStudio({ type: 'PREVIEW_ELEMENT_TRANSFORM', blockId, elementId, patch });
+      };
+
       return (
         <div className="preview-host">
           {status === 'waiting' && (
@@ -179,6 +211,10 @@ export default function PreviewTemplatePage() {
               scrollToSectionId={scrollToSectionId}
               onSelectLayer={handleSelectLayer}
               onTransformLayer={handleTransformLayer}
+              selectedBlockId={selectedBlockId}
+              scrollToBlockId={scrollToBlockId}
+              onSelectBlock={handleSelectBlock}
+              onTransformElement={handleTransformElement}
               mode="PERSONAL"
             />
           </div>

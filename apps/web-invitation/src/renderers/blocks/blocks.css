@@ -82,3 +82,31 @@
 .gt-free-el { pointer-events: auto; transform-origin: center; }
 
 .gt-free-el--selected { outline: 1px dashed var(--gt-primary, #2563eb); }
+
+/* Interactive px box handles (preview only) */
+.gt-free-el--interactive { user-select: none; }
+.gt-blk-handle {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  background: #fff;
+  border: 1.5px solid var(--gt-primary, #2563eb);
+  border-radius: 2px;
+  z-index: 2;
+  touch-action: none;
+}
+.gt-blk-handle--nw { left: 0; top: 0; }
+.gt-blk-handle--n { left: 50%; top: 0; }
+.gt-blk-handle--ne { left: 100%; top: 0; }
+.gt-blk-handle--e { left: 100%; top: 50%; }
+.gt-blk-handle--se { left: 100%; top: 100%; }
+.gt-blk-handle--s { left: 50%; top: 100%; }
+.gt-blk-handle--sw { left: 0; top: 100%; }
+.gt-blk-handle--w { left: 0; top: 50%; }
+.gt-blk-handle--rotate {
+  left: 50%;
+  top: -22px;
+  border-radius: 50%;
+  cursor: crosshair;
+}

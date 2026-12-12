@@ -30,6 +30,7 @@ import { cleanInvitationEventTitle } from '../adapter-utils';
 import { formatCeremonyTime } from '../datetime-formatter';
 import { resolveBindingText as resolveBoundText } from '../blocks/bindings';
 import { BlocksRenderer, type ElementTransformPatch } from '../blocks/BlocksRenderer';
+import { InteractiveBlockElementBox } from '../blocks/InteractiveBlockElementBox';
 import type { CanvasWidgetKey } from '../../preview/preview-types';
 import './generic-theme.css';
 
@@ -1325,6 +1326,7 @@ export default function GenericTheme({
             onSelectBlock={onSelectBlock}
             onSelectLayer={onSelectLayer}
             onTransformElement={onTransformElement}
+            renderFreeElement={isPreview ? (boxProps) => <InteractiveBlockElementBox {...boxProps} /> : undefined}
           />
         </div>
 

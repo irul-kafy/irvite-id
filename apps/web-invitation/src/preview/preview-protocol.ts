@@ -31,7 +31,9 @@ export interface PreviewMessagePayload {
   replayNonce?: number;
   selectedLayerId?: string | null;
   scrollToSectionId?: string | null;
-  assets?: Array<{ slot: 'thumbnail' | 'background' | 'ornament' | 'music'; order: number; blob: Blob }>;
+  selectedBlockId?: string | null;
+  scrollToBlockId?: string | null;
+  assets?: Array<{ slot: 'thumbnail' | 'background' | 'ornament' | 'music' | 'image'; order: number; blob: Blob }>;
 }
 
 export interface PreviewMessage {
@@ -92,14 +94,15 @@ export function parsePreviewMessage(data: unknown): PreviewMessage | null {
   if (!Array.isArray(c.sections)) return null;
 
   if (p.assets !== undefined) {
-    if (!Array.isArray(p.assets) || p.assets.length > 12) return null;
+    if (!Array.isArray(p.assets) || p.assets.length > 36) return null;
     let bytes = 0;
     const positions = new Set<string>();
     for (const asset of p.assets) {
       if (!asset || typeof asset !== 'object') return null;
       const a = asset as Record<string, unknown>;
-      if (!['thumbnail', 'background', 'ornament', 'music'].includes(a.slot as string) || !Number.isInteger(a.order) || (a.order as number) < 0 || (a.order as number) > 7 || !(a.blob instanceof Blob)) return null;
-      if (a.slot !== 'ornament' && a.order !== 0) return null;
+      if (!['thumbnail', 'background', 'ornament', 'music', 'image'].includes(a.slot as string) || !Number.isInteger(a.order) || (a.order as number) < 0 || !(a.blob instanceof Blob)) return null;
+      const maxOrder = a.slot === 'image' ? 23 : a.slot === 'ornament' ? 7 : 0;
+      if ((a.order as number) > maxOrder) return null;
       const position = `${a.slot}:${a.order}`;
       if (positions.has(position)) return null;
       positions.add(position);
@@ -138,6 +141,10 @@ export function parsePreviewMessage(data: unknown): PreviewMessage | null {
   if (selectedLayerId !== undefined) payloadOut.selectedLayerId = selectedLayerId;
   const scrollToSectionId = parseOptionalId(p.scrollToSectionId);
   if (scrollToSectionId !== undefined) payloadOut.scrollToSectionId = scrollToSectionId;
+  const selectedBlockId = parseOptionalId(p.selectedBlockId);
+  if (selectedBlockId !== undefined) payloadOut.selectedBlockId = selectedBlockId;
+  const scrollToBlockId = parseOptionalId(p.scrollToBlockId);
+  if (scrollToBlockId !== undefined) payloadOut.scrollToBlockId = scrollToBlockId;
 
   return {
     type: PREVIEW_MESSAGE_TYPE,
