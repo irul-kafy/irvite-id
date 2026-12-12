@@ -10,6 +10,7 @@ import {
   type EditorSnapshot,
 } from '../../utils/template-studio-model';
 import { buildTemplatePackageFormData, parsePackageManifest } from '../../utils/template-package';
+import { withPublishStatus } from '../../utils/publish-status';
 import {
   buildPackageAssetDeclarations,
   friendlyPackageError,
@@ -287,11 +288,16 @@ export function useStudioPersistence({
         }
         const created = await res.json().catch(() => null);
         if (publishAfterSave && isSuperAdmin && created?.id) {
-          await fetch(`/api/templates/${created.id}`, {
+          const publishRes = await fetch(`/api/templates/${created.id}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status: 'PUBLISHED' }),
+            body: JSON.stringify(withPublishStatus({}, true)),
           });
+          if (!publishRes.ok) {
+            const pubErr = await publishRes.json().catch(() => ({}));
+            console.error('[studio] publish after create failed', pubErr.message);
+            throw new Error('Draft tersimpan, tetapi template gagal ditayangkan. Coba tayangkan dari daftar template.');
+          }
         }
         setInitialSnapshot(currentSnapshot);
         setLastSavedAt(Date.now());
@@ -304,7 +310,7 @@ export function useStudioPersistence({
       const patchRes = await fetch(`/api/templates/${templateId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(publishAfterSave && isSuperAdmin ? { ...payload, status: 'PUBLISHED' } : payload),
+        body: JSON.stringify(withPublishStatus(payload, publishAfterSave && isSuperAdmin)),
       });
       if (patchRes.status === 401) {
         router.push('/login');
@@ -312,7 +318,8 @@ export function useStudioPersistence({
       }
       if (!patchRes.ok) {
         const errData = await patchRes.json().catch(() => ({}));
-        throw new Error(errData.message || 'Gagal memperbarui template');
+        console.error('[studio] PATCH template failed', errData.message);
+        throw new Error('Gagal memperbarui template. Periksa isian lalu coba lagi.');
       }
 
       const dirtyAssets = previewAssets.filter((a) => a.dirty);
