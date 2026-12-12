@@ -10,7 +10,7 @@ import {
   type EditorSnapshot,
 } from '../../utils/template-studio-model';
 import { buildTemplatePackageFormData, parsePackageManifest } from '../../utils/template-package';
-import { withPublishStatus } from '../../utils/publish-status';
+import { createPublishOutcome, withPublishStatus } from '../../utils/publish-status';
 import {
   buildPackageAssetDeclarations,
   friendlyPackageError,
@@ -287,21 +287,39 @@ export function useStudioPersistence({
           throw new Error(friendlyPackageError(errData.message, 'Gagal menyimpan draft template'));
         }
         const created = await res.json().catch(() => null);
-        if (publishAfterSave && isSuperAdmin && created?.id) {
+        const outcome = createPublishOutcome({
+          publishRequested: publishAfterSave,
+          isSuperAdmin,
+          createdId: created?.id,
+        });
+        if (outcome === 'missing-id') {
+          throw new Error('Template tersimpan, tetapi tidak dapat ditayangkan otomatis. Buka daftar template untuk menayangkannya.');
+        }
+        let published = false;
+        if (outcome === 'publish') {
           const publishRes = await fetch(`/api/templates/${created.id}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(withPublishStatus({}, true)),
           });
+          if (publishRes.status === 401) {
+            router.push('/login');
+            return;
+          }
           if (!publishRes.ok) {
             const pubErr = await publishRes.json().catch(() => ({}));
             console.error('[studio] publish after create failed', pubErr.message);
-            throw new Error('Draft tersimpan, tetapi template gagal ditayangkan. Coba tayangkan dari daftar template.');
+            // The draft exists: continue in edit mode so another save cannot create a duplicate.
+            showToast('Draft tersimpan, tetapi template gagal ditayangkan. Silakan tayangkan lagi.', 'error');
+            setInitialSnapshot(currentSnapshot);
+            setTimeout(() => router.push(`/templates/${created.id}/edit`), 900);
+            return;
           }
+          published = true;
         }
         setInitialSnapshot(currentSnapshot);
         setLastSavedAt(Date.now());
-        showToast(publishAfterSave ? 'Template disimpan & ditayangkan.' : 'Draft template berhasil disimpan.');
+        showToast(published ? 'Template disimpan & ditayangkan.' : 'Draft template berhasil disimpan.');
         setTimeout(() => router.push('/templates'), 900);
         return;
       }
