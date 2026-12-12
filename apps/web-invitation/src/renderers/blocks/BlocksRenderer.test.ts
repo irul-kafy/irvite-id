@@ -331,3 +331,21 @@ describe('resolveBindingText', () => {
     assert.equal(resolveBindingText(el('none'), ctx), 'teks');
   });
 });
+
+describe('blocks.css sticky support', () => {
+  const css = readFileSync(path.join(__dirname, 'blocks.css'), 'utf8');
+  const rule = (selector: string) => {
+    const m = css.match(new RegExp(`${selector.replace(/[.-]/g, '\\$&')}\\s*\\{([^}]*)\\}`));
+    assert.ok(m, `rule ${selector} exists`);
+    return m[1];
+  };
+
+  it('exact blocks clip without creating a scroll container', () => {
+    assert.match(rule('.gt-block--exact'), /overflow:\s*clip/);
+    assert.doesNotMatch(css, /overflow:\s*hidden/);
+  });
+
+  it('flow layer fills the block so sticky elements can travel', () => {
+    assert.match(rule('.gt-block__flow'), /flex:\s*1 1 auto/);
+  });
+});

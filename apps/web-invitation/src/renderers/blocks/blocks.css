@@ -26,8 +26,9 @@
   flex-direction: column;
 }
 
-/* screen / fixed heights clip their content (spec: fixed clips). */
-.gt-block--exact { overflow: hidden; }
+/* screen / fixed heights clip their content (spec: fixed clips). `clip`, not
+   `hidden`: hidden would make the block a scroll container and break sticky. */
+.gt-block--exact { overflow: clip; }
 .gt-block--hidden { opacity: 0.4; }
 .gt-block--selected { outline: 2px solid var(--gt-primary, #2563eb); outline-offset: -2px; }
 
@@ -51,7 +52,7 @@
   inset: 0;
   pointer-events: none;
 }
-.gt-block__bg { z-index: 0; overflow: hidden; }
+.gt-block__bg { z-index: 0; overflow: clip; }
 .gt-block__bg-img {
   position: absolute;
   inset: 0;
@@ -63,6 +64,8 @@
 .gt-block__flow {
   position: relative;
   z-index: 1;
+  /* Fill the block so sticky children can travel its whole height. */
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   width: 100%;
