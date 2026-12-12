@@ -145,33 +145,74 @@ export function legacyConfigToBlocks(config: TemplateConfigV1): TemplateConfigV1
       ? config.canvasElements
       : createDefaultCanvasElements(config);
 
-  const cover = createBlock('cover');
-  cover.background = { type: 'none' };
-  cover.elements = source.filter((e) => e.scope === 'cover').map(convertCoverElement);
-  if (cover.elements.length === 0) {
-    cover.elements = createDefaultCanvasElements(config)
-      .filter((e) => e.scope === 'cover')
-      .map(convertCoverElement);
+  let coverSource = source.filter((e) => e.scope === 'cover');
+  if (coverSource.length === 0) {
+    coverSource = createDefaultCanvasElements(config).filter((e) => e.scope === 'cover');
   }
-  const pageElements = source.filter((e) => e.scope === 'page').map(convertPageElement);
+  const pageSource = source.filter((e) => e.scope === 'page');
 
-  const blocks: StudioBlock[] = [cover];
+  // Section blocks first (de-duplicated by id, first wins), so widget keys
+  // already owned by a block are known before filtering canvas elements.
+  const seen = new Set<string>();
   const ordered = [...config.sections]
+    .sort((a, b) => a.order - b.order)
     .filter((s) => SECTION_KIND[s.id] && (s.enabled || s.id === 'eventDetails'))
-    .sort((a, b) => a.order - b.order);
+    .filter((s) => (seen.has(s.id) ? false : (seen.add(s.id), true)));
+
+  const usedWidgets = new Set<CanvasWidgetKey>();
+  const collect = (block: StudioBlock) => {
+    for (const e of block.elements) if (e.widgetKey) usedWidgets.add(e.widgetKey);
+    return block;
+  };
 
   let tail = false;
+  const sectionBlocks: StudioBlock[] = [];
   const pushTail = () => {
     if (tail) return;
     tail = true;
-    blocks.push(fillBlock('gift', config, []), fillBlock('wishes', config, []));
+    sectionBlocks.push(collect(fillBlock('gift', config, [])), collect(fillBlock('wishes', config, [])));
   };
+  let heroBlock: StudioBlock | undefined;
   for (const section of ordered) {
     const kind = SECTION_KIND[section.id];
     if (kind === 'closing') pushTail();
-    blocks.push(fillBlock(kind, config, kind === 'custom' ? pageElements : []));
+    const block = collect(fillBlock(kind, config, []));
+    if (kind === 'custom') heroBlock = block;
+    sectionBlocks.push(block);
   }
   pushTail();
+
+  // Drop widget elements whose key is already used, then clamp counts.
+  const dedupeWidgets = (els: CanvasElement[]): CanvasElement[] =>
+    els.filter((e) => {
+      if (e.kind !== 'widget' || !e.widgetKey) return true;
+      if (usedWidgets.has(e.widgetKey)) return false;
+      usedWidgets.add(e.widgetKey);
+      return true;
+    });
+
+  const cover = createBlock('cover');
+  cover.background = { type: 'none' };
+  cover.elements = dedupeWidgets(coverSource.map(convertCoverElement)).slice(
+    0,
+    BLOCK_LIMITS.maxElementsPerBlock,
+  );
+
+  // The legacy renderer shows page-scope canvas elements only inside the hero
+  // section, so with hero disabled/missing they are invisible today; keep dropping them.
+  if (heroBlock) {
+    heroBlock.elements = dedupeWidgets(pageSource.map(convertPageElement)).slice(
+      0,
+      BLOCK_LIMITS.maxElementsPerBlock,
+    );
+  }
+
+  const blocks = [cover, ...sectionBlocks];
+  let budget = BLOCK_LIMITS.maxElementsTotal;
+  for (const block of blocks) {
+    if (block.elements.length > budget) block.elements = block.elements.slice(0, budget);
+    budget -= block.elements.length;
+  }
 
   return { ...config, layoutMode: 'blocks', blocks };
 }

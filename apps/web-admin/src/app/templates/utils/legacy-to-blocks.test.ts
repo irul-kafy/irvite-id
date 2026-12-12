@@ -100,4 +100,44 @@ describe('legacyConfigToBlocks', () => {
     const flow = out.blocks!.find((b) => b.kind === 'custom')!.elements.find((e) => e.id === 'el_p')!;
     assert.deepEqual([flow.x, flow.y, flow.width, flow.positionMode], [0, 0, 390, 'flow']);
   });
+
+  const pageEl = (id: string, extra: object = {}) => ({
+    id, kind: 'text' as const, label: id, scope: 'page' as const, positionMode: 'free' as const,
+    x: 50, y: 30, width: 70, zIndex: 1, opacity: 1, ...extra,
+  });
+
+  it('hero disabled drops page elements and emits no Pembuka block', () => {
+    const legacy = createPresetConfig('classic-elegance');
+    legacy.sections = legacy.sections.map((s) => (s.id === 'hero' ? { ...s, enabled: false } : s));
+    legacy.canvasElements = [pageEl('p1')];
+    const out = legacyConfigToBlocks(legacy);
+    assert.ok(!out.blocks!.some((b) => b.kind === 'custom'));
+    assert.deepEqual(validateBlocks(out), []);
+  });
+
+  it('clamps 50 page elements to 40 in Pembuka', () => {
+    const legacy = createPresetConfig('classic-elegance');
+    legacy.canvasElements = Array.from({ length: 50 }, (_, n) => pageEl(`p${n}`));
+    const out = legacyConfigToBlocks(legacy);
+    assert.equal(out.blocks!.find((b) => b.kind === 'custom')!.elements.length, 40);
+    assert.deepEqual(validateBlocks(out), []);
+  });
+
+  it('duplicate section ids emit one block', () => {
+    const legacy = createPresetConfig('classic-elegance');
+    const gallery = legacy.sections.find((s) => s.id === 'gallery')!;
+    legacy.sections = [...legacy.sections, { ...gallery, order: 99 }];
+    const out = legacyConfigToBlocks(legacy);
+    assert.equal(out.blocks!.filter((b) => b.kind === 'gallery').length, 1);
+    assert.deepEqual(validateBlocks(out), []);
+  });
+
+  it('page-scope rsvp widget does not duplicate the rsvp section widget', () => {
+    const legacy = createPresetConfig('classic-elegance');
+    legacy.canvasElements = [pageEl('w1', { kind: 'widget', widgetKey: 'rsvp' })];
+    const out = legacyConfigToBlocks(legacy);
+    const n = out.blocks!.flatMap((b) => b.elements).filter((e) => e.widgetKey === 'rsvp').length;
+    assert.equal(n, 1);
+    assert.deepEqual(validateBlocks(out), []);
+  });
 });
