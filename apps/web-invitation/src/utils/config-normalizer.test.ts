@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import { normalizeConfig } from './config-normalizer';
+import type { StudioBlock } from '../preview/preview-types';
 
 test('normalizeConfig', async (t) => {
   await t.test('non-finite or unsafe orders cannot stall normalization', () => {
@@ -259,5 +260,14 @@ test('normalizeConfig', async (t) => {
       const n: any = normalizeConfig({ version: 1, layoutMode: 'blocks', blocks: junk });
       assert.ok(n.layoutMode === 'legacy' || n.blocks[0].kind === 'cover');
     }
+  });
+
+  await t.test('studio block shape type-checks against the mirrored types', () => {
+    const sample: StudioBlock = {
+      id: 'b', kind: 'cover', label: 'c', hidden: false, height: { mode: 'fixed', px: 300 },
+      background: { type: 'image', imageAssetOrder: 0, fit: 'cover', overlay: { direction: 'bottom', color: '#000000', opacity: 0.5, reach: 50 } },
+      elements: [{ id: 'e', kind: 'shape', label: 'l', scope: 'page', positionMode: 'free', x: 0, y: 0, width: 10, zIndex: 1, opacity: 1, anchorY: 'bottom', heightPx: 5, marginTopPx: 0, marginBottomPx: 0, stickyTopPx: 0, fallbackText: 'f', shapeKind: 'arch', fillColor: '#000000', gradient: { from: '#000000', to: '#ffffff', angle: 0 } }],
+    };
+    assert.strictEqual(sample.elements.length, 1);
   });
 });

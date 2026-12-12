@@ -30,6 +30,9 @@ export interface TemplateConfigV1 {
   theme: ThemeColors;
   typography: Typography;
   sections: SectionConfig[];
+  canvasElements?: CanvasElement[];
+  layoutMode?: 'legacy' | 'blocks';
+  blocks?: StudioBlock[];
 }
 
 // ── Blocks mode (mirror of web-admin studio-blocks.ts) ──
@@ -105,8 +108,44 @@ export type CanvasWidgetKey =
   | 'gift'
   | 'wishes';
 
-/** Blocks-mode fields of CanvasElement (x, y, width are px in the 390-wide frame). */
-export interface CanvasElementBlockFields {
+/** Mirrors CanvasElement in web-admin template-studio-model.ts, field for field. */
+export interface CanvasElement {
+  id: string;
+  kind: CanvasElementKind;
+  label: string;
+  scope: 'cover' | 'page';
+  positionMode?: 'free' | 'flow' | 'sticky';
+  x: number;
+  y: number;
+  width: number;
+  zIndex: number;
+  opacity: number;
+  rotation?: number;
+  flipX?: boolean;
+  flipY?: boolean;
+  hidden?: boolean;
+  locked?: boolean;
+  text?: string;
+  bindingKey?: CanvasBindingKey;
+  widgetKey?: CanvasWidgetKey;
+  assetOrder?: number;
+  buttonAction?: 'open-cover' | 'scroll-rsvp' | 'scroll-map' | 'none';
+  fontFamily?: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
+  fontSizePx?: number;
+  fontWeight?: 'normal' | 'medium' | 'semibold' | 'bold';
+  fontStyle?: 'normal' | 'italic';
+  textAlign?: 'left' | 'center' | 'right';
+  color?: string;
+  bgColor?: string;
+  textEffect?: 'none' | 'shadow' | 'lift' | 'hollow' | 'outline' | 'echo' | 'neon' | 'bg';
+  frameShape?: 'none' | 'arch' | 'circle' | 'square';
+  shadow?: 'none' | 'glow' | 'drop' | 'float' | 'outline' | 'hard';
+  enterTrigger?: 'off' | 'open' | 'scroll';
+  enterEffect?: 'none' | 'fadeIn' | 'fadeInUp' | 'fadeInDown' | 'fadeInLeft' | 'fadeInRight' | 'zoomIn' | 'rollIn' | 'backInUp';
+  enterDelaySec?: number;
+  animation?: 'none' | 'float-slow' | 'float-reverse' | 'fly-across' | 'sway-gentle' | 'pulse-glow';
+  durationSec?: number;
+  // Blocks mode: x, y, width are px in the 390-wide frame and scope is ignored.
   anchorY?: AnchorY;
   heightPx?: number;
   marginTopPx?: number;
@@ -125,7 +164,5 @@ export interface StudioBlock {
   hidden?: boolean;
   height: BlockHeight;
   background?: BlockBackground;
-  // Elements follow the studio CanvasElement shape (all-optional extras plus
-  // CanvasElementBlockFields); the renderer reads the normalized form.
-  elements: Array<Record<string, unknown> & CanvasElementBlockFields>;
+  elements: CanvasElement[];
 }

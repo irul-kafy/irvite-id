@@ -3,7 +3,7 @@ import type {
   BlockBackground,
   BlockHeight,
   CanvasBindingKey,
-  CanvasElementBlockFields,
+  CanvasElement,
   CanvasElementKind,
   CanvasWidgetKey,
   StudioBlockKind,
@@ -179,9 +179,9 @@ export interface NormalizedCanvasElement {
   marginBottomPx?: number;
   stickyTopPx?: number;
   fallbackText?: string;
-  shapeKind?: CanvasElementBlockFields["shapeKind"];
+  shapeKind?: CanvasElement["shapeKind"];
   fillColor?: string;
-  gradient?: CanvasElementBlockFields["gradient"];
+  gradient?: CanvasElement["gradient"];
 }
 
 export type NormalizedBlockElement = Omit<
