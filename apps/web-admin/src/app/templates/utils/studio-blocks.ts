@@ -423,11 +423,6 @@ export function validateBlocks(config: TemplateConfigV1): string[] {
     errors.push('Bagian Sampul harus ada dan paling atas');
   }
 
-  const details = blocks.filter((b) => b.kind === 'eventDetails');
-  if (details.length === 0 || details.some((b) => b.hidden)) {
-    errors.push('Bagian Detail Acara wajib ada dan tidak boleh disembunyikan');
-  }
-
   let total = 0;
   const counts = new Map<CanvasWidgetKey, number>();
   let badFixed = false;

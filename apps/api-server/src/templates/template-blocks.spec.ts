@@ -292,16 +292,41 @@ describe('validateTemplateConfig blocks mode', () => {
     );
   });
 
-  it('rejects hidden or missing eventDetails', () => {
+  it('accepts a cover plus custom block without eventDetails', () => {
+    const cfg = blocksConfig();
+    cfg.blocks = [
+      cfg.blocks[0],
+      {
+        id: 'blk_custom',
+        kind: 'custom',
+        label: 'Bagian',
+        height: { mode: 'auto' },
+        elements: [],
+      },
+    ];
+    expect(run(cfg)).not.toThrow();
+  });
+
+  it('accepts a hidden eventDetails block', () => {
     const hidden = blocksConfig();
     hidden.blocks[1].hidden = true;
-    expect(run(hidden)).toThrow(
-      'The eventDetails block must be present and visible',
-    );
-    const missing = blocksConfig();
-    missing.blocks.pop();
-    expect(run(missing)).toThrow(
-      'The eventDetails block must be present and visible',
+    expect(run(hidden)).not.toThrow();
+  });
+
+  it('still rejects custom before cover', () => {
+    const cfg = blocksConfig();
+    cfg.blocks = [
+      {
+        id: 'blk_custom',
+        kind: 'custom',
+        label: 'Bagian',
+        height: { mode: 'auto' },
+        elements: [],
+      },
+      cfg.blocks[0],
+    ];
+    expect(run(cfg)).toThrow(
+      'Exactly one cover block is required and it must be first',
     );
   });
 

@@ -198,9 +198,13 @@ test('validateBlocks', () => {
   assert.ok(validateBlocks(swapped).includes('Bagian Sampul harus ada dan paling atas'));
 
   const hidden = { ...cfg, blocks: [cfg.blocks![0], { ...cfg.blocks![1], hidden: true }] };
-  assert.deepStrictEqual(validateBlocks(hidden), ['Bagian Detail Acara wajib ada dan tidak boleh disembunyikan']);
+  assert.deepStrictEqual(validateBlocks(hidden), []);
   const noDetails = { ...cfg, blocks: [cfg.blocks![0]] };
-  assert.deepStrictEqual(validateBlocks(noDetails), ['Bagian Detail Acara wajib ada dan tidak boleh disembunyikan']);
+  assert.deepStrictEqual(validateBlocks(noDetails), []);
+  const coverCustom = { ...cfg, blocks: [cfg.blocks![0], createBlock('custom')] };
+  assert.deepStrictEqual(validateBlocks(coverCustom), []);
+  const customCover = { ...cfg, blocks: [createBlock('custom'), cfg.blocks![0]] };
+  assert.ok(validateBlocks(customCover).includes('Bagian Sampul harus ada dan paling atas'));
 
   const over = { ...cfg, blocks: [{ ...cfg.blocks![0], label: 'Sampul', elements: Array.from({ length: 41 }, (_, i) => el(`o${i}`)) }, cfg.blocks![1]] };
   assert.deepStrictEqual(validateBlocks(over), ['Bagian "Sampul" melebihi 40 elemen']);
