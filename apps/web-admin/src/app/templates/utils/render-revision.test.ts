@@ -116,3 +116,37 @@ test('does not mutate its input', () => {
   assert.strictEqual(JSON.stringify(cfg), before);
   assert.notStrictEqual(out, cfg);
 });
+
+test('photoFrame narrower than 150 keeps x (old arch overflowed right)', () => {
+  const p = first(upgradeToRevision2(cfgWith([el({ kind: 'photoFrame', width: 100, x: 40 })]), 'blocks'))[0];
+  assert.strictEqual(p.x, 40);
+  assert.strictEqual(p.width, 150);
+});
+
+function withLayout(layout: TemplateConfigV1['layout']): CanvasElement {
+  const cfg = { ...cfgWith([el({ kind: 'photoFrame', width: 240, x: 75 })]), layout } as TemplateConfigV1;
+  return first(upgradeToRevision2(cfg, 'blocks'))[0];
+}
+
+test('layout.photoFrame circle maps to a 75px pill radius', () => {
+  const p = withLayout({ photoFrame: 'circle' });
+  assert.strictEqual(p.frameShape, 'rounded');
+  assert.strictEqual(p.cornerRadiusPx, 75);
+});
+
+test('layout.photoFrame oval maps to circle (50%)', () => {
+  assert.strictEqual(withLayout({ photoFrame: 'oval' }).frameShape, 'circle');
+});
+
+test('layout.photoFrame rounded uses the cornerRadius-derived radius', () => {
+  const dflt = withLayout({ photoFrame: 'rounded' });
+  assert.strictEqual(dflt.frameShape, 'rounded');
+  assert.strictEqual(dflt.cornerRadiusPx, 14);
+  assert.strictEqual(withLayout({ photoFrame: 'rounded', cornerRadius: 'sharp' }).cornerRadiusPx, 4);
+  assert.strictEqual(withLayout({ photoFrame: 'rounded', cornerRadius: 'rounded' }).cornerRadiusPx, 24);
+});
+
+test('layout.photoFrame arch or absent stays arch', () => {
+  assert.strictEqual(withLayout({ photoFrame: 'arch' }).frameShape, 'arch');
+  assert.strictEqual(withLayout(undefined).frameShape, 'arch');
+});

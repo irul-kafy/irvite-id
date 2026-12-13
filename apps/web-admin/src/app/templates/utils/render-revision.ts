@@ -17,10 +17,33 @@ export const LEGACY_ARCH = {
   flowMarginBottomPx: 32,
 } as const;
 
-function upgradePhotoFrame(el: CanvasElement): CanvasElement {
+type LegacyShape = Pick<CanvasElement, 'frameShape' | 'cornerRadiusPx'>;
+
+/**
+ * Revision-1 themes reshaped the hero arch via `.gt-root[data-photo-frame=...]`:
+ * circle = 999px radius on the 150x200 box (clamps to a 75px pill), oval = 50%,
+ * rounded = var(--gt-radius) which generic.tsx derives from layout.cornerRadius.
+ */
+function legacyShape(layout: TemplateConfigV1['layout']): LegacyShape {
+  switch (layout?.photoFrame) {
+    case 'circle':
+      return { frameShape: 'rounded', cornerRadiusPx: LEGACY_ARCH.width / 2 };
+    case 'oval':
+      return { frameShape: 'circle' };
+    case 'rounded':
+      return {
+        frameShape: 'rounded',
+        cornerRadiusPx: layout.cornerRadius === 'sharp' ? 4 : layout.cornerRadius === 'rounded' ? 24 : 14,
+      };
+    default:
+      return { frameShape: 'arch' };
+  }
+}
+
+function upgradePhotoFrame(el: CanvasElement, shape: LegacyShape): CanvasElement {
   const next: CanvasElement = {
     ...el,
-    frameShape: 'arch',
+    ...shape,
     width: LEGACY_ARCH.width,
     heightPx: LEGACY_ARCH.height,
     borderWidthPx: LEGACY_ARCH.borderWidthPx,
@@ -32,13 +55,14 @@ function upgradePhotoFrame(el: CanvasElement): CanvasElement {
   if (el.positionMode === 'flow') {
     next.marginBottomPx = (el.marginBottomPx ?? 0) + LEGACY_ARCH.flowMarginBottomPx;
   } else {
-    next.x = el.x + Math.round((el.width - LEGACY_ARCH.width) / 2);
+    // Old arch was a fixed 150px box with margin auto: narrower elements overflowed right, not left.
+    next.x = el.x + Math.max(0, Math.round((el.width - LEGACY_ARCH.width) / 2));
   }
   return next;
 }
 
-function upgradeElement(el: CanvasElement, source: 'blocks' | 'legacy'): CanvasElement {
-  const base = el.kind === 'photoFrame' ? upgradePhotoFrame(el) : { ...el };
+function upgradeElement(el: CanvasElement, source: 'blocks' | 'legacy', shape: LegacyShape): CanvasElement {
+  const base = el.kind === 'photoFrame' ? upgradePhotoFrame(el, shape) : { ...el };
   if (source === 'blocks') {
     return { ...base, enterTrigger: 'off', animation: 'none', textEffect: 'none' };
   }
@@ -47,12 +71,13 @@ function upgradeElement(el: CanvasElement, source: 'blocks' | 'legacy'): CanvasE
 
 export function upgradeToRevision2(config: TemplateConfigV1, source: 'blocks' | 'legacy'): TemplateConfigV1 {
   if (config.renderRevision === 2) return config;
+  const shape = legacyShape(config.layout);
   return {
     ...config,
     renderRevision: 2,
     blocks: config.blocks?.map((block) => ({
       ...block,
-      elements: block.elements.map((el) => upgradeElement(el, source)),
+      elements: block.elements.map((el) => upgradeElement(el, source, shape)),
     })),
   };
 }
