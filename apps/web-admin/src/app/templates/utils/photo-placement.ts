@@ -38,3 +38,20 @@ export function photoElementFromAsset(order: number, size: { w: number; h: numbe
 export function stageCenterPoint(rect: { left: number; top: number; width: number; height: number }): { x: number; y: number } {
   return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
 }
+
+/** Overflow (px) below which an axis counts as not pannable. Mirrors web-invitation photo-focal `panAxes`. */
+const PAN_EPSILON_PX = 0.5;
+
+/** Which axes of a cover-fitted photo overflow its box (and so can be panned by the focal point). */
+export function photoPanAxes(args: {
+  boxW: number;
+  boxH: number;
+  naturalW: number;
+  naturalH: number;
+  fit: 'cover' | 'contain';
+}): { x: boolean; y: boolean } {
+  const { boxW, boxH, naturalW, naturalH, fit } = args;
+  if (fit !== 'cover' || !(boxW > 0 && boxH > 0 && naturalW > 0 && naturalH > 0)) return { x: false, y: false };
+  const scale = Math.max(boxW / naturalW, boxH / naturalH);
+  return { x: naturalW * scale - boxW > PAN_EPSILON_PX, y: naturalH * scale - boxH > PAN_EPSILON_PX };
+}

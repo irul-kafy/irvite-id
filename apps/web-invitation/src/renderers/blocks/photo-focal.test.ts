@@ -51,9 +51,9 @@ test('never returns NaN for non-finite input', () => {
   assert.ok(r.focalX >= 0 && r.focalX <= 100 && r.focalY >= 0 && r.focalY <= 100);
 });
 
-import { nextCropMode, pointerActionFor, roundFocal, focalSettled } from './photo-focal';
+import { nextCropMode, pointerActionFor, roundFocal, focalSettled, panAxes } from './photo-focal';
 
-const ok = { canEdit: true, isSelected: true, isPhoto: true, hasImage: true };
+const ok = { canEdit: true, isSelected: true, isPhoto: true, hasImage: true, canPan: true };
 
 test('crop mode never starts on a locked element (canEdit false)', () => {
   assert.strictEqual(nextCropMode(false, { ...ok, canEdit: false }, 'dblclick'), false);
@@ -64,6 +64,27 @@ test('crop mode needs a selected photo with an image to start', () => {
   assert.strictEqual(nextCropMode(false, { ...ok, isSelected: false }, 'dblclick'), false);
   assert.strictEqual(nextCropMode(false, { ...ok, hasImage: false }, 'dblclick'), false);
   assert.strictEqual(nextCropMode(false, { ...ok, isPhoto: false }, 'dblclick'), false);
+});
+
+test('crop mode does not start when the photo has no pannable axis', () => {
+  assert.strictEqual(nextCropMode(false, { ...ok, canPan: false }, 'dblclick'), false);
+});
+
+test('panAxes: landscape image in a square box pans x only', () => {
+  assert.deepStrictEqual(panAxes({ boxW: 100, boxH: 100, naturalW: 200, naturalH: 100, fit: 'cover' }), { x: true, y: false });
+});
+test('panAxes: portrait image in a square box pans y only', () => {
+  assert.deepStrictEqual(panAxes({ boxW: 100, boxH: 100, naturalW: 100, naturalH: 200, fit: 'cover' }), { x: false, y: true });
+});
+test('panAxes: same aspect pans nothing', () => {
+  assert.deepStrictEqual(panAxes({ boxW: 100, boxH: 50, naturalW: 400, naturalH: 200, fit: 'cover' }), { x: false, y: false });
+});
+test('panAxes: contain pans nothing', () => {
+  assert.deepStrictEqual(panAxes({ boxW: 100, boxH: 100, naturalW: 200, naturalH: 100, fit: 'contain' }), { x: false, y: false });
+});
+test('panAxes: zero or unknown size pans nothing', () => {
+  assert.deepStrictEqual(panAxes({ boxW: 100, boxH: 100, naturalW: 0, naturalH: 0, fit: 'cover' }), { x: false, y: false });
+  assert.deepStrictEqual(panAxes({ boxW: 0, boxH: 100, naturalW: 10, naturalH: 10, fit: 'cover' }), { x: false, y: false });
 });
 
 test('crop mode resets when the element is deselected or locked', () => {

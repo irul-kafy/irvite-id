@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { photoElementFromAsset, photoSizeForAspect, readImageSize, stageCenterPoint } from './photo-placement';
+import { photoPanAxes, photoElementFromAsset, photoSizeForAspect, readImageSize, stageCenterPoint } from './photo-placement';
 
 test('photoSizeForAspect keeps width 240 and scales the height', () => {
   assert.deepEqual(photoSizeForAspect(1000, 1000), { width: 240, heightPx: 240 });
@@ -55,4 +55,16 @@ test('readImageSize returns null when createImageBitmap throws, and closes on su
 
 test('stageCenterPoint is the centre of the rect', () => {
   assert.deepEqual(stageCenterPoint({ left: 100, top: 50, width: 390, height: 844 }), { x: 295, y: 472 });
+});
+
+test('photoPanAxes: landscape in square pans x only, portrait y only', () => {
+  assert.deepEqual(photoPanAxes({ boxW: 100, boxH: 100, naturalW: 200, naturalH: 100, fit: 'cover' }), { x: true, y: false });
+  assert.deepEqual(photoPanAxes({ boxW: 100, boxH: 100, naturalW: 100, naturalH: 200, fit: 'cover' }), { x: false, y: true });
+});
+
+test('photoPanAxes: same aspect, contain and zero size pan nothing', () => {
+  const none = { x: false, y: false };
+  assert.deepEqual(photoPanAxes({ boxW: 240, boxH: 160, naturalW: 3000, naturalH: 2000, fit: 'cover' }), none);
+  assert.deepEqual(photoPanAxes({ boxW: 100, boxH: 100, naturalW: 200, naturalH: 100, fit: 'contain' }), none);
+  assert.deepEqual(photoPanAxes({ boxW: 100, boxH: 100, naturalW: 0, naturalH: 0, fit: 'cover' }), none);
 });

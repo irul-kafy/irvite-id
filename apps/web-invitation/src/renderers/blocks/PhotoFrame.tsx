@@ -14,16 +14,12 @@ export function PhotoFrame({
   src,
   element,
   primaryColor,
-  focalOverride,
 }: {
   src?: string;
   element: NormalizedCanvasElement;
   primaryColor: string;
-  /** Live focal point while panning in the studio preview; the public page never passes it. */
-  focalOverride?: FocalOverride;
 }) {
-  const contextOverride = useContext(FocalOverrideContext);
-  const override = focalOverride ?? contextOverride;
+  const override = useContext(FocalOverrideContext);
   const { box, img } = photoFrameStyle(override ? { ...element, ...override } : element);
   return (
     <div style={box} data-photo-frame="" aria-hidden="true">

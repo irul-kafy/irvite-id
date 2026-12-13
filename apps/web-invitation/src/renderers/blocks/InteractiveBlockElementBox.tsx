@@ -5,7 +5,7 @@ import { BLOCK_LIMITS } from '../../utils/config-normalizer';
 import { autoDesignHeightPx } from './block-layout';
 import type { ElementTransformPatch, FreeElementBoxProps } from './BlocksRenderer';
 import { FocalOverrideContext, type FocalOverride } from './PhotoFrame';
-import { focalAfterDrag, focalSettled, nextCropMode, pointerActionFor, roundFocal } from './photo-focal';
+import { focalAfterDrag, focalSettled, nextCropMode, panAxes, pointerActionFor, roundFocal } from './photo-focal';
 import {
   anchorAfterDrop,
   applyMove,
@@ -74,11 +74,19 @@ export function InteractiveBlockElementBox({
 
   const canEdit = isPreview && element.positionMode === 'free' && !element.locked;
   const cropActive = cropMode && canEdit && isSelected;
+  const cropCtx = (canPan = true) => ({
+    canEdit,
+    isSelected,
+    isPhoto: element.kind === 'photoFrame',
+    hasImage: Boolean(rootRef.current?.querySelector('img')),
+    canPan,
+  });
   const [settling, setSettling] = useState(false);
 
   // Crop mode never outlives the selection (studio Escape / chrome clicks do not reach this iframe).
   useEffect(() => {
-    if (!canEdit || !isSelected) setCropMode(false);
+    setCropMode((cur) => nextCropMode(cur, cropCtx(), 'sync'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canEdit, isSelected]);
 
   // Keep the live focal after pointer-up until the committed value round-trips back (or 1 s).
@@ -99,19 +107,21 @@ export function InteractiveBlockElementBox({
   // Crop mode ends on Escape or a pointer-down outside the element.
   useEffect(() => {
     if (!cropActive) return;
-    const exit = () => setCropMode(false);
+    const exit = (event: 'escape' | 'outside' | 'blur') =>
+      setCropMode((cur) => nextCropMode(cur, cropCtx(), event));
     const onKey = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') exit();
+      if (ev.key === 'Escape') exit('escape');
     };
     const onDown = (ev: PointerEvent) => {
       if (ev.target instanceof Node && rootRef.current?.contains(ev.target)) return;
-      exit();
+      exit('outside');
     };
+    const onBlur = () => exit('blur');
     document.addEventListener('keydown', onKey);
     document.addEventListener('pointerdown', onDown, true);
-    window.addEventListener('blur', exit);
+    window.addEventListener('blur', onBlur);
     return () => {
-      window.removeEventListener('blur', exit);
+      window.removeEventListener('blur', onBlur);
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('pointerdown', onDown, true);
     };
@@ -174,18 +184,15 @@ export function InteractiveBlockElementBox({
   };
 
   const onDoubleClick = () => {
-    setCropMode((cur) =>
-      nextCropMode(
-        cur,
-        {
-          canEdit,
-          isSelected,
-          isPhoto: element.kind === 'photoFrame',
-          hasImage: Boolean(rootRef.current?.querySelector('img')),
-        },
-        'dblclick',
-      ),
-    );
+    const img = rootRef.current?.querySelector('img');
+    const axes = panAxes({
+      boxW: element.width,
+      boxH: element.heightPx !== undefined && element.heightPx > 0 ? element.heightPx : element.width,
+      naturalW: img?.naturalWidth ?? 0,
+      naturalH: img?.naturalHeight ?? 0,
+      fit: element.fit ?? 'cover',
+    });
+    setCropMode((cur) => nextCropMode(cur, cropCtx(axes.x || axes.y), 'dblclick'));
   };
 
   const startDrag = (e: React.PointerEvent<HTMLElement>, mode: DragMode) => {

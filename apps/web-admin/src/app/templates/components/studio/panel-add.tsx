@@ -106,6 +106,8 @@ interface PanelAddProps {
   /** Upload a photo and place it on the page. */
   onUploadPhoto: (file: File) => void;
   uploading?: boolean;
+  /** The template already holds the maximum number of photos. */
+  photoLimitReached?: boolean;
 }
 
 export const NO_ORNAMENT_TITLE = 'Unggah hiasan dulu di Aset';
@@ -121,7 +123,7 @@ function widgetOwners(blocks: StudioBlock[]): Map<CanvasWidgetKey, string> {
   return owners;
 }
 
-export function PanelAdd({ blocks, onAdd, onDragStateChange, hasOrnament, onUploadPhoto, uploading }: PanelAddProps) {
+export function PanelAdd({ blocks, onAdd, onDragStateChange, hasOrnament, onUploadPhoto, uploading, photoLimitReached = false }: PanelAddProps) {
   const owners = widgetOwners(blocks);
 
   const tile = (kind: ElementPresetKind) => {
@@ -161,7 +163,7 @@ export function PanelAdd({ blocks, onAdd, onDragStateChange, hasOrnament, onUplo
     <div className="sx-add">
       <div className="sx-label">Dasar</div>
       <div className="sx-tiles">{BASIC_PRESET_KINDS.map(tile)}</div>
-      <UploadPhotoButton onFile={onUploadPhoto} busy={uploading} />
+      <UploadPhotoButton onFile={onUploadPhoto} busy={uploading} disabled={photoLimitReached} />
       <div className="sx-label">
         Isi undangan <em>● tersambung ke data</em>
       </div>

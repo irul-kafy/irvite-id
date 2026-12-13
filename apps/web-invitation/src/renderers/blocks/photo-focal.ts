@@ -35,11 +35,35 @@ export function focalAfterDrag(args: FocalDragInput): { focalX: number; focalY: 
   };
 }
 
+/** Overflow (px) below which an axis counts as not pannable. */
+const PAN_EPSILON_PX = 0.5;
+
+/** Which axes of a cover-fitted photo actually overflow its box (and so can be panned). */
+export function panAxes(args: {
+  boxW: number;
+  boxH: number;
+  naturalW: number;
+  naturalH: number;
+  fit: 'cover' | 'contain';
+}): { x: boolean; y: boolean } {
+  const { boxW, boxH, naturalW, naturalH, fit } = args;
+  const none = { x: false, y: false };
+  if (fit !== 'cover') return none;
+  if (!(boxW > 0 && boxH > 0 && naturalW > 0 && naturalH > 0)) return none;
+  const scale = Math.max(boxW / naturalW, boxH / naturalH);
+  return {
+    x: naturalW * scale - boxW > PAN_EPSILON_PX,
+    y: naturalH * scale - boxH > PAN_EPSILON_PX,
+  };
+}
+
 export interface CropContext {
   canEdit: boolean;
   isSelected: boolean;
   isPhoto: boolean;
   hasImage: boolean;
+  /** The rendered photo overflows its box on at least one axis. */
+  canPan: boolean;
 }
 export type CropEvent = 'dblclick' | 'escape' | 'outside' | 'blur' | 'sync';
 
@@ -47,7 +71,7 @@ export type CropEvent = 'dblclick' | 'escape' | 'outside' | 'blur' | 'sync';
 export function nextCropMode(current: boolean, ctx: CropContext, event: CropEvent): boolean {
   if (!ctx.canEdit || !ctx.isSelected) return false;
   if (event === 'sync') return current;
-  if (event === 'dblclick') return current ? false : ctx.isPhoto && ctx.hasImage;
+  if (event === 'dblclick') return current ? false : ctx.isPhoto && ctx.hasImage && ctx.canPan;
   return false;
 }
 

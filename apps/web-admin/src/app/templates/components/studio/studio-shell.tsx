@@ -7,7 +7,7 @@ import { validateEditorState, type CanvasElement, type TemplateConfigV1 } from '
 import { createStudioState, previewTransformAction, studioReducer } from '../../utils/studio-reducer';
 import { shortcutToAction } from '../../utils/studio-shortcuts';
 import { buildStudioInitial } from '../../utils/studio-initial';
-import { designHeightOfBlock, findBlockOfElement, setBlockImageBackground } from '../../utils/studio-blocks';
+import { BLOCK_LIMITS, designHeightOfBlock, findBlockOfElement, setBlockImageBackground } from '../../utils/studio-blocks';
 import { INSPECTOR_MIN_WIDTH_QUERY, useMediaQuery } from './use-media-query';
 import { createElementPreset, type ElementPresetKind } from '../../utils/element-presets';
 import type { FrameRect } from '../../utils/stage-geometry';
@@ -439,6 +439,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
           hasOrnament={ornamentCount > 0}
           onUploadPhoto={(file) => void handleUploadPhoto(file)}
           uploading={imageAssets.uploading}
+          photoLimitReached={imageAssets.images.length >= BLOCK_LIMITS.maxImageAssets}
         />
       );
       break;
@@ -583,6 +584,9 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
             uploading={imageAssets.uploading}
             onUploadImage={imageAssets.uploadImage}
             onPhotoReplaced={() => persistence.showToast('Foto diganti.')}
+            elementExists={(blockId, elementId) =>
+              Boolean(configRef.current.blocks?.find((b) => b.id === blockId)?.elements.some((e) => e.id === elementId))
+            }
           />
         ) : inspectorBlock ? (
           <BlockInspector

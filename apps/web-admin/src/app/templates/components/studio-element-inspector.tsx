@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type {
   CanvasBindingKey,
   CanvasElement,
@@ -11,6 +11,7 @@ import { clampElementPatch, ELEMENT_KIND_ICON_PATHS } from '../utils/element-geo
 import { BlobImage, UploadPhotoButton } from './studio/panel-assets';
 import type { StudioImageAsset } from './studio/use-image-assets';
 import { replacePhotoOrder } from '../utils/photo-replace';
+import { photoPanAxes, readImageSize } from '../utils/photo-placement';
 import { ChipRow, ColorBox, Field, InspectorTabs, NumberBox, Seg, Slider, Toggle, hexOr } from './studio/inspector-controls';
 
 const BLOCKS_BINDING_KEYS: readonly CanvasBindingKey[] = [
@@ -69,6 +70,10 @@ interface ElementTabBodyProps {
   onUploadImage?: (file: File) => Promise<number | null>;
   /** Called after a photo swap was applied (not for a no-op). */
   onPhotoReplaced?: () => void;
+  /** Natural size of the photo shown in the frame; null/undefined when unknown (Otomatis). */
+  photoNaturalSize?: { w: number; h: number } | null;
+  /** False once the element is gone (deleted during an upload): the result is dropped. */
+  elementStillExists?: () => boolean;
 }
 
 const PHOTO_SHAPES: ReadonlyArray<{ id: NonNullable<CanvasElement['frameShape']>; label: string }> = [
@@ -94,9 +99,31 @@ const PHOTO_SHADOWS: ReadonlyArray<{ id: NonNullable<CanvasElement['shadow']>; l
 ];
 
 /** Photo Gaya controls of the blocks studio: shape, corner, fit, border, shadow. */
-export function PhotoStyleFields({ element, onPatch }: { element: CanvasElement; onPatch: ElementPatchFn }) {
+export function PhotoStyleFields({
+  element,
+  onPatch,
+  naturalSize = null,
+}: {
+  element: CanvasElement;
+  onPatch: ElementPatchFn;
+  naturalSize?: { w: number; h: number } | null;
+}) {
   const shape = element.frameShape ?? 'none';
-  const cannotPan = element.fit === 'contain';
+  const fit = element.fit ?? 'cover';
+  const contain = fit === 'contain';
+  const axes = naturalSize
+    ? photoPanAxes({
+        boxW: element.width,
+        boxH: element.heightPx !== undefined && element.heightPx > 0 ? element.heightPx : element.width,
+        naturalW: naturalSize.w,
+        naturalH: naturalSize.h,
+        fit,
+      })
+    : null;
+  const noXPan = contain || (axes !== null && !axes.x);
+  const noYPan = contain || (axes !== null && !axes.y);
+  const fitsFrame = !contain && axes !== null && !axes.x && !axes.y;
+  const canCropByDrag = (element.positionMode === undefined || element.positionMode === 'free') && !element.locked;
   return (
     <>
       <ChipRow label="Bentuk" options={PHOTO_SHAPES} value={shape} onChange={(frameShape) => onPatch({ frameShape })} />
@@ -117,8 +144,8 @@ export function PhotoStyleFields({ element, onPatch }: { element: CanvasElement;
         min={0}
         max={100}
         unit="%"
-        disabled={cannotPan}
-        onChange={(focalX) => onPatch({ focalX }, `focal-${element.id}`)}
+        disabled={noXPan}
+        onChange={(focalX) => onPatch({ focalX }, `focalx-${element.id}`)}
       />
       <Slider
         label="Geser foto tegak"
@@ -126,12 +153,16 @@ export function PhotoStyleFields({ element, onPatch }: { element: CanvasElement;
         min={0}
         max={100}
         unit="%"
-        disabled={cannotPan}
-        onChange={(focalY) => onPatch({ focalY }, `focal-${element.id}`)}
+        disabled={noYPan}
+        onChange={(focalY) => onPatch({ focalY }, `focaly-${element.id}`)}
       />
-      <div className="sx-hint">
-        {cannotPan ? 'Tidak berlaku untuk Utuh (contain)' : 'Dobel-klik foto di HP untuk menggeser langsung.'}
-      </div>
+      {contain ? (
+        <div className="sx-hint">Tidak berlaku untuk Utuh (contain)</div>
+      ) : fitsFrame ? (
+        <div className="sx-hint">Foto sudah pas dengan bingkai. Ubah ukuran atau bentuk bingkai untuk memotong.</div>
+      ) : (
+        canCropByDrag && <div className="sx-hint">Dobel-klik foto di HP untuk menggeser langsung.</div>
+      )}
       <Field label="Garis tepi">
         <div className="sx-nums">
           <NumberBox
@@ -154,7 +185,7 @@ export function PhotoStyleFields({ element, onPatch }: { element: CanvasElement;
 }
 
 /** Isi / Gaya / Gerak fields of the blocks studio element inspector. */
-export function ElementTabBody({ element, tab, onPatch, images = [], uploading = false, onUploadImage, onPhotoReplaced }: ElementTabBodyProps) {
+export function ElementTabBody({ element, tab, onPatch, images = [], uploading = false, onUploadImage, onPhotoReplaced, photoNaturalSize = null, elementStillExists }: ElementTabBodyProps) {
   const bound = Boolean(element.bindingKey && element.bindingKey !== 'none');
   return (
     <>
@@ -281,6 +312,7 @@ export function ElementTabBody({ element, tab, onPatch, images = [], uploading =
                     onFile={(file) => {
                       void onUploadImage(file).then((order) => {
                         if (order === null) return;
+                        if (elementStillExists && !elementStillExists()) return;
                         const patch = replacePhotoOrder(element, order);
                         if (patch) {
                           onPatch(patch);
@@ -411,7 +443,7 @@ export function ElementTabBody({ element, tab, onPatch, images = [], uploading =
               </div>
             )}
 
-            {element.kind === 'photoFrame' && <PhotoStyleFields element={element} onPatch={onPatch} />}
+            {element.kind === 'photoFrame' && <PhotoStyleFields element={element} onPatch={onPatch} naturalSize={photoNaturalSize} />}
 
             <div className="studio-section-block">
               <div className="studio-section-block__head">
@@ -635,10 +667,40 @@ interface BlocksElementInspectorProps {
   uploading: boolean;
   onUploadImage: (file: File) => Promise<number | null>;
   onPhotoReplaced?: () => void;
+  /** Whether the element still exists in the current config (guards late upload results). */
+  elementExists?: (blockId: string, elementId: string) => boolean;
+}
+
+/** Natural size of the asset behind `order`, read once per blob; null while unknown or for Otomatis. */
+function useAssetNaturalSize(images: readonly StudioImageAsset[], order: number | undefined): { w: number; h: number } | null {
+  const cache = useRef(new WeakMap<Blob, { w: number; h: number } | null>());
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  const blob = order === undefined ? undefined : images.find((a) => a.order === order)?.blob;
+  useEffect(() => {
+    if (!blob) {
+      setSize(null);
+      return;
+    }
+    if (cache.current.has(blob)) {
+      setSize(cache.current.get(blob) ?? null);
+      return;
+    }
+    setSize(null);
+    let cancelled = false;
+    void readImageSize(blob).then((s) => {
+      cache.current.set(blob, s);
+      if (!cancelled) setSize(s);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [blob]);
+  return size;
 }
 
 /** Right inspector of the blocks studio for the selected element. */
-export function BlocksElementInspector({ block, blockLabel, element, tab, onTabChange, dispatch, images, uploading, onUploadImage, onPhotoReplaced }: BlocksElementInspectorProps) {
+export function BlocksElementInspector({ block, blockLabel, element, tab, onTabChange, dispatch, images, uploading, onUploadImage, onPhotoReplaced, elementExists }: BlocksElementInspectorProps) {
+  const photoNaturalSize = useAssetNaturalSize(images, element.kind === 'photoFrame' ? element.imageAssetOrder : undefined);
   const kindLabel = ELEMENT_KIND_LABELS[element.kind] ?? element.kind;
   const bound = element.kind === 'text' && element.bindingKey && element.bindingKey !== 'none';
   return (
@@ -668,6 +730,8 @@ export function BlocksElementInspector({ block, blockLabel, element, tab, onTabC
             uploading={uploading}
             onUploadImage={onUploadImage}
             onPhotoReplaced={onPhotoReplaced}
+            photoNaturalSize={photoNaturalSize}
+            elementStillExists={elementExists ? () => elementExists(block.id, element.id) : undefined}
             onPatch={(patch, mergeKey) =>
               dispatch({ type: 'updateElement', blockId: block.id, elementId: element.id, patch, mergeKey })
             }
