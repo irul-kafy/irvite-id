@@ -50,3 +50,46 @@ test('never returns NaN for non-finite input', () => {
   assert.ok(Number.isFinite(r.focalX) && Number.isFinite(r.focalY));
   assert.ok(r.focalX >= 0 && r.focalX <= 100 && r.focalY >= 0 && r.focalY <= 100);
 });
+
+import { nextCropMode, pointerActionFor, roundFocal, focalSettled } from './photo-focal';
+
+const ok = { canEdit: true, isSelected: true, isPhoto: true, hasImage: true };
+
+test('crop mode never starts on a locked element (canEdit false)', () => {
+  assert.strictEqual(nextCropMode(false, { ...ok, canEdit: false }, 'dblclick'), false);
+});
+
+test('crop mode needs a selected photo with an image to start', () => {
+  assert.strictEqual(nextCropMode(false, ok, 'dblclick'), true);
+  assert.strictEqual(nextCropMode(false, { ...ok, isSelected: false }, 'dblclick'), false);
+  assert.strictEqual(nextCropMode(false, { ...ok, hasImage: false }, 'dblclick'), false);
+  assert.strictEqual(nextCropMode(false, { ...ok, isPhoto: false }, 'dblclick'), false);
+});
+
+test('crop mode resets when the element is deselected or locked', () => {
+  assert.strictEqual(nextCropMode(true, { ...ok, isSelected: false }, 'sync'), false);
+  assert.strictEqual(nextCropMode(true, { ...ok, canEdit: false }, 'sync'), false);
+  assert.strictEqual(nextCropMode(true, ok, 'sync'), true);
+});
+
+test('crop mode exits on dblclick, escape, outside pointer-down and window blur', () => {
+  for (const ev of ['dblclick', 'escape', 'outside', 'blur'] as const) {
+    assert.strictEqual(nextCropMode(true, ok, ev), false, ev);
+  }
+});
+
+test('pointer-down in crop mode pans instead of moving', () => {
+  assert.strictEqual(pointerActionFor(true), 'pan');
+  assert.strictEqual(pointerActionFor(false), 'move');
+});
+
+test('roundFocal rounds to 1 decimal', () => {
+  assert.strictEqual(roundFocal(33.333333), 33.3);
+  assert.strictEqual(roundFocal(66.66), 66.7);
+  assert.strictEqual(roundFocal(0), 0);
+});
+
+test('focalSettled compares committed value with element focal (default 50)', () => {
+  assert.strictEqual(focalSettled({ focalX: 30, focalY: 50 }, { focalX: 30, focalY: undefined }), true);
+  assert.strictEqual(focalSettled({ focalX: 30, focalY: 50 }, { focalX: 50, focalY: 50 }), false);
+});

@@ -34,3 +34,35 @@ export function focalAfterDrag(args: FocalDragInput): { focalX: number; focalY: 
     focalY: panAxis(focalY, dyPx, naturalH * scale - boxH),
   };
 }
+
+export interface CropContext {
+  canEdit: boolean;
+  isSelected: boolean;
+  isPhoto: boolean;
+  hasImage: boolean;
+}
+export type CropEvent = 'dblclick' | 'escape' | 'outside' | 'blur' | 'sync';
+
+/** Next crop-mode flag. Crop mode only lives while the element is selected and editable. */
+export function nextCropMode(current: boolean, ctx: CropContext, event: CropEvent): boolean {
+  if (!ctx.canEdit || !ctx.isSelected) return false;
+  if (event === 'sync') return current;
+  if (event === 'dblclick') return current ? false : ctx.isPhoto && ctx.hasImage;
+  return false;
+}
+
+/** What a pointer-down on the element does: pan the photo inside crop mode, otherwise move the element. */
+export function pointerActionFor(cropActive: boolean): 'pan' | 'move' {
+  return cropActive ? 'pan' : 'move';
+}
+
+export function roundFocal(v: number): number {
+  return Math.round(v * 10) / 10;
+}
+
+type FocalPair = { focalX?: number; focalY?: number };
+
+/** True once the element's focal (default 50) equals the committed value. */
+export function focalSettled(committed: FocalPair, element: FocalPair): boolean {
+  return (element.focalX ?? 50) === (committed.focalX ?? 50) && (element.focalY ?? 50) === (committed.focalY ?? 50);
+}

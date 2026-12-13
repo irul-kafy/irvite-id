@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { CanvasElement } from '../utils/template-studio-model';
-import { ElementTabBody } from './studio-element-inspector';
+import { ElementTabBody, PhotoStyleFields } from './studio-element-inspector';
 import { Slider } from './studio/inspector-controls';
 
 function photo(extra: Partial<CanvasElement> = {}): CanvasElement {
@@ -18,7 +18,7 @@ function findSliders(node: unknown, out: Array<React.ReactElement<Record<string,
   else if (React.isValidElement(node)) {
     const el = node as React.ReactElement<Record<string, unknown>>;
     if (el.type === Slider) out.push(el);
-    else if (typeof el.type === 'function' && el.type.name === 'PhotoStyleFields') {
+    else if (el.type === PhotoStyleFields) {
       // The photo section is a hook-free local component: expand it to reach its sliders.
       findSliders((el.type as (p: unknown) => unknown)(el.props), out);
     }
@@ -56,4 +56,13 @@ test('pan sliders patch focalX / focalY with a shared merge key', () => {
     [{ focalX: 33 }, 'focal-el-1'],
     [{ focalY: 44 }, 'focal-el-1'],
   ]);
+});
+
+test('contain fit disables both sliders and shows the not-applicable hint', () => {
+  const html = renderToStaticMarkup(
+    React.createElement(ElementTabBody, { element: photo({ fit: 'contain' }), tab: 'gaya', onPatch: () => {} }),
+  );
+  assert.strictEqual((html.match(/type="range"[^>]*disabled/g) ?? []).length, 2);
+  assert.match(html, /Tidak berlaku untuk Utuh \(contain\)/);
+  assert.doesNotMatch(html, /Dobel-klik/);
 });

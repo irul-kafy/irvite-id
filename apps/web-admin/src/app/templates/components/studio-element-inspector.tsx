@@ -86,8 +86,9 @@ const PHOTO_SHADOWS: ReadonlyArray<{ id: NonNullable<CanvasElement['shadow']>; l
 ];
 
 /** Photo Gaya controls of the blocks studio: shape, corner, fit, border, shadow. */
-function PhotoStyleFields({ element, onPatch }: { element: CanvasElement; onPatch: ElementPatchFn }) {
+export function PhotoStyleFields({ element, onPatch }: { element: CanvasElement; onPatch: ElementPatchFn }) {
   const shape = element.frameShape ?? 'none';
+  const cannotPan = element.fit === 'contain';
   return (
     <>
       <ChipRow label="Bentuk" options={PHOTO_SHAPES} value={shape} onChange={(frameShape) => onPatch({ frameShape })} />
@@ -108,6 +109,7 @@ function PhotoStyleFields({ element, onPatch }: { element: CanvasElement; onPatc
         min={0}
         max={100}
         unit="%"
+        disabled={cannotPan}
         onChange={(focalX) => onPatch({ focalX }, `focal-${element.id}`)}
       />
       <Slider
@@ -116,9 +118,12 @@ function PhotoStyleFields({ element, onPatch }: { element: CanvasElement; onPatc
         min={0}
         max={100}
         unit="%"
+        disabled={cannotPan}
         onChange={(focalY) => onPatch({ focalY }, `focal-${element.id}`)}
       />
-      <div className="sx-hint">Dobel-klik foto di HP untuk menggeser langsung.</div>
+      <div className="sx-hint">
+        {cannotPan ? 'Tidak berlaku untuk Utuh (contain)' : 'Dobel-klik foto di HP untuk menggeser langsung.'}
+      </div>
       <Field label="Garis tepi">
         <div className="sx-nums">
           <NumberBox
