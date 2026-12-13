@@ -9,7 +9,7 @@ import type { LocalAssetBlob, StudioAssetItem, StudioPersistence } from './use-s
 
 export const IMAGE_UPLOAD_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
 export const IMAGE_UPLOAD_MAX_BYTES = 5 * 1024 * 1024;
-export const IMAGE_TOO_BIG_MESSAGE = 'Foto maksimal 5 MB (PNG, JPG, WebP)';
+export const IMAGE_STILL_TOO_BIG_MESSAGE = 'Foto masih lebih dari 5 MB setelah dikompres. Pilih foto yang lebih kecil.';
 export const IMAGE_UNSUPPORTED_MESSAGE = 'Format foto tidak didukung. Gunakan JPG, PNG, WebP, atau HEIC.';
 export const HEIC_FAILED_MESSAGE = 'Foto HEIC gagal diproses. Ubah ke JPG lalu unggah lagi.';
 export const IMAGE_SOURCE_TOO_BIG_MESSAGE = 'Foto maksimal 25 MB.';
@@ -32,11 +32,9 @@ export interface StudioImageAsset {
   name?: string;
 }
 
-/** Client-side check of an image upload; returns the error message or null. */
-export function imageUploadError(file: { type: string; size: number }): string | null {
-  if (!(IMAGE_UPLOAD_TYPES as readonly string[]).includes(file.type)) return IMAGE_TOO_BIG_MESSAGE;
-  if (file.size > IMAGE_UPLOAD_MAX_BYTES) return IMAGE_TOO_BIG_MESSAGE;
-  return null;
+/** Check of the final (compressed) photo against the 5 MB result limit; returns the error message or null. */
+export function compressedImageError(blob: { size: number }): string | null {
+  return blob.size > IMAGE_UPLOAD_MAX_BYTES ? IMAGE_STILL_TOO_BIG_MESSAGE : null;
 }
 
 /** Check of the picked file before any conversion/compression; returns the error message or null. */
@@ -119,7 +117,7 @@ export function useImageAssets({ mode, templateId, initialAssets, persistence, o
           }
         }
         const blob = await compressImageForUpload(source);
-        const invalid = imageUploadError(blob);
+        const invalid = compressedImageError(blob);
         if (invalid) {
           setErrorMessage(invalid);
           return null;

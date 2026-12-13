@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { HEIC_FAILED_MESSAGE, IMAGE_TOO_BIG_MESSAGE, imageSourceError, imageUploadError, nameForBlob } from './use-image-assets';
+import { HEIC_FAILED_MESSAGE, IMAGE_STILL_TOO_BIG_MESSAGE, compressedImageError, imageSourceError, nameForBlob } from './use-image-assets';
 
-test('imageUploadError accepts PNG/JPEG/WebP up to 5 MB', () => {
-  assert.strictEqual(imageUploadError({ type: 'image/png', size: 5 * 1024 * 1024 }), null);
-  assert.strictEqual(imageUploadError({ type: 'image/jpeg', size: 10 }), null);
-  assert.strictEqual(imageUploadError({ type: 'image/webp', size: 10 }), null);
-  assert.strictEqual(imageUploadError({ type: 'image/png', size: 5 * 1024 * 1024 + 1 }), IMAGE_TOO_BIG_MESSAGE);
-  assert.strictEqual(imageUploadError({ type: 'image/gif', size: 10 }), IMAGE_TOO_BIG_MESSAGE);
-  assert.strictEqual(IMAGE_TOO_BIG_MESSAGE, 'Foto maksimal 5 MB (PNG, JPG, WebP)');
+test('compressedImageError allows up to 5 MB and explains larger results', () => {
+  assert.strictEqual(compressedImageError({ size: 5 * 1024 * 1024 }), null);
+  assert.strictEqual(
+    compressedImageError({ size: 5 * 1024 * 1024 + 1 }),
+    'Foto masih lebih dari 5 MB setelah dikompres. Pilih foto yang lebih kecil.',
+  );
+  assert.strictEqual(IMAGE_STILL_TOO_BIG_MESSAGE, 'Foto masih lebih dari 5 MB setelah dikompres. Pilih foto yang lebih kecil.');
 });
 
 test('nameForBlob follows the re-encoded type', () => {
