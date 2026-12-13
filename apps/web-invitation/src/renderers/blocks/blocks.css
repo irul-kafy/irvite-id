@@ -82,6 +82,8 @@
 .gt-free-el { pointer-events: auto; transform-origin: center; }
 
 .gt-free-el--selected { outline: 1px dashed var(--gt-primary, #2563eb); }
+/* Atur potongan: the photo pans inside its frame. */
+.gt-free-el--crop { outline: 1.5px dashed var(--gt-primary, #2563eb); outline-offset: 2px; }
 
 /* Interactive px box handles (preview only) */
 .gt-free-el--interactive { user-select: none; }

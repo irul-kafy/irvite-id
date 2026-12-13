@@ -102,6 +102,23 @@ function PhotoStyleFields({ element, onPatch }: { element: CanvasElement; onPatc
         />
       )}
       <ChipRow label="Isi foto" options={PHOTO_FITS} value={element.fit ?? 'cover'} onChange={(fit) => onPatch({ fit })} />
+      <Slider
+        label="Geser foto mendatar"
+        value={Math.round(element.focalX ?? 50)}
+        min={0}
+        max={100}
+        unit="%"
+        onChange={(focalX) => onPatch({ focalX }, `focal-${element.id}`)}
+      />
+      <Slider
+        label="Geser foto tegak"
+        value={Math.round(element.focalY ?? 50)}
+        min={0}
+        max={100}
+        unit="%"
+        onChange={(focalY) => onPatch({ focalY }, `focal-${element.id}`)}
+      />
+      <div className="sx-hint">Dobel-klik foto di HP untuk menggeser langsung.</div>
       <Field label="Garis tepi">
         <div className="sx-nums">
           <NumberBox

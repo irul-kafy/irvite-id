@@ -1,18 +1,28 @@
-import React from 'react';
+import React, { createContext, useContext } from 'react';
 import type { NormalizedCanvasElement } from '../../utils/config-normalizer';
 import { photoFrameStyle } from './photo-frame-style';
+
+export type FocalOverride = { focalX: number; focalY: number };
+
+/** Preview-only: lets the crop-mode box feed a live focal point to the PhotoFrame nested in it. */
+export const FocalOverrideContext = createContext<FocalOverride | null>(null);
 
 /** Render revision 2 photo: fills the element box with its own shape, border, shadow and fit. */
 export function PhotoFrame({
   src,
   element,
   primaryColor,
+  focalOverride,
 }: {
   src?: string;
   element: NormalizedCanvasElement;
   primaryColor: string;
+  /** Live focal point while panning in the studio preview; the public page never passes it. */
+  focalOverride?: FocalOverride;
 }) {
-  const { box, img } = photoFrameStyle(element);
+  const contextOverride = useContext(FocalOverrideContext);
+  const override = focalOverride ?? contextOverride;
+  const { box, img } = photoFrameStyle(override ? { ...element, ...override } : element);
   return (
     <div style={box} data-photo-frame="" aria-hidden="true">
       {src ? (

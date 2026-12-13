@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert';
+import { focalAfterDrag } from './photo-focal';
+
+const landscape = { boxW: 200, boxH: 200, naturalW: 2000, naturalH: 1000, fit: 'cover' as const };
+
+test('cover landscape: dragging right reveals the left side', () => {
+  const r = focalAfterDrag({ focalX: 50, focalY: 50, dxPx: 100, dyPx: 0, ...landscape });
+  assert.deepStrictEqual(r, { focalX: 0, focalY: 50 });
+});
+
+test('cover landscape: dragging left reveals the right side', () => {
+  const r = focalAfterDrag({ focalX: 50, focalY: 50, dxPx: -100, dyPx: 0, ...landscape });
+  assert.deepStrictEqual(r, { focalX: 100, focalY: 50 });
+});
+
+test('cover landscape: vertical drag changes nothing (no vertical overflow)', () => {
+  const r = focalAfterDrag({ focalX: 50, focalY: 37, dxPx: 0, dyPx: 80, ...landscape });
+  assert.deepStrictEqual(r, { focalX: 50, focalY: 37 });
+});
+
+test('inverted pan: +d over overflow O moves focal by -d/O*100', () => {
+  const r = focalAfterDrag({ focalX: 50, focalY: 50, dxPx: 20, dyPx: 0, ...landscape });
+  assert.strictEqual(r.focalX, 40);
+});
+
+test('cover portrait pans vertically only', () => {
+  const r = focalAfterDrag({
+    focalX: 50, focalY: 50, dxPx: 30, dyPx: -50,
+    boxW: 200, boxH: 200, naturalW: 1000, naturalH: 2000, fit: 'cover',
+  });
+  assert.deepStrictEqual(r, { focalX: 50, focalY: 75 });
+});
+
+test('clamps to 0..100 for huge drags', () => {
+  assert.strictEqual(focalAfterDrag({ focalX: 50, focalY: 50, dxPx: 10000, dyPx: 0, ...landscape }).focalX, 0);
+  assert.strictEqual(focalAfterDrag({ focalX: 50, focalY: 50, dxPx: -10000, dyPx: 0, ...landscape }).focalX, 100);
+});
+
+test('contain, zero natural size or zero box returns the input unchanged', () => {
+  const input = { focalX: 30, focalY: 60, dxPx: 50, dyPx: 50 };
+  assert.deepStrictEqual(focalAfterDrag({ ...input, ...landscape, fit: 'contain' }), { focalX: 30, focalY: 60 });
+  assert.deepStrictEqual(focalAfterDrag({ ...input, ...landscape, naturalW: 0 }), { focalX: 30, focalY: 60 });
+  assert.deepStrictEqual(focalAfterDrag({ ...input, ...landscape, naturalH: 0 }), { focalX: 30, focalY: 60 });
+  assert.deepStrictEqual(focalAfterDrag({ ...input, ...landscape, boxW: 0 }), { focalX: 30, focalY: 60 });
+});
+
+test('never returns NaN for non-finite input', () => {
+  const r = focalAfterDrag({ focalX: 50, focalY: 50, dxPx: NaN, dyPx: Infinity, ...landscape });
+  assert.ok(Number.isFinite(r.focalX) && Number.isFinite(r.focalY));
+  assert.ok(r.focalX >= 0 && r.focalX <= 100 && r.focalY >= 0 && r.focalY <= 100);
+});
