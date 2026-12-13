@@ -111,6 +111,12 @@ describe('blocks DTO', () => {
     expect(dtoErrors(cfg)).toHaveLength(0);
   });
 
+  it('accepts renderRevision 1 or 2 and rejects other values', () => {
+    expect(dtoErrors(blocksConfig({ renderRevision: 2 }))).toHaveLength(0);
+    expect(dtoErrors(blocksConfig({ renderRevision: 1 }))).toHaveLength(0);
+    expect(dtoErrors(blocksConfig({ renderRevision: 3 })).length).toBeGreaterThan(0);
+  });
+
   it('rejects a non-hex color in a block element', () => {
     const cfg = blocksConfig();
     cfg.blocks[0].elements[0].color = 'red';

@@ -785,6 +785,10 @@ export class TemplateConfigDto {
   layoutMode?: 'legacy' | 'blocks';
 
   @IsOptional()
+  @IsIn([1, 2])
+  renderRevision?: 1 | 2;
+
+  @IsOptional()
   @IsArray()
   @ArrayMaxSize(16)
   @ValidateNested({ each: true })

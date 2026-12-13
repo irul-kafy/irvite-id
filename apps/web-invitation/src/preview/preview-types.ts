@@ -32,6 +32,8 @@ export interface TemplateConfigV1 {
   sections: SectionConfig[];
   canvasElements?: CanvasElement[];
   layoutMode?: 'legacy' | 'blocks';
+  /** 1 = original rendering, 2 = fixed rendering. Missing means 1. */
+  renderRevision?: 1 | 2;
   blocks?: StudioBlock[];
 }
 

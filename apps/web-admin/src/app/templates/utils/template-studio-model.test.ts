@@ -14,6 +14,7 @@ import {
   createEditorSnapshot,
   isEditorDirty,
   buildTemplatePayload,
+  CURRENT_RENDER_REVISION,
   buildPreviewMessage,
   validateEditorState,
   PRESET_META,
@@ -174,6 +175,18 @@ test('Template Studio Pure Model', async (t) => {
     assert.strictEqual(editPayload.name, 'Gold Wedding');
     assert.strictEqual((editPayload as { themeCode?: string }).themeCode, undefined);
     assert.strictEqual(editPayload.config.version, 1);
+  });
+
+  await t.test('7b. buildTemplatePayload stamps renderRevision only for blocks', () => {
+    const base = createPresetConfig('classic-elegance');
+    const blocks = buildTemplatePayload(
+      createEditorSnapshot('B', { ...base, layoutMode: 'blocks', blocks: [] }),
+      'edit',
+    );
+    assert.strictEqual(blocks.config.renderRevision, 2);
+    assert.strictEqual(CURRENT_RENDER_REVISION, 2);
+    const legacy = buildTemplatePayload(createEditorSnapshot('L', base), 'edit');
+    assert.strictEqual(legacy.config.renderRevision, undefined);
   });
 
   await t.test('8. validateEditorState', () => {

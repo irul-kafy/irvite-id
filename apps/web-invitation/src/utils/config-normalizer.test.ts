@@ -5,6 +5,12 @@ import { normalizeConfig } from './config-normalizer';
 import type { StudioBlock } from '../preview/preview-types';
 
 test('normalizeConfig', async (t) => {
+  await t.test('renderRevision defaults to 1 and keeps 2', () => {
+    assert.strictEqual(normalizeConfig({ version: 1 }).renderRevision, 1);
+    assert.strictEqual(normalizeConfig({ version: 1, renderRevision: 2 }).renderRevision, 2);
+    assert.strictEqual(normalizeConfig({ version: 1, renderRevision: 7 }).renderRevision, 1);
+  });
+
   await t.test('non-finite or unsafe orders cannot stall normalization', () => {
     const config = normalizeConfig({ sections: [
       { id: 'hero', order: Infinity },
@@ -98,7 +104,9 @@ test('normalizeConfig', async (t) => {
     const out: any = normalizeConfig(input);
     assert.strictEqual(out.layoutMode, 'legacy');
     assert.strictEqual(out.blocks, undefined);
+    assert.strictEqual(out.renderRevision, 1);
     delete out.layoutMode;
+    delete out.renderRevision;
     assert.deepStrictEqual(JSON.parse(JSON.stringify(out)), expected);
   });
 

@@ -193,6 +193,8 @@ export interface TemplateConfigV1 {
   animatedLayers?: AnimatedLayerConfig[];
   canvasElements?: CanvasElement[];
   layoutMode?: 'legacy' | 'blocks';
+  /** 1 = original rendering, 2 = fixed rendering. Missing means 1. */
+  renderRevision?: 1 | 2;
   blocks?: StudioBlock[];
   sampleData?: TemplateSampleData;
 }
@@ -467,6 +469,9 @@ export function isEditorDirty(initial: EditorSnapshot, current: EditorSnapshot):
 
 // ── Payload ──
 
+/** Render revision stamped on every blocks config saved by the studio. */
+export const CURRENT_RENDER_REVISION = 2 as const;
+
 export function buildTemplatePayload(
   snapshot: EditorSnapshot,
   mode: 'create' | 'edit',
@@ -477,6 +482,9 @@ export function buildTemplatePayload(
     sections: normalizeSectionOrder(
       [...snapshot.config.sections].sort((a, b) => a.order - b.order)
     ),
+    ...(snapshot.config.layoutMode === 'blocks'
+      ? { renderRevision: CURRENT_RENDER_REVISION }
+      : {}),
   };
 
   if (mode === 'create') {

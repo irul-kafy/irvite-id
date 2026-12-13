@@ -32,6 +32,7 @@ export const ALLOWED_FONTS = [
 const DEFAULT_CONFIG = {
   version: 1,
   layoutMode: "legacy" as "legacy" | "blocks",
+  renderRevision: 1 as 1 | 2,
   theme: {
     primaryColor: "#111827",
     secondaryColor: "#4b5563",
@@ -207,6 +208,7 @@ export interface NormalizedBlock {
 
 export interface NormalizedTemplateConfig {
   layoutMode: "legacy" | "blocks";
+  renderRevision: 1 | 2;
   blocks?: NormalizedBlock[];
   version: number;
   theme: {
@@ -487,6 +489,8 @@ export function normalizeConfig(rawConfig: unknown): NormalizedTemplateConfig {
     }
     return config;
   }
+
+  config.renderRevision = rawConfig.renderRevision === 2 ? 2 : 1;
 
   if (isRecord(rawConfig.theme)) {
     const safeHex = (val: unknown, fallback: string) =>
