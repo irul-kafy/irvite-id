@@ -26,3 +26,21 @@ test('blocks template opens as-is', () => {
   assert.strictEqual(init.converted, false);
   assert.strictEqual(init.original, init.editing);
 });
+
+test('revision-1 blocks config is upgraded in the editor only', () => {
+  const legacy = buildStudioInitial('edit', 'X', createPresetConfig(getPresetIds()[0]) as TemplateConfigV1);
+  const rev1 = { ...legacy.editing.config, renderRevision: undefined } as TemplateConfigV1;
+  delete rev1.renderRevision;
+  const before = JSON.stringify(rev1);
+  const init = buildStudioInitial('edit', 'X', rev1);
+  assert.strictEqual(init.editing.config.renderRevision, 2);
+  assert.strictEqual(init.converted, false);
+  assert.strictEqual(JSON.stringify(init.original.config), before);
+  assert.strictEqual(init.original.config.renderRevision, undefined);
+});
+
+test('converted legacy config is stamped revision 2 and keeps its motion', () => {
+  const init = buildStudioInitial('edit', 'Lama', createPresetConfig(getPresetIds()[0]) as TemplateConfigV1);
+  assert.strictEqual(init.editing.config.renderRevision, 2);
+  assert.strictEqual(init.original.config.renderRevision, undefined);
+});

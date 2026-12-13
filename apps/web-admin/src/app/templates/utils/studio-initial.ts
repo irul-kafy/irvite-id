@@ -12,6 +12,7 @@ import {
 } from './template-studio-model';
 import { FIXED_CATALOG_TEMPLATES } from './catalog-registry';
 import { isBlocksConfig, legacyConfigToBlocks } from './legacy-to-blocks';
+import { upgradeToRevision2 } from './render-revision';
 
 export interface InitialStudio {
   original: EditorSnapshot;
@@ -28,9 +29,12 @@ export function buildStudioInitial(
   const name = storedName || (mode === 'create' ? 'Template Baru' : 'Untitled Template');
   if (isBlocksConfig(raw)) {
     const snap = createEditorSnapshot(name, raw);
-    return { original: snap, editing: snap, converted: false };
+    const upgraded = upgradeToRevision2(snap.config, 'blocks');
+    const editing = upgraded === snap.config ? snap : { ...snap, config: upgraded };
+    // `converted` only drives the legacy-conversion banner; a revision upgrade is silent.
+    return { original: snap, editing, converted: false };
   }
   const original = createEditorSnapshot(name, hydrateCanvasElementsFromConfig(raw));
-  const editing = createEditorSnapshot(name, legacyConfigToBlocks(original.config));
+  const editing = createEditorSnapshot(name, upgradeToRevision2(legacyConfigToBlocks(original.config), 'legacy'));
   return { original, editing, converted: true };
 }
