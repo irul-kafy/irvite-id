@@ -237,6 +237,8 @@ test('validateBlocks', () => {
 
   const fixed = { ...cfg, blocks: [{ ...cfg.blocks![0], height: { mode: 'fixed' as const, px: 50 } }, cfg.blocks![1]] };
   assert.deepStrictEqual(validateBlocks(fixed), ['Tinggi tetap harus 120–2400 px']);
+  const badMin = { ...cfg, blocks: [{ ...cfg.blocks![0], height: { mode: 'auto' as const, minPx: 50 } }, cfg.blocks![1]] };
+  assert.deepStrictEqual(validateBlocks(badMin), ['Tinggi minimum bagian harus 120–2400 px']);
   const fixedOk = { ...cfg, blocks: [{ ...cfg.blocks![0], height: { mode: 'fixed' as const, px: 600 } }, cfg.blocks![1]] };
   assert.deepStrictEqual(validateBlocks(fixedOk), []);
 });

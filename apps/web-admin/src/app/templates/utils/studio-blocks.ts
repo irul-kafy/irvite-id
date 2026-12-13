@@ -429,6 +429,7 @@ export function validateBlocks(config: TemplateConfigV1): string[] {
   let total = 0;
   const counts = new Map<CanvasWidgetKey, number>();
   let badFixed = false;
+  let badMin = false;
   for (const block of blocks) {
     total += block.elements.length;
     if (block.elements.length > BLOCK_LIMITS.maxElementsPerBlock) {
@@ -443,7 +444,7 @@ export function validateBlocks(config: TemplateConfigV1): string[] {
     }
     if (block.height.mode === 'auto' && block.height.minPx !== undefined) {
       const m = block.height.minPx;
-      if (!Number.isFinite(m) || m < BLOCK_LIMITS.fixedHeightMin || m > BLOCK_LIMITS.fixedHeightMax) badFixed = true;
+      if (!Number.isFinite(m) || m < BLOCK_LIMITS.fixedHeightMin || m > BLOCK_LIMITS.fixedHeightMax) badMin = true;
     }
     if (block.height.mode === 'fixed') {
       const px = block.height.px;
@@ -465,6 +466,9 @@ export function validateBlocks(config: TemplateConfigV1): string[] {
   }
   if (badFixed) {
     errors.push(`Tinggi tetap harus ${BLOCK_LIMITS.fixedHeightMin}–${BLOCK_LIMITS.fixedHeightMax} px`);
+  }
+  if (badMin) {
+    errors.push(`Tinggi minimum bagian harus ${BLOCK_LIMITS.fixedHeightMin}–${BLOCK_LIMITS.fixedHeightMax} px`);
   }
   return errors;
 }

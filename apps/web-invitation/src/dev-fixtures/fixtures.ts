@@ -54,7 +54,7 @@ function photo(id: string, over: Json): Json {
 }
 
 /**
- * Revision 1 (no `renderRevision`): free and flow photoFrames, a photo asset and a
+ * Revision 1 (no `renderRevision`): free, flow and sticky photoFrames, a photo asset and a
  * transparent PNG asset. Revision 1 draws every photoFrame as the fixed hero arch.
  */
 export function photoRev1Config(): Json {
@@ -82,6 +82,8 @@ export function photoRev1Config(): Json {
         elements: [
           photo('rev1_flow_photo', { positionMode: 'flow', width: 150, imageAssetOrder: 0, marginTopPx: 16, marginBottomPx: 24 }),
           photo('rev1_flow_png', { positionMode: 'flow', width: 150, imageAssetOrder: 1, marginBottomPx: 24 }),
+          // Sticky renders in the flow layer like flow (x ignored); the upgrade must treat it the same.
+          photo('rev1_sticky_photo', { positionMode: 'sticky', x: 40, width: 150, imageAssetOrder: 0, marginBottomPx: 12, stickyTopPx: 8 }),
         ],
       },
       {

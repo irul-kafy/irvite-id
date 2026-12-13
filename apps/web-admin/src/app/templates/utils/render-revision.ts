@@ -53,7 +53,8 @@ function upgradePhotoFrame(el: CanvasElement, shape: LegacyShape): CanvasElement
     bgColor: LEGACY_ARCH.bgColor,
     fit: 'cover',
   };
-  if (el.positionMode === 'flow') {
+  // Sticky photos render in the flow layer like flow ones (x ignored, old arch had margin 0 auto 2rem).
+  if (el.positionMode === 'flow' || el.positionMode === 'sticky') {
     next.marginBottomPx = (el.marginBottomPx ?? 0) + LEGACY_ARCH.flowMarginBottomPx;
   } else {
     // Old arch was a fixed 150px box with margin auto: narrower elements overflowed right, not left.
@@ -73,11 +74,12 @@ function upgradeElement(el: CanvasElement, source: 'blocks' | 'legacy', shape: L
 /** Mirrors the renderer's block-layout.ts (not imported across apps). */
 const ESTIMATED_ELEMENT_HEIGHT_PX = 60;
 const FIXED_HEIGHT_MIN_PX = 120;
+const FIXED_HEIGHT_MAX_PX = 2400;
 
 function autoDesignHeight(elements: CanvasElement[]): number {
   let max = 0;
   for (const el of elements) {
-    if (el.hidden || el.positionMode !== 'free') continue;
+    if (el.hidden || (el.positionMode ?? 'free') !== 'free') continue;
     max = Math.max(max, el.y + (el.heightPx ?? ESTIMATED_ELEMENT_HEIGHT_PX));
   }
   return Math.max(max, FIXED_HEIGHT_MIN_PX);
@@ -93,7 +95,7 @@ function upgradeBlock(block: StudioBlock, source: 'blocks' | 'legacy', shape: Le
   // explicit minimum; flow content can still grow it, so nothing can overflow.
   // If the block would GROW (a legacy photo without heightPx counted 60, now 200) we leave
   // it: content below it already grows the block naturally, and the photo needs the room.
-  if (after < before) next.height = { mode: 'auto', minPx: before };
+  if (after < before) next.height = { mode: 'auto', minPx: Math.min(before, FIXED_HEIGHT_MAX_PX) };
   return next;
 }
 

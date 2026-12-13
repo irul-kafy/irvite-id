@@ -71,9 +71,12 @@ test('flow photoFrame without marginBottomPx starts from 0', () => {
   assert.strictEqual(first(out)[0].marginBottomPx, 32);
 });
 
-test('sticky photoFrame is shifted like a free one', () => {
-  const out = upgradeToRevision2(cfgWith([el({ kind: 'photoFrame', positionMode: 'sticky', width: 200, x: 10 })]), 'blocks');
-  assert.strictEqual(first(out)[0].x, 35);
+test('sticky photoFrame is treated like flow: x untouched, 32 extra bottom margin', () => {
+  const out = upgradeToRevision2(cfgWith([el({ kind: 'photoFrame', positionMode: 'sticky', width: 200, x: 10, marginBottomPx: 8 })]), 'blocks');
+  const p = first(out)[0];
+  assert.strictEqual(p.x, 10);
+  assert.strictEqual(p.marginBottomPx, 40);
+  assert.strictEqual(p.width, 150);
 });
 
 test('blocks source switches motion and effects off', () => {
@@ -191,4 +194,16 @@ test('screen and fixed blocks are untouched', () => {
     const cfg = blockCfg([el({ kind: 'photoFrame', y: 120, heightPx: 260, width: 150 })], h);
     assert.deepStrictEqual(upgradeToRevision2(cfg, 'blocks').blocks![0].height, h);
   }
+});
+
+test('auto block minPx is clamped to 2400', () => {
+  const cfg = blockCfg([el({ kind: 'photoFrame', y: 2500, heightPx: 300, width: 150 })], { mode: 'auto' });
+  assert.deepStrictEqual(upgradeToRevision2(cfg, 'blocks').blocks![0].height, { mode: 'auto', minPx: 2400 });
+});
+
+test('element without positionMode counts as free for the auto height', () => {
+  const noMode = el({ kind: 'photoFrame', y: 120, heightPx: 260, width: 150 });
+  delete (noMode as { positionMode?: string }).positionMode;
+  const out = upgradeToRevision2(blockCfg([noMode], { mode: 'auto' }), 'blocks');
+  assert.deepStrictEqual(out.blocks![0].height, { mode: 'auto', minPx: 380 });
 });
