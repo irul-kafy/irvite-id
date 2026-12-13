@@ -4,11 +4,11 @@
  * through `normalizeConfig`. Images are generated PNG data URLs, no binary files.
  */
 
-import { photoDataUrl, transparentDataUrl } from './test-images';
+import { makePngDataUrl, photoDataUrl, transparentDataUrl } from './test-images';
 
-export type FixtureName = 'photo-rev1' | 'photo-shapes' | 'text-effects' | 'cover-blank';
+export type FixtureName = 'photo-rev1' | 'photo-shapes' | 'photo-focal' | 'text-effects' | 'cover-blank';
 
-export const FIXTURE_NAMES: readonly FixtureName[] = ['photo-rev1', 'photo-shapes', 'text-effects', 'cover-blank'];
+export const FIXTURE_NAMES: readonly FixtureName[] = ['photo-rev1', 'photo-shapes', 'photo-focal', 'text-effects', 'cover-blank'];
 
 export interface FixtureDefinition {
   config: Record<string, unknown>;
@@ -184,6 +184,50 @@ export function photoShapesAssets(): Record<number, string> {
   };
 }
 
+/** Revision 2: three square cover photos of the same wide image, focalX 0 / 50 / 100 (left, middle, right). */
+export function photoFocalConfig(): Json {
+  const elements = [0, 50, 100].map((focalX, i) =>
+    photo(`focal_${focalX}`, {
+      x: 100,
+      y: 24 + i * 184,
+      width: 160,
+      heightPx: 160,
+      frameShape: 'square',
+      fit: 'cover',
+      focalX,
+      focalY: 50,
+      imageAssetOrder: 0,
+    }),
+  );
+  return {
+    ...BASE,
+    renderRevision: 2,
+    blocks: [
+      coverBlock(),
+      {
+        id: 'blk_focal',
+        kind: 'custom',
+        label: 'Fokus foto',
+        height: { mode: 'fixed', px: 24 * 2 + 3 * 184 - 24 },
+        background: { type: 'color', color: '#fbf7ef' },
+        elements,
+      },
+    ],
+  };
+}
+
+/** 300x100 image in three clear thirds: red (left), green (middle), blue (right). */
+export function photoFocalAssets(): Record<number, string> {
+  return {
+    0: makePngDataUrl(
+      300,
+      100,
+      (x) => (x < 100 ? [200, 40, 40, 255] : x < 200 ? [40, 160, 70, 255] : [40, 80, 200, 255]),
+      false,
+    ),
+  };
+}
+
 const TEXT_EFFECTS = ['none', 'shadow', 'lift', 'hollow', 'outline', 'echo', 'neon', 'bg'] as const;
 
 /** Revision 2: one text per effect on a dark background. */
@@ -260,6 +304,8 @@ export function getFixture(name: string): FixtureDefinition | null {
       return { config: photoRev1Config(), assets: photoRev1Assets(), opened: true };
     case 'photo-shapes':
       return { config: photoShapesConfig(), assets: photoShapesAssets(), opened: true };
+    case 'photo-focal':
+      return { config: photoFocalConfig(), assets: photoFocalAssets(), opened: true };
     case 'text-effects':
       return { config: textEffectsConfig(), assets: {}, opened: true };
     case 'cover-blank':
