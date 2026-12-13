@@ -147,6 +147,9 @@ export interface CanvasElement {
   frameShape?: 'none' | 'arch' | 'circle' | 'square' | 'rounded';
   /** Photo corner radius in px (0..200, default 16). */
   cornerRadiusPx?: number;
+  /** Photo focal point in percent (0..100). default 50. */
+  focalX?: number;
+  focalY?: number;
   /** Photo border width in px (0..40, default 0). */
   borderWidthPx?: number;
   /** `#RRGGBB` or `#RRGGBBAA`. */

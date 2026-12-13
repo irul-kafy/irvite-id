@@ -294,6 +294,24 @@ test('normalizeConfig', async (t) => {
     assert.strictEqual(d.borderWidthPx, undefined);
   });
 
+  await t.test('focalX/focalY are clamped to 0..100 or left undefined', () => {
+    const c: any = normalizeConfig({ version: 1, layoutMode: 'blocks', blocks: [
+      { id: 'c', kind: 'cover', label: 'c', elements: [
+        { id: 'a', kind: 'photoFrame', focalX: 130, focalY: -5 },
+        { id: 'b', kind: 'photoFrame', focalX: 'x', focalY: 30 },
+        { id: 'd', kind: 'photoFrame' },
+      ] },
+      { id: 'd', kind: 'eventDetails', label: 'd', elements: [] },
+    ] });
+    const [a, b, d] = c.blocks[0].elements;
+    assert.strictEqual(a.focalX, 100);
+    assert.strictEqual(a.focalY, 0);
+    assert.strictEqual(b.focalX, undefined);
+    assert.strictEqual(b.focalY, 30);
+    assert.strictEqual(d.focalX, undefined);
+    assert.strictEqual(d.focalY, undefined);
+  });
+
   await t.test('isHexColorWithAlpha accepts 6 or 8 digit hex only', () => {
     assert.strictEqual(isHexColorWithAlpha('#C9A84C'), true);
     assert.strictEqual(isHexColorWithAlpha('#C9A84C40'), true);

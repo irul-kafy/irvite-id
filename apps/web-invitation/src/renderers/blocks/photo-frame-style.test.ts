@@ -47,3 +47,8 @@ test('defaults: cover fit, bgColor passthrough, box basics', () => {
 test('height falls back to width', () => {
   assert.strictEqual(photoFrameStyle({ ...base, width: 240, heightPx: undefined }).box.height, '240px');
 });
+
+test('normalizer leaves focal undefined and PhotoFrame emits object-position 50% 50%', () => {
+  assert.strictEqual(photoFrameStyle(base).img.objectPosition, '50% 50%');
+  assert.strictEqual(photoFrameStyle({ ...base, focalX: 20, focalY: 80 }).img.objectPosition, '20% 80%');
+});

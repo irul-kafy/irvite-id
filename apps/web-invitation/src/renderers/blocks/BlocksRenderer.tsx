@@ -21,6 +21,9 @@ export type ElementTransformPatch = {
   fontSizePx?: number;
   rotation?: number;
   anchorY?: AnchorY;
+  /** Photo focal point, percent 0..100. */
+  focalX?: number;
+  focalY?: number;
 };
 
 export interface FreeElementBoxProps {
