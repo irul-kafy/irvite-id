@@ -103,7 +103,7 @@ export function PanelAssets({
         Foto <span className="sx-count">{images.length}/{BLOCK_LIMITS.maxImageAssets}</span>
       </div>
       <UploadPhotoButton onFile={onUpload} busy={uploading} disabled={full} />
-      <div className="sx-upload-note">{full ? 'Maksimal 24 foto' : 'PNG, JPG atau WebP, maksimal 5 MB'}</div>
+      <div className="sx-upload-note">{full ? 'Maksimal 24 foto' : 'JPG, PNG, WebP atau HEIC, maksimal 25 MB'}</div>
       {pickForBackground && images.length > 0 && (
         <div className="sx-hint">
           Klik foto untuk menjadikannya <b>latar {backgroundBlockLabel ?? 'bagian'}</b>.

@@ -9,13 +9,14 @@ export function isHeicFile(file: { name: string; type: string }): boolean {
   return /\.(heic|heif)$/i.test(file.name || '');
 }
 
-/** `heic2any` touches `window`, so it is only imported when a HEIC file is actually converted. */
+/**
+ * `heic-to` ships a current libheif, which decodes newer iPhone HEIC files (HDR gain map)
+ * that older decoders reject. It touches `window`, so it is only imported when a HEIC file
+ * is actually converted.
+ */
 async function defaultConvert(blob: Blob): Promise<Blob> {
-  const { default: heic2any } = await import('heic2any');
-  const out = await heic2any({ blob, toType: 'image/jpeg', quality: 0.9 });
-  const first = Array.isArray(out) ? out[0] : out;
-  if (!first) throw new Error('HEIC conversion returned nothing');
-  return first;
+  const { heicTo } = await import('heic-to');
+  return heicTo({ blob, type: 'image/jpeg', quality: 0.9 });
 }
 
 export function convertHeicToJpeg(
