@@ -254,3 +254,10 @@ Tahap 1 dinyatakan selesai, tetapi saat dipakai pengguna ternyata banyak yang ru
 ## 12. Persetujuan pengguna (disetujui 13 Desember 2026)
 1. **Tes tangkapan layar otomatis:** menambah Playwright sebagai alat tes pengembangan (bukan untuk produksi), yang membandingkan tangkapan layar studio dan undangan publik di setiap perubahan. **Disetujui:** dipasang di Fase A.
 2. **Konversi HEIC otomatis:** menambah pustaka konversi di browser (sekitar 1 MB, dimuat hanya saat file HEIC dipilih). **Disetujui:** konversi HEIC otomatis masuk Fase A, pesan error tetap diperbaiki.
+
+## 13. Keputusan pengguna 14 Desember 2026: pembagian Fase B
+- Isi Fase B tetap seperti bagian 8. Tidak ada yang ditarik maju dari fase lain; tombol animasi masuk tetap di Fase D.
+- Fase B dikerjakan dan dirilis dalam tiga bagian, masing-masing dengan rencana kerja sendiri dan dicoba pengguna sebelum bagian berikutnya:
+  - **B1, Foto:** poin 1–4 (ganti foto dari elemen, seret dari Aset, atur potongan, unggah lalu taruh).
+  - **B2, Galeri + layar penuh:** poin 5–6.
+  - **B3, Video:** poin 7.
