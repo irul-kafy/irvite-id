@@ -23,10 +23,10 @@ import { PanelAssets } from './panel-assets';
 import { useImageAssets, type StudioImageAsset } from './use-image-assets';
 import { usePreviewBridge } from './use-preview-bridge';
 import { selectPreviewAssets } from '../../utils/preview-assets';
-import { photoElementFromAsset, readImageSize } from '../../utils/photo-placement';
+import { photoElementFromAsset, readImageSize, stageCenterPoint } from '../../utils/photo-placement';
 import { isReplaceMode, keepReplaceTarget, replacePhotoOrder } from '../../utils/photo-replace';
 import { PanelAdd } from './panel-add';
-import { parseDropPayload } from '../../utils/studio-drop';
+import { createPendingDrop, parseDropPayload } from '../../utils/studio-drop';
 import { PanelBlocks } from './panel-blocks';
 import { SelectionToolbar } from './selection-toolbar';
 import { useStudioPersistence, type StudioAssetItem } from './use-studio-persistence';
@@ -90,7 +90,11 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   const [elementRect, setElementRect] = useState<{ elementId: string; rect: FrameRect | null } | null>(null);
   const [assetDragging, setAssetDragging] = useState(false);
   const dropSeqRef = useRef(0);
-  const pendingDropRef = useRef<{ item: PendingDropItem; timer: number } | null>(null);
+  const addDroppedRef = useRef<(item: PendingDropItem) => void>(() => {});
+  const pendingDrop = useMemo(
+    () => createPendingDrop<PendingDropItem>({ timeoutMs: HIT_TEST_TIMEOUT_MS, onFallback: (item) => addDroppedRef.current(item) }),
+    [],
+  );
   const [blockTab, setBlockTab] = useState<BlockInspectorTab>('latar');
   const [elementTab, setElementTab] = useState<ElementInspectorTab>('isi');
 
@@ -200,18 +204,12 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
     else addPreset(item.preset);
   };
 
-  const takePendingDrop = () => {
-    const pending = pendingDropRef.current;
-    if (!pending) return null;
-    window.clearTimeout(pending.timer);
-    pendingDropRef.current = null;
-    return pending.item;
-  };
+  addDroppedRef.current = addDropped;
+  const takePendingDrop = pendingDrop.take;
   useEffect(() => () => {
     dropSeqRef.current += 1; // invalidates any drop still reading its image size
-    if (pendingDropRef.current) window.clearTimeout(pendingDropRef.current.timer);
-    pendingDropRef.current = null;
-  }, []);
+    pendingDrop.take();
+  }, [pendingDrop]);
 
   // A photo tile can unmount mid-drag (rail tab switch), so dragend never reaches it.
   useEffect(() => {
@@ -285,15 +283,40 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
       item = { kind: 'preset', preset: parsed.preset };
     }
     if (seq !== dropSeqRef.current) return; // a newer drop (or unmount) took over while the size was read
+    placeAt(item, point);
+  };
+
+  /** Hit-test at `point`; the answer (or the timeout fallback) places the item. */
+  const placeAt = (item: PendingDropItem, point: { x: number; y: number }) => {
     if (!bridge.hitTest(point.x, point.y)) {
       addDropped(item);
       return;
     }
-    const timer = window.setTimeout(() => {
-      const timedOut = takePendingDrop();
-      if (timedOut) addDropped(timedOut);
-    }, HIT_TEST_TIMEOUT_MS);
-    pendingDropRef.current = { item, timer };
+    pendingDrop.start(item);
+  };
+
+  const imagesRef = useRef(imageAssets.images);
+  imagesRef.current = imageAssets.images;
+
+  /** Tambah > "Unggah foto": upload, then place at the centre of the visible phone (always adds). */
+  const handleUploadPhoto = async (file: File) => {
+    const seq = ++dropSeqRef.current;
+    takePendingDrop();
+    const order = await imageAssets.uploadImage(file);
+    if (order === null) return; // the hook already showed the message
+    await new Promise((resolve) => window.setTimeout(resolve, 0)); // let the new asset reach imagesRef
+    const stored = imagesRef.current.find((a) => a.order === order);
+    // Compression keeps the aspect ratio; the picked file is the fallback (HEIC cannot be decoded: preset size).
+    const size = await readImageSize(stored?.blob ?? file);
+    if (seq !== dropSeqRef.current) return;
+    const iframe = iframeRef.current;
+    const item: PendingDropItem = { kind: 'photo', order, size };
+    if (!iframe) {
+      addDropped(item);
+      return;
+    }
+    // hitTest wants the iframe's own viewport coordinates (not scaled client px).
+    placeAt(item, stageCenterPoint({ left: 0, top: 0, width: iframe.clientWidth, height: iframe.clientHeight }));
   };
 
   const handleSelectBlockFromRail = (blockId: string) => {
@@ -409,7 +432,14 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
       break;
     case 'tambah':
       panelBody = (
-        <PanelAdd blocks={blocks} onAdd={addPreset} onDragStateChange={setDragKind} hasOrnament={ornamentCount > 0} />
+        <PanelAdd
+          blocks={blocks}
+          onAdd={addPreset}
+          onDragStateChange={setDragKind}
+          hasOrnament={ornamentCount > 0}
+          onUploadPhoto={(file) => void handleUploadPhoto(file)}
+          uploading={imageAssets.uploading}
+        />
       );
       break;
     case 'aset':

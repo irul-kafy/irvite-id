@@ -11,6 +11,7 @@ import {
 import type { StudioBlock } from '../../utils/studio-blocks';
 import type { CanvasWidgetKey } from '../../utils/template-studio-model';
 import { blockLabel } from './studio-panels';
+import { UploadPhotoButton } from './panel-assets';
 
 import { PRESET_DRAG_TYPE } from '../../utils/studio-drop';
 
@@ -102,6 +103,9 @@ interface PanelAddProps {
   onDragStateChange: (kind: ElementPresetKind | null) => void;
   /** False when the template has no ornament asset yet: the Hiasan tile is disabled. */
   hasOrnament: boolean;
+  /** Upload a photo and place it on the page. */
+  onUploadPhoto: (file: File) => void;
+  uploading?: boolean;
 }
 
 export const NO_ORNAMENT_TITLE = 'Unggah hiasan dulu di Aset';
@@ -117,7 +121,7 @@ function widgetOwners(blocks: StudioBlock[]): Map<CanvasWidgetKey, string> {
   return owners;
 }
 
-export function PanelAdd({ blocks, onAdd, onDragStateChange, hasOrnament }: PanelAddProps) {
+export function PanelAdd({ blocks, onAdd, onDragStateChange, hasOrnament, onUploadPhoto, uploading }: PanelAddProps) {
   const owners = widgetOwners(blocks);
 
   const tile = (kind: ElementPresetKind) => {
@@ -157,6 +161,7 @@ export function PanelAdd({ blocks, onAdd, onDragStateChange, hasOrnament }: Pane
     <div className="sx-add">
       <div className="sx-label">Dasar</div>
       <div className="sx-tiles">{BASIC_PRESET_KINDS.map(tile)}</div>
+      <UploadPhotoButton onFile={onUploadPhoto} busy={uploading} />
       <div className="sx-label">
         Isi undangan <em>● tersambung ke data</em>
       </div>

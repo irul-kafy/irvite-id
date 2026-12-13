@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { photoElementFromAsset, photoSizeForAspect, readImageSize } from './photo-placement';
+import { photoElementFromAsset, photoSizeForAspect, readImageSize, stageCenterPoint } from './photo-placement';
 
 test('photoSizeForAspect keeps width 240 and scales the height', () => {
   assert.deepEqual(photoSizeForAspect(1000, 1000), { width: 240, heightPx: 240 });
@@ -51,4 +51,8 @@ test('readImageSize returns null when createImageBitmap throws, and closes on su
   } finally {
     delete g.createImageBitmap;
   }
+});
+
+test('stageCenterPoint is the centre of the rect', () => {
+  assert.deepEqual(stageCenterPoint({ left: 100, top: 50, width: 390, height: 844 }), { x: 295, y: 472 });
 });

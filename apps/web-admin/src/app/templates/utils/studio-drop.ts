@@ -23,3 +23,40 @@ export function parseDropPayload(dt: { getData(type: string): string }): DropPay
   const preset = dt.getData(PRESET_DRAG_TYPE);
   return isPresetKind(preset) ? { kind: 'preset', preset } : null;
 }
+
+interface PendingDropOptions<T> {
+  timeoutMs: number;
+  /** Called with the item when no hit result arrived in time. */
+  onFallback: (item: T) => void;
+  setTimer?: (fn: () => void, ms: number) => number;
+  clearTimer?: (handle: number) => void;
+}
+
+/** One drop waiting for the preview's hit-test answer; falls back to `onFallback` after `timeoutMs`. */
+export function createPendingDrop<T>({ timeoutMs, onFallback, setTimer, clearTimer }: PendingDropOptions<T>) {
+  const set = setTimer ?? ((fn: () => void, ms: number) => window.setTimeout(fn, ms));
+  const clear = clearTimer ?? ((h: number) => window.clearTimeout(h));
+  let pending: { item: T; timer: number } | null = null;
+
+  const take = (): T | null => {
+    if (!pending) return null;
+    clear(pending.timer);
+    const { item } = pending;
+    pending = null;
+    return item;
+  };
+
+  return {
+    /** Replaces any earlier pending item. */
+    start(item: T) {
+      take();
+      const timer = set(() => {
+        const timedOut = take();
+        if (timedOut !== null) onFallback(timedOut);
+      }, timeoutMs);
+      pending = { item, timer };
+    },
+    /** The pending item (cancelling its fallback), or null. */
+    take,
+  };
+}

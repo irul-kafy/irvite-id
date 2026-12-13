@@ -33,3 +33,8 @@ export function photoElementFromAsset(order: number, size: { w: number; h: numbe
   const box = size ? photoSizeForAspect(size.w, size.h) : { width: PHOTO_PLACE_WIDTH, heightPx: FALLBACK_HEIGHT };
   return { imageAssetOrder: order, label: `Foto ${order + 1}`, ...box };
 }
+
+/** Centre of a rect, used as the hit-test point for upload-and-place. */
+export function stageCenterPoint(rect: { left: number; top: number; width: number; height: number }): { x: number; y: number } {
+  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+}
