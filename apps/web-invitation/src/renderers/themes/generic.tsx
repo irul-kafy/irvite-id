@@ -34,6 +34,7 @@ import { BlocksRenderer, type ElementTransformPatch } from '../blocks/BlocksRend
 import { InteractiveBlockElementBox } from '../blocks/InteractiveBlockElementBox';
 import { resolvePhotoFrameSrc } from '../blocks/photo-frame';
 import { PhotoFrame } from '../blocks/PhotoFrame';
+import { scrollToBlockForAction } from '../blocks/button-actions';
 import type { CanvasWidgetKey } from '../../preview/preview-types';
 import './generic-theme.css';
 
@@ -933,6 +934,12 @@ export default function GenericTheme({
             }}
             onClick={() => {
               if (el.buttonAction === 'open-cover') onOpenCover();
+              else if (
+                !isPreview &&
+                (el.buttonAction === 'scroll-rsvp' || el.buttonAction === 'scroll-map')
+              ) {
+                scrollToBlockForAction(config.blocks ?? [], el.buttonAction);
+              }
             }}
           >
             {el.text || 'Buka Undangan'}
