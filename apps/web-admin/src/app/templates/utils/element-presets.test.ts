@@ -134,3 +134,16 @@ test('toColorInputValue normalizes to #rrggbb', () => {
   assert.strictEqual(toColorInputValue(undefined, '#C5A365'), '#c5a365');
   assert.strictEqual(toColorInputValue('red', 'bad'), '#000000');
 });
+
+test('new presets carry explicit off motion; photo has no frame shape and covers', () => {
+  for (const kind of ELEMENT_PRESET_KINDS) {
+    const el = createElementPreset(kind, THEME);
+    assert.strictEqual(el.enterTrigger, 'off', `${kind} enterTrigger`);
+    assert.strictEqual(el.animation, 'none', `${kind} animation`);
+  }
+  const photo = createElementPreset('photo', THEME);
+  assert.strictEqual(photo.frameShape, 'none');
+  assert.strictEqual(photo.fit, 'cover');
+  assert.strictEqual(photo.heightPx, 300);
+  assert.strictEqual(createElementPreset('frame', THEME).frameShape, 'arch');
+});

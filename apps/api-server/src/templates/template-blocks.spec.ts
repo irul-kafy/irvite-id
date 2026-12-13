@@ -111,6 +111,38 @@ describe('blocks DTO', () => {
     expect(dtoErrors(cfg)).toHaveLength(0);
   });
 
+  it('accepts renderRevision 1 or 2 and rejects other values', () => {
+    expect(dtoErrors(blocksConfig({ renderRevision: 2 }))).toHaveLength(0);
+    expect(dtoErrors(blocksConfig({ renderRevision: 1 }))).toHaveLength(0);
+    expect(dtoErrors(blocksConfig({ renderRevision: 3 })).length).toBeGreaterThan(0);
+  });
+
+  it('accepts photo style fields and rejects bad ones', () => {
+    const withEl = (props: Record<string, unknown>) => {
+      const cfg = blocksConfig();
+      cfg.blocks[0].elements[0] = { ...cfg.blocks[0].elements[0], ...props };
+      return cfg;
+    };
+    expect(
+      dtoErrors(
+        withEl({
+          frameShape: 'rounded',
+          cornerRadiusPx: 24,
+          borderWidthPx: 3,
+          borderColor: '#C9A84C40',
+          fit: 'contain',
+          shadow: 'soft',
+          bgColor: '#C9A84C14',
+        }),
+      ),
+    ).toHaveLength(0);
+    expect(dtoErrors(withEl({ borderColor: '#12345' })).length).toBeGreaterThan(0);
+    expect(dtoErrors(withEl({ fit: 'fill' })).length).toBeGreaterThan(0);
+    expect(dtoErrors(withEl({ cornerRadiusPx: 201 })).length).toBeGreaterThan(0);
+    expect(dtoErrors(withEl({ borderWidthPx: 41 })).length).toBeGreaterThan(0);
+    expect(dtoErrors(withEl({ color: '#C9A84C40' })).length).toBeGreaterThan(0);
+  });
+
   it('rejects a non-hex color in a block element', () => {
     const cfg = blocksConfig();
     cfg.blocks[0].elements[0].color = 'red';
@@ -163,6 +195,15 @@ describe('blocks DTO', () => {
     expect(dtoErrors(cfg).length).toBeGreaterThan(0);
   });
 
+  it('accepts auto height with minPx and rejects minPx 50', () => {
+    const ok = blocksConfig();
+    ok.blocks[1].height = { mode: 'auto', minPx: 380 };
+    expect(dtoErrors(ok)).toEqual([]);
+    const bad = blocksConfig();
+    bad.blocks[1].height = { mode: 'auto', minPx: 50 };
+    expect(dtoErrors(bad).length).toBeGreaterThan(0);
+  });
+
   it('rejects 17 blocks and 41 elements per block at DTO level', () => {
     const many = blocksConfig();
     many.blocks = Array.from({ length: 17 }, (_, i) => ({
@@ -185,6 +226,17 @@ describe('blocks DTO', () => {
     cfg.blocks[0].elements[0].x = 300;
     cfg.blocks[0].elements[0].y = 2000;
     expect(dtoErrors(cfg)).toHaveLength(0);
+  });
+
+  it('accepts the studio clamp extremes (x/y -200, x 366, y 2600)', () => {
+    const cfg = blocksConfig();
+    cfg.blocks[0].elements = [
+      el('el_a', { x: -200, y: -200 }),
+      el('el_b', { x: 366, y: 2600 }),
+    ];
+    expect(dtoErrors(cfg)).toHaveLength(0);
+    cfg.blocks[0].elements[0].x = -201;
+    expect(dtoErrors(cfg).length).toBeGreaterThan(0);
   });
 
   it('accepts new binding keys and the map/rsvp widget keys', () => {
@@ -260,16 +312,41 @@ describe('validateTemplateConfig blocks mode', () => {
     );
   });
 
-  it('rejects hidden or missing eventDetails', () => {
+  it('accepts a cover plus custom block without eventDetails', () => {
+    const cfg = blocksConfig();
+    cfg.blocks = [
+      cfg.blocks[0],
+      {
+        id: 'blk_custom',
+        kind: 'custom',
+        label: 'Bagian',
+        height: { mode: 'auto' },
+        elements: [],
+      },
+    ];
+    expect(run(cfg)).not.toThrow();
+  });
+
+  it('accepts a hidden eventDetails block', () => {
     const hidden = blocksConfig();
     hidden.blocks[1].hidden = true;
-    expect(run(hidden)).toThrow(
-      'The eventDetails block must be present and visible',
-    );
-    const missing = blocksConfig();
-    missing.blocks.pop();
-    expect(run(missing)).toThrow(
-      'The eventDetails block must be present and visible',
+    expect(run(hidden)).not.toThrow();
+  });
+
+  it('still rejects custom before cover', () => {
+    const cfg = blocksConfig();
+    cfg.blocks = [
+      {
+        id: 'blk_custom',
+        kind: 'custom',
+        label: 'Bagian',
+        height: { mode: 'auto' },
+        elements: [],
+      },
+      cfg.blocks[0],
+    ];
+    expect(run(cfg)).toThrow(
+      'Exactly one cover block is required and it must be first',
     );
   });
 

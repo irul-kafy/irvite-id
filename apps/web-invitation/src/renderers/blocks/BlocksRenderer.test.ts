@@ -363,3 +363,84 @@ describe('blocks.css sticky support', () => {
     assert.match(rule('.gt-block__flow'), /flex:\s*1 1 auto/);
   });
 });
+
+describe('photoFrame render revision', () => {
+  const photo = { ...textEl('ph'), kind: 'photoFrame', positionMode: 'flow', width: 200, heightPx: 260, frameShape: 'circle' };
+  const cfg = (extra: Record<string, unknown>) => ({ ...blocksConfig([coverBlock, { id: 'pb', kind: 'custom', label: 'F', elements: [photo] }]), ...extra });
+  const renderCfg = (config: unknown) => render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config, assets }, media: [] } });
+
+  it('revision 1 keeps the fixed HeroArch; revision 2 renders PhotoFrame without it', () => {
+    const r1 = blockHtml(renderCfg(cfg({})), 'pb');
+    assert.match(r1, /gt-hero__arch/);
+    const r2 = blockHtml(renderCfg(cfg({ renderRevision: 2 })), 'pb');
+    assert.doesNotMatch(r2, /gt-hero__arch/);
+    assert.match(r2, /border-radius:50%/);
+    assert.match(r2, /height:260px/);
+  });
+});
+
+describe('interactive box handles', () => {
+  it('renders 6 handles for text, 8 for photoFrame, 2 for widget (selected, preview)', async () => {
+    const { InteractiveBlockElementBox } = await import('./InteractiveBlockElementBox');
+    const mk = (id: string, kind: string) => ({ id, kind, label: id, positionMode: 'free', x: 20, y: 40, width: 200, heightPx: 100, zIndex: 1, opacity: 1, ...(kind === 'widget' ? { widgetKey: 'rsvp' } : {}) });
+    const blocks = normalizeConfig({
+      version: 1,
+      layoutMode: 'blocks',
+      blocks: [{ id: 'b', kind: 'custom', label: 'B', height: { mode: 'screen' }, elements: [mk('t', 'text'), mk('p', 'photoFrame'), mk('w', 'widget')] }],
+    }).blocks!;
+    const props = {
+      isOpened: true,
+      onOpenCover: () => undefined,
+      renderElement: (el: any) => React.createElement('span', null, `EL:${el.id}`),
+      renderWidget: () => null,
+      resolveImageAsset: () => undefined,
+      themeBackground: '#fff',
+      isPreview: true,
+      selectedBlockId: null,
+      scrollToBlockId: null,
+      blocks,
+      renderFreeElement: (p: any) => React.createElement(InteractiveBlockElementBox, p),
+    };
+    const count = (sel: string) => {
+      const html = renderToStaticMarkup(React.createElement(BlocksRenderer, { ...props, selectedLayerId: sel } as any));
+      const start = html.indexOf(`data-element-id="${sel}"`);
+      const next = html.indexOf('data-element-id=', start + 10);
+      const chunk = html.slice(start, next === -1 ? undefined : next);
+      return (chunk.match(/gt-blk-handle--(?!rotate)[a-z]+/g) ?? []).length;
+    };
+    assert.equal(count('t'), 6);
+    assert.equal(count('p'), 8);
+    assert.equal(count('w'), 2);
+  });
+});
+
+describe('motion and text effects by render revision', () => {
+  const t = textEl('mt', { text: 'Halo', textEffect: 'neon', enterTrigger: 'open', enterEffect: 'fadeInUp', animation: 'float-slow' });
+  const cfg = (extra: Record<string, unknown>) => ({ ...blocksConfig([coverBlock, { id: 'mb', kind: 'custom', label: 'M', elements: [t] }]), ...extra });
+  const renderCfg = (config: unknown) => render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config, assets }, media: [] }, isOpened: true });
+
+  it('revision 1 renders no motion classes or text effect', () => {
+    const h = blockHtml(renderCfg(cfg({})), 'mb');
+    assert.doesNotMatch(h, /gt-enter|gt-anim-layer|data-text-effect|--gt-te/);
+  });
+  it('revision 2 wraps content and sets data-text-effect', () => {
+    const h = blockHtml(renderCfg(cfg({ renderRevision: 2 })), 'mb');
+    assert.match(h, /data-text-effect="neon"/);
+    assert.match(h, /gt-enter gt-enter--fadeInUp/);
+    assert.match(h, /gt-anim-layer--float-slow/);
+  });
+  it('SSR markup of scroll and preview elements carries no hidden/armed state', () => {
+    const sc = { ...t, enterTrigger: 'scroll' };
+    const c = { ...blocksConfig([coverBlock, { id: 'mb', kind: 'custom', label: 'M', elements: [sc] }]), renderRevision: 2 };
+    const pub = blockHtml(render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config: c, assets }, media: [] }, isOpened: true }), 'mb');
+    assert.match(pub, /gt-enter gt-enter--fadeInUp"/);
+    assert.doesNotMatch(pub, /gt-enter--armed|gt-enter--play/);
+    const prev = blockHtml(render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config: c, assets }, media: [] }, isPreview: true }), 'mb');
+    assert.doesNotMatch(prev, /gt-enter--armed/);
+  });
+  it('blocks.css has reduced-motion guard', () => {
+    const css = readFileSync(path.join(__dirname, 'blocks.css'), 'utf8');
+    const block = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
+    assert.match(block, /\.gt-enter[^{]*\{[^}]*opacity:\s*1[^}]*animation:\s*none/);
+  });
+});

@@ -3,12 +3,16 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { nextFreeImageOrder } from '../../utils/studio-blocks';
 import { compressImageForUpload } from '../../utils/image-compression';
+import { convertHeicToJpeg, isHeicFile } from '../../utils/heic';
 import { friendlyPackageError, packageAssetTotalError } from '../../utils/package-assets';
 import type { LocalAssetBlob, StudioAssetItem, StudioPersistence } from './use-studio-persistence';
 
 export const IMAGE_UPLOAD_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
 export const IMAGE_UPLOAD_MAX_BYTES = 5 * 1024 * 1024;
-export const IMAGE_TOO_BIG_MESSAGE = 'Foto maksimal 5 MB (PNG, JPG, WebP)';
+export const IMAGE_STILL_TOO_BIG_MESSAGE = 'Foto masih lebih dari 5 MB setelah dikompres. Pilih foto yang lebih kecil.';
+export const IMAGE_UNSUPPORTED_MESSAGE = 'Format foto tidak didukung. Gunakan JPG, PNG, WebP, atau HEIC.';
+export const HEIC_FAILED_MESSAGE = 'Foto HEIC gagal diproses. Ubah ke JPG lalu unggah lagi.';
+export const IMAGE_SOURCE_TOO_BIG_MESSAGE = 'Foto maksimal 25 MB.';
 export const IMAGE_LIMIT_MESSAGE = 'Maksimal 24 foto';
 /** Raw files above this are not decoded for compression. */
 export const IMAGE_SOURCE_MAX_BYTES = 25 * 1024 * 1024;
@@ -28,10 +32,17 @@ export interface StudioImageAsset {
   name?: string;
 }
 
-/** Client-side check of an image upload; returns the error message or null. */
-export function imageUploadError(file: { type: string; size: number }): string | null {
-  if (!(IMAGE_UPLOAD_TYPES as readonly string[]).includes(file.type)) return IMAGE_TOO_BIG_MESSAGE;
-  if (file.size > IMAGE_UPLOAD_MAX_BYTES) return IMAGE_TOO_BIG_MESSAGE;
+/** Check of the final (compressed) photo against the 5 MB result limit; returns the error message or null. */
+export function compressedImageError(blob: { size: number }): string | null {
+  return blob.size > IMAGE_UPLOAD_MAX_BYTES ? IMAGE_STILL_TOO_BIG_MESSAGE : null;
+}
+
+/** Check of the picked file before any conversion/compression; returns the error message or null. */
+export function imageSourceError(file: { name: string; type: string; size: number }): string | null {
+  if (!isHeicFile(file) && !(IMAGE_UPLOAD_TYPES as readonly string[]).includes(file.type)) {
+    return IMAGE_UNSUPPORTED_MESSAGE;
+  }
+  if (file.size > IMAGE_SOURCE_MAX_BYTES) return IMAGE_SOURCE_TOO_BIG_MESSAGE;
   return null;
 }
 
@@ -80,9 +91,10 @@ export function useImageAssets({ mode, templateId, initialAssets, persistence, o
     async (file: File): Promise<number | null> => {
       if (busyRef.current) return null;
       setErrorMessage(null);
-      // Type first; size is checked after compression so large phone photos still fit 5 MB.
-      if (imageUploadError({ type: file.type, size: 0 }) || file.size > IMAGE_SOURCE_MAX_BYTES) {
-        setErrorMessage(IMAGE_TOO_BIG_MESSAGE);
+      // Type and 25 MB source limit first; the 5 MB limit is checked after compression.
+      const sourceError = imageSourceError(file);
+      if (sourceError) {
+        setErrorMessage(sourceError);
         return null;
       }
       const order = nextFreeImageOrder(usedImageOrders);
@@ -94,13 +106,23 @@ export function useImageAssets({ mode, templateId, initialAssets, persistence, o
       busyRef.current = true;
       setUploading(true);
       try {
-        const blob = await compressImageForUpload(file);
-        const invalid = imageUploadError(blob);
+        let source: File = file;
+        if (isHeicFile(file)) {
+          try {
+            const jpeg = await convertHeicToJpeg(file);
+            source = new File([jpeg], nameForBlob(file.name || `image_${order}`, 'image/jpeg'), { type: 'image/jpeg' });
+          } catch {
+            setErrorMessage(HEIC_FAILED_MESSAGE);
+            return null;
+          }
+        }
+        const blob = await compressImageForUpload(source);
+        const invalid = compressedImageError(blob);
         if (invalid) {
           setErrorMessage(invalid);
           return null;
         }
-        const name = nameForBlob(file.name || `image_${order}`, blob.type);
+        const name = nameForBlob(source.name || `image_${order}`, blob.type);
 
         if (mode !== 'edit' || !templateId) {
           upsertLocalAsset('image', order, blob, name);

@@ -32,3 +32,32 @@ test('toolbar hides when the element is scrolled out of view or missing', () => 
   assert.strictEqual(toolbarPlacement({ x: 0, y: 900, width: 100, height: 50 }, OPTS), null);
   assert.strictEqual(toolbarPlacement({ x: 0, y: 10, width: 0, height: 0 }, OPTS), null);
 });
+
+test('toolbar never covers the element unless pinned', () => {
+  const rects = [
+    { x: 10, y: 5, width: 100, height: 40 },
+    { x: 10, y: 400, width: 100, height: 60 },
+    { x: 10, y: 790, width: 100, height: 50 },
+    { x: 10, y: 20, width: 100, height: 800 },
+    { x: 10, y: -50, width: 100, height: 900 },
+  ];
+  for (const r of rects) {
+    const p = toolbarPlacement(r, OPTS);
+    assert.ok(p, JSON.stringify(r));
+    const elTop = OPTS.offsetY + r.y * OPTS.scale;
+    const elBottom = elTop + r.height * OPTS.scale;
+    const overlaps = p.top < elBottom && p.top + OPTS.toolbarH > elTop;
+    if (p.pinned) {
+      assert.strictEqual(p.top, OPTS.offsetY + OPTS.gap);
+      assert.strictEqual(p.below, false);
+    } else {
+      assert.strictEqual(overlaps, false, `overlap for ${JSON.stringify(r)}`);
+      assert.ok(p.top + OPTS.toolbarH <= OPTS.offsetY + OPTS.frameH * OPTS.scale);
+    }
+  }
+});
+
+test('toolbar pins to the frame top when neither side fits', () => {
+  const p = toolbarPlacement({ x: 0, y: 30, width: 100, height: 800 }, OPTS);
+  assert.deepStrictEqual(p, { left: 4.5 + 50 * 0.5, top: 4.5 + 8, below: false, pinned: true });
+});

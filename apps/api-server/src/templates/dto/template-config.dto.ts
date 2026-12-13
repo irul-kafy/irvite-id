@@ -522,7 +522,7 @@ export class CanvasElementDto {
 
   @IsOptional()
   @IsString()
-  @Matches(/^#[0-9A-Fa-f]{6}$/)
+  @Matches(/^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/)
   bgColor?: string;
 
   @IsOptional()
@@ -530,12 +530,33 @@ export class CanvasElementDto {
   textEffect?: 'none' | 'shadow' | 'lift' | 'hollow' | 'outline' | 'echo' | 'neon' | 'bg';
 
   @IsOptional()
-  @IsIn(['none', 'arch', 'circle', 'square'])
-  frameShape?: 'none' | 'arch' | 'circle' | 'square';
+  @IsIn(['none', 'arch', 'circle', 'square', 'rounded'])
+  frameShape?: 'none' | 'arch' | 'circle' | 'square' | 'rounded';
 
   @IsOptional()
-  @IsIn(['none', 'glow', 'drop', 'float', 'outline', 'hard'])
-  shadow?: 'none' | 'glow' | 'drop' | 'float' | 'outline' | 'hard';
+  @IsNumber()
+  @Min(0)
+  @Max(200)
+  cornerRadiusPx?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(40)
+  borderWidthPx?: number;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/)
+  borderColor?: string;
+
+  @IsOptional()
+  @IsIn(['cover', 'contain'])
+  fit?: 'cover' | 'contain';
+
+  @IsOptional()
+  @IsIn(['none', 'glow', 'drop', 'float', 'outline', 'hard', 'soft'])
+  shadow?: 'none' | 'glow' | 'drop' | 'float' | 'outline' | 'hard' | 'soft';
 
   @IsOptional()
   @IsIn(['off', 'open', 'scroll'])
@@ -619,6 +640,13 @@ export class BlockHeightDto {
   @Min(120)
   @Max(2400)
   px?: number;
+
+  /** Minimum design height of an `auto` block (keeps the height of upgraded legacy blocks). */
+  @IsOptional()
+  @IsNumber()
+  @Min(120)
+  @Max(2400)
+  minPx?: number;
 }
 
 export class BlockOverlayDto {
@@ -783,6 +811,10 @@ export class TemplateConfigDto {
   @IsOptional()
   @IsIn(['legacy', 'blocks'])
   layoutMode?: 'legacy' | 'blocks';
+
+  @IsOptional()
+  @IsIn([1, 2])
+  renderRevision?: 1 | 2;
 
   @IsOptional()
   @IsArray()

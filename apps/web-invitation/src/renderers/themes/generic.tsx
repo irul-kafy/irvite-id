@@ -33,6 +33,8 @@ import { resolveBindingText as resolveBoundText } from '../blocks/bindings';
 import { BlocksRenderer, type ElementTransformPatch } from '../blocks/BlocksRenderer';
 import { InteractiveBlockElementBox } from '../blocks/InteractiveBlockElementBox';
 import { resolvePhotoFrameSrc } from '../blocks/photo-frame';
+import { PhotoFrame } from '../blocks/PhotoFrame';
+import { scrollToBlockForAction } from '../blocks/button-actions';
 import type { CanvasWidgetKey } from '../../preview/preview-types';
 import './generic-theme.css';
 
@@ -875,12 +877,18 @@ export default function GenericTheme({
             ? FONT_MAP[el.fontFamily]
             : bodyFontClass;
 
+    const textEffect = config.renderRevision === 2 && el.textEffect !== 'none' ? el.textEffect : undefined;
+
     switch (el.kind) {
       case 'text':
         return (
           <div
             className={fontClass}
+            data-text-effect={textEffect}
             style={{
+              ...(textEffect
+                ? { ['--gt-te-color' as string]: el.color || textColor, ['--gt-te-bg' as string]: el.bgColor || undefined }
+                : {}),
               fontSize: `${el.fontSizePx}px`,
               fontWeight: el.fontWeight,
               fontStyle: el.fontStyle,
@@ -901,6 +909,9 @@ export default function GenericTheme({
             resolveTemplateAsset(templateOrnaments.find((o) => o.order === order)?.src),
           fallback: () => resolveMediaSrc(heroSlotPhoto?.src) || resolveTemplateAsset(templateBackground?.src),
         });
+        if (config.renderRevision === 2) {
+          return <PhotoFrame src={frameImgSrc} element={el} primaryColor={el.color || primaryColor} />;
+        }
         return (
           <HeroArch
             heroImageSrc={frameImgSrc}
@@ -923,6 +934,12 @@ export default function GenericTheme({
             }}
             onClick={() => {
               if (el.buttonAction === 'open-cover') onOpenCover();
+              else if (
+                !isPreview &&
+                (el.buttonAction === 'scroll-rsvp' || el.buttonAction === 'scroll-map')
+              ) {
+                scrollToBlockForAction(config.blocks ?? [], el.buttonAction);
+              }
             }}
           >
             {el.text || 'Buka Undangan'}
@@ -1307,6 +1324,7 @@ export default function GenericTheme({
         >
           <BlocksRenderer
             blocks={config.blocks}
+            renderRevision={config.renderRevision}
             isOpened={
               isPreview && scrollToBlockId && config.blocks[0]?.id === scrollToBlockId
                 ? false

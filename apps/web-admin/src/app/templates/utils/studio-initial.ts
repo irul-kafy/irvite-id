@@ -12,6 +12,8 @@ import {
 } from './template-studio-model';
 import { FIXED_CATALOG_TEMPLATES } from './catalog-registry';
 import { isBlocksConfig, legacyConfigToBlocks } from './legacy-to-blocks';
+import { createBlock } from './studio-blocks';
+import { upgradeToRevision2 } from './render-revision';
 
 export interface InitialStudio {
   original: EditorSnapshot;
@@ -19,18 +21,36 @@ export interface InitialStudio {
   converted: boolean;
 }
 
+/**
+ * A blank "Buat baru" template: catalog theme/typography/sampleData, blocks cover + custom, both empty.
+ * `sections` stays as in the catalog config because validation (studio and API) still requires an
+ * enabled eventDetails entry there, even in blocks mode.
+ */
+export function createBlankStudioConfig(): TemplateConfigV1 {
+  const base = FIXED_CATALOG_TEMPLATES[0].config;
+  return {
+    ...JSON.parse(JSON.stringify(base)),
+    layoutMode: 'blocks',
+    renderRevision: 2,
+    blocks: [createBlock('cover'), createBlock('custom')],
+  } as TemplateConfigV1;
+}
+
 export function buildStudioInitial(
   mode: 'create' | 'edit',
   storedName?: string,
   storedConfig?: TemplateConfigV1 | null,
 ): InitialStudio {
-  const raw = storedConfig || FIXED_CATALOG_TEMPLATES[0].config;
+  const raw = storedConfig || (mode === 'create' ? createBlankStudioConfig() : FIXED_CATALOG_TEMPLATES[0].config);
   const name = storedName || (mode === 'create' ? 'Template Baru' : 'Untitled Template');
   if (isBlocksConfig(raw)) {
     const snap = createEditorSnapshot(name, raw);
-    return { original: snap, editing: snap, converted: false };
+    const upgraded = upgradeToRevision2(snap.config, 'blocks');
+    const editing = upgraded === snap.config ? snap : { ...snap, config: upgraded };
+    // `converted` only drives the legacy-conversion banner; a revision upgrade is silent.
+    return { original: snap, editing, converted: false };
   }
   const original = createEditorSnapshot(name, hydrateCanvasElementsFromConfig(raw));
-  const editing = createEditorSnapshot(name, legacyConfigToBlocks(original.config));
+  const editing = createEditorSnapshot(name, upgradeToRevision2(legacyConfigToBlocks(original.config), 'legacy'));
   return { original, editing, converted: true };
 }

@@ -32,6 +32,7 @@ export const ALLOWED_FONTS = [
 const DEFAULT_CONFIG = {
   version: 1,
   layoutMode: "legacy" as "legacy" | "blocks",
+  renderRevision: 1 as 1 | 2,
   theme: {
     primaryColor: "#111827",
     secondaryColor: "#4b5563",
@@ -167,8 +168,16 @@ export interface NormalizedCanvasElement {
   color?: string;
   bgColor?: string;
   textEffect: 'none' | 'shadow' | 'lift' | 'hollow' | 'outline' | 'echo' | 'neon' | 'bg';
-  frameShape: 'none' | 'arch' | 'circle' | 'square';
-  shadow: 'none' | 'glow' | 'drop' | 'float' | 'outline' | 'hard';
+  frameShape: 'none' | 'arch' | 'circle' | 'square' | 'rounded';
+  /** Photo corner radius px (0..200). Undefined = renderer default 16. */
+  cornerRadiusPx?: number;
+  /** Photo border width px (0..40). Undefined = renderer default 0. */
+  borderWidthPx?: number;
+  /** `#RRGGBB` or `#RRGGBBAA`. */
+  borderColor?: string;
+  /** Undefined = renderer default cover. */
+  fit?: 'cover' | 'contain';
+  shadow: 'none' | 'glow' | 'drop' | 'float' | 'outline' | 'hard' | 'soft';
   enterTrigger: 'off' | 'open' | 'scroll';
   enterEffect: 'none' | 'fadeIn' | 'fadeInUp' | 'fadeInDown' | 'fadeInLeft' | 'fadeInRight' | 'zoomIn' | 'rollIn' | 'backInUp';
   enterDelaySec: number;
@@ -207,6 +216,7 @@ export interface NormalizedBlock {
 
 export interface NormalizedTemplateConfig {
   layoutMode: "legacy" | "blocks";
+  renderRevision: 1 | 2;
   blocks?: NormalizedBlock[];
   version: number;
   theme: {
@@ -252,6 +262,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 
 const HEX6 = /^#[0-9a-fA-F]{6}$/;
+const HEX6_OR_8 = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;
+
+export function isHexColorWithAlpha(v: string): boolean {
+  return HEX6_OR_8.test(v);
+}
 
 const BLOCK_KINDS: readonly StudioBlockKind[] = [
   "cover", "custom", "greeting", "eventDetails", "countdown", "gallery",
@@ -270,6 +285,10 @@ const WIDGET_KEYS: readonly CanvasWidgetKey[] = [
 
 function hexOrUndef(val: unknown): string | undefined {
   return typeof val === "string" && HEX6.test(val) ? val : undefined;
+}
+
+function hexAlphaOrUndef(val: unknown): string | undefined {
+  return typeof val === "string" && HEX6_OR_8.test(val) ? val : undefined;
 }
 
 function optStr(val: unknown, max: number): string | undefined {
@@ -293,6 +312,14 @@ function normalizeGradient(val: unknown): { from: string; to: string; angle: num
 function normalizeBlockHeight(val: unknown, kind: StudioBlockKind): BlockHeight {
   const fallback = kind === "cover" ? "screen" : "auto";
   const mode = isRecord(val) ? oneOf(val.mode, ["auto", "screen", "fixed"] as const, fallback) : fallback;
+  if (mode === "auto") {
+    const rawMin = isRecord(val) ? val.minPx : undefined;
+    if (typeof rawMin !== "number" || !Number.isFinite(rawMin)) return { mode };
+    return {
+      mode,
+      minPx: clampNum(rawMin, BLOCK_LIMITS.fixedHeightMin, BLOCK_LIMITS.fixedHeightMax, BLOCK_LIMITS.fixedHeightMin),
+    };
+  }
   if (mode !== "fixed") return { mode };
   const px = isRecord(val)
     ? clampNum(val.px, BLOCK_LIMITS.fixedHeightMin, BLOCK_LIMITS.fixedHeightMax, 600)
@@ -390,10 +417,14 @@ function normalizeBlockElement(item: Record<string, unknown>, index: number): No
     fontStyle: oneOf(item.fontStyle, ["normal", "italic"] as const, "normal"),
     textAlign: oneOf(item.textAlign, ["left", "center", "right"] as const, "center"),
     color: hexOrUndef(item.color),
-    bgColor: hexOrUndef(item.bgColor),
+    bgColor: hexAlphaOrUndef(item.bgColor),
     textEffect: oneOf(item.textEffect, ["none", "shadow", "lift", "hollow", "outline", "echo", "neon", "bg"] as const, "none"),
-    frameShape: oneOf(item.frameShape, ["none", "arch", "circle", "square"] as const, "none"),
-    shadow: oneOf(item.shadow, ["none", "glow", "drop", "float", "outline", "hard"] as const, "none"),
+    frameShape: oneOf(item.frameShape, ["none", "arch", "circle", "square", "rounded"] as const, "none"),
+    cornerRadiusPx: optClamp(item.cornerRadiusPx, 0, 200),
+    borderWidthPx: optClamp(item.borderWidthPx, 0, 40),
+    borderColor: hexAlphaOrUndef(item.borderColor),
+    fit: item.fit === "cover" || item.fit === "contain" ? item.fit : undefined,
+    shadow: oneOf(item.shadow, ["none", "glow", "drop", "float", "outline", "hard", "soft"] as const, "none"),
     enterTrigger: oneOf(item.enterTrigger, ["off", "open", "scroll"] as const, "open"),
     enterEffect: oneOf(item.enterEffect, ["none", "fadeIn", "fadeInUp", "fadeInDown", "fadeInLeft", "fadeInRight", "zoomIn", "rollIn", "backInUp"] as const, "fadeIn"),
     enterDelaySec: clampNum(item.enterDelaySec, 0, 5, 0),
@@ -487,6 +518,8 @@ export function normalizeConfig(rawConfig: unknown): NormalizedTemplateConfig {
     }
     return config;
   }
+
+  config.renderRevision = rawConfig.renderRevision === 2 ? 2 : 1;
 
   if (isRecord(rawConfig.theme)) {
     const safeHex = (val: unknown, fallback: string) =>

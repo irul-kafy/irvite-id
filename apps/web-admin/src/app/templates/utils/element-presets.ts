@@ -86,7 +86,7 @@ function freeSpec(kind: ElementPresetKind, theme: ThemeColors): FreeSpec {
     case 'date':
       return { kind: 'text', width: 300, bindingKey: 'eventDate', fontFamily: 'body', fontSizePx: 18, textAlign: 'center', color: theme.primaryColor };
     case 'photo':
-      return { kind: 'photoFrame', width: 240, heightPx: 300, frameShape: 'square', shadow: 'none', color: theme.primaryColor };
+      return { kind: 'photoFrame', width: 240, heightPx: 300, frameShape: 'none', fit: 'cover', shadow: 'none', color: theme.primaryColor };
     case 'frame':
       return { kind: 'photoFrame', width: 200, heightPx: 260, frameShape: 'arch', shadow: 'drop', color: theme.primaryColor };
     case 'shape':
@@ -134,6 +134,8 @@ export function createElementPreset(
       zIndex: Z_INDEX_MIN,
       opacity: 1,
       widgetKey,
+      enterTrigger: 'off',
+      animation: 'none',
     };
   }
 
@@ -157,6 +159,8 @@ export function createElementPreset(
     anchorY,
     zIndex: DEFAULT_Z_INDEX,
     opacity: opacity ?? 1,
+    enterTrigger: 'off',
+    animation: 'none',
   };
 }
 

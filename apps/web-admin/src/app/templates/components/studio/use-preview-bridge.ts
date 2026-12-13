@@ -16,6 +16,8 @@ export interface ElementTransformPatch {
   x?: number;
   y?: number;
   width?: number;
+  heightPx?: number;
+  fontSizePx?: number;
   rotation?: number;
   anchorY?: AnchorY;
 }
@@ -61,10 +63,17 @@ export function sanitizeTransformPatch(raw: unknown): ElementTransformPatch | nu
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
   const out: ElementTransformPatch = {};
-  for (const key of ['x', 'y', 'width', 'rotation'] as const) {
+  for (const key of ['width', 'rotation'] as const) {
     const v = r[key];
     if (typeof v === 'number' && Number.isFinite(v)) out[key] = v;
   }
+  // x/y stay inside the API range (-200..2600) so a save never returns 400.
+  for (const key of ['x', 'y'] as const) {
+    const v = r[key];
+    if (typeof v === 'number' && Number.isFinite(v)) out[key] = Math.min(2600, Math.max(-200, v));
+  }
+  if (typeof r.heightPx === 'number' && Number.isFinite(r.heightPx)) out.heightPx = Math.min(2400, Math.max(8, r.heightPx));
+  if (typeof r.fontSizePx === 'number' && Number.isFinite(r.fontSizePx)) out.fontSizePx = Math.min(72, Math.max(10, r.fontSizePx));
   if (typeof r.anchorY === 'string' && (ANCHORS as readonly string[]).includes(r.anchorY)) {
     out.anchorY = r.anchorY as AnchorY;
   }

@@ -46,13 +46,6 @@ function validateBlocks(config: TemplateConfigDto): void {
       'Exactly one cover block is required and it must be first',
     );
   }
-  const details = blocks.filter((b) => b.kind === 'eventDetails');
-  if (details.length === 0 || details.some((b) => b.hidden)) {
-    throw new BadRequestException(
-      'The eventDetails block must be present and visible',
-    );
-  }
-
   let total = 0;
   const widgetCounts = new Map<string, number>();
   for (const block of blocks) {

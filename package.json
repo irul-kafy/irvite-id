@@ -15,9 +15,11 @@
     "schema:report": "node scripts/schema-sync.cjs --report",
     "test:smoke": "node apps/api-server/scripts/smoke-local.cjs",
     "test:smoke:unit": "node --test apps/api-server/scripts/smoke-local.test.cjs",
-    "test:tooling": "node --test apps/api-server/scripts/tooling-dependencies.test.cjs"
+    "test:tooling": "node --test apps/api-server/scripts/tooling-dependencies.test.cjs",
+    "test:visual": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "prisma": "^5.22.0",
     "tsx": "4.23.15",
     "turbo": "^2.10.11"

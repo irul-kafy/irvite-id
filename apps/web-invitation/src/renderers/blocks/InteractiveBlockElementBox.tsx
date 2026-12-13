@@ -4,23 +4,45 @@ import React, { useRef, useState } from 'react';
 import { BLOCK_LIMITS } from '../../utils/config-normalizer';
 import { autoDesignHeightPx } from './block-layout';
 import type { ElementTransformPatch, FreeElementBoxProps } from './BlocksRenderer';
-import { anchorAfterDrop, applyMove, applyResize, applyRotate } from './drag-math';
+import {
+  anchorAfterDrop,
+  applyMove,
+  applyResizeBox,
+  applyRotate,
+  clampIntoFrame,
+  handlesFor,
+  resizeModeOf,
+  textScaleFactor,
+  visualHandle,
+  type HandleId,
+  type Rect,
+} from './drag-math';
 
-/** Height assumed for an element without `heightPx`; same value `block-layout` uses. */
+/** Height assumed when an element has no `heightPx` and cannot be measured; same value `block-layout` uses. */
 const ESTIMATED_ELEMENT_HEIGHT_PX = 60;
+/** Frame width in design px (see `BLOCK_LIMITS.refWidth`). */
+const FRAME_WIDTH_PX = BLOCK_LIMITS.refWidth;
+const MIN_FONT_SIZE_PX = 10;
+const MAX_FONT_SIZE_PX = 72;
 /** Pointer travel (client px) below which a press counts as a click, not a drag. */
 const DRAG_THRESHOLD_PX = 2;
 
-type HandleId = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
 type DragMode = 'move' | 'rotate' | HandleId;
 
-const HANDLES: HandleId[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 const HANDLE_CURSOR: Record<HandleId, string> = {
   nw: 'nwse-resize', n: 'ns-resize', ne: 'nesw-resize', e: 'ew-resize',
   se: 'nwse-resize', s: 'ns-resize', sw: 'nesw-resize', w: 'ew-resize',
 };
 
-type LiveRect = { x: number; y: number; width: number; rotation: number };
+type LiveRect = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation: number;
+  /** Text corner drag: proportional factor applied to the content (live preview and fontSizePx on commit). */
+  textFactor?: number;
+};
 
 function designHeightOf(block: FreeElementBoxProps['block']): number {
   if (block.height.mode === 'screen') return BLOCK_LIMITS.refHeight;
@@ -56,13 +78,30 @@ export function InteractiveBlockElementBox({
     e.preventDefault();
 
     const start = { clientX: e.clientX, clientY: e.clientY };
-    const base = { x: element.x, y: element.y, width: element.width, rotation: element.rotation ?? 0 };
+    const resizeMode = resizeModeOf(element.kind);
+    const isText = resizeMode === 'text';
+    const measured = rootRef.current && scale > 0 ? rootRef.current.offsetHeight / scale : 0;
+    const baseHeight =
+      element.heightPx !== undefined && element.heightPx > 0
+        ? element.heightPx
+        : measured > 0
+          ? measured
+          : ESTIMATED_ELEMENT_HEIGHT_PX;
+    const base: Rect = {
+      x: element.x,
+      y: element.y,
+      width: element.width,
+      height: baseHeight,
+      rotation: element.rotation ?? 0,
+    };
+    const baseFont = element.fontSizePx > 0 ? element.fontSizePx : 16;
+    const designHeight = designHeightOf(block);
+    // Auto blocks grow with content: no block-derived upper bound for y.
+    const clampHeight = block.height.mode === 'auto' ? null : designHeight;
     const rect = rootRef.current?.getBoundingClientRect();
     const center = rect
       ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
       : { x: e.clientX, y: e.clientY };
-    const heightPx = element.heightPx ?? ESTIMATED_ELEMENT_HEIGHT_PX;
-    const rad = (-base.rotation * Math.PI) / 180;
     let latest: LiveRect | null = null;
     let moved = false;
 
@@ -71,20 +110,30 @@ export function InteractiveBlockElementBox({
       const dyC = ev.clientY - start.clientY;
       if (mode === 'move') {
         const p = applyMove({ x: base.x, y: base.y }, { dx: dxC, dy: dyC }, scale);
-        return { ...base, x: p.x, y: p.y };
+        const c = clampIntoFrame({ ...p, width: base.width, height: base.height }, FRAME_WIDTH_PX, clampHeight);
+        return { ...base, x: c.x, y: c.y };
       }
       if (mode === 'rotate') {
         return { ...base, rotation: applyRotate(center, { x: ev.clientX, y: ev.clientY }) };
       }
-      // Resize: project the pointer delta onto the element's own axes.
-      const dx = dxC * Math.cos(rad) - dyC * Math.sin(rad);
-      const dy = dxC * Math.sin(rad) + dyC * Math.cos(rad);
-      const leftSide = mode === 'w' || mode === 'nw' || mode === 'sw';
-      const growth = mode === 'n' ? -dy : mode === 's' ? dy : leftSide ? -dx : dx;
-      const width = applyResize(base.width, growth, scale);
-      // Left-side handles keep the right edge fixed.
-      const x = leftSide ? base.x + (base.width - width) : base.x;
-      return { ...base, x, width };
+      // The box is mirrored on screen when flipped; resolve the side that was really grabbed.
+      const handle = visualHandle(mode, Boolean(element.flipX), Boolean(element.flipY));
+      const isCorner = handle.length === 2;
+      const keepRatio = isText ? true : resizeMode === 'box' ? !ev.shiftKey : false;
+      let next = applyResizeBox(base, handle, { dx: dxC, dy: dyC }, scale, { keepRatio });
+      let textFactor: number | undefined;
+      if (isText && isCorner) {
+        const raw = textScaleFactor(base, next);
+        const fontSize = Math.min(MAX_FONT_SIZE_PX, Math.max(MIN_FONT_SIZE_PX, Math.round(baseFont * raw)));
+        textFactor = fontSize / baseFont;
+        if (Math.abs(textFactor - raw) > 1e-6) {
+          // Clamped: the box follows the clamped factor instead of the pointer.
+          const w = Math.max(1, Math.round(base.width * textFactor));
+          next = applyResizeBox(base, handle, { dx: dxC, dy: dyC }, scale, { keepRatio, minW: w, maxW: w });
+        }
+      }
+      const c = clampIntoFrame(next, FRAME_WIDTH_PX, clampHeight);
+      return { x: c.x, y: c.y, width: next.width, height: next.height, rotation: base.rotation, textFactor };
     };
 
     const handleMove = (ev: PointerEvent) => {
@@ -104,12 +153,17 @@ export function InteractiveBlockElementBox({
       if (mode === 'move') {
         patch.x = latest.x;
         patch.y = latest.y;
-        patch.anchorY = anchorAfterDrop(latest.y + heightPx / 2, designHeightOf(block));
+        patch.anchorY = anchorAfterDrop(latest.y + base.height / 2, designHeight);
       } else if (mode === 'rotate') {
         patch.rotation = latest.rotation;
       } else {
         patch.width = latest.width;
         if (latest.x !== base.x) patch.x = latest.x;
+        if (latest.y !== base.y) patch.y = latest.y;
+        if (resizeMode === 'box' && latest.height !== base.height) patch.heightPx = latest.height;
+        if (latest.textFactor !== undefined) {
+          patch.fontSizePx = Math.min(MAX_FONT_SIZE_PX, Math.max(MIN_FONT_SIZE_PX, Math.round(baseFont * latest.textFactor)));
+        }
       }
       onTransformElement(block.id, element.id, patch);
     };
@@ -122,6 +176,8 @@ export function InteractiveBlockElementBox({
   const x = live?.x ?? element.x;
   const y = live?.y ?? element.y;
   const width = live?.width ?? element.width;
+  const liveHeight = live && resizeModeOf(element.kind) === 'box' ? live.height : undefined;
+  const textFactor = live?.textFactor;
   const rotation = live?.rotation ?? element.rotation ?? 0;
 
   const transforms: string[] = [];
@@ -140,7 +196,12 @@ export function InteractiveBlockElementBox({
         left: `${box.left + (x - element.x) * scale}px`,
         top: `${box.top + (y - element.y) * scale}px`,
         width: `${width * scale}px`,
-        height: element.heightPx !== undefined ? `${element.heightPx * scale}px` : undefined,
+        height:
+          liveHeight !== undefined
+            ? `${liveHeight * scale}px`
+            : element.heightPx !== undefined
+              ? `${element.heightPx * scale}px`
+              : undefined,
         zIndex: element.zIndex,
         opacity: element.opacity,
         transform: transforms.length ? transforms.join(' ') : undefined,
@@ -150,12 +211,22 @@ export function InteractiveBlockElementBox({
       onPointerDown={(e) => startDrag(e, 'move')}
       onClick={isPreview ? (e) => e.stopPropagation() : undefined}
     >
-      <div className="gt-free-el__content" style={{ width: `${width}px`, zoom: scale }}>
+      <div
+        className="gt-free-el__content"
+        // Live box resize (preview only): lets the photo frame follow the dragged height.
+        data-live-height={liveHeight !== undefined ? 'true' : undefined}
+        style={{
+          ...(liveHeight !== undefined ? ({ '--gt-live-height': `${liveHeight}px` } as React.CSSProperties) : null),
+          // Text corner drag: keep the wrapping width and scale the glyphs live.
+          width: `${textFactor !== undefined ? element.width : width}px`,
+          zoom: textFactor !== undefined ? scale * textFactor : scale,
+        }}
+      >
         {children}
       </div>
       {isPreview && isSelected && canEdit && (
         <>
-          {HANDLES.map((h) => (
+          {handlesFor(resizeModeOf(element.kind)).map((h) => (
             <span
               key={h}
               className={`gt-blk-handle gt-blk-handle--${h}`}

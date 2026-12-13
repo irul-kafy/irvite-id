@@ -162,8 +162,16 @@ export interface CanvasElement {
   color?: string;
   bgColor?: string;
   textEffect?: 'none' | 'shadow' | 'lift' | 'hollow' | 'outline' | 'echo' | 'neon' | 'bg';
-  frameShape?: 'none' | 'arch' | 'circle' | 'square';
-  shadow?: 'none' | 'glow' | 'drop' | 'float' | 'outline' | 'hard';
+  frameShape?: 'none' | 'arch' | 'circle' | 'square' | 'rounded';
+  /** Photo corner radius in px (0..200, default 16). */
+  cornerRadiusPx?: number;
+  /** Photo border width in px (0..40, default 0). */
+  borderWidthPx?: number;
+  /** `#RRGGBB` or `#RRGGBBAA`. */
+  borderColor?: string;
+  /** Photo fit inside its box (default cover). */
+  fit?: 'cover' | 'contain';
+  shadow?: 'none' | 'glow' | 'drop' | 'float' | 'outline' | 'hard' | 'soft';
   enterTrigger?: 'off' | 'open' | 'scroll';
   enterEffect?: 'none' | 'fadeIn' | 'fadeInUp' | 'fadeInDown' | 'fadeInLeft' | 'fadeInRight' | 'zoomIn' | 'rollIn' | 'backInUp';
   enterDelaySec?: number;
@@ -193,6 +201,8 @@ export interface TemplateConfigV1 {
   animatedLayers?: AnimatedLayerConfig[];
   canvasElements?: CanvasElement[];
   layoutMode?: 'legacy' | 'blocks';
+  /** 1 = original rendering, 2 = fixed rendering. Missing means 1. */
+  renderRevision?: 1 | 2;
   blocks?: StudioBlock[];
   sampleData?: TemplateSampleData;
 }
@@ -359,6 +369,13 @@ export function isValidHexColor(value: string): boolean {
   return HEX_COLOR_REGEX.test(value);
 }
 
+const HEX_COLOR_ALPHA_REGEX = /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/;
+
+/** `#RRGGBB` or `#RRGGBBAA` (only bgColor and borderColor accept alpha). */
+export function isValidHexColorAlpha(value: string): boolean {
+  return HEX_COLOR_ALPHA_REGEX.test(value);
+}
+
 export function updateThemeColor(
   config: TemplateConfigV1,
   colorKey: ThemeColorKey,
@@ -467,6 +484,9 @@ export function isEditorDirty(initial: EditorSnapshot, current: EditorSnapshot):
 
 // ── Payload ──
 
+/** Render revision stamped on every blocks config saved by the studio. */
+export const CURRENT_RENDER_REVISION = 2 as const;
+
 export function buildTemplatePayload(
   snapshot: EditorSnapshot,
   mode: 'create' | 'edit',
@@ -477,6 +497,9 @@ export function buildTemplatePayload(
     sections: normalizeSectionOrder(
       [...snapshot.config.sections].sort((a, b) => a.order - b.order)
     ),
+    ...(snapshot.config.layoutMode === 'blocks'
+      ? { renderRevision: CURRENT_RENDER_REVISION }
+      : {}),
   };
 
   if (mode === 'create') {
