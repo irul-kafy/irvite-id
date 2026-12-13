@@ -184,3 +184,37 @@ test('resize: e handle on a 45 degree photo keeps the west edge fixed', async ({
   expect(Math.abs(after.x - before.x), 'patch west edge x').toBeLessThanOrEqual(1);
   expect(Math.abs(after.y - before.y), 'patch west edge y').toBeLessThanOrEqual(1);
 });
+
+test('resize: the photo frame follows the live box height during a corner drag', async ({ page }) => {
+  await open(page, '/dev/render', {
+    config: resizeRotatedConfig(),
+    assets: { 0: photoShapesAssets()[3] },
+    opened: true,
+    interactive: true,
+  });
+  const wrapper = page.locator('[data-element-id="resize_photo"]');
+  await wrapper.click();
+  const handle = wrapper.locator('.gt-blk-handle--se');
+  await expect(handle).toBeVisible();
+  const b = (await handle.boundingBox())!;
+  const start = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+
+  const ratio = () =>
+    page.evaluate(() => {
+      const box = document.querySelector<HTMLElement>('[data-element-id="resize_photo"]')!;
+      const frame = box.querySelector('img')!.parentElement as HTMLElement;
+      return { box: box.offsetHeight, frame: frame.offsetHeight };
+    });
+  const before = await ratio();
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 20, start.y + 20, { steps: 4 });
+  await page.mouse.move(start.x + 60, start.y + 60, { steps: 4 });
+  const during = await ratio();
+  await page.mouse.up();
+
+  expect(during.box, 'the box really grew').toBeGreaterThan(before.box + 5);
+  const r0 = before.frame / before.box;
+  const r1 = during.frame / during.box;
+  expect(Math.abs(r1 - r0), 'frame height follows the box').toBeLessThanOrEqual(0.02);
+});

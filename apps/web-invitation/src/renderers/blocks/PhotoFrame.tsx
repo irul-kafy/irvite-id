@@ -14,7 +14,7 @@ export function PhotoFrame({
 }) {
   const { box, img } = photoFrameStyle(element);
   return (
-    <div style={box} aria-hidden="true">
+    <div style={box} data-photo-frame="" aria-hidden="true">
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={src} alt="" draggable={false} style={img} />

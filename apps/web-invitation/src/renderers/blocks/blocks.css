@@ -85,6 +85,8 @@
 
 /* Interactive px box handles (preview only) */
 .gt-free-el--interactive { user-select: none; }
+/* Live resize in the studio preview: the photo frame fills the dragged box height. */
+.gt-free-el__content[data-live-height] [data-photo-frame] { height: var(--gt-live-height) !important; }
 .gt-blk-handle {
   position: absolute;
   width: 10px;

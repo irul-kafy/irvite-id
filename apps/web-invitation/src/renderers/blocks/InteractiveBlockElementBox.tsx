@@ -213,7 +213,10 @@ export function InteractiveBlockElementBox({
     >
       <div
         className="gt-free-el__content"
+        // Live box resize (preview only): lets the photo frame follow the dragged height.
+        data-live-height={liveHeight !== undefined ? 'true' : undefined}
         style={{
+          ...(liveHeight !== undefined ? ({ '--gt-live-height': `${liveHeight}px` } as React.CSSProperties) : null),
           // Text corner drag: keep the wrapping width and scale the glyphs live.
           width: `${textFactor !== undefined ? element.width : width}px`,
           zoom: textFactor !== undefined ? scale * textFactor : scale,
