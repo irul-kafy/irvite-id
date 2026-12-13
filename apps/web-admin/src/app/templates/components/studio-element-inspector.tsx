@@ -5,9 +5,10 @@ import type {
   CanvasBindingKey,
   CanvasElement,
 } from '../utils/template-studio-model';
-import { BLOCK_LIMITS, type AnchorY, type StudioBlock } from '../utils/studio-blocks';
+import { designHeightOfBlock, type AnchorY, type StudioBlock } from '../utils/studio-blocks';
 import { canRemoveElement, type StudioAction } from '../utils/studio-reducer';
-import { Field, InspectorTabs, NumberBox, Seg, Slider, Toggle } from './studio/inspector-controls';
+import { clampElementPatch, ELEMENT_KIND_ICON_PATHS } from '../utils/element-geometry';
+import { ColorBox, Field, InspectorTabs, NumberBox, Seg, Slider, Toggle, hexOr } from './studio/inspector-controls';
 
 const BLOCKS_BINDING_KEYS: readonly CanvasBindingKey[] = [
   'none',
@@ -60,6 +61,92 @@ interface ElementTabBodyProps {
   onPatch: ElementPatchFn;
   /** Orders of the template's `image` assets (photoFrame). */
   imageOrders?: readonly number[];
+}
+
+const PHOTO_SHAPES: ReadonlyArray<{ id: NonNullable<CanvasElement['frameShape']>; label: string }> = [
+  { id: 'none', label: 'Asli' },
+  { id: 'rounded', label: 'Sudut membulat' },
+  { id: 'circle', label: 'Bulat' },
+  { id: 'arch', label: 'Lengkung' },
+];
+
+const PHOTO_FITS: ReadonlyArray<{ id: NonNullable<CanvasElement['fit']>; label: string }> = [
+  { id: 'cover', label: 'Penuh' },
+  { id: 'contain', label: 'Utuh' },
+];
+
+const PHOTO_SHADOWS: ReadonlyArray<{ id: NonNullable<CanvasElement['shadow']>; label: string }> = [
+  { id: 'none', label: 'Tidak ada' },
+  { id: 'soft', label: 'Lembut' },
+  { id: 'drop', label: 'Jatuh' },
+  { id: 'float', label: 'Melayang' },
+  { id: 'glow', label: 'Bersinar' },
+  { id: 'outline', label: 'Garis' },
+  { id: 'hard', label: 'Tegas' },
+];
+
+function ChipRow<T extends string>({ label, options, value, onChange }: {
+  label: string;
+  options: ReadonlyArray<{ id: T; label: string }>;
+  value: T;
+  onChange: (v: T) => void;
+}) {
+  return (
+    <div className="studio-field">
+      <span className="studio-label">{label}</span>
+      <div className="irv-chip-row" role="group" aria-label={label}>
+        {options.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            className={`irv-chip ${value === o.id ? 'irv-chip--active' : ''}`}
+            aria-pressed={value === o.id}
+            onClick={() => onChange(o.id)}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Photo Gaya controls of the blocks studio: shape, corner, fit, border, shadow. */
+function PhotoStyleFields({ element, onPatch }: { element: CanvasElement; onPatch: ElementPatchFn }) {
+  const shape = element.frameShape ?? 'none';
+  return (
+    <>
+      <ChipRow label="Bentuk" options={PHOTO_SHAPES} value={shape} onChange={(frameShape) => onPatch({ frameShape })} />
+      {shape === 'rounded' && (
+        <Slider
+          label="Sudut"
+          value={element.cornerRadiusPx ?? 16}
+          min={0}
+          max={200}
+          unit=" px"
+          onChange={(cornerRadiusPx) => onPatch({ cornerRadiusPx }, `radius-${element.id}`)}
+        />
+      )}
+      <ChipRow label="Isi foto" options={PHOTO_FITS} value={element.fit ?? 'cover'} onChange={(fit) => onPatch({ fit })} />
+      <Field label="Garis tepi">
+        <div className="sx-nums">
+          <NumberBox
+            label="Tebal"
+            value={element.borderWidthPx ?? 0}
+            min={0}
+            max={20}
+            onCommit={(borderWidthPx) => onPatch({ borderWidthPx }, `border-${element.id}`)}
+          />
+          <ColorBox
+            label="Warna garis tepi"
+            value={hexOr((element.borderColor ?? '').slice(0, 7), '#ffffff')}
+            onChange={(borderColor) => onPatch({ borderColor }, `bordercolor-${element.id}`)}
+          />
+        </div>
+      </Field>
+      <ChipRow label="Bayangan" options={PHOTO_SHADOWS} value={element.shadow ?? 'none'} onChange={(shadow) => onPatch({ shadow })} />
+    </>
+  );
 }
 
 /** Isi / Gaya / Gerak fields of the blocks studio element inspector. */
@@ -281,23 +368,7 @@ export function ElementTabBody({ element, tab, onPatch, imageOrders = [] }: Elem
               </div>
             )}
 
-            {element.kind === 'photoFrame' && (
-              <div className="studio-field">
-                <span className="studio-label">Bentuk Bingkai</span>
-                <div className="irv-chip-row">
-                  {(['arch', 'circle', 'square', 'none'] as const).map((sh) => (
-                    <button
-                      key={sh}
-                      type="button"
-                      className={`irv-chip ${(element.frameShape ?? 'arch') === sh ? 'irv-chip--active' : ''}`}
-                      onClick={() => onPatch({ frameShape: sh })}
-                    >
-                      {sh === 'arch' ? 'Lengkung' : sh === 'circle' ? 'Bulat' : sh === 'square' ? 'Kotak' : 'Asli'}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
+            {element.kind === 'photoFrame' && <PhotoStyleFields element={element} onPatch={onPatch} />}
 
             <div className="studio-section-block">
               <div className="studio-section-block__head">
@@ -407,10 +478,12 @@ const ANCHORS: ReadonlyArray<{ id: AnchorY; label: string }> = [
   { id: 'bottom', label: 'Bawah' },
 ];
 
-const POS_MIN = -200;
+const X_MIN = -600;
+const X_MAX = 366;
+const POS_MIN = -2400;
 const POS_MAX = 2600;
-const WIDTH_MIN = 5;
-const WIDTH_MAX = 780;
+const WIDTH_MIN = 8;
+const WIDTH_MAX = 600;
 const SPACING_MAX = 2400;
 
 interface BlocksElementAturProps {
@@ -423,7 +496,13 @@ interface BlocksElementAturProps {
 export function BlocksElementAtur({ block, element, dispatch }: BlocksElementAturProps) {
   const mode = element.positionMode ?? 'free';
   const patch = (p: Partial<CanvasElement>, key?: string) =>
-    dispatch({ type: 'updateElement', blockId: block.id, elementId: element.id, patch: p, mergeKey: key ? `atur-${key}-${element.id}` : undefined });
+    dispatch({
+      type: 'updateElement',
+      blockId: block.id,
+      elementId: element.id,
+      patch: clampElementPatch(element, p, designHeightOfBlock(block)),
+      mergeKey: key ? `atur-${key}-${element.id}` : undefined,
+    });
   const isWidget = element.kind === 'widget';
   const removable = canRemoveElement(element);
   return (
@@ -436,15 +515,15 @@ export function BlocksElementAtur({ block, element, dispatch }: BlocksElementAtu
         <>
           <Field label="Letak & ukuran">
             <div className="sx-nums">
-              <NumberBox label="X" value={element.x} min={POS_MIN} max={POS_MAX} onCommit={(x) => patch({ x }, 'x')} />
+              <NumberBox label="X" value={element.x} min={X_MIN} max={X_MAX} onCommit={(x) => patch({ x }, 'x')} />
               <NumberBox label="Y" value={element.y} min={POS_MIN} max={POS_MAX} onCommit={(y) => patch({ y }, 'y')} />
               <NumberBox label="Lebar" value={element.width} min={WIDTH_MIN} max={WIDTH_MAX} onCommit={(width) => patch({ width }, 'w')} />
               {element.heightPx !== undefined && (
-                <NumberBox label="Tinggi" value={element.heightPx} min={1} max={SPACING_MAX} onCommit={(heightPx) => patch({ heightPx }, 'h')} />
+                <NumberBox label="Tinggi" value={element.heightPx} min={0} max={SPACING_MAX} onCommit={(heightPx) => patch({ heightPx }, 'h')} />
               )}
             </div>
           </Field>
-          <Slider label="Lebar" value={Math.round(element.width)} min={WIDTH_MIN} max={BLOCK_LIMITS.refWidth} unit=" px" onChange={(width) => patch({ width }, 'w')} />
+          <Slider label="Lebar" value={Math.round(element.width)} min={WIDTH_MIN} max={WIDTH_MAX} unit=" px" onChange={(width) => patch({ width }, 'w')} />
           <Slider label="Rotasi" value={Math.round(element.rotation ?? 0)} min={-180} max={180} unit="°" onChange={(rotation) => patch({ rotation }, 'rot')} />
           <Field label="Menempel ke">
             <Seg label="Menempel ke" options={ANCHORS} value={element.anchorY ?? 'top'} onChange={(anchorY) => patch({ anchorY })} />
@@ -521,7 +600,7 @@ export function BlocksElementInspector({ block, blockLabel, element, tab, onTabC
       <div className="sx-insp__h">
         <div className="sx-insp__ic" aria-hidden="true">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M5 6V4h14v2M12 4v16M9 20h6" />
+            <path d={ELEMENT_KIND_ICON_PATHS[element.kind] ?? ELEMENT_KIND_ICON_PATHS.text} />
           </svg>
         </div>
         <div>
