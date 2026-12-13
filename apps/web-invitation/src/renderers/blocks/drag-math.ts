@@ -102,8 +102,14 @@ export function applyResizeBox(
     const ratio = base.width / base.height;
     const relW = Math.abs(w / base.width - 1);
     const relH = Math.abs(h / base.height - 1);
-    if (relW >= relH) h = w / ratio;
-    else w = h * ratio;
+    // Dragging past the opposite corner makes w/h <= 0: floor the winning side first.
+    if (relW >= relH) {
+      w = Math.max(w, 1);
+      h = w / ratio;
+    } else {
+      h = Math.max(h, 1);
+      w = h * ratio;
+    }
     const over = Math.min(maxW / w, maxH / h, 1);
     const under = Math.max(minW / w, minH / h, 1);
     const f = over < 1 ? over : under;

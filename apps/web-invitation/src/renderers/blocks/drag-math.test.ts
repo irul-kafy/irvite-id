@@ -123,3 +123,30 @@ test('textScaleFactor is the width ratio', () => {
   const b = { x: 0, y: 0, width: 100, height: 20, rotation: 0 };
   assert.strictEqual(textScaleFactor(b, { ...b, width: 150 }), 1.5);
 });
+
+test('keepRatio min clamp keeps the ratio', () => {
+  const r = applyResizeBox({ x: 0, y: 0, width: 200, height: 100, rotation: 0 }, 'se', { dx: -195, dy: 0 }, 1, { keepRatio: true });
+  assert.deepStrictEqual([r.width, r.height], [16, 8]);
+});
+test('keepRatio corner dragged to or past the anchor stays finite, >= 8, anchor fixed', () => {
+  const base = { x: 10, y: 20, width: 200, height: 100, rotation: 0 };
+  for (const dx of [-200, -300, -5000]) {
+    const r = applyResizeBox(base, 'se', { dx, dy: 0 }, 1, { keepRatio: true });
+    for (const v of [r.x, r.y, r.width, r.height]) assert.ok(Number.isFinite(v));
+    assert.deepStrictEqual([r.width, r.height], [16, 8]);
+    assertClose(worldPoint(r, 'nw'), worldPoint(base, 'nw'));
+  }
+  const up = applyResizeBox(base, 'se', { dx: 0, dy: -400 }, 1, { keepRatio: true });
+  assert.deepStrictEqual([up.width, up.height], [16, 8]);
+});
+test('rotated west and north handles keep their anchors', () => {
+  for (const rotation of [45, 90]) {
+    const base = { x: 30, y: 40, width: 120, height: 60, rotation };
+    const w = applyResizeBox(base, 'w', { dx: 20, dy: -35 }, 1, { keepRatio: false });
+    assertClose(worldPoint(w, 'e'), worldPoint(base, 'e'));
+    const n = applyResizeBox(base, 'n', { dx: -15, dy: 25 }, 1, { keepRatio: false });
+    assertClose(worldPoint(n, 's'), worldPoint(base, 's'));
+    const nw = applyResizeBox(base, 'nw', { dx: -15, dy: 25 }, 1, { keepRatio: true });
+    assertClose(worldPoint(nw, 'se'), worldPoint(base, 'se'));
+  }
+});
