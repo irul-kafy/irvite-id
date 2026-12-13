@@ -65,7 +65,7 @@ async function measurePhotos(page: Page): Promise<Record<string, PhotoMetrics>> 
       const zoom = r.width / (frame as HTMLElement).offsetWidth || 1;
       const px = (v: string, ref: number) => (v.endsWith('%') ? (parseFloat(v) / 100) * ref : parseFloat(v) * zoom);
       const corners = [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].map(
-        (v, i) => px(v.split(' ')[0], i % 2 === 0 ? r.width : r.width),
+        (v) => px(v.split(' ')[0], r.width),
       );
       const [tl, tr, br, bl] = corners;
       const f = Math.min(1, r.width / (tl + tr || 1), r.width / (bl + br || 1), r.height / (tl + bl || 1), r.height / (tr + br || 1));
@@ -148,9 +148,21 @@ test('resize: e handle on a 45 degree photo keeps the west edge fixed', async ({
   expect(Math.abs(wDuring.y - wBefore.y), 'west edge y').toBeLessThanOrEqual(1);
 
   const last = await page.evaluate(
-    () => (window as unknown as { __IRVITE_LAST_TRANSFORM__?: { elementId: string; width?: number } }).__IRVITE_LAST_TRANSFORM__,
+    () => (window as unknown as { __IRVITE_LAST_TRANSFORM__?: { elementId: string; width?: number; x?: number; y?: number; heightPx?: number } }).__IRVITE_LAST_TRANSFORM__,
   );
   expect(last?.elementId).toBe('resize_photo');
   expect(last?.width).toBeDefined();
   expect(Math.abs((last!.width as number) - (150 + dist / scale))).toBeLessThanOrEqual(1.5);
+
+  // The committed patch must keep the west-edge midpoint fixed in design px (box starts at 120,150, 150x150, rotated 45deg).
+  const rad = Math.PI / 4;
+  const westEdge = (x: number, y: number, w: number, h: number) => ({
+    x: x + w / 2 - (w / 2) * Math.cos(rad),
+    y: y + h / 2 - (w / 2) * Math.sin(rad),
+  });
+  const h = last!.heightPx ?? 150;
+  const before = westEdge(120, 150, 150, 150);
+  const after = westEdge(last!.x ?? 120, last!.y ?? 150, last!.width as number, h);
+  expect(Math.abs(after.x - before.x), 'patch west edge x').toBeLessThanOrEqual(1);
+  expect(Math.abs(after.y - before.y), 'patch west edge y').toBeLessThanOrEqual(1);
 });
