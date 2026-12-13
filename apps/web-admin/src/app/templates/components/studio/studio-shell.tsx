@@ -87,6 +87,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   const [dragKind, setDragKind] = useState<ElementPresetKind | null>(null);
   const [elementRect, setElementRect] = useState<{ elementId: string; rect: FrameRect | null } | null>(null);
   const [assetDragging, setAssetDragging] = useState(false);
+  const dropSeqRef = useRef(0);
   const pendingDropRef = useRef<{ item: PendingDropItem; timer: number } | null>(null);
   const [blockTab, setBlockTab] = useState<BlockInspectorTab>('latar');
   const [elementTab, setElementTab] = useState<ElementInspectorTab>('isi');
@@ -205,8 +206,22 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
     return pending.item;
   };
   useEffect(() => () => {
+    dropSeqRef.current += 1; // invalidates any drop still reading its image size
     if (pendingDropRef.current) window.clearTimeout(pendingDropRef.current.timer);
+    pendingDropRef.current = null;
   }, []);
+
+  // A photo tile can unmount mid-drag (rail tab switch), so dragend never reaches it.
+  useEffect(() => {
+    if (!assetDragging) return;
+    const stop = () => setAssetDragging(false);
+    window.addEventListener('dragend', stop);
+    window.addEventListener('drop', stop);
+    return () => {
+      window.removeEventListener('dragend', stop);
+      window.removeEventListener('drop', stop);
+    };
+  }, [assetDragging]);
 
   const bridge = usePreviewBridge({
     iframeRef,
@@ -242,7 +257,9 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
       const preset: ElementPresetKind = item.kind === 'photo' ? 'photo' : item.preset;
       const extra =
         item.kind === 'photo' ? photoElementFromAsset(item.order, item.size) : withOrnamentOrder(preset, ornamentOrdersRef.current);
-      const element = { ...createElementPreset(preset, config.theme, { yPx, blockHeightPx: designHeightOfBlock(block) }), ...extra };
+      const at = { yPx, blockHeightPx: designHeightOfBlock(block) };
+      const box = extra.width !== undefined && extra.heightPx !== undefined ? { width: extra.width, heightPx: extra.heightPx } : undefined;
+      const element = { ...createElementPreset(preset, config.theme, at, box), ...extra };
       dispatch({ type: 'addElement', element, blockId: block.id });
     },
     onElementRect: (elementId, rect) => setElementRect({ elementId, rect }),
@@ -253,16 +270,19 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
     setDragKind(null);
     setAssetDragging(false);
     if (!parsed) return;
+    const seq = ++dropSeqRef.current;
+    // Drop the previous pending drop now: the await below must not leave it live for a newer drop to inherit.
     takePendingDrop();
     let item: PendingDropItem;
     if (parsed.kind === 'photo') {
       const asset = imageAssets.images.find((a) => a.order === parsed.order);
+      if (!asset) return;
       // readImageSize never rejects; an unreadable size falls back to the preset size.
-      item = { kind: 'photo', order: parsed.order, size: asset ? await readImageSize(asset.blob) : null };
+      item = { kind: 'photo', order: parsed.order, size: await readImageSize(asset.blob) };
     } else {
       item = { kind: 'preset', preset: parsed.preset };
     }
-    takePendingDrop();
+    if (seq !== dropSeqRef.current) return; // a newer drop (or unmount) took over while the size was read
     if (!bridge.hitTest(point.x, point.y)) {
       addDropped(item);
       return;

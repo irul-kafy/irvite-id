@@ -147,3 +147,13 @@ test('new presets carry explicit off motion; photo has no frame shape and covers
   assert.strictEqual(photo.heightPx, 300);
   assert.strictEqual(createElementPreset('frame', THEME).frameShape, 'arch');
 });
+
+test('createElementPreset centres on the drop point using an overridden box size', () => {
+  const tall = createElementPreset('photo', THEME, { yPx: 1500, blockHeightPx: 3000 }, { width: 240, heightPx: 1920 });
+  assert.equal(tall.heightPx, 1920);
+  assert.equal(tall.y, 1500 - 960);
+  const wide = createElementPreset('photo', THEME, { yPx: 500, blockHeightPx: 3000 }, { width: 240, heightPx: 30 });
+  assert.equal(wide.y, 485);
+  // near the top the box is clamped at 0, never negative
+  assert.equal(createElementPreset('photo', THEME, { yPx: 100, blockHeightPx: 3000 }, { width: 240, heightPx: 1920 }).y, 0);
+});
