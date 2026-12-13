@@ -168,8 +168,16 @@ export interface NormalizedCanvasElement {
   color?: string;
   bgColor?: string;
   textEffect: 'none' | 'shadow' | 'lift' | 'hollow' | 'outline' | 'echo' | 'neon' | 'bg';
-  frameShape: 'none' | 'arch' | 'circle' | 'square';
-  shadow: 'none' | 'glow' | 'drop' | 'float' | 'outline' | 'hard';
+  frameShape: 'none' | 'arch' | 'circle' | 'square' | 'rounded';
+  /** Photo corner radius px (0..200). Undefined = renderer default 16. */
+  cornerRadiusPx?: number;
+  /** Photo border width px (0..40). Undefined = renderer default 0. */
+  borderWidthPx?: number;
+  /** `#RRGGBB` or `#RRGGBBAA`. */
+  borderColor?: string;
+  /** Undefined = renderer default cover. */
+  fit?: 'cover' | 'contain';
+  shadow: 'none' | 'glow' | 'drop' | 'float' | 'outline' | 'hard' | 'soft';
   enterTrigger: 'off' | 'open' | 'scroll';
   enterEffect: 'none' | 'fadeIn' | 'fadeInUp' | 'fadeInDown' | 'fadeInLeft' | 'fadeInRight' | 'zoomIn' | 'rollIn' | 'backInUp';
   enterDelaySec: number;
@@ -254,6 +262,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 
 const HEX6 = /^#[0-9a-fA-F]{6}$/;
+const HEX6_OR_8 = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;
+
+export function isHexColorWithAlpha(v: string): boolean {
+  return HEX6_OR_8.test(v);
+}
 
 const BLOCK_KINDS: readonly StudioBlockKind[] = [
   "cover", "custom", "greeting", "eventDetails", "countdown", "gallery",
@@ -272,6 +285,10 @@ const WIDGET_KEYS: readonly CanvasWidgetKey[] = [
 
 function hexOrUndef(val: unknown): string | undefined {
   return typeof val === "string" && HEX6.test(val) ? val : undefined;
+}
+
+function hexAlphaOrUndef(val: unknown): string | undefined {
+  return typeof val === "string" && HEX6_OR_8.test(val) ? val : undefined;
 }
 
 function optStr(val: unknown, max: number): string | undefined {
@@ -392,10 +409,14 @@ function normalizeBlockElement(item: Record<string, unknown>, index: number): No
     fontStyle: oneOf(item.fontStyle, ["normal", "italic"] as const, "normal"),
     textAlign: oneOf(item.textAlign, ["left", "center", "right"] as const, "center"),
     color: hexOrUndef(item.color),
-    bgColor: hexOrUndef(item.bgColor),
+    bgColor: hexAlphaOrUndef(item.bgColor),
     textEffect: oneOf(item.textEffect, ["none", "shadow", "lift", "hollow", "outline", "echo", "neon", "bg"] as const, "none"),
-    frameShape: oneOf(item.frameShape, ["none", "arch", "circle", "square"] as const, "none"),
-    shadow: oneOf(item.shadow, ["none", "glow", "drop", "float", "outline", "hard"] as const, "none"),
+    frameShape: oneOf(item.frameShape, ["none", "arch", "circle", "square", "rounded"] as const, "none"),
+    cornerRadiusPx: optClamp(item.cornerRadiusPx, 0, 200),
+    borderWidthPx: optClamp(item.borderWidthPx, 0, 40),
+    borderColor: hexAlphaOrUndef(item.borderColor),
+    fit: item.fit === "cover" || item.fit === "contain" ? item.fit : undefined,
+    shadow: oneOf(item.shadow, ["none", "glow", "drop", "float", "outline", "hard", "soft"] as const, "none"),
     enterTrigger: oneOf(item.enterTrigger, ["off", "open", "scroll"] as const, "open"),
     enterEffect: oneOf(item.enterEffect, ["none", "fadeIn", "fadeInUp", "fadeInDown", "fadeInLeft", "fadeInRight", "zoomIn", "rollIn", "backInUp"] as const, "fadeIn"),
     enterDelaySec: clampNum(item.enterDelaySec, 0, 5, 0),

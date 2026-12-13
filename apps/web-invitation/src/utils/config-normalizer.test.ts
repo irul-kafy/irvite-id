@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import test from 'node:test';
 import assert from 'node:assert';
-import { normalizeConfig } from './config-normalizer';
+import { normalizeConfig, isHexColorWithAlpha } from './config-normalizer';
 import type { StudioBlock } from '../preview/preview-types';
 
 test('normalizeConfig', async (t) => {
@@ -266,6 +266,39 @@ test('normalizeConfig', async (t) => {
       { id: 'd', kind: 'eventDetails', label: 'd', elements: [] },
     ] });
     assert.deepStrictEqual(c.blocks[0].elements.map((e: any) => e.imageAssetOrder), [3, 23, 0, undefined, undefined]);
+  });
+
+  await t.test('photo style fields are kept, clamped or dropped', () => {
+    const c: any = normalizeConfig({ version: 1, layoutMode: 'blocks', blocks: [
+      { id: 'c', kind: 'cover', label: 'c', elements: [
+        { id: 'a', kind: 'photoFrame', frameShape: 'rounded', cornerRadiusPx: 24, borderWidthPx: 3, borderColor: '#C9A84C40', fit: 'contain', shadow: 'soft', bgColor: '#C9A84C14' },
+        { id: 'b', kind: 'photoFrame', cornerRadiusPx: 999, borderWidthPx: -1, borderColor: 'red', fit: 'fill' },
+        { id: 'd', kind: 'photoFrame', frameShape: 'square' },
+      ] },
+      { id: 'd', kind: 'eventDetails', label: 'd', elements: [] },
+    ] });
+    const [a, b, d] = c.blocks[0].elements;
+    assert.strictEqual(a.frameShape, 'rounded');
+    assert.strictEqual(a.cornerRadiusPx, 24);
+    assert.strictEqual(a.borderWidthPx, 3);
+    assert.strictEqual(a.borderColor, '#C9A84C40');
+    assert.strictEqual(a.fit, 'contain');
+    assert.strictEqual(a.shadow, 'soft');
+    assert.strictEqual(a.bgColor, '#C9A84C14');
+    assert.strictEqual(b.cornerRadiusPx, 200);
+    assert.strictEqual(b.borderWidthPx, 0);
+    assert.strictEqual(b.borderColor, undefined);
+    assert.strictEqual(b.fit, undefined);
+    assert.strictEqual(d.frameShape, 'square');
+    assert.strictEqual(d.cornerRadiusPx, undefined);
+    assert.strictEqual(d.borderWidthPx, undefined);
+  });
+
+  await t.test('isHexColorWithAlpha accepts 6 or 8 digit hex only', () => {
+    assert.strictEqual(isHexColorWithAlpha('#C9A84C'), true);
+    assert.strictEqual(isHexColorWithAlpha('#C9A84C40'), true);
+    assert.strictEqual(isHexColorWithAlpha('#C9A84'), false);
+    assert.strictEqual(isHexColorWithAlpha('red'), false);
   });
 
   await t.test('strings truncated and hostile input never throws', () => {

@@ -117,6 +117,32 @@ describe('blocks DTO', () => {
     expect(dtoErrors(blocksConfig({ renderRevision: 3 })).length).toBeGreaterThan(0);
   });
 
+  it('accepts photo style fields and rejects bad ones', () => {
+    const withEl = (props: Record<string, unknown>) => {
+      const cfg = blocksConfig();
+      cfg.blocks[0].elements[0] = { ...cfg.blocks[0].elements[0], ...props };
+      return cfg;
+    };
+    expect(
+      dtoErrors(
+        withEl({
+          frameShape: 'rounded',
+          cornerRadiusPx: 24,
+          borderWidthPx: 3,
+          borderColor: '#C9A84C40',
+          fit: 'contain',
+          shadow: 'soft',
+          bgColor: '#C9A84C14',
+        }),
+      ),
+    ).toHaveLength(0);
+    expect(dtoErrors(withEl({ borderColor: '#12345' })).length).toBeGreaterThan(0);
+    expect(dtoErrors(withEl({ fit: 'fill' })).length).toBeGreaterThan(0);
+    expect(dtoErrors(withEl({ cornerRadiusPx: 201 })).length).toBeGreaterThan(0);
+    expect(dtoErrors(withEl({ borderWidthPx: 41 })).length).toBeGreaterThan(0);
+    expect(dtoErrors(withEl({ color: '#C9A84C40' })).length).toBeGreaterThan(0);
+  });
+
   it('rejects a non-hex color in a block element', () => {
     const cfg = blocksConfig();
     cfg.blocks[0].elements[0].color = 'red';

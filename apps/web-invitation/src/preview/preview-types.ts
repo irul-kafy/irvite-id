@@ -142,8 +142,16 @@ export interface CanvasElement {
   color?: string;
   bgColor?: string;
   textEffect?: 'none' | 'shadow' | 'lift' | 'hollow' | 'outline' | 'echo' | 'neon' | 'bg';
-  frameShape?: 'none' | 'arch' | 'circle' | 'square';
-  shadow?: 'none' | 'glow' | 'drop' | 'float' | 'outline' | 'hard';
+  frameShape?: 'none' | 'arch' | 'circle' | 'square' | 'rounded';
+  /** Photo corner radius in px (0..200, default 16). */
+  cornerRadiusPx?: number;
+  /** Photo border width in px (0..40, default 0). */
+  borderWidthPx?: number;
+  /** `#RRGGBB` or `#RRGGBBAA`. */
+  borderColor?: string;
+  /** Photo fit inside its box (default cover). */
+  fit?: 'cover' | 'contain';
+  shadow?: 'none' | 'glow' | 'drop' | 'float' | 'outline' | 'hard' | 'soft';
   enterTrigger?: 'off' | 'open' | 'scroll';
   enterEffect?: 'none' | 'fadeIn' | 'fadeInUp' | 'fadeInDown' | 'fadeInLeft' | 'fadeInRight' | 'zoomIn' | 'rollIn' | 'backInUp';
   enterDelaySec?: number;
