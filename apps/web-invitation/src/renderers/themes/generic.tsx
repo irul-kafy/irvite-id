@@ -33,6 +33,7 @@ import { resolveBindingText as resolveBoundText } from '../blocks/bindings';
 import { BlocksRenderer, type ElementTransformPatch } from '../blocks/BlocksRenderer';
 import { InteractiveBlockElementBox } from '../blocks/InteractiveBlockElementBox';
 import { resolvePhotoFrameSrc } from '../blocks/photo-frame';
+import { PhotoFrame } from '../blocks/PhotoFrame';
 import type { CanvasWidgetKey } from '../../preview/preview-types';
 import './generic-theme.css';
 
@@ -901,6 +902,9 @@ export default function GenericTheme({
             resolveTemplateAsset(templateOrnaments.find((o) => o.order === order)?.src),
           fallback: () => resolveMediaSrc(heroSlotPhoto?.src) || resolveTemplateAsset(templateBackground?.src),
         });
+        if (config.renderRevision === 2) {
+          return <PhotoFrame src={frameImgSrc} element={el} primaryColor={el.color || primaryColor} />;
+        }
         return (
           <HeroArch
             heroImageSrc={frameImgSrc}

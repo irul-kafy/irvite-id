@@ -363,3 +363,18 @@ describe('blocks.css sticky support', () => {
     assert.match(rule('.gt-block__flow'), /flex:\s*1 1 auto/);
   });
 });
+
+describe('photoFrame render revision', () => {
+  const photo = { ...textEl('ph'), kind: 'photoFrame', positionMode: 'flow', width: 200, heightPx: 260, frameShape: 'circle' };
+  const cfg = (extra: Record<string, unknown>) => ({ ...blocksConfig([coverBlock, { id: 'pb', kind: 'custom', label: 'F', elements: [photo] }]), ...extra });
+  const renderCfg = (config: unknown) => render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config, assets }, media: [] } });
+
+  it('revision 1 keeps the fixed HeroArch; revision 2 renders PhotoFrame without it', () => {
+    const r1 = blockHtml(renderCfg(cfg({})), 'pb');
+    assert.match(r1, /gt-hero__arch/);
+    const r2 = blockHtml(renderCfg(cfg({ renderRevision: 2 })), 'pb');
+    assert.doesNotMatch(r2, /gt-hero__arch/);
+    assert.match(r2, /border-radius:50%/);
+    assert.match(r2, /height:260px/);
+  });
+});
