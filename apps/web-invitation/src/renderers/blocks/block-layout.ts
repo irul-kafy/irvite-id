@@ -27,7 +27,7 @@ function maxFreeBottom(block: NormalizedBlock): number {
 
 /** Design height (unscaled px) used to anchor free elements of an `auto` block. */
 export function autoDesignHeightPx(block: NormalizedBlock): number {
-  return Math.max(maxFreeBottom(block), BLOCK_LIMITS.fixedHeightMin);
+  return Math.max(maxFreeBottom(block), block.height.minPx ?? BLOCK_LIMITS.fixedHeightMin);
 }
 
 export function blockHeightPx(
@@ -44,7 +44,7 @@ export function blockHeightPx(
       return Math.max(
         opts.flowHeightPx,
         maxFreeBottom(block) * scale,
-        BLOCK_LIMITS.fixedHeightMin * scale,
+        (block.height.minPx ?? BLOCK_LIMITS.fixedHeightMin) * scale,
       );
   }
 }

@@ -335,3 +335,20 @@ test('normalizeConfig', async (t) => {
     assert.strictEqual(sample.elements.length, 1);
   });
 });
+
+test('auto block height keeps a clamped minPx and omits it when absent', () => {
+  const mk = (height: unknown) =>
+    normalizeConfig({
+      version: 1,
+      layoutMode: 'blocks',
+      blocks: [
+        { id: 'c', kind: 'cover', label: 'c', height: { mode: 'screen' }, elements: [] },
+        { id: 'b', kind: 'custom', label: 'b', height, elements: [] },
+      ],
+    }).blocks![1].height;
+  assert.deepStrictEqual(mk({ mode: 'auto', minPx: 380 }), { mode: 'auto', minPx: 380 });
+  assert.deepStrictEqual(mk({ mode: 'auto', minPx: 50 }), { mode: 'auto', minPx: 120 });
+  assert.deepStrictEqual(mk({ mode: 'auto', minPx: 99999 }), { mode: 'auto', minPx: 2400 });
+  assert.deepStrictEqual(mk({ mode: 'auto' }), { mode: 'auto' });
+  assert.deepStrictEqual(mk({ mode: 'fixed', px: 500, minPx: 300 }), { mode: 'fixed', px: 500 });
+});

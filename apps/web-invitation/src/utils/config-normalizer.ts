@@ -312,6 +312,14 @@ function normalizeGradient(val: unknown): { from: string; to: string; angle: num
 function normalizeBlockHeight(val: unknown, kind: StudioBlockKind): BlockHeight {
   const fallback = kind === "cover" ? "screen" : "auto";
   const mode = isRecord(val) ? oneOf(val.mode, ["auto", "screen", "fixed"] as const, fallback) : fallback;
+  if (mode === "auto") {
+    const rawMin = isRecord(val) ? val.minPx : undefined;
+    if (typeof rawMin !== "number" || !Number.isFinite(rawMin)) return { mode };
+    return {
+      mode,
+      minPx: clampNum(rawMin, BLOCK_LIMITS.fixedHeightMin, BLOCK_LIMITS.fixedHeightMax, BLOCK_LIMITS.fixedHeightMin),
+    };
+  }
   if (mode !== "fixed") return { mode };
   const px = isRecord(val)
     ? clampNum(val.px, BLOCK_LIMITS.fixedHeightMin, BLOCK_LIMITS.fixedHeightMax, 600)

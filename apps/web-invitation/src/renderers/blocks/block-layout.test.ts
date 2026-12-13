@@ -97,3 +97,14 @@ test('auto block ignores hidden and non-free elements; min 120; default height 6
   assert.strictEqual(autoDesignHeightPx(c), 260);
   assert.strictEqual(blockHeightPx(b, { columnWidthPx: 390, viewportHeightPx: 844, flowHeightPx: 50 }), 120);
 });
+
+test('auto block with minPx: height and anchor use the minimum when content is shorter', () => {
+  const b = block({ mode: 'auto', minPx: 380 }, [el({ y: 120, heightPx: 200 })]);
+  assert.strictEqual(autoDesignHeightPx(b), 380);
+  const scale = layoutScale(390);
+  assert.strictEqual(blockHeightPx(b, { columnWidthPx: 390, viewportHeightPx: 844, flowHeightPx: 100 }), 380 * scale);
+  // Taller content still wins.
+  assert.strictEqual(blockHeightPx(b, { columnWidthPx: 390, viewportHeightPx: 844, flowHeightPx: 500 }), 500);
+  const taller = block({ mode: 'auto', minPx: 380 }, [el({ y: 400, heightPx: 100 })]);
+  assert.strictEqual(autoDesignHeightPx(taller), 500);
+});

@@ -28,6 +28,8 @@ export type StudioBlockKind =
 export interface BlockHeight {
   mode: 'auto' | 'screen' | 'fixed';
   px?: number;
+  /** Minimum design height (120..2400) of an `auto` block; ignored in other modes. */
+  minPx?: number;
 }
 
 export interface BlockOverlay {
@@ -361,7 +363,8 @@ export function designHeightOfBlock(block: StudioBlock): number {
     if ((e.positionMode ?? 'free') !== 'free') continue;
     bottom = Math.max(bottom, e.y + (e.heightPx ?? 60));
   }
-  return Math.max(bottom, BLOCK_LIMITS.fixedHeightMin);
+  const min = block.height.mode === 'auto' && typeof block.height.minPx === 'number' ? block.height.minPx : 0;
+  return Math.max(bottom, min, BLOCK_LIMITS.fixedHeightMin);
 }
 
 /**
@@ -437,6 +440,10 @@ export function validateBlocks(config: TemplateConfigV1): string[] {
         const key: CanvasWidgetKey = e.widgetKey === 'rsvpQr' ? 'rsvp' : e.widgetKey;
         counts.set(key, (counts.get(key) ?? 0) + 1);
       }
+    }
+    if (block.height.mode === 'auto' && block.height.minPx !== undefined) {
+      const m = block.height.minPx;
+      if (!Number.isFinite(m) || m < BLOCK_LIMITS.fixedHeightMin || m > BLOCK_LIMITS.fixedHeightMax) badFixed = true;
     }
     if (block.height.mode === 'fixed') {
       const px = block.height.px;

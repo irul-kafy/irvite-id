@@ -52,6 +52,17 @@ interface PhotoMetrics {
   boxShadow: string;
 }
 
+/** Rendered height of every block (`#blk-<id>`). */
+async function measureBlocks(page: Page): Promise<Record<string, number>> {
+  return page.evaluate(() => {
+    const out: Record<string, number> = {};
+    document.querySelectorAll<HTMLElement>('[id^="blk-"]').forEach((b) => {
+      out[b.id] = b.getBoundingClientRect().height;
+    });
+    return out;
+  });
+}
+
 /** Visual frame of every photo: the parent of the <img> inside each element wrapper. */
 async function measurePhotos(page: Page): Promise<Record<string, PhotoMetrics>> {
   return page.evaluate(() => {
@@ -86,6 +97,7 @@ test('upgrade geometry: revision 1 and upgradeToRevision2 render the same photo 
   const assets = photoRev1Assets();
   await open(page, '/dev/render', { config: rev1, assets, opened: true });
   const before = await measurePhotos(page);
+  const blocksBefore = await measureBlocks(page);
 
   const upgraded = upgradeToRevision2(rev1 as unknown as TemplateConfigV1, 'blocks');
   expect(upgraded.renderRevision).toBe(2);
@@ -93,6 +105,12 @@ test('upgrade geometry: revision 1 and upgradeToRevision2 render the same photo 
   await page2.setViewportSize(page.viewportSize() ?? { width: 390, height: 844 });
   await open(page2, '/dev/render', { config: upgraded as unknown as Record<string, unknown>, assets, opened: true });
   const after = await measurePhotos(page2);
+  const blocksAfter = await measureBlocks(page2);
+  expect(Object.keys(blocksBefore)).toContain('blk-blk_last');
+  expect(Object.keys(blocksAfter).sort()).toEqual(Object.keys(blocksBefore).sort());
+  for (const id of Object.keys(blocksBefore)) {
+    expect(Math.abs(blocksAfter[id] - blocksBefore[id]), `block ${id} height`).toBeLessThanOrEqual(1);
+  }
 
   const ids = Object.keys(before);
   expect(ids.length).toBeGreaterThanOrEqual(5);

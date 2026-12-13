@@ -195,6 +195,15 @@ describe('blocks DTO', () => {
     expect(dtoErrors(cfg).length).toBeGreaterThan(0);
   });
 
+  it('accepts auto height with minPx and rejects minPx 50', () => {
+    const ok = blocksConfig();
+    ok.blocks[1].height = { mode: 'auto', minPx: 380 };
+    expect(dtoErrors(ok)).toEqual([]);
+    const bad = blocksConfig();
+    bad.blocks[1].height = { mode: 'auto', minPx: 50 };
+    expect(dtoErrors(bad).length).toBeGreaterThan(0);
+  });
+
   it('rejects 17 blocks and 41 elements per block at DTO level', () => {
     const many = blocksConfig();
     many.blocks = Array.from({ length: 17 }, (_, i) => ({

@@ -58,6 +58,8 @@ export type StudioBlockKind =
 export interface BlockHeight {
   mode: 'auto' | 'screen' | 'fixed';
   px?: number;
+  /** Minimum design height (px) of an `auto` block. */
+  minPx?: number;
 }
 
 export interface BlockOverlay {

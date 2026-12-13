@@ -89,10 +89,11 @@ function upgradeBlock(block: StudioBlock, source: 'blocks' | 'legacy', shape: Le
   if (block.height.mode !== 'auto') return next;
   const before = autoDesignHeight(block.elements);
   const after = autoDesignHeight(elements);
-  // Flow elements make the block height depend on their rendered size, which cannot be
-  // reproduced as a fixed px here, so those blocks stay auto and accept the change.
-  const hasFlow = block.elements.some((el) => !el.hidden && el.positionMode === 'flow');
-  if (before !== after && !hasFlow) next.height = { mode: 'fixed', px: before };
+  // A shorter photo would shrink the block (and its background). Pin the old height as an
+  // explicit minimum; flow content can still grow it, so nothing can overflow.
+  // If the block would GROW (a legacy photo without heightPx counted 60, now 200) we leave
+  // it: content below it already grows the block naturally, and the photo needs the room.
+  if (after < before) next.height = { mode: 'auto', minPx: before };
   return next;
 }
 

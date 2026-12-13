@@ -84,6 +84,34 @@ export function photoRev1Config(): Json {
           photo('rev1_flow_png', { positionMode: 'flow', width: 150, imageAssetOrder: 1, marginBottomPx: 24 }),
         ],
       },
+      {
+        // Real-world shape: auto block, one flow text and a free photo as the lowest element.
+        id: 'blk_last',
+        kind: 'custom',
+        label: 'Penutup',
+        height: { mode: 'auto' },
+        background: { type: 'gradient', gradient: { from: '#f8f4ee', to: '#e6d3b0', angle: 180 } },
+        elements: [
+          {
+            id: 'rev1_last_text',
+            kind: 'text',
+            label: 'Teks',
+            scope: 'page',
+            positionMode: 'flow',
+            x: 0,
+            y: 0,
+            width: 300,
+            zIndex: 2,
+            opacity: 1,
+            text: 'Terima kasih',
+            fontSizePx: 20,
+            textAlign: 'center',
+            enterTrigger: 'off',
+            animation: 'none',
+          },
+          photo('rev1_last_photo', { x: 120, y: 120, width: 150, heightPx: 260, imageAssetOrder: 0 }),
+        ],
+      },
     ],
   };
 }

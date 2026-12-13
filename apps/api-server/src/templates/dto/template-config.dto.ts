@@ -640,6 +640,13 @@ export class BlockHeightDto {
   @Min(120)
   @Max(2400)
   px?: number;
+
+  /** Minimum design height of an `auto` block (keeps the height of upgraded legacy blocks). */
+  @IsOptional()
+  @IsNumber()
+  @Min(120)
+  @Max(2400)
+  minPx?: number;
 }
 
 export class BlockOverlayDto {

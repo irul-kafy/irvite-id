@@ -157,30 +157,30 @@ function blockCfg(elements: CanvasElement[], height: { mode: 'auto' | 'screen' |
   return c;
 }
 
-test('auto block keeps its height: photo y120 heightPx 260 becomes fixed 380', () => {
+test('free-only auto block keeps its height via minPx: photo y120 heightPx 260 -> auto, minPx 380', () => {
   const cfg = blockCfg([el({ kind: 'photoFrame', y: 120, heightPx: 260, width: 150 })], { mode: 'auto' });
   const out = upgradeToRevision2(cfg, 'blocks');
-  assert.deepStrictEqual(out.blocks![0].height, { mode: 'fixed', px: 380 });
+  assert.deepStrictEqual(out.blocks![0].height, { mode: 'auto', minPx: 380 });
   out.blocks![0].kind = 'cover';
   assert.strictEqual(validateEditorState({ name: 'T', config: out }).errors.find((e) => e.field === 'blocks'), undefined);
 });
 
-test('photo without heightPx that would grow the block pins the old height', () => {
-  const cfg = blockCfg([el({ kind: 'photoFrame', y: 100, width: 150 })], { mode: 'auto' });
-  assert.deepStrictEqual(upgradeToRevision2(cfg, 'blocks').blocks![0].height, { mode: 'fixed', px: 160 });
-});
-
-test('auto block stays auto when the photo is not the lowest element', () => {
+test('real shape: flow text plus free photo y120 heightPx 260 -> auto, minPx 380', () => {
   const cfg = blockCfg(
-    [el({ id: 'p', kind: 'photoFrame', y: 0, heightPx: 260, width: 150 }), el({ id: 't', y: 600, heightPx: 40 })],
+    [el({ id: 'f', positionMode: 'flow' }), el({ id: 'p', kind: 'photoFrame', y: 120, heightPx: 260, width: 150 })],
     { mode: 'auto' },
   );
+  assert.deepStrictEqual(upgradeToRevision2(cfg, 'blocks').blocks![0].height, { mode: 'auto', minPx: 380 });
+});
+
+test('block that would grow (photo without heightPx) is left alone', () => {
+  const cfg = blockCfg([el({ kind: 'photoFrame', y: 100, width: 150 })], { mode: 'auto' });
   assert.deepStrictEqual(upgradeToRevision2(cfg, 'blocks').blocks![0].height, { mode: 'auto' });
 });
 
-test('auto block with a flow element stays auto', () => {
+test('auto block stays unchanged when the photo is not the lowest element', () => {
   const cfg = blockCfg(
-    [el({ id: 'p', kind: 'photoFrame', y: 120, heightPx: 260, width: 150 }), el({ id: 'f', positionMode: 'flow' })],
+    [el({ id: 'p', kind: 'photoFrame', y: 0, heightPx: 260, width: 150 }), el({ id: 't', y: 600, heightPx: 40 })],
     { mode: 'auto' },
   );
   assert.deepStrictEqual(upgradeToRevision2(cfg, 'blocks').blocks![0].height, { mode: 'auto' });
