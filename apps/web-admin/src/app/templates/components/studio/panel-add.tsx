@@ -12,8 +12,9 @@ import type { StudioBlock } from '../../utils/studio-blocks';
 import type { CanvasWidgetKey } from '../../utils/template-studio-model';
 import { blockLabel } from './studio-panels';
 
-/** dataTransfer type carrying the preset kind of a dragged tile. */
-export const PRESET_DRAG_TYPE = 'application/x-irvite-preset';
+import { PRESET_DRAG_TYPE } from '../../utils/studio-drop';
+
+export { PRESET_DRAG_TYPE };
 
 const ICON_PROPS = {
   viewBox: '0 0 24 24',

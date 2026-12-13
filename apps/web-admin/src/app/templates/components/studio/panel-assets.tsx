@@ -2,7 +2,10 @@
 
 import React, { useEffect, useRef } from 'react';
 import { BLOCK_LIMITS } from '../../utils/studio-blocks';
+import { ASSET_DRAG_TYPE } from '../../utils/studio-drop';
 import { IMAGE_UPLOAD_TYPES, type StudioImageAsset } from './use-image-assets';
+
+export { ASSET_DRAG_TYPE };
 
 /** <img> for a Blob: the object URL lives only while this image shows that blob. */
 export function BlobImage({ blob, alt, className }: { blob: Blob; alt: string; className?: string }) {
@@ -66,6 +69,8 @@ interface PanelAssetsProps {
   backgroundBlockLabel?: string;
   onUpload: (file: File) => void;
   onPick: (asset: StudioImageAsset) => void;
+  /** Photo tiles drag onto the phone; true while one is being dragged. */
+  onDragStateChange?: (dragging: boolean) => void;
 }
 
 export function PanelAssets({
@@ -76,6 +81,7 @@ export function PanelAssets({
   backgroundBlockLabel,
   onUpload,
   onPick,
+  onDragStateChange,
 }: PanelAssetsProps) {
   const full = images.length >= BLOCK_LIMITS.maxImageAssets;
   const tile = (asset: StudioImageAsset) => {
@@ -90,6 +96,15 @@ export function PanelAssets({
         title={action}
         aria-label={`${name}: ${action}`}
         onClick={() => onPick(asset)}
+        draggable={isImage && !pickForBackground}
+        onDragStart={(e) => {
+          if (!isImage || pickForBackground) return;
+          e.dataTransfer.setData(ASSET_DRAG_TYPE, String(asset.order));
+          e.dataTransfer.setData('text/plain', name);
+          e.dataTransfer.effectAllowed = 'copy';
+          onDragStateChange?.(true);
+        }}
+        onDragEnd={() => onDragStateChange?.(false)}
       >
         <BlobImage blob={asset.blob} alt="" />
         <small>{isImage ? 'Foto' : 'Hiasan'}</small>
