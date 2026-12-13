@@ -24,6 +24,7 @@ import { useImageAssets, type StudioImageAsset } from './use-image-assets';
 import { usePreviewBridge } from './use-preview-bridge';
 import { selectPreviewAssets } from '../../utils/preview-assets';
 import { photoElementFromAsset, readImageSize } from '../../utils/photo-placement';
+import { replacePhotoOrder } from '../../utils/photo-replace';
 import { PanelAdd } from './panel-add';
 import { parseDropPayload } from '../../utils/studio-drop';
 import { PanelBlocks } from './panel-blocks';
@@ -347,12 +348,22 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   const hasMusic = assets.some((a) => a.slot === 'music' && a.order === 0);
   const hasThumbnail = assets.some((a) => a.slot === 'thumbnail' && a.order === 0);
   const ornamentCount = assets.filter((a) => a.slot === 'ornament').length;
-  const imageOrders = imageAssets.images.map((a) => a.order);
   const inspectorVisible = useMediaQuery(INSPECTOR_MIN_WIDTH_QUERY);
   // Only an explicitly selected block, with its inspector visible on Latar, takes a photo as background.
   const pickForBackground = inspectorVisible && selectedBlock !== null && !selectedElement && blockTab === 'latar';
 
+  // Aset open while a photo element is selected: a click swaps that element's photo.
+  const pickForReplace = selectedBlock !== null && selectedElement?.kind === 'photoFrame' && railTab === 'aset';
+
   const handlePickAsset = async (asset: StudioImageAsset) => {
+    if (asset.slot === 'image' && pickForReplace && selectedBlock && selectedElement) {
+      const patch = replacePhotoOrder(selectedElement, asset.order);
+      if (patch) {
+        dispatch({ type: 'updateElement', blockId: selectedBlock.id, elementId: selectedElement.id, patch });
+        persistence.showToast('Foto diganti.');
+      }
+      return;
+    }
     if (asset.slot === 'image' && pickForBackground && selectedBlock) {
       const blockId = selectedBlock.id;
       dispatch({ type: 'updateConfig', recipe: (c) => setBlockImageBackground(c, blockId, asset.order) });
@@ -402,6 +413,8 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
           ornaments={imageAssets.ornaments}
           uploading={imageAssets.uploading}
           pickForBackground={pickForBackground}
+          pickForReplace={pickForReplace}
+          replacingOrder={selectedElement?.imageAssetOrder}
           backgroundBlockLabel={selectedBlock ? blockLabel(selectedBlock) : undefined}
           onUpload={(file) => void imageAssets.uploadImage(file)}
           onPick={(asset) => void handlePickAsset(asset)}
@@ -512,6 +525,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
                   offset={offset}
                   frame={frame}
                   dispatch={dispatch}
+                  onReplacePhoto={() => setRailTab('aset')}
                 />
               ) : null
             }
@@ -526,7 +540,9 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
             tab={elementTab}
             onTabChange={setElementTab}
             dispatch={dispatch}
-            imageOrders={imageOrders}
+            images={imageAssets.images}
+            uploading={imageAssets.uploading}
+            onUploadImage={imageAssets.uploadImage}
           />
         ) : inspectorBlock ? (
           <BlockInspector

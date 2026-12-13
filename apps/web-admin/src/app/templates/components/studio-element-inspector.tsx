@@ -8,6 +8,10 @@ import type {
 import { designHeightOfBlock, type AnchorY, type StudioBlock } from '../utils/studio-blocks';
 import { canRemoveElement, type StudioAction } from '../utils/studio-reducer';
 import { clampElementPatch, ELEMENT_KIND_ICON_PATHS } from '../utils/element-geometry';
+import { BlobImage, UploadPhotoButton } from './studio/panel-assets';
+import type { StudioImageAsset } from './studio/use-image-assets';
+import { replacePhotoOrder } from '../utils/photo-replace';
+import { BLOCK_LIMITS } from '../utils/studio-blocks';
 import { ChipRow, ColorBox, Field, InspectorTabs, NumberBox, Seg, Slider, Toggle, hexOr } from './studio/inspector-controls';
 
 const BLOCKS_BINDING_KEYS: readonly CanvasBindingKey[] = [
@@ -59,8 +63,11 @@ interface ElementTabBodyProps {
   element: CanvasElement;
   tab: 'isi' | 'gaya' | 'gerak';
   onPatch: ElementPatchFn;
-  /** Orders of the template's `image` assets (photoFrame). */
-  imageOrders?: readonly number[];
+  /** The template's `image` assets (photoFrame). */
+  images?: readonly StudioImageAsset[];
+  uploading?: boolean;
+  /** Resolves to the new asset order, or null when the upload was refused or failed. */
+  onUploadImage?: (file: File) => Promise<number | null>;
 }
 
 const PHOTO_SHAPES: ReadonlyArray<{ id: NonNullable<CanvasElement['frameShape']>; label: string }> = [
@@ -146,7 +153,7 @@ export function PhotoStyleFields({ element, onPatch }: { element: CanvasElement;
 }
 
 /** Isi / Gaya / Gerak fields of the blocks studio element inspector. */
-export function ElementTabBody({ element, tab, onPatch, imageOrders = [] }: ElementTabBodyProps) {
+export function ElementTabBody({ element, tab, onPatch, images = [], uploading = false, onUploadImage }: ElementTabBodyProps) {
   const bound = Boolean(element.bindingKey && element.bindingKey !== 'none');
   return (
     <>
@@ -225,24 +232,54 @@ export function ElementTabBody({ element, tab, onPatch, imageOrders = [] }: Elem
 
             {element.kind === 'photoFrame' && (
               <div className="studio-field">
-                <label className="studio-label" htmlFor={`photo-${element.id}`}>
+                <span className="studio-label" id={`photo-${element.id}`}>
                   Foto di bingkai
-                </label>
-                <select
-                  id={`photo-${element.id}`}
-                  className="studio-select"
-                  value={element.imageAssetOrder ?? ''}
-                  onChange={(e) =>
-                    onPatch({ imageAssetOrder: e.target.value === '' ? undefined : Number(e.target.value) })
-                  }
-                >
-                  <option value="">Foto utama undangan (otomatis)</option>
-                  {imageOrders.map((order) => (
-                    <option key={order} value={order}>
-                      Foto {order + 1} dari Aset
-                    </option>
+                </span>
+                <div className="sx-assets sx-assets--mini" role="group" aria-labelledby={`photo-${element.id}`}>
+                  <button
+                    type="button"
+                    className={`sx-asset sx-asset--auto${element.imageAssetOrder === undefined ? ' on' : ''}`}
+                    aria-pressed={element.imageAssetOrder === undefined}
+                    aria-label="Foto utama undangan (otomatis)"
+                    title="Foto utama undangan (otomatis)"
+                    onClick={() => {
+                      const patch = replacePhotoOrder(element, null);
+                      if (patch) onPatch(patch);
+                    }}
+                  >
+                    <small>Otomatis</small>
+                  </button>
+                  {images.map((a) => (
+                    <button
+                      key={a.order}
+                      type="button"
+                      className={`sx-asset${a.order === element.imageAssetOrder ? ' on' : ''}`}
+                      aria-pressed={a.order === element.imageAssetOrder}
+                      aria-label={`Pakai foto ${a.order + 1}`}
+                      title={`Pakai foto ${a.order + 1}`}
+                      onClick={() => {
+                        const patch = replacePhotoOrder(element, a.order);
+                        if (patch) onPatch(patch);
+                      }}
+                    >
+                      <BlobImage blob={a.blob} alt="" />
+                    </button>
                   ))}
-                </select>
+                </div>
+                {onUploadImage && (
+                  <UploadPhotoButton
+                    label="Unggah foto baru"
+                    busy={uploading}
+                    disabled={images.length >= BLOCK_LIMITS.maxImageAssets}
+                    onFile={(file) => {
+                      void onUploadImage(file).then((order) => {
+                        if (order === null) return;
+                        const patch = replacePhotoOrder(element, order);
+                        if (patch) onPatch(patch);
+                      });
+                    }}
+                  />
+                )}
               </div>
             )}
 
@@ -584,11 +621,13 @@ interface BlocksElementInspectorProps {
   tab: ElementInspectorTab;
   onTabChange: (tab: ElementInspectorTab) => void;
   dispatch: (action: StudioAction) => void;
-  imageOrders: readonly number[];
+  images: readonly StudioImageAsset[];
+  uploading: boolean;
+  onUploadImage: (file: File) => Promise<number | null>;
 }
 
 /** Right inspector of the blocks studio for the selected element. */
-export function BlocksElementInspector({ block, blockLabel, element, tab, onTabChange, dispatch, imageOrders }: BlocksElementInspectorProps) {
+export function BlocksElementInspector({ block, blockLabel, element, tab, onTabChange, dispatch, images, uploading, onUploadImage }: BlocksElementInspectorProps) {
   const kindLabel = ELEMENT_KIND_LABELS[element.kind] ?? element.kind;
   const bound = element.kind === 'text' && element.bindingKey && element.bindingKey !== 'none';
   return (
@@ -614,7 +653,9 @@ export function BlocksElementInspector({ block, blockLabel, element, tab, onTabC
           <ElementTabBody
             element={element}
             tab={tab}
-            imageOrders={imageOrders}
+            images={images}
+            uploading={uploading}
+            onUploadImage={onUploadImage}
             onPatch={(patch, mergeKey) =>
               dispatch({ type: 'updateElement', blockId: block.id, elementId: element.id, patch, mergeKey })
             }
