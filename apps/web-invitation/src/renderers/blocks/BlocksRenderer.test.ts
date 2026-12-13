@@ -429,8 +429,18 @@ describe('motion and text effects by render revision', () => {
     assert.match(h, /gt-enter gt-enter--fadeInUp/);
     assert.match(h, /gt-anim-layer--float-slow/);
   });
+  it('SSR markup of scroll and preview elements carries no hidden/armed state', () => {
+    const sc = { ...t, enterTrigger: 'scroll' };
+    const c = { ...blocksConfig([coverBlock, { id: 'mb', kind: 'custom', label: 'M', elements: [sc] }]), renderRevision: 2 };
+    const pub = blockHtml(render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config: c, assets }, media: [] }, isOpened: true }), 'mb');
+    assert.match(pub, /gt-enter gt-enter--fadeInUp"/);
+    assert.doesNotMatch(pub, /gt-enter--armed|gt-enter--play/);
+    const prev = blockHtml(render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config: c, assets }, media: [] }, isPreview: true }), 'mb');
+    assert.doesNotMatch(prev, /gt-enter--armed/);
+  });
   it('blocks.css has reduced-motion guard', () => {
     const css = readFileSync(path.join(__dirname, 'blocks.css'), 'utf8');
-    assert.match(css, /prefers-reduced-motion: reduce\)[\s\S]*\.gt-enter/);
+    const block = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
+    assert.match(block, /\.gt-enter[^{]*\{[^}]*opacity:\s*1[^}]*animation:\s*none/);
   });
 });

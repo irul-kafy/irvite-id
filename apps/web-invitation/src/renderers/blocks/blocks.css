@@ -112,7 +112,7 @@
 }
 
 /* ---- Gerak: enter animations (revision 2) ---- */
-.gt-enter { opacity: 0; }
+.gt-enter--armed:not(.gt-enter--play) { opacity: 0; }
 .gt-enter--play { animation-duration: 0.8s; animation-timing-function: ease-out; animation-fill-mode: both; }
 .gt-enter--fadeIn.gt-enter--play { animation-name: gtBlkFadeIn; }
 .gt-enter--fadeInUp.gt-enter--play { animation-name: gtBlkFadeInUp; }

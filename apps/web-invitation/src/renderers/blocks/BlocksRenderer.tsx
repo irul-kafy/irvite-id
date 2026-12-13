@@ -177,6 +177,7 @@ function BlockView({
         revision={renderRevision}
         isOpened={isOpened || !hasCover}
         isCoverBlock={block.kind === 'cover'}
+        isPreview={isPreview}
       >
         {rawContent}
       </ElementMotion>

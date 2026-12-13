@@ -31,3 +31,12 @@ export function motionClasses(el: MotionFields, revision: 1 | 2): MotionClasses 
   }
   return { enter, loop, style };
 }
+
+/**
+ * State class for the enter wrapper. Server HTML is never hidden: the hidden
+ * "armed" state only exists after mount, and never in the studio preview.
+ */
+export function enterStateClass(s: { armed: boolean; isPreview: boolean; playing: boolean }): string {
+  if (s.playing) return ' gt-enter--play';
+  return s.armed && !s.isPreview ? ' gt-enter--armed' : '';
+}
