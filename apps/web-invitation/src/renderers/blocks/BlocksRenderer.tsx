@@ -9,6 +9,7 @@ import {
 import type { AnchorY, CanvasWidgetKey } from '../../preview/preview-types';
 import { autoDesignHeightPx, blockHeightPx, columnWidth, freeElementBox, layoutScale } from './block-layout';
 import { BlockBackground } from './BlockBackground';
+import { ElementMotion } from './ElementMotion';
 import './blocks.css';
 
 /** Pixel transform reported by the studio preview (Task 7). */
@@ -101,6 +102,8 @@ export function useViewportSize(): ViewportSize {
 export interface BlocksRendererProps {
   blocks: NormalizedBlock[];
   isOpened: boolean;
+  /** 2 = run Gerak animations; 1 (default) renders no motion. */
+  renderRevision?: 1 | 2;
   onOpenCover(): void;
   /** `openCover` runs the cover exit transition, then `onOpenCover`. */
   renderElement(el: NormalizedBlockElement, openCover: () => void): React.ReactNode;
@@ -124,6 +127,7 @@ interface BlockViewProps extends BlocksRendererProps {
   block: NormalizedBlock;
   viewport: ViewportSize;
   eagerBackground: boolean;
+  hasCover: boolean;
   openCover: () => void;
 }
 
@@ -131,8 +135,11 @@ function BlockView({
   block,
   viewport,
   eagerBackground,
+  hasCover,
   openCover,
   renderElement,
+  isOpened,
+  renderRevision = 1,
   resolveImageAsset,
   fallbackCoverImage,
   isPreview,
@@ -162,8 +169,18 @@ function BlockView({
   const free: React.ReactNode[] = [];
   for (const el of block.elements) {
     if (el.hidden) continue;
-    const content = renderElement(el, openCover);
-    if (content === null || content === undefined || content === false) continue;
+    const rawContent = renderElement(el, openCover);
+    if (rawContent === null || rawContent === undefined || rawContent === false) continue;
+    const content = (
+      <ElementMotion
+        el={el}
+        revision={renderRevision}
+        isOpened={isOpened || !hasCover}
+        isCoverBlock={block.kind === 'cover'}
+      >
+        {rawContent}
+      </ElementMotion>
+    );
     const isSelected = Boolean(isPreview && selectedLayerId === el.id);
 
     if (el.positionMode === 'free') {
@@ -285,7 +302,7 @@ export function BlocksRenderer(props: BlocksRendererProps) {
           aria-modal="true"
         >
           <div className="gt-blocks-column" style={{ maxWidth: `${BLOCK_LIMITS.desktopColumnMax}px` }}>
-            <BlockView {...props} block={cover} viewport={viewport} eagerBackground openCover={openCover} />
+            <BlockView {...props} block={cover} viewport={viewport} eagerBackground hasCover={Boolean(cover)} openCover={openCover} />
           </div>
         </div>
       )}
@@ -300,6 +317,7 @@ export function BlocksRenderer(props: BlocksRendererProps) {
             block={block}
             viewport={viewport}
             eagerBackground={block.id === eagerBlockId}
+            hasCover={Boolean(cover)}
             openCover={openCover}
           />
         ))}

@@ -413,3 +413,24 @@ describe('interactive box handles', () => {
     assert.equal(count('w'), 2);
   });
 });
+
+describe('motion and text effects by render revision', () => {
+  const t = textEl('mt', { text: 'Halo', textEffect: 'neon', enterTrigger: 'open', enterEffect: 'fadeInUp', animation: 'float-slow' });
+  const cfg = (extra: Record<string, unknown>) => ({ ...blocksConfig([coverBlock, { id: 'mb', kind: 'custom', label: 'M', elements: [t] }]), ...extra });
+  const renderCfg = (config: unknown) => render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config, assets }, media: [] }, isOpened: true });
+
+  it('revision 1 renders no motion classes or text effect', () => {
+    const h = blockHtml(renderCfg(cfg({})), 'mb');
+    assert.doesNotMatch(h, /gt-enter|gt-anim-layer|data-text-effect|--gt-te/);
+  });
+  it('revision 2 wraps content and sets data-text-effect', () => {
+    const h = blockHtml(renderCfg(cfg({ renderRevision: 2 })), 'mb');
+    assert.match(h, /data-text-effect="neon"/);
+    assert.match(h, /gt-enter gt-enter--fadeInUp/);
+    assert.match(h, /gt-anim-layer--float-slow/);
+  });
+  it('blocks.css has reduced-motion guard', () => {
+    const css = readFileSync(path.join(__dirname, 'blocks.css'), 'utf8');
+    assert.match(css, /prefers-reduced-motion: reduce\)[\s\S]*\.gt-enter/);
+  });
+});

@@ -876,12 +876,18 @@ export default function GenericTheme({
             ? FONT_MAP[el.fontFamily]
             : bodyFontClass;
 
+    const textEffect = config.renderRevision === 2 && el.textEffect !== 'none' ? el.textEffect : undefined;
+
     switch (el.kind) {
       case 'text':
         return (
           <div
             className={fontClass}
+            data-text-effect={textEffect}
             style={{
+              ...(textEffect
+                ? { ['--gt-te-color' as string]: el.color || textColor, ['--gt-te-bg' as string]: el.bgColor || undefined }
+                : {}),
               fontSize: `${el.fontSizePx}px`,
               fontWeight: el.fontWeight,
               fontStyle: el.fontStyle,
@@ -1311,6 +1317,7 @@ export default function GenericTheme({
         >
           <BlocksRenderer
             blocks={config.blocks}
+            renderRevision={config.renderRevision}
             isOpened={
               isPreview && scrollToBlockId && config.blocks[0]?.id === scrollToBlockId
                 ? false

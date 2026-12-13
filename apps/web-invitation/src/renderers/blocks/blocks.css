@@ -110,3 +110,79 @@
   border-radius: 50%;
   cursor: crosshair;
 }
+
+/* ---- Gerak: enter animations (revision 2) ---- */
+.gt-enter { opacity: 0; }
+.gt-enter--play { animation-duration: 0.8s; animation-timing-function: ease-out; animation-fill-mode: both; }
+.gt-enter--fadeIn.gt-enter--play { animation-name: gtBlkFadeIn; }
+.gt-enter--fadeInUp.gt-enter--play { animation-name: gtBlkFadeInUp; }
+.gt-enter--fadeInDown.gt-enter--play { animation-name: gtBlkFadeInDown; }
+.gt-enter--fadeInLeft.gt-enter--play { animation-name: gtBlkFadeInLeft; }
+.gt-enter--fadeInRight.gt-enter--play { animation-name: gtBlkFadeInRight; }
+.gt-enter--zoomIn.gt-enter--play { animation-name: gtBlkZoomIn; }
+.gt-enter--rollIn.gt-enter--play { animation-name: gtBlkRollIn; }
+.gt-enter--backInUp.gt-enter--play { animation-name: gtBlkBackInUp; }
+
+@keyframes gtBlkFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes gtBlkFadeInUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@keyframes gtBlkFadeInDown { from { opacity: 0; transform: translateY(-24px); } to { opacity: 1; transform: none; } }
+@keyframes gtBlkFadeInLeft { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+@keyframes gtBlkFadeInRight { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+@keyframes gtBlkZoomIn { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+@keyframes gtBlkRollIn { from { opacity: 0; transform: translateX(-24px) rotate(-120deg); } to { opacity: 1; transform: none; } }
+@keyframes gtBlkBackInUp {
+  0% { opacity: 0; transform: translateY(24px) scale(0.7); }
+  60% { opacity: 1; transform: translateY(-6px) scale(1.03); }
+  100% { opacity: 1; transform: none; }
+}
+
+/* ---- Gerak: loop animations (no centering translate, unlike .gt-anim-layer) ---- */
+.gt-blk-loop { animation-timing-function: ease-in-out; animation-iteration-count: infinite; }
+.gt-blk-loop.gt-anim-layer--float-slow { animation-name: gtBlkFloatSlow; }
+.gt-blk-loop.gt-anim-layer--float-reverse { animation-name: gtBlkFloatReverse; }
+.gt-blk-loop.gt-anim-layer--fly-across { animation-name: gtBlkFlyAcross; }
+.gt-blk-loop.gt-anim-layer--sway-gentle { animation-name: gtBlkSwayGentle; }
+.gt-blk-loop.gt-anim-layer--pulse-glow { animation-name: gtBlkPulseGlow; }
+
+@keyframes gtBlkFloatSlow { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+@keyframes gtBlkFloatReverse { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(10px); } }
+@keyframes gtBlkFlyAcross {
+  0%, 100% { transform: translateX(-18px) translateY(6px); }
+  50% { transform: translateX(18px) translateY(-8px); }
+}
+@keyframes gtBlkSwayGentle { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes gtBlkPulseGlow {
+  0%, 100% { transform: scale(1); filter: brightness(1); }
+  50% { transform: scale(1.05); filter: brightness(1.12); }
+}
+
+/* ---- Text effects (revision 2) ---- */
+.gt-blocks-page [data-text-effect="shadow"] { text-shadow: 0 2px 10px rgba(0, 0, 0, 0.25); }
+.gt-blocks-page [data-text-effect="lift"] { text-shadow: 0 6px 18px rgba(0, 0, 0, 0.32); }
+.gt-blocks-page [data-text-effect="neon"] {
+  text-shadow: 0 0 8px rgba(197, 163, 101, 0.75), 0 0 18px rgba(197, 163, 101, 0.45);
+}
+.gt-blocks-page [data-text-effect="hollow"] {
+  color: transparent !important;
+  -webkit-text-stroke: 1.5px var(--gt-te-color, currentColor);
+}
+.gt-blocks-page [data-text-effect="outline"] {
+  -webkit-text-stroke: 1.5px rgba(0, 0, 0, 0.55);
+  paint-order: stroke fill;
+}
+.gt-blocks-page [data-text-effect="echo"] {
+  text-shadow:
+    3px 3px 0 color-mix(in srgb, var(--gt-te-color, #000) 35%, transparent),
+    6px 6px 0 color-mix(in srgb, var(--gt-te-color, #000) 15%, transparent);
+}
+.gt-blocks-page [data-text-effect="bg"] {
+  background: var(--gt-te-bg, transparent);
+  padding: 0.1em 0.35em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gt-enter { opacity: 1 !important; animation: none !important; }
+  .gt-blk-loop { animation: none !important; }
+}
