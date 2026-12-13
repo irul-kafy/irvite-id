@@ -5,6 +5,7 @@
  */
 
 import type { CanvasElement, TemplateConfigV1 } from './template-studio-model';
+import type { StudioBlock } from './studio-blocks';
 
 /** What revision 1 drew for every photoFrame on a mobile viewport (<= 480 px). */
 export const LEGACY_ARCH = {
@@ -69,15 +70,38 @@ function upgradeElement(el: CanvasElement, source: 'blocks' | 'legacy', shape: L
   return { ...base, enterTrigger: base.enterTrigger ?? 'off' };
 }
 
+/** Mirrors the renderer's block-layout.ts (not imported across apps). */
+const ESTIMATED_ELEMENT_HEIGHT_PX = 60;
+const FIXED_HEIGHT_MIN_PX = 120;
+
+function autoDesignHeight(elements: CanvasElement[]): number {
+  let max = 0;
+  for (const el of elements) {
+    if (el.hidden || el.positionMode !== 'free') continue;
+    max = Math.max(max, el.y + (el.heightPx ?? ESTIMATED_ELEMENT_HEIGHT_PX));
+  }
+  return Math.max(max, FIXED_HEIGHT_MIN_PX);
+}
+
+function upgradeBlock(block: StudioBlock, source: 'blocks' | 'legacy', shape: LegacyShape): StudioBlock {
+  const elements = block.elements.map((el) => upgradeElement(el, source, shape));
+  const next: StudioBlock = { ...block, elements };
+  if (block.height.mode !== 'auto') return next;
+  const before = autoDesignHeight(block.elements);
+  const after = autoDesignHeight(elements);
+  // Flow elements make the block height depend on their rendered size, which cannot be
+  // reproduced as a fixed px here, so those blocks stay auto and accept the change.
+  const hasFlow = block.elements.some((el) => !el.hidden && el.positionMode === 'flow');
+  if (before !== after && !hasFlow) next.height = { mode: 'fixed', px: before };
+  return next;
+}
+
 export function upgradeToRevision2(config: TemplateConfigV1, source: 'blocks' | 'legacy'): TemplateConfigV1 {
   if (config.renderRevision === 2) return config;
   const shape = legacyShape(config.layout);
   return {
     ...config,
     renderRevision: 2,
-    blocks: config.blocks?.map((block) => ({
-      ...block,
-      elements: block.elements.map((el) => upgradeElement(el, source, shape)),
-    })),
+    blocks: config.blocks?.map((block) => upgradeBlock(block, source, shape)),
   };
 }

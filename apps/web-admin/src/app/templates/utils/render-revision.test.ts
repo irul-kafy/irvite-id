@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import { LEGACY_ARCH, upgradeToRevision2 } from './render-revision';
-import { createPresetConfig, getPresetIds, type CanvasElement, type TemplateConfigV1 } from './template-studio-model';
+import { createPresetConfig, getPresetIds, validateEditorState, type CanvasElement, type TemplateConfigV1 } from './template-studio-model';
 
 function el(over: Partial<CanvasElement>): CanvasElement {
   return {
@@ -149,4 +149,46 @@ test('layout.photoFrame rounded uses the cornerRadius-derived radius', () => {
 test('layout.photoFrame arch or absent stays arch', () => {
   assert.strictEqual(withLayout({ photoFrame: 'arch' }).frameShape, 'arch');
   assert.strictEqual(withLayout(undefined).frameShape, 'arch');
+});
+
+function blockCfg(elements: CanvasElement[], height: { mode: 'auto' | 'screen' | 'fixed'; px?: number }): TemplateConfigV1 {
+  const c = cfgWith(elements);
+  c.blocks![0].height = height;
+  return c;
+}
+
+test('auto block keeps its height: photo y120 heightPx 260 becomes fixed 380', () => {
+  const cfg = blockCfg([el({ kind: 'photoFrame', y: 120, heightPx: 260, width: 150 })], { mode: 'auto' });
+  const out = upgradeToRevision2(cfg, 'blocks');
+  assert.deepStrictEqual(out.blocks![0].height, { mode: 'fixed', px: 380 });
+  out.blocks![0].kind = 'cover';
+  assert.strictEqual(validateEditorState({ name: 'T', config: out }).errors.find((e) => e.field === 'blocks'), undefined);
+});
+
+test('photo without heightPx that would grow the block pins the old height', () => {
+  const cfg = blockCfg([el({ kind: 'photoFrame', y: 100, width: 150 })], { mode: 'auto' });
+  assert.deepStrictEqual(upgradeToRevision2(cfg, 'blocks').blocks![0].height, { mode: 'fixed', px: 160 });
+});
+
+test('auto block stays auto when the photo is not the lowest element', () => {
+  const cfg = blockCfg(
+    [el({ id: 'p', kind: 'photoFrame', y: 0, heightPx: 260, width: 150 }), el({ id: 't', y: 600, heightPx: 40 })],
+    { mode: 'auto' },
+  );
+  assert.deepStrictEqual(upgradeToRevision2(cfg, 'blocks').blocks![0].height, { mode: 'auto' });
+});
+
+test('auto block with a flow element stays auto', () => {
+  const cfg = blockCfg(
+    [el({ id: 'p', kind: 'photoFrame', y: 120, heightPx: 260, width: 150 }), el({ id: 'f', positionMode: 'flow' })],
+    { mode: 'auto' },
+  );
+  assert.deepStrictEqual(upgradeToRevision2(cfg, 'blocks').blocks![0].height, { mode: 'auto' });
+});
+
+test('screen and fixed blocks are untouched', () => {
+  for (const h of [{ mode: 'screen' as const }, { mode: 'fixed' as const, px: 500 }]) {
+    const cfg = blockCfg([el({ kind: 'photoFrame', y: 120, heightPx: 260, width: 150 })], h);
+    assert.deepStrictEqual(upgradeToRevision2(cfg, 'blocks').blocks![0].height, h);
+  }
 });
