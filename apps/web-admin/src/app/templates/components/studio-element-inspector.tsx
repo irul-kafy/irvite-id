@@ -8,7 +8,7 @@ import type {
 import { designHeightOfBlock, type AnchorY, type StudioBlock } from '../utils/studio-blocks';
 import { canRemoveElement, type StudioAction } from '../utils/studio-reducer';
 import { clampElementPatch, ELEMENT_KIND_ICON_PATHS } from '../utils/element-geometry';
-import { ColorBox, Field, InspectorTabs, NumberBox, Seg, Slider, Toggle, hexOr } from './studio/inspector-controls';
+import { ChipRow, ColorBox, Field, InspectorTabs, NumberBox, Seg, Slider, Toggle, hexOr } from './studio/inspector-controls';
 
 const BLOCKS_BINDING_KEYS: readonly CanvasBindingKey[] = [
   'none',
@@ -84,32 +84,6 @@ const PHOTO_SHADOWS: ReadonlyArray<{ id: NonNullable<CanvasElement['shadow']>; l
   { id: 'outline', label: 'Garis' },
   { id: 'hard', label: 'Tegas' },
 ];
-
-function ChipRow<T extends string>({ label, options, value, onChange }: {
-  label: string;
-  options: ReadonlyArray<{ id: T; label: string }>;
-  value: T;
-  onChange: (v: T) => void;
-}) {
-  return (
-    <div className="studio-field">
-      <span className="studio-label">{label}</span>
-      <div className="irv-chip-row" role="group" aria-label={label}>
-        {options.map((o) => (
-          <button
-            key={o.id}
-            type="button"
-            className={`irv-chip ${value === o.id ? 'irv-chip--active' : ''}`}
-            aria-pressed={value === o.id}
-            onClick={() => onChange(o.id)}
-          >
-            {o.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 /** Photo Gaya controls of the blocks studio: shape, corner, fit, border, shadow. */
 function PhotoStyleFields({ element, onPatch }: { element: CanvasElement; onPatch: ElementPatchFn }) {

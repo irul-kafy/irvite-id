@@ -7,17 +7,17 @@ const el = { id: 'a', kind: 'photoFrame', label: 'Foto', scope: 'page', x: 500, 
 
 test('huge width clamps to 600 and keeps 24 px visible', () => {
   // x 500 + new width 600: x range is [24-600, 366] -> 366
-  assert.deepStrictEqual(clampElementPatch(el, { width: 162320 }, 844), { width: 600, x: 366, y: 40 });
+  assert.deepStrictEqual(clampElementPatch(el, { width: 162320 }, 844), { width: 600, x: 366 });
 });
 
 test('x far off-frame keeps 24 px visible', () => {
-  assert.deepStrictEqual(clampElementPatch(el, { x: -5000 }, 844), { x: 24 - 200, y: 40 });
-  assert.deepStrictEqual(clampElementPatch(el, { x: 9000 }, 844), { x: 366, y: 40 });
+  assert.deepStrictEqual(clampElementPatch(el, { x: -5000 }, 844), { x: 24 - 200 });
+  assert.deepStrictEqual(clampElementPatch(el, { x: 9000 }, 844), { x: 366 });
 });
 
 test('y keeps 24 px inside the block', () => {
-  assert.deepStrictEqual(clampElementPatch(el, { y: 99999 }, 844), { x: 366, y: 820 });
-  assert.deepStrictEqual(clampElementPatch(el, { y: -999 }, 844), { x: 366, y: 24 - 100 });
+  assert.deepStrictEqual(clampElementPatch(el, { y: 99999 }, 844), { y: 820 });
+  assert.deepStrictEqual(clampElementPatch(el, { y: -999 }, 844), { y: 24 - 100 });
 });
 
 test('heightPx clamps to 0..2400', () => {
@@ -37,4 +37,11 @@ test('every element kind has an icon path', () => {
   const kinds = ['text', 'photoFrame', 'button', 'divider', 'ornament', 'widget', 'shape', 'gradientOverlay'] as const;
   for (const k of kinds) assert.ok(ELEMENT_KIND_ICON_PATHS[k].length > 0, k);
   assert.strictEqual(ELEMENT_KIND_ICON_PATHS.text, 'M5 6V4h14v2M12 4v16M9 20h6');
+});
+
+test('out-of-range legacy x does not jump on a y-only or height edit', () => {
+  const legacy = { ...el, x: 900 } as CanvasElement;
+  assert.deepStrictEqual(clampElementPatch(legacy, { y: 50 }, 844), { y: 50 });
+  assert.deepStrictEqual(clampElementPatch(legacy, { heightPx: 80 }, 844), { heightPx: 80, y: 40 });
+  assert.deepStrictEqual(clampElementPatch(legacy, { width: 100 }, 844), { width: 100, x: 366 });
 });

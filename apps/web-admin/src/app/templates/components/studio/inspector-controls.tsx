@@ -216,3 +216,34 @@ export function Toggle({ label, checked, disabled, title, onChange }: { label: s
 export function hexOr(value: string | undefined, fallback: string): string {
   return value && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
 }
+
+/** Labelled, wrapping segmented chips (same look as `Seg`, for long option lists). */
+export function ChipRow<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: ReadonlyArray<{ id: T; label: string }>;
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <Field label={label}>
+      <div className="sx-seg sx-seg--wrap" role="group" aria-label={label}>
+        {options.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            className={value === o.id ? 'on' : undefined}
+            aria-pressed={value === o.id}
+            onClick={() => onChange(o.id)}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </Field>
+  );
+}

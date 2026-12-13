@@ -822,6 +822,17 @@
   font-size: 12px;
 }
 
+.sx-seg--wrap {
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.sx-seg--wrap button {
+  flex: 1 1 auto;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
 .sx-studio .sx-seg button.on {
   background: #fff;
   color: var(--sx-ink);

@@ -26,7 +26,7 @@ export const ELEMENT_KIND_ICON_PATHS: Record<CanvasElementKind, string> = {
 /**
  * Clamp an element patch before it reaches the reducer: width 8..600, heightPx 0..2400,
  * then x/y keep at least 24 px visible (390 frame / block design height).
- * x/y are always re-emitted (clamped) when any geometry key is patched.
+ * x is re-emitted when x or width is patched, y when y or heightPx is patched.
  */
 export function clampElementPatch(
   el: CanvasElement,
@@ -42,7 +42,7 @@ export function clampElementPatch(
   const height = out.heightPx ?? el.heightPx ?? AUTO_HEIGHT_PX;
   const x = clamp(patch.x ?? el.x, MIN_VISIBLE_PX - width, FRAME_W - MIN_VISIBLE_PX);
   const y = clamp(patch.y ?? el.y, MIN_VISIBLE_PX - height, blockDesignHeight - MIN_VISIBLE_PX);
-  out.x = x;
-  out.y = y;
+  if (patch.x !== undefined || patch.width !== undefined) out.x = x;
+  if (patch.y !== undefined || patch.heightPx !== undefined) out.y = y;
   return out;
 }
