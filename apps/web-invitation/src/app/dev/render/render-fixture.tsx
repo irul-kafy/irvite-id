@@ -1,0 +1,98 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import GenericTheme from '../../../renderers/themes/generic';
+import { buildPreviewData, PREVIEW_UNIQUE_CODE } from '../../../preview/preview-sample-data';
+import { getFixture } from '../../../dev-fixtures/fixtures';
+import type { ElementTransformPatch } from '../../../renderers/blocks/BlocksRenderer';
+import type { PublicInvitationResponse } from '../../../types/public-invitation';
+
+/** Set by Playwright `addInitScript` (takes precedence over `?name=`). */
+export interface InjectedFixture {
+  config: Record<string, unknown>;
+  /** Template `image` asset order -> data URL. */
+  assets?: Record<number, string>;
+  opened?: boolean;
+  /** Studio-like preview mode: resize handles, selection, `__IRVITE_LAST_TRANSFORM__`. */
+  interactive?: boolean;
+}
+
+declare global {
+  interface Window {
+    __IRVITE_FIXTURE__?: InjectedFixture;
+    __IRVITE_LAST_TRANSFORM__?: { blockId: string; elementId: string } & ElementTransformPatch;
+  }
+}
+
+function readFixture(): InjectedFixture | null {
+  if (window.__IRVITE_FIXTURE__) return window.__IRVITE_FIXTURE__;
+  const name = new URLSearchParams(window.location.search).get('name');
+  const named = name ? getFixture(name) : null;
+  return named ? { config: named.config, assets: named.assets, opened: named.opened, interactive: false } : null;
+}
+
+export function RenderFixture() {
+  const [fixture, setFixture] = useState<InjectedFixture | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
+  const [imagesReady, setImagesReady] = useState(false);
+
+  useEffect(() => {
+    const found = readFixture();
+    if (found) setFixture(found);
+    else setMissing(true);
+  }, []);
+
+  // Tell the test when every <img> decoded, so screenshots never catch a half-loaded page.
+  useEffect(() => {
+    if (!fixture) return;
+    let cancelled = false;
+    const settle = async () => {
+      await document.fonts.ready;
+      await Promise.all(Array.from(document.images).map((img) => img.decode().catch(() => undefined)));
+      if (!cancelled) setImagesReady(true);
+    };
+    const timer = window.setTimeout(settle, 50);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [fixture]);
+
+  if (missing) return <p data-fixture-error="true">Fixture tidak ditemukan.</p>;
+  if (!fixture) return null;
+
+  const interactive = Boolean(fixture.interactive);
+  const base = buildPreviewData();
+  const assets = Object.entries(fixture.assets ?? {}).map(([order, src]) => ({
+    slot: 'image' as const,
+    mimeType: 'image/png',
+    order: Number(order),
+    src,
+  }));
+  const data: PublicInvitationResponse = {
+    ...base,
+    template: { themeCode: 'GENERIC', config: fixture.config, assets },
+  };
+
+  return (
+    <div data-fixture-ready={imagesReady ? 'true' : 'false'}>
+      <GenericTheme
+        data={data}
+        uniqueCode={PREVIEW_UNIQUE_CODE}
+        isPreview={interactive}
+        previewFocus={fixture.opened === false ? 'cover' : 'page'}
+        selectedLayerId={interactive ? selectedLayerId : null}
+        onSelectLayer={interactive ? setSelectedLayerId : undefined}
+        onTransformElement={
+          interactive
+            ? (blockId, elementId, patch) => {
+                window.__IRVITE_LAST_TRANSFORM__ = { blockId, elementId, ...patch };
+              }
+            : undefined
+        }
+        mode="PERSONAL"
+      />
+    </div>
+  );
+}

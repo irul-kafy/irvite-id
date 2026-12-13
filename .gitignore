@@ -68,3 +68,7 @@ test-results.txt
 /search-transcript.js
 /smoke-7a.js
 /query
+
+# Playwright
+test-results/
+playwright-report/

@@ -1,0 +1,156 @@
+import { expect, test, type Page } from '@playwright/test';
+import {
+  FIXTURE_NAMES,
+  coverBlankConfig,
+  photoRev1Assets,
+  photoRev1Config,
+  photoShapesAssets,
+  resizeRotatedConfig,
+} from '../../apps/web-invitation/src/dev-fixtures/fixtures';
+import { upgradeToRevision2 } from '../../apps/web-admin/src/app/templates/utils/render-revision';
+import { createBlankStudioConfig } from '../../apps/web-admin/src/app/templates/utils/studio-initial';
+import type { TemplateConfigV1 } from '../../apps/web-admin/src/app/templates/utils/template-studio-model';
+
+interface Injected {
+  config: Record<string, unknown>;
+  assets?: Record<number, string>;
+  opened?: boolean;
+  interactive?: boolean;
+}
+
+async function open(page: Page, url: string, injected?: Injected): Promise<void> {
+  if (injected) await page.addInitScript((f) => { (window as unknown as { __IRVITE_FIXTURE__: Injected }).__IRVITE_FIXTURE__ = f; }, injected);
+  await page.goto(url);
+  await page.waitForSelector('[data-fixture-ready="true"]');
+  // Next dev overlay badge would end up in screenshots.
+  await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
+}
+
+// 1. Screenshots ---------------------------------------------------------------------------
+for (const name of FIXTURE_NAMES) {
+  test(`screenshot: ${name}`, async ({ page }) => {
+    await open(page, `/dev/render?name=${name}`);
+    await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true, animations: 'disabled' });
+  });
+}
+
+test('cover-blank fixture matches createBlankStudioConfig (block ids are random)', () => {
+  const strip = (c: unknown) => {
+    const copy = JSON.parse(JSON.stringify(c)) as { blocks: Array<{ id?: string }> };
+    for (const b of copy.blocks) delete b.id;
+    return copy;
+  };
+  expect(strip(coverBlankConfig())).toEqual(strip(createBlankStudioConfig()));
+});
+
+// 2. Upgrade geometry ----------------------------------------------------------------------
+interface PhotoMetrics {
+  rect: { x: number; y: number; width: number; height: number };
+  borderWidth: string;
+  borderColor: string;
+  radius: number[];
+  boxShadow: string;
+}
+
+/** Visual frame of every photo: the parent of the <img> inside each element wrapper. */
+async function measurePhotos(page: Page): Promise<Record<string, PhotoMetrics>> {
+  return page.evaluate(() => {
+    const out: Record<string, PhotoMetrics> = {};
+    document.querySelectorAll<HTMLElement>('[data-element-id]').forEach((wrapper) => {
+      const frame = wrapper.querySelector('img')?.parentElement;
+      if (!frame) return;
+      const r = frame.getBoundingClientRect();
+      const cs = getComputedStyle(frame);
+      // Effective corner radii (CSS scales radii down when neighbours overlap), in the same px as the rect.
+      const zoom = r.width / (frame as HTMLElement).offsetWidth || 1;
+      const px = (v: string, ref: number) => (v.endsWith('%') ? (parseFloat(v) / 100) * ref : parseFloat(v) * zoom);
+      const corners = [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].map(
+        (v, i) => px(v.split(' ')[0], i % 2 === 0 ? r.width : r.width),
+      );
+      const [tl, tr, br, bl] = corners;
+      const f = Math.min(1, r.width / (tl + tr || 1), r.width / (bl + br || 1), r.height / (tl + bl || 1), r.height / (tr + br || 1));
+      out[wrapper.dataset.elementId as string] = {
+        rect: { x: r.x, y: r.y, width: r.width, height: r.height },
+        borderWidth: cs.borderTopWidth,
+        borderColor: cs.borderTopColor,
+        radius: corners.map((c) => Math.round(c * f * 10) / 10),
+        boxShadow: cs.boxShadow,
+      };
+    });
+    return out;
+  });
+}
+
+test('upgrade geometry: revision 1 and upgradeToRevision2 render the same photo boxes', async ({ page, context }) => {
+  const rev1 = photoRev1Config();
+  const assets = photoRev1Assets();
+  await open(page, '/dev/render', { config: rev1, assets, opened: true });
+  const before = await measurePhotos(page);
+
+  const upgraded = upgradeToRevision2(rev1 as unknown as TemplateConfigV1, 'blocks');
+  expect(upgraded.renderRevision).toBe(2);
+  const page2 = await context.newPage();
+  await page2.setViewportSize(page.viewportSize() ?? { width: 390, height: 844 });
+  await open(page2, '/dev/render', { config: upgraded as unknown as Record<string, unknown>, assets, opened: true });
+  const after = await measurePhotos(page2);
+
+  const ids = Object.keys(before);
+  expect(ids.length).toBeGreaterThanOrEqual(5);
+  expect(Object.keys(after).sort()).toEqual([...ids].sort());
+  for (const id of ids) {
+    const a = before[id];
+    const b = after[id];
+    for (const k of ['x', 'y', 'width', 'height'] as const) {
+      expect(Math.abs(a.rect[k] - b.rect[k]), `${id} rect.${k}`).toBeLessThanOrEqual(1);
+    }
+    expect(b.borderWidth, `${id} border width`).toBe(a.borderWidth);
+    expect(b.borderColor, `${id} border colour`).toBe(a.borderColor);
+    b.radius.forEach((r, i) => expect(Math.abs(r - a.radius[i]), `${id} radius ${i}`).toBeLessThanOrEqual(1));
+    expect(b.boxShadow, `${id} shadow`).toBe(a.boxShadow);
+  }
+});
+
+// 3. Resize on a rotated element -----------------------------------------------------------
+test('resize: e handle on a 45 degree photo keeps the west edge fixed', async ({ page }) => {
+  await open(page, '/dev/render', {
+    config: resizeRotatedConfig(),
+    assets: { 0: photoShapesAssets()[3] },
+    opened: true,
+    interactive: true,
+  });
+  const wrapper = page.locator('[data-element-id="resize_photo"]');
+  await wrapper.click();
+  const handleE = wrapper.locator('.gt-blk-handle--e');
+  const handleW = wrapper.locator('.gt-blk-handle--w');
+  await expect(handleE).toBeVisible();
+
+  const centre = async (loc: typeof handleW) => {
+    const b = (await loc.boundingBox())!;
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  };
+  const wBefore = await centre(handleW);
+  const eStart = await centre(handleE);
+  const viewportWidth = page.viewportSize()!.width;
+  const scale = Math.min(viewportWidth, 480) / 390;
+
+  // Drag 40 client px along the rotated east axis, so local width grows by 40 / scale design px.
+  const dist = 40;
+  const dx = dist * Math.cos(Math.PI / 4);
+  const dy = dist * Math.sin(Math.PI / 4);
+  await page.mouse.move(eStart.x, eStart.y);
+  await page.mouse.down();
+  await page.mouse.move(eStart.x + dx / 2, eStart.y + dy / 2, { steps: 4 });
+  await page.mouse.move(eStart.x + dx, eStart.y + dy, { steps: 4 });
+  const wDuring = await centre(handleW);
+  await page.mouse.up();
+
+  expect(Math.abs(wDuring.x - wBefore.x), 'west edge x').toBeLessThanOrEqual(1);
+  expect(Math.abs(wDuring.y - wBefore.y), 'west edge y').toBeLessThanOrEqual(1);
+
+  const last = await page.evaluate(
+    () => (window as unknown as { __IRVITE_LAST_TRANSFORM__?: { elementId: string; width?: number } }).__IRVITE_LAST_TRANSFORM__,
+  );
+  expect(last?.elementId).toBe('resize_photo');
+  expect(last?.width).toBeDefined();
+  expect(Math.abs((last!.width as number) - (150 + dist / scale))).toBeLessThanOrEqual(1.5);
+});
