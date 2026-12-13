@@ -96,6 +96,8 @@ export function InteractiveBlockElementBox({
     };
     const baseFont = element.fontSizePx > 0 ? element.fontSizePx : 16;
     const designHeight = designHeightOf(block);
+    // Auto blocks grow with content: no block-derived upper bound for y.
+    const clampHeight = block.height.mode === 'auto' ? null : designHeight;
     const rect = rootRef.current?.getBoundingClientRect();
     const center = rect
       ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
@@ -108,7 +110,7 @@ export function InteractiveBlockElementBox({
       const dyC = ev.clientY - start.clientY;
       if (mode === 'move') {
         const p = applyMove({ x: base.x, y: base.y }, { dx: dxC, dy: dyC }, scale);
-        const c = clampIntoFrame({ ...p, width: base.width, height: base.height }, FRAME_WIDTH_PX, designHeight);
+        const c = clampIntoFrame({ ...p, width: base.width, height: base.height }, FRAME_WIDTH_PX, clampHeight);
         return { ...base, x: c.x, y: c.y };
       }
       if (mode === 'rotate') {
@@ -130,7 +132,7 @@ export function InteractiveBlockElementBox({
           next = applyResizeBox(base, handle, { dx: dxC, dy: dyC }, scale, { keepRatio, minW: w, maxW: w });
         }
       }
-      const c = clampIntoFrame(next, FRAME_WIDTH_PX, designHeight);
+      const c = clampIntoFrame(next, FRAME_WIDTH_PX, clampHeight);
       return { x: c.x, y: c.y, width: next.width, height: next.height, rotation: base.rotation, textFactor };
     };
 

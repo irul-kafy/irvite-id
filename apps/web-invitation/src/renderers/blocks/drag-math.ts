@@ -4,6 +4,9 @@ export const MIN_ELEMENT_WIDTH_PX = 8;
 export const MAX_ELEMENT_WIDTH_PX = 600;
 export const MAX_ELEMENT_HEIGHT_PX = 2400;
 export const MIN_VISIBLE_PX = 24;
+/** API range for element x/y (template-config.dto.ts); the studio never writes outside it. */
+export const POSITION_MIN_PX = -200;
+export const POSITION_MAX_PX = 2600;
 const ROTATE_SNAP_DEG = 4;
 const ROTATE_SNAP_TARGETS = [-180, -90, 0, 90, 180];
 
@@ -137,15 +140,21 @@ export function textScaleFactor(base: Rect, next: Rect): number {
   return base.width > 0 ? next.width / base.width : 1;
 }
 
-/** Keep at least MIN_VISIBLE_PX of the box inside the frame (x) and block (y). */
+/**
+ * Keep at least MIN_VISIBLE_PX of the box inside the frame (x) and block (y), and always
+ * inside the API range -200..2600. `blockH` null (auto-height blocks grow with content)
+ * means no block-derived upper bound on y.
+ */
 export function clampIntoFrame(
   r: Pick<Rect, 'x' | 'y' | 'width' | 'height'>,
   frameW: number,
-  blockH: number,
+  blockH: number | null,
 ): { x: number; y: number } {
+  const maxX = Math.min(POSITION_MAX_PX, frameW - MIN_VISIBLE_PX);
+  const maxY = blockH === null ? POSITION_MAX_PX : Math.min(POSITION_MAX_PX, blockH - MIN_VISIBLE_PX);
   return {
-    x: clamp(r.x, MIN_VISIBLE_PX - r.width, frameW - MIN_VISIBLE_PX),
-    y: clamp(r.y, MIN_VISIBLE_PX - r.height, blockH - MIN_VISIBLE_PX),
+    x: clamp(r.x, Math.max(POSITION_MIN_PX, MIN_VISIBLE_PX - r.width), maxX),
+    y: clamp(r.y, Math.max(POSITION_MIN_PX, MIN_VISIBLE_PX - r.height), maxY),
   };
 }
 

@@ -112,6 +112,18 @@ test('clampIntoFrame keeps 24 px visible', () => {
   assert.deepStrictEqual(clampIntoFrame({ x: 500, y: -900, width: 100, height: 50 }, 390, 844), { x: 366, y: -26 });
   assert.deepStrictEqual(clampIntoFrame({ x: -300, y: 900, width: 100, height: 50 }, 390, 844), { x: -76, y: 820 });
 });
+test('clampIntoFrame never goes below the API minimum of -200', () => {
+  assert.deepStrictEqual(clampIntoFrame({ x: -900, y: -900, width: 400, height: 500 }, 390, 844), { x: -200, y: -200 });
+  assert.deepStrictEqual(clampIntoFrame({ x: -900, y: -900, width: 100, height: 50 }, 390, 844), { x: -76, y: -26 });
+});
+test('clampIntoFrame without a block height (auto) only caps y at the API maximum', () => {
+  assert.deepStrictEqual(clampIntoFrame({ x: 100, y: 900, width: 100, height: 50 }, 390, null), { x: 100, y: 900 });
+  assert.deepStrictEqual(clampIntoFrame({ x: 500, y: 99999, width: 100, height: 50 }, 390, null), { x: 366, y: 2600 });
+  assert.deepStrictEqual(clampIntoFrame({ x: 100, y: -900, width: 100, height: 400 }, 390, null), { x: 100, y: -200 });
+});
+test('clampIntoFrame keeps y at 2600 at most even for tall fixed blocks', () => {
+  assert.deepStrictEqual(clampIntoFrame({ x: 0, y: 9000, width: 100, height: 50 }, 390, 5000), { x: 0, y: 2600 });
+});
 test('resizeModeOf and handlesFor', () => {
   assert.strictEqual(resizeModeOf('text'), 'text');
   assert.strictEqual(resizeModeOf('divider'), 'widthOnly');

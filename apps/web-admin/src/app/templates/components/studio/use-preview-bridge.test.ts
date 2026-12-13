@@ -44,6 +44,11 @@ test('element rect keeps finite numbers only; null rect means hidden', () => {
 test('transform patch keeps heightPx (0..2400) and fontSizePx (10..72) clamped', () => {
   assert.deepStrictEqual(sanitizeTransformPatch({ heightPx: 120, fontSizePx: 200, width: 'x' }), { heightPx: 120, fontSizePx: 72 });
   assert.deepStrictEqual(sanitizeTransformPatch({ heightPx: 99999, fontSizePx: 2 }), { heightPx: 2400, fontSizePx: 10 });
-  assert.deepStrictEqual(sanitizeTransformPatch({ heightPx: -5 }), { heightPx: 0 });
+  assert.deepStrictEqual(sanitizeTransformPatch({ heightPx: -5 }), { heightPx: 8 });
   assert.strictEqual(sanitizeTransformPatch({ heightPx: Number.NaN, fontSizePx: Infinity }), null);
+});
+
+test('transform patch clamps x/y into the API range -200..2600', () => {
+  assert.deepStrictEqual(sanitizeTransformPatch({ x: -9999, y: 99999 }), { x: -200, y: 2600 });
+  assert.deepStrictEqual(sanitizeTransformPatch({ x: 366, y: -200 }), { x: 366, y: -200 });
 });

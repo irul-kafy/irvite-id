@@ -20,8 +20,8 @@ test('y keeps 24 px inside the block', () => {
   assert.deepStrictEqual(clampElementPatch(el, { y: -999 }, 844), { y: 24 - 100 });
 });
 
-test('heightPx clamps to 0..2400', () => {
-  assert.strictEqual(clampElementPatch(el, { heightPx: -3 }, 844).heightPx, 0);
+test('heightPx clamps to 8..2400', () => {
+  assert.strictEqual(clampElementPatch(el, { heightPx: -3 }, 844).heightPx, 8);
   assert.strictEqual(clampElementPatch(el, { heightPx: 99999 }, 844).heightPx, 2400);
 });
 
@@ -44,4 +44,20 @@ test('out-of-range legacy x does not jump on a y-only or height edit', () => {
   assert.deepStrictEqual(clampElementPatch(legacy, { y: 50 }, 844), { y: 50 });
   assert.deepStrictEqual(clampElementPatch(legacy, { heightPx: 80 }, 844), { heightPx: 80, y: 40 });
   assert.deepStrictEqual(clampElementPatch(legacy, { width: 100 }, 844), { width: 100, x: 366 });
+});
+
+test('x/y never go below the API minimum of -200', () => {
+  const big = { ...el, width: 400, heightPx: 500 } as CanvasElement;
+  assert.deepStrictEqual(clampElementPatch(big, { x: -5000, y: -5000 }, 844), { x: -200, y: -200 });
+  assert.deepStrictEqual(clampElementPatch(el, { x: -5000, y: -5000 }, 844), { x: -176, y: -76 });
+});
+
+test('auto-height blocks have no block-derived y cap, only 2600', () => {
+  assert.deepStrictEqual(clampElementPatch(el, { y: 900 }, null), { y: 900 });
+  assert.deepStrictEqual(clampElementPatch(el, { y: 99999 }, null), { y: 2600 });
+  assert.deepStrictEqual(clampElementPatch(el, { y: 99999 }, 5000), { y: 2600 });
+});
+
+test('box-kind heightPx floor is 8', () => {
+  assert.strictEqual(clampElementPatch(el, { heightPx: 0 }, 844).heightPx, 8);
 });

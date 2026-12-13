@@ -452,9 +452,9 @@ const ANCHORS: ReadonlyArray<{ id: AnchorY; label: string }> = [
   { id: 'bottom', label: 'Bawah' },
 ];
 
-const X_MIN = -600;
+const X_MIN = -200;
 const X_MAX = 366;
-const POS_MIN = -2400;
+const POS_MIN = -200;
 const POS_MAX = 2600;
 const WIDTH_MIN = 8;
 const WIDTH_MAX = 600;
@@ -474,7 +474,7 @@ export function BlocksElementAtur({ block, element, dispatch }: BlocksElementAtu
       type: 'updateElement',
       blockId: block.id,
       elementId: element.id,
-      patch: clampElementPatch(element, p, designHeightOfBlock(block)),
+      patch: clampElementPatch(element, p, block.height.mode === 'auto' ? null : designHeightOfBlock(block)),
       mergeKey: key ? `atur-${key}-${element.id}` : undefined,
     });
   const isWidget = element.kind === 'widget';
@@ -493,7 +493,7 @@ export function BlocksElementAtur({ block, element, dispatch }: BlocksElementAtu
               <NumberBox label="Y" value={element.y} min={POS_MIN} max={POS_MAX} onCommit={(y) => patch({ y }, 'y')} />
               <NumberBox label="Lebar" value={element.width} min={WIDTH_MIN} max={WIDTH_MAX} onCommit={(width) => patch({ width }, 'w')} />
               {element.heightPx !== undefined && (
-                <NumberBox label="Tinggi" value={element.heightPx} min={0} max={SPACING_MAX} onCommit={(heightPx) => patch({ heightPx }, 'h')} />
+                <NumberBox label="Tinggi" value={element.heightPx} min={8} max={SPACING_MAX} onCommit={(heightPx) => patch({ heightPx }, 'h')} />
               )}
             </div>
           </Field>

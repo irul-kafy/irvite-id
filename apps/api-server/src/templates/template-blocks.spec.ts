@@ -228,6 +228,17 @@ describe('blocks DTO', () => {
     expect(dtoErrors(cfg)).toHaveLength(0);
   });
 
+  it('accepts the studio clamp extremes (x/y -200, x 366, y 2600)', () => {
+    const cfg = blocksConfig();
+    cfg.blocks[0].elements = [
+      el('el_a', { x: -200, y: -200 }),
+      el('el_b', { x: 366, y: 2600 }),
+    ];
+    expect(dtoErrors(cfg)).toHaveLength(0);
+    cfg.blocks[0].elements[0].x = -201;
+    expect(dtoErrors(cfg).length).toBeGreaterThan(0);
+  });
+
   it('accepts new binding keys and the map/rsvp widget keys', () => {
     const cfg = blocksConfig();
     cfg.blocks[0].elements = [
