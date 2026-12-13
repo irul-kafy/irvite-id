@@ -30,3 +30,31 @@ test('replacePhotoOrder with null selects the main invitation photo', () => {
   assert.equal(patch.imageAssetOrder, undefined);
   assert.equal(replacePhotoOrder(photo({ imageAssetOrder: undefined }), null), null);
 });
+
+import { isReplaceMode, keepReplaceTarget } from './photo-replace';
+
+const sel = (id: string, kind: CanvasElement['kind'] = 'photoFrame') => ({ id, kind });
+
+test('Aset opened with a photo selected but no Ganti stays in add mode', () => {
+  assert.equal(isReplaceMode(null, sel('p1'), 'aset'), false);
+});
+
+test('Ganti on the selected photo with Aset open is replace mode', () => {
+  assert.equal(isReplaceMode('p1', sel('p1'), 'aset'), true);
+  assert.equal(isReplaceMode('p1', sel('p1'), 'tambah'), false);
+});
+
+test('after one replace the target is cleared and mode is add again', () => {
+  const target = keepReplaceTarget('p1', 'p1', 'aset');
+  assert.equal(target, 'p1');
+  // the shell clears it after a successful replace
+  assert.equal(isReplaceMode(null, sel('p1'), 'aset'), false);
+});
+
+test('a selection change or leaving Aset drops the target', () => {
+  assert.equal(keepReplaceTarget('p1', 'p2', 'aset'), null);
+  assert.equal(keepReplaceTarget('p1', null, 'aset'), null);
+  assert.equal(keepReplaceTarget('p1', 'p1', 'tambah'), null);
+  assert.equal(isReplaceMode('p1', sel('p2'), 'aset'), false);
+  assert.equal(isReplaceMode('p1', sel('p1', 'text'), 'aset'), false);
+});

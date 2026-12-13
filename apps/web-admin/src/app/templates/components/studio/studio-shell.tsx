@@ -24,7 +24,7 @@ import { useImageAssets, type StudioImageAsset } from './use-image-assets';
 import { usePreviewBridge } from './use-preview-bridge';
 import { selectPreviewAssets } from '../../utils/preview-assets';
 import { photoElementFromAsset, readImageSize } from '../../utils/photo-placement';
-import { replacePhotoOrder } from '../../utils/photo-replace';
+import { isReplaceMode, keepReplaceTarget, replacePhotoOrder } from '../../utils/photo-replace';
 import { PanelAdd } from './panel-add';
 import { parseDropPayload } from '../../utils/studio-drop';
 import { PanelBlocks } from './panel-blocks';
@@ -82,6 +82,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   const { snapshot, past, future, selectedBlockId, selectedElementId, focus, device } = state;
 
   const [railTab, setRailTab] = useState<StudioRailTab>(DEFAULT_RAIL_TAB);
+  const [replaceTargetId, setReplaceTargetId] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [replayNonce, setReplayNonce] = useState(0);
   const [scrollToBlockId, setScrollToBlockId] = useState<string | null>(null);
@@ -352,8 +353,12 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   // Only an explicitly selected block, with its inspector visible on Latar, takes a photo as background.
   const pickForBackground = inspectorVisible && selectedBlock !== null && !selectedElement && blockTab === 'latar';
 
-  // Aset open while a photo element is selected: a click swaps that element's photo.
-  const pickForReplace = selectedBlock !== null && selectedElement?.kind === 'photoFrame' && railTab === 'aset';
+  // Only the explicit "Ganti foto" arms replace mode; otherwise Aset clicks add photos.
+  useEffect(() => {
+    setReplaceTargetId((target) => keepReplaceTarget(target, selectedElementId, railTab));
+  }, [selectedElementId, railTab]);
+
+  const pickForReplace = selectedBlock !== null && isReplaceMode(replaceTargetId, selectedElement, railTab);
 
   const handlePickAsset = async (asset: StudioImageAsset) => {
     if (asset.slot === 'image' && pickForReplace && selectedBlock && selectedElement) {
@@ -361,6 +366,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
       if (patch) {
         dispatch({ type: 'updateElement', blockId: selectedBlock.id, elementId: selectedElement.id, patch });
         persistence.showToast('Foto diganti.');
+        setReplaceTargetId(null);
       }
       return;
     }
@@ -525,7 +531,10 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
                   offset={offset}
                   frame={frame}
                   dispatch={dispatch}
-                  onReplacePhoto={() => setRailTab('aset')}
+                  onReplacePhoto={() => {
+                    setReplaceTargetId(selectedElement.id);
+                    setRailTab('aset');
+                  }}
                 />
               ) : null
             }
@@ -543,6 +552,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
             images={imageAssets.images}
             uploading={imageAssets.uploading}
             onUploadImage={imageAssets.uploadImage}
+            onPhotoReplaced={() => persistence.showToast('Foto diganti.')}
           />
         ) : inspectorBlock ? (
           <BlockInspector

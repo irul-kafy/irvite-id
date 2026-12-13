@@ -5,13 +5,12 @@ import type {
   CanvasBindingKey,
   CanvasElement,
 } from '../utils/template-studio-model';
-import { designHeightOfBlock, type AnchorY, type StudioBlock } from '../utils/studio-blocks';
+import { BLOCK_LIMITS, designHeightOfBlock, type AnchorY, type StudioBlock } from '../utils/studio-blocks';
 import { canRemoveElement, type StudioAction } from '../utils/studio-reducer';
 import { clampElementPatch, ELEMENT_KIND_ICON_PATHS } from '../utils/element-geometry';
 import { BlobImage, UploadPhotoButton } from './studio/panel-assets';
 import type { StudioImageAsset } from './studio/use-image-assets';
 import { replacePhotoOrder } from '../utils/photo-replace';
-import { BLOCK_LIMITS } from '../utils/studio-blocks';
 import { ChipRow, ColorBox, Field, InspectorTabs, NumberBox, Seg, Slider, Toggle, hexOr } from './studio/inspector-controls';
 
 const BLOCKS_BINDING_KEYS: readonly CanvasBindingKey[] = [
@@ -68,6 +67,8 @@ interface ElementTabBodyProps {
   uploading?: boolean;
   /** Resolves to the new asset order, or null when the upload was refused or failed. */
   onUploadImage?: (file: File) => Promise<number | null>;
+  /** Called after a photo swap was applied (not for a no-op). */
+  onPhotoReplaced?: () => void;
 }
 
 const PHOTO_SHAPES: ReadonlyArray<{ id: NonNullable<CanvasElement['frameShape']>; label: string }> = [
@@ -153,7 +154,7 @@ export function PhotoStyleFields({ element, onPatch }: { element: CanvasElement;
 }
 
 /** Isi / Gaya / Gerak fields of the blocks studio element inspector. */
-export function ElementTabBody({ element, tab, onPatch, images = [], uploading = false, onUploadImage }: ElementTabBodyProps) {
+export function ElementTabBody({ element, tab, onPatch, images = [], uploading = false, onUploadImage, onPhotoReplaced }: ElementTabBodyProps) {
   const bound = Boolean(element.bindingKey && element.bindingKey !== 'none');
   return (
     <>
@@ -244,7 +245,10 @@ export function ElementTabBody({ element, tab, onPatch, images = [], uploading =
                     title="Foto utama undangan (otomatis)"
                     onClick={() => {
                       const patch = replacePhotoOrder(element, null);
-                      if (patch) onPatch(patch);
+                      if (patch) {
+                        onPatch(patch);
+                        onPhotoReplaced?.();
+                      }
                     }}
                   >
                     <small>Otomatis</small>
@@ -259,7 +263,10 @@ export function ElementTabBody({ element, tab, onPatch, images = [], uploading =
                       title={`Pakai foto ${a.order + 1}`}
                       onClick={() => {
                         const patch = replacePhotoOrder(element, a.order);
-                        if (patch) onPatch(patch);
+                        if (patch) {
+                          onPatch(patch);
+                          onPhotoReplaced?.();
+                        }
                       }}
                     >
                       <BlobImage blob={a.blob} alt="" />
@@ -275,7 +282,10 @@ export function ElementTabBody({ element, tab, onPatch, images = [], uploading =
                       void onUploadImage(file).then((order) => {
                         if (order === null) return;
                         const patch = replacePhotoOrder(element, order);
-                        if (patch) onPatch(patch);
+                        if (patch) {
+                          onPatch(patch);
+                          onPhotoReplaced?.();
+                        }
                       });
                     }}
                   />
@@ -624,10 +634,11 @@ interface BlocksElementInspectorProps {
   images: readonly StudioImageAsset[];
   uploading: boolean;
   onUploadImage: (file: File) => Promise<number | null>;
+  onPhotoReplaced?: () => void;
 }
 
 /** Right inspector of the blocks studio for the selected element. */
-export function BlocksElementInspector({ block, blockLabel, element, tab, onTabChange, dispatch, images, uploading, onUploadImage }: BlocksElementInspectorProps) {
+export function BlocksElementInspector({ block, blockLabel, element, tab, onTabChange, dispatch, images, uploading, onUploadImage, onPhotoReplaced }: BlocksElementInspectorProps) {
   const kindLabel = ELEMENT_KIND_LABELS[element.kind] ?? element.kind;
   const bound = element.kind === 'text' && element.bindingKey && element.bindingKey !== 'none';
   return (
@@ -656,6 +667,7 @@ export function BlocksElementInspector({ block, blockLabel, element, tab, onTabC
             images={images}
             uploading={uploading}
             onUploadImage={onUploadImage}
+            onPhotoReplaced={onPhotoReplaced}
             onPatch={(patch, mergeKey) =>
               dispatch({ type: 'updateElement', blockId: block.id, elementId: element.id, patch, mergeKey })
             }
