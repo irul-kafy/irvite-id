@@ -7,6 +7,7 @@ import {
   anchorAfterDrop,
   applyResizeBox,
   clampIntoFrame,
+  visualHandle,
   handlesFor,
   resizeModeOf,
   textScaleFactor,
@@ -149,4 +150,14 @@ test('rotated west and north handles keep their anchors', () => {
     const nw = applyResizeBox(base, 'nw', { dx: -15, dy: 25 }, 1, { keepRatio: true });
     assertClose(worldPoint(nw, 'se'), worldPoint(base, 'se'));
   }
+});
+
+test('visualHandle mirrors e/w for flipX and n/s for flipY', () => {
+  assert.strictEqual(visualHandle('e', false, false), 'e');
+  assert.strictEqual(visualHandle('e', true, false), 'w');
+  assert.strictEqual(visualHandle('nw', true, false), 'ne');
+  assert.strictEqual(visualHandle('nw', false, true), 'sw');
+  assert.strictEqual(visualHandle('nw', true, true), 'se');
+  assert.strictEqual(visualHandle('n', true, false), 'n');
+  assert.strictEqual(visualHandle('s', false, true), 'n');
 });

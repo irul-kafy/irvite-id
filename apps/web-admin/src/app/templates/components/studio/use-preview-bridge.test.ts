@@ -40,3 +40,10 @@ test('element rect keeps finite numbers only; null rect means hidden', () => {
   assert.strictEqual(sanitizeElementRect({ elementId: '', rect: null }), null);
   assert.strictEqual(sanitizeElementRect({ elementId: 'el_a', rect: 'x' }), null);
 });
+
+test('transform patch keeps heightPx (0..2400) and fontSizePx (10..72) clamped', () => {
+  assert.deepStrictEqual(sanitizeTransformPatch({ heightPx: 120, fontSizePx: 200, width: 'x' }), { heightPx: 120, fontSizePx: 72 });
+  assert.deepStrictEqual(sanitizeTransformPatch({ heightPx: 99999, fontSizePx: 2 }), { heightPx: 2400, fontSizePx: 10 });
+  assert.deepStrictEqual(sanitizeTransformPatch({ heightPx: -5 }), { heightPx: 0 });
+  assert.strictEqual(sanitizeTransformPatch({ heightPx: Number.NaN, fontSizePx: Infinity }), null);
+});

@@ -148,3 +148,14 @@ export function clampIntoFrame(
     y: clamp(r.y, MIN_VISIBLE_PX - r.height, blockH - MIN_VISIBLE_PX),
   };
 }
+
+/**
+ * The box is mirrored with CSS scale(-1), so a DOM handle sits on the opposite
+ * side on screen. Map the pressed DOM handle to the side it visually occupies.
+ */
+export function visualHandle(handle: HandleId, flipX: boolean, flipY: boolean): HandleId {
+  let h: string = handle;
+  if (flipX) h = h.replace('e', 'E').replace('w', 'e').replace('E', 'w');
+  if (flipY) h = h.replace('n', 'N').replace('s', 'n').replace('N', 's');
+  return h as HandleId;
+}

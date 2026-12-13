@@ -378,3 +378,38 @@ describe('photoFrame render revision', () => {
     assert.match(r2, /height:260px/);
   });
 });
+
+describe('interactive box handles', () => {
+  it('renders 6 handles for text, 8 for photoFrame, 2 for widget (selected, preview)', async () => {
+    const { InteractiveBlockElementBox } = await import('./InteractiveBlockElementBox');
+    const mk = (id: string, kind: string) => ({ id, kind, label: id, positionMode: 'free', x: 20, y: 40, width: 200, heightPx: 100, zIndex: 1, opacity: 1, ...(kind === 'widget' ? { widgetKey: 'rsvp' } : {}) });
+    const blocks = normalizeConfig({
+      version: 1,
+      layoutMode: 'blocks',
+      blocks: [{ id: 'b', kind: 'custom', label: 'B', height: { mode: 'screen' }, elements: [mk('t', 'text'), mk('p', 'photoFrame'), mk('w', 'widget')] }],
+    }).blocks!;
+    const props = {
+      isOpened: true,
+      onOpenCover: () => undefined,
+      renderElement: (el: any) => React.createElement('span', null, `EL:${el.id}`),
+      renderWidget: () => null,
+      resolveImageAsset: () => undefined,
+      themeBackground: '#fff',
+      isPreview: true,
+      selectedBlockId: null,
+      scrollToBlockId: null,
+      blocks,
+      renderFreeElement: (p: any) => React.createElement(InteractiveBlockElementBox, p),
+    };
+    const count = (sel: string) => {
+      const html = renderToStaticMarkup(React.createElement(BlocksRenderer, { ...props, selectedLayerId: sel } as any));
+      const start = html.indexOf(`data-element-id="${sel}"`);
+      const next = html.indexOf('data-element-id=', start + 10);
+      const chunk = html.slice(start, next === -1 ? undefined : next);
+      return (chunk.match(/gt-blk-handle--(?!rotate)[a-z]+/g) ?? []).length;
+    };
+    assert.equal(count('t'), 6);
+    assert.equal(count('p'), 8);
+    assert.equal(count('w'), 2);
+  });
+});

@@ -16,6 +16,8 @@ export type ElementTransformPatch = {
   x?: number;
   y?: number;
   width?: number;
+  heightPx?: number;
+  fontSizePx?: number;
   rotation?: number;
   anchorY?: AnchorY;
 };
