@@ -23,6 +23,7 @@ import { PanelAssets } from './panel-assets';
 import { useImageAssets, type StudioImageAsset } from './use-image-assets';
 import { usePreviewBridge } from './use-preview-bridge';
 import { selectPreviewAssets } from '../../utils/preview-assets';
+import { photoElementFromAsset, readImageSize } from '../../utils/photo-placement';
 import { PanelAdd, PRESET_DRAG_TYPE } from './panel-add';
 import { PanelBlocks } from './panel-blocks';
 import { SelectionToolbar } from './selection-toolbar';
@@ -313,14 +314,16 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   // Only an explicitly selected block, with its inspector visible on Latar, takes a photo as background.
   const pickForBackground = inspectorVisible && selectedBlock !== null && !selectedElement && blockTab === 'latar';
 
-  const handlePickAsset = (asset: StudioImageAsset) => {
+  const handlePickAsset = async (asset: StudioImageAsset) => {
     if (asset.slot === 'image' && pickForBackground && selectedBlock) {
       const blockId = selectedBlock.id;
       dispatch({ type: 'updateConfig', recipe: (c) => setBlockImageBackground(c, blockId, asset.order) });
       return;
     }
-    if (asset.slot === 'image') addPreset('photo', { imageAssetOrder: asset.order, label: `Foto ${asset.order + 1}` });
-    else addPreset('ornament', { assetOrder: asset.order });
+    if (asset.slot === 'image') {
+      const size = await readImageSize(asset.blob);
+      addPreset('photo', photoElementFromAsset(asset.order, size));
+    } else addPreset('ornament', { assetOrder: asset.order });
   };
 
   let panelBody: React.ReactNode;
@@ -363,7 +366,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
           pickForBackground={pickForBackground}
           backgroundBlockLabel={selectedBlock ? blockLabel(selectedBlock) : undefined}
           onUpload={(file) => void imageAssets.uploadImage(file)}
-          onPick={handlePickAsset}
+          onPick={(asset) => void handlePickAsset(asset)}
         />
       );
       break;
