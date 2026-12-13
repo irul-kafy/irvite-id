@@ -44,7 +44,7 @@ export interface ToolbarPlacementOptions {
 export function toolbarPlacement(
   rect: FrameRect | null,
   o: ToolbarPlacementOptions,
-): { left: number; top: number; below: boolean } | null {
+): { left: number; top: number; below: boolean; pinned?: boolean } | null {
   if (!rect || rect.width <= 0 || rect.height <= 0) return null;
   if (rect.y + rect.height <= 0 || rect.y >= o.frameH) return null;
   if (rect.x + rect.width <= 0 || rect.x >= o.frameW) return null;
@@ -52,5 +52,8 @@ export function toolbarPlacement(
   const topEdge = o.offsetY + rect.y * o.scale;
   const above = topEdge - o.gap - o.toolbarH;
   if (above >= o.offsetY) return { left, top: above, below: false };
-  return { left, top: o.offsetY + (rect.y + rect.height) * o.scale + o.gap, below: true };
+  const belowTop = o.offsetY + (rect.y + rect.height) * o.scale + o.gap;
+  if (belowTop + o.toolbarH <= o.offsetY + o.frameH * o.scale) return { left, top: belowTop, below: true };
+  // Neither side has room (tall element): pin to the frame top so it never covers the element's lower part.
+  return { left, top: o.offsetY + o.gap, below: false, pinned: true };
 }

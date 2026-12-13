@@ -40,7 +40,7 @@ export function UploadPhotoButton({
     <label className={`${className}${off ? ' is-disabled' : ''}`} aria-disabled={off}>
       <input
         type="file"
-        accept={IMAGE_UPLOAD_TYPES.join(',')}
+        accept={`${IMAGE_UPLOAD_TYPES.join(',')},.heic,.heif,image/heic,image/heif`}
         hidden
         disabled={off}
         onChange={(e) => {
