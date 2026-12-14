@@ -12,6 +12,8 @@ import {
   UseInterceptors,
   Res,
   Header,
+  Headers,
+  HttpStatus,
   ForbiddenException,
 } from '@nestjs/common';
 import { AnyFilesInterceptor } from '@nestjs/platform-express';
@@ -25,11 +27,15 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { Role } from 'database';
+import {
+  parseSingleByteRange,
+  RangeNotSatisfiableError,
+} from '../media/media-stream-range';
 
 // Multer counts files and fields together as parts.
 export const PACKAGE_UPLOAD_LIMITS = {
   files: 36,
-  fileSize: 10 * 1024 * 1024,
+  fileSize: TEMPLATE_PACKAGE_LIMITS.videoBytes,
   fields: 2,
   fieldSize: TEMPLATE_PACKAGE_LIMITS.manifestBytes,
   parts: 38,
@@ -37,7 +43,7 @@ export const PACKAGE_UPLOAD_LIMITS = {
 
 export const ASSET_UPLOAD_LIMITS = {
   files: 36,
-  fileSize: 10 * 1024 * 1024,
+  fileSize: TEMPLATE_PACKAGE_LIMITS.videoBytes,
   fields: 1,
   fieldSize: 16 * 1024,
   parts: 37,
@@ -76,13 +82,41 @@ export class TemplatesController {
   @Header('X-Content-Type-Options', 'nosniff')
   async getAssetFile(
     @Param('assetId', ParseUUIDPipe) assetId: string,
+    @Headers('range') rangeHeader: string | undefined,
     @Res() response: Response,
   ) {
     const asset = await this.templatesService.getAssetFile(assetId);
+    response.setHeader('Accept-Ranges', 'bytes');
+
+    let range: { start: number; end: number } | null;
+    try {
+      range = parseSingleByteRange(rangeHeader, asset.size);
+    } catch (error) {
+      if (error instanceof RangeNotSatisfiableError) {
+        // An error answer must not be cached as the immutable asset.
+        response.setHeader('Cache-Control', 'no-store');
+        response.setHeader('Content-Range', `bytes */${asset.size}`);
+        response.status(HttpStatus.REQUESTED_RANGE_NOT_SATISFIABLE);
+        return response.end();
+      }
+      throw error;
+    }
+
     response.type(asset.mimeType);
-    response.setHeader('Content-Length', String(asset.size));
-    asset.stream.once('error', () => response.destroy());
-    return asset.stream.pipe(response);
+    if (range) {
+      response.status(HttpStatus.PARTIAL_CONTENT);
+      response.setHeader(
+        'Content-Range',
+        `bytes ${range.start}-${range.end}/${asset.size}`,
+      );
+      response.setHeader('Content-Length', String(range.end - range.start + 1));
+    } else {
+      response.status(HttpStatus.OK);
+      response.setHeader('Content-Length', String(asset.size));
+    }
+    const stream = asset.createStream(range ?? undefined);
+    stream.once('error', () => response.destroy());
+    return stream.pipe(response);
   }
 
   @Roles(Role.SUPER_ADMIN, Role.ADMIN, Role.TEMPLATE_EDITOR)

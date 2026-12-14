@@ -678,6 +678,7 @@ describe('image slot through the service', () => {
           .mockResolvedValue({ id: 't1', _count: { events: 0 } }),
         findFirst: jest.fn().mockResolvedValue(null),
       },
+      templateAsset: { findMany: jest.fn().mockResolvedValue([]) },
       $transaction: jest.fn().mockImplementation((cb) => cb(tx)),
     };
     const storage: any = {
