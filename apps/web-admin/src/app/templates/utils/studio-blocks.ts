@@ -479,3 +479,7 @@ export function validateBlocks(config: TemplateConfigV1): string[] {
   }
   return errors;
 }
+
+export function blockLabel(block: StudioBlock): string {
+  return block.label?.trim() || BLOCK_KIND_LABELS[block.kind];
+}

@@ -673,6 +673,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
             onTabChange={setElementTab}
             dispatch={dispatch}
             images={imageAssets.images}
+            videos={videoAssets.videos}
             uploading={imageAssets.uploading}
             onUploadImage={imageAssets.uploadImage}
             onPhotoReplaced={() => persistence.showToast('Foto diganti.')}
@@ -688,6 +689,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
             onTabChange={setBlockTab}
             dispatch={dispatch}
             images={imageAssets.images}
+            videos={videoAssets.videos}
             uploading={imageAssets.uploading}
             onUploadImage={imageAssets.uploadImage}
             onOpenAssets={() => setRailTab('aset')}

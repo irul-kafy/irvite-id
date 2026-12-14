@@ -95,7 +95,7 @@ export function UploadVideoButton({
 }
 
 /** Poster thumbnail of a video with a play badge. */
-function VideoThumb({ poster }: { poster?: Blob }) {
+export function VideoThumb({ poster }: { poster?: Blob }) {
   return (
     <>
       {poster ? <BlobImage blob={poster} alt="" /> : <span className="sx-asset__noposter" aria-hidden="true" />}

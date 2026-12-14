@@ -3,6 +3,7 @@
 import React from 'react';
 import {
   BLOCK_LIMITS,
+  blockLabel,
   fixedHeightSeedPx,
   setBlockImageBackground,
   type BlockBackground,
@@ -13,8 +14,9 @@ import type { StudioAction } from '../../utils/studio-reducer';
 import type { TemplateConfigV1 } from '../../utils/template-studio-model';
 import { BlobImage, UploadPhotoButton } from './panel-assets';
 import { ColorBox, Field, InspectorTabs, NumberBox, Seg, Slider, Toggle, hexOr } from './inspector-controls';
-import { blockLabel } from './studio-panels';
 import type { StudioImageAsset } from './use-image-assets';
+import type { StudioVideoAsset } from './use-video-assets';
+import { VideoPicker } from './video-fields';
 
 export type BlockInspectorTab = 'isi' | 'latar' | 'gerak' | 'atur';
 
@@ -30,6 +32,7 @@ const BG_TYPES: ReadonlyArray<{ id: BlockBackground['type']; label: string }> = 
   { id: 'color', label: 'Warna' },
   { id: 'gradient', label: 'Gradasi' },
   { id: 'image', label: 'Foto' },
+  { id: 'video', label: 'Video' },
 ];
 
 const FITS: ReadonlyArray<{ id: NonNullable<BlockBackground['fit']>; label: string }> = [
@@ -71,6 +74,7 @@ interface BlockInspectorProps {
   onTabChange: (tab: BlockInspectorTab) => void;
   dispatch: (action: StudioAction) => void;
   images: StudioImageAsset[];
+  videos?: readonly StudioVideoAsset[];
   uploading: boolean;
   /** Upload a photo; resolves to its `image` order (null on failure). */
   onUploadImage: (file: File) => Promise<number | null>;
@@ -84,6 +88,7 @@ export function BlockInspector({
   onTabChange,
   dispatch,
   images,
+  videos = [],
   uploading,
   onUploadImage,
   onOpenAssets,
@@ -105,6 +110,8 @@ export function BlockInspector({
     else if (type === 'color') setBg({ type, color: hexOr(bg.color, theme.backgroundColor), overlay });
     else if (type === 'gradient')
       setBg({ type, gradient: bg.gradient ?? { from: theme.backgroundColor, to: theme.primaryColor, angle: 180 }, overlay });
+    else if (type === 'video')
+      setBg({ type, videoAssetOrder: bg.videoAssetOrder ?? videos[0]?.order, overlay: overlay ?? DEFAULT_OVERLAY });
     else
       setBg({
         type,
@@ -119,7 +126,7 @@ export function BlockInspector({
   const setOverlay = (patch: Partial<BlockOverlay>, mergeKey?: string) =>
     setBg({ ...bg, overlay: { ...overlay, ...patch } }, mergeKey);
   // A scrim also makes sense over the cover's fallback template photo.
-  const showOverlay = bg.type === 'image' || (bg.type === 'none' && isCover);
+  const showOverlay = bg.type === 'image' || bg.type === 'video' || (bg.type === 'none' && isCover);
   const selectedImage = images.find((a) => a.order === bg.imageAssetOrder);
 
   // Switching to Atur starts at the block's current height so its content is not clipped.
@@ -255,9 +262,27 @@ export function BlockInspector({
               </>
             )}
 
+            {bg.type === 'video' && (
+              <Field label="Video latar">
+                <VideoPicker
+                  label="Video latar"
+                  videos={videos}
+                  value={bg.videoAssetOrder}
+                  onPick={(videoAssetOrder) => setBg({ ...bg, videoAssetOrder })}
+                  emptyHint="Unggah video di Aset untuk dipakai sebagai latar."
+                />
+                {videos.length > 0 && (
+                  <div className="sx-hint">Latar video selalu tanpa suara. Sampul video tampil sebelum video dimuat.</div>
+                )}
+                <button type="button" className="sx-linkbtn" onClick={onOpenAssets}>
+                  Buka Aset
+                </button>
+              </Field>
+            )}
+
             {showOverlay && (
               <>
-                <Field label={bg.type === 'image' ? 'Gradasi di atas foto (biar teks kebaca)' : 'Gradasi di atas latar'}>
+                <Field label={bg.type === 'image' ? 'Gradasi di atas foto (biar teks kebaca)' : bg.type === 'video' ? 'Gradasi di atas video (biar teks kebaca)' : 'Gradasi di atas latar'}>
                   <div className="sx-grad" role="group" aria-label="Arah gradasi di atas foto">
                     {OVERLAY_DIRECTIONS.map((d) => (
                       <button
