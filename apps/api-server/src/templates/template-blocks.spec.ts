@@ -192,6 +192,29 @@ describe('blocks DTO', () => {
     ).toBeGreaterThan(0);
   });
 
+  it('accepts video element fields and rejects bad ones', () => {
+    const withEl = (extra: Record<string, unknown>) => {
+      const cfg = blocksConfig();
+      Object.assign(cfg.blocks[0].elements[0], { kind: 'video', ...extra });
+      return cfg;
+    };
+    expect(
+      dtoErrors(withEl({ videoAssetOrder: 2, videoMode: 'tap', videoFit: 'contain' })),
+    ).toHaveLength(0);
+    expect(dtoErrors(withEl({ videoAssetOrder: 3 })).length).toBeGreaterThan(0);
+    expect(dtoErrors(withEl({ videoMode: 'loop' })).length).toBeGreaterThan(0);
+    expect(dtoErrors(withEl({ videoFit: 'fill' })).length).toBeGreaterThan(0);
+  });
+
+  it('accepts a video block background and rejects order 3', () => {
+    const ok = blocksConfig();
+    ok.blocks[0].background = { type: 'video', videoAssetOrder: 0 };
+    expect(dtoErrors(ok)).toHaveLength(0);
+    const bad = blocksConfig();
+    bad.blocks[0].background = { type: 'video', videoAssetOrder: 3 };
+    expect(dtoErrors(bad).length).toBeGreaterThan(0);
+  });
+
   it('rejects a non-hex color in a block element', () => {
     const cfg = blocksConfig();
     cfg.blocks[0].elements[0].color = 'red';

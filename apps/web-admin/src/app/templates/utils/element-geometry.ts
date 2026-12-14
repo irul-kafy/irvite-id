@@ -26,6 +26,7 @@ export const ELEMENT_KIND_ICON_PATHS: Record<CanvasElementKind, string> = {
   ornament: 'M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z',
   widget: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   gradientOverlay: 'M4 4h16v16H4zM12 4v16M12 8h8M12 12h8M12 16h8',
+  video: 'M3 6h12v12H3zM15 10l6-3v10l-6-3',
 };
 
 /**

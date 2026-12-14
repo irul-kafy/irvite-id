@@ -70,10 +70,12 @@ export interface BlockOverlay {
 }
 
 export interface BlockBackground {
-  type: 'none' | 'color' | 'gradient' | 'image';
+  type: 'none' | 'color' | 'gradient' | 'image' | 'video';
   color?: string;
   gradient?: { from: string; to: string; angle: number };
   imageAssetOrder?: number;
+  /** type 'video': template `video` asset order (0..2). */
+  videoAssetOrder?: number;
   fit?: 'cover' | 'contain' | 'repeat';
   overlay?: BlockOverlay;
 }
@@ -96,7 +98,8 @@ export type CanvasElementKind =
   | 'ornament'
   | 'widget'
   | 'shape'
-  | 'gradientOverlay';
+  | 'gradientOverlay'
+  | 'video';
 
 export type CanvasBindingKey =
   | 'none'
@@ -145,6 +148,10 @@ export interface CanvasElement {
   assetOrder?: number;
   /** Blocks mode: photoFrame shows the template `image` asset with this order (0..23). */
   imageAssetOrder?: number;
+  /** Video element: template `video` asset order (0..2). */
+  videoAssetOrder?: number;
+  videoMode?: 'autoplay' | 'tap';
+  videoFit?: 'cover' | 'contain';
   buttonAction?: 'open-cover' | 'scroll-rsvp' | 'scroll-map' | 'none';
   fontFamily?: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
   fontSizePx?: number;

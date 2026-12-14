@@ -21,6 +21,7 @@ export const BLOCK_LIMITS = {
   fixedHeightMin: 120,
   fixedHeightMax: 2400,
   maxImageAssets: 24,
+  maxVideoAssets: 3,
   desktopColumnMax: 480,
 } as const;
 
@@ -161,6 +162,10 @@ export interface NormalizedCanvasElement {
   assetOrder?: number;
   /** Blocks mode: photoFrame shows the template `image` asset with this order (0..23). */
   imageAssetOrder?: number;
+  /** Video element: template `video` asset order (0..2). */
+  videoAssetOrder?: number;
+  videoMode?: 'autoplay' | 'tap';
+  videoFit?: 'cover' | 'contain';
   buttonAction: 'open-cover' | 'scroll-rsvp' | 'scroll-map' | 'none';
   fontFamily: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
   fontSizePx: number;
@@ -295,7 +300,7 @@ const BLOCK_KINDS: readonly StudioBlockKind[] = [
   "location", "rsvp", "guestQr", "gift", "wishes", "closing",
 ];
 const ELEMENT_KINDS: readonly CanvasElementKind[] = [
-  "text", "photoFrame", "button", "divider", "ornament", "widget", "shape", "gradientOverlay",
+  "text", "photoFrame", "button", "divider", "ornament", "widget", "shape", "gradientOverlay", "video",
 ];
 const BINDING_KEYS: readonly CanvasBindingKey[] = [
   "none", "coupleTitle", "partnerOneName", "partnerTwoName", "eventDate", "eventTime",
@@ -341,6 +346,13 @@ function optBool(val: unknown): boolean | undefined {
 
 function optTrimmed(val: unknown, max: number): string | undefined {
   return typeof val === "string" ? val.trim().slice(0, max) : undefined;
+}
+
+/** A video asset order: integer 0..2, anything else is dropped. */
+function videoOrderOrUndef(val: unknown): number | undefined {
+  return typeof val === "number" && Number.isInteger(val) && val >= 0 && val < BLOCK_LIMITS.maxVideoAssets
+    ? val
+    : undefined;
 }
 
 /** Keeps valid integers 0..23, drops duplicates and junk, keeps order. */
@@ -390,7 +402,7 @@ function normalizeBlockHeight(val: unknown, kind: StudioBlockKind): BlockHeight 
 
 function normalizeBlockBackground(val: unknown): BlockBackground | undefined {
   if (!isRecord(val)) return undefined;
-  const type = oneOf(val.type, ["none", "color", "gradient", "image"] as const, "none");
+  const type = oneOf(val.type, ["none", "color", "gradient", "image", "video"] as const, "none");
   if (type === "none") {
     // A scrim over the cover's fallback template image is valid without a fill.
     const overlay = normalizeBlockOverlay(val.overlay);
@@ -403,6 +415,17 @@ function normalizeBlockBackground(val: unknown): BlockBackground | undefined {
   if (type === "gradient") {
     const gradient = normalizeGradient(val.gradient);
     return gradient ? { type, gradient } : undefined;
+  }
+  if (type === "video") {
+    // Without a resolvable video the renderer falls back to this color, like a missing image.
+    const bgVideo: BlockBackground = { type };
+    const videoOrder = videoOrderOrUndef(val.videoAssetOrder);
+    if (videoOrder !== undefined) bgVideo.videoAssetOrder = videoOrder;
+    const videoColor = hexOrUndef(val.color);
+    if (videoColor) bgVideo.color = videoColor;
+    const videoOverlay = normalizeBlockOverlay(val.overlay);
+    if (videoOverlay) bgVideo.overlay = videoOverlay;
+    return bgVideo;
   }
   const order = val.imageAssetOrder;
   const bg: BlockBackground = {
@@ -471,6 +494,9 @@ function normalizeBlockElement(item: Record<string, unknown>, index: number): No
       typeof item.imageAssetOrder === "number" && Number.isFinite(item.imageAssetOrder)
         ? Math.round(clampNum(item.imageAssetOrder, 0, BLOCK_LIMITS.maxImageAssets - 1, 0))
         : undefined,
+    videoAssetOrder: videoOrderOrUndef(item.videoAssetOrder),
+    videoMode: optOneOf(item.videoMode, ["autoplay", "tap"] as const),
+    videoFit: optOneOf(item.videoFit, ["cover", "contain"] as const),
     buttonAction: oneOf(item.buttonAction, ["open-cover", "scroll-rsvp", "scroll-map", "none"] as const, "none"),
     fontFamily: oneOf(item.fontFamily, ["heading", "body", "INTER", "PLAYFAIR_DISPLAY", "LORA", "MONTSERRAT"] as const, "body"),
     fontSizePx: clampNum(item.fontSizePx, 10, 72, 16),

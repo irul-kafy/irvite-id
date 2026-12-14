@@ -134,7 +134,7 @@ test('friendlyPackageError', async (t) => {
       ['Every uploaded asset must be declared exactly once', /Aset yang diunggah tidak cocok/],
       ['themeCode is already used by another template', /Kode template sudah dipakai/],
       ['Use a new themeCode; built-in theme codes are reserved', /Kode template bawaan/],
-      ['Template assets exceed the 30MB package limit', /Total aset melebihi batas 30 MB/],
+      ['template assets exceed 150 MB in total', /Total aset template maksimal 150 MB\./],
       ['image asset exceeds its size limit', /Ukuran salah satu aset/],
       ['manifest.json exceeds the 288KB limit', /Desain terlalu besar/],
       ['Template configuration exceeds 256KB limit', /Desain terlalu besar/],
@@ -191,9 +191,9 @@ test('configSizeError', async (t) => {
 test('packageAssetTotalError', () => {
   const MB = 1024 * 1024;
   const sized = (size: number) => ({ blob: new Blob([new Uint8Array(size)]) });
-  assert.equal(packageAssetTotalError([sized(10 * MB), sized(20 * MB)]), null);
-  const message = packageAssetTotalError([sized(20 * MB), sized(11 * MB)]);
-  assert.match(message ?? '', /^Total aset 31 MB melebihi batas 30 MB/);
+  assert.equal(packageAssetTotalError([sized(100 * MB), sized(50 * MB)]), null);
+  const message = packageAssetTotalError([sized(100 * MB), sized(51 * MB)]);
+  assert.match(message ?? '', /^Total aset 151 MB melebihi batas 150 MB/);
   assert.equal(packageAssetTotalError([]), null);
 });
 
@@ -211,4 +211,50 @@ test('remapConfigAssetOrders remaps gallery sampleImageOrders', () => {
   };
   assert.deepEqual(out.blocks[0].elements[0].sampleImageOrders, [1, 0]);
   assert.ok(!('sampleImageOrders' in out.canvasElements[0]));
+});
+
+test('video orders: declared in the manifest, ordered after music, and remapped', async (t) => {
+  await t.test('manifest lists videos and videoPosters; files follow music (API order)', () => {
+    const { manifestAssets, orderedAssets } = buildPackageAssetDeclarations([
+      asset('videoPoster', 2, 'image/jpeg'),
+      asset('video', 2, 'video/mp4'),
+      asset('music', 0, 'audio/mpeg'),
+      asset('image', 0),
+      asset('video', 0, 'video/webm'),
+      asset('videoPoster', 0, 'image/jpeg'),
+    ]);
+    assert.deepEqual(
+      orderedAssets.map((x) => [x.slot, x.order]),
+      [['image', 0], ['music', 0], ['video', 0], ['video', 1], ['videoPoster', 0], ['videoPoster', 1]],
+    );
+    assert.deepEqual(manifestAssets?.videos, ['assets/video-0.webm', 'assets/video-1.mp4']);
+    assert.deepEqual(manifestAssets?.videoPosters, ['assets/video-poster-0.jpg', 'assets/video-poster-1.jpg']);
+  });
+  await t.test('returns a videoOrderMap with the renumbering', () => {
+    const { videoOrderMap } = buildPackageAssetDeclarations([asset('video', 2, 'video/mp4'), asset('videoPoster', 2, 'image/jpeg')]);
+    assert.deepEqual([...videoOrderMap], [[2, 0]]);
+  });
+  const config = {
+    version: 1,
+    layoutMode: 'blocks',
+    canvasElements: [{ id: 'c', kind: 'video', videoAssetOrder: 1 }],
+    blocks: [
+      { id: 'b', background: { type: 'video', videoAssetOrder: 2 }, elements: [{ id: 'v', kind: 'video', videoAssetOrder: 2 }] },
+      { id: 'b2', background: { type: 'video', videoAssetOrder: 1 }, elements: [] },
+    ],
+  } as unknown as TemplateConfigV1;
+  await t.test('{2->0} remaps elements and backgrounds, and a dropped order clears the field', () => {
+    const out = remapConfigAssetOrders(config, new Map(), new Map(), new Map([[2, 0]])) as unknown as {
+      canvasElements: Array<{ videoAssetOrder?: number }>;
+      blocks: Array<{ background: { videoAssetOrder?: number }; elements: Array<{ videoAssetOrder?: number }> }>;
+    };
+    assert.equal(out.blocks[0].background.videoAssetOrder, 0);
+    assert.equal(out.blocks[0].elements[0].videoAssetOrder, 0);
+    assert.equal(out.canvasElements[0].videoAssetOrder, undefined);
+    assert.equal(out.blocks[1].background.videoAssetOrder, undefined);
+  });
+  await t.test('an identity video map leaves the config untouched', () => {
+    assert.equal(remapConfigAssetOrders(config, new Map(), new Map(), new Map([[2, 2]])), config);
+    assert.equal(remapConfigAssetOrders(config, new Map(), new Map()), config);
+  });
 });

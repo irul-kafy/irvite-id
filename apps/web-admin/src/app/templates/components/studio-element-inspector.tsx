@@ -547,6 +547,7 @@ export const ELEMENT_KIND_LABELS: Record<CanvasElement['kind'], string> = {
   widget: 'Isi undangan',
   shape: 'Bentuk',
   gradientOverlay: 'Gradasi',
+  video: 'Video',
 };
 
 const POSITION_MODES: ReadonlyArray<{ id: 'free' | 'flow' | 'sticky'; label: string }> = [

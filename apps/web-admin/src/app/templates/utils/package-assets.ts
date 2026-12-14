@@ -16,6 +16,7 @@ export interface PackageAssetDeclarations {
   /** Old order -> contiguous order (0..n-1). */
   imageOrderMap: Map<number, number>;
   ornamentOrderMap: Map<number, number>;
+  videoOrderMap: Map<number, number>;
 }
 
 const EXTENSIONS: Record<string, string> = {
@@ -40,6 +41,8 @@ export function buildPackageAssetDeclarations(assets: readonly PackageSourceAsse
   const many = (slot: PackageAssetSlot) => assets.filter((a) => a.slot === slot).sort(byOrder);
   const ornaments = many('ornament');
   const images = many('image');
+  const videos = many('video');
+  const videoPosters = many('videoPoster');
 
   const entries: Array<{ asset: PackageSourceAsset; order: number; path: string }> = [];
   const pathFor = (asset: PackageSourceAsset, base: string) => {
@@ -54,6 +57,9 @@ export function buildPackageAssetDeclarations(assets: readonly PackageSourceAsse
   ornaments.forEach((asset, order) => entries.push({ asset, order, path: pathFor(asset, `ornament-${order}`) }));
   images.forEach((asset, order) => entries.push({ asset, order, path: pathFor(asset, `image-${order}`) }));
   if (music) entries.push({ asset: music, order: 0, path: pathFor(music, 'music') });
+  // The API derives the expected file sequence from the manifest: videos, then their posters, after music.
+  videos.forEach((asset, order) => entries.push({ asset, order, path: pathFor(asset, `video-${order}`) }));
+  videoPosters.forEach((asset, order) => entries.push({ asset, order, path: pathFor(asset, `video-poster-${order}`) }));
 
   const orderedAssets: ParsedPackageAsset[] = entries.map(({ asset, order, path }, index) => ({
     fieldName: `asset_${index}`,
@@ -72,6 +78,8 @@ export function buildPackageAssetDeclarations(assets: readonly PackageSourceAsse
     if (ornaments.length) manifestAssets.ornaments = pathsOf('ornament');
     if (images.length) manifestAssets.images = pathsOf('image');
     if (music) manifestAssets.music = pathsOf('music')[0];
+    if (videos.length) manifestAssets.videos = pathsOf('video');
+    if (videoPosters.length) manifestAssets.videoPosters = pathsOf('videoPoster');
   }
 
   return {
@@ -79,6 +87,7 @@ export function buildPackageAssetDeclarations(assets: readonly PackageSourceAsse
     orderedAssets,
     imageOrderMap: new Map(images.map((a, i) => [a.order, i])),
     ornamentOrderMap: new Map(ornaments.map((a, i) => [a.order, i])),
+    videoOrderMap: new Map(videos.map((a, i) => [a.order, i])),
   };
 }
 
@@ -109,7 +118,7 @@ function remapSampleOrders(orders: readonly number[], image: OrderRemap): number
   return mapped.length > 0 ? mapped : undefined;
 }
 
-function remapElement(el: CanvasElement, image: OrderRemap, ornament: OrderRemap): CanvasElement {
+function remapElement(el: CanvasElement, image: OrderRemap, ornament: OrderRemap, video: OrderRemap): CanvasElement {
   let next = el;
   if (el.sampleImageOrders !== undefined) {
     const mapped = remapSampleOrders(el.sampleImageOrders, image);
@@ -125,6 +134,7 @@ function remapElement(el: CanvasElement, image: OrderRemap, ornament: OrderRemap
   }
   if (el.imageAssetOrder !== undefined) next = withOrder(next, 'imageAssetOrder', image(el.imageAssetOrder));
   if (el.assetOrder !== undefined) next = withOrder(next, 'assetOrder', ornament(el.assetOrder));
+  if (el.videoAssetOrder !== undefined) next = withOrder(next, 'videoAssetOrder', video(el.videoAssetOrder));
   return next;
 }
 
@@ -137,13 +147,15 @@ export function remapConfigAssetOrders(
   config: TemplateConfigV1,
   imageMap: Map<number, number>,
   ornamentMap: Map<number, number>,
+  videoMap: Map<number, number> = new Map(),
 ): TemplateConfigV1 {
   const image = remapperFor(imageMap);
   const ornament = remapperFor(ornamentMap);
-  if (image === identity && ornament === identity) return config;
+  const video = remapperFor(videoMap);
+  if (image === identity && ornament === identity && video === identity) return config;
   const next: TemplateConfigV1 = { ...config };
   if (config.canvasElements) {
-    next.canvasElements = config.canvasElements.map((el) => remapElement(el, image, ornament));
+    next.canvasElements = config.canvasElements.map((el) => remapElement(el, image, ornament, video));
   }
   if (config.animatedLayers) {
     next.animatedLayers = config.animatedLayers.flatMap((layer) => {
@@ -154,12 +166,13 @@ export function remapConfigAssetOrders(
   }
   if (config.blocks) {
     next.blocks = config.blocks.map((block): StudioBlock => {
-      const bg = block.background;
+      let bg = block.background;
+      if (bg && bg.imageAssetOrder !== undefined) bg = withOrder(bg, 'imageAssetOrder', image(bg.imageAssetOrder));
+      if (bg && bg.videoAssetOrder !== undefined) bg = withOrder(bg, 'videoAssetOrder', video(bg.videoAssetOrder));
       return {
         ...block,
-        background:
-          bg && bg.imageAssetOrder !== undefined ? withOrder(bg, 'imageAssetOrder', image(bg.imageAssetOrder)) : bg,
-        elements: block.elements.map((el) => remapElement(el, image, ornament)),
+        background: bg,
+        elements: block.elements.map((el) => remapElement(el, image, ornament, video)),
       };
     });
   }
@@ -171,10 +184,9 @@ const API_ERROR_MESSAGES: Array<[RegExp, string]> = [
     'Aset yang diunggah tidak cocok dengan paket. Coba simpan lagi.'],
   [/themeCode is already used/i, 'Kode template sudah dipakai template lain. Gunakan kode lain.'],
   [/built-in theme codes are reserved/i, 'Kode template bawaan sistem tidak boleh dipakai. Gunakan kode lain.'],
-  [/assets exceed the .*package limit/i,
-    'Total aset melebihi batas 30 MB. Hapus beberapa foto atau ganti dengan ukuran lebih kecil.'],
+  [/assets exceed .*(in total|package limit)/i, 'Total aset template maksimal 150 MB.'],
   [/asset exceeds its size limit|file too large/i,
-    'Ukuran salah satu aset melebihi batas (foto 5 MB, video 8 MB, musik 10 MB).'],
+    'Ukuran salah satu aset melebihi batas (foto 5 MB, video 30 MB, musik 10 MB).'],
   [/manifest\.json exceeds|configuration exceeds|field value too long|payload too large|request entity too large/i,
     'Desain terlalu besar untuk disimpan (maks 256 KB). Kurangi elemen atau bagian.'],
   [/requires TEMPLATE_STUDIO_V2/i,
@@ -214,7 +226,7 @@ export function configSizeError(config: TemplateConfigV1): string | null {
   return `Desain terlalu besar untuk disimpan (maks ${max / 1024} KB). Kurangi elemen atau bagian.`;
 }
 
-/** Blocks a save the API would reject: the package (and asset upload) total is 30 MB. */
+/** Blocks a save the API would reject: the package (and asset upload) total is 150 MB. */
 export function packageAssetTotalError(assets: ReadonlyArray<{ blob: Blob }>): string | null {
   const total = assets.reduce((sum, a) => sum + a.blob.size, 0);
   const max = CLIENT_PACKAGE_LIMITS.totalAssetBytes;
