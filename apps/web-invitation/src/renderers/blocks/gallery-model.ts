@@ -91,6 +91,8 @@ export function placeholderCount(layout: GalleryLayout): number {
 export function gallerySettings(el: GalleryElementFields): GallerySettings {
   const layout = el.galleryLayout ?? 'grid2';
   const singleSlide = layout === 'slide' || layout === 'slidePreview';
+  // A cleared title means no heading rather than an empty one.
+  const title = (el.galleryTitle ?? 'Galeri').trim();
   return {
     layout,
     aspect: el.galleryAspect ?? defaultAspect(layout),
@@ -98,16 +100,31 @@ export function gallerySettings(el: GalleryElementFields): GallerySettings {
     radiusPx: el.galleryRadiusPx ?? 8,
     autoplay: el.galleryAutoplay ?? layout === 'slideDown4',
     intervalSec: el.galleryIntervalSec ?? 4,
-    dots: el.galleryDots ?? singleSlide,
+    // slideDown4's track never takes page scroll, so its dots are on by default (with horizontal swipe).
+    dots: el.galleryDots ?? (singleSlide || layout === 'slideDown4'),
     arrows: el.galleryArrows ?? singleSlide,
-    showTitle: el.galleryShowTitle ?? true,
-    title: el.galleryTitle ?? 'Galeri',
+    showTitle: (el.galleryShowTitle ?? true) && title !== '',
+    title,
   };
+}
+
+type MediaItem = { type: string; slot?: string; src: string };
+
+/**
+ * The event's gallery photos: gallery-slot PHOTO media only (never QRIS, hero, …),
+ * from `mediaBySlot.gallery` when the payload has it, like the other renderers.
+ */
+export function galleryMediaPhotos<T extends MediaItem>(
+  media: readonly T[] | undefined,
+  mediaBySlot: Readonly<Record<string, readonly T[]>> | undefined,
+): T[] {
+  const slotted = mediaBySlot?.gallery ?? (media ?? []).filter((m) => m.slot === 'gallery');
+  return slotted.filter((m) => m.type === 'PHOTO');
 }
 
 /**
  * Photos to show. Preview: template sample images by order (unresolvable dropped).
- * Real invitation: the event's PHOTO media through `/api-proxy`.
+ * Real invitation: the event's gallery photos (`galleryMediaPhotos`) through `/api-proxy`.
  */
 export function galleryPhotosFor({
   isPreview,

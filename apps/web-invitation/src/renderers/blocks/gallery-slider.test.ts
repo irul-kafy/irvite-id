@@ -1,6 +1,15 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { dragDelta, DRAG_THRESHOLD_PX, isDrag, nextAutoplayPage, pageFromScroll } from './gallery-slider';
+import {
+  dragDelta,
+  DRAG_THRESHOLD_PX,
+  isDrag,
+  isSidewaysDrag,
+  nextAutoplayPage,
+  pageFromScroll,
+  SWIPE_PAGE_PX,
+  swipeTargetPage,
+} from './gallery-slider';
 import { galleryPages, perPage } from './gallery-model';
 
 const running = { paused: false, visible: true, reducedMotion: false };
@@ -60,6 +69,34 @@ describe('dragDelta and isDrag', () => {
     assert.equal(isDrag(-5), false);
     assert.equal(isDrag(6), true);
     assert.equal(isDrag(-6), true);
+  });
+});
+
+describe('isSidewaysDrag (slideDown4 swipe)', () => {
+  it('is a page swipe only when mostly horizontal and past the threshold', () => {
+    assert.equal(isSidewaysDrag(DRAG_THRESHOLD_PX + 1, 0), true);
+    assert.equal(isSidewaysDrag(-20, 5), true);
+    assert.equal(isSidewaysDrag(DRAG_THRESHOLD_PX, 0), false);
+  });
+
+  it('never takes a vertical or diagonal-vertical move (page scroll stays with the page)', () => {
+    assert.equal(isSidewaysDrag(0, 40), false);
+    assert.equal(isSidewaysDrag(10, 30), false);
+    assert.equal(isSidewaysDrag(20, 20), false);
+  });
+});
+
+describe('swipeTargetPage (slideDown4 swipe)', () => {
+  it('a sideways swipe past SWIPE_PAGE_PX moves exactly one page: left = next, right = previous', () => {
+    assert.equal(swipeTargetPage(2, SWIPE_PAGE_PX, 6), 3);
+    assert.equal(swipeTargetPage(2, -SWIPE_PAGE_PX, 6), 1);
+    assert.equal(swipeTargetPage(2, 300, 6), 3);
+  });
+
+  it('a short swipe stays; the ends clamp', () => {
+    assert.equal(swipeTargetPage(2, SWIPE_PAGE_PX - 1, 6), 2);
+    assert.equal(swipeTargetPage(5, 80, 6), 5);
+    assert.equal(swipeTargetPage(0, -80, 6), 0);
   });
 });
 

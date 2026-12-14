@@ -69,6 +69,24 @@ describe('GalleryLightbox markup', () => {
     assert.match(html, /src="\/c.jpg"/);
   });
 
+  it('eager-loads the current photo and its neighbours, lazy-loads the rest', () => {
+    const five = [...photos, { src: '/d.jpg', alt: 'Foto galeri 4' }, { src: '/e.jpg', alt: 'Foto galeri 5' }];
+    const html = renderToStaticMarkup(
+      React.createElement(GalleryLightboxDialog, { photos: five, startIndex: 2, onClose: noop }),
+    );
+    const loading = [...html.matchAll(/<img[^>]*loading="(\w+)"/g)].map((m) => m[1]);
+    assert.deepEqual(loading, ['lazy', 'eager', 'eager', 'eager', 'lazy']);
+  });
+
+  it('end arrows stay focusable (aria-disabled, not disabled)', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(GalleryLightboxDialog, { photos, startIndex: 0, onClose: noop }),
+    );
+    assert.doesNotMatch(html, /\sdisabled=""/);
+    assert.match(html, /aria-label="Foto sebelumnya" aria-disabled="true"/);
+    assert.doesNotMatch(html, /aria-label="Foto berikutnya" aria-disabled/);
+  });
+
   it('hides the arrows for a single photo', () => {
     const html = renderToStaticMarkup(
       React.createElement(GalleryLightboxDialog, { photos: photos.slice(0, 1), startIndex: 0, onClose: noop }),

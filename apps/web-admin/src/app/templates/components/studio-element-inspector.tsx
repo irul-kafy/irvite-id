@@ -587,12 +587,12 @@ export function BlocksElementAtur({ block, element, dispatch }: BlocksElementAtu
       mergeKey: key ? `atur-${key}-${element.id}` : undefined,
     });
   const isWidget = element.kind === 'widget';
-  // The gallery is flow-only: no position mode choice.
+  // The gallery belongs in the flow: "Posisi" only shows for one that is not, so it can be set back.
   const isGallery = isWidget && element.widgetKey === 'gallery';
   const removable = canRemoveElement(element);
   return (
     <>
-      {!isGallery && (
+      {(!isGallery || mode !== 'flow') && (
         <Field label="Posisi">
           <Seg label="Posisi" options={POSITION_MODES} value={mode} onChange={(m) => dispatch({ type: 'setPositionMode', mode: m })} />
         </Field>

@@ -299,16 +299,37 @@ describe('GenericTheme blocks branch', () => {
       assert.equal((renderGl({ galleryLayout: 'grid2' }, { isPreview: true }).match(/gt-gallery__cell--placeholder/g) ?? []).length, 4);
     });
 
-    it('public page uses PHOTO media only and renders nothing without photos', () => {
+    it('public page uses gallery-slot PHOTO media only and renders nothing without photos', () => {
       const media = [
-        { type: 'PHOTO', order: 0, src: '/media/a.jpg' },
-        { type: 'VIDEO', order: 1, src: '/media/b.mp4' },
+        { type: 'PHOTO', slot: 'gallery', order: 0, src: '/media/a.jpg' },
+        { type: 'VIDEO', slot: 'gallery', order: 1, src: '/media/b.mp4' },
       ];
       const html = renderGl({ galleryLayout: 'grid2', sampleImageOrders: [0] }, { media });
       assert.match(html, /src="\/api-proxy\/media\/a.jpg"/);
       assert.doesNotMatch(html, /b\.mp4|<video|templates\/img0/);
       const empty = renderGl({ galleryLayout: 'grid2' }, { media: [media[1]] });
       assert.doesNotMatch(empty, /gt-gallery|data-element-id="g1"/);
+    });
+
+    it('public page never shows QRIS, hero or slotless photos in a layout gallery', () => {
+      const media = [
+        { type: 'PHOTO', slot: 'qris', order: 0, src: '/media/qris.png' },
+        { type: 'PHOTO', slot: 'hero', order: 1, src: '/media/hero.jpg' },
+        { type: 'PHOTO', order: 2, src: '/media/loose.jpg' },
+        { type: 'PHOTO', slot: 'gallery', order: 3, src: '/media/g1.jpg' },
+      ];
+      const html = renderGl({ galleryLayout: 'grid2' }, { media });
+      assert.match(html, /src="\/api-proxy\/media\/g1.jpg"/);
+      assert.doesNotMatch(html, /qris\.png|hero\.jpg|loose\.jpg/);
+      assert.equal((html.match(/<button type="button" class="gt-gallery__cell"/g) ?? []).length, 1);
+      const onlyOthers = renderGl({ galleryLayout: 'grid2' }, { media: media.slice(0, 3) });
+      assert.doesNotMatch(onlyOthers, /gt-gallery/);
+    });
+
+    it('a blank title renders no heading', () => {
+      const html = renderGl({ galleryLayout: 'grid2', galleryTitle: '  ', sampleImageOrders: [0] }, { isPreview: true });
+      assert.doesNotMatch(html, /<h2/);
+      assert.match(html, /gt-gallery__grid--grid2/);
     });
 
     it('title, gap, radius and aspect come from settings', () => {
@@ -332,7 +353,7 @@ describe('GenericTheme blocks branch', () => {
 
     describe('slide layouts', () => {
       const photoMedia = (n: number) =>
-        Array.from({ length: n }, (_, i) => ({ type: 'PHOTO', order: i, src: `/media/p${i}.jpg` }));
+        Array.from({ length: n }, (_, i) => ({ type: 'PHOTO', slot: 'gallery', order: i, src: `/media/p${i}.jpg` }));
       const count = (html: string, re: RegExp) => (html.match(re) ?? []).length;
 
       it('slide: horizontal scroll-snap track, one photo per page, dots and arrows', () => {
@@ -347,6 +368,10 @@ describe('GenericTheme blocks branch', () => {
         assert.match(html, /<button[^>]*aria-label="Foto sebelumnya"/);
         assert.match(html, /<button[^>]*aria-label="Foto berikutnya"/);
         assert.match(html, /aria-label="Ke foto 1"[^>]*aria-current="true"|aria-current="true"[^>]*aria-label="Ke foto 1"/);
+        // The first-page arrow stays focusable: aria-disabled, never the disabled attribute.
+        assert.match(html, /aria-label="Foto sebelumnya" aria-disabled="true"/);
+        assert.doesNotMatch(html, /aria-label="Foto berikutnya" aria-disabled/);
+        assert.doesNotMatch(html, /\sdisabled=""/);
       });
 
       it('slide with original aspect shows the whole photo in a 4:5 frame', () => {
@@ -363,6 +388,9 @@ describe('GenericTheme blocks branch', () => {
         assert.match(down, /gt-gallery__track gt-gallery__track--y/);
         assert.equal(count(down, /class="gt-gallery__page"/g), 3);
         assert.match(down, /--gt-gallery-ratio:1\.25/);
+        // slideDown4 pages by dots (on by default) and sideways swipe; arrows stay off by default.
+        assert.equal(count(down, /aria-label="Ke foto \d+"/g), 3);
+        assert.doesNotMatch(down, /Foto sebelumnya/);
         const left = renderGl({ galleryLayout: 'slideLeft4' }, { media: photoMedia(8) });
         assert.match(left, /gt-gallery__track gt-gallery__track--x/);
         assert.equal(count(left, /class="gt-gallery__page"/g), 2);
@@ -391,6 +419,14 @@ describe('GenericTheme blocks branch', () => {
         assert.doesNotMatch(html, /Ke foto|Foto sebelumnya|gt-gallery__thumb/);
       });
     });
+  });
+
+  it('blocks.css: the slideDown4 track never takes page scroll', () => {
+    const css = readFileSync(path.join(__dirname, 'blocks.css'), 'utf8');
+    const rule = /\.gt-gallery__track--y\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    assert.match(rule, /overflow-y:\s*hidden/);
+    assert.match(rule, /touch-action:\s*pan-y/);
+    assert.doesNotMatch(rule, /overflow-y:\s*auto/);
   });
 
   it('blocks.css styles the gallery grids', () => {

@@ -37,7 +37,7 @@ import { PhotoFrame } from '../blocks/PhotoFrame';
 import { scrollToBlockForAction } from '../blocks/button-actions';
 import { Gallery, type GalleryProps } from '../blocks/Gallery';
 import { GalleryLightbox } from '../blocks/GalleryLightbox';
-import { galleryPhotosFor, gallerySettings } from '../blocks/gallery-model';
+import { galleryMediaPhotos, galleryPhotosFor, gallerySettings } from '../blocks/gallery-model';
 import './generic-theme.css';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -118,10 +118,13 @@ export function QrPlaceholder() {
 /** One gallery and its own fullscreen viewer state. Never opens while the studio is editing. */
 function LayoutGallery(props: Omit<GalleryProps, 'onOpenPhoto'>) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const canOpen = !props.editing && !props.isPlaceholder;
+  // Forget a photo opened before the gate closed, so the viewer can't reappear on its own.
+  if (!canOpen && openIndex !== null) setOpenIndex(null);
   return (
     <>
       <Gallery {...props} onOpenPhoto={setOpenIndex} />
-      {openIndex !== null && !props.editing && !props.isPlaceholder && (
+      {openIndex !== null && canOpen && (
         <GalleryLightbox photos={props.photos} startIndex={openIndex} onClose={() => setOpenIndex(null)} />
       )}
     </>
@@ -1074,7 +1077,7 @@ export default function GenericTheme({
   const renderLayoutGallery = (el: NormalizedCanvasElement) => {
     const photos = galleryPhotosFor({
       isPreview,
-      mediaPhotos: media?.filter((m) => m.type === 'PHOTO') ?? [],
+      mediaPhotos: galleryMediaPhotos(media, mediaBySlot),
       sampleImageOrders: el.sampleImageOrders,
       resolveImageAsset,
     });

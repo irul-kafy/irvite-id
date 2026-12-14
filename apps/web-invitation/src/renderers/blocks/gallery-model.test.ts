@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   aspectOptionsFor,
   effectiveAspect,
+  galleryMediaPhotos,
   galleryPages,
   galleryPhotosFor,
   gallerySettings,
@@ -159,6 +160,36 @@ describe('galleryPhotosFor', () => {
   });
 });
 
+describe('galleryMediaPhotos', () => {
+  const m = (slot: string | undefined, type: 'PHOTO' | 'VIDEO' | 'THUMBNAIL', src: string) => ({ type, slot, order: 0, src });
+
+  it('uses only gallery-slot PHOTO media: QRIS, hero and slotless photos are excluded', () => {
+    const media = [
+      m('qris', 'PHOTO', '/media/qris.png'),
+      m('hero', 'PHOTO', '/media/hero.jpg'),
+      m('gallery', 'PHOTO', '/media/g1.jpg'),
+      m(undefined, 'PHOTO', '/media/loose.jpg'),
+      m('gallery', 'VIDEO', '/media/g.mp4'),
+      m('gallery', 'PHOTO', '/media/g2.jpg'),
+    ];
+    assert.deepEqual(
+      galleryMediaPhotos(media, undefined).map((p) => p.src),
+      ['/media/g1.jpg', '/media/g2.jpg'],
+    );
+  });
+
+  it('prefers mediaBySlot.gallery when present', () => {
+    const bySlot = {
+      gallery: [m('gallery', 'PHOTO', '/media/s1.jpg'), m('gallery', 'VIDEO', '/media/s.mp4')],
+      qris: [m('qris', 'PHOTO', '/media/qris.png')],
+    };
+    const media = [m('gallery', 'PHOTO', '/media/other.jpg')];
+    assert.deepEqual(galleryMediaPhotos(media, bySlot).map((p) => p.src), ['/media/s1.jpg']);
+    assert.deepEqual(galleryMediaPhotos(media, { qris: bySlot.qris }).map((p) => p.src), ['/media/other.jpg']);
+    assert.deepEqual(galleryMediaPhotos(undefined, undefined), []);
+  });
+});
+
 describe('gallerySettings', () => {
   it('fills the defaults', () => {
     assert.deepEqual(gallerySettings({}), {
@@ -184,8 +215,19 @@ describe('gallerySettings', () => {
       assert.equal(s.arrows, true);
     }
     const d4 = gallerySettings({ galleryLayout: 'slideDown4' });
-    assert.equal(d4.dots, false);
+    // slideDown4 is paged by dots and horizontal swipe; its track never captures page scroll.
+    assert.equal(d4.dots, true);
     assert.equal(d4.arrows, false);
+    assert.equal(gallerySettings({ galleryLayout: 'slideLeft4' }).dots, false);
+  });
+
+  it('an empty or blank title means no heading', () => {
+    assert.equal(gallerySettings({ galleryTitle: '' }).showTitle, false);
+    assert.equal(gallerySettings({ galleryTitle: '   ' }).showTitle, false);
+    const s = gallerySettings({ galleryTitle: '  Momen  ' });
+    assert.equal(s.showTitle, true);
+    assert.equal(s.title, 'Momen');
+    assert.equal(gallerySettings({}).title, 'Galeri');
   });
 
   it('keeps explicit values', () => {

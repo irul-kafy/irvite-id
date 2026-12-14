@@ -255,11 +255,14 @@
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
 }
-/* slideDown4: a fixed page height of two rows, (width - gap) * h/w + gap. */
+/* slideDown4: a fixed page height of two rows, (width - gap) * h/w + gap.
+   Not user-scrollable, so wheel and vertical touch scroll the page; it pages by autoplay, dots
+   and a sideways swipe/drag (pan-y leaves vertical panning to the browser). */
 .gt-gallery__track--y {
   flex-direction: column;
   overflow-x: hidden;
-  overflow-y: auto;
+  overflow-y: hidden;
+  touch-action: pan-y;
   scroll-snap-type: y mandatory;
   height: calc((100cqw - var(--gt-gallery-gap)) * var(--gt-gallery-ratio, 1.25) + var(--gt-gallery-gap));
 }
@@ -300,7 +303,9 @@
 }
 .gt-gallery__arrow--prev { left: 6px; }
 .gt-gallery__arrow--next { right: 6px; }
-.gt-gallery__arrow:disabled { opacity: 0; pointer-events: none; }
+.gt-gallery__arrow[aria-disabled='true'] { opacity: 0; pointer-events: none; }
+/* An end arrow keeps keyboard focus until it moves to the other arrow; never focused-but-invisible. */
+.gt-gallery__arrow[aria-disabled='true']:focus-visible { opacity: 0.4; }
 .gt-gallery__arrow:focus-visible,
 .gt-gallery__dot:focus-visible,
 .gt-gallery__thumb:focus-visible { outline: 2px solid var(--gt-primary, #2563eb); outline-offset: 2px; }
@@ -430,7 +435,8 @@
 .gt-lightbox__arrow { top: 50%; transform: translateY(-50%); }
 .gt-lightbox__arrow--prev { left: 8px; }
 .gt-lightbox__arrow--next { right: 8px; }
-.gt-lightbox__arrow:disabled { opacity: 0; pointer-events: none; }
+.gt-lightbox__arrow[aria-disabled='true'] { opacity: 0; pointer-events: none; }
+.gt-lightbox__arrow[aria-disabled='true']:focus-visible { opacity: 0.4; }
 .gt-lightbox__close:hover,
 .gt-lightbox__arrow:hover { background: rgba(255, 255, 255, 0.24); }
 .gt-lightbox__close:focus-visible,

@@ -113,6 +113,9 @@ export function GalleryFields({ element, part, onPatch, images = [] }: GalleryFi
   const defaultAspect: GalleryAspect = slide ? '4:5' : '1:1';
   const autoplay = element.galleryAutoplay ?? layout === 'slideDown4';
   const controls = isSlidePreviewOrSlide(layout);
+  // Twin of gallerySettings in apps/web-invitation/src/renderers/blocks/gallery-model.ts: slideDown4's
+  // track never takes page scroll, so its dots default on. Keep the two defaults in sync.
+  const dotsDefault = controls || layout === 'slideDown4';
   return (
     <>
       {aspects.length > 0 && (
@@ -154,7 +157,7 @@ export function GalleryFields({ element, part, onPatch, images = [] }: GalleryFi
           )}
           <Toggle
             label="Titik penanda"
-            checked={element.galleryDots ?? controls}
+            checked={element.galleryDots ?? dotsDefault}
             onChange={(galleryDots) => onPatch({ galleryDots })}
           />
           <Toggle

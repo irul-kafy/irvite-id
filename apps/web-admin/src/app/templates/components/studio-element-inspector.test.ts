@@ -3,9 +3,9 @@ import assert from 'node:assert';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { CanvasElement } from '../utils/template-studio-model';
-import { ElementTabBody, PhotoStyleFields } from './studio-element-inspector';
+import { BlocksElementAtur, ElementTabBody, PhotoStyleFields } from './studio-element-inspector';
 import { GalleryFields } from './studio/gallery-fields';
-import { Slider } from './studio/inspector-controls';
+import { Slider, Toggle } from './studio/inspector-controls';
 import { UploadPhotoButton } from './studio/panel-assets';
 
 function photo(extra: Partial<CanvasElement> = {}): CanvasElement {
@@ -193,4 +193,41 @@ test('changing layout clears an aspect the new layout does not offer', () => {
   const grid = buttons.find((b) => b.props.children === 'Kisi 2 kolom')!;
   (grid.props.onClick as () => void)();
   assert.deepStrictEqual(calls[0], { galleryLayout: 'grid2', galleryAspect: undefined });
+});
+
+test('dots default on for slide, slidePreview and slideDown4 (matches the renderer); arrows only for slide/slidePreview', () => {
+  const toggles = (layout: CanvasElement['galleryLayout']) => {
+    const tree = GalleryFields({ element: gallery({ galleryLayout: layout }), part: 'gaya', onPatch: () => {} });
+    const found: Array<React.ReactElement<Record<string, unknown>>> = [];
+    const walk = (n: unknown) => {
+      if (Array.isArray(n)) n.forEach(walk);
+      else if (React.isValidElement(n)) {
+        const el = n as React.ReactElement<Record<string, unknown>>;
+        if (el.type === Toggle) found.push(el);
+        walk(el.props.children);
+      }
+    };
+    walk(tree);
+    const checked = (label: string) => found.find((t) => t.props.label === label)!.props.checked;
+    return { dots: checked('Titik penanda'), arrows: checked('Panah') };
+  };
+  assert.deepStrictEqual(toggles('slide'), { dots: true, arrows: true });
+  assert.deepStrictEqual(toggles('slidePreview'), { dots: true, arrows: true });
+  assert.deepStrictEqual(toggles('slideDown4'), { dots: true, arrows: false });
+  assert.deepStrictEqual(toggles('slideLeft4'), { dots: false, arrows: false });
+});
+
+test('Atur: "Posisi" is hidden for a flow gallery, shown for one in free/sticky mode so it can be set back', () => {
+  const atur = (element: CanvasElement) =>
+    renderToStaticMarkup(
+      React.createElement(BlocksElementAtur, {
+        block: { id: 'b-1', kind: 'gallery', label: 'Galeri', height: { mode: 'auto' }, elements: [element] } as never,
+        element,
+        dispatch: () => {},
+      }),
+    );
+  assert.doesNotMatch(atur(gallery({ positionMode: 'flow' })), /Posisi/);
+  assert.match(atur(gallery({ positionMode: 'free' })), /Posisi/);
+  assert.match(atur(gallery({ positionMode: 'sticky' } as Partial<CanvasElement>)), /Posisi/);
+  assert.match(atur(photo({ positionMode: 'flow' })), /Posisi/);
 });

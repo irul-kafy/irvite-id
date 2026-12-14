@@ -43,3 +43,20 @@ export function dragDelta(startX: number, x: number): number {
 export function isDrag(delta: number): boolean {
   return Math.abs(delta) > DRAG_THRESHOLD_PX;
 }
+
+/**
+ * slideDown4 pages by a sideways swipe or drag: past the threshold and more horizontal than vertical,
+ * so a vertical page scroll is never taken over.
+ */
+export function isSidewaysDrag(dx: number, dy: number): boolean {
+  return isDrag(dx) && Math.abs(dx) > Math.abs(dy);
+}
+
+/** A sideways swipe at least this long pages slideDown4 by one. */
+export const SWIPE_PAGE_PX = 40;
+
+/** slideDown4 after a sideways swipe: swiping left (positive delta) goes to the next page, right to the previous. */
+export function swipeTargetPage(startPage: number, delta: number, pageCount: number): number {
+  const step = Math.abs(delta) >= SWIPE_PAGE_PX ? Math.sign(delta) : 0;
+  return Math.min(pageCount - 1, Math.max(0, startPage + step));
+}

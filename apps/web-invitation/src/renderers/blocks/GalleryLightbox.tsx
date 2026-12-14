@@ -31,6 +31,8 @@ export function GalleryLightboxDialog({ photos, startIndex, onClose }: GalleryLi
   const dialogRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const prevArrowRef = useRef<HTMLButtonElement>(null);
+  const nextArrowRef = useRef<HTMLButtonElement>(null);
   const drag = useRef<{ start: number; scroll: number; pointerId: number } | null>(null);
   /** The last mouse press moved more than 5px: its release is not a tap on the backdrop. */
   const draggedRef = useRef(false);
@@ -102,6 +104,13 @@ export function GalleryLightboxDialog({ photos, startIndex, onClose }: GalleryLi
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [count]);
 
+  // An end arrow turns aria-disabled (still focusable); if it has focus, hand focus to the other arrow.
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    if (index === 0 && active === prevArrowRef.current) nextArrowRef.current?.focus();
+    else if (index === count - 1 && active === nextArrowRef.current) prevArrowRef.current?.focus();
+  }, [index, count]);
+
   const onScroll = () => {
     const track = trackRef.current;
     if (!track) return;
@@ -164,7 +173,11 @@ export function GalleryLightboxDialog({ photos, startIndex, onClose }: GalleryLi
       role="dialog"
       aria-modal="true"
       aria-label="Foto layar penuh"
-      onClick={onBackdropClick}
+      onClick={(e) => {
+        // A portal still bubbles through React ancestors (e.g. the studio block's select handler).
+        e.stopPropagation();
+        onBackdropClick(e);
+      }}
     >
       <div
         ref={trackRef}
@@ -185,7 +198,7 @@ export function GalleryLightboxDialog({ photos, startIndex, onClose }: GalleryLi
               className="gt-lightbox__img"
               src={photo.src}
               alt={photo.alt}
-              loading={i === index ? 'eager' : 'lazy'}
+              loading={Math.abs(i - index) <= 1 ? 'eager' : 'lazy'}
               decoding="async"
               draggable={false}
             />
@@ -201,20 +214,26 @@ export function GalleryLightboxDialog({ photos, startIndex, onClose }: GalleryLi
       {count > 1 && (
         <>
           <button
+            ref={prevArrowRef}
             type="button"
             className="gt-lightbox__arrow gt-lightbox__arrow--prev"
             aria-label="Foto sebelumnya"
-            disabled={index === 0}
-            onClick={() => goTo(index - 1)}
+            aria-disabled={index === 0 || undefined}
+            onClick={() => {
+              if (index > 0) goTo(index - 1);
+            }}
           >
             <span aria-hidden="true">‹</span>
           </button>
           <button
+            ref={nextArrowRef}
             type="button"
             className="gt-lightbox__arrow gt-lightbox__arrow--next"
             aria-label="Foto berikutnya"
-            disabled={index === count - 1}
-            onClick={() => goTo(index + 1)}
+            aria-disabled={index === count - 1 || undefined}
+            onClick={() => {
+              if (index < count - 1) goTo(index + 1);
+            }}
           >
             <span aria-hidden="true">›</span>
           </button>
