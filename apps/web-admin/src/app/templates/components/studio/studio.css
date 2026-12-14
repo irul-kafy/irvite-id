@@ -1607,3 +1607,16 @@
     display: none;
   }
 }
+
+.sx-studio .sx-asset--auto {
+  display: grid;
+  place-items: center;
+  background: var(--sx-gold-soft);
+}
+
+.sx-asset--auto small {
+  position: static;
+  background: none;
+  color: inherit;
+  font-size: 10px;
+}

@@ -14,6 +14,12 @@ test('transform patch keeps finite numbers and known anchors only', () => {
   assert.deepStrictEqual(sanitizeTransformPatch({ y: 4, anchorY: 'javascript:' }), { y: 4 });
 });
 
+test('transform patch clamps focal point to 0..100', () => {
+  assert.deepStrictEqual(sanitizeTransformPatch({ focalX: 140, focalY: 'a' }), { focalX: 100 });
+  assert.deepStrictEqual(sanitizeTransformPatch({ focalX: -3, focalY: 42 }), { focalX: 0, focalY: 42 });
+  assert.strictEqual(sanitizeTransformPatch({ focalX: Number.NaN }), null);
+});
+
 test('transform patch rejects non-objects', () => {
   for (const raw of [null, undefined, 3, 'x', []]) assert.strictEqual(sanitizeTransformPatch(raw), null);
 });

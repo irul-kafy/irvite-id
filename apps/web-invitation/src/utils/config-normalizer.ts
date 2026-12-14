@@ -171,6 +171,9 @@ export interface NormalizedCanvasElement {
   frameShape: 'none' | 'arch' | 'circle' | 'square' | 'rounded';
   /** Photo corner radius px (0..200). Undefined = renderer default 16. */
   cornerRadiusPx?: number;
+  /** Photo focal point in percent (0..100). Undefined = centred (50). */
+  focalX?: number;
+  focalY?: number;
   /** Photo border width px (0..40). Undefined = renderer default 0. */
   borderWidthPx?: number;
   /** `#RRGGBB` or `#RRGGBBAA`. */
@@ -421,6 +424,8 @@ function normalizeBlockElement(item: Record<string, unknown>, index: number): No
     textEffect: oneOf(item.textEffect, ["none", "shadow", "lift", "hollow", "outline", "echo", "neon", "bg"] as const, "none"),
     frameShape: oneOf(item.frameShape, ["none", "arch", "circle", "square", "rounded"] as const, "none"),
     cornerRadiusPx: optClamp(item.cornerRadiusPx, 0, 200),
+    focalX: optClamp(item.focalX, 0, 100),
+    focalY: optClamp(item.focalY, 0, 100),
     borderWidthPx: optClamp(item.borderWidthPx, 0, 40),
     borderColor: hexAlphaOrUndef(item.borderColor),
     fit: item.fit === "cover" || item.fit === "contain" ? item.fit : undefined,

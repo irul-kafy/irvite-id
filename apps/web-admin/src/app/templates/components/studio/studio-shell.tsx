@@ -7,9 +7,9 @@ import { validateEditorState, type CanvasElement, type TemplateConfigV1 } from '
 import { createStudioState, previewTransformAction, studioReducer } from '../../utils/studio-reducer';
 import { shortcutToAction } from '../../utils/studio-shortcuts';
 import { buildStudioInitial } from '../../utils/studio-initial';
-import { designHeightOfBlock, findBlockOfElement, setBlockImageBackground } from '../../utils/studio-blocks';
+import { BLOCK_LIMITS, designHeightOfBlock, findBlockOfElement, setBlockImageBackground } from '../../utils/studio-blocks';
 import { INSPECTOR_MIN_WIDTH_QUERY, useMediaQuery } from './use-media-query';
-import { ELEMENT_PRESET_KINDS, createElementPreset, type ElementPresetKind } from '../../utils/element-presets';
+import { createElementPreset, type ElementPresetKind } from '../../utils/element-presets';
 import type { FrameRect } from '../../utils/stage-geometry';
 import { StudioPersiapanPanel } from '../studio-persiapan-panel';
 import { StudioRiwayatPanel } from '../studio-riwayat-panel';
@@ -23,7 +23,10 @@ import { PanelAssets } from './panel-assets';
 import { useImageAssets, type StudioImageAsset } from './use-image-assets';
 import { usePreviewBridge } from './use-preview-bridge';
 import { selectPreviewAssets } from '../../utils/preview-assets';
-import { PanelAdd, PRESET_DRAG_TYPE } from './panel-add';
+import { photoElementFromAsset, readImageSize, stageCenterPoint } from '../../utils/photo-placement';
+import { isReplaceMode, keepReplaceTarget, replacePhotoOrder } from '../../utils/photo-replace';
+import { PanelAdd } from './panel-add';
+import { createPendingDrop, parseDropPayload } from '../../utils/studio-drop';
 import { PanelBlocks } from './panel-blocks';
 import { SelectionToolbar } from './selection-toolbar';
 import { useStudioPersistence, type StudioAssetItem } from './use-studio-persistence';
@@ -49,9 +52,10 @@ export interface StudioShellProps {
 /** A tile drop waits this long for PREVIEW_HIT_RESULT before falling back to a click add. */
 const HIT_TEST_TIMEOUT_MS = 1500;
 
-function isPresetKind(value: unknown): value is ElementPresetKind {
-  return typeof value === 'string' && (ELEMENT_PRESET_KINDS as readonly string[]).includes(value);
-}
+/** What a pending drop will place once the preview answers the hit-test. */
+type PendingDropItem =
+  | { kind: 'preset'; preset: ElementPresetKind }
+  | { kind: 'photo'; order: number; size: { w: number; h: number } | null };
 
 /** Ornament presets use the template's first ornament asset. */
 function withOrnamentOrder(kind: ElementPresetKind, ornamentOrders: readonly number[]): Partial<CanvasElement> {
@@ -78,12 +82,19 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   const { snapshot, past, future, selectedBlockId, selectedElementId, focus, device } = state;
 
   const [railTab, setRailTab] = useState<StudioRailTab>(DEFAULT_RAIL_TAB);
+  const [replaceTargetId, setReplaceTargetId] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [replayNonce, setReplayNonce] = useState(0);
   const [scrollToBlockId, setScrollToBlockId] = useState<string | null>(null);
   const [dragKind, setDragKind] = useState<ElementPresetKind | null>(null);
   const [elementRect, setElementRect] = useState<{ elementId: string; rect: FrameRect | null } | null>(null);
-  const pendingDropRef = useRef<{ kind: ElementPresetKind; timer: number } | null>(null);
+  const [assetDragging, setAssetDragging] = useState(false);
+  const dropSeqRef = useRef(0);
+  const addDroppedRef = useRef<(item: PendingDropItem) => void>(() => {});
+  const pendingDrop = useMemo(
+    () => createPendingDrop<PendingDropItem>({ timeoutMs: HIT_TEST_TIMEOUT_MS, onFallback: (item) => addDroppedRef.current(item) }),
+    [],
+  );
   const [blockTab, setBlockTab] = useState<BlockInspectorTab>('latar');
   const [elementTab, setElementTab] = useState<ElementInspectorTab>('isi');
 
@@ -188,16 +199,29 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
     dispatch({ type: 'addElement', element, blockId: target.id });
   }, []);
 
-  const takePendingDrop = () => {
-    const pending = pendingDropRef.current;
-    if (!pending) return null;
-    window.clearTimeout(pending.timer);
-    pendingDropRef.current = null;
-    return pending.kind;
+  const addDropped = (item: PendingDropItem) => {
+    if (item.kind === 'photo') addPreset('photo', photoElementFromAsset(item.order, item.size));
+    else addPreset(item.preset);
   };
+
+  addDroppedRef.current = addDropped;
+  const takePendingDrop = pendingDrop.take;
   useEffect(() => () => {
-    if (pendingDropRef.current) window.clearTimeout(pendingDropRef.current.timer);
-  }, []);
+    dropSeqRef.current += 1; // invalidates any drop still reading its image size
+    pendingDrop.take();
+  }, [pendingDrop]);
+
+  // A photo tile can unmount mid-drag (rail tab switch), so dragend never reaches it.
+  useEffect(() => {
+    if (!assetDragging) return;
+    const stop = () => setAssetDragging(false);
+    window.addEventListener('dragend', stop);
+    window.addEventListener('drop', stop);
+    return () => {
+      window.removeEventListener('dragend', stop);
+      window.removeEventListener('drop', stop);
+    };
+  }, [assetDragging]);
 
   const bridge = usePreviewBridge({
     iframeRef,
@@ -222,37 +246,77 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
       if (sel.selectedElementId) dispatch({ type: 'selectBlock', blockId: sel.selectedBlockId });
     },
     onHitResult: (blockId, yPx) => {
-      const kind = takePendingDrop();
-      if (!kind) return;
+      const item = takePendingDrop();
+      if (!item) return;
       const config = configRef.current;
       const block = blockId ? (config.blocks ?? []).find((b) => b.id === blockId) : undefined;
       if (!block) {
-        addPreset(kind);
+        addDropped(item);
         return;
       }
-      const element = {
-        ...createElementPreset(kind, config.theme, { yPx, blockHeightPx: designHeightOfBlock(block) }),
-        ...withOrnamentOrder(kind, ornamentOrdersRef.current),
-      };
+      const preset: ElementPresetKind = item.kind === 'photo' ? 'photo' : item.preset;
+      const extra =
+        item.kind === 'photo' ? photoElementFromAsset(item.order, item.size) : withOrnamentOrder(preset, ornamentOrdersRef.current);
+      const at = { yPx, blockHeightPx: designHeightOfBlock(block) };
+      const box = extra.width !== undefined && extra.heightPx !== undefined ? { width: extra.width, heightPx: extra.heightPx } : undefined;
+      const element = { ...createElementPreset(preset, config.theme, at, box), ...extra };
       dispatch({ type: 'addElement', element, blockId: block.id });
     },
     onElementRect: (elementId, rect) => setElementRect({ elementId, rect }),
   });
 
-  const handleDropAt = (point: { x: number; y: number }, dataTransfer: DataTransfer) => {
-    const raw = dataTransfer.getData(PRESET_DRAG_TYPE) || dragKind;
+  const handleDropAt = async (point: { x: number; y: number }, dataTransfer: DataTransfer) => {
+    const parsed = parseDropPayload(dataTransfer) ?? (dragKind ? ({ kind: 'preset', preset: dragKind } as const) : null);
     setDragKind(null);
-    if (!isPresetKind(raw)) return;
+    setAssetDragging(false);
+    if (!parsed) return;
+    const seq = ++dropSeqRef.current;
+    // Drop the previous pending drop now: the await below must not leave it live for a newer drop to inherit.
     takePendingDrop();
+    let item: PendingDropItem;
+    if (parsed.kind === 'photo') {
+      const asset = imageAssets.images.find((a) => a.order === parsed.order);
+      if (!asset) return;
+      // readImageSize never rejects; an unreadable size falls back to the preset size.
+      item = { kind: 'photo', order: parsed.order, size: await readImageSize(asset.blob) };
+    } else {
+      item = { kind: 'preset', preset: parsed.preset };
+    }
+    if (seq !== dropSeqRef.current) return; // a newer drop (or unmount) took over while the size was read
+    placeAt(item, point);
+  };
+
+  /** Hit-test at `point`; the answer (or the timeout fallback) places the item. */
+  const placeAt = (item: PendingDropItem, point: { x: number; y: number }) => {
     if (!bridge.hitTest(point.x, point.y)) {
-      addPreset(raw);
+      addDropped(item);
       return;
     }
-    const timer = window.setTimeout(() => {
-      const kind = takePendingDrop();
-      if (kind) addPreset(kind);
-    }, HIT_TEST_TIMEOUT_MS);
-    pendingDropRef.current = { kind: raw, timer };
+    pendingDrop.start(item);
+  };
+
+  const imagesRef = useRef(imageAssets.images);
+  imagesRef.current = imageAssets.images;
+
+  /** Tambah > "Unggah foto": upload, then place at the centre of the visible phone (always adds). */
+  const handleUploadPhoto = async (file: File) => {
+    const seq = ++dropSeqRef.current;
+    takePendingDrop();
+    const order = await imageAssets.uploadImage(file);
+    if (order === null) return; // the hook already showed the message
+    await new Promise((resolve) => window.setTimeout(resolve, 0)); // let the new asset reach imagesRef
+    const stored = imagesRef.current.find((a) => a.order === order);
+    // Compression keeps the aspect ratio; the picked file is the fallback (HEIC cannot be decoded: preset size).
+    const size = await readImageSize(stored?.blob ?? file);
+    if (seq !== dropSeqRef.current) return;
+    const iframe = iframeRef.current;
+    const item: PendingDropItem = { kind: 'photo', order, size };
+    if (!iframe) {
+      addDropped(item);
+      return;
+    }
+    // hitTest wants the iframe's own viewport coordinates (not scaled client px).
+    placeAt(item, stageCenterPoint({ left: 0, top: 0, width: iframe.clientWidth, height: iframe.clientHeight }));
   };
 
   const handleSelectBlockFromRail = (blockId: string) => {
@@ -308,19 +372,36 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   const hasMusic = assets.some((a) => a.slot === 'music' && a.order === 0);
   const hasThumbnail = assets.some((a) => a.slot === 'thumbnail' && a.order === 0);
   const ornamentCount = assets.filter((a) => a.slot === 'ornament').length;
-  const imageOrders = imageAssets.images.map((a) => a.order);
   const inspectorVisible = useMediaQuery(INSPECTOR_MIN_WIDTH_QUERY);
   // Only an explicitly selected block, with its inspector visible on Latar, takes a photo as background.
   const pickForBackground = inspectorVisible && selectedBlock !== null && !selectedElement && blockTab === 'latar';
 
-  const handlePickAsset = (asset: StudioImageAsset) => {
+  // Only the explicit "Ganti foto" arms replace mode; otherwise Aset clicks add photos.
+  useEffect(() => {
+    setReplaceTargetId((target) => keepReplaceTarget(target, selectedElementId, railTab));
+  }, [selectedElementId, railTab]);
+
+  const pickForReplace = selectedBlock !== null && isReplaceMode(replaceTargetId, selectedElement, railTab);
+
+  const handlePickAsset = async (asset: StudioImageAsset) => {
+    if (asset.slot === 'image' && pickForReplace && selectedBlock && selectedElement) {
+      const patch = replacePhotoOrder(selectedElement, asset.order);
+      if (patch) {
+        dispatch({ type: 'updateElement', blockId: selectedBlock.id, elementId: selectedElement.id, patch });
+        persistence.showToast('Foto diganti.');
+        setReplaceTargetId(null);
+      }
+      return;
+    }
     if (asset.slot === 'image' && pickForBackground && selectedBlock) {
       const blockId = selectedBlock.id;
       dispatch({ type: 'updateConfig', recipe: (c) => setBlockImageBackground(c, blockId, asset.order) });
       return;
     }
-    if (asset.slot === 'image') addPreset('photo', { imageAssetOrder: asset.order, label: `Foto ${asset.order + 1}` });
-    else addPreset('ornament', { assetOrder: asset.order });
+    if (asset.slot === 'image') {
+      const size = await readImageSize(asset.blob);
+      addPreset('photo', photoElementFromAsset(asset.order, size));
+    } else addPreset('ornament', { assetOrder: asset.order });
   };
 
   let panelBody: React.ReactNode;
@@ -351,7 +432,15 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
       break;
     case 'tambah':
       panelBody = (
-        <PanelAdd blocks={blocks} onAdd={addPreset} onDragStateChange={setDragKind} hasOrnament={ornamentCount > 0} />
+        <PanelAdd
+          blocks={blocks}
+          onAdd={addPreset}
+          onDragStateChange={setDragKind}
+          hasOrnament={ornamentCount > 0}
+          onUploadPhoto={(file) => void handleUploadPhoto(file)}
+          uploading={imageAssets.uploading}
+          photoLimitReached={imageAssets.images.length >= BLOCK_LIMITS.maxImageAssets}
+        />
       );
       break;
     case 'aset':
@@ -361,9 +450,12 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
           ornaments={imageAssets.ornaments}
           uploading={imageAssets.uploading}
           pickForBackground={pickForBackground}
+          pickForReplace={pickForReplace}
+          replacingOrder={selectedElement?.imageAssetOrder}
           backgroundBlockLabel={selectedBlock ? blockLabel(selectedBlock) : undefined}
           onUpload={(file) => void imageAssets.uploadImage(file)}
-          onPick={handlePickAsset}
+          onPick={(asset) => void handlePickAsset(asset)}
+          onDragStateChange={setAssetDragging}
         />
       );
       break;
@@ -457,10 +549,10 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
             selectedBlockLabel={selectedBlock ? blockLabel(selectedBlock) : null}
             onSelectBlock={handleSelectBlockFromRail}
             onAddBlock={() => setRailTab('bagian')}
-            dropActive={dragKind !== null}
+            dropActive={dragKind !== null || assetDragging}
             onDropAt={handleDropAt}
             renderFrameOverlay={({ scale, offset, frame }) =>
-              selectedBlock && selectedElement && !dragKind && elementRect?.elementId === selectedElement.id ? (
+              selectedBlock && selectedElement && !dragKind && !assetDragging && elementRect?.elementId === selectedElement.id ? (
                 <SelectionToolbar
                   blockId={selectedBlock.id}
                   element={selectedElement}
@@ -470,6 +562,10 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
                   offset={offset}
                   frame={frame}
                   dispatch={dispatch}
+                  onReplacePhoto={() => {
+                    setReplaceTargetId(selectedElement.id);
+                    setRailTab('aset');
+                  }}
                 />
               ) : null
             }
@@ -484,7 +580,13 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
             tab={elementTab}
             onTabChange={setElementTab}
             dispatch={dispatch}
-            imageOrders={imageOrders}
+            images={imageAssets.images}
+            uploading={imageAssets.uploading}
+            onUploadImage={imageAssets.uploadImage}
+            onPhotoReplaced={() => persistence.showToast('Foto diganti.')}
+            elementExists={(blockId, elementId) =>
+              Boolean(configRef.current.blocks?.find((b) => b.id === blockId)?.elements.some((e) => e.id === elementId))
+            }
           />
         ) : inspectorBlock ? (
           <BlockInspector

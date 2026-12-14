@@ -42,10 +42,12 @@ interface SelectionToolbarProps {
   offset: number;
   frame: { w: number; h: number };
   dispatch: (action: StudioAction) => void;
+  /** Opens Aset in replace mode (photoFrame only). */
+  onReplacePhoto?: () => void;
 }
 
 /** Floating quick actions above the selected element on the stage. */
-export function SelectionToolbar({ blockId, element, theme, rect, scale, offset, frame, dispatch }: SelectionToolbarProps) {
+export function SelectionToolbar({ blockId, element, theme, rect, scale, offset, frame, dispatch, onReplacePhoto }: SelectionToolbarProps) {
   const place = toolbarPlacement(rect, {
     scale,
     offsetX: offset,
@@ -112,7 +114,16 @@ export function SelectionToolbar({ blockId, element, theme, rect, scale, offset,
           </svg>
         </button>
       )}
-      {(colorField || isText) && <span className="sx-seltb__s" />}
+      {element.kind === 'photoFrame' && onReplacePhoto && (
+        <button type="button" className="sx-seltb__btn" title="Ganti foto" aria-label="Ganti foto" onClick={onReplacePhoto}>
+          <svg {...ICON}>
+            <rect x="3" y="5" width="18" height="14" rx="2" />
+            <circle cx="9" cy="10" r="1.6" />
+            <path d="M21 16l-5-5-8 8" />
+          </svg>
+        </button>
+      )}
+      {(colorField || isText || (element.kind === 'photoFrame' && onReplacePhoto)) && <span className="sx-seltb__s" />}
       <button type="button" className="sx-seltb__btn" title="Ke depan" aria-label="Ke depan" disabled={bumpZIndex(z, 1) === z} onClick={() => update({ zIndex: bumpZIndex(z, 1) })}>
         <svg {...ICON}>
           <rect x="8" y="8" width="12" height="12" rx="2" />

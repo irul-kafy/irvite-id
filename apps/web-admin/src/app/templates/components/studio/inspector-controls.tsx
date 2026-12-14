@@ -82,6 +82,7 @@ export function Slider({
   step = 1,
   unit = '',
   format,
+  disabled = false,
   onChange,
 }: {
   label: string;
@@ -89,6 +90,7 @@ export function Slider({
   min: number;
   max: number;
   step?: number;
+  disabled?: boolean;
   unit?: string;
   format?: (v: number) => string;
   onChange: (value: number) => void;
@@ -108,6 +110,7 @@ export function Slider({
         max={max}
         step={step}
         value={value}
+        disabled={disabled}
         style={{ '--sx-fill': `${Math.min(100, Math.max(0, pct))}%` } as React.CSSProperties}
         onChange={(e) => onChange(Number(e.target.value))}
       />

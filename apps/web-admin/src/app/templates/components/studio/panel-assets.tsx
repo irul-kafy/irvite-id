@@ -2,7 +2,10 @@
 
 import React, { useEffect, useRef } from 'react';
 import { BLOCK_LIMITS } from '../../utils/studio-blocks';
+import { ASSET_DRAG_TYPE } from '../../utils/studio-drop';
 import { IMAGE_UPLOAD_TYPES, type StudioImageAsset } from './use-image-assets';
+
+export { ASSET_DRAG_TYPE };
 
 /** <img> for a Blob: the object URL lives only while this image shows that blob. */
 export function BlobImage({ blob, alt, className }: { blob: Blob; alt: string; className?: string }) {
@@ -64,8 +67,14 @@ interface PanelAssetsProps {
   /** True when a click sets the selected block's photo background (block inspector on Latar). */
   pickForBackground: boolean;
   backgroundBlockLabel?: string;
+  /** True when a click swaps the selected photo element's photo. */
+  pickForReplace?: boolean;
+  /** Asset order shown in the selected photo element (undefined = main photo). */
+  replacingOrder?: number;
   onUpload: (file: File) => void;
   onPick: (asset: StudioImageAsset) => void;
+  /** Photo tiles drag onto the phone; true while one is being dragged. */
+  onDragStateChange?: (dragging: boolean) => void;
 }
 
 export function PanelAssets({
@@ -74,14 +83,18 @@ export function PanelAssets({
   uploading,
   pickForBackground,
   backgroundBlockLabel,
+  pickForReplace = false,
+  replacingOrder,
   onUpload,
   onPick,
+  onDragStateChange,
 }: PanelAssetsProps) {
   const full = images.length >= BLOCK_LIMITS.maxImageAssets;
   const tile = (asset: StudioImageAsset) => {
     const isImage = asset.slot === 'image';
     const name = isImage ? `Foto ${asset.order + 1}` : `Hiasan ${asset.order + 1}`;
-    const action = isImage && pickForBackground ? `Jadikan latar ${backgroundBlockLabel ?? 'bagian'}` : `Tambah ${name.toLowerCase()} ke HP`;
+    const replacing = isImage && pickForReplace && !pickForBackground;
+    const action = replacing ? 'Ganti foto terpilih' : isImage && pickForBackground ? `Jadikan latar ${backgroundBlockLabel ?? 'bagian'}` : `Tambah ${name.toLowerCase()} ke HP`;
     return (
       <button
         key={`${asset.slot}-${asset.order}`}
@@ -89,7 +102,17 @@ export function PanelAssets({
         className={`sx-asset${isImage ? '' : ' sx-checker'}`}
         title={action}
         aria-label={`${name}: ${action}`}
+        aria-pressed={replacing ? asset.order === replacingOrder : undefined}
         onClick={() => onPick(asset)}
+        draggable={isImage && !pickForBackground}
+        onDragStart={(e) => {
+          if (!isImage || pickForBackground) return;
+          e.dataTransfer.setData(ASSET_DRAG_TYPE, String(asset.order));
+          e.dataTransfer.setData('text/plain', name);
+          e.dataTransfer.effectAllowed = 'copy';
+          onDragStateChange?.(true);
+        }}
+        onDragEnd={() => onDragStateChange?.(false)}
       >
         <BlobImage blob={asset.blob} alt="" />
         <small>{isImage ? 'Foto' : 'Hiasan'}</small>
@@ -107,6 +130,11 @@ export function PanelAssets({
       {pickForBackground && images.length > 0 && (
         <div className="sx-hint">
           Klik foto untuk menjadikannya <b>latar {backgroundBlockLabel ?? 'bagian'}</b>.
+        </div>
+      )}
+      {pickForReplace && !pickForBackground && images.length > 0 && (
+        <div className="sx-hint">
+          Klik foto untuk <b>mengganti foto terpilih</b>.
         </div>
       )}
       {images.length > 0 ? (

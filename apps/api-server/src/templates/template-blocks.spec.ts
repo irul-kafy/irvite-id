@@ -143,6 +143,17 @@ describe('blocks DTO', () => {
     expect(dtoErrors(withEl({ color: '#C9A84C40' })).length).toBeGreaterThan(0);
   });
 
+  it('accepts photo focal point 0..100 and rejects values above 100', () => {
+    const withEl = (extra: Record<string, unknown>) => {
+      const cfg = blocksConfig();
+      Object.assign(cfg.blocks[0].elements[0], extra);
+      return cfg;
+    };
+    expect(dtoErrors(withEl({ focalX: 0, focalY: 100 }))).toHaveLength(0);
+    expect(dtoErrors(withEl({ focalX: 101 })).length).toBeGreaterThan(0);
+    expect(dtoErrors(withEl({ focalY: -1 })).length).toBeGreaterThan(0);
+  });
+
   it('rejects a non-hex color in a block element', () => {
     const cfg = blocksConfig();
     cfg.blocks[0].elements[0].color = 'red';

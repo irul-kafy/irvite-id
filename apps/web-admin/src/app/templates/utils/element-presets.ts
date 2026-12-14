@@ -118,6 +118,8 @@ export function createElementPreset(
   kind: ElementPresetKind,
   theme: ThemeColors,
   at?: { yPx: number; blockHeightPx: number },
+  /** Final box size when it differs from the preset's (a photo sized from its aspect); y centres on it. */
+  size?: { width: number; heightPx: number },
 ): CanvasElement {
   const label = ELEMENT_PRESET_LABELS[kind];
   const widgetKey = PRESET_WIDGET_KEY[kind];
@@ -139,7 +141,8 @@ export function createElementPreset(
     };
   }
 
-  const { opacity, ...spec } = freeSpec(kind, theme);
+  const { opacity, ...baseSpec } = freeSpec(kind, theme);
+  const spec = size ? { ...baseSpec, width: size.width, heightPx: size.heightPx } : baseSpec;
   const width = spec.width;
   let y = DEFAULT_Y_PX;
   let anchorY: CanvasElement['anchorY'] = 'top';

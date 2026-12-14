@@ -542,6 +542,18 @@ export class CanvasElementDto {
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(100)
+  focalX?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  focalY?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
   @Max(40)
   borderWidthPx?: number;
 

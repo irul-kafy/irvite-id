@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { BLOCK_LIMITS } from '../../utils/config-normalizer';
 import { autoDesignHeightPx } from './block-layout';
 import type { ElementTransformPatch, FreeElementBoxProps } from './BlocksRenderer';
+import { FocalOverrideContext, type FocalOverride } from './PhotoFrame';
+import { focalAfterDrag, focalSettled, nextCropMode, panAxes, pointerActionFor, roundFocal } from './photo-focal';
 import {
   anchorAfterDrop,
   applyMove,
@@ -66,9 +68,132 @@ export function InteractiveBlockElementBox({
   children,
 }: FreeElementBoxProps) {
   const [live, setLive] = useState<LiveRect | null>(null);
+  const [cropMode, setCropMode] = useState(false);
+  const [liveFocal, setLiveFocal] = useState<FocalOverride | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
   const canEdit = isPreview && element.positionMode === 'free' && !element.locked;
+  const cropActive = cropMode && canEdit && isSelected;
+  const cropCtx = (canPan = true) => ({
+    canEdit,
+    isSelected,
+    isPhoto: element.kind === 'photoFrame',
+    hasImage: Boolean(rootRef.current?.querySelector('img')),
+    canPan,
+  });
+  const [settling, setSettling] = useState(false);
+
+  // Crop mode never outlives the selection (studio Escape / chrome clicks do not reach this iframe).
+  useEffect(() => {
+    setCropMode((cur) => nextCropMode(cur, cropCtx(), 'sync'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canEdit, isSelected]);
+
+  // Keep the live focal after pointer-up until the committed value round-trips back (or 1 s).
+  useEffect(() => {
+    if (!settling) return;
+    if (!liveFocal || focalSettled(liveFocal, element)) {
+      setLiveFocal(null);
+      setSettling(false);
+      return;
+    }
+    const t = window.setTimeout(() => {
+      setLiveFocal(null);
+      setSettling(false);
+    }, 1000);
+    return () => window.clearTimeout(t);
+  }, [settling, liveFocal, element.focalX, element.focalY]);
+
+  // Crop mode ends on Escape or a pointer-down outside the element.
+  useEffect(() => {
+    if (!cropActive) return;
+    const exit = (event: 'escape' | 'outside' | 'blur') =>
+      setCropMode((cur) => nextCropMode(cur, cropCtx(), event));
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') exit('escape');
+    };
+    const onDown = (ev: PointerEvent) => {
+      if (ev.target instanceof Node && rootRef.current?.contains(ev.target)) return;
+      exit('outside');
+    };
+    const onBlur = () => exit('blur');
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onDown, true);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onDown, true);
+    };
+  }, [cropActive]);
+
+  const startPan = (e: React.PointerEvent<HTMLElement>) => {
+    e.stopPropagation();
+    onSelect?.(element.id);
+    if (e.button > 0) return;
+    e.preventDefault();
+    setSettling(false);
+    const img = rootRef.current?.querySelector('img');
+    const start = { clientX: e.clientX, clientY: e.clientY };
+    const baseFocal = { focalX: element.focalX ?? 50, focalY: element.focalY ?? 50 };
+    const boxW = element.width;
+    const boxH = element.heightPx !== undefined && element.heightPx > 0 ? element.heightPx : element.width;
+    const naturalW = img?.naturalWidth ?? 0;
+    const naturalH = img?.naturalHeight ?? 0;
+    const fit = element.fit ?? 'cover';
+    const s = scale > 0 ? scale : 1;
+    // Screen travel -> the element's own (unrotated, unflipped) axes, in design px.
+    const rad = ((element.rotation ?? 0) * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    let latest: FocalOverride | null = null;
+    let moved = false;
+
+    const handleMove = (ev: PointerEvent) => {
+      const dxC = ev.clientX - start.clientX;
+      const dyC = ev.clientY - start.clientY;
+      if (!moved && Math.hypot(dxC, dyC) < DRAG_THRESHOLD_PX) return;
+      moved = true;
+      const lx = (dxC * cos + dyC * sin) / s;
+      const ly = (-dxC * sin + dyC * cos) / s;
+      const raw = focalAfterDrag({
+        ...baseFocal,
+        dxPx: element.flipX ? -lx : lx,
+        dyPx: element.flipY ? -ly : ly,
+        boxW, boxH, naturalW, naturalH, fit,
+      });
+      latest = { focalX: roundFocal(raw.focalX), focalY: roundFocal(raw.focalY) };
+      setLiveFocal(latest);
+    };
+
+    const handleUp = () => {
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', handleUp);
+      window.removeEventListener('pointercancel', handleUp);
+      if (!moved || !latest || !onTransformElement || (latest.focalX === baseFocal.focalX && latest.focalY === baseFocal.focalY)) {
+        setLiveFocal(null);
+        return;
+      }
+      setSettling(true);
+      onTransformElement(block.id, element.id, { focalX: latest.focalX, focalY: latest.focalY });
+    };
+
+    window.addEventListener('pointermove', handleMove);
+    window.addEventListener('pointerup', handleUp);
+    window.addEventListener('pointercancel', handleUp);
+  };
+
+  const onDoubleClick = () => {
+    const img = rootRef.current?.querySelector('img');
+    const axes = panAxes({
+      boxW: element.width,
+      boxH: element.heightPx !== undefined && element.heightPx > 0 ? element.heightPx : element.width,
+      naturalW: img?.naturalWidth ?? 0,
+      naturalH: img?.naturalHeight ?? 0,
+      fit: element.fit ?? 'cover',
+    });
+    setCropMode((cur) => nextCropMode(cur, cropCtx(axes.x || axes.y), 'dblclick'));
+  };
 
   const startDrag = (e: React.PointerEvent<HTMLElement>, mode: DragMode) => {
     if (!isPreview) return;
@@ -188,7 +313,7 @@ export function InteractiveBlockElementBox({
   return (
     <div
       ref={rootRef}
-      className={`gt-free-el gt-free-el--interactive${isSelected ? ' gt-free-el--selected' : ''}`}
+      className={`gt-free-el gt-free-el--interactive${isSelected ? ' gt-free-el--selected' : ''}${cropActive ? ' gt-free-el--crop' : ''}`}
       data-element-id={element.id}
       data-locked={element.locked ? 'true' : undefined}
       style={{
@@ -205,10 +330,11 @@ export function InteractiveBlockElementBox({
         zIndex: element.zIndex,
         opacity: element.opacity,
         transform: transforms.length ? transforms.join(' ') : undefined,
-        cursor: isPreview ? (canEdit ? 'grab' : 'pointer') : undefined,
+        cursor: isPreview ? (cropActive ? 'move' : canEdit ? 'grab' : 'pointer') : undefined,
         touchAction: canEdit ? 'none' : undefined,
       }}
-      onPointerDown={(e) => startDrag(e, 'move')}
+      onPointerDown={(e) => (pointerActionFor(cropActive) === 'pan' ? startPan(e) : startDrag(e, 'move'))}
+      onDoubleClick={isPreview ? onDoubleClick : undefined}
       onClick={isPreview ? (e) => e.stopPropagation() : undefined}
     >
       <div
@@ -222,9 +348,9 @@ export function InteractiveBlockElementBox({
           zoom: textFactor !== undefined ? scale * textFactor : scale,
         }}
       >
-        {children}
+        <FocalOverrideContext.Provider value={liveFocal}>{children}</FocalOverrideContext.Provider>
       </div>
-      {isPreview && isSelected && canEdit && (
+      {isPreview && isSelected && canEdit && !cropActive && (
         <>
           {handlesFor(resizeModeOf(element.kind)).map((h) => (
             <span

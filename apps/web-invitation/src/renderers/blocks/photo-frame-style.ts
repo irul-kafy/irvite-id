@@ -14,7 +14,7 @@ export const SHADOW_PRESETS: Record<NormalizedCanvasElement['shadow'], string> =
 
 type PhotoFrameElement = Pick<
   NormalizedCanvasElement,
-  'frameShape' | 'cornerRadiusPx' | 'borderWidthPx' | 'borderColor' | 'shadow' | 'bgColor' | 'fit' | 'width' | 'heightPx'
+  'frameShape' | 'cornerRadiusPx' | 'borderWidthPx' | 'borderColor' | 'shadow' | 'bgColor' | 'fit' | 'focalX' | 'focalY' | 'width' | 'heightPx'
 >;
 
 const DEFAULT_CORNER_RADIUS_PX = 16;
@@ -50,6 +50,8 @@ export function photoFrameStyle(el: PhotoFrameElement): { box: CSSProperties; im
   if (el.bgColor) box.background = el.bgColor;
   return {
     box,
-    img: { width: '100%', height: '100%', display: 'block', objectFit: el.fit ?? 'cover' },
+    img: { width: '100%', height: '100%', display: 'block', objectFit: el.fit ?? 'cover',
+      objectPosition: `${el.focalX ?? 50}% ${el.focalY ?? 50}%`,
+    },
   };
 }
