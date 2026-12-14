@@ -357,3 +357,13 @@ test('fixedHeightSeedPx: switching to Atur keeps the block at its current height
   });
   assert.strictEqual(stacked, 330);
 });
+
+test('changing a background away from video drops videoAssetOrder', () => {
+  const cfg = base();
+  const id = cfg.blocks![0].id;
+  const withVideo = updateBlock(cfg, id, { background: { type: 'video', videoAssetOrder: 1 } });
+  assert.strictEqual(withVideo.blocks![0].background?.videoAssetOrder, 1);
+  const color = updateBlock(withVideo, id, { background: { ...withVideo.blocks![0].background!, type: 'color', color: '#112233' } });
+  assert.strictEqual(color.blocks![0].background?.videoAssetOrder, undefined);
+  assert.strictEqual(color.blocks![0].background?.color, '#112233');
+});

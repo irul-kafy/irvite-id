@@ -42,7 +42,14 @@ export function buildPackageAssetDeclarations(assets: readonly PackageSourceAsse
   const ornaments = many('ornament');
   const images = many('image');
   const videos = many('video');
-  const videoPosters = many('videoPoster');
+  const videoOrderMap = new Map(videos.map((a, i) => [a.order, i] as [number, number]));
+  // The API pairs a poster with the video at the same ARRAY INDEX, so a gap cannot be declared.
+  // Posters follow their video's new order; one whose video is gone is dropped, and so is any
+  // poster after the first video that has none (losing a poster beats pairing the wrong video).
+  const videoPosters = many('videoPoster')
+    .flatMap((a) => (videoOrderMap.has(a.order) ? [{ asset: a, order: videoOrderMap.get(a.order) as number }] : []))
+    .sort((x, y) => x.order - y.order)
+    .filter((p, i) => p.order === i);
 
   const entries: Array<{ asset: PackageSourceAsset; order: number; path: string }> = [];
   const pathFor = (asset: PackageSourceAsset, base: string) => {
@@ -59,7 +66,7 @@ export function buildPackageAssetDeclarations(assets: readonly PackageSourceAsse
   if (music) entries.push({ asset: music, order: 0, path: pathFor(music, 'music') });
   // The API derives the expected file sequence from the manifest: videos, then their posters, after music.
   videos.forEach((asset, order) => entries.push({ asset, order, path: pathFor(asset, `video-${order}`) }));
-  videoPosters.forEach((asset, order) => entries.push({ asset, order, path: pathFor(asset, `video-poster-${order}`) }));
+  videoPosters.forEach(({ asset, order }) => entries.push({ asset, order, path: pathFor(asset, `video-poster-${order}`) }));
 
   const orderedAssets: ParsedPackageAsset[] = entries.map(({ asset, order, path }, index) => ({
     fieldName: `asset_${index}`,
@@ -87,7 +94,7 @@ export function buildPackageAssetDeclarations(assets: readonly PackageSourceAsse
     orderedAssets,
     imageOrderMap: new Map(images.map((a, i) => [a.order, i])),
     ornamentOrderMap: new Map(ornaments.map((a, i) => [a.order, i])),
-    videoOrderMap: new Map(videos.map((a, i) => [a.order, i])),
+    videoOrderMap,
   };
 }
 

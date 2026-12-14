@@ -258,3 +258,28 @@ test('video orders: declared in the manifest, ordered after music, and remapped'
     assert.equal(remapConfigAssetOrders(config, new Map(), new Map()), config);
   });
 });
+
+test('video posters stay paired with their video', async (t) => {
+  const paths = (assets: Parameters<typeof buildPackageAssetDeclarations>[0]) => {
+    const { manifestAssets, orderedAssets } = buildPackageAssetDeclarations(assets);
+    return { manifestAssets, posters: orderedAssets.filter((x) => x.slot === 'videoPoster').map((x) => x.order) };
+  };
+  const v = (o: number) => asset('video', o, 'video/mp4');
+  const p = (o: number) => asset('videoPoster', o, 'image/jpeg');
+  await t.test('a video without a poster: posters before the gap stay paired, later ones are dropped', () => {
+    const out = paths([v(0), v(1), v(2), p(0), p(2)]);
+    assert.deepEqual(out.manifestAssets?.videos?.length, 3);
+    assert.deepEqual(out.posters, [0]);
+    assert.equal(out.manifestAssets?.videoPosters?.length, 1);
+  });
+  await t.test('only video 1 has a poster: the poster is not paired with video 0', () => {
+    const out = paths([v(0), v(1), v(2), p(1)]);
+    assert.deepEqual(out.posters, []);
+    assert.equal(out.manifestAssets?.videoPosters, undefined);
+  });
+  await t.test('an orphan poster (no video at that order) is dropped; renumbering follows the video', () => {
+    const out = paths([v(2), p(2), p(1)]);
+    assert.deepEqual(out.posters, [0]);
+    assert.equal(out.manifestAssets?.videoPosters?.length, 1);
+  });
+});

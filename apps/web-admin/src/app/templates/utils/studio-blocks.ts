@@ -200,7 +200,8 @@ export function clampBackground(bg: BlockBackground): BlockBackground {
   if (bg.imageAssetOrder !== undefined) {
     next.imageAssetOrder = Math.round(clampNum(bg.imageAssetOrder, 0, BLOCK_LIMITS.maxImageAssets - 1, 0));
   }
-  if (bg.videoAssetOrder !== undefined) {
+  if (bg.type !== 'video') delete next.videoAssetOrder;
+  else if (bg.videoAssetOrder !== undefined) {
     next.videoAssetOrder = Math.round(clampNum(bg.videoAssetOrder, 0, BLOCK_LIMITS.maxVideoAssets - 1, 0));
   }
   return next;
