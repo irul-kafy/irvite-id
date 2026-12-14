@@ -6,8 +6,10 @@ import {
   galleryPages,
   galleryPhotosFor,
   gallerySettings,
+  isSlideLayout,
   perPage,
   placeholderCount,
+  SLIDE_LAYOUTS,
 } from './gallery-model';
 import type { GalleryLayout } from '../../preview/preview-types';
 
@@ -108,8 +110,11 @@ describe('perPage and placeholderCount', () => {
     );
   });
 
-  it('every slide layout pages', () => {
-    for (const layout of SLIDES) assert.ok(perPage(layout) >= 1);
+  it('every slide layout pages; only slide layouts are paged', () => {
+    for (const layout of SLIDE_LAYOUTS) assert.ok(perPage(layout) >= 1);
+    assert.deepEqual([...SLIDE_LAYOUTS], SLIDES);
+    for (const layout of [...GRIDS, 'masonry' as const]) assert.equal(isSlideLayout(layout), false, layout);
+    for (const layout of SLIDES) assert.equal(isSlideLayout(layout), true, layout);
   });
 });
 

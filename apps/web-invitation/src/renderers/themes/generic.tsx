@@ -1072,7 +1072,7 @@ export default function GenericTheme({
           </h2>
         )}
         <Gallery
-          element={el}
+          settings={settings}
           photos={photos}
           isPlaceholder={photos.length === 0}
           editing={isPreview && Boolean(onSelectLayer)}

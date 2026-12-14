@@ -223,12 +223,138 @@
   break-inside: avoid;
   margin-bottom: var(--gt-gallery-gap);
 }
+.gt-gallery__grid--masonry .gt-gallery__cell:last-child { margin-bottom: 0; }
 .gt-gallery__grid--masonry .gt-gallery__img { height: auto; }
 
 .gt-gallery__cell--placeholder { cursor: default; opacity: 0.55; }
 .gt-gallery__cell--placeholder svg { display: block; width: 100%; height: 100%; }
 .gt-gallery__grid--masonry .gt-gallery__cell--placeholder { aspect-ratio: 4 / 5; }
 .gt-gallery__grid--masonry .gt-gallery__cell--placeholder:nth-child(3n + 2) { aspect-ratio: 1 / 1; }
+
+/* ---- Gallery slide layouts (slide / slidePreview / slideDown4 / slideLeft4) ---- */
+.gt-gallery {
+  --gt-gallery-gap: 8px;
+  --gt-gallery-radius: 8px;
+  --gt-gallery-aspect: 4 / 5;
+  width: 100%;
+  box-sizing: border-box;
+  padding-inline: 1rem;
+}
+.gt-gallery__viewport { position: relative; container-type: inline-size; }
+.gt-gallery__track {
+  display: flex;
+  gap: var(--gt-gallery-gap);
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.gt-gallery__track::-webkit-scrollbar { display: none; }
+.gt-gallery__track--x {
+  flex-direction: row;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+}
+/* slideDown4: a fixed page height of two rows, (width - gap) * h/w + gap. */
+.gt-gallery__track--y {
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  height: calc((100cqw - var(--gt-gallery-gap)) * var(--gt-gallery-ratio, 1.25) + var(--gt-gallery-gap));
+}
+.gt-gallery__track--dragging { scroll-snap-type: none; cursor: grabbing; user-select: none; }
+.gt-gallery__page {
+  flex: 0 0 100%;
+  min-width: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+.gt-gallery--slideDown4 .gt-gallery__page,
+.gt-gallery--slideLeft4 .gt-gallery__page {
+  display: grid;
+  gap: var(--gt-gallery-gap);
+  align-content: start;
+}
+.gt-gallery--slideDown4 .gt-gallery__page { grid-template-columns: repeat(2, minmax(0, 1fr)); height: 100%; }
+.gt-gallery--slideLeft4 .gt-gallery__page { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.gt-gallery__cell--contain .gt-gallery__img { object-fit: contain; }
+
+.gt-gallery__arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  color: #1f2937;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+}
+.gt-gallery__arrow--prev { left: 6px; }
+.gt-gallery__arrow--next { right: 6px; }
+.gt-gallery__arrow:disabled { opacity: 0; pointer-events: none; }
+.gt-gallery__arrow:focus-visible,
+.gt-gallery__dot:focus-visible,
+.gt-gallery__thumb:focus-visible { outline: 2px solid var(--gt-primary, #2563eb); outline-offset: 2px; }
+
+.gt-gallery__dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+  margin-top: 6px;
+}
+/* 8px dot inside a 24px tap target. */
+.gt-gallery__dot {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  position: relative;
+}
+.gt-gallery__dot::before {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.25;
+}
+.gt-gallery__dot--active::before { opacity: 0.8; }
+
+.gt-gallery__thumbs {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.gt-gallery__thumbs::-webkit-scrollbar { display: none; }
+.gt-gallery__thumb {
+  flex: 0 0 auto;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  overflow: clip;
+  background: rgba(0, 0, 0, 0.04);
+  cursor: pointer;
+  opacity: 0.6;
+}
+.gt-gallery__thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.gt-gallery__thumb--active { opacity: 1; outline: 2px solid var(--gt-primary, #2563eb); outline-offset: -2px; }
 
 @media (prefers-reduced-motion: reduce) {
   .gt-enter { opacity: 1 !important; animation: none !important; }

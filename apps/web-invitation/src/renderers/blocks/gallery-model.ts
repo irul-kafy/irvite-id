@@ -36,8 +36,13 @@ export interface GallerySettings {
 
 const ALL_ASPECTS: readonly GalleryAspect[] = ['original', '1:1', '4:5', '3:4', '16:9'];
 
-export const isSlideLayout = (layout: GalleryLayout): boolean =>
-  layout === 'slide' || layout === 'slidePreview' || layout === 'slideDown4' || layout === 'slideLeft4';
+export const SLIDE_LAYOUTS = ['slide', 'slidePreview', 'slideDown4', 'slideLeft4'] as const;
+
+/** Paged, swipeable layouts. Grids and masonry are not paged. */
+export type SlideLayout = (typeof SLIDE_LAYOUTS)[number];
+
+export const isSlideLayout = (layout: GalleryLayout): layout is SlideLayout =>
+  (SLIDE_LAYOUTS as readonly GalleryLayout[]).includes(layout);
 
 const defaultAspect = (layout: GalleryLayout): GalleryAspect => (isSlideLayout(layout) ? '4:5' : '1:1');
 
@@ -57,8 +62,8 @@ export function aspectOptionsFor(layout: GalleryLayout): GalleryAspect[] {
   return ALL_ASPECTS.filter((a) => a !== 'original');
 }
 
-/** Photos per slide page. Grids and masonry are not paged. */
-export function perPage(layout: GalleryLayout): number {
+/** Photos per slide page. Only slide layouts are paged (see `isSlideLayout`). */
+export function perPage(layout: SlideLayout): number {
   return layout === 'slideDown4' || layout === 'slideLeft4' ? 4 : 1;
 }
 
