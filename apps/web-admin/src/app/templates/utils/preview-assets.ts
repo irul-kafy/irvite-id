@@ -32,7 +32,10 @@ export function referencedImageOrders(config: TemplateConfigV1): Set<number> {
     if (typeof order === 'number' && Number.isInteger(order)) orders.add(order);
   };
   const addElements = (elements: readonly CanvasElement[] | undefined) => {
-    for (const el of elements ?? []) add(el.imageAssetOrder);
+    for (const el of elements ?? []) {
+      add(el.imageAssetOrder);
+      for (const order of el.sampleImageOrders ?? []) add(order);
+    }
   };
   addElements(config.canvasElements);
   for (const block of config.blocks ?? []) {
