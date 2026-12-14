@@ -51,8 +51,12 @@ export function RenderFixture() {
     let cancelled = false;
     const settle = async () => {
       await document.fonts.ready;
-      // Lazy images that have not loaded are off-screen (e.g. later slide pages): decode() would never settle.
-      const decodable = Array.from(document.images).filter((img) => !(img.loading === 'lazy' && !img.complete));
+      // Lazy images fully outside the viewport (e.g. later slide pages) never load, so decode() would never settle.
+      const inViewport = (img: HTMLImageElement) => {
+        const r = img.getBoundingClientRect();
+        return r.right > 0 && r.bottom > 0 && r.left < window.innerWidth && r.top < window.innerHeight;
+      };
+      const decodable = Array.from(document.images).filter((img) => img.loading !== 'lazy' || img.complete || inViewport(img));
       await Promise.all(decodable.map((img) => img.decode().catch(() => undefined)));
       if (!cancelled) setImagesReady(true);
     };

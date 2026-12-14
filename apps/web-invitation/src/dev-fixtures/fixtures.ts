@@ -17,7 +17,7 @@ export type GalleryFixtureName =
   | 'gallery-edge-0'
   | 'gallery-edge-1'
   | 'gallery-edge-2'
-  | 'gallery-edge-60';
+  | 'gallery-edge-24';
 
 export type FixtureName = 'photo-rev1' | 'photo-shapes' | 'photo-focal' | 'text-effects' | 'cover-blank' | GalleryFixtureName;
 
@@ -32,7 +32,7 @@ export const GALLERY_FIXTURE_NAMES: readonly GalleryFixtureName[] = [
   'gallery-edge-0',
   'gallery-edge-1',
   'gallery-edge-2',
-  'gallery-edge-60',
+  'gallery-edge-24',
 ];
 
 export const FIXTURE_NAMES: readonly FixtureName[] = [
@@ -346,10 +346,8 @@ export function getFixture(name: string): FixtureDefinition | null {
       return { config: textEffectsConfig(), assets: {}, opened: true };
     case 'cover-blank':
       return { config: coverBlankConfig(), assets: {}, opened: false };
-    default: {
-      const gallery = galleryFixture(name);
-      return gallery;
-    }
+    default:
+      return galleryFixture(name);
   }
 }
 
@@ -438,7 +436,7 @@ function galleryConfig(layout: string, count: number): Json {
             animation: 'none',
             galleryLayout: layout,
             galleryAutoplay: false,
-            sampleImageOrders: Array.from({ length: Math.min(count, 24) }, (_, i) => i),
+            sampleImageOrders: Array.from({ length: count }, (_, i) => i),
           },
         ],
       },
@@ -446,16 +444,18 @@ function galleryConfig(layout: string, count: number): Json {
   };
 }
 
+/** Preview samples max out at 24 (BLOCK_LIMITS.maxImageAssets), so the "many photos" edge is 24 (6 pages of 4). */
+const GALLERY_EDGE_BY_NAME: Record<string, readonly [string, number]> = {
+  'gallery-edge-0': ['grid3', 0],
+  'gallery-edge-1': ['grid3', 1],
+  'gallery-edge-2': ['grid3', 2],
+  'gallery-edge-24': ['slideDown4', 24],
+};
+
 function galleryFixture(name: string): FixtureDefinition | null {
   const layout = GALLERY_LAYOUT_BY_NAME[name];
   if (layout) return { config: galleryConfig(layout, 5), assets: galleryAssets(5), opened: true, preview: true };
-  const edge: Record<string, [string, number]> = {
-    'gallery-edge-0': ['grid3', 0],
-    'gallery-edge-1': ['grid3', 1],
-    'gallery-edge-2': ['grid3', 2],
-    'gallery-edge-60': ['slideDown4', 60],
-  };
-  const e = edge[name];
+  const e = GALLERY_EDGE_BY_NAME[name];
   if (!e) return null;
   return { config: galleryConfig(e[0], e[1]), assets: galleryAssets(e[1]), opened: true, preview: true };
 }
