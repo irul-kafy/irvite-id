@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPackageAssetDeclarations, remapConfigAssetOrders, friendlyPackageError, configSizeError, packageAssetTotalError } from './package-assets';
+import { buildPackageAssetDeclarations, remapConfigAssetOrders, friendlyPackageError, configSizeError, packageAssetTotalError, planAssetUploads } from './package-assets';
 import { parsePackageManifest, TEMPLATE_PACKAGE_EXAMPLE } from './template-package';
 import type { TemplateConfigV1 } from './template-studio-model';
 
@@ -282,4 +282,53 @@ test('video posters stay paired with their video', async (t) => {
     assert.deepEqual(out.posters, [0]);
     assert.equal(out.manifestAssets?.videoPosters?.length, 1);
   });
+});
+
+test('planAssetUploads: at most one video per request, poster beside its video', async (t) => {
+  const MB = 1024 * 1024;
+  const sized = (slot: string, order: number, size: number, type = 'image/webp') => ({
+    slot: slot as never,
+    order,
+    blob: new Blob([new Uint8Array(size)], { type }),
+  });
+  const keys = (plan: Array<Array<{ slot: string; order: number }>>) => plan.map((req) => req.map((a) => `${a.slot}:${a.order}`));
+  await t.test('no assets: no request', () => {
+    assert.deepEqual(planAssetUploads([]), []);
+  });
+  await t.test('photos only: one request', () => {
+    assert.deepEqual(keys(planAssetUploads([sized('thumbnail', 0, 10), sized('image', 1, 10)])), [['thumbnail:0', 'image:1']]);
+  });
+  await t.test('two videos with posters and a photo', () => {
+    const plan = planAssetUploads([
+      sized('video', 1, 10, 'video/mp4'),
+      sized('image', 0, 10),
+      sized('videoPoster', 0, 10),
+      sized('video', 0, 10, 'video/webm'),
+      sized('videoPoster', 1, 10),
+    ]);
+    assert.deepEqual(keys(plan), [['image:0'], ['video:0', 'videoPoster:0'], ['video:1', 'videoPoster:1']]);
+    for (const req of plan) assert.ok(req.filter((a) => a.slot === 'video').length <= 1);
+  });
+  await t.test('a poster whose video is not dirty goes with the other assets', () => {
+    assert.deepEqual(keys(planAssetUploads([sized('videoPoster', 2, 10)])), [['videoPoster:2']]);
+  });
+  await t.test('non-video assets are split so one request stays within 30 MB', () => {
+    const plan = planAssetUploads(Array.from({ length: 8 }, (_, i) => sized('image', i, 5 * MB)));
+    assert.deepEqual(plan.map((req) => req.length), [6, 2]);
+    for (const req of plan) assert.ok(req.reduce((s, a) => s + a.blob.size, 0) <= 30 * MB);
+  });
+});
+
+test('friendlyPackageError maps the video and total-size server messages', () => {
+  const cases: Array<[string, string]> = [
+    ['video asset exceeds its size limit', 'Ukuran video maksimal 30 MB.'],
+    ['A template can hold at most 3 videos', 'Maksimal 3 video per template.'],
+    ['video order must be between 0 and 2', 'Maksimal 3 video per template.'],
+    ['video only accepts MP4 or WebM videos', 'Format video harus MP4 atau WebM.'],
+    ['template assets exceed 150 MB in total', 'Total aset template maksimal 150 MB.'],
+    ['upload exceeds 150 MB in total', 'Total aset template maksimal 150 MB.'],
+    ['could not verify stored asset sizes', 'Ukuran aset tersimpan belum dapat diperiksa. Coba lagi sebentar lagi.'],
+    ['videoPoster asset exceeds its size limit', 'Ukuran salah satu aset melebihi batas (foto 5 MB, video 30 MB, musik 10 MB).'],
+  ];
+  for (const [raw, expected] of cases) assert.equal(friendlyPackageError(raw, 'fallback'), expected, raw);
 });

@@ -53,6 +53,10 @@ export function buildAdminPreviewRewrites(env = process.env) {
 const nextConfig = {
   experimental: {
     agentUpgrade: 'security',
+    // proxy.ts matches /api/*, so Next buffers every API request body for it and silently
+    // truncates past this size (default 10 MB). Template uploads reach 150 MB + manifest +
+    // multipart overhead (src/app/api/templates/upload-limits.ts).
+    proxyClientMaxBodySize: 152 * 1024 * 1024,
   },
   async rewrites() {
     return buildAdminPreviewRewrites(process.env);

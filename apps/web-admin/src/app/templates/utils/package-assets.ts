@@ -191,8 +191,12 @@ const API_ERROR_MESSAGES: Array<[RegExp, string]> = [
     'Aset yang diunggah tidak cocok dengan paket. Coba simpan lagi.'],
   [/themeCode is already used/i, 'Kode template sudah dipakai template lain. Gunakan kode lain.'],
   [/built-in theme codes are reserved/i, 'Kode template bawaan sistem tidak boleh dipakai. Gunakan kode lain.'],
-  [/assets exceed .*(in total|package limit)/i, 'Total aset template maksimal 150 MB.'],
-  [/asset exceeds its size limit|file too large/i,
+  [/assets exceed .*(in total|package limit)|upload exceeds .* in total/i, 'Total aset template maksimal 150 MB.'],
+  [/could not verify stored asset sizes/i, 'Ukuran aset tersimpan belum dapat diperiksa. Coba lagi sebentar lagi.'],
+  [/^video asset exceeds its size limit/i, 'Ukuran video maksimal 30 MB.'],
+  [/at most \d+ videos|^video order must be between/i, 'Maksimal 3 video per template.'],
+  [/^video only accepts/i, 'Format video harus MP4 atau WebM.'],
+  [/asset exceeds its size limit|file too large|upload exceeds \d+ ?MB limit/i,
     'Ukuran salah satu aset melebihi batas (foto 5 MB, video 30 MB, musik 10 MB).'],
   [/manifest\.json exceeds|configuration exceeds|field value too long|payload too large|request entity too large/i,
     'Desain terlalu besar untuk disimpan (maks 256 KB). Kurangi elemen atau bagian.'],
@@ -231,6 +235,37 @@ export function configSizeError(config: TemplateConfigV1): string | null {
   const bytes = new TextEncoder().encode(JSON.stringify(config)).byteLength;
   if (bytes <= max) return null;
   return `Desain terlalu besar untuk disimpan (maks ${max / 1024} KB). Kurangi elemen atau bagian.`;
+}
+
+/** Blob bytes of one non-video upload request (the asset proxy route allows 36 MB per request). */
+export const UPLOAD_REQUEST_BUDGET_BYTES = 30 * 1024 * 1024;
+
+/**
+ * Splits dirty assets into upload requests that fit the 36 MB asset route: every video goes
+ * alone with its poster (same order); the other assets are batched up to 30 MB per request.
+ */
+export function planAssetUploads<T extends { slot: string; order: number; blob: Blob }>(dirty: readonly T[]): T[][] {
+  const videos = dirty.filter((a) => a.slot === 'video').sort((a, b) => a.order - b.order);
+  const videoOrders = new Set(videos.map((a) => a.order));
+  const rest = dirty.filter((a) => a.slot !== 'video' && !(a.slot === 'videoPoster' && videoOrders.has(a.order)));
+  const requests: T[][] = [];
+  let batch: T[] = [];
+  let batchBytes = 0;
+  for (const asset of rest) {
+    if (batch.length > 0 && batchBytes + asset.blob.size > UPLOAD_REQUEST_BUDGET_BYTES) {
+      requests.push(batch);
+      batch = [];
+      batchBytes = 0;
+    }
+    batch.push(asset);
+    batchBytes += asset.blob.size;
+  }
+  if (batch.length > 0) requests.push(batch);
+  for (const video of videos) {
+    const poster = dirty.find((a) => a.slot === 'videoPoster' && a.order === video.order);
+    requests.push(poster ? [video, poster] : [video]);
+  }
+  return requests;
 }
 
 /** Blocks a save the API would reject: the package (and asset upload) total is 150 MB. */

@@ -25,10 +25,11 @@ import {
   configSizeError,
   friendlyPackageError,
   packageAssetTotalError,
+  planAssetUploads,
   remapConfigAssetOrders,
 } from '../../utils/package-assets';
 
-export type StudioAssetSlot = 'thumbnail' | 'background' | 'ornament' | 'image' | 'music';
+export type StudioAssetSlot = 'thumbnail' | 'background' | 'ornament' | 'image' | 'music' | 'video' | 'videoPoster';
 
 export interface StudioAssetItem {
   id: string;
@@ -111,8 +112,9 @@ function buildCreatePackage(
   assets: LocalAssetBlob[],
   sourceName: string,
 ) {
-  const { manifestAssets, orderedAssets, imageOrderMap, ornamentOrderMap } = buildPackageAssetDeclarations(assets);
-  const config = remapConfigAssetOrders(payload.config, imageOrderMap, ornamentOrderMap);
+  const { manifestAssets, orderedAssets, imageOrderMap, ornamentOrderMap, videoOrderMap } =
+    buildPackageAssetDeclarations(assets);
+  const config = remapConfigAssetOrders(payload.config, imageOrderMap, ornamentOrderMap, videoOrderMap);
   const manifestJson = JSON.stringify({
     ...payload,
     config,
@@ -415,24 +417,29 @@ export function useStudioPersistence({
             break;
           }
           case 'uploadAssets': {
-            const assetForm = new FormData();
-            const meta = dirtyAssets.map((a, idx) => {
-              const fieldName = `asset_${idx}`;
-              assetForm.append(fieldName, a.blob, a.name || `${a.slot}_${a.order}`);
-              return { fieldName, slot: a.slot, order: a.order };
-            });
-            assetForm.append('assets', JSON.stringify(meta));
-            const assetRes = await fetch(`/api/templates/${templateId}/assets`, {
-              method: 'POST',
-              body: assetForm,
-            });
-            if (assetRes.status === 401) throw new UnauthorizedError();
-            if (!assetRes.ok) {
-              const errAsset = await assetRes.json().catch(() => ({}));
-              console.error('[studio] asset upload failed', errAsset.message);
-              throw new Error(
-                `Konfigurasi tersimpan, tetapi upload aset gagal. ${friendlyPackageError(errAsset.message, '')}`.trim(),
-              );
+            // One video (with its poster) per request, so each request fits the 36 MB asset route.
+            for (const batch of planAssetUploads(dirtyAssets)) {
+              const assetForm = new FormData();
+              const meta = batch.map((a, idx) => {
+                const fieldName = `asset_${idx}`;
+                assetForm.append(fieldName, a.blob, a.name || `${a.slot}_${a.order}`);
+                return { fieldName, slot: a.slot, order: a.order };
+              });
+              assetForm.append('assets', JSON.stringify(meta));
+              const assetRes = await fetch(`/api/templates/${templateId}/assets`, {
+                method: 'POST',
+                body: assetForm,
+              });
+              if (assetRes.status === 401) throw new UnauthorizedError();
+              if (!assetRes.ok) {
+                const errAsset = await assetRes.json().catch(() => ({}));
+                console.error('[studio] asset upload failed', errAsset.message);
+                throw new Error(
+                  `Konfigurasi tersimpan, tetapi upload aset gagal. ${friendlyPackageError(errAsset.message, '')}`.trim(),
+                );
+              }
+              // Stored now: a later failing request must not upload this batch again.
+              setPreviewAssets((prev) => prev.map((a) => (batch.includes(a) ? { ...a, dirty: false } : a)));
             }
             break;
           }

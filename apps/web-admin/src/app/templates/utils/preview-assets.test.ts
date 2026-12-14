@@ -135,3 +135,13 @@ test('selectPreviewAssets keeps referenced videos with their posters and ranks t
     assert.equal(PREVIEW_ASSET_LIMITS.totalBytes, 150 * MB);
   });
 });
+
+test('a legacy background video keeps the preview protocol 8 MB limit', () => {
+  const cfg = { version: 1, layoutMode: 'blocks', blocks: [] } as unknown as TemplateConfigV1;
+  assert.equal(PREVIEW_ASSET_LIMITS.legacyBackgroundVideoBytes, 8 * MB);
+  const ok = selectPreviewAssets(cfg, [a('background', 0, 8 * MB, 'video/mp4')]);
+  assert.equal(ok.assets.length, 1);
+  const tooBig = selectPreviewAssets(cfg, [a('background', 0, 8 * MB + 1, 'video/mp4')]);
+  assert.equal(tooBig.assets.length, 0);
+  assert.equal(tooBig.dropped, 1);
+});

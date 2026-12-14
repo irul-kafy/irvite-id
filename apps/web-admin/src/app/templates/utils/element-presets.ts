@@ -16,6 +16,7 @@ export type ElementPresetKind =
   | 'divider'
   | 'gradient'
   | 'ornament'
+  | 'video'
   | 'date'
   | 'countdown'
   | 'map'
@@ -33,6 +34,7 @@ export const BASIC_PRESET_KINDS: readonly ElementPresetKind[] = [
   'divider',
   'gradient',
   'ornament',
+  'video',
 ];
 
 export const DATA_PRESET_KINDS: readonly ElementPresetKind[] = ['date', 'countdown', 'map', 'guestQr', 'rsvp', 'gallery'];
@@ -49,6 +51,7 @@ export const ELEMENT_PRESET_LABELS: Record<ElementPresetKind, string> = {
   divider: 'Garis',
   gradient: 'Gradasi',
   ornament: 'Hiasan',
+  video: 'Video',
   date: 'Tanggal',
   countdown: 'Hitung mundur',
   map: 'Peta lokasi',
@@ -103,6 +106,9 @@ function freeSpec(kind: ElementPresetKind, theme: ThemeColors): FreeSpec {
         gradient: { from: theme.primaryColor, to: theme.backgroundColor, angle: 180 },
         opacity: 0.6,
       };
+    case 'video':
+      // 16:9 at the placement width; the studio passes the real aspect when it knows it.
+      return { kind: 'video', width: 240, heightPx: 135, videoAssetOrder: 0, videoMode: 'autoplay', videoFit: 'cover' };
     case 'ornament':
     default:
       return { kind: 'ornament', width: 120, heightPx: 120, assetOrder: 0 };

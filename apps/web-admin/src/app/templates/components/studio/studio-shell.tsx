@@ -21,8 +21,10 @@ import { BlocksElementInspector, type ElementInspectorTab } from '../studio-elem
 import { BlockInspector, type BlockInspectorTab } from './block-inspector';
 import { PanelAssets } from './panel-assets';
 import { useImageAssets, type StudioImageAsset } from './use-image-assets';
+import { useVideoAssets, type StudioVideoAsset } from './use-video-assets';
+import { videoElementFromAsset } from '../../utils/video-poster';
 import { usePreviewBridge } from './use-preview-bridge';
-import { selectPreviewAssets } from '../../utils/preview-assets';
+import { referencedVideoOrders, selectPreviewAssets } from '../../utils/preview-assets';
 import { photoElementFromAsset, readImageSize, stageCenterPoint } from '../../utils/photo-placement';
 import { isReplaceMode, keepReplaceTarget, replacePhotoOrder } from '../../utils/photo-replace';
 import { PanelAdd } from './panel-add';
@@ -55,7 +57,8 @@ const HIT_TEST_TIMEOUT_MS = 1500;
 /** What a pending drop will place once the preview answers the hit-test. */
 type PendingDropItem =
   | { kind: 'preset'; preset: ElementPresetKind }
-  | { kind: 'photo'; order: number; size: { w: number; h: number } | null };
+  | { kind: 'photo'; order: number; size: { w: number; h: number } | null }
+  | { kind: 'video'; order: number; size: { w: number; h: number } | null };
 
 /** Ornament presets use the template's first ornament asset. */
 function withOrnamentOrder(kind: ElementPresetKind, ornamentOrders: readonly number[]): Partial<CanvasElement> {
@@ -129,18 +132,39 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
     onUnauthorized: () => router.push('/login'),
   });
 
-  // Only what the preview can show, within its 30 MB message guard (otherwise it freezes).
+  const videoAssets = useVideoAssets({
+    mode,
+    templateId,
+    initialAssets: initialData?.assets,
+    persistence,
+    onUnauthorized: () => router.push('/login'),
+  });
+
+  // Only what the preview can show, within its 150 MB message guard (otherwise it freezes).
   const previewSelection = useMemo(
     () => selectPreviewAssets(snapshot.config, persistence.previewAssets),
     [snapshot.config, persistence.previewAssets],
   );
   const droppedPreviewAssets = previewSelection.dropped;
+  // Whether the cut left out a video the config plays (the preview then shows its placeholder).
+  const droppedPreviewVideo = useMemo(
+    () =>
+      persistence.previewAssets.some(
+        (a) => a.slot === 'video' && !previewSelection.assets.includes(a) && referencedVideoOrders(snapshot.config).has(a.order),
+      ),
+    [persistence.previewAssets, previewSelection.assets, snapshot.config],
+  );
   const { showToast } = persistence;
   useEffect(() => {
     if (droppedPreviewAssets > 0) {
-      showToast('Sebagian foto tidak ditampilkan di pratinjau karena total ukurannya melebihi 30 MB.', 'error');
+      showToast(
+        droppedPreviewVideo
+          ? 'Sebagian foto atau video tidak ditampilkan di pratinjau karena total ukurannya melebihi 150 MB.'
+          : 'Sebagian foto tidak ditampilkan di pratinjau karena total ukurannya melebihi 150 MB.',
+        'error',
+      );
     }
-  }, [droppedPreviewAssets, showToast]);
+  }, [droppedPreviewAssets, droppedPreviewVideo, showToast]);
 
   const blocks = useMemo(() => snapshot.config.blocks ?? [], [snapshot.config.blocks]);
   const selectedBlock = blocks.find((b) => b.id === selectedBlockId) ?? null;
@@ -201,6 +225,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
 
   const addDropped = (item: PendingDropItem) => {
     if (item.kind === 'photo') addPreset('photo', photoElementFromAsset(item.order, item.size));
+    else if (item.kind === 'video') addPreset('video', videoElementFromAsset(item.order, item.size));
     else addPreset(item.preset);
   };
 
@@ -254,9 +279,13 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
         addDropped(item);
         return;
       }
-      const preset: ElementPresetKind = item.kind === 'photo' ? 'photo' : item.preset;
+      const preset: ElementPresetKind = item.kind === 'preset' ? item.preset : item.kind;
       const extra =
-        item.kind === 'photo' ? photoElementFromAsset(item.order, item.size) : withOrnamentOrder(preset, ornamentOrdersRef.current);
+        item.kind === 'photo'
+          ? photoElementFromAsset(item.order, item.size)
+          : item.kind === 'video'
+            ? videoElementFromAsset(item.order, item.size)
+            : withOrnamentOrder(preset, ornamentOrdersRef.current);
       const at = { yPx, blockHeightPx: designHeightOfBlock(block) };
       const box = extra.width !== undefined && extra.heightPx !== undefined ? { width: extra.width, heightPx: extra.heightPx } : undefined;
       const element = { ...createElementPreset(preset, config.theme, at, box), ...extra };
@@ -317,6 +346,40 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
     }
     // hitTest wants the iframe's own viewport coordinates (not scaled client px).
     placeAt(item, stageCenterPoint({ left: 0, top: 0, width: iframe.clientWidth, height: iframe.clientHeight }));
+  };
+
+  const videosRef = useRef(videoAssets.videos);
+  videosRef.current = videoAssets.videos;
+
+  /** Place a video at the centre of the visible phone, 240 wide with its poster's aspect. */
+  const placeVideoAtCenter = async (order: number, poster: Blob | undefined, seq: number) => {
+    // readImageSize never rejects; no poster (still loading) gives a 16:9 box.
+    const size = poster ? await readImageSize(poster) : null;
+    if (seq !== dropSeqRef.current) return;
+    const item: PendingDropItem = { kind: 'video', order, size };
+    const iframe = iframeRef.current;
+    if (!iframe) {
+      addDropped(item);
+      return;
+    }
+    placeAt(item, stageCenterPoint({ left: 0, top: 0, width: iframe.clientWidth, height: iframe.clientHeight }));
+  };
+
+  /** Tambah > Video without videos: upload, then place it. */
+  const handleUploadAndPlaceVideo = async (file: File) => {
+    const seq = ++dropSeqRef.current;
+    takePendingDrop();
+    const order = await videoAssets.uploadVideo(file);
+    if (order === null) return; // the hook already showed the message
+    await new Promise((resolve) => window.setTimeout(resolve, 0)); // let the new asset reach videosRef
+    await placeVideoAtCenter(order, videosRef.current.find((v) => v.order === order)?.poster, seq);
+  };
+
+  /** Adds a video element for an uploaded video. */
+  const addVideo = (video: StudioVideoAsset) => {
+    const seq = ++dropSeqRef.current;
+    takePendingDrop();
+    void placeVideoAtCenter(video.order, video.poster, seq);
   };
 
   const handleSelectBlockFromRail = (blockId: string) => {
@@ -383,6 +446,25 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
 
   const pickForReplace = selectedBlock !== null && isReplaceMode(replaceTargetId, selectedElement, railTab);
 
+  // A selected video element takes the clicked video; otherwise a click adds one.
+  const pickVideoForReplace = selectedBlock !== null && selectedElement?.kind === 'video';
+
+  const handlePickVideo = (video: StudioVideoAsset) => {
+    if (pickVideoForReplace && selectedBlock && selectedElement) {
+      if (selectedElement.videoAssetOrder !== video.order) {
+        dispatch({
+          type: 'updateElement',
+          blockId: selectedBlock.id,
+          elementId: selectedElement.id,
+          patch: { videoAssetOrder: video.order },
+        });
+        persistence.showToast('Video diganti.');
+      }
+      return;
+    }
+    addVideo(video);
+  };
+
   const handlePickAsset = async (asset: StudioImageAsset) => {
     if (asset.slot === 'image' && pickForReplace && selectedBlock && selectedElement) {
       const patch = replacePhotoOrder(selectedElement, asset.order);
@@ -440,6 +522,13 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
           onUploadPhoto={(file) => void handleUploadPhoto(file)}
           uploading={imageAssets.uploading}
           photoLimitReached={imageAssets.images.length >= BLOCK_LIMITS.maxImageAssets}
+          hasVideo={videoAssets.videos.length > 0}
+          onAddVideo={() => {
+            const first = videoAssets.videos[0];
+            if (first) addVideo(first);
+          }}
+          onUploadVideo={(file) => void handleUploadAndPlaceVideo(file)}
+          videoUploading={videoAssets.uploading}
         />
       );
       break;
@@ -456,6 +545,12 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
           onUpload={(file) => void imageAssets.uploadImage(file)}
           onPick={(asset) => void handlePickAsset(asset)}
           onDragStateChange={setAssetDragging}
+          videos={videoAssets.videos}
+          videoUploading={videoAssets.uploading}
+          onUploadVideo={(file) => void videoAssets.uploadVideo(file)}
+          onPickVideo={handlePickVideo}
+          pickVideoForReplace={pickVideoForReplace}
+          replacingVideoOrder={selectedElement?.videoAssetOrder}
         />
       );
       break;

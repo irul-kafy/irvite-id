@@ -5,6 +5,8 @@ export const PREVIEW_ASSET_LIMITS = {
   totalBytes: 150 * 1024 * 1024,
   imageBytes: 5 * 1024 * 1024,
   videoBytes: 30 * 1024 * 1024,
+  /** The legacy template-level `background` slot keeps its old video limit. */
+  legacyBackgroundVideoBytes: 8 * 1024 * 1024,
   audioBytes: 10 * 1024 * 1024,
 } as const;
 
@@ -23,7 +25,7 @@ function acceptedByPreview(asset: PreviewAssetLike): boolean {
     return ['video/mp4', 'video/webm'].includes(type) && size <= PREVIEW_ASSET_LIMITS.videoBytes;
   }
   if (asset.slot === 'background' && type.startsWith('video/')) {
-    return ['video/mp4', 'video/webm'].includes(type) && size <= PREVIEW_ASSET_LIMITS.videoBytes;
+    return ['video/mp4', 'video/webm'].includes(type) && size <= PREVIEW_ASSET_LIMITS.legacyBackgroundVideoBytes;
   }
   return IMAGE_TYPES.includes(type) && size <= PREVIEW_ASSET_LIMITS.imageBytes;
 }
@@ -69,7 +71,7 @@ export function referencedVideoOrders(config: TemplateConfigV1): Set<number> {
 
 /**
  * Assets for the preview message. The preview drops the WHOLE message when one asset is
- * invalid or the total passes 30 MB, which froze it silently. So: no catalog thumbnail, only
+ * invalid or the total passes 150 MB, which froze it silently. So: no catalog thumbnail, only
  * photos the config references, no asset the preview would reject, and when the total is still
  * too large the highest photo orders are left out (shown as placeholders) instead.
  */

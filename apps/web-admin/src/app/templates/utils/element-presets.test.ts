@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import {
+  BASIC_PRESET_KINDS,
   ELEMENT_PRESET_KINDS,
   PRESET_WIDGET_KEY,
   Z_INDEX_MAX,
@@ -32,10 +33,10 @@ function configWith(element: CanvasElement): TemplateConfigV1 {
   };
 }
 
-const KINDS = ['text', 'photoFrame', 'button', 'divider', 'ornament', 'widget', 'shape', 'gradientOverlay'];
+const KINDS = ['text', 'photoFrame', 'button', 'divider', 'ornament', 'widget', 'shape', 'gradientOverlay', 'video'];
 
 test('every preset kind returns a valid element', () => {
-  assert.strictEqual(ELEMENT_PRESET_KINDS.length, 15);
+  assert.strictEqual(ELEMENT_PRESET_KINDS.length, 16);
   for (const kind of ELEMENT_PRESET_KINDS) {
     const el = createElementPreset(kind, THEME);
     assert.deepStrictEqual(validateBlocks(configWith(el)), [], kind);
@@ -161,4 +162,13 @@ test('createElementPreset centres on the drop point using an overridden box size
 test('gallery preset starts with the grid2 layout; other widgets have none', () => {
   assert.strictEqual(createElementPreset('gallery', THEME).galleryLayout, 'grid2');
   assert.strictEqual(createElementPreset('map', THEME).galleryLayout, undefined);
+});
+
+test('video preset: free autoplay cover video of the first video asset, 16:9 by default', () => {
+  const el = createElementPreset('video', THEME);
+  assert.deepStrictEqual(
+    [el.kind, el.label, el.videoAssetOrder, el.videoMode, el.videoFit, el.width, el.heightPx, el.positionMode],
+    ['video', 'Video', 0, 'autoplay', 'cover', 240, 135, 'free'],
+  );
+  assert.ok(BASIC_PRESET_KINDS.includes('video'));
 });

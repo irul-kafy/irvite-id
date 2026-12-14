@@ -3,7 +3,9 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { isValidAdminOrigin } from '@/utils/origin';
 
-const MAX_REQUEST_BYTES = 32 * 1024 * 1024;
+import { ASSET_PROXY_MAX_REQUEST_BYTES } from '../../upload-limits';
+
+const MAX_REQUEST_BYTES = ASSET_PROXY_MAX_REQUEST_BYTES;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function POST(
@@ -20,7 +22,7 @@ export async function POST(
     }
     const contentLength = Number(request.headers.get('content-length') || '0');
     if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BYTES) {
-      return NextResponse.json({ message: 'Upload exceeds 32MB limit' }, { status: 413 });
+      return NextResponse.json({ message: 'Upload exceeds 36MB limit' }, { status: 413 });
     }
     if (!request.headers.get('content-type')?.includes('multipart/form-data')) {
       return NextResponse.json({ message: 'Unsupported Media Type' }, { status: 415 });

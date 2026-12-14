@@ -1,0 +1,122 @@
+import { BLOCK_LIMITS } from './studio-blocks';
+import { PHOTO_PLACE_WIDTH, photoSizeForAspect } from './photo-placement';
+import type { CanvasElement } from './template-studio-model';
+
+export const VIDEO_UPLOAD_TYPES = ['video/mp4', 'video/webm'] as const;
+export const VIDEO_UPLOAD_MAX_BYTES = 30 * 1024 * 1024;
+export const VIDEO_TYPE_MESSAGE = 'Format video harus MP4 atau WebM.';
+export const VIDEO_SIZE_MESSAGE = 'Ukuran video maksimal 30 MB.';
+export const VIDEO_LIMIT_MESSAGE = 'Maksimal 3 video per template.';
+export const POSTER_FAILED_MESSAGE = 'Sampul video gagal dibuat. Coba file lain.';
+
+/** Widest poster exported; taller videos keep their own width. */
+const POSTER_MAX_WIDTH = 1280;
+const POSTER_MAX_BYTES = 5 * 1024 * 1024;
+const POSTER_SEEK_SECONDS = 0.1;
+/** A file that never loads or seeks rejects after this long instead of hanging the upload. */
+const POSTER_TIMEOUT_MS = 20000;
+/** Box for a video of unknown size: 16:9 at the placement width. */
+const FALLBACK_VIDEO_SIZE = { w: 16, h: 9 };
+
+/** Check of the picked video file; returns the Indonesian error message or null. */
+export function videoSourceError(file: { type: string; size: number }): string | null {
+  if (!(VIDEO_UPLOAD_TYPES as readonly string[]).includes(file.type)) return VIDEO_TYPE_MESSAGE;
+  if (file.size > VIDEO_UPLOAD_MAX_BYTES) return VIDEO_SIZE_MESSAGE;
+  return null;
+}
+
+/** Lowest free `video` order (0..2), or null when all are taken. */
+export function nextFreeVideoOrder(used: Set<number>): number | null {
+  for (let order = 0; order < BLOCK_LIMITS.maxVideoAssets; order++) {
+    if (!used.has(order)) return order;
+  }
+  return null;
+}
+
+/** Element fields for a video placed from a `video` asset: 240 wide, height from its aspect. */
+export function videoElementFromAsset(order: number, size: { w: number; h: number } | null): Partial<CanvasElement> {
+  const { w, h } = size && size.w > 0 && size.h > 0 ? size : FALLBACK_VIDEO_SIZE;
+  const box = photoSizeForAspect(w, h);
+  return {
+    kind: 'video',
+    label: `Video ${order + 1}`,
+    videoAssetOrder: order,
+    videoMode: 'autoplay',
+    videoFit: 'cover',
+    width: PHOTO_PLACE_WIDTH,
+    heightPx: box.heightPx,
+  };
+}
+
+/** Poster canvas size: at most 1280 wide, same aspect; null for an unreadable video size. */
+export function posterSize(videoW: number, videoH: number): { width: number; height: number } | null {
+  if (!Number.isFinite(videoW) || !Number.isFinite(videoH) || videoW <= 0 || videoH <= 0) return null;
+  const scale = Math.min(1, POSTER_MAX_WIDTH / videoW);
+  return { width: Math.round(videoW * scale), height: Math.max(1, Math.round(videoH * scale)) };
+}
+
+/** Frame time for the poster: 0.1 s, or half the clip when it is shorter. */
+export function posterSeekTime(duration: number): number {
+  if (!Number.isFinite(duration) || duration <= 0) return POSTER_SEEK_SECONDS;
+  return Math.min(POSTER_SEEK_SECONDS, duration / 2);
+}
+
+function waitFor(video: HTMLVideoElement, event: 'loadeddata' | 'seeked'): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = window.setTimeout(() => finish(new Error(`video ${event} timed out`)), POSTER_TIMEOUT_MS);
+    const onDone = () => finish();
+    const onError = () => finish(new Error('video could not be decoded'));
+    function finish(error?: Error) {
+      window.clearTimeout(timer);
+      video.removeEventListener(event, onDone);
+      video.removeEventListener('error', onError);
+      if (error) reject(error);
+      else resolve();
+    }
+    video.addEventListener(event, onDone);
+    video.addEventListener('error', onError);
+  });
+}
+
+function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality: number): Promise<Blob | null> {
+  return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
+}
+
+/**
+ * First-frame poster of a video file (DOM only): an off-DOM muted video seeks to 0.1 s and is
+ * drawn to a canvas, exported as WebP (JPEG where the browser cannot encode WebP), at most
+ * 1280 px wide. Rejects when the video cannot be decoded.
+ */
+export async function capturePoster(file: File): Promise<{ poster: Blob; width: number; height: number }> {
+  const url = URL.createObjectURL(file);
+  const video = document.createElement('video');
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = 'auto';
+  try {
+    const loaded = waitFor(video, 'loadeddata');
+    video.src = url;
+    await loaded;
+    const seeked = waitFor(video, 'seeked');
+    video.currentTime = posterSeekTime(video.duration);
+    await seeked;
+    const size = posterSize(video.videoWidth, video.videoHeight);
+    if (!size) throw new Error('video has no frame size');
+    const canvas = document.createElement('canvas');
+    canvas.width = size.width;
+    canvas.height = size.height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('canvas 2d context unavailable');
+    ctx.drawImage(video, 0, 0, size.width, size.height);
+    let poster = await canvasToBlob(canvas, 'image/webp', 0.82);
+    // Browsers without a WebP encoder fall back to PNG; use JPEG instead.
+    if (!poster || poster.type !== 'image/webp') poster = await canvasToBlob(canvas, 'image/jpeg', 0.85);
+    // The `videoPoster` slot takes images up to 5 MB.
+    if (!poster || poster.size === 0 || poster.size > POSTER_MAX_BYTES) throw new Error('poster could not be encoded');
+    return { poster, ...size };
+  } finally {
+    video.removeAttribute('src');
+    video.load();
+    URL.revokeObjectURL(url);
+  }
+}

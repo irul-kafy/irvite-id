@@ -48,3 +48,97 @@ test('template package BFF', async (t) => {
     mock.reset();
   });
 });
+
+test('template package BFF limits match the API package limits', async (t) => {
+  const { PACKAGE_PROXY_LIMITS } = require('../upload-limits');
+  await t.test('36 files, 150 MB of assets, manifest room for a 256 KB config', () => {
+    assert.equal(PACKAGE_PROXY_LIMITS.files, 36);
+    assert.equal(PACKAGE_PROXY_LIMITS.totalAssetBytes, 150 * 1024 * 1024);
+    assert.equal(PACKAGE_PROXY_LIMITS.manifestBytes, 288 * 1024);
+    assert.ok(PACKAGE_PROXY_LIMITS.requestBytes > 150 * 1024 * 1024 + 288 * 1024);
+  });
+
+  await t.test('forwards a package of 13 files (above the old 12-file cap)', async () => {
+    let forwardedFiles = 0;
+    mock.method(global, 'fetch', async (_url: string | URL | Request, init?: RequestInit) => {
+      forwardedFiles = [...(init?.body as FormData).values()].filter((v) => v instanceof File).length;
+      return new Response(JSON.stringify({ id: 'template-1' }), { status: 201, headers: { 'Content-Type': 'application/json' } });
+    });
+    const form = new FormData();
+    form.append('manifest', JSON.stringify({ schemaVersion: 1 }));
+    form.append('assets', '[]');
+    for (let i = 0; i < 13; i++) form.append(`asset_${i}`, new Blob(['x'], { type: 'image/png' }), `a${i}.png`);
+    const response = await POST(new Request('http://localhost:3001/api/templates/package', {
+      method: 'POST',
+      headers: { origin: 'http://localhost:3001' },
+      body: form,
+    }));
+    assert.equal(response.status, 201);
+    assert.equal(forwardedFiles, 13);
+    mock.reset();
+  });
+
+  await t.test('refuses 37 files', async () => {
+    const form = new FormData();
+    form.append('manifest', JSON.stringify({ schemaVersion: 1 }));
+    form.append('assets', '[]');
+    for (let i = 0; i < 37; i++) form.append(`asset_${i}`, new Blob(['x'], { type: 'image/png' }), `a${i}.png`);
+    const response = await POST(new Request('http://localhost:3001/api/templates/package', {
+      method: 'POST',
+      headers: { origin: 'http://localhost:3001' },
+      body: form,
+    }));
+    assert.equal(response.status, 413);
+  });
+
+  await t.test('accepts a manifest above 64 KB (blocks configs reach 256 KB)', async () => {
+    mock.method(global, 'fetch', async () =>
+      new Response(JSON.stringify({ id: 'template-1' }), { status: 201, headers: { 'Content-Type': 'application/json' } }));
+    const form = new FormData();
+    form.append('manifest', JSON.stringify({ schemaVersion: 1, pad: 'x'.repeat(100 * 1024) }));
+    form.append('assets', '[]');
+    const response = await POST(new Request('http://localhost:3001/api/templates/package', {
+      method: 'POST',
+      headers: { origin: 'http://localhost:3001' },
+      body: form,
+    }));
+    assert.equal(response.status, 201);
+    mock.reset();
+  });
+
+  await t.test('sends a Content-Length upstream (the API answers 411 without one)', async () => {
+    const http = require('node:http');
+    const seen: { contentLength?: string; transferEncoding?: string; bytes: number } = { bytes: 0 };
+    const server = http.createServer((req: any, res: any) => {
+      seen.contentLength = req.headers['content-length'];
+      seen.transferEncoding = req.headers['transfer-encoding'];
+      req.on('data', (chunk: Buffer) => { seen.bytes += chunk.length; });
+      req.on('end', () => {
+        res.writeHead(201, { 'Content-Type': 'application/json' });
+        res.end('{"id":"t"}');
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const previous = process.env.INTERNAL_API_URL;
+    process.env.INTERNAL_API_URL = `http://127.0.0.1:${server.address().port}`;
+    try {
+      const form = new FormData();
+      form.append('manifest', JSON.stringify({ schemaVersion: 1 }));
+      form.append('assets', '[]');
+      form.append('asset_0', new Blob([new Uint8Array(64 * 1024)], { type: 'video/mp4' }), 'v.mp4');
+      const response = await POST(new Request('http://localhost:3001/api/templates/package', {
+        method: 'POST',
+        headers: { origin: 'http://localhost:3001' },
+        body: form,
+      }));
+      assert.equal(response.status, 201);
+      assert.ok(seen.contentLength, 'content-length header present');
+      assert.equal(Number(seen.contentLength), seen.bytes);
+      assert.equal(seen.transferEncoding, undefined);
+    } finally {
+      if (previous === undefined) delete process.env.INTERNAL_API_URL;
+      else process.env.INTERNAL_API_URL = previous;
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+});
