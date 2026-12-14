@@ -12,6 +12,7 @@ import { BlobImage, UploadPhotoButton } from './studio/panel-assets';
 import type { StudioImageAsset } from './studio/use-image-assets';
 import { replacePhotoOrder } from '../utils/photo-replace';
 import { photoPanAxes, readImageSize } from '../utils/photo-placement';
+import { GalleryFields } from './studio/gallery-fields';
 import { ChipRow, ColorBox, Field, InspectorTabs, NumberBox, Seg, Slider, Toggle, hexOr } from './studio/inspector-controls';
 
 const BLOCKS_BINDING_KEYS: readonly CanvasBindingKey[] = [
@@ -325,10 +326,14 @@ export function ElementTabBody({ element, tab, onPatch, images = [], uploading =
               </div>
             )}
 
-            {element.kind === 'widget' && (
-              <div className="sx-hint">
-                <b>Isi undangan ini tersambung ke data.</b> Isinya otomatis mengikuti data acara klien.
-              </div>
+            {element.kind === 'widget' && element.widgetKey === 'gallery' ? (
+              <GalleryFields element={element} part="isi" onPatch={onPatch} images={images} />
+            ) : (
+              element.kind === 'widget' && (
+                <div className="sx-hint">
+                  <b>Isi undangan ini tersambung ke data.</b> Isinya otomatis mengikuti data acara klien.
+                </div>
+              )
             )}
 
             {element.kind === 'button' && (
@@ -355,6 +360,9 @@ export function ElementTabBody({ element, tab, onPatch, images = [], uploading =
 
         {tab === 'gaya' && (
           <div className="studio-drawer-stack">
+            {element.kind === 'widget' && element.widgetKey === 'gallery' && (
+              <GalleryFields element={element} part="gaya" onPatch={onPatch} />
+            )}
             {(element.kind === 'text' || element.kind === 'button') && (
               <>
                 <div className="studio-field">
@@ -579,12 +587,16 @@ export function BlocksElementAtur({ block, element, dispatch }: BlocksElementAtu
       mergeKey: key ? `atur-${key}-${element.id}` : undefined,
     });
   const isWidget = element.kind === 'widget';
+  // The gallery is flow-only: no position mode choice.
+  const isGallery = isWidget && element.widgetKey === 'gallery';
   const removable = canRemoveElement(element);
   return (
     <>
-      <Field label="Posisi">
-        <Seg label="Posisi" options={POSITION_MODES} value={mode} onChange={(m) => dispatch({ type: 'setPositionMode', mode: m })} />
-      </Field>
+      {!isGallery && (
+        <Field label="Posisi">
+          <Seg label="Posisi" options={POSITION_MODES} value={mode} onChange={(m) => dispatch({ type: 'setPositionMode', mode: m })} />
+        </Field>
+      )}
 
       {mode === 'free' && (
         <>

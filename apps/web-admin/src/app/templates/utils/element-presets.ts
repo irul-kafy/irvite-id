@@ -136,6 +136,7 @@ export function createElementPreset(
       zIndex: Z_INDEX_MIN,
       opacity: 1,
       widgetKey,
+      ...(kind === 'gallery' ? { galleryLayout: 'grid2' as const } : {}),
       enterTrigger: 'off',
       animation: 'none',
     };
