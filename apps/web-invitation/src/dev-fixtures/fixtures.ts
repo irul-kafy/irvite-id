@@ -19,7 +19,15 @@ export type GalleryFixtureName =
   | 'gallery-edge-2'
   | 'gallery-edge-24';
 
-export type FixtureName = 'photo-rev1' | 'photo-shapes' | 'photo-focal' | 'text-effects' | 'cover-blank' | GalleryFixtureName;
+export type FixtureName =
+  | 'photo-rev1'
+  | 'photo-shapes'
+  | 'photo-focal'
+  | 'text-effects'
+  | 'cover-blank'
+  | 'video-element'
+  | 'video-background'
+  | GalleryFixtureName;
 
 export const GALLERY_FIXTURE_NAMES: readonly GalleryFixtureName[] = [
   'gallery-slide',
@@ -41,6 +49,8 @@ export const FIXTURE_NAMES: readonly FixtureName[] = [
   'photo-focal',
   'text-effects',
   'cover-blank',
+  'video-element',
+  'video-background',
   ...GALLERY_FIXTURE_NAMES,
 ];
 
@@ -52,6 +62,10 @@ export interface FixtureDefinition {
   opened: boolean;
   /** Render in studio preview mode (gallery shows the template sample photos), without edit handles. */
   preview?: boolean;
+  /** Template `videoPoster` asset order -> poster data URL. */
+  posters?: Record<number, string>;
+  /** Template `video` asset order -> URL. Never fetched: preload is none and the fixtures are not near-attached. */
+  videos?: Record<number, string>;
 }
 
 type Json = Record<string, unknown>;
@@ -333,6 +347,90 @@ export function coverBlankConfig(): Json {
   };
 }
 
+/** Video asset URL the renderer resolves but a fixture never loads (poster only, deterministic snapshots). */
+const FIXTURE_VIDEO_URL = '/templates/fixture-never-fetched.mp4';
+
+/** Revision 2: an `autoplay` and a `tap` video element, each with a poster and no playable source. */
+export function videoElementConfig(): Json {
+  const video = (id: string, over: Json): Json => ({
+    id,
+    kind: 'video',
+    label: id,
+    positionMode: 'flow',
+    width: 320,
+    heightPx: 200,
+    zIndex: 1,
+    opacity: 1,
+    enterTrigger: 'off',
+    animation: 'none',
+    videoFit: 'cover',
+    cornerRadiusPx: 16,
+    marginTopPx: 20,
+    ...over,
+  });
+  return {
+    ...BASE,
+    renderRevision: 2,
+    blocks: [
+      coverBlock(),
+      {
+        id: 'blk_video',
+        kind: 'custom',
+        label: 'Video',
+        height: { mode: 'auto' },
+        background: { type: 'color', color: '#f8f4ee' },
+        elements: [
+          video('video_autoplay', { videoAssetOrder: 0, videoMode: 'autoplay' }),
+          video('video_tap', { videoAssetOrder: 1, videoMode: 'tap', marginBottomPx: 20 }),
+        ],
+      },
+    ],
+  };
+}
+
+/** Revision 2: a fixed block with a video background (poster only), a dark overlay and a text on top. */
+export function videoBackgroundConfig(): Json {
+  return {
+    ...BASE,
+    renderRevision: 2,
+    blocks: [
+      coverBlock(),
+      {
+        id: 'blk_videobg',
+        kind: 'custom',
+        label: 'Latar video',
+        height: { mode: 'fixed', px: 420 },
+        background: {
+          type: 'video',
+          videoAssetOrder: 0,
+          color: '#1b1612',
+          overlay: { direction: 'even', color: '#000000', opacity: 0.45, reach: 60 },
+        },
+        elements: [
+          {
+            id: 'videobg_text',
+            kind: 'text',
+            label: 'Teks',
+            positionMode: 'free',
+            x: 30,
+            y: 170,
+            width: 330,
+            zIndex: 2,
+            opacity: 1,
+            text: 'Di atas latar video',
+            fontSizePx: 30,
+            fontWeight: 'bold',
+            textAlign: 'center',
+            color: '#ffffff',
+            enterTrigger: 'off',
+            animation: 'none',
+          },
+        ],
+      },
+    ],
+  };
+}
+
 /** Resolve a named fixture; `null` for unknown names. Builds fresh objects on every call. */
 export function getFixture(name: string): FixtureDefinition | null {
   switch (name) {
@@ -346,6 +444,22 @@ export function getFixture(name: string): FixtureDefinition | null {
       return { config: textEffectsConfig(), assets: {}, opened: true };
     case 'cover-blank':
       return { config: coverBlankConfig(), assets: {}, opened: false };
+    case 'video-element':
+      return {
+        config: videoElementConfig(),
+        assets: {},
+        posters: { 0: photoDataUrl(160, 100, 200), 1: photoDataUrl(160, 100, 20) },
+        videos: { 0: FIXTURE_VIDEO_URL, 1: FIXTURE_VIDEO_URL },
+        opened: true,
+      };
+    case 'video-background':
+      return {
+        config: videoBackgroundConfig(),
+        assets: {},
+        posters: { 0: photoDataUrl(100, 160, 120) },
+        videos: { 0: FIXTURE_VIDEO_URL },
+        opened: true,
+      };
     default:
       return galleryFixture(name);
   }

@@ -17,6 +17,10 @@ export interface InjectedFixture {
   interactive?: boolean;
   /** Studio preview mode without edit handles (gallery samples). */
   preview?: boolean;
+  /** Template `videoPoster` asset order -> poster URL. */
+  posters?: Record<number, string>;
+  /** Template `video` asset order -> URL (a fixture's is never fetched). */
+  videos?: Record<number, string>;
 }
 
 declare global {
@@ -30,7 +34,7 @@ function readFixture(): InjectedFixture | null {
   if (window.__IRVITE_FIXTURE__) return window.__IRVITE_FIXTURE__;
   const name = new URLSearchParams(window.location.search).get('name');
   const named = name ? getFixture(name) : null;
-  return named ? { config: named.config, assets: named.assets, opened: named.opened, interactive: false, preview: named.preview } : null;
+  return named ? { config: named.config, assets: named.assets, opened: named.opened, interactive: false, preview: named.preview, posters: named.posters, videos: named.videos } : null;
 }
 
 export function RenderFixture() {
@@ -78,9 +82,21 @@ export function RenderFixture() {
     order: Number(order),
     src,
   }));
+  const posterAssets = Object.entries(fixture.posters ?? {}).map(([order, src]) => ({
+    slot: 'videoPoster' as const,
+    mimeType: 'image/png',
+    order: Number(order),
+    src,
+  }));
+  const videoAssets = Object.entries(fixture.videos ?? {}).map(([order, src]) => ({
+    slot: 'video' as const,
+    mimeType: 'video/mp4',
+    order: Number(order),
+    src,
+  }));
   const data: PublicInvitationResponse = {
     ...base,
-    template: { themeCode: 'GENERIC', config: fixture.config, assets },
+    template: { themeCode: 'GENERIC', config: fixture.config, assets: [...assets, ...posterAssets, ...videoAssets] },
   };
 
   return (
