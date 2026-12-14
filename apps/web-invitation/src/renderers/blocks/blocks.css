@@ -88,7 +88,8 @@
 /* Interactive px box handles (preview only) */
 .gt-free-el--interactive { user-select: none; }
 /* Live resize in the studio preview: the photo frame fills the dragged box height. */
-.gt-free-el__content[data-live-height] [data-photo-frame] { height: var(--gt-live-height) !important; }
+.gt-free-el__content[data-live-height] [data-photo-frame],
+.gt-free-el__content[data-live-height] [data-video-frame] { height: var(--gt-live-height) !important; }
 .gt-blk-handle {
   position: absolute;
   width: 10px;
@@ -441,6 +442,49 @@
 .gt-lightbox__arrow:hover { background: rgba(255, 255, 255, 0.24); }
 .gt-lightbox__close:focus-visible,
 .gt-lightbox__arrow:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* Video element and video section background (LazyVideo). */
+.gt-video {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: clip;
+  background: #111;
+}
+.gt-video--background {
+  position: absolute;
+  inset: 0;
+  background: transparent;
+}
+.gt-video__poster,
+.gt-video__media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.gt-video--background .gt-video__media,
+.gt-video--background .gt-video__poster { pointer-events: none; }
+.gt-video__play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  cursor: pointer;
+}
+.gt-video__play svg { width: 26px; height: 26px; margin-left: 3px; }
+.gt-video__play:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
   .gt-enter { opacity: 1 !important; animation: none !important; }

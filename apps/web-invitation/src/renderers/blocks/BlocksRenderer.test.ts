@@ -645,3 +645,91 @@ describe('motion and text effects by render revision', () => {
     assert.match(block, /\.gt-enter[^{]*\{[^}]*opacity:\s*1[^}]*animation:\s*none/);
   });
 });
+
+describe('video element and video background', () => {
+  const videoAssets = [
+    ...assets,
+    { slot: 'video', src: '/templates/clip0.mp4', order: 0, mimeType: 'video/mp4' },
+    { slot: 'videoPoster', src: '/templates/poster0.jpg', order: 0, mimeType: 'image/jpeg' },
+  ];
+  const videoEl = (extra: Record<string, unknown> = {}) => ({
+    ...textEl('vd'),
+    kind: 'video',
+    positionMode: 'flow',
+    width: 300,
+    heightPx: 170,
+    cornerRadiusPx: 12,
+    videoAssetOrder: 0,
+    ...extra,
+  });
+  const renderBlocks = (blocks: unknown[], extra: Record<string, unknown> = {}) =>
+    render({
+      data: { event: baseEvent, template: { themeCode: 'GENERIC', config: { ...blocksConfig([coverBlock, ...blocks]), renderRevision: 2 }, assets: videoAssets }, media: [] },
+      ...extra,
+    });
+
+  it('a video element renders a lazy poster and a <video> without src or <source>', () => {
+    const html = blockHtml(renderBlocks([{ id: 'vb', kind: 'custom', label: 'V', elements: [videoEl()] }]), 'vb');
+    assert.match(html, /<img[^>]*src="\/templates\/poster0.jpg"[^>]*loading="lazy"|<img[^>]*loading="lazy"[^>]*src="\/templates\/poster0.jpg"/);
+    const video = html.match(/<video[^>]*>/)?.[0];
+    assert.ok(video, 'video tag rendered');
+    assert.doesNotMatch(video, /\ssrc=/);
+    assert.match(video, /preload="none"/);
+    assert.match(video, /playsInline|playsinline/i);
+    assert.doesNotMatch(html, /<source/);
+    assert.doesNotMatch(html, /clip0\.mp4/);
+    assert.match(html, /height:170px/);
+    assert.match(html, /border-radius:12px/);
+    assert.match(html, /overflow:clip/);
+    // autoplay mode has no play button
+    assert.doesNotMatch(html, /Putar video/);
+  });
+
+  it('a tap video shows the "Putar video" button', () => {
+    const html = blockHtml(renderBlocks([{ id: 'vb', kind: 'custom', label: 'V', elements: [videoEl({ videoMode: 'tap' })] }]), 'vb');
+    assert.match(html, /<button[^>]*aria-label="Putar video"/);
+    assert.doesNotMatch(html, /\ssrc="\/templates\/clip0\.mp4"/);
+  });
+
+  it('a block with a video background renders the poster as background fallback, muted, no src', () => {
+    const html = blockHtml(
+      renderBlocks([{ id: 'bg', kind: 'custom', label: 'B', elements: [], background: { type: 'video', videoAssetOrder: 0, color: '#101010', overlay: { direction: 'even', color: '#000000', opacity: 0.4, reach: 100 } } }]),
+      'bg',
+    );
+    assert.match(html, /gt-block__bg/);
+    assert.match(html, /\/templates\/poster0.jpg/);
+    const video = html.match(/<video[^>]*>/)?.[0];
+    assert.ok(video, 'background video tag rendered');
+    assert.doesNotMatch(video, /\ssrc=/);
+    assert.match(video, /muted/);
+    assert.match(video, /loop/);
+    assert.doesNotMatch(html, /clip0\.mp4/);
+    assert.match(html, /gt-block__bg-overlay/);
+  });
+
+  it('a video background whose asset is missing falls back to the block color', () => {
+    const html = blockHtml(
+      renderBlocks([{ id: 'bg', kind: 'custom', label: 'B', elements: [], background: { type: 'video', videoAssetOrder: 2, color: '#123456' } }]),
+      'bg',
+    );
+    assert.doesNotMatch(html, /<video/);
+    assert.match(html, /background-color:#123456/);
+  });
+
+  it('a video element without an asset renders nothing on the public page', () => {
+    const html = blockHtml(renderBlocks([{ id: 'vb', kind: 'custom', label: 'V', elements: [videoEl({ videoAssetOrder: 2 })] }]), 'vb');
+    assert.doesNotMatch(html, /<video/);
+    assert.doesNotMatch(html, /data-element-id="vd"/);
+  });
+
+  it('uploaded video assets resolve through the api proxy', () => {
+    const uploaded = [
+      { slot: 'video', src: '/templates/assets/11111111-1111-1111-1111-111111111111/file', order: 1, mimeType: 'video/webm' },
+      { slot: 'videoPoster', src: '/templates/assets/22222222-2222-2222-2222-222222222222/file', order: 1, mimeType: 'image/jpeg' },
+    ];
+    const html = render({
+      data: { event: baseEvent, template: { themeCode: 'GENERIC', config: { ...blocksConfig([coverBlock, { id: 'vb', kind: 'custom', label: 'V', elements: [videoEl({ videoAssetOrder: 1 })] }]), renderRevision: 2 }, assets: uploaded }, media: [] },
+    });
+    assert.match(blockHtml(html, 'vb'), /\/api-proxy\/templates\/assets\/22222222-2222-2222-2222-222222222222\/file/);
+  });
+});
