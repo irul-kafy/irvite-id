@@ -272,3 +272,37 @@ Tahap 1 dinyatakan selesai, tetapi saat dipakai pengguna ternyata banyak yang ru
   - `slideLeft4` selalu 1:2 (foto memanjang).
   - "Asli" pada `slide` / `slidePreview` berarti foto utuh di bingkai 4:5.
   - Pada kisi dan `slideDown4`, "Asli" tidak ditawarkan, supaya baris tidak berlubang.
+
+## 15. Keputusan Fase B3, video (14 Desember 2026, Keputusan Claude)
+- **Slot aset baru:**
+  - `video` dengan urutan 0–2 (MP4/WebM, maksimal 30 MB per file, maksimal 3 file).
+  - `videoPoster` dengan urutan yang sama dengan videonya. Isinya gambar sampul dari frame pertama, dibuat di browser saat unggah.
+  - Slot `background` lama (video latar template versi lama) tidak diubah.
+- **Batas di server:**
+  - Total semua aset satu template maksimal 150 MB, dihitung bersama aset yang sudah tersimpan.
+  - Batas unggah dan batas paket template dinaikkan supaya muat video 30 MB.
+- **Range request:** endpoint file aset template mendukung permintaan sebagian (HTTP 206). Safari iOS tidak memutar MP4 tanpa ini.
+- **Elemen `video`:**
+  - Elemen bebas seperti foto (lebar × tinggi). Ukuran awal mengikuti rasio video, dengan lebar 240.
+  - Field:
+    - `videoAssetOrder`
+    - `videoMode`:
+      - `autoplay`: tanpa suara, berulang, inline.
+      - `tap`: sampul dengan tombol putar, bersuara, dengan kontrol.
+    - `videoFit` (`cover` / `contain`)
+    - sudut
+- **Latar video per bagian:** `background.type = 'video'` dengan `videoAssetOrder`.
+  - Selalu tanpa suara, berulang, dan menutupi bagian.
+  - Gambar cadangannya adalah sampul video itu. Sampul tampil saat video belum dimuat, gagal dimuat, atau perangkat meminta animasi dikurangi.
+- **Pemuatan:**
+  - Video belum mengambil data sebelum bagiannya mendekati layar (sekitar satu layar sebelumnya).
+  - Video dijeda saat keluar dari layar.
+  - Sampul selalu tampil lebih dulu.
+- **Suara:** saat video mode `tap` diputar, musik latar undangan dijeda, lalu dilanjutkan saat video berhenti atau selesai.
+- **Di studio:**
+  - Video `autoplay` dan latar video tetap berputar tanpa suara.
+  - Video `tap` hanya menampilkan sampul dan tombol putar. Mengetuknya di studio memilih elemen, tidak memutar video.
+- **Tidak termasuk B3:**
+  - transcoding atau kompresi video;
+  - video milik klien per undangan (ikut Fase F);
+  - seret video dari Aset ke HP. Video ditambahkan dari panel Tambah atau Aset.
