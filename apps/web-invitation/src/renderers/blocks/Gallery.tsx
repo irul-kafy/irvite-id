@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   effectiveAspect,
   galleryPages,
@@ -12,7 +12,16 @@ import {
   type GallerySettings,
   type SlideLayout,
 } from './gallery-model';
-import { AUTOPLAY_RESUME_MS, dragDelta, isDrag, nextAutoplayPage, pageFromScroll } from './gallery-slider';
+import { AUTOPLAY_RESUME_MS, dragDelta, isDrag, nextAutoplayPage } from './gallery-slider';
+import {
+  scrollTrackTo,
+  trackPage,
+  trackScroll,
+  useOnScreen,
+  usePrefersReducedMotion,
+  type TrackGeometry,
+} from './gallery-dom';
+import { shouldOpenLightbox } from './gallery-lightbox';
 
 export interface GalleryProps {
   /** From `gallerySettings(element)`, computed once by the caller. */
@@ -77,7 +86,7 @@ function GridGallery({ settings, photos, isPlaceholder, editing, onOpenPhoto }: 
               type="button"
               className="gt-gallery__cell"
               onClick={() => {
-                if (!editing) onOpenPhoto(i);
+                if (shouldOpenLightbox({ editing, dragged: false, isPlaceholder })) onOpenPhoto(i);
               }}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -86,61 +95,6 @@ function GridGallery({ settings, photos, isPlaceholder, editing, onOpenPhoto }: 
           ))}
     </div>
   );
-}
-
-const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
-const hasMatchMedia = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function';
-
-function subscribeReducedMotion(onChange: () => void): () => void {
-  if (!hasMatchMedia()) return () => undefined;
-  const query = window.matchMedia(REDUCED_MOTION_QUERY);
-  query.addEventListener('change', onChange);
-  return () => query.removeEventListener('change', onChange);
-}
-
-/** Server render: false; autoplay only starts in effects, after the real value is known. */
-function usePrefersReducedMotion(): boolean {
-  return useSyncExternalStore(
-    subscribeReducedMotion,
-    () => hasMatchMedia() && window.matchMedia(REDUCED_MOTION_QUERY).matches,
-    () => false,
-  );
-}
-
-interface TrackGeometry {
-  vertical: boolean;
-  gapPx: number;
-  pageCount: number;
-}
-
-/** One page plus the gap between pages, along the track's axis. */
-const trackPageSize = (track: HTMLElement, g: TrackGeometry): number =>
-  (g.vertical ? track.clientHeight : track.clientWidth) + g.gapPx;
-
-const trackScroll = (track: HTMLElement, g: TrackGeometry): number => (g.vertical ? track.scrollTop : track.scrollLeft);
-
-const trackPage = (track: HTMLElement, g: TrackGeometry): number =>
-  pageFromScroll(trackScroll(track, g), trackPageSize(track, g), g.pageCount);
-
-function scrollTrackTo(track: HTMLElement, target: number, g: TrackGeometry, reducedMotion: boolean): void {
-  const page = Math.min(g.pageCount - 1, Math.max(0, target));
-  track.scrollTo({
-    [g.vertical ? 'top' : 'left']: page * trackPageSize(track, g),
-    behavior: reducedMotion ? 'auto' : 'smooth',
-  });
-}
-
-/** True while `ref` is on screen. Without IntersectionObserver it stays false (no autoplay). */
-function useOnScreen(ref: React.RefObject<HTMLElement | null>, enabled: boolean): boolean {
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const node = ref.current;
-    if (!enabled || !node || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [ref, enabled]);
-  return visible;
 }
 
 function SlideGallery({
@@ -164,7 +118,9 @@ function SlideGallery({
   const rootRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
-  const [page, setPage] = useState(0);
+  const [scrolledPage, setScrolledPage] = useState(0);
+  // Stays valid when the layout or photo count shrinks the page count.
+  const page = Math.max(0, Math.min(scrolledPage, pageCount - 1));
   const pausedRef = useRef(false);
   const resumeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const drag = useRef<{ start: number; scroll: number; pointerId: number } | null>(null);
@@ -232,13 +188,22 @@ function SlideGallery({
   const onScroll = () => {
     const track = trackRef.current;
     if (!track) return;
-    setPage(trackPage(track, geometry));
+    setScrolledPage(trackPage(track, geometry));
   };
 
   const coord = (e: React.PointerEvent) => (vertical ? e.clientY : e.clientX);
 
-  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+  // Any touch, click or key inside the gallery (track, arrows, dots, thumbnails) pauses autoplay.
+  const onRootPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    // Touch resumes on touchend: a touch pointercancel means native scrolling with the finger still down.
+    if (e.pointerType !== 'touch') resumeLater();
+  };
+  const onRootKeyDown = () => {
     pause();
+    resumeLater();
+  };
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     draggedRef.current = false;
     const track = trackRef.current;
     if (e.pointerType !== 'mouse' || e.button !== 0 || !track) return;
@@ -265,15 +230,18 @@ function SlideGallery({
     const track = trackRef.current;
     const d = drag.current;
     drag.current = null;
-    resumeLater();
     if (!d || !track || !draggedRef.current) return;
+    // The click that follows this release is swallowed by openPhoto; afterwards keyboard taps work again.
+    setTimeout(() => {
+      draggedRef.current = false;
+    }, 0);
     if (track.hasPointerCapture(d.pointerId)) track.releasePointerCapture(d.pointerId);
     track.classList.remove('gt-gallery__track--dragging');
     goTo(trackPage(track, geometry));
   };
 
   const openPhoto = (index: number) => {
-    if (editing || draggedRef.current) return;
+    if (!shouldOpenLightbox({ editing, dragged: draggedRef.current, isPlaceholder })) return;
     onOpenPhoto(index);
   };
 
@@ -312,7 +280,17 @@ function SlideGallery({
   const firstPhoto = (p: number) => p * size + 1;
 
   return (
-    <div ref={rootRef} className={`gt-gallery gt-gallery--${layout}`} style={style}>
+    <div
+      ref={rootRef}
+      className={`gt-gallery gt-gallery--${layout}`}
+      style={style}
+      onPointerDown={pause}
+      onPointerUp={onRootPointerUp}
+      onPointerCancel={onRootPointerUp}
+      onTouchStart={pause}
+      onTouchEnd={resumeLater}
+      onKeyDown={onRootKeyDown}
+    >
       <div className="gt-gallery__viewport">
         <div
           ref={trackRef}
@@ -322,8 +300,6 @@ function SlideGallery({
           onPointerMove={onPointerMove}
           onPointerUp={onPointerEnd}
           onPointerCancel={onPointerEnd}
-          onTouchStart={pause}
-          onTouchEnd={resumeLater}
         >
           {pages.map((cells, p) => (
             <div key={p} className="gt-gallery__page">

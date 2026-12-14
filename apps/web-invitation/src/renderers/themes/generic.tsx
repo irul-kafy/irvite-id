@@ -35,7 +35,8 @@ import { InteractiveBlockElementBox } from '../blocks/InteractiveBlockElementBox
 import { resolvePhotoFrameSrc } from '../blocks/photo-frame';
 import { PhotoFrame } from '../blocks/PhotoFrame';
 import { scrollToBlockForAction } from '../blocks/button-actions';
-import { Gallery } from '../blocks/Gallery';
+import { Gallery, type GalleryProps } from '../blocks/Gallery';
+import { GalleryLightbox } from '../blocks/GalleryLightbox';
 import { galleryPhotosFor, gallerySettings } from '../blocks/gallery-model';
 import './generic-theme.css';
 
@@ -109,6 +110,21 @@ export function QrPlaceholder() {
       <p className="gt-qr-placeholder__label">Guest QR Code</p>
       <p className="gt-qr-placeholder__sub">Your unique QR will appear here</p>
     </div>
+  );
+}
+
+// ── Layout Gallery (with fullscreen viewer) ────────────────────────────────────
+
+/** One gallery and its own fullscreen viewer state. Never opens while the studio is editing. */
+function LayoutGallery(props: Omit<GalleryProps, 'onOpenPhoto'>) {
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
+  return (
+    <>
+      <Gallery {...props} onOpenPhoto={setOpenIndex} />
+      {openIndex !== null && !props.editing && !props.isPlaceholder && (
+        <GalleryLightbox photos={props.photos} startIndex={openIndex} onClose={() => setOpenIndex(null)} />
+      )}
+    </>
   );
 }
 
@@ -1071,12 +1087,11 @@ export default function GenericTheme({
             {settings.title}
           </h2>
         )}
-        <Gallery
+        <LayoutGallery
           settings={settings}
           photos={photos}
           isPlaceholder={photos.length === 0}
           editing={isPreview && Boolean(onSelectLayer)}
-          onOpenPhoto={() => undefined}
         />
       </section>
     );
