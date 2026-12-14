@@ -35,7 +35,8 @@ import { InteractiveBlockElementBox } from '../blocks/InteractiveBlockElementBox
 import { resolvePhotoFrameSrc } from '../blocks/photo-frame';
 import { PhotoFrame } from '../blocks/PhotoFrame';
 import { scrollToBlockForAction } from '../blocks/button-actions';
-import type { CanvasWidgetKey } from '../../preview/preview-types';
+import { Gallery } from '../blocks/Gallery';
+import { galleryPhotosFor, gallerySettings } from '../blocks/gallery-model';
 import './generic-theme.css';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -994,7 +995,7 @@ export default function GenericTheme({
 
       case 'widget':
         // Legacy canvas widgets never rendered; keep that output unchanged.
-        return isBlocksLayout && el.widgetKey ? renderWidget(el.widgetKey) : null;
+        return isBlocksLayout && el.widgetKey ? renderWidget(el) : null;
 
       default:
         return null;
@@ -1049,6 +1050,34 @@ export default function GenericTheme({
           Galeri
         </h2>
         {galleryItems.length > 0 ? <MediaGallery media={galleryItems} /> : <GalleryPlaceholder />}
+      </section>
+    );
+  };
+
+  /** Gallery widget with a chosen `galleryLayout` (blocks only). */
+  const renderLayoutGallery = (el: NormalizedCanvasElement) => {
+    const photos = galleryPhotosFor({
+      isPreview,
+      mediaPhotos: media?.filter((m) => m.type === 'PHOTO') ?? [],
+      sampleImageOrders: el.sampleImageOrders,
+      resolveImageAsset,
+    });
+    if (photos.length === 0 && !isPreview) return null;
+    const settings = gallerySettings(el);
+    return (
+      <section className="gt-gallery-wrapper">
+        {settings.showTitle && (
+          <h2 className={`gt-section-title ${headingFontClass}`} style={{ color: primaryColor }}>
+            {settings.title}
+          </h2>
+        )}
+        <Gallery
+          element={el}
+          photos={photos}
+          isPlaceholder={photos.length === 0}
+          editing={isPreview && Boolean(onSelectLayer)}
+          onOpenPhoto={() => undefined}
+        />
       </section>
     );
   };
@@ -1112,14 +1141,15 @@ export default function GenericTheme({
   );
 
   /** Block widgets; null when the widget has nothing to show (same gates as legacy). */
-  const renderWidget = (key: CanvasWidgetKey): React.ReactNode | null => {
-    switch (key) {
+  const renderWidget = (el: NormalizedCanvasElement): React.ReactNode | null => {
+    switch (el.widgetKey) {
       case 'eventDetails':
         return renderEventDetails();
       case 'countdown':
         return renderCountdown();
       case 'gallery':
-        return renderGallery();
+        // No galleryLayout: today's markup, unchanged (published invitations stay as they are).
+        return el.galleryLayout ? renderLayoutGallery(el) : renderGallery();
       case 'map':
         return renderLocation();
       case 'rsvp':

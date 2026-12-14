@@ -6,7 +6,7 @@ import {
   type NormalizedBlock,
   type NormalizedBlockElement,
 } from '../../utils/config-normalizer';
-import type { AnchorY, CanvasWidgetKey } from '../../preview/preview-types';
+import type { AnchorY } from '../../preview/preview-types';
 import { autoDesignHeightPx, blockHeightPx, columnWidth, freeElementBox, layoutScale } from './block-layout';
 import { BlockBackground } from './BlockBackground';
 import { ElementMotion } from './ElementMotion';
@@ -110,7 +110,8 @@ export interface BlocksRendererProps {
   onOpenCover(): void;
   /** `openCover` runs the cover exit transition, then `onOpenCover`. */
   renderElement(el: NormalizedBlockElement, openCover: () => void): React.ReactNode;
-  renderWidget(key: CanvasWidgetKey): React.ReactNode | null;
+  /** Widget elements (`kind: 'widget'`); receives the element so widgets can read their settings. */
+  renderWidget(el: NormalizedBlockElement): React.ReactNode | null;
   resolveImageAsset(order: number): string | undefined;
   fallbackCoverImage?: string;
   themeBackground: string;

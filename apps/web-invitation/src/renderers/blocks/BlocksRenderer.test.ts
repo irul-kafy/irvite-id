@@ -243,6 +243,103 @@ describe('GenericTheme blocks branch', () => {
     assert.doesNotMatch(block, /data-element-id="wg"/);
   });
 
+  it('gallery widget without galleryLayout renders byte-identical legacy markup', () => {
+    const config = blocksConfig([
+      coverBlock,
+      { id: 'gl', kind: 'gallery', label: 'Galeri', elements: [
+        { ...textEl('g1'), kind: 'widget', widgetKey: 'gallery', sampleImageOrders: [0] },
+      ] },
+    ]);
+    const media = [
+      { type: 'PHOTO', order: 0, src: '/media/a.jpg' },
+      { type: 'VIDEO', order: 1, src: '/media/b.mp4' },
+      { type: 'PHOTO', order: 2, src: '/media/c.jpg' },
+    ];
+    const pub = render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config, assets }, media }, isOpened: true });
+    matchFixture('blocks-gallery-legacy-public', blockHtml(pub, 'gl'));
+    const prev = render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config, assets }, media: [] }, isPreview: true });
+    matchFixture('blocks-gallery-legacy-preview', blockHtml(prev, 'gl'));
+  });
+
+  describe('gallery widget with galleryLayout', () => {
+    const galleryCfg = (extra: Record<string, unknown>) =>
+      blocksConfig([
+        coverBlock,
+        { id: 'gl', kind: 'gallery', label: 'Galeri', elements: [
+          { ...textEl('g1'), kind: 'widget', widgetKey: 'gallery', ...extra },
+        ] },
+      ]);
+    const renderGl = (extra: Record<string, unknown>, opts: { isPreview?: boolean; media?: unknown[] } = {}) =>
+      blockHtml(
+        render({
+          data: { event: baseEvent, template: { themeCode: 'GENERIC', config: galleryCfg(extra), assets }, media: opts.media ?? [] },
+          isPreview: opts.isPreview ?? false,
+          isOpened: true,
+        }),
+        'gl',
+      );
+
+    it('preview grid3 shows resolvable sample photos as lazy buttons', () => {
+      const html = renderGl({ galleryLayout: 'grid3', sampleImageOrders: [0, 7] }, { isPreview: true });
+      assert.match(html, /gt-gallery__grid--grid3/);
+      const cells = html.match(/<button type="button" class="gt-gallery__cell"/g) ?? [];
+      assert.equal(cells.length, 1);
+      assert.match(html, /<img[^>]*src="\/templates\/img0.jpg"/);
+      assert.match(html, /alt="Foto galeri 1"/);
+      assert.match(html, /loading="lazy"/);
+      assert.match(html, /decoding="async"/);
+      assert.match(html, /<h2 class="gt-section-title font-playfair"[^>]*>Galeri<\/h2>/);
+      assert.doesNotMatch(html, /media-gallery|gt-gallery-placeholder/);
+    });
+
+    it('preview without resolvable samples shows placeholderCount placeholder cells', () => {
+      const html = renderGl({ galleryLayout: 'grid3', sampleImageOrders: [9] }, { isPreview: true });
+      assert.equal((html.match(/gt-gallery__cell--placeholder/g) ?? []).length, 6);
+      assert.doesNotMatch(html, /<img/);
+      assert.equal((renderGl({ galleryLayout: 'grid2' }, { isPreview: true }).match(/gt-gallery__cell--placeholder/g) ?? []).length, 4);
+    });
+
+    it('public page uses PHOTO media only and renders nothing without photos', () => {
+      const media = [
+        { type: 'PHOTO', order: 0, src: '/media/a.jpg' },
+        { type: 'VIDEO', order: 1, src: '/media/b.mp4' },
+      ];
+      const html = renderGl({ galleryLayout: 'grid2', sampleImageOrders: [0] }, { media });
+      assert.match(html, /src="\/api-proxy\/media\/a.jpg"/);
+      assert.doesNotMatch(html, /b\.mp4|<video|templates\/img0/);
+      const empty = renderGl({ galleryLayout: 'grid2' }, { media: [media[1]] });
+      assert.doesNotMatch(empty, /gt-gallery|data-element-id="g1"/);
+    });
+
+    it('title, gap, radius and aspect come from settings', () => {
+      const html = renderGl(
+        { galleryLayout: 'grid2', galleryAspect: '16:9', galleryGapPx: 4, galleryRadiusPx: 0, galleryTitle: 'Momen Kami', sampleImageOrders: [0] },
+        { isPreview: true },
+      );
+      assert.match(html, />Momen Kami<\/h2>/);
+      assert.match(html, /--gt-gallery-gap:4px/);
+      assert.match(html, /--gt-gallery-radius:0px/);
+      assert.match(html, /--gt-gallery-aspect:16 \/ 9/);
+      const noTitle = renderGl({ galleryLayout: 'grid2', galleryShowTitle: false, sampleImageOrders: [0] }, { isPreview: true });
+      assert.doesNotMatch(noTitle, /<h2/);
+    });
+
+    it('masonry uses original aspect; slide layouts fall back to grid2 for now', () => {
+      const masonry = renderGl({ galleryLayout: 'masonry', galleryAspect: '1:1', sampleImageOrders: [0] }, { isPreview: true });
+      assert.match(masonry, /gt-gallery__grid--masonry/);
+      assert.match(masonry, /--gt-gallery-aspect:auto/);
+      const slide = renderGl({ galleryLayout: 'slide', sampleImageOrders: [0] }, { isPreview: true });
+      assert.match(slide, /gt-gallery__grid--grid2/);
+    });
+  });
+
+  it('blocks.css styles the gallery grids', () => {
+    const css = readFileSync(path.join(__dirname, 'blocks.css'), 'utf8');
+    assert.match(css, /\.gt-gallery__grid--grid3\s*\{[^}]*repeat\(3/);
+    assert.match(css, /\.gt-gallery__grid--masonry\s*\{[^}]*columns:/);
+    assert.match(css, /break-inside:\s*avoid/);
+  });
+
   it('desktop column is capped at 480px over the theme background', () => {
     const html = render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config: blocksConfig([coverBlock]), assets } } });
     assert.match(html, /gt-blocks-page[^>]*background-color:#fff8f0/);

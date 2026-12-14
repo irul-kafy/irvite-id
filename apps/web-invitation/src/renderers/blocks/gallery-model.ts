@@ -1,0 +1,122 @@
+import type { GalleryAspect, GalleryLayout } from '../../preview/preview-types';
+
+/** Pure helpers for the gallery widget (`widgetKey: 'gallery'` with a `galleryLayout`). */
+
+export type GalleryPhoto = { src: string; alt: string };
+
+export type EffectiveGalleryAspect = GalleryAspect | '1:2';
+
+/** Gallery fields of an element; every one optional. */
+export interface GalleryElementFields {
+  galleryLayout?: GalleryLayout;
+  galleryAspect?: GalleryAspect;
+  galleryGapPx?: number;
+  galleryRadiusPx?: number;
+  galleryAutoplay?: boolean;
+  galleryIntervalSec?: number;
+  galleryDots?: boolean;
+  galleryArrows?: boolean;
+  galleryShowTitle?: boolean;
+  galleryTitle?: string;
+  sampleImageOrders?: number[];
+}
+
+export interface GallerySettings {
+  layout: GalleryLayout;
+  aspect: GalleryAspect;
+  gapPx: number;
+  radiusPx: number;
+  autoplay: boolean;
+  intervalSec: number;
+  dots: boolean;
+  arrows: boolean;
+  showTitle: boolean;
+  title: string;
+}
+
+const ALL_ASPECTS: readonly GalleryAspect[] = ['original', '1:1', '4:5', '3:4', '16:9'];
+
+export const isSlideLayout = (layout: GalleryLayout): boolean =>
+  layout === 'slide' || layout === 'slidePreview' || layout === 'slideDown4' || layout === 'slideLeft4';
+
+const defaultAspect = (layout: GalleryLayout): GalleryAspect => (isSlideLayout(layout) ? '4:5' : '1:1');
+
+/** The aspect a layout actually uses (spec §14). */
+export function effectiveAspect(layout: GalleryLayout, aspect: GalleryAspect | undefined): EffectiveGalleryAspect {
+  if (layout === 'masonry') return 'original';
+  if (layout === 'slideLeft4') return '1:2';
+  const chosen = aspect ?? defaultAspect(layout);
+  if (layout === 'slide' || layout === 'slidePreview') return chosen;
+  return chosen === 'original' ? '1:1' : chosen;
+}
+
+/** Aspect choices the inspector offers for a layout. */
+export function aspectOptionsFor(layout: GalleryLayout): GalleryAspect[] {
+  if (layout === 'masonry' || layout === 'slideLeft4') return [];
+  if (layout === 'slide' || layout === 'slidePreview') return [...ALL_ASPECTS];
+  return ALL_ASPECTS.filter((a) => a !== 'original');
+}
+
+/** Photos per slide page. Grids and masonry are not paged. */
+export function perPage(layout: GalleryLayout): number {
+  return layout === 'slideDown4' || layout === 'slideLeft4' ? 4 : 1;
+}
+
+export function galleryPages<T>(items: T[], size: number): T[][] {
+  const step = Math.max(1, Math.floor(size));
+  const pages: T[][] = [];
+  for (let i = 0; i < items.length; i += step) pages.push(items.slice(i, i + step));
+  return pages;
+}
+
+const PLACEHOLDER_COUNT: Record<GalleryLayout, number> = {
+  slide: 1,
+  slidePreview: 1,
+  slideDown4: 4,
+  slideLeft4: 4,
+  grid2: 4,
+  grid3: 6,
+  masonry: 6,
+};
+
+export function placeholderCount(layout: GalleryLayout): number {
+  return PLACEHOLDER_COUNT[layout];
+}
+
+export function gallerySettings(el: GalleryElementFields): GallerySettings {
+  const layout = el.galleryLayout ?? 'grid2';
+  const singleSlide = layout === 'slide' || layout === 'slidePreview';
+  return {
+    layout,
+    aspect: el.galleryAspect ?? defaultAspect(layout),
+    gapPx: el.galleryGapPx ?? 8,
+    radiusPx: el.galleryRadiusPx ?? 8,
+    autoplay: el.galleryAutoplay ?? layout === 'slideDown4',
+    intervalSec: el.galleryIntervalSec ?? 4,
+    dots: el.galleryDots ?? singleSlide,
+    arrows: el.galleryArrows ?? singleSlide,
+    showTitle: el.galleryShowTitle ?? true,
+    title: el.galleryTitle ?? 'Galeri',
+  };
+}
+
+/**
+ * Photos to show. Preview: template sample images by order (unresolvable dropped).
+ * Real invitation: the event's PHOTO media through `/api-proxy`.
+ */
+export function galleryPhotosFor({
+  isPreview,
+  mediaPhotos,
+  sampleImageOrders,
+  resolveImageAsset,
+}: {
+  isPreview: boolean;
+  mediaPhotos: ReadonlyArray<{ src: string }>;
+  sampleImageOrders: readonly number[] | undefined;
+  resolveImageAsset(order: number): string | undefined;
+}): GalleryPhoto[] {
+  const srcs = isPreview
+    ? (sampleImageOrders ?? []).map(resolveImageAsset).filter((src): src is string => Boolean(src))
+    : mediaPhotos.map((m) => `/api-proxy${m.src}`);
+  return srcs.map((src, i) => ({ src, alt: `Foto galeri ${i + 1}` }));
+}
