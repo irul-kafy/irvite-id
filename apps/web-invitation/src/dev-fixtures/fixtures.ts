@@ -6,9 +6,43 @@
 
 import { makePngDataUrl, photoDataUrl, transparentDataUrl } from './test-images';
 
-export type FixtureName = 'photo-rev1' | 'photo-shapes' | 'photo-focal' | 'text-effects' | 'cover-blank';
+export type GalleryFixtureName =
+  | 'gallery-slide'
+  | 'gallery-slide-preview'
+  | 'gallery-slide-down4'
+  | 'gallery-slide-left4'
+  | 'gallery-grid2'
+  | 'gallery-grid3'
+  | 'gallery-masonry'
+  | 'gallery-edge-0'
+  | 'gallery-edge-1'
+  | 'gallery-edge-2'
+  | 'gallery-edge-60';
 
-export const FIXTURE_NAMES: readonly FixtureName[] = ['photo-rev1', 'photo-shapes', 'photo-focal', 'text-effects', 'cover-blank'];
+export type FixtureName = 'photo-rev1' | 'photo-shapes' | 'photo-focal' | 'text-effects' | 'cover-blank' | GalleryFixtureName;
+
+export const GALLERY_FIXTURE_NAMES: readonly GalleryFixtureName[] = [
+  'gallery-slide',
+  'gallery-slide-preview',
+  'gallery-slide-down4',
+  'gallery-slide-left4',
+  'gallery-grid2',
+  'gallery-grid3',
+  'gallery-masonry',
+  'gallery-edge-0',
+  'gallery-edge-1',
+  'gallery-edge-2',
+  'gallery-edge-60',
+];
+
+export const FIXTURE_NAMES: readonly FixtureName[] = [
+  'photo-rev1',
+  'photo-shapes',
+  'photo-focal',
+  'text-effects',
+  'cover-blank',
+  ...GALLERY_FIXTURE_NAMES,
+];
 
 export interface FixtureDefinition {
   config: Record<string, unknown>;
@@ -16,6 +50,8 @@ export interface FixtureDefinition {
   assets: Record<number, string>;
   /** `true` shows the page; `false` shows the cover dialog. */
   opened: boolean;
+  /** Render in studio preview mode (gallery shows the template sample photos), without edit handles. */
+  preview?: boolean;
 }
 
 type Json = Record<string, unknown>;
@@ -310,8 +346,10 @@ export function getFixture(name: string): FixtureDefinition | null {
       return { config: textEffectsConfig(), assets: {}, opened: true };
     case 'cover-blank':
       return { config: coverBlankConfig(), assets: {}, opened: false };
-    default:
-      return null;
+    default: {
+      const gallery = galleryFixture(name);
+      return gallery;
+    }
   }
 }
 
@@ -344,4 +382,80 @@ export function resizeRotatedConfig(): Json {
       },
     ],
   };
+}
+
+const GALLERY_LAYOUT_BY_NAME: Record<string, string> = {
+  'gallery-slide': 'slide',
+  'gallery-slide-preview': 'slidePreview',
+  'gallery-slide-down4': 'slideDown4',
+  'gallery-slide-left4': 'slideLeft4',
+  'gallery-grid2': 'grid2',
+  'gallery-grid3': 'grid3',
+  'gallery-masonry': 'masonry',
+};
+
+/** Sample photo sizes: mixed ratios so masonry has uneven columns (CSS scales them down). */
+const GALLERY_SIZES: ReadonlyArray<readonly [number, number]> = [
+  [60, 90],
+  [90, 60],
+  [60, 60],
+  [60, 100],
+  [100, 60],
+];
+
+function galleryAssets(count: number): Record<number, string> {
+  const out: Record<number, string> = {};
+  for (let i = 0; i < count; i++) {
+    const [w, h] = GALLERY_SIZES[i % GALLERY_SIZES.length];
+    out[i] = photoDataUrl(w, h, (i * 47) % 360);
+  }
+  return out;
+}
+
+function galleryConfig(layout: string, count: number): Json {
+  return {
+    ...BASE,
+    renderRevision: 2,
+    blocks: [
+      coverBlock(),
+      {
+        id: 'blk_gallery',
+        kind: 'custom',
+        label: 'Galeri',
+        height: { mode: 'auto' },
+        background: { type: 'color', color: '#f8f4ee' },
+        elements: [
+          {
+            id: 'gallery_widget',
+            kind: 'widget',
+            widgetKey: 'gallery',
+            label: 'Galeri',
+            positionMode: 'flow',
+            width: 360,
+            zIndex: 1,
+            opacity: 1,
+            enterTrigger: 'off',
+            animation: 'none',
+            galleryLayout: layout,
+            galleryAutoplay: false,
+            sampleImageOrders: Array.from({ length: Math.min(count, 24) }, (_, i) => i),
+          },
+        ],
+      },
+    ],
+  };
+}
+
+function galleryFixture(name: string): FixtureDefinition | null {
+  const layout = GALLERY_LAYOUT_BY_NAME[name];
+  if (layout) return { config: galleryConfig(layout, 5), assets: galleryAssets(5), opened: true, preview: true };
+  const edge: Record<string, [string, number]> = {
+    'gallery-edge-0': ['grid3', 0],
+    'gallery-edge-1': ['grid3', 1],
+    'gallery-edge-2': ['grid3', 2],
+    'gallery-edge-60': ['slideDown4', 60],
+  };
+  const e = edge[name];
+  if (!e) return null;
+  return { config: galleryConfig(e[0], e[1]), assets: galleryAssets(e[1]), opened: true, preview: true };
 }

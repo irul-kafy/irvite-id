@@ -15,6 +15,8 @@ export interface InjectedFixture {
   opened?: boolean;
   /** Studio-like preview mode: resize handles, selection, `__IRVITE_LAST_TRANSFORM__`. */
   interactive?: boolean;
+  /** Studio preview mode without edit handles (gallery samples). */
+  preview?: boolean;
 }
 
 declare global {
@@ -28,7 +30,7 @@ function readFixture(): InjectedFixture | null {
   if (window.__IRVITE_FIXTURE__) return window.__IRVITE_FIXTURE__;
   const name = new URLSearchParams(window.location.search).get('name');
   const named = name ? getFixture(name) : null;
-  return named ? { config: named.config, assets: named.assets, opened: named.opened, interactive: false } : null;
+  return named ? { config: named.config, assets: named.assets, opened: named.opened, interactive: false, preview: named.preview } : null;
 }
 
 export function RenderFixture() {
@@ -49,7 +51,9 @@ export function RenderFixture() {
     let cancelled = false;
     const settle = async () => {
       await document.fonts.ready;
-      await Promise.all(Array.from(document.images).map((img) => img.decode().catch(() => undefined)));
+      // Lazy images that have not loaded are off-screen (e.g. later slide pages): decode() would never settle.
+      const decodable = Array.from(document.images).filter((img) => !(img.loading === 'lazy' && !img.complete));
+      await Promise.all(decodable.map((img) => img.decode().catch(() => undefined)));
       if (!cancelled) setImagesReady(true);
     };
     const timer = window.setTimeout(settle, 50);
@@ -80,7 +84,7 @@ export function RenderFixture() {
       <GenericTheme
         data={data}
         uniqueCode={PREVIEW_UNIQUE_CODE}
-        isPreview={interactive}
+        isPreview={interactive || Boolean(fixture.preview)}
         previewFocus={fixture.opened === false ? 'cover' : 'page'}
         selectedLayerId={interactive ? selectedLayerId : null}
         onSelectLayer={interactive ? setSelectedLayerId : undefined}
