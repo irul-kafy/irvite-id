@@ -8,8 +8,12 @@ export const ASSET_DRAG_TYPE = 'application/x-irvite-asset';
 
 export type DropPayload = { kind: 'preset'; preset: ElementPresetKind } | { kind: 'photo'; order: number };
 
+/**
+ * Presets a drop may carry. The Video tile is click-only (it is not draggable): a dropped
+ * 'video' preset would point at video order 0, which may not exist.
+ */
 export function isPresetKind(value: unknown): value is ElementPresetKind {
-  return typeof value === 'string' && (ELEMENT_PRESET_KINDS as readonly string[]).includes(value);
+  return typeof value === 'string' && value !== 'video' && (ELEMENT_PRESET_KINDS as readonly string[]).includes(value);
 }
 
 /** What a drop carries: an Aset photo (wins when both are present) or a Tambah preset. */

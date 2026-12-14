@@ -57,7 +57,10 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/api/:path*',
+    // Every /api route except the two template upload routes: Next buffers the request body of a
+    // matched route in memory (10 MB proxyClientMaxBodySize). Those routes take up to 36 MB / ~151 MB
+    // and do this proxy's /api work (the preview-unconfigured 503) themselves.
+    '/api/:path((?!templates/package/?$|templates/[^/]+/assets/?$).*)?',
     '/dashboard/:path*',
     '/events/:path*',
     '/templates/:path*',

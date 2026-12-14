@@ -348,9 +348,6 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
     placeAt(item, stageCenterPoint({ left: 0, top: 0, width: iframe.clientWidth, height: iframe.clientHeight }));
   };
 
-  const videosRef = useRef(videoAssets.videos);
-  videosRef.current = videoAssets.videos;
-
   /** Place a video at the centre of the visible phone, 240 wide with its poster's aspect. */
   const placeVideoAtCenter = async (order: number, poster: Blob | undefined, seq: number) => {
     // readImageSize never rejects; no poster (still loading) gives a 16:9 box.
@@ -369,10 +366,9 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   const handleUploadAndPlaceVideo = async (file: File) => {
     const seq = ++dropSeqRef.current;
     takePendingDrop();
-    const order = await videoAssets.uploadVideo(file);
-    if (order === null) return; // the hook already showed the message
-    await new Promise((resolve) => window.setTimeout(resolve, 0)); // let the new asset reach videosRef
-    await placeVideoAtCenter(order, videosRef.current.find((v) => v.order === order)?.poster, seq);
+    const uploaded = await videoAssets.uploadVideo(file);
+    if (uploaded === null) return; // the hook already showed the message
+    await placeVideoAtCenter(uploaded.order, uploaded.poster, seq);
   };
 
   /** Adds a video element for an uploaded video. */
@@ -548,6 +544,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
           videos={videoAssets.videos}
           videoUploading={videoAssets.uploading}
           onUploadVideo={(file) => void videoAssets.uploadVideo(file)}
+          videoLimitReached={videoAssets.full}
           onPickVideo={handlePickVideo}
           pickVideoForReplace={pickVideoForReplace}
           replacingVideoOrder={selectedElement?.videoAssetOrder}

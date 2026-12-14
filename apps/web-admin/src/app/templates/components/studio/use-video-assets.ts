@@ -20,6 +20,12 @@ export interface StudioVideoAsset {
   name?: string;
 }
 
+/** A stored video: its order and the poster captured for it. */
+export interface UploadedVideo {
+  order: number;
+  poster: Blob;
+}
+
 interface UseVideoAssetsOptions {
   mode: 'create' | 'edit';
   templateId?: string;
@@ -68,9 +74,9 @@ export function useVideoAssets({ mode, templateId, initialAssets, persistence, o
     return orders;
   }, [videos, initialAssets]);
 
-  /** Validate, capture the poster and store a video; resolves to its `video` order, or null on failure. */
+  /** Validate, capture the poster and store a video; resolves to its order and poster, or null on failure. */
   const uploadVideo = useCallback(
-    async (file: File): Promise<number | null> => {
+    async (file: File): Promise<UploadedVideo | null> => {
       if (busyRef.current) return null;
       setErrorMessage(null);
       const sourceError = videoSourceError(file);
@@ -106,7 +112,7 @@ export function useVideoAssets({ mode, templateId, initialAssets, persistence, o
           ]);
           if (totalWarning) showToast(totalWarning, 'error');
           else showToast('Video ditambahkan. Tersimpan ke server saat template disimpan.');
-          return order;
+          return { order, poster };
         }
 
         const form = new FormData();
@@ -146,7 +152,7 @@ export function useVideoAssets({ mode, templateId, initialAssets, persistence, o
           upsertLocalAsset('videoPoster', order, poster, pName);
         }
         showToast('Video diunggah.');
-        return order;
+        return { order, poster };
       } catch (err) {
         setErrorMessage(err instanceof Error ? err.message : 'Upload video gagal.');
         return null;

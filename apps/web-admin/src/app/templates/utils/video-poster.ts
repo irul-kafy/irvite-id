@@ -61,7 +61,7 @@ export function posterSeekTime(duration: number): number {
   return Math.min(POSTER_SEEK_SECONDS, duration / 2);
 }
 
-function waitFor(video: HTMLVideoElement, event: 'loadeddata' | 'seeked'): Promise<void> {
+function waitFor(video: HTMLVideoElement, event: 'loadedmetadata' | 'seeked'): Promise<void> {
   return new Promise((resolve, reject) => {
     const timer = window.setTimeout(() => finish(new Error(`video ${event} timed out`)), POSTER_TIMEOUT_MS);
     const onDone = () => finish();
@@ -83,7 +83,8 @@ function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality: number):
 }
 
 /**
- * First-frame poster of a video file (DOM only): an off-DOM muted video seeks to 0.1 s and is
+ * First-frame poster of a video file (DOM only): once its metadata is known, an off-DOM muted
+ * video seeks to 0.1 s and, after `seeked` (the frame is decoded), is
  * drawn to a canvas, exported as WebP (JPEG where the browser cannot encode WebP), at most
  * 1280 px wide. Rejects when the video cannot be decoded.
  */
@@ -94,7 +95,9 @@ export async function capturePoster(file: File): Promise<{ poster: Blob; width: 
   video.playsInline = true;
   video.preload = 'auto';
   try {
-    const loaded = waitFor(video, 'loadeddata');
+    // Metadata gives the duration and frame size; seeking then decodes the frame we draw.
+    // (`loadeddata` is not waited for: with preload limits some browsers never fire it.)
+    const loaded = waitFor(video, 'loadedmetadata');
     video.src = url;
     await loaded;
     const seeked = waitFor(video, 'seeked');

@@ -71,3 +71,7 @@ test('createPendingDrop start() replaces the previous pending item', () => {
   assert.equal(t.pending(), 1);
   assert.equal(drop.take(), 2);
 });
+
+test('a dropped video preset is ignored (the Video tile is click-only)', () => {
+  assert.equal(parseDropPayload(dt({ [PRESET_DRAG_TYPE]: 'video' })), null);
+});

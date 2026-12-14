@@ -74,3 +74,24 @@ test('asset upload BFF', async (t) => {
     }
   });
 });
+
+test('upload routes answer the proxy preview-unconfigured 503 themselves', async () => {
+  const { POST: packagePost } = require('../../package/route');
+  const saved = { VERCEL_ENV: process.env.VERCEL_ENV, PREVIEW_API_URL: process.env.PREVIEW_API_URL };
+  process.env.VERCEL_ENV = 'preview';
+  delete process.env.PREVIEW_API_URL;
+  try {
+    const init = { method: 'POST', headers: { origin: 'http://localhost:3001', 'content-type': 'multipart/form-data; boundary=x' }, body: '--x--' };
+    const asset = await POST(new Request(`http://localhost:3001/api/templates/${TEMPLATE_ID}/assets`, init), context);
+    const pkg = await packagePost(new Request('http://localhost:3001/api/templates/package', init));
+    for (const res of [asset, pkg]) {
+      assert.equal(res.status, 503);
+      assert.deepEqual(await res.json(), { message: 'API preview tidak dikonfigurasi', error: 'API preview tidak dikonfigurasi' });
+    }
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});

@@ -11,7 +11,7 @@ const video = (order: number): StudioVideoAsset => ({
   poster: new Blob(['p'], { type: 'image/webp' }),
 });
 
-function render(videos: StudioVideoAsset[], videoUploading = false) {
+function render(videos: StudioVideoAsset[], videoUploading = false, videoLimitReached = false) {
   return renderToStaticMarkup(
     React.createElement(PanelAssets, {
       images: [],
@@ -23,6 +23,7 @@ function render(videos: StudioVideoAsset[], videoUploading = false) {
       videos,
       videoUploading,
       onUploadVideo: () => {},
+      videoLimitReached,
       onPickVideo: () => {},
     }),
   );
@@ -58,4 +59,10 @@ test('while a video uploads the button reads "Mengunggah video…" and is disabl
   const button = videoButton(render([], true));
   assert.match(button, /Mengunggah video…/);
   assert.match(button, /aria-disabled="true"/);
+});
+
+test('the button also follows the hook limit (stored videos still loading)', () => {
+  const html = render([video(0)], false, true);
+  assert.match(videoButton(html), /aria-disabled="true"/);
+  assert.match(html, /Maksimal 3 video per template\./);
 });

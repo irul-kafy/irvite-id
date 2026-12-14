@@ -2,7 +2,7 @@ import { getInternalApiBaseUrl } from '@/utils/url';
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { isValidAdminOrigin } from '@/utils/origin';
-import { PACKAGE_PROXY_LIMITS } from '../upload-limits';
+import { previewUnconfiguredResponse, PACKAGE_PROXY_LIMITS } from '../upload-limits';
 
 const MAX_REQUEST_BYTES = PACKAGE_PROXY_LIMITS.requestBytes;
 /** Same text as the API's UploadSizeGuard, so the studio maps it to the same Indonesian message. */
@@ -10,6 +10,8 @@ const REQUEST_LIMIT_MESSAGE = 'upload exceeds 150 MB in total';
 
 export async function POST(request: Request) {
   try {
+    const unconfigured = previewUnconfiguredResponse();
+    if (unconfigured) return unconfigured;
     if (!isValidAdminOrigin(request)) {
       return NextResponse.json({ message: 'Forbidden' }, { status: 403 });
     }

@@ -126,6 +126,8 @@ interface PanelAssetsProps {
   videos?: StudioVideoAsset[];
   videoUploading?: boolean;
   onUploadVideo?: (file: File) => void;
+  /** All 3 video orders are taken, stored videos still loading included (useVideoAssets().full). */
+  videoLimitReached?: boolean;
   onPickVideo?: (video: StudioVideoAsset) => void;
   /** True when a click swaps the selected video element's video. */
   pickVideoForReplace?: boolean;
@@ -147,12 +149,13 @@ export function PanelAssets({
   videos = [],
   videoUploading = false,
   onUploadVideo,
+  videoLimitReached = false,
   onPickVideo,
   pickVideoForReplace = false,
   replacingVideoOrder,
 }: PanelAssetsProps) {
   const full = images.length >= BLOCK_LIMITS.maxImageAssets;
-  const videosFull = videos.length >= BLOCK_LIMITS.maxVideoAssets;
+  const videosFull = videoLimitReached || videos.length >= BLOCK_LIMITS.maxVideoAssets;
   const videoTile = (video: StudioVideoAsset) => {
     const name = `Video ${video.order + 1}`;
     const action = pickVideoForReplace ? 'Ganti video terpilih' : `Tambah ${name.toLowerCase()} ke HP`;
