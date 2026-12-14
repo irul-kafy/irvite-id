@@ -312,6 +312,40 @@ test('normalizeConfig', async (t) => {
     assert.strictEqual(d.focalY, undefined);
   });
 
+  await t.test('gallery fields are validated, clamped or dropped', () => {
+    const c: any = normalizeConfig({ version: 1, layoutMode: 'blocks', blocks: [
+      { id: 'c', kind: 'cover', label: 'c', elements: [
+        { id: 'a', kind: 'photoFrame', galleryLayout: 'grid3', galleryAspect: '16:9', galleryGapPx: 8, galleryRadiusPx: 12, galleryAutoplay: true, galleryIntervalSec: 6, galleryDots: false, galleryArrows: true, galleryShowTitle: true, galleryTitle: '  Galeri  ', sampleImageOrders: [3, 1] },
+        { id: 'b', kind: 'photoFrame', galleryLayout: 'carousel', galleryAspect: '2:1', galleryGapPx: 99, galleryRadiusPx: 99, galleryIntervalSec: 0, galleryAutoplay: 'yes', galleryTitle: ' ' + 'x'.repeat(80), sampleImageOrders: [3, 3, 'x', 40, 1] },
+        { id: 'd', kind: 'photoFrame' },
+      ] },
+      { id: 'd', kind: 'eventDetails', label: 'd', elements: [] },
+    ] });
+    const [a, b, d] = c.blocks[0].elements;
+    assert.strictEqual(a.galleryLayout, 'grid3');
+    assert.strictEqual(a.galleryAspect, '16:9');
+    assert.strictEqual(a.galleryGapPx, 8);
+    assert.strictEqual(a.galleryRadiusPx, 12);
+    assert.strictEqual(a.galleryAutoplay, true);
+    assert.strictEqual(a.galleryIntervalSec, 6);
+    assert.strictEqual(a.galleryDots, false);
+    assert.strictEqual(a.galleryArrows, true);
+    assert.strictEqual(a.galleryShowTitle, true);
+    assert.strictEqual(a.galleryTitle, 'Galeri');
+    assert.deepStrictEqual(a.sampleImageOrders, [3, 1]);
+    assert.strictEqual(b.galleryLayout, undefined);
+    assert.strictEqual(b.galleryAspect, undefined);
+    assert.strictEqual(b.galleryGapPx, 24);
+    assert.strictEqual(b.galleryRadiusPx, 32);
+    assert.strictEqual(b.galleryIntervalSec, 2);
+    assert.strictEqual(b.galleryAutoplay, undefined);
+    assert.strictEqual(b.galleryTitle?.length, 60);
+    assert.deepStrictEqual(b.sampleImageOrders, [3, 1]);
+    for (const key of ['galleryLayout', 'galleryAspect', 'galleryGapPx', 'galleryRadiusPx', 'galleryAutoplay', 'galleryIntervalSec', 'galleryDots', 'galleryArrows', 'galleryShowTitle', 'galleryTitle', 'sampleImageOrders']) {
+      assert.strictEqual(d[key], undefined, key);
+    }
+  });
+
   await t.test('isHexColorWithAlpha accepts 6 or 8 digit hex only', () => {
     assert.strictEqual(isHexColorWithAlpha('#C9A84C'), true);
     assert.strictEqual(isHexColorWithAlpha('#C9A84C40'), true);
