@@ -10,6 +10,7 @@ import {
   ParseUUIDPipe,
   UploadedFiles,
   UseInterceptors,
+  UseGuards,
   Res,
   Header,
   Headers,
@@ -31,6 +32,7 @@ import {
   parseSingleByteRange,
   RangeNotSatisfiableError,
 } from '../media/media-stream-range';
+import { UploadSizeGuard } from './guards/upload-size.guard';
 
 // Multer counts files and fields together as parts.
 export const PACKAGE_UPLOAD_LIMITS = {
@@ -61,6 +63,7 @@ export class TemplatesController {
 
   @Roles(Role.SUPER_ADMIN, Role.TEMPLATE_EDITOR)
   @Post('package')
+  @UseGuards(UploadSizeGuard)
   @UseInterceptors(
     AnyFilesInterceptor({
       limits: {
@@ -114,8 +117,13 @@ export class TemplatesController {
       response.status(HttpStatus.OK);
       response.setHeader('Content-Length', String(asset.size));
     }
+    // Express routes HEAD to this GET handler: headers only, no file opened.
+    if (response.req?.method === 'HEAD') return response.end();
+
     const stream = asset.createStream(range ?? undefined);
     stream.once('error', () => response.destroy());
+    // An aborted request (e.g. Safari seeking) must release the descriptor.
+    response.once('close', () => stream.destroy());
     return stream.pipe(response);
   }
 
@@ -168,6 +176,7 @@ export class TemplatesController {
 
   @Roles(Role.SUPER_ADMIN, Role.TEMPLATE_EDITOR)
   @Post(':id/assets')
+  @UseGuards(UploadSizeGuard)
   @UseInterceptors(
     AnyFilesInterceptor({
       limits: {

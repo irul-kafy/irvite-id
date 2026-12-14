@@ -1,6 +1,17 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return */
-import { BadRequestException, PayloadTooLargeException } from '@nestjs/common';
+/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return, @typescript-eslint/unbound-method */
+import {
+  BadRequestException,
+  ExecutionContext,
+  HttpStatus,
+  PayloadTooLargeException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import {
+  MAX_UPLOAD_REQUEST_BYTES,
+  UploadSizeGuard,
+} from './guards/upload-size.guard';
 import { TemplatesService } from './templates.service';
+import { TEMPLATE_PACKAGE_LIMITS } from './template-package';
 import {
   TemplatesController,
   ASSET_UPLOAD_LIMITS,
@@ -56,10 +67,10 @@ const makeService = (stored: Stored[] = []) => {
     generateKey: jest.fn((ext: string) => `media/new.${ext}`),
     writeFile: jest.fn().mockResolvedValue(undefined),
     deleteFile: jest.fn().mockResolvedValue(undefined),
-    getFileStat: jest.fn((key: string) => {
+    getStoredSize: jest.fn((key: string) => {
       const found = stored.find((item) => item.storageKey === key);
       return found
-        ? Promise.resolve({ size: found.size })
+        ? Promise.resolve(found.size)
         : Promise.reject(new Error('ENOENT'));
     }),
   };
@@ -179,6 +190,34 @@ describe('template video assets through replaceAssets', () => {
     ).resolves.toBeDefined();
   });
 
+  it('refuses a fourth video even when stored data sits at other orders', async () => {
+    // Hand-made or legacy rows outside orders 0-2 still count.
+    const { service, storage } = makeService([
+      { slot: 'video', order: 3, storageKey: 'media/v3.mp4', size: MB },
+      { slot: 'video', order: 4, storageKey: 'media/v4.mp4', size: MB },
+      { slot: 'video', order: 5, storageKey: 'media/v5.mp4', size: MB },
+    ]);
+    await expect(
+      service.replaceAssets('t1', meta(['video', 0]), [file('asset_0', MP4)]),
+    ).rejects.toThrow('A template can hold at most 3 videos');
+    expect(storage.writeFile).not.toHaveBeenCalled();
+  });
+
+  it('refuses the upload with 503 when a stored size cannot be read', async () => {
+    const { service, storage } = makeService([
+      { slot: 'image', order: 0, storageKey: 'media/i0.png', size: MB },
+    ]);
+    storage.getStoredSize.mockRejectedValueOnce(new Error('blob down'));
+    const attempt = service.replaceAssets('t1', meta(['video', 0]), [
+      file('asset_0', MP4),
+    ]);
+    await expect(attempt).rejects.toThrow(ServiceUnavailableException);
+    await expect(attempt).rejects.toThrow(
+      'could not verify stored asset sizes',
+    );
+    expect(storage.writeFile).not.toHaveBeenCalled();
+  });
+
   it('keeps the legacy background slot at its old 8 MB video limit', async () => {
     const { service } = makeService();
     await expect(
@@ -225,11 +264,17 @@ describe('TemplatesController.getAssetFile range support', () => {
         return response;
       }),
       destroy: jest.fn(),
+      once: jest.fn(),
+      req: { method: 'GET' },
     };
     return response;
   };
   const makeController = () => {
-    const stream = { once: jest.fn(), pipe: jest.fn((res) => res) };
+    const stream = {
+      once: jest.fn(),
+      pipe: jest.fn((res) => res),
+      destroy: jest.fn(),
+    };
     const createStream = jest.fn().mockReturnValue(stream);
     const service: any = {
       getAssetFile: jest.fn().mockResolvedValue({
@@ -278,6 +323,44 @@ describe('TemplatesController.getAssetFile range support', () => {
     expect(response.headers['content-range']).toBe(`bytes */${SIZE}`);
     expect(response.ended).toBe(true);
     expect(createStream).not.toHaveBeenCalled();
+  });
+
+  it('marks the 416 answer as not cacheable', async () => {
+    const { controller } = makeController();
+    const response = makeResponse();
+    await controller.getAssetFile(ID, 'bytes=999999999-', response);
+    expect(response.headers['cache-control']).toBe('no-store');
+  });
+
+  it('serves a suffix range bytes=-500 as the last 500 bytes', async () => {
+    const { controller, createStream } = makeController();
+    const response = makeResponse();
+    await controller.getAssetFile(ID, 'bytes=-500', response);
+    expect(response.statusCode).toBe(206);
+    expect(response.headers['content-range']).toBe(`bytes 500-999/${SIZE}`);
+    expect(response.headers['content-length']).toBe('500');
+    expect(createStream).toHaveBeenCalledWith({ start: 500, end: 999 });
+  });
+
+  it('answers HEAD with headers only and opens no stream', async () => {
+    const { controller, createStream } = makeController();
+    const response = makeResponse();
+    response.req.method = 'HEAD';
+    await controller.getAssetFile(ID, 'bytes=0-1', response);
+    expect(response.statusCode).toBe(206);
+    expect(response.headers['content-length']).toBe('2');
+    expect(response.ended).toBe(true);
+    expect(createStream).not.toHaveBeenCalled();
+  });
+
+  it('destroys the file stream when the client aborts', async () => {
+    const { controller, stream } = makeController();
+    const response = makeResponse();
+    await controller.getAssetFile(ID, 'bytes=0-1', response);
+    const [event, onClose] = response.once.mock.calls[0];
+    expect(event).toBe('close');
+    onClose();
+    expect(stream.destroy).toHaveBeenCalled();
   });
 
   it('answers a malformed range with 416', async () => {
@@ -339,5 +422,55 @@ describe('template package import with videos', () => {
       ['video', 0, 'video/mp4'],
       ['videoPoster', 0, 'image/png'],
     ]);
+  });
+});
+
+describe('UploadSizeGuard', () => {
+  const contextWith = (headers: Record<string, string>) =>
+    ({
+      switchToHttp: () => ({ getRequest: () => ({ headers }) }),
+    }) as unknown as ExecutionContext;
+  const guard = new UploadSizeGuard();
+  const statusOf = (headers: Record<string, string>) => {
+    try {
+      guard.canActivate(contextWith(headers));
+      return 'allowed';
+    } catch (error) {
+      return [error.getStatus(), (error as Error).message];
+    }
+  };
+
+  it('caps a request at 150 MB plus the manifest and 1 MB overhead', () => {
+    expect(MAX_UPLOAD_REQUEST_BYTES).toBe(
+      150 * MB + TEMPLATE_PACKAGE_LIMITS.manifestBytes + MB,
+    );
+  });
+
+  it('refuses a request without Content-Length with 411', () => {
+    expect(statusOf({})).toEqual([
+      HttpStatus.LENGTH_REQUIRED,
+      'Content-Length is required for uploads',
+    ]);
+  });
+
+  it('refuses a request above the cap with 413', () => {
+    expect(
+      statusOf({ 'content-length': String(MAX_UPLOAD_REQUEST_BYTES + 1) }),
+    ).toEqual([HttpStatus.PAYLOAD_TOO_LARGE, 'upload exceeds 150 MB in total']);
+  });
+
+  it('accepts a 30 MB video upload', () => {
+    expect(statusOf({ 'content-length': String(31 * MB) })).toBe('allowed');
+  });
+
+  it('is attached to both upload routes, ahead of the file interceptor', () => {
+    for (const handler of [
+      TemplatesController.prototype.replaceAssets,
+      TemplatesController.prototype.importPackage,
+    ]) {
+      expect(Reflect.getMetadata('__guards__', handler)).toContain(
+        UploadSizeGuard,
+      );
+    }
   });
 });

@@ -93,6 +93,19 @@ describe('MediaStorageService', () => {
     expect(fs.existsSync(service.resolvePath(key))).toBe(false);
   });
 
+  it('getStoredSize returns the local file size', async () => {
+    const key = 'media/sized.png';
+    await service.writeFile(key, Buffer.from('12345'));
+    await expect(service.getStoredSize(key)).resolves.toBe(5);
+    expect(vercelBlob.head).not.toHaveBeenCalled();
+  });
+
+  it('getStoredSize throws when the file is missing and Blob is off', async () => {
+    await expect(service.getStoredSize('media/missing.png')).rejects.toThrow(
+      'Stored size unavailable',
+    );
+  });
+
   describe('Vercel Blob Integration', () => {
     let blobService: MediaStorageService;
 
@@ -121,6 +134,29 @@ describe('MediaStorageService', () => {
           token: 'test-blob-token-123',
         }),
       );
+    });
+
+    it('getStoredSize reads Blob metadata without downloading', async () => {
+      (vercelBlob.head as jest.Mock).mockResolvedValueOnce({ size: 1234 });
+      const fetchSpy = jest.spyOn(global, 'fetch');
+      await expect(
+        blobService.getStoredSize('media/only-in-blob.mp4'),
+      ).resolves.toBe(1234);
+      expect(vercelBlob.head).toHaveBeenCalledWith(
+        'media/only-in-blob.mp4',
+        expect.objectContaining({ token: 'test-blob-token-123' }),
+      );
+      expect(fetchSpy).not.toHaveBeenCalled();
+      fetchSpy.mockRestore();
+    });
+
+    it('getStoredSize propagates a Blob head failure', async () => {
+      (vercelBlob.head as jest.Mock).mockRejectedValueOnce(
+        new Error('blob down'),
+      );
+      await expect(
+        blobService.getStoredSize('media/only-in-blob.mp4'),
+      ).rejects.toThrow('blob down');
     });
 
     it('calls vercel blob del on deleteFile', async () => {

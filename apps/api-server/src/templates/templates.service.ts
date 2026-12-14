@@ -5,6 +5,7 @@ import {
   ConflictException,
   Logger,
   PayloadTooLargeException,
+  ServiceUnavailableException,
   OnModuleInit,
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
@@ -347,7 +348,8 @@ export class TemplatesService implements OnModuleInit {
   /**
    * Enforces the per-template video count and the total size of every stored
    * asset after this upload. An asset replaced at the same slot and order no
-   * longer counts.
+   * longer counts. It runs outside the write transaction, so concurrent
+   * uploads to one template can overshoot the total slightly.
    */
   private async assertAssetBudget(
     templateId: string,
@@ -372,14 +374,16 @@ export class TemplatesService implements OnModuleInit {
       );
     }
 
-    const keptSizes = await Promise.all(
-      kept.map((asset) =>
-        this.storage
-          .getFileStat(asset.storageKey)
-          .then((stat) => stat.size)
-          .catch(() => 0),
-      ),
-    );
+    let keptSizes: number[];
+    try {
+      keptSizes = await Promise.all(
+        kept.map((asset) => this.storage.getStoredSize(asset.storageKey)),
+      );
+    } catch {
+      throw new ServiceUnavailableException(
+        'could not verify stored asset sizes',
+      );
+    }
     const total =
       keptSizes.reduce((sum, size) => sum + size, 0) +
       incoming.reduce((sum, asset) => sum + asset.size, 0);

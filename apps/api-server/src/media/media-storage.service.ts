@@ -217,6 +217,22 @@ export class MediaStorageService {
     return fs.promises.stat(target);
   }
 
+  /**
+   * Returns a stored file's size without downloading it: the local file's
+   * size when present, otherwise the Blob metadata size. Throws when neither
+   * is available.
+   */
+  async getStoredSize(key: string): Promise<number> {
+    const target = this.resolvePath(key);
+    const local = await fs.promises.stat(target).catch(() => null);
+    if (local) return local.size;
+    if (this.isBlobConfigured) {
+      const blobMeta = await head(key, { token: this.blobToken });
+      if (typeof blobMeta?.size === 'number') return blobMeta.size;
+    }
+    throw new Error(`Stored size unavailable for key: ${key}`);
+  }
+
   createReadStream(
     key: string,
     options?: { start?: number; end?: number },
