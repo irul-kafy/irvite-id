@@ -3,8 +3,9 @@ import assert from 'node:assert';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { CanvasElement } from '../utils/template-studio-model';
-import { ElementTabBody, PhotoStyleFields } from './studio-element-inspector';
-import { Slider } from './studio/inspector-controls';
+import { BlocksElementAtur, ElementTabBody, PhotoStyleFields } from './studio-element-inspector';
+import { GalleryFields } from './studio/gallery-fields';
+import { Slider, Toggle } from './studio/inspector-controls';
 import { UploadPhotoButton } from './studio/panel-assets';
 
 function photo(extra: Partial<CanvasElement> = {}): CanvasElement {
@@ -19,7 +20,7 @@ function findSliders(node: unknown, out: Array<React.ReactElement<Record<string,
   else if (React.isValidElement(node)) {
     const el = node as React.ReactElement<Record<string, unknown>>;
     if (el.type === Slider) out.push(el);
-    else if (el.type === PhotoStyleFields) {
+    else if (el.type === PhotoStyleFields || el.type === GalleryFields) {
       // The photo section is a hook-free local component: expand it to reach its sliders.
       findSliders((el.type as (p: unknown) => unknown)(el.props), out);
     }
@@ -130,3 +131,103 @@ function findByType(node: unknown, type: unknown, out: Array<React.ReactElement<
   }
   return out;
 }
+
+function gallery(extra: Partial<CanvasElement> = {}): CanvasElement {
+  return {
+    id: 'g-1', kind: 'widget', widgetKey: 'gallery', label: 'Galeri', x: 0, y: 0, width: 390, positionMode: 'flow',
+    ...extra,
+  } as CanvasElement;
+}
+
+function render(element: CanvasElement, tab: 'isi' | 'gaya') {
+  return renderToStaticMarkup(React.createElement(ElementTabBody, { element, tab, onPatch: () => {} }));
+}
+
+test('gallery without a layout shows the layout tiles and the legacy hint', () => {
+  const html = render(gallery(), 'isi');
+  assert.match(html, /Tata letak/);
+  assert.match(html, /Kisi 2 kolom/);
+  assert.match(html, /Galeri lama\. Pilih tata letak untuk memakai galeri baru\./);
+  assert.match(html, /Unggah foto di Aset untuk dipakai sebagai contoh\./);
+});
+
+test('grid2 gallery has no autoplay controls; slide has them', () => {
+  const grid = render(gallery({ galleryLayout: 'grid2' }), 'gaya');
+  assert.doesNotMatch(grid, /Putar otomatis/);
+  assert.match(grid, /Jarak/);
+  const slide = render(gallery({ galleryLayout: 'slide' }), 'gaya');
+  assert.match(slide, /Putar otomatis/);
+  assert.match(slide, /Titik penanda/);
+  assert.match(slide, /Panah/);
+});
+
+test('gallery sliders patch with their merge keys', () => {
+  const calls: Array<[Partial<CanvasElement>, string | undefined]> = [];
+  const gaya = ElementTabBody({ element: gallery({ galleryLayout: 'grid2' }), tab: 'gaya', onPatch: (p, k) => calls.push([p, k]) });
+  const sliders = findSliders(gaya);
+  (sliders.find((s) => s.props.label === 'Jarak')!.props.onChange as (v: number) => void)(12);
+  (sliders.find((s) => s.props.label === 'Sudut')!.props.onChange as (v: number) => void)(4);
+  assert.deepStrictEqual(calls, [
+    [{ galleryGapPx: 12 }, 'gallery-gap-g-1'],
+    [{ galleryRadiusPx: 4 }, 'gallery-radius-g-1'],
+  ]);
+});
+
+test('gallery hint is hidden once a layout is chosen', () => {
+  assert.doesNotMatch(render(gallery({ galleryLayout: 'masonry' }), 'isi'), /Galeri lama/);
+});
+
+test('changing layout clears an aspect the new layout does not offer', () => {
+  const calls: Array<Partial<CanvasElement>> = [];
+  const tree = GalleryFields({ element: gallery({ galleryLayout: 'slide', galleryAspect: 'original' }), part: 'isi', onPatch: (p) => calls.push(p) });
+  const buttons: Array<React.ReactElement<Record<string, unknown>>> = [];
+  const walk = (n: unknown) => {
+    if (Array.isArray(n)) n.forEach(walk);
+    else if (React.isValidElement(n)) {
+      const el = n as React.ReactElement<Record<string, unknown>>;
+      if (el.type === 'button' && el.props['aria-pressed'] !== undefined) buttons.push(el);
+      walk(el.props.children);
+    }
+  };
+  walk(tree);
+  const grid = buttons.find((b) => b.props.children === 'Kisi 2 kolom')!;
+  (grid.props.onClick as () => void)();
+  assert.deepStrictEqual(calls[0], { galleryLayout: 'grid2', galleryAspect: undefined });
+});
+
+test('dots default on for slide, slidePreview and slideDown4 (matches the renderer); arrows only for slide/slidePreview', () => {
+  const toggles = (layout: CanvasElement['galleryLayout']) => {
+    const tree = GalleryFields({ element: gallery({ galleryLayout: layout }), part: 'gaya', onPatch: () => {} });
+    const found: Array<React.ReactElement<Record<string, unknown>>> = [];
+    const walk = (n: unknown) => {
+      if (Array.isArray(n)) n.forEach(walk);
+      else if (React.isValidElement(n)) {
+        const el = n as React.ReactElement<Record<string, unknown>>;
+        if (el.type === Toggle) found.push(el);
+        walk(el.props.children);
+      }
+    };
+    walk(tree);
+    const checked = (label: string) => found.find((t) => t.props.label === label)!.props.checked;
+    return { dots: checked('Titik penanda'), arrows: checked('Panah') };
+  };
+  assert.deepStrictEqual(toggles('slide'), { dots: true, arrows: true });
+  assert.deepStrictEqual(toggles('slidePreview'), { dots: true, arrows: true });
+  assert.deepStrictEqual(toggles('slideDown4'), { dots: true, arrows: false });
+  assert.deepStrictEqual(toggles('slideLeft4'), { dots: false, arrows: false });
+});
+
+test('Atur: "Posisi" is hidden for a flow gallery, shown for one in free/sticky mode so it can be set back', () => {
+  const atur = (element: CanvasElement) =>
+    renderToStaticMarkup(
+      React.createElement(BlocksElementAtur, {
+        block: { id: 'b-1', kind: 'gallery', label: 'Galeri', height: { mode: 'auto' }, elements: [element] } as never,
+        element,
+        dispatch: () => {},
+      }),
+    );
+  assert.doesNotMatch(atur(gallery({ positionMode: 'flow' })), /Posisi/);
+  assert.match(atur(gallery({ positionMode: 'free' })), /Posisi/);
+  assert.match(atur(gallery({ positionMode: 'sticky' } as Partial<CanvasElement>)), /Posisi/);
+  assert.match(atur(photo({ positionMode: 'flow' })), /Posisi/);
+});

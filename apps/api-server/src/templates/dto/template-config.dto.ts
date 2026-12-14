@@ -14,6 +14,7 @@ import {
   Min,
   ValidateNested,
   ArrayMaxSize,
+  ArrayUnique,
   Equals,
 } from 'class-validator';
 
@@ -550,6 +551,62 @@ export class CanvasElementDto {
   @Min(0)
   @Max(100)
   focalY?: number;
+
+  @IsOptional()
+  @IsIn(['slide', 'slidePreview', 'slideDown4', 'slideLeft4', 'grid2', 'grid3', 'masonry'])
+  galleryLayout?: 'slide' | 'slidePreview' | 'slideDown4' | 'slideLeft4' | 'grid2' | 'grid3' | 'masonry';
+
+  @IsOptional()
+  @IsIn(['original', '1:1', '4:5', '3:4', '16:9'])
+  galleryAspect?: 'original' | '1:1' | '4:5' | '3:4' | '16:9';
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(24)
+  galleryGapPx?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(32)
+  galleryRadiusPx?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  galleryAutoplay?: boolean;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(2)
+  @Max(10)
+  galleryIntervalSec?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  galleryDots?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  galleryArrows?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  galleryShowTitle?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  galleryTitle?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(24)
+  @ArrayUnique()
+  @IsInt({ each: true })
+  @Min(0, { each: true })
+  @Max(23, { each: true })
+  sampleImageOrders?: number[];
 
   @IsOptional()
   @IsNumber()

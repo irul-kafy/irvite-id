@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PREVIEW_ASSET_LIMITS, selectPreviewAssets } from './preview-assets';
+import { PREVIEW_ASSET_LIMITS, referencedImageOrders, selectPreviewAssets } from './preview-assets';
 import type { TemplateConfigV1 } from './template-studio-model';
 
 const MB = 1024 * 1024;
@@ -65,4 +65,16 @@ test('selectPreviewAssets', async (t) => {
     assert.deepEqual(out.assets.map((x) => x.slot), ['music']);
     assert.equal(out.dropped, 2);
   });
+});
+
+test('gallery sampleImageOrders count as referenced photos', () => {
+  const cfg = {
+    version: 1,
+    layoutMode: 'blocks',
+    canvasElements: [{ id: 'g0', kind: 'gallery', sampleImageOrders: [3] }],
+    blocks: [{ id: 'b', elements: [{ id: 'g', kind: 'gallery', sampleImageOrders: [1, 3] }] }],
+  } as unknown as TemplateConfigV1;
+  assert.deepEqual([...referencedImageOrders(cfg)].sort(), [1, 3]);
+  const out = selectPreviewAssets(cfg, [a('image', 0), a('image', 1), a('image', 2), a('image', 3)]);
+  assert.deepEqual(out.assets.map((x) => x.order), [1, 3]);
 });

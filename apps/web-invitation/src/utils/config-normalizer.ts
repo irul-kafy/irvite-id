@@ -6,6 +6,8 @@ import type {
   CanvasElement,
   CanvasElementKind,
   CanvasWidgetKey,
+  GalleryAspect,
+  GalleryLayout,
   StudioBlockKind,
 } from "../preview/preview-types";
 
@@ -174,6 +176,23 @@ export interface NormalizedCanvasElement {
   /** Photo focal point in percent (0..100). Undefined = centred (50). */
   focalX?: number;
   focalY?: number;
+  /** Gallery widget settings (only meaningful on widgetKey 'gallery'). */
+  galleryLayout?: GalleryLayout;
+  galleryAspect?: GalleryAspect;
+  /** 0..24 */
+  galleryGapPx?: number;
+  /** 0..32 */
+  galleryRadiusPx?: number;
+  galleryAutoplay?: boolean;
+  /** 2..10 */
+  galleryIntervalSec?: number;
+  galleryDots?: boolean;
+  galleryArrows?: boolean;
+  galleryShowTitle?: boolean;
+  /** max 60 chars */
+  galleryTitle?: string;
+  /** Sample photo orders for the studio preview (max 24, 0..23, unique). */
+  sampleImageOrders?: number[];
   /** Photo border width px (0..40). Undefined = renderer default 0. */
   borderWidthPx?: number;
   /** `#RRGGBB` or `#RRGGBBAA`. */
@@ -304,6 +323,45 @@ function optClamp(val: unknown, min: number, max: number): number | undefined {
     : undefined;
 }
 
+const GALLERY_LAYOUTS: readonly GalleryLayout[] = [
+  "slide", "slidePreview", "slideDown4", "slideLeft4", "grid2", "grid3", "masonry",
+];
+const GALLERY_ASPECTS: readonly GalleryAspect[] = ["original", "1:1", "4:5", "3:4", "16:9"];
+const MAX_SAMPLE_ORDERS = 24;
+
+function optOneOf<T extends string>(val: unknown, allowed: readonly T[]): T | undefined {
+  return typeof val === "string" && (allowed as readonly string[]).includes(val)
+    ? (val as T)
+    : undefined;
+}
+
+function optBool(val: unknown): boolean | undefined {
+  return typeof val === "boolean" ? val : undefined;
+}
+
+function optTrimmed(val: unknown, max: number): string | undefined {
+  return typeof val === "string" ? val.trim().slice(0, max) : undefined;
+}
+
+/** Keeps valid integers 0..23, drops duplicates and junk, keeps order. */
+function normalizeSampleOrders(val: unknown): number[] | undefined {
+  if (!Array.isArray(val)) return undefined;
+  const out: number[] = [];
+  for (const n of val) {
+    if (
+      typeof n === "number" &&
+      Number.isInteger(n) &&
+      n >= 0 &&
+      n < BLOCK_LIMITS.maxImageAssets &&
+      !out.includes(n)
+    ) {
+      out.push(n);
+    }
+    if (out.length >= MAX_SAMPLE_ORDERS) break;
+  }
+  return out;
+}
+
 function normalizeGradient(val: unknown): { from: string; to: string; angle: number } | undefined {
   if (!isRecord(val)) return undefined;
   const from = hexOrUndef(val.from);
@@ -426,6 +484,17 @@ function normalizeBlockElement(item: Record<string, unknown>, index: number): No
     cornerRadiusPx: optClamp(item.cornerRadiusPx, 0, 200),
     focalX: optClamp(item.focalX, 0, 100),
     focalY: optClamp(item.focalY, 0, 100),
+    galleryLayout: optOneOf(item.galleryLayout, GALLERY_LAYOUTS),
+    galleryAspect: optOneOf(item.galleryAspect, GALLERY_ASPECTS),
+    galleryGapPx: optClamp(item.galleryGapPx, 0, 24),
+    galleryRadiusPx: optClamp(item.galleryRadiusPx, 0, 32),
+    galleryAutoplay: optBool(item.galleryAutoplay),
+    galleryIntervalSec: optClamp(item.galleryIntervalSec, 2, 10),
+    galleryDots: optBool(item.galleryDots),
+    galleryArrows: optBool(item.galleryArrows),
+    galleryShowTitle: optBool(item.galleryShowTitle),
+    galleryTitle: optTrimmed(item.galleryTitle, 60),
+    sampleImageOrders: normalizeSampleOrders(item.sampleImageOrders),
     borderWidthPx: optClamp(item.borderWidthPx, 0, 40),
     borderColor: hexAlphaOrUndef(item.borderColor),
     fit: item.fit === "cover" || item.fit === "contain" ? item.fit : undefined,

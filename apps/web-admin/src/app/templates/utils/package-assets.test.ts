@@ -196,3 +196,19 @@ test('packageAssetTotalError', () => {
   assert.match(message ?? '', /^Total aset 31 MB melebihi batas 30 MB/);
   assert.equal(packageAssetTotalError([]), null);
 });
+
+test('remapConfigAssetOrders remaps gallery sampleImageOrders', () => {
+  const gallery = (sampleImageOrders?: number[]) => ({ id: 'g', kind: 'gallery', ...(sampleImageOrders ? { sampleImageOrders } : {}) });
+  const config = {
+    version: 1,
+    layoutMode: 'blocks',
+    canvasElements: [gallery([7])],
+    blocks: [{ id: 'b', elements: [gallery([5, 7, 2, 5])] }],
+  } as unknown as TemplateConfigV1;
+  const out = remapConfigAssetOrders(config, new Map([[2, 0], [5, 1]]), new Map()) as unknown as {
+    canvasElements: Array<{ sampleImageOrders?: number[] }>;
+    blocks: Array<{ elements: Array<{ sampleImageOrders?: number[] }> }>;
+  };
+  assert.deepEqual(out.blocks[0].elements[0].sampleImageOrders, [1, 0]);
+  assert.ok(!('sampleImageOrders' in out.canvasElements[0]));
+});

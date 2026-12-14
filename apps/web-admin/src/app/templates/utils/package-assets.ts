@@ -103,8 +103,26 @@ function withOrder<T extends object, K extends keyof T>(obj: T, key: K, value: n
   return next;
 }
 
+/** Remapped sample orders in sequence, without dropped or duplicate ones; undefined when none remain. */
+function remapSampleOrders(orders: readonly number[], image: OrderRemap): number[] | undefined {
+  const mapped = [...new Set(orders.map(image).filter((o): o is number => o !== undefined))];
+  return mapped.length > 0 ? mapped : undefined;
+}
+
 function remapElement(el: CanvasElement, image: OrderRemap, ornament: OrderRemap): CanvasElement {
   let next = el;
+  if (el.sampleImageOrders !== undefined) {
+    const mapped = remapSampleOrders(el.sampleImageOrders, image);
+    const unchanged =
+      mapped !== undefined &&
+      mapped.length === el.sampleImageOrders.length &&
+      mapped.every((o, i) => o === el.sampleImageOrders?.[i]);
+    if (!unchanged) {
+      next = { ...next };
+      if (mapped === undefined) delete next.sampleImageOrders;
+      else next.sampleImageOrders = mapped;
+    }
+  }
   if (el.imageAssetOrder !== undefined) next = withOrder(next, 'imageAssetOrder', image(el.imageAssetOrder));
   if (el.assetOrder !== undefined) next = withOrder(next, 'assetOrder', ornament(el.assetOrder));
   return next;

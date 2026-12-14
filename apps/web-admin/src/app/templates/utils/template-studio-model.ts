@@ -97,6 +97,16 @@ export interface TemplateSampleData {
   musicLabel?: string;
 }
 
+export type GalleryLayout =
+  | 'slide'
+  | 'slidePreview'
+  | 'slideDown4'
+  | 'slideLeft4'
+  | 'grid2'
+  | 'grid3'
+  | 'masonry';
+export type GalleryAspect = 'original' | '1:1' | '4:5' | '3:4' | '16:9';
+
 export type CanvasElementKind =
   | 'text'
   | 'photoFrame'
@@ -168,6 +178,23 @@ export interface CanvasElement {
   /** Photo focal point in percent (0..100). default 50. */
   focalX?: number;
   focalY?: number;
+  /** Gallery widget settings (only meaningful on widgetKey 'gallery'). */
+  galleryLayout?: GalleryLayout;
+  galleryAspect?: GalleryAspect;
+  /** 0..24 */
+  galleryGapPx?: number;
+  /** 0..32 */
+  galleryRadiusPx?: number;
+  galleryAutoplay?: boolean;
+  /** 2..10 */
+  galleryIntervalSec?: number;
+  galleryDots?: boolean;
+  galleryArrows?: boolean;
+  galleryShowTitle?: boolean;
+  /** max 60 chars */
+  galleryTitle?: string;
+  /** Sample photo orders for the studio preview (max 24, 0..23, unique). */
+  sampleImageOrders?: number[];
   /** Photo border width in px (0..40, default 0). */
   borderWidthPx?: number;
   /** `#RRGGBB` or `#RRGGBBAA`. */

@@ -157,3 +157,8 @@ test('createElementPreset centres on the drop point using an overridden box size
   // near the top the box is clamped at 0, never negative
   assert.equal(createElementPreset('photo', THEME, { yPx: 100, blockHeightPx: 3000 }, { width: 240, heightPx: 1920 }).y, 0);
 });
+
+test('gallery preset starts with the grid2 layout; other widgets have none', () => {
+  assert.strictEqual(createElementPreset('gallery', THEME).galleryLayout, 'grid2');
+  assert.strictEqual(createElementPreset('map', THEME).galleryLayout, undefined);
+});

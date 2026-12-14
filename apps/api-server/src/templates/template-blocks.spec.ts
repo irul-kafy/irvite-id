@@ -154,6 +154,44 @@ describe('blocks DTO', () => {
     expect(dtoErrors(withEl({ focalY: -1 })).length).toBeGreaterThan(0);
   });
 
+  it('accepts gallery fields and rejects bad ones', () => {
+    const withEl = (extra: Record<string, unknown>) => {
+      const cfg = blocksConfig();
+      Object.assign(cfg.blocks[0].elements[0], extra);
+      return cfg;
+    };
+    expect(
+      dtoErrors(
+        withEl({
+          galleryLayout: 'slidePreview',
+          galleryAspect: '4:5',
+          galleryGapPx: 12,
+          galleryRadiusPx: 16,
+          galleryAutoplay: true,
+          galleryIntervalSec: 5,
+          galleryDots: true,
+          galleryArrows: false,
+          galleryShowTitle: true,
+          galleryTitle: 'Galeri Kami',
+          sampleImageOrders: [0, 5, 23],
+        }),
+      ),
+    ).toHaveLength(0);
+    expect(dtoErrors(withEl({ galleryLayout: 'carousel' })).length).toBeGreaterThan(0);
+    expect(dtoErrors(withEl({ galleryAspect: '2:1' })).length).toBeGreaterThan(0);
+    expect(dtoErrors(withEl({ galleryGapPx: 30 })).length).toBeGreaterThan(0);
+    expect(dtoErrors(withEl({ galleryRadiusPx: 33 })).length).toBeGreaterThan(0);
+    expect(dtoErrors(withEl({ galleryIntervalSec: 1 })).length).toBeGreaterThan(0);
+    expect(dtoErrors(withEl({ galleryIntervalSec: 11 })).length).toBeGreaterThan(0);
+    expect(dtoErrors(withEl({ galleryTitle: 'x'.repeat(61) })).length).toBeGreaterThan(0);
+    expect(dtoErrors(withEl({ sampleImageOrders: [24] })).length).toBeGreaterThan(0);
+    expect(dtoErrors(withEl({ sampleImageOrders: [1.5] })).length).toBeGreaterThan(0);
+    expect(dtoErrors(withEl({ sampleImageOrders: [2, 2] })).length).toBeGreaterThan(0);
+    expect(
+      dtoErrors(withEl({ sampleImageOrders: Array.from({ length: 25 }, (_, i) => i) })).length,
+    ).toBeGreaterThan(0);
+  });
+
   it('rejects a non-hex color in a block element', () => {
     const cfg = blocksConfig();
     cfg.blocks[0].elements[0].color = 'red';

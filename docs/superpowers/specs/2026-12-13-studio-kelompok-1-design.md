@@ -261,3 +261,14 @@ Tahap 1 dinyatakan selesai, tetapi saat dipakai pengguna ternyata banyak yang ru
   - **B1, Foto:** poin 1–4 (ganti foto dari elemen, seret dari Aset, atur potongan, unggah lalu taruh).
   - **B2, Galeri + layar penuh:** poin 5–6.
   - **B3, Video:** poin 7.
+
+## 14. Keputusan Fase B2 (14 Desember 2026)
+- **Galeri ikut alur bagian** (keputusan pengguna). Galeri melebar penuh di bagian dan bagian memanjang mengikuti jumlah foto. Ini menggantikan "elemen bebas" di 7.3. Posisi Bebas tidak ditawarkan untuk galeri.
+- **Foto contoh dipilih per galeri dari Aset** (`sampleImageOrders`), karena Aset juga berisi foto latar dan tekstur. Tanpa pilihan, pratinjau menampilkan kotak kosong. Undangan asli selalu memakai foto galeri acara.
+- **Perbesar foto biasa (aksi `zoomPhoto`) ikut Fase D.** Di B2, layar penuh hanya untuk foto galeri. Komponen layar penuhnya dipakai ulang di Fase D.
+- **Galeri lama tidak berubah sendiri.** Widget galeri tanpa `galleryLayout` tetap tampil seperti sekarang. Tata letak baru berlaku setelah penulis memilihnya, dan galeri yang baru ditambah langsung memakai `grid2` **(Keputusan Claude)**.
+- **Rasio foto per tata letak (Keputusan Claude):**
+  - `masonry` selalu memakai rasio asli.
+  - `slideLeft4` selalu 1:2 (foto memanjang).
+  - "Asli" pada `slide` / `slidePreview` berarti foto utuh di bingkai 4:5.
+  - Pada kisi dan `slideDown4`, "Asli" tidak ditawarkan, supaya baris tidak berlubang.

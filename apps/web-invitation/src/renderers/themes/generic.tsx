@@ -35,7 +35,9 @@ import { InteractiveBlockElementBox } from '../blocks/InteractiveBlockElementBox
 import { resolvePhotoFrameSrc } from '../blocks/photo-frame';
 import { PhotoFrame } from '../blocks/PhotoFrame';
 import { scrollToBlockForAction } from '../blocks/button-actions';
-import type { CanvasWidgetKey } from '../../preview/preview-types';
+import { Gallery, type GalleryProps } from '../blocks/Gallery';
+import { GalleryLightbox } from '../blocks/GalleryLightbox';
+import { galleryMediaPhotos, galleryPhotosFor, gallerySettings } from '../blocks/gallery-model';
 import './generic-theme.css';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -108,6 +110,24 @@ export function QrPlaceholder() {
       <p className="gt-qr-placeholder__label">Guest QR Code</p>
       <p className="gt-qr-placeholder__sub">Your unique QR will appear here</p>
     </div>
+  );
+}
+
+// ── Layout Gallery (with fullscreen viewer) ────────────────────────────────────
+
+/** One gallery and its own fullscreen viewer state. Never opens while the studio is editing. */
+function LayoutGallery(props: Omit<GalleryProps, 'onOpenPhoto'>) {
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const canOpen = !props.editing && !props.isPlaceholder;
+  // Forget a photo opened before the gate closed, so the viewer can't reappear on its own.
+  if (!canOpen && openIndex !== null) setOpenIndex(null);
+  return (
+    <>
+      <Gallery {...props} onOpenPhoto={setOpenIndex} />
+      {openIndex !== null && canOpen && (
+        <GalleryLightbox photos={props.photos} startIndex={openIndex} onClose={() => setOpenIndex(null)} />
+      )}
+    </>
   );
 }
 
@@ -994,7 +1014,7 @@ export default function GenericTheme({
 
       case 'widget':
         // Legacy canvas widgets never rendered; keep that output unchanged.
-        return isBlocksLayout && el.widgetKey ? renderWidget(el.widgetKey) : null;
+        return isBlocksLayout && el.widgetKey ? renderWidget(el) : null;
 
       default:
         return null;
@@ -1049,6 +1069,33 @@ export default function GenericTheme({
           Galeri
         </h2>
         {galleryItems.length > 0 ? <MediaGallery media={galleryItems} /> : <GalleryPlaceholder />}
+      </section>
+    );
+  };
+
+  /** Gallery widget with a chosen `galleryLayout` (blocks only). */
+  const renderLayoutGallery = (el: NormalizedCanvasElement) => {
+    const photos = galleryPhotosFor({
+      isPreview,
+      mediaPhotos: galleryMediaPhotos(media, mediaBySlot),
+      sampleImageOrders: el.sampleImageOrders,
+      resolveImageAsset,
+    });
+    if (photos.length === 0 && !isPreview) return null;
+    const settings = gallerySettings(el);
+    return (
+      <section className="gt-gallery-wrapper">
+        {settings.showTitle && (
+          <h2 className={`gt-section-title ${headingFontClass}`} style={{ color: primaryColor }}>
+            {settings.title}
+          </h2>
+        )}
+        <LayoutGallery
+          settings={settings}
+          photos={photos}
+          isPlaceholder={photos.length === 0}
+          editing={isPreview && Boolean(onSelectLayer)}
+        />
       </section>
     );
   };
@@ -1112,14 +1159,15 @@ export default function GenericTheme({
   );
 
   /** Block widgets; null when the widget has nothing to show (same gates as legacy). */
-  const renderWidget = (key: CanvasWidgetKey): React.ReactNode | null => {
-    switch (key) {
+  const renderWidget = (el: NormalizedCanvasElement): React.ReactNode | null => {
+    switch (el.widgetKey) {
       case 'eventDetails':
         return renderEventDetails();
       case 'countdown':
         return renderCountdown();
       case 'gallery':
-        return renderGallery();
+        // No galleryLayout: today's markup, unchanged (published invitations stay as they are).
+        return el.galleryLayout ? renderLayoutGallery(el) : renderGallery();
       case 'map':
         return renderLocation();
       case 'rsvp':

@@ -243,6 +243,207 @@ describe('GenericTheme blocks branch', () => {
     assert.doesNotMatch(block, /data-element-id="wg"/);
   });
 
+  it('gallery widget without galleryLayout renders byte-identical legacy markup', () => {
+    const config = blocksConfig([
+      coverBlock,
+      { id: 'gl', kind: 'gallery', label: 'Galeri', elements: [
+        { ...textEl('g1'), kind: 'widget', widgetKey: 'gallery', sampleImageOrders: [0] },
+      ] },
+    ]);
+    const media = [
+      { type: 'PHOTO', order: 0, src: '/media/a.jpg' },
+      { type: 'VIDEO', order: 1, src: '/media/b.mp4' },
+      { type: 'PHOTO', order: 2, src: '/media/c.jpg' },
+    ];
+    const pub = render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config, assets }, media }, isOpened: true });
+    matchFixture('blocks-gallery-legacy-public', blockHtml(pub, 'gl'));
+    const prev = render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config, assets }, media: [] }, isPreview: true });
+    matchFixture('blocks-gallery-legacy-preview', blockHtml(prev, 'gl'));
+  });
+
+  describe('gallery widget with galleryLayout', () => {
+    const galleryCfg = (extra: Record<string, unknown>) =>
+      blocksConfig([
+        coverBlock,
+        { id: 'gl', kind: 'gallery', label: 'Galeri', elements: [
+          { ...textEl('g1'), kind: 'widget', widgetKey: 'gallery', ...extra },
+        ] },
+      ]);
+    const renderGl = (extra: Record<string, unknown>, opts: { isPreview?: boolean; media?: unknown[] } = {}) =>
+      blockHtml(
+        render({
+          data: { event: baseEvent, template: { themeCode: 'GENERIC', config: galleryCfg(extra), assets }, media: opts.media ?? [] },
+          isPreview: opts.isPreview ?? false,
+          isOpened: true,
+        }),
+        'gl',
+      );
+
+    it('preview grid3 shows resolvable sample photos as lazy buttons', () => {
+      const html = renderGl({ galleryLayout: 'grid3', sampleImageOrders: [0, 7] }, { isPreview: true });
+      assert.match(html, /gt-gallery__grid--grid3/);
+      const cells = html.match(/<button type="button" class="gt-gallery__cell"/g) ?? [];
+      assert.equal(cells.length, 1);
+      assert.match(html, /<img[^>]*src="\/templates\/img0.jpg"/);
+      assert.match(html, /alt="Foto galeri 1"/);
+      assert.match(html, /loading="lazy"/);
+      assert.match(html, /decoding="async"/);
+      assert.match(html, /<h2 class="gt-section-title font-playfair"[^>]*>Galeri<\/h2>/);
+      assert.doesNotMatch(html, /media-gallery|gt-gallery-placeholder/);
+    });
+
+    it('preview without resolvable samples shows placeholderCount placeholder cells', () => {
+      const html = renderGl({ galleryLayout: 'grid3', sampleImageOrders: [9] }, { isPreview: true });
+      assert.equal((html.match(/gt-gallery__cell--placeholder/g) ?? []).length, 6);
+      assert.doesNotMatch(html, /<img/);
+      assert.equal((renderGl({ galleryLayout: 'grid2' }, { isPreview: true }).match(/gt-gallery__cell--placeholder/g) ?? []).length, 4);
+    });
+
+    it('public page uses gallery-slot PHOTO media only and renders nothing without photos', () => {
+      const media = [
+        { type: 'PHOTO', slot: 'gallery', order: 0, src: '/media/a.jpg' },
+        { type: 'VIDEO', slot: 'gallery', order: 1, src: '/media/b.mp4' },
+      ];
+      const html = renderGl({ galleryLayout: 'grid2', sampleImageOrders: [0] }, { media });
+      assert.match(html, /src="\/api-proxy\/media\/a.jpg"/);
+      assert.doesNotMatch(html, /b\.mp4|<video|templates\/img0/);
+      const empty = renderGl({ galleryLayout: 'grid2' }, { media: [media[1]] });
+      assert.doesNotMatch(empty, /gt-gallery|data-element-id="g1"/);
+    });
+
+    it('public page never shows QRIS, hero or slotless photos in a layout gallery', () => {
+      const media = [
+        { type: 'PHOTO', slot: 'qris', order: 0, src: '/media/qris.png' },
+        { type: 'PHOTO', slot: 'hero', order: 1, src: '/media/hero.jpg' },
+        { type: 'PHOTO', order: 2, src: '/media/loose.jpg' },
+        { type: 'PHOTO', slot: 'gallery', order: 3, src: '/media/g1.jpg' },
+      ];
+      const html = renderGl({ galleryLayout: 'grid2' }, { media });
+      assert.match(html, /src="\/api-proxy\/media\/g1.jpg"/);
+      assert.doesNotMatch(html, /qris\.png|hero\.jpg|loose\.jpg/);
+      assert.equal((html.match(/<button type="button" class="gt-gallery__cell"/g) ?? []).length, 1);
+      const onlyOthers = renderGl({ galleryLayout: 'grid2' }, { media: media.slice(0, 3) });
+      assert.doesNotMatch(onlyOthers, /gt-gallery/);
+    });
+
+    it('a blank title renders no heading', () => {
+      const html = renderGl({ galleryLayout: 'grid2', galleryTitle: '  ', sampleImageOrders: [0] }, { isPreview: true });
+      assert.doesNotMatch(html, /<h2/);
+      assert.match(html, /gt-gallery__grid--grid2/);
+    });
+
+    it('title, gap, radius and aspect come from settings', () => {
+      const html = renderGl(
+        { galleryLayout: 'grid2', galleryAspect: '16:9', galleryGapPx: 4, galleryRadiusPx: 0, galleryTitle: 'Momen Kami', sampleImageOrders: [0] },
+        { isPreview: true },
+      );
+      assert.match(html, />Momen Kami<\/h2>/);
+      assert.match(html, /--gt-gallery-gap:4px/);
+      assert.match(html, /--gt-gallery-radius:0px/);
+      assert.match(html, /--gt-gallery-aspect:16 \/ 9/);
+      const noTitle = renderGl({ galleryLayout: 'grid2', galleryShowTitle: false, sampleImageOrders: [0] }, { isPreview: true });
+      assert.doesNotMatch(noTitle, /<h2/);
+    });
+
+    it('masonry uses original aspect', () => {
+      const masonry = renderGl({ galleryLayout: 'masonry', galleryAspect: '1:1', sampleImageOrders: [0] }, { isPreview: true });
+      assert.match(masonry, /gt-gallery__grid--masonry/);
+      assert.match(masonry, /--gt-gallery-aspect:auto/);
+    });
+
+    describe('slide layouts', () => {
+      const photoMedia = (n: number) =>
+        Array.from({ length: n }, (_, i) => ({ type: 'PHOTO', slot: 'gallery', order: i, src: `/media/p${i}.jpg` }));
+      const count = (html: string, re: RegExp) => (html.match(re) ?? []).length;
+
+      it('slide: horizontal scroll-snap track, one photo per page, dots and arrows', () => {
+        const html = renderGl({ galleryLayout: 'slide' }, { media: photoMedia(3) });
+        assert.doesNotMatch(html, /gt-gallery__grid/);
+        assert.match(html, /class="gt-gallery__track gt-gallery__track--x"/);
+        assert.equal(count(html, /class="gt-gallery__page"/g), 3);
+        assert.equal(count(html, /<button type="button" class="gt-gallery__cell"/g), 3);
+        assert.match(html, /--gt-gallery-aspect:4 \/ 5/);
+        assert.match(html, /loading="lazy"/);
+        for (const n of [1, 2, 3]) assert.match(html, new RegExp(`<button[^>]*aria-label="Ke foto ${n}"`));
+        assert.match(html, /<button[^>]*aria-label="Foto sebelumnya"/);
+        assert.match(html, /<button[^>]*aria-label="Foto berikutnya"/);
+        assert.match(html, /aria-label="Ke foto 1"[^>]*aria-current="true"|aria-current="true"[^>]*aria-label="Ke foto 1"/);
+        // The first-page arrow stays focusable: aria-disabled, never the disabled attribute.
+        assert.match(html, /aria-label="Foto sebelumnya" aria-disabled="true"/);
+        assert.doesNotMatch(html, /aria-label="Foto berikutnya" aria-disabled/);
+        assert.doesNotMatch(html, /\sdisabled=""/);
+      });
+
+      it('slide with original aspect shows the whole photo in a 4:5 frame', () => {
+        const html = renderGl({ galleryLayout: 'slide', galleryAspect: 'original' }, { media: photoMedia(2) });
+        assert.match(html, /--gt-gallery-aspect:4 \/ 5/);
+        assert.match(html, /gt-gallery__cell gt-gallery__cell--contain/);
+        const square = renderGl({ galleryLayout: 'slide', galleryAspect: '1:1' }, { media: photoMedia(2) });
+        assert.match(square, /--gt-gallery-aspect:1 \/ 1/);
+        assert.doesNotMatch(square, /gt-gallery__cell--contain/);
+      });
+
+      it('slideDown4 pages 4 photos vertically; slideLeft4 pages 4 tall photos sideways', () => {
+        const down = renderGl({ galleryLayout: 'slideDown4' }, { media: photoMedia(9) });
+        assert.match(down, /gt-gallery__track gt-gallery__track--y/);
+        assert.equal(count(down, /class="gt-gallery__page"/g), 3);
+        assert.match(down, /--gt-gallery-ratio:1\.25/);
+        // slideDown4 pages by dots (on by default) and sideways swipe; arrows stay off by default.
+        assert.equal(count(down, /aria-label="Ke foto \d+"/g), 3);
+        assert.doesNotMatch(down, /Foto sebelumnya/);
+        const left = renderGl({ galleryLayout: 'slideLeft4' }, { media: photoMedia(8) });
+        assert.match(left, /gt-gallery__track gt-gallery__track--x/);
+        assert.equal(count(left, /class="gt-gallery__page"/g), 2);
+        assert.match(left, /--gt-gallery-aspect:1 \/ 2/);
+      });
+
+      it('dots and arrows follow settings and hide with one page', () => {
+        const off = renderGl({ galleryLayout: 'slide', galleryDots: false, galleryArrows: false }, { media: photoMedia(3) });
+        assert.doesNotMatch(off, /Ke foto|Foto sebelumnya|Foto berikutnya/);
+        const one = renderGl({ galleryLayout: 'slideDown4', galleryDots: true, galleryArrows: true }, { media: photoMedia(4) });
+        assert.doesNotMatch(one, /Ke foto|Foto sebelumnya|Foto berikutnya/);
+      });
+
+      it('slidePreview adds a thumbnail strip with the active one marked', () => {
+        const html = renderGl({ galleryLayout: 'slidePreview', galleryDots: false }, { media: photoMedia(3) });
+        assert.equal(count(html, /class="gt-gallery__thumb( gt-gallery__thumb--active)?"/g), 3);
+        assert.equal(count(html, /gt-gallery__thumb--active/g), 1);
+        assert.match(html, /class="gt-gallery__thumb gt-gallery__thumb--active"[^>]*aria-label="Ke foto 1"/);
+        assert.doesNotMatch(renderGl({ galleryLayout: 'slide' }, { media: photoMedia(3) }), /gt-gallery__thumb/);
+      });
+
+      it('preview without photos shows one page of placeholders, no controls', () => {
+        const html = renderGl({ galleryLayout: 'slideDown4' }, { isPreview: true });
+        assert.equal(count(html, /gt-gallery__cell--placeholder/g), 4);
+        assert.equal(count(html, /class="gt-gallery__page"/g), 1);
+        assert.doesNotMatch(html, /Ke foto|Foto sebelumnya|gt-gallery__thumb/);
+      });
+    });
+  });
+
+  it('blocks.css: the slideDown4 track never takes page scroll', () => {
+    const css = readFileSync(path.join(__dirname, 'blocks.css'), 'utf8');
+    const rule = /\.gt-gallery__track--y\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    assert.match(rule, /overflow-y:\s*hidden/);
+    assert.match(rule, /touch-action:\s*pan-y/);
+    assert.doesNotMatch(rule, /overflow-y:\s*auto/);
+  });
+
+  it('blocks.css styles the gallery grids', () => {
+    const css = readFileSync(path.join(__dirname, 'blocks.css'), 'utf8');
+    assert.match(css, /\.gt-gallery__grid--grid3\s*\{[^}]*repeat\(3/);
+    assert.match(css, /\.gt-gallery__grid--masonry\s*\{[^}]*columns:/);
+    assert.match(css, /break-inside:\s*avoid/);
+  });
+
+  it('blocks.css: masonry has no gap after the last cell; slide tracks scroll-snap', () => {
+    const css = readFileSync(path.join(__dirname, 'blocks.css'), 'utf8');
+    assert.match(css, /\.gt-gallery__grid--masonry \.gt-gallery__cell:last-child\s*\{[^}]*margin-bottom:\s*0/);
+    assert.match(css, /\.gt-gallery__track--x\s*\{[^}]*scroll-snap-type:\s*x mandatory/);
+    assert.match(css, /\.gt-gallery__track--y\s*\{[^}]*scroll-snap-type:\s*y mandatory/);
+    assert.match(css, /\.gt-gallery__thumb\s*\{[^}]*width:\s*56px[^}]*height:\s*56px/);
+  });
+
   it('desktop column is capped at 480px over the theme background', () => {
     const html = render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config: blocksConfig([coverBlock]), assets } } });
     assert.match(html, /gt-blocks-page[^>]*background-color:#fff8f0/);
