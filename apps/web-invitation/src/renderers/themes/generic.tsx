@@ -39,7 +39,7 @@ import { Gallery, type GalleryProps } from '../blocks/Gallery';
 import { GalleryLightbox } from '../blocks/GalleryLightbox';
 import { galleryMediaPhotos, galleryPhotosFor, gallerySettings } from '../blocks/gallery-model';
 import { LazyVideo } from '../blocks/LazyVideo';
-import { musicActionFor, videoBoxStyle } from '../blocks/video-model';
+import { INITIAL_VIDEO_SOUND, videoBoxStyle, videoSoundReducer, type VideoSoundEvent } from '../blocks/video-model';
 import './generic-theme.css';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -607,25 +607,34 @@ interface MusicControl {
 function MusicFab({
   audioSrc,
   controlRef,
+  onUserToggle,
 }: {
   audioSrc?: string;
   controlRef?: React.MutableRefObject<MusicControl | null>;
+  /** The user pressed the button: their choice wins over a resume after a video. */
+  onUserToggle?: () => void;
 }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
+  // Bumped on every play or pause request; a play that resolves after a newer request is stale.
+  const requestRef = useRef(0);
 
   useEffect(() => {
     if (!controlRef) return;
     controlRef.current = {
       isPlaying: () => Boolean(audioRef.current && !audioRef.current.paused),
       pause: () => {
+        requestRef.current += 1;
         audioRef.current?.pause();
         setPlaying(false);
       },
       resume: () => {
+        const request = ++requestRef.current;
         audioRef.current
           ?.play()
-          .then(() => setPlaying(true))
+          .then(() => {
+            if (request === requestRef.current) setPlaying(true);
+          })
           .catch(() => undefined);
       },
     };
@@ -644,19 +653,22 @@ function MusicFab({
 
   const toggle = useCallback(() => {
     if (!audioRef.current) return;
+    onUserToggle?.();
+    const request = ++requestRef.current;
     if (playing) {
       audioRef.current.pause();
       setPlaying(false);
       showToast('Musik dijeda');
     } else {
       audioRef.current.play().then(() => {
+        if (request !== requestRef.current) return;
         setPlaying(true);
         showToast('Memutar musik...');
       }).catch(() => {
         showToast('Tidak dapat memutar musik');
       });
     }
-  }, [playing, showToast]);
+  }, [playing, showToast, onUserToggle]);
 
   if (!audioSrc) return null;
 
@@ -885,27 +897,17 @@ export default function GenericTheme({
     setIsOpened(true);
   }, []);
 
-  // A `tap` video with sound pauses the music; the last one to stop resumes it, only if it
-  // was playing before.
+  // `tap` videos with sound pause the music; the last one to stop resumes it, only if a video
+  // paused it and the user has not toggled the music since (see videoSoundReducer).
   const musicControlRef = useRef<MusicControl | null>(null);
-  const soundVideosRef = useRef(0);
-  const musicPausedForVideoRef = useRef(false);
-  const handleVideoSoundStart = useCallback(() => {
-    soundVideosRef.current += 1;
-    if (soundVideosRef.current > 1) return;
-    const music = musicControlRef.current;
-    if (musicActionFor('videoPlay', { musicWasPlaying: Boolean(music?.isPlaying()) }) === 'pause') {
-      music?.pause();
-      musicPausedForVideoRef.current = true;
-    }
+  const videoSoundRef = useRef(INITIAL_VIDEO_SOUND);
+  const dispatchVideoSound = useCallback((event: VideoSoundEvent) => {
+    const out = videoSoundReducer(videoSoundRef.current, event);
+    videoSoundRef.current = out.state;
+    if (out.music === 'pause') musicControlRef.current?.pause();
+    else if (out.music === 'resume') musicControlRef.current?.resume();
   }, []);
-  const handleVideoSoundStop = useCallback(() => {
-    soundVideosRef.current = Math.max(0, soundVideosRef.current - 1);
-    if (soundVideosRef.current > 0) return;
-    const action = musicActionFor('videoPauseOrEnd', { musicWasPlaying: musicPausedForVideoRef.current });
-    musicPausedForVideoRef.current = false;
-    if (action === 'resume') musicControlRef.current?.resume();
-  }, []);
+  const handleMusicUserToggle = useCallback(() => dispatchVideoSound({ type: 'musicToggledByUser' }), [dispatchVideoSound]);
 
   const resolvedQrUrl =
     canonicalUrl ||
@@ -1097,8 +1099,10 @@ export default function GenericTheme({
               mode={el.videoMode ?? 'autoplay'}
               fit={el.videoFit ?? 'cover'}
               editing={editing}
-              onSoundStart={handleVideoSoundStart}
-              onSoundStop={handleVideoSoundStop}
+              onSoundStart={() =>
+                dispatchVideoSound({ type: 'start', id: el.id, musicPlaying: Boolean(musicControlRef.current?.isPlaying()) })
+              }
+              onSoundStop={() => dispatchVideoSound({ type: 'stop', id: el.id })}
             />
           </div>
         );
@@ -1494,6 +1498,7 @@ export default function GenericTheme({
           <MusicFab
             audioSrc={resolveMediaSrc(audioMedia?.src) || resolveTemplateAsset(templateMusic?.src) || ''}
             controlRef={musicControlRef}
+            onUserToggle={handleMusicUserToggle}
           />
         )}
       </>

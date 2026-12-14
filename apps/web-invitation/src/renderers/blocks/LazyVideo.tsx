@@ -65,10 +65,13 @@ export function LazyVideo({
     syncMotion();
     motionQuery?.addEventListener?.('change', syncMotion);
 
-    // Without IntersectionObserver (outside every browser target) the poster stays.
+    // Without IntersectionObserver (outside every browser target) muted modes keep the poster;
+    // a tap video still plays (the off-screen pause below needs the observer).
     if (typeof IntersectionObserver === 'undefined') {
       return () => motionQuery?.removeEventListener?.('change', syncMotion);
     }
+    // In the cross-origin studio iframe rootMargin is ignored for the implicit root, so there the
+    // source attaches on actual visibility; acceptable, it only affects the studio.
     const near = new IntersectionObserver(
       (entries) => entries.forEach((entry) => setNearViewport(entry.isIntersecting)),
       { rootMargin: NEAR_ROOT_MARGIN },
@@ -114,7 +117,8 @@ export function LazyVideo({
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !isTap || !userStarted) return;
-    if (!onScreen || editing) video.pause();
+    const canTrackScreen = typeof IntersectionObserver !== 'undefined';
+    if (editing || (canTrackScreen && !onScreen)) video.pause();
   }, [isTap, userStarted, onScreen, editing]);
 
   // A sounding video that unmounts must hand the sound back.
@@ -128,27 +132,56 @@ export function LazyVideo({
     [],
   );
 
-  const startTap = () => {
-    if (editing || userStarted) return;
-    const video = videoRef.current;
-    if (!video) return;
-    setUserStarted(true);
-    // Inside the tap's own gesture so sound is allowed (iOS Safari included).
-    video.muted = false;
-    video.controls = true;
-    video.src = src;
-    video.play().catch(() => undefined);
-  };
-
   const soundStarted = () => {
     if (!isTap || soundOnRef.current) return;
     soundOnRef.current = true;
     soundStartRef.current?.();
   };
+  /** Idempotent: an error followed by a pause hands the sound back once. */
   const soundStopped = () => {
     if (!soundOnRef.current) return;
     soundOnRef.current = false;
     soundStopRef.current?.();
+  };
+
+  /** A tap video that failed: back to the poster and the play button. */
+  const resetTap = () => {
+    soundStopped();
+    const video = videoRef.current;
+    if (video) {
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+      video.controls = false;
+    }
+    setUserStarted(false);
+  };
+
+  const startTap = () => {
+    if (editing || userStarted) return;
+    const video = videoRef.current;
+    if (!video) return;
+    const mime = videoMimeFor(src, mimeType);
+    // Unplayable here: keep the poster and the button, do nothing.
+    if (mime && typeof video.canPlayType === 'function' && video.canPlayType(mime) === '') return;
+    setUserStarted(true);
+    // Inside the tap's own gesture so sound is allowed (iOS Safari included).
+    video.muted = false;
+    video.controls = true;
+    video.src = src;
+    video.play().catch((error: unknown) => {
+      soundStopped();
+      // A pause() interrupting play() is not a failure; anything else is.
+      if ((error as { name?: string } | null)?.name !== 'AbortError') resetTap();
+    });
+  };
+
+  const handleError = () => {
+    const video = videoRef.current;
+    // Removing the source (reset, reduced motion) is not a playback failure.
+    if (!video?.getAttribute('src')) return;
+    soundStopped();
+    if (isTap) resetTap();
   };
 
   const classes = ['gt-video', `gt-video--${mode}`];
@@ -174,6 +207,7 @@ export function LazyVideo({
         onPlay={soundStarted}
         onPause={soundStopped}
         onEnded={soundStopped}
+        onError={handleError}
       />
       {isTap && !userStarted && (
         <button

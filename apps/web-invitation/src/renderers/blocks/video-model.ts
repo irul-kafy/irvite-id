@@ -56,3 +56,52 @@ export function videoBoxStyle(el: { width: number; heightPx?: number; cornerRadi
   if (el.cornerRadiusPx) box.borderRadius = `${el.cornerRadiusPx}px`;
   return box;
 }
+
+/** Which `tap` videos currently play with sound, and whether one of them paused the music. */
+export interface VideoSoundState {
+  sounding: readonly string[];
+  musicPausedForVideo: boolean;
+}
+
+export type VideoSoundEvent =
+  | { type: 'start'; id: string; musicPlaying: boolean }
+  | { type: 'stop'; id: string }
+  | { type: 'musicToggledByUser' };
+
+export const INITIAL_VIDEO_SOUND: VideoSoundState = { sounding: [], musicPausedForVideo: false };
+
+/**
+ * Background music around `tap` videos with sound. A start or stop of a video that is already
+ * in that state changes nothing (an error followed by a pause counts once). The music resumes
+ * when the last sounding video stops, only if a video paused it and the user has not touched
+ * the music since.
+ */
+export function videoSoundReducer(
+  state: VideoSoundState,
+  event: VideoSoundEvent,
+): { state: VideoSoundState; music: 'pause' | 'resume' | 'none' } {
+  switch (event.type) {
+    case 'start': {
+      if (state.sounding.includes(event.id)) return { state, music: 'none' };
+      const music = musicActionFor('videoPlay', { musicWasPlaying: event.musicPlaying });
+      return {
+        state: {
+          sounding: [...state.sounding, event.id],
+          musicPausedForVideo: state.musicPausedForVideo || music === 'pause',
+        },
+        music,
+      };
+    }
+    case 'stop': {
+      if (!state.sounding.includes(event.id)) return { state, music: 'none' };
+      const sounding = state.sounding.filter((id) => id !== event.id);
+      if (sounding.length > 0) return { state: { ...state, sounding }, music: 'none' };
+      const music = musicActionFor('videoPauseOrEnd', { musicWasPlaying: state.musicPausedForVideo });
+      return { state: { sounding, musicPausedForVideo: false }, music };
+    }
+    case 'musicToggledByUser':
+      return { state: { ...state, musicPausedForVideo: false }, music: 'none' };
+    default:
+      return { state, music: 'none' };
+  }
+}

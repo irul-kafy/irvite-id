@@ -1,6 +1,15 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { musicActionFor, shouldAttachSource, videoBoxStyle, videoMimeFor } from './video-model';
+import {
+  INITIAL_VIDEO_SOUND,
+  musicActionFor,
+  shouldAttachSource,
+  videoBoxStyle,
+  videoMimeFor,
+  videoSoundReducer,
+  type VideoSoundEvent,
+  type VideoSoundState,
+} from './video-model';
 
 describe('shouldAttachSource', () => {
   const base = { nearViewport: false, reducedMotion: false, userStarted: false };
@@ -69,5 +78,72 @@ describe('videoBoxStyle', () => {
     const square = videoBoxStyle({ width: 240 });
     assert.equal(square.height, '240px');
     assert.equal(square.borderRadius, undefined);
+  });
+});
+
+describe('videoSoundReducer', () => {
+  /** Runs events from the initial state; returns the music actions and the final state. */
+  function run(events: VideoSoundEvent[]): { music: string[]; state: VideoSoundState } {
+    let state = INITIAL_VIDEO_SOUND;
+    const music: string[] = [];
+    for (const event of events) {
+      const out = videoSoundReducer(state, event);
+      state = out.state;
+      music.push(out.music);
+    }
+    return { music, state };
+  }
+
+  it('two videos: music pauses on the first and resumes only after the last stops', () => {
+    const { music, state } = run([
+      { type: 'start', id: 'a', musicPlaying: true },
+      { type: 'start', id: 'b', musicPlaying: false },
+      { type: 'stop', id: 'a' },
+      { type: 'stop', id: 'b' },
+    ]);
+    assert.deepEqual(music, ['pause', 'none', 'none', 'resume']);
+    assert.deepEqual(state, INITIAL_VIDEO_SOUND);
+  });
+
+  it('play then error resumes the music', () => {
+    assert.deepEqual(
+      run([{ type: 'start', id: 'a', musicPlaying: true }, { type: 'stop', id: 'a' }]).music,
+      ['pause', 'resume'],
+    );
+  });
+
+  it('play, pause, ended (or error then pause) counts the stop once', () => {
+    const { music, state } = run([
+      { type: 'start', id: 'a', musicPlaying: true },
+      { type: 'stop', id: 'a' },
+      { type: 'stop', id: 'a' },
+    ]);
+    assert.deepEqual(music, ['pause', 'resume', 'none']);
+    assert.deepEqual(state.sounding, []);
+  });
+
+  it('a repeated start of the same video counts once', () => {
+    const { music } = run([
+      { type: 'start', id: 'a', musicPlaying: true },
+      { type: 'start', id: 'a', musicPlaying: false },
+      { type: 'stop', id: 'a' },
+    ]);
+    assert.deepEqual(music, ['pause', 'none', 'resume']);
+  });
+
+  it('music that was off stays off when the video ends', () => {
+    assert.deepEqual(
+      run([{ type: 'start', id: 'a', musicPlaying: false }, { type: 'stop', id: 'a' }]).music,
+      ['none', 'none'],
+    );
+  });
+
+  it('the user toggling the music during a video wins over the automatic resume', () => {
+    const { music } = run([
+      { type: 'start', id: 'a', musicPlaying: true },
+      { type: 'musicToggledByUser' },
+      { type: 'stop', id: 'a' },
+    ]);
+    assert.deepEqual(music, ['pause', 'none', 'none']);
   });
 });
