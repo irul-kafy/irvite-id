@@ -37,6 +37,12 @@ import {
   TemplateAssetSlot,
 } from './template-package';
 import { randomUUID } from 'crypto';
+import {
+  extensionForContentType,
+  signUploadTicket,
+  UPLOAD_TICKET_TTL_MS,
+} from './upload-tickets';
+import type { UploadTicketsDto } from './dto/upload-tickets.dto';
 
 const TOTAL_ASSET_BYTES_MESSAGE = 'template assets exceed 150 MB in total';
 
@@ -430,6 +436,124 @@ export class TemplatesService implements OnModuleInit {
       );
     }
     return { mimeType: detected.mime, extension: detected.extension };
+  }
+
+  async issueUploadTickets(
+    dto: UploadTicketsDto,
+  ): Promise<
+    | { mode: 'direct' }
+    | {
+        mode: 'blob';
+        files: Array<{
+          storageKey: string;
+          clientToken: string;
+          ticket: string;
+        }>;
+      }
+  > {
+    if (!this.storage.blobEnabled) {
+      return { mode: 'direct' };
+    }
+
+    const files = dto.files ?? [];
+    if (files.length === 0) {
+      return { mode: 'blob', files: [] };
+    }
+
+    const secret = process.env.TEMPLATE_UPLOAD_TICKET_SECRET?.trim();
+    if (!secret) {
+      throw new ServiceUnavailableException(
+        'Direct Blob upload is not configured (missing TEMPLATE_UPLOAD_TICKET_SECRET)',
+      );
+    }
+
+    if (files.length > TEMPLATE_PACKAGE_LIMITS.files) {
+      throw new BadRequestException(
+        `A package can contain at most ${TEMPLATE_PACKAGE_LIMITS.files} assets`,
+      );
+    }
+
+    const seenPositions = new Set<string>();
+    const prepared = files.map((file) => {
+      const { slot, order, size } = file;
+      const contentType = file.contentType.trim().toLowerCase();
+
+      if (
+        (slot === 'video' || slot === 'videoPoster') &&
+        order > TEMPLATE_PACKAGE_LIMITS.maxVideos - 1
+      ) {
+        throw new BadRequestException(`${slot} order must be between 0 and 2`);
+      }
+      if (
+        (slot === 'ornament' && order > 7) ||
+        (slot === 'image' && order > 23) ||
+        (!['ornament', 'image', 'video', 'videoPoster'].includes(slot) &&
+          order !== 0)
+      ) {
+        throw new BadRequestException(
+          'Only ornaments (maximum 8) and images (maximum 24) support multiple assets',
+        );
+      }
+
+      const position = `${slot}:${order}`;
+      if (seenPositions.has(position)) {
+        throw new BadRequestException('Duplicate asset field or slot order');
+      }
+      seenPositions.add(position);
+
+      const extension = extensionForContentType(slot, contentType);
+      const maxBytes = assetByteLimit(slot, contentType);
+      if (size > maxBytes) {
+        throw new PayloadTooLargeException(
+          `${slot} asset exceeds its size limit`,
+        );
+      }
+
+      return { slot, order, contentType, size, extension, maxBytes };
+    });
+
+    if (dto.templateId) {
+      await this.findOne(dto.templateId);
+      await this.assertAssetBudget(dto.templateId, prepared);
+    } else {
+      const videoCount = prepared.filter((a) => a.slot === 'video').length;
+      if (videoCount > TEMPLATE_PACKAGE_LIMITS.maxVideos) {
+        throw new BadRequestException(
+          `A template can hold at most ${TEMPLATE_PACKAGE_LIMITS.maxVideos} videos`,
+        );
+      }
+      const total = prepared.reduce((sum, a) => sum + a.size, 0);
+      if (total > TEMPLATE_PACKAGE_LIMITS.totalAssetBytes) {
+        throw new PayloadTooLargeException(TOTAL_ASSET_BYTES_MESSAGE);
+      }
+    }
+
+    const exp = Date.now() + UPLOAD_TICKET_TTL_MS;
+    const templateId = dto.templateId ?? null;
+    const issued = await Promise.all(
+      prepared.map(async (item) => {
+        const storageKey = this.storage.generateKey(item.extension);
+        const clientToken = await this.storage.createClientUploadToken(
+          storageKey,
+          item.contentType,
+          item.maxBytes,
+        );
+        const ticket = signUploadTicket(
+          {
+            storageKey,
+            slot: item.slot,
+            order: item.order,
+            templateId,
+            contentType: item.contentType,
+            exp,
+          },
+          secret,
+        );
+        return { storageKey, clientToken, ticket };
+      }),
+    );
+
+    return { mode: 'blob', files: issued };
   }
 
   async replaceAssets(

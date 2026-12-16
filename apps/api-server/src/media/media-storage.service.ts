@@ -6,7 +6,8 @@ import {
 import * as fs from 'fs';
 import * as path from 'path';
 import * as crypto from 'crypto';
-import { put, del, head, BlobNotFoundError } from '@vercel/blob';
+import { put, del, head, copy, BlobNotFoundError } from '@vercel/blob';
+import { generateClientTokenFromReadWriteToken } from '@vercel/blob/client';
 
 export function warnIfVercelBlobMissingOnStartup(
   logger: Pick<Logger, 'warn'>,
@@ -43,10 +44,16 @@ export class MediaStorageService {
   private readonly storageRoot: string;
   private readonly isBlobConfigured: boolean;
   private readonly blobToken?: string;
+  private readonly publicBaseUrl?: string;
+  private readonly publicUrlCache = new Map<string, string>();
 
   constructor() {
     this.blobToken = process.env.BLOB_READ_WRITE_TOKEN?.trim() || undefined;
     this.isBlobConfigured = Boolean(this.blobToken);
+    const rawBaseUrl = process.env.BLOB_PUBLIC_BASE_URL?.trim();
+    this.publicBaseUrl = rawBaseUrl
+      ? rawBaseUrl.replace(/\/+$/, '')
+      : undefined;
 
     warnIfVercelBlobMissingOnStartup(this.logger, process.env);
 
@@ -79,6 +86,121 @@ export class MediaStorageService {
 
   isBlob(): boolean {
     return this.isBlobConfigured;
+  }
+
+  get blobEnabled(): boolean {
+    return this.isBlobConfigured;
+  }
+
+  async publicUrl(key: string): Promise<string> {
+    this.resolvePath(key);
+    const baseUrl =
+      this.publicBaseUrl ||
+      process.env.BLOB_PUBLIC_BASE_URL?.trim().replace(/\/+$/, '') ||
+      undefined;
+    if (baseUrl) {
+      return `${baseUrl}/${key.replace(/^\/+/, '')}`;
+    }
+    const cached = this.publicUrlCache.get(key);
+    if (cached) return cached;
+
+    let blobMeta: Awaited<ReturnType<typeof head>>;
+    try {
+      blobMeta = await head(key, { token: this.blobToken });
+    } catch (error) {
+      if (error instanceof BlobNotFoundError) {
+        throw new StoredObjectNotFoundError(key);
+      }
+      throw error;
+    }
+    if (!blobMeta?.url) {
+      throw new StoredObjectNotFoundError(key);
+    }
+    this.publicUrlCache.set(key, blobMeta.url);
+    return blobMeta.url;
+  }
+
+  async readFirstBytes(key: string, count: number): Promise<Buffer> {
+    const target = this.resolvePath(key);
+    if (!this.isBlobConfigured) {
+      let handle: fs.promises.FileHandle | undefined;
+      try {
+        handle = await fs.promises.open(target, 'r');
+        const buf = Buffer.alloc(count);
+        const { bytesRead } = await handle.read(buf, 0, count, 0);
+        return buf.subarray(0, bytesRead);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') {
+          throw new StoredObjectNotFoundError(key);
+        }
+        throw error;
+      } finally {
+        await handle?.close();
+      }
+    }
+
+    const url = await this.publicUrl(key);
+    const resp = await fetch(url, {
+      headers: { Range: `bytes=0-${Math.max(0, count - 1)}` },
+    });
+    if (resp.status === 404) {
+      throw new StoredObjectNotFoundError(key);
+    }
+    if (!resp.ok) {
+      throw new Error(
+        `Failed to read object header for ${key}: HTTP ${resp.status}`,
+      );
+    }
+    return Buffer.from(await resp.arrayBuffer()).subarray(0, count);
+  }
+
+  async copyObject(fromKey: string, toKey: string): Promise<void> {
+    const fromTarget = this.resolvePath(fromKey);
+    const toTarget = this.resolvePath(toKey);
+    if (this.isBlobConfigured) {
+      try {
+        await copy(fromKey, toKey, {
+          access: 'public',
+          addRandomSuffix: false,
+          token: this.blobToken,
+        });
+        return;
+      } catch (error) {
+        if (error instanceof BlobNotFoundError) {
+          throw new StoredObjectNotFoundError(fromKey);
+        }
+        throw error;
+      }
+    }
+
+    try {
+      const dir = path.dirname(toTarget);
+      if (!fs.existsSync(dir)) {
+        await fs.promises.mkdir(dir, { recursive: true });
+      }
+      await fs.promises.copyFile(fromTarget, toTarget);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') {
+        throw new StoredObjectNotFoundError(fromKey);
+      }
+      throw error;
+    }
+  }
+
+  async createClientUploadToken(
+    key: string,
+    contentType: string,
+    maxBytes: number,
+  ): Promise<string> {
+    this.resolvePath(key);
+    return generateClientTokenFromReadWriteToken({
+      token: this.blobToken,
+      pathname: key,
+      allowedContentTypes: [contentType],
+      maximumSizeInBytes: maxBytes,
+      addRandomSuffix: false,
+      validUntil: Date.now() + 60 * 60 * 1000,
+    });
   }
 
   async getPublicBlobUrl(key: string): Promise<string | null> {
@@ -175,6 +297,7 @@ export class MediaStorageService {
       }
     }
 
+    this.publicUrlCache.delete(key);
     if (this.isBlobConfigured) {
       try {
         await del(key, { token: this.blobToken });

@@ -23,6 +23,7 @@ import { TemplatesService } from './templates.service';
 import { TEMPLATE_PACKAGE_LIMITS } from './template-package';
 import { CreateTemplateDto } from './dto/create-template.dto';
 import { UpdateTemplateDto } from './dto/update-template.dto';
+import { UploadTicketsDto } from './dto/upload-tickets.dto';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -77,6 +78,12 @@ export class TemplatesController {
     @UploadedFiles() files: Express.Multer.File[] = [],
   ) {
     return this.templatesService.importPackage(manifest, assets, files);
+  }
+
+  @Roles(Role.SUPER_ADMIN, Role.TEMPLATE_EDITOR)
+  @Post('uploads/tickets')
+  issueUploadTickets(@Body() dto: UploadTicketsDto) {
+    return this.templatesService.issueUploadTickets(dto);
   }
 
   @Public()
