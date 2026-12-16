@@ -445,6 +445,12 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   // A selected video element takes the clicked video; otherwise a click adds one.
   const pickVideoForReplace = selectedBlock !== null && selectedElement?.kind === 'video';
 
+  const handleRemoveVideo = (video: StudioVideoAsset) => {
+    const inUse = referencedVideoOrders(snapshot.config).has(video.order);
+    if (!inUse && !window.confirm(`Hapus Video ${video.order + 1}? Video dan sampulnya akan dihapus dari template.`)) return;
+    videoAssets.removeVideo(video.order, inUse);
+  };
+
   const handlePickVideo = (video: StudioVideoAsset) => {
     if (pickVideoForReplace && selectedBlock && selectedElement) {
       if (selectedElement.videoAssetOrder !== video.order) {
@@ -548,6 +554,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
           onPickVideo={handlePickVideo}
           pickVideoForReplace={pickVideoForReplace}
           replacingVideoOrder={selectedElement?.videoAssetOrder}
+          onRemoveVideo={handleRemoveVideo}
         />
       );
       break;

@@ -133,6 +133,8 @@ interface PanelAssetsProps {
   pickVideoForReplace?: boolean;
   /** Video order shown in the selected video element. */
   replacingVideoOrder?: number;
+  /** Removes a video (and its poster); omitted = no remove buttons. */
+  onRemoveVideo?: (video: StudioVideoAsset) => void;
 }
 
 export function PanelAssets({
@@ -153,6 +155,7 @@ export function PanelAssets({
   onPickVideo,
   pickVideoForReplace = false,
   replacingVideoOrder,
+  onRemoveVideo,
 }: PanelAssetsProps) {
   const full = images.length >= BLOCK_LIMITS.maxImageAssets;
   const videosFull = videoLimitReached || videos.length >= BLOCK_LIMITS.maxVideoAssets;
@@ -160,18 +163,31 @@ export function PanelAssets({
     const name = `Video ${video.order + 1}`;
     const action = pickVideoForReplace ? 'Ganti video terpilih' : `Tambah ${name.toLowerCase()} ke HP`;
     return (
-      <button
-        key={`video-${video.order}`}
-        type="button"
-        className="sx-asset sx-asset--video"
-        title={action}
-        aria-label={`${name}: ${action}`}
-        aria-pressed={pickVideoForReplace ? video.order === replacingVideoOrder : undefined}
-        onClick={() => onPickVideo?.(video)}
-      >
-        <VideoThumb poster={video.poster} />
-        <small>Video</small>
-      </button>
+      <div key={`video-${video.order}`} className="sx-asset-wrap">
+        <button
+          type="button"
+          className="sx-asset sx-asset--video"
+          title={action}
+          aria-label={`${name}: ${action}`}
+          aria-pressed={pickVideoForReplace ? video.order === replacingVideoOrder : undefined}
+          onClick={() => onPickVideo?.(video)}
+        >
+          <VideoThumb poster={video.poster} />
+          <small>Video</small>
+        </button>
+        {onRemoveVideo && (
+          <button
+            type="button"
+            className="sx-asset-remove"
+            title={`Hapus ${name.toLowerCase()}`}
+            aria-label={`Hapus ${name.toLowerCase()}`}
+            disabled={videoUploading}
+            onClick={() => onRemoveVideo(video)}
+          >
+            ×
+          </button>
+        )}
+      </div>
     );
   };
   const tile = (asset: StudioImageAsset) => {

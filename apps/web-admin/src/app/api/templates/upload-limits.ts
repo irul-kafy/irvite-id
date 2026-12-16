@@ -19,6 +19,16 @@ export const PACKAGE_PROXY_LIMITS = {
   requestBytes: CLIENT_PACKAGE_LIMITS.totalAssetBytes + CLIENT_PACKAGE_LIMITS.manifestBytes + MULTIPART_OVERHEAD_BYTES,
 } as const;
 
+/**
+ * How long the proxy waits for the API on an upload of `bytes`: a 60 s base plus 2 s per MB
+ * (the API stores every file before answering), capped at 10 minutes. A fixed 60 s cut off
+ * 150 MB packages that the API went on to save.
+ */
+export function uploadTimeoutMs(bytes: number): number {
+  const mb = Math.max(0, bytes) / MB;
+  return Math.min(10 * 60_000, Math.round(60_000 + mb * 2_000));
+}
+
 /** Studio asset upload request: one 30 MB video + its poster + form overhead. */
 export const ASSET_PROXY_MAX_REQUEST_BYTES = 36 * MB;
 

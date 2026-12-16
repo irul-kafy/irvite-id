@@ -1,14 +1,16 @@
 'use client';
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BLOCK_LIMITS } from '../../utils/studio-blocks';
 import { friendlyPackageError } from '../../utils/package-assets';
 import {
   POSTER_FAILED_MESSAGE,
+  VIDEO_BUSY_MESSAGE,
   VIDEO_LIMIT_MESSAGE,
   VideoUploadError,
   capturePoster,
   nextFreeVideoOrder,
+  takenVideoOrders,
   videoSourceError,
   videoTotalError,
   videoUploadErrorMessage,
@@ -35,7 +37,7 @@ interface UseVideoAssetsOptions {
   initialAssets?: StudioAssetItem[];
   persistence: Pick<
     StudioPersistence,
-    'previewAssets' | 'upsertLocalAsset' | 'upsertSavedAsset' | 'setErrorMessage' | 'showToast'
+    'previewAssets' | 'upsertLocalAsset' | 'upsertSavedAsset' | 'removeLocalAsset' | 'setErrorMessage' | 'showToast'
   >;
   onUnauthorized: () => void;
 }
@@ -64,30 +66,43 @@ function posterName(name: string, type: string): string {
  * video and its poster right away in one request; create mode keeps both locally until save.
  */
 export function useVideoAssets({ mode, templateId, initialAssets, persistence, onUnauthorized }: UseVideoAssetsOptions) {
-  const { previewAssets, upsertLocalAsset, upsertSavedAsset, setErrorMessage, showToast } = persistence;
+  const { previewAssets, upsertLocalAsset, upsertSavedAsset, removeLocalAsset, setErrorMessage, showToast } = persistence;
   const [uploading, setUploading] = useState(false);
   const busyRef = useRef(false);
+  const claimedOrdersRef = useRef<Set<number>>(new Set());
 
   const videos = useMemo(() => pickVideos(previewAssets), [previewAssets]);
 
   // Stored videos still loading into the preview also hold their order.
-  const usedVideoOrders = useMemo(() => {
-    const orders = new Set(videos.map((a) => a.order));
-    for (const a of initialAssets ?? []) if (a.slot === 'video') orders.add(a.order);
-    return orders;
-  }, [videos, initialAssets]);
+  const [removedOrders, setRemovedOrders] = useState<ReadonlySet<number>>(() => new Set());
+  const usedVideoOrders = useMemo(
+    () => takenVideoOrders(videos.map((a) => a.order), initialAssets, removedOrders),
+    [videos, initialAssets, removedOrders],
+  );
+
+  // A claimed order is released once the preview shows that video; removing it later frees it.
+  useEffect(() => {
+    for (const order of [...claimedOrdersRef.current]) {
+      if (videos.some((v) => v.order === order)) claimedOrdersRef.current.delete(order);
+    }
+  }, [videos]);
 
   /** Validate, capture the poster and store a video; resolves to its order and poster, or null on failure. */
   const uploadVideo = useCallback(
     async (file: File): Promise<UploadedVideo | null> => {
-      if (busyRef.current) return null;
+      if (busyRef.current) {
+        setErrorMessage(VIDEO_BUSY_MESSAGE);
+        return null;
+      }
       setErrorMessage(null);
       const sourceError = videoSourceError(file);
       if (sourceError) {
         setErrorMessage(sourceError);
         return null;
       }
-      const order = nextFreeVideoOrder(usedVideoOrders);
+      // Orders taken by uploads this render hasn't seen yet count too (a second call made
+      // before React re-renders would otherwise reuse the same order and replace the first).
+      const order = nextFreeVideoOrder(new Set([...usedVideoOrders, ...claimedOrdersRef.current]));
       if (order === null) {
         setErrorMessage(VIDEO_LIMIT_MESSAGE);
         return null;
@@ -115,6 +130,7 @@ export function useVideoAssets({ mode, templateId, initialAssets, persistence, o
         if (mode !== 'edit' || !templateId) {
           upsertLocalAsset('video', order, file, name);
           upsertLocalAsset('videoPoster', order, poster, pName);
+          claimedOrdersRef.current.add(order);
           showToast('Video ditambahkan. Tersimpan ke server saat template disimpan.');
           return { order, poster };
         }
@@ -155,6 +171,7 @@ export function useVideoAssets({ mode, templateId, initialAssets, persistence, o
           upsertLocalAsset('video', order, file, name);
           upsertLocalAsset('videoPoster', order, poster, pName);
         }
+        claimedOrdersRef.current.add(order);
         showToast('Video diunggah.');
         return { order, poster };
       } catch (err) {
@@ -168,7 +185,32 @@ export function useVideoAssets({ mode, templateId, initialAssets, persistence, o
     [mode, templateId, usedVideoOrders, previewAssets, upsertLocalAsset, upsertSavedAsset, setErrorMessage, showToast, onUnauthorized],
   );
 
-  return { videos, uploading, uploadVideo, full: usedVideoOrders.size >= BLOCK_LIMITS.maxVideoAssets };
+  /**
+   * Removes a video and its poster. A video still played by an element or a section background
+   * is refused (the caller passes `inUse`). In edit mode the stored copy is deleted on the
+   * server right away, like edit-mode uploads are stored right away.
+   */
+  const removeVideo = useCallback(
+    (order: number, inUse: boolean): boolean => {
+      if (busyRef.current) {
+        setErrorMessage(VIDEO_BUSY_MESSAGE);
+        return false;
+      }
+      if (inUse) {
+        setErrorMessage('Video ini masih dipakai elemen video atau latar bagian. Hapus atau ganti pemakaiannya dulu.');
+        return false;
+      }
+      removeLocalAsset('video', order);
+      removeLocalAsset('videoPoster', order);
+      claimedOrdersRef.current.delete(order);
+      setRemovedOrders((prev) => new Set(prev).add(order));
+      showToast('Video dihapus.');
+      return true;
+    },
+    [removeLocalAsset, setErrorMessage, showToast],
+  );
+
+  return { videos, uploading, uploadVideo, removeVideo, full: usedVideoOrders.size >= BLOCK_LIMITS.maxVideoAssets };
 }
 
 export type VideoAssets = ReturnType<typeof useVideoAssets>;

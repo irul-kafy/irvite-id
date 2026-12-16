@@ -55,3 +55,20 @@ export function mergeLoadedAssets(
     ...prev,
   ];
 }
+
+/**
+ * Which server asset to delete when the user removes a slot. An entry in the preview decides on
+ * its own: a saved one by its id, an unsaved local replacement deletes nothing (the stored copy
+ * stays until save replaces it). Only when the slot is not in the preview yet (a stored asset
+ * still loading) is the stored list used.
+ */
+export function storedAssetIdToDelete(
+  previewAssets: readonly LocalAssetBlob[],
+  initialAssets: readonly StudioAssetItem[] | undefined,
+  slot: string,
+  order: number,
+): string | undefined {
+  const inPreview = previewAssets.find((a) => a.slot === slot && a.order === order);
+  if (inPreview) return inPreview.id;
+  return initialAssets?.find((a) => a.slot === slot && a.order === order)?.id;
+}

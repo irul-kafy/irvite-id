@@ -101,6 +101,12 @@ export function BlockBackground({
           fit="cover"
         />
       );
+    } else if (order !== undefined && resolveVideoPoster?.(order)) {
+      // Video missing but its poster is there: the poster is the fallback image.
+      fill = (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img className="gt-block__bg-img" src={resolveVideoPoster(order)} alt="" loading="lazy" style={{ objectFit: 'cover' }} />
+      );
     }
   } else if (type === 'none' && fallbackImage) {
     fill = (

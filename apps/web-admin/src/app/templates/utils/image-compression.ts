@@ -1,6 +1,6 @@
 /**
  * Photo compression before upload (studio Aset panel and catalog thumbnail).
- * Phone photos are often 3–5 MB; re-encoding them keeps 24 photos well inside the 30 MB
+ * Phone photos are often 3–5 MB; re-encoding them keeps 24 photos well inside the 150 MB
  * package and preview budgets. WebP keeps PNG transparency, so PNGs are re-encoded too.
  */
 export const IMAGE_COMPRESSION = {

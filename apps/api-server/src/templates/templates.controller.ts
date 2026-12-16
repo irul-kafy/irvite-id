@@ -88,7 +88,14 @@ export class TemplatesController {
     @Headers('range') rangeHeader: string | undefined,
     @Res() response: Response,
   ) {
-    const asset = await this.templatesService.getAssetFile(assetId);
+    let asset: Awaited<ReturnType<TemplatesService['getAssetFile']>>;
+    try {
+      asset = await this.templatesService.getAssetFile(assetId);
+    } catch (error) {
+      // A missing or briefly unreadable asset must not be cached as the immutable file.
+      response.setHeader('Cache-Control', 'no-store');
+      throw error;
+    }
     response.setHeader('Accept-Ranges', 'bytes');
 
     let range: { start: number; end: number } | null;

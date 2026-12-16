@@ -206,7 +206,9 @@ const API_ERROR_MESSAGES: Array<[RegExp, string]> = [
   [/unrecognized asset file signature|only accepts|music slot only/i,
     'Format aset tidak didukung. Gunakan PNG, JPG, atau WebP untuk foto dan MP3 untuk musik.'],
   [/too many asset files|at most \d+ assets|too many files/i, 'Terlalu banyak aset dalam satu penyimpanan.'],
-  [/requires a Content-Length/i, 'Ukuran unggahan tidak diketahui oleh server. Coba simpan lagi.'],
+  [/content-length/i, 'Ukuran unggahan tidak diketahui oleh server. Coba simpan lagi.'],
+  [/upload timed out/i,
+    'Unggahan terlalu lama. Template mungkin sudah tersimpan: periksa daftar template sebelum mencoba lagi.'],
   [/can be used only once/i, 'Ada widget yang dipakai lebih dari sekali. Setiap widget hanya boleh dipakai satu kali.'],
 ];
 

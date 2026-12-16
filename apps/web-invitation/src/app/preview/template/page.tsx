@@ -14,6 +14,7 @@ import {
 import { columnWidth, layoutScale } from '../../../renderers/blocks/block-layout';
 import type { ElementTransformPatch } from '../../../renderers/blocks/BlocksRenderer';
 import type { PublicInvitationResponse } from '../../../types/public-invitation';
+import { reusePreviewAssetUrls, type PreviewAssetUrlCache } from '../../../preview/preview-asset-urls';
 import './preview.css';
 
 // Trusted admin origin — resolved at build time from env, with safe production fallback.
@@ -65,7 +66,7 @@ export default function PreviewTemplatePage() {
 
   // Ref for source-window verification — iframe parent is window.parent
   const expectedSourceRef = useRef<WindowProxy | null>(null);
-  const assetUrlsRef = useRef<string[]>([]);
+  const assetUrlsRef = useRef<PreviewAssetUrlCache>(new Map());
 
   const handleMessage = useCallback(
     (event: MessageEvent) => {
@@ -98,15 +99,14 @@ export default function PreviewTemplatePage() {
       // 4. normalizeConfig provides the safety layer — any malformed config
       //    degrades gracefully to defaults without throwing.
       const safeConfig = normalizeConfig(msg.payload.config);
-      for (const url of assetUrlsRef.current) URL.revokeObjectURL(url);
-      const assets = (msg.payload.assets ?? []).map((asset, index) => ({
-        id: `preview-asset-${index}`,
-        slot: asset.slot,
-        order: asset.order,
-        mimeType: asset.blob.type,
-        src: URL.createObjectURL(asset.blob),
-      }));
-      assetUrlsRef.current = assets.map((asset) => asset.src);
+      // Unchanged assets keep their object URL, so a playing video isn't reloaded on every edit.
+      const { assets, cache } = reusePreviewAssetUrls(
+        assetUrlsRef.current,
+        msg.payload.assets ?? [],
+        (blob) => URL.createObjectURL(blob),
+        (url) => URL.revokeObjectURL(url),
+      );
+      assetUrlsRef.current = cache;
 
       setPreviewData({
         ...sampleData,
@@ -158,7 +158,8 @@ export default function PreviewTemplatePage() {
 
     return () => {
       window.removeEventListener('message', handleMessage);
-      for (const url of assetUrlsRef.current) URL.revokeObjectURL(url);
+      for (const url of assetUrlsRef.current.values()) URL.revokeObjectURL(url);
+      assetUrlsRef.current = new Map();
     };
   }, [handleMessage]);
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assetKey, loadStoredAssets, mergeLoadedAssets } from './load-stored-assets';
+import { assetKey, loadStoredAssets, mergeLoadedAssets, storedAssetIdToDelete } from './load-stored-assets';
 
 const asset = (id: string, order: number) => ({ id, slot: 'image' as const, order, mimeType: 'image/png' });
 
@@ -54,5 +54,24 @@ test('mergeLoadedAssets', async (t) => {
     const merged = mergeLoadedAssets([upload], [stored('image', 0)], new Set());
     assert.equal(merged.length, 1);
     assert.equal(merged[0].dirty, true);
+  });
+});
+
+test('storedAssetIdToDelete', async (t) => {
+  const blob = new Blob(['x']);
+  const stored = [{ id: 'stored-video-0', slot: 'video' as const, order: 0, mimeType: 'video/webm' }];
+
+  await t.test('deletes the stored copy of an asset that is still loading', () => {
+    assert.equal(storedAssetIdToDelete([], stored, 'video', 0), 'stored-video-0');
+  });
+
+  await t.test('does not touch the stored copy when an unsaved local replacement is removed', () => {
+    const local = [{ slot: 'video' as const, order: 0, blob, dirty: true }];
+    assert.equal(storedAssetIdToDelete(local, stored, 'video', 0), undefined);
+  });
+
+  await t.test('deletes a saved asset by its own id', () => {
+    const saved = [{ id: 'saved-1', slot: 'video' as const, order: 0, blob, dirty: false }];
+    assert.equal(storedAssetIdToDelete(saved, stored, 'video', 0), 'saved-1');
   });
 });

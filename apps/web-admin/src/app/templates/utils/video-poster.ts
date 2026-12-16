@@ -9,6 +9,7 @@ export const VIDEO_TYPE_MESSAGE = 'Format video harus MP4 atau WebM.';
 export const VIDEO_SIZE_MESSAGE = 'Ukuran video maksimal 30 MB.';
 export const VIDEO_LIMIT_MESSAGE = 'Maksimal 3 video per template.';
 export const POSTER_FAILED_MESSAGE = 'Sampul video gagal dibuat. Coba file lain.';
+export const VIDEO_BUSY_MESSAGE = 'Tunggu unggahan video sebelumnya selesai.';
 export const VIDEO_NETWORK_MESSAGE = 'Upload video gagal. Periksa koneksi internet lalu coba lagi.';
 
 /** A video upload failure whose message is already written for the user. */
@@ -36,6 +37,18 @@ export function videoTotalError(
 /** Widest poster exported; taller videos keep their own width. */
 const POSTER_MAX_WIDTH = 1280;
 const POSTER_MAX_BYTES = 5 * 1024 * 1024;
+
+/** Tried in order: WebP first, then JPEG (no WebP encoder, or WebP over 5 MB), then a smaller JPEG. */
+export const POSTER_ENCODINGS: ReadonlyArray<{ type: 'image/webp' | 'image/jpeg'; quality: number }> = [
+  { type: 'image/webp', quality: 0.82 },
+  { type: 'image/jpeg', quality: 0.85 },
+  { type: 'image/jpeg', quality: 0.65 },
+];
+
+/** A poster the `videoPoster` slot accepts: the asked type (not a PNG fallback), not empty, at most 5 MB. */
+export function acceptablePoster(blob: Blob | null, type: string): blob is Blob {
+  return Boolean(blob && blob.type === type && blob.size > 0 && blob.size <= POSTER_MAX_BYTES);
+}
 const POSTER_SEEK_SECONDS = 0.1;
 /** A file that never loads or seeks rejects after this long instead of hanging the upload. */
 const POSTER_TIMEOUT_MS = 20000;
@@ -50,6 +63,22 @@ export function videoSourceError(file: { type: string; size: number }): string |
 }
 
 /** Lowest free `video` order (0..2), or null when all are taken. */
+/**
+ * Video orders in use: videos in the preview, plus stored ones still loading into it, minus
+ * the stored ones the user removed this session (their order is free again).
+ */
+export function takenVideoOrders(
+  shownOrders: readonly number[],
+  storedAssets: ReadonlyArray<{ slot: string; order: number }> | undefined,
+  removedOrders: ReadonlySet<number>,
+): Set<number> {
+  const orders = new Set(shownOrders);
+  for (const a of storedAssets ?? []) {
+    if (a.slot === 'video' && !removedOrders.has(a.order)) orders.add(a.order);
+  }
+  return orders;
+}
+
 export function nextFreeVideoOrder(used: Set<number>): number | null {
   for (let order = 0; order < BLOCK_LIMITS.maxVideoAssets; order++) {
     if (!used.has(order)) return order;
@@ -135,12 +164,11 @@ export async function capturePoster(file: File): Promise<{ poster: Blob; width: 
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('canvas 2d context unavailable');
     ctx.drawImage(video, 0, 0, size.width, size.height);
-    let poster = await canvasToBlob(canvas, 'image/webp', 0.82);
-    // Browsers without a WebP encoder fall back to PNG; use JPEG instead.
-    if (!poster || poster.type !== 'image/webp') poster = await canvasToBlob(canvas, 'image/jpeg', 0.85);
-    // The `videoPoster` slot takes images up to 5 MB.
-    if (!poster || poster.size === 0 || poster.size > POSTER_MAX_BYTES) throw new Error('poster could not be encoded');
-    return { poster, ...size };
+    for (const encoding of POSTER_ENCODINGS) {
+      const poster = await canvasToBlob(canvas, encoding.type, encoding.quality);
+      if (acceptablePoster(poster, encoding.type)) return { poster, ...size };
+    }
+    throw new Error('poster could not be encoded');
   } finally {
     video.removeAttribute('src');
     video.load();

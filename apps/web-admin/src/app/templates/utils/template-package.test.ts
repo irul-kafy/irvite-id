@@ -65,3 +65,12 @@ test('rejects compressed assets that exceed the image output limit', async () =>
   assert.ok(bytes.length < 100000);
   await assert.rejects(readTemplatePackage(new File([new Uint8Array(bytes)], 'compressed.zip')), /melebihi batas ukuran/);
 });
+
+test('readTemplatePackage accepts a ZIP over 30 MB (videos) and refuses one over the package limit', async () => {
+  const MB = 1024 * 1024;
+  // 40 MB of junk: past the old 30 MB cap, so only the ZIP parsing may complain now.
+  const big = new File([new Uint8Array(40 * MB)], 'video-template.zip');
+  await assert.rejects(readTemplatePackage(big), (error: Error) => !/batas/.test(error.message));
+  const tooBig = { name: 'huge.zip', size: CLIENT_PACKAGE_LIMITS.inputBytes + 1 } as File;
+  await assert.rejects(readTemplatePackage(tooBig), /File melebihi batas 150 MB\./);
+});

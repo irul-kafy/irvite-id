@@ -5,6 +5,7 @@ import { nextFreeImageOrder } from '../../utils/studio-blocks';
 import { compressImageForUpload } from '../../utils/image-compression';
 import { convertHeicToJpeg, isHeicFile } from '../../utils/heic';
 import { friendlyPackageError, packageAssetTotalError } from '../../utils/package-assets';
+import { userFacingError } from '../../utils/user-facing-error';
 import type { LocalAssetBlob, StudioAssetItem, StudioPersistence } from './use-studio-persistence';
 
 export const IMAGE_UPLOAD_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
@@ -164,7 +165,7 @@ export function useImageAssets({ mode, templateId, initialAssets, persistence, o
         showToast('Foto diunggah.');
         return order;
       } catch (err) {
-        setErrorMessage(err instanceof Error ? err.message : 'Upload foto gagal.');
+        setErrorMessage(userFacingError(err, 'Upload foto gagal.'));
         return null;
       } finally {
         busyRef.current = false;

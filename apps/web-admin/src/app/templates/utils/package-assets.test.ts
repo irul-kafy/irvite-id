@@ -333,3 +333,9 @@ test('friendlyPackageError maps the video and total-size server messages', () =>
   ];
   for (const [raw, expected] of cases) assert.equal(friendlyPackageError(raw, 'fallback'), expected, raw);
 });
+
+test('friendlyPackageError maps the upload guard and timeout texts', () => {
+  assert.match(friendlyPackageError('Content-Length is required for uploads', 'x'), /Ukuran unggahan tidak diketahui/);
+  assert.match(friendlyPackageError('Package upload timed out', 'x'), /mungkin sudah tersimpan/);
+  assert.match(friendlyPackageError('Asset upload timed out', 'x'), /mungkin sudah tersimpan/);
+});

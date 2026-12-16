@@ -2,7 +2,7 @@ import { getInternalApiBaseUrl } from '@/utils/url';
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { isValidAdminOrigin } from '@/utils/origin';
-import { previewUnconfiguredResponse, PACKAGE_PROXY_LIMITS } from '../upload-limits';
+import { previewUnconfiguredResponse, PACKAGE_PROXY_LIMITS, uploadTimeoutMs } from '../upload-limits';
 
 const MAX_REQUEST_BYTES = PACKAGE_PROXY_LIMITS.requestBytes;
 /** Same text as the API's UploadSizeGuard, so the studio maps it to the same Indonesian message. */
@@ -81,7 +81,7 @@ export async function POST(request: Request) {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
       body: upstream,
-      signal: AbortSignal.timeout(60000),
+      signal: AbortSignal.timeout(uploadTimeoutMs(contentLength)),
     });
     const data = await response.json().catch(() => ({ message: 'Invalid API response' }));
     if (response.status === 401) {

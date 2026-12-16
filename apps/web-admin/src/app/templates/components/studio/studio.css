@@ -1670,3 +1670,39 @@
   color: inherit;
   font-size: 10px;
 }
+
+/* Video tile with its remove button (the tile stays the click target). */
+.sx-asset-wrap {
+  position: relative;
+}
+
+.sx-asset-wrap > .sx-asset {
+  width: 100%;
+}
+
+.sx-studio .sx-asset-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 0;
+  padding: 0;
+  background: rgba(20, 20, 20, 0.72);
+  color: #fff;
+  font-size: 15px;
+  line-height: 22px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.sx-studio .sx-asset-remove:hover,
+.sx-studio .sx-asset-remove:focus-visible {
+  background: #b3261e;
+}
+
+.sx-studio .sx-asset-remove:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

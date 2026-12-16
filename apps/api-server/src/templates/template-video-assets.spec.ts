@@ -305,6 +305,16 @@ describe('TemplatesController.getAssetFile range support', () => {
   };
   const ID = '00000000-0000-4000-8000-000000000000';
 
+  it('marks a missing asset no-store, so the 404 is not cached as the immutable file', async () => {
+    const service: any = {
+      getAssetFile: jest.fn().mockRejectedValue(new Error('Template asset not found')),
+    };
+    const controller = new TemplatesController(service);
+    const response = makeResponse();
+    await expect(controller.getAssetFile(ID, undefined, response)).rejects.toThrow('not found');
+    expect(response.headers['cache-control']).toBe('no-store');
+  });
+
   it('answers Range: bytes=0-1 with 206 and the partial headers', async () => {
     const { controller, createStream, stream } = makeController();
     const response = makeResponse();
