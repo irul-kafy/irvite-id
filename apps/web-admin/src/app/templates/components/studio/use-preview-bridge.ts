@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { buildPreviewMessage, type EditorSnapshot } from '../../utils/template-studio-model';
 import type { AnchorY } from '../../utils/studio-blocks';
+import { blobRevision } from '../../utils/preview-assets';
 
 export type PreviewAssetSlot = 'thumbnail' | 'background' | 'ornament' | 'image' | 'music' | 'video' | 'videoPoster';
 
@@ -156,7 +157,7 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
             scrollToSectionId,
             selectedBlockId,
             scrollToBlockId,
-            assets: assets.map(({ slot, order, blob }) => ({ slot, order, blob })),
+            assets: assets.map(({ slot, order, blob }) => ({ slot, order, blob, rev: blobRevision(blob) })),
           },
         },
         origin,

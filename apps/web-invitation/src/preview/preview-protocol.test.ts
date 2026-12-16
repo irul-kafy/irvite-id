@@ -520,3 +520,13 @@ test('the legacy background slot keeps its rules: video up to 8 MB, order 0 only
   assert.equal(withAssets([{ slot: 'background', order: 1, blob: sizedBlob('image/png', MB) }]), null);
   assert.equal(withAssets([{ slot: 'background', order: 0, blob: sizedBlob('image/png', 5 * MB + 1) }]), null);
 });
+
+test('asset rev: a short string passes through, anything else rejects the message', () => {
+  const asset = (rev: unknown) => ({ slot: 'video', order: 0, blob: sizedBlob('video/mp4', 10), rev });
+  const ok = withAssets([asset('r12')]);
+  assert.ok(ok);
+  assert.equal((ok.payload.assets ?? [])[0].rev, 'r12');
+  assert.ok(withAssets([{ slot: 'video', order: 0, blob: sizedBlob('video/mp4', 10) }]));
+  assert.equal(withAssets([asset(12)]), null);
+  assert.equal(withAssets([asset('x'.repeat(65))]), null);
+});

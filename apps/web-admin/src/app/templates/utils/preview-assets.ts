@@ -105,3 +105,21 @@ export function selectPreviewAssets<T extends PreviewAssetLike>(
   }
   return { assets: out, dropped };
 }
+
+const blobRevisions = new WeakMap<Blob, string>();
+let nextBlobRevision = 0;
+
+/**
+ * Revision tag of a studio file for the preview. The same Blob keeps its tag across messages;
+ * a replacement is a new Blob and gets a new tag, even with the same size and type, so the
+ * preview knows to show the new file.
+ */
+export function blobRevision(blob: Blob): string {
+  let rev = blobRevisions.get(blob);
+  if (!rev) {
+    nextBlobRevision += 1;
+    rev = `r${nextBlobRevision}`;
+    blobRevisions.set(blob, rev);
+  }
+  return rev;
+}

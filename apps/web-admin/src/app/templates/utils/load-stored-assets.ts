@@ -69,6 +69,6 @@ export function storedAssetIdToDelete(
   order: number,
 ): string | undefined {
   const inPreview = previewAssets.find((a) => a.slot === slot && a.order === order);
-  if (inPreview) return inPreview.id;
+  if (inPreview) return inPreview.dirty ? undefined : inPreview.id;
   return initialAssets?.find((a) => a.slot === slot && a.order === order)?.id;
 }

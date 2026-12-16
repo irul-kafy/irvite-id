@@ -33,7 +33,8 @@ export interface PreviewMessagePayload {
   scrollToSectionId?: string | null;
   selectedBlockId?: string | null;
   scrollToBlockId?: string | null;
-  assets?: Array<{ slot: PreviewAssetSlot; order: number; blob: Blob }>;
+  /** `rev`: the studio's revision of the file; changes when the file is replaced. */
+  assets?: Array<{ slot: PreviewAssetSlot; order: number; blob: Blob; rev?: string }>;
 }
 
 export type PreviewAssetSlot = 'thumbnail' | 'background' | 'ornament' | 'music' | 'image' | 'video' | 'videoPoster';
@@ -153,6 +154,7 @@ export function parsePreviewMessage(data: unknown): PreviewMessage | null {
       if (!asset || typeof asset !== 'object') return null;
       const a = asset as Record<string, unknown>;
       if (typeof a.slot !== 'string' || !Number.isInteger(a.order) || (a.order as number) < 0 || !(a.blob instanceof Blob)) return null;
+      if (a.rev !== undefined && (typeof a.rev !== 'string' || a.rev.length > 64)) return null;
       const rule = assetRule(a.slot, a.blob.type);
       if (!rule) return null;
       if ((a.order as number) > MAX_ORDER[a.slot as PreviewAssetSlot]) return null;

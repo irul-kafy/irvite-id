@@ -70,6 +70,11 @@ test('storedAssetIdToDelete', async (t) => {
     assert.equal(storedAssetIdToDelete(local, stored, 'video', 0), undefined);
   });
 
+  await t.test('never deletes through an unsaved entry, even one that carries an id', () => {
+    const local = [{ id: 'stale-id', slot: 'video' as const, order: 0, blob, dirty: true }];
+    assert.equal(storedAssetIdToDelete(local, stored, 'video', 0), undefined);
+  });
+
   await t.test('deletes a saved asset by its own id', () => {
     const saved = [{ id: 'saved-1', slot: 'video' as const, order: 0, blob, dirty: false }];
     assert.equal(storedAssetIdToDelete(saved, stored, 'video', 0), 'saved-1');

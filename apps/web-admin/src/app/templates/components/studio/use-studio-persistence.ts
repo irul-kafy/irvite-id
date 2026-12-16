@@ -191,6 +191,8 @@ export function useStudioPersistence({
     const controller = new AbortController();
     const stored = initialAssets ?? [];
     storedAssetsStatusRef.current = 'loading';
+    // A new stored list is the server's truth: earlier removals don't apply to it.
+    removedWhileLoadingRef.current.clear();
     loadStoredAssets(stored, (url, init) => fetch(url, init), controller.signal).then(({ loaded, failed }) => {
       if (controller.signal.aborted) return;
       storedAssetsStatusRef.current = failed > 0 ? 'failed' : 'ready';

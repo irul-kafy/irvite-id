@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PREVIEW_ASSET_LIMITS, referencedImageOrders, referencedVideoOrders, selectPreviewAssets } from './preview-assets';
+import { blobRevision, PREVIEW_ASSET_LIMITS, referencedImageOrders, referencedVideoOrders, selectPreviewAssets } from './preview-assets';
 import type { TemplateConfigV1 } from './template-studio-model';
 
 const MB = 1024 * 1024;
@@ -144,4 +144,12 @@ test('a legacy background video keeps the preview protocol 8 MB limit', () => {
   const tooBig = selectPreviewAssets(cfg, [a('background', 0, 8 * MB + 1, 'video/mp4')]);
   assert.equal(tooBig.assets.length, 0);
   assert.equal(tooBig.dropped, 1);
+});
+
+test('blobRevision: stable for the same Blob, different for another Blob with the same bytes', () => {
+  const a = new Blob(['same'], { type: 'video/mp4' });
+  const b = new Blob(['same'], { type: 'video/mp4' });
+  assert.equal(blobRevision(a), blobRevision(a));
+  assert.notEqual(blobRevision(a), blobRevision(b));
+  assert.ok(blobRevision(a).length <= 64);
 });
