@@ -72,3 +72,12 @@ export function storedAssetIdToDelete(
   if (inPreview) return inPreview.dirty ? undefined : inPreview.id;
   return initialAssets?.find((a) => a.slot === slot && a.order === order)?.id;
 }
+
+/**
+ * Removal marks to keep when a stored-asset list (re)loads: a mark stays while the server still
+ * lists that slot (its DELETE may be pending), and goes once the slot is gone from the list.
+ */
+export function pruneRemovedKeys(removed: ReadonlySet<string>, stored: readonly StudioAssetItem[]): Set<string> {
+  const listed = new Set(stored.map((a) => assetKey(a.slot, a.order)));
+  return new Set([...removed].filter((key) => listed.has(key)));
+}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assetKey, loadStoredAssets, mergeLoadedAssets, storedAssetIdToDelete } from './load-stored-assets';
+import { assetKey, loadStoredAssets, mergeLoadedAssets, pruneRemovedKeys, storedAssetIdToDelete } from './load-stored-assets';
 
 const asset = (id: string, order: number) => ({ id, slot: 'image' as const, order, mimeType: 'image/png' });
 
@@ -79,4 +79,11 @@ test('storedAssetIdToDelete', async (t) => {
     const saved = [{ id: 'saved-1', slot: 'video' as const, order: 0, blob, dirty: false }];
     assert.equal(storedAssetIdToDelete(saved, stored, 'video', 0), 'saved-1');
   });
+});
+
+test('pruneRemovedKeys keeps marks for slots the server still lists, drops the rest', () => {
+  const removed = new Set([assetKey('video', 0), assetKey('image', 3)]);
+  const stored = [{ id: 'v0', slot: 'video' as const, order: 0, mimeType: 'video/mp4' }];
+  assert.deepEqual([...pruneRemovedKeys(removed, stored)], [assetKey('video', 0)]);
+  assert.equal(pruneRemovedKeys(removed, []).size, 0);
 });

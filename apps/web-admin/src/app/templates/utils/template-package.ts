@@ -174,7 +174,7 @@ function declaredAssets(manifest: PackageManifest) {
   return items;
 }
 
-const TOTAL_EXCEEDED_MESSAGE = 'Total aset setelah diekstrak melebihi 150 MB.';
+const TOTAL_EXCEEDED_MESSAGE = `Total aset setelah diekstrak melebihi ${PACKAGE_TOTAL_ASSET_BYTES / (1024 * 1024)} MB.`;
 
 /**
  * How much of one ZIP entry may be decoded: its own size limit, or what is left of the 150 MB
