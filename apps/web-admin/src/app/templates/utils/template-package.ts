@@ -7,15 +7,20 @@ import {
 } from './template-studio-model';
 import { BLOCK_LIMITS } from './studio-blocks';
 
+const PACKAGE_MANIFEST_BYTES = BLOCK_LIMITS.maxConfigBytesBlocks + 32 * 1024;
+const PACKAGE_TOTAL_ASSET_BYTES = 150 * 1024 * 1024;
+
 export const CLIENT_PACKAGE_LIMITS = {
-  inputBytes: 30 * 1024 * 1024,
+  // A ZIP holds up to every asset (150 MB) plus the manifest and ZIP overhead; videos compress
+  // little, so the file itself can be nearly as large as its contents.
+  inputBytes: PACKAGE_TOTAL_ASSET_BYTES + PACKAGE_MANIFEST_BYTES + 1024 * 1024,
   // The manifest carries the whole config: room for the largest blocks config
   // (256 KB) plus the manifest envelope. Mirrors the API's TEMPLATE_PACKAGE_LIMITS.
-  manifestBytes: BLOCK_LIMITS.maxConfigBytesBlocks + 32 * 1024,
+  manifestBytes: PACKAGE_MANIFEST_BYTES,
   // A full template: 24 images + 8 ornaments + thumbnail + background + music
   // + 3 videos + 3 video posters. Mirrors the API's TEMPLATE_PACKAGE_LIMITS.files.
   files: 41,
-  totalAssetBytes: 150 * 1024 * 1024,
+  totalAssetBytes: PACKAGE_TOTAL_ASSET_BYTES,
 } as const;
 
 export type PackageAssetSlot = 'thumbnail' | 'background' | 'ornament' | 'image' | 'music' | 'video' | 'videoPoster';
@@ -200,7 +205,9 @@ function readBoundedEntry(entry: JSZip.JSZipObject, limit: number): Promise<Uint
 }
 
 export async function readTemplatePackage(file: File): Promise<ParsedTemplatePackage> {
-  if (file.size > CLIENT_PACKAGE_LIMITS.inputBytes) throw new Error('File melebihi batas 30 MB.');
+  if (file.size > CLIENT_PACKAGE_LIMITS.inputBytes) {
+    throw new Error(`File melebihi batas ${Math.ceil(CLIENT_PACKAGE_LIMITS.inputBytes / (1024 * 1024))} MB.`);
+  }
   const lowerName = file.name.toLowerCase();
 
   if (lowerName.endsWith('.json')) {

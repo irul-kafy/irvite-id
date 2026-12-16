@@ -41,6 +41,7 @@ import { galleryMediaPhotos, galleryPhotosFor, gallerySettings } from '../blocks
 import { LazyVideo } from '../blocks/LazyVideo';
 import {
   INITIAL_VIDEO_SOUND,
+  lazyVideoKey,
   shouldReportMusicPlayFailure,
   videoBoxStyle,
   videoSoundReducer,
@@ -1098,7 +1099,7 @@ export default function GenericTheme({
         return (
           <div style={videoBoxStyle(el)} data-video-frame="">
             <LazyVideo
-              key={video.src}
+              key={lazyVideoKey(video.src, el.videoMode ?? 'autoplay')}
               src={video.src}
               mimeType={video.mimeType}
               poster={resolveVideoPoster(order)}

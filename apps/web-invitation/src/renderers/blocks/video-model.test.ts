@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   INITIAL_VIDEO_SOUND,
+  lazyVideoKey,
   musicActionFor,
   shouldPauseTapVideo,
   shouldReportMusicPlayFailure,
@@ -180,5 +181,16 @@ describe('shouldReportMusicPlayFailure', () => {
   it('stays quiet when the play was aborted by a pause', () => {
     const abort = Object.assign(new Error('interrupted'), { name: 'AbortError' });
     assert.equal(shouldReportMusicPlayFailure(3, 3, abort), false);
+  });
+});
+
+describe('lazyVideoKey', () => {
+  it('changes with the play mode, so switching mode starts a fresh player', () => {
+    assert.notEqual(lazyVideoKey('/v.mp4', 'autoplay'), lazyVideoKey('/v.mp4', 'tap'));
+  });
+
+  it('changes with the source and stays stable otherwise', () => {
+    assert.notEqual(lazyVideoKey('/a.mp4', 'tap'), lazyVideoKey('/b.mp4', 'tap'));
+    assert.equal(lazyVideoKey('/a.mp4', 'tap'), lazyVideoKey('/a.mp4', 'tap'));
   });
 });

@@ -4,7 +4,9 @@ import {
   POSTER_FAILED_MESSAGE,
   VIDEO_LIMIT_MESSAGE,
   VIDEO_NETWORK_MESSAGE,
+  POSTER_ENCODINGS,
   VideoUploadError,
+  acceptablePoster,
   videoTotalError,
   videoUploadErrorMessage,
   nextFreeVideoOrder,
@@ -95,4 +97,20 @@ test('videoUploadErrorMessage keeps our messages and hides browser network text'
   assert.equal(videoUploadErrorMessage(new VideoUploadError('Ukuran video maksimal 30 MB.')), 'Ukuran video maksimal 30 MB.');
   assert.equal(videoUploadErrorMessage(new TypeError('Failed to fetch')), VIDEO_NETWORK_MESSAGE);
   assert.equal(videoUploadErrorMessage('boom'), VIDEO_NETWORK_MESSAGE);
+});
+
+test('acceptablePoster takes only a non-empty poster of the asked type within 5 MB', () => {
+  const MB5 = 5 * 1024 * 1024;
+  const sized = (bytes: number, type: string) => ({ size: bytes, type }) as Blob;
+  assert.equal(acceptablePoster(sized(1000, 'image/webp'), 'image/webp'), true);
+  assert.equal(acceptablePoster(sized(1000, 'image/png'), 'image/webp'), false); // no WebP encoder
+  assert.equal(acceptablePoster(sized(MB5 + 1, 'image/webp'), 'image/webp'), false); // too big: try the next
+  assert.equal(acceptablePoster(sized(0, 'image/jpeg'), 'image/jpeg'), false);
+  assert.equal(acceptablePoster(null, 'image/jpeg'), false);
+});
+
+test('POSTER_ENCODINGS fall back from WebP to smaller JPEGs', () => {
+  assert.equal(POSTER_ENCODINGS[0].type, 'image/webp');
+  assert.ok(POSTER_ENCODINGS.slice(1).every((e) => e.type === 'image/jpeg'));
+  assert.ok(POSTER_ENCODINGS[POSTER_ENCODINGS.length - 1].quality < POSTER_ENCODINGS[1].quality);
 });

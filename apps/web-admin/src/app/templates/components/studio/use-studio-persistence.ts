@@ -20,7 +20,7 @@ import {
   type EditingSource,
 } from '../../utils/studio-versions';
 import { compressImageForUpload } from '../../utils/image-compression';
-import { assetKey, loadStoredAssets, mergeLoadedAssets } from '../../utils/load-stored-assets';
+import { assetKey, loadStoredAssets, mergeLoadedAssets, storedAssetIdToDelete } from '../../utils/load-stored-assets';
 import {
   buildPackageAssetDeclarations,
   configSizeError,
@@ -227,19 +227,22 @@ export function useStudioPersistence({
 
   const removeLocalAsset = useCallback(
     (slot: StudioAssetSlot, order: number) => {
-      // A stored asset may still be loading: fall back to its id from the stored list.
-      const targetId =
-        previewAssets.find((a) => a.slot === slot && a.order === order)?.id ??
-        initialAssets?.find((a) => a.slot === slot && a.order === order)?.id;
+      const targetId = storedAssetIdToDelete(previewAssets, initialAssets, slot, order);
       removedWhileLoadingRef.current.add(assetKey(slot, order));
       setPreviewAssets((prev) => prev.filter((a) => !(a.slot === slot && a.order === order)));
       if (mode === 'edit' && templateId && targetId) {
+        const failed = () =>
+          showToast('Aset belum terhapus di server. Muat ulang halaman lalu hapus lagi.', 'error');
         void fetch(`/api/templates/${encodeURIComponent(templateId)}/assets/${encodeURIComponent(targetId)}`, {
           method: 'DELETE',
-        }).catch(() => undefined);
+        })
+          .then((res) => {
+            if (!res.ok && res.status !== 404) failed();
+          })
+          .catch(failed);
       }
     },
-    [previewAssets, initialAssets, mode, templateId],
+    [previewAssets, initialAssets, mode, templateId, showToast],
   );
 
   const handleThumbnailUpload = useCallback(

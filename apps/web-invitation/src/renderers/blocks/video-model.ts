@@ -62,6 +62,15 @@ export function shouldReportMusicPlayFailure(request: number, latestRequest: num
   return (error as { name?: string } | null)?.name !== 'AbortError';
 }
 
+/**
+ * React key for a video player. A muted and a sounding video are different players: switching
+ * the mode (in the studio) mounts a fresh one, which hands back any sound and starts from the
+ * poster, instead of flipping muted/loop/controls on a video that is still playing.
+ */
+export function lazyVideoKey(src: string, mode: LazyVideoMode): string {
+  return `${mode}:${src}`;
+}
+
 /** MP4 / WebM mime type from the asset's mime type, else from the file extension. */
 export function videoMimeFor(src: string, mimeType?: string): string | undefined {
   const base = mimeType?.split(';')[0].trim().toLowerCase();
