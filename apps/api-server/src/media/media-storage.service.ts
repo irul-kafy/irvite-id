@@ -6,7 +6,7 @@ import {
 import * as fs from 'fs';
 import * as path from 'path';
 import * as crypto from 'crypto';
-import { put, del, head } from '@vercel/blob';
+import { put, del, head, BlobNotFoundError } from '@vercel/blob';
 
 export function warnIfVercelBlobMissingOnStartup(
   logger: Pick<Logger, 'warn'>,
@@ -27,6 +27,14 @@ export function warnIfVercelBlobMissingOnStartup(
     return true;
   }
   return false;
+}
+
+/** The stored object definitely does not exist (as opposed to storage being unreachable). */
+export class StoredObjectNotFoundError extends Error {
+  constructor(key: string) {
+    super(`Stored size unavailable: no stored object for key ${key}`);
+    this.name = 'StoredObjectNotFoundError';
+  }
 }
 
 @Injectable()
@@ -222,13 +230,32 @@ export class MediaStorageService {
    * size when present, otherwise the Blob metadata size. Throws when neither
    * is available.
    */
+  /**
+   * Byte size of a stored object. Throws StoredObjectNotFoundError only when the object is
+   * definitely gone (local ENOENT with Blob off, or Blob reports not found); any other
+   * failure throws a generic error so callers can refuse instead of guessing.
+   */
   async getStoredSize(key: string): Promise<number> {
     const target = this.resolvePath(key);
-    const local = await fs.promises.stat(target).catch(() => null);
-    if (local) return local.size;
+    let localMissing = false;
+    try {
+      return (await fs.promises.stat(target)).size;
+    } catch (error) {
+      localMissing = (error as NodeJS.ErrnoException)?.code === 'ENOENT';
+    }
     if (this.isBlobConfigured) {
-      const blobMeta = await head(key, { token: this.blobToken });
+      let blobMeta: Awaited<ReturnType<typeof head>>;
+      try {
+        blobMeta = await head(key, { token: this.blobToken });
+      } catch (error) {
+        if (error instanceof BlobNotFoundError) {
+          throw new StoredObjectNotFoundError(key);
+        }
+        throw error;
+      }
       if (typeof blobMeta?.size === 'number') return blobMeta.size;
+    } else if (localMissing) {
+      throw new StoredObjectNotFoundError(key);
     }
     throw new Error(`Stored size unavailable for key: ${key}`);
   }

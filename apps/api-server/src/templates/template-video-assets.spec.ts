@@ -12,6 +12,7 @@ import {
 } from './guards/upload-size.guard';
 import { TemplatesService } from './templates.service';
 import { TEMPLATE_PACKAGE_LIMITS } from './template-package';
+import { StoredObjectNotFoundError } from '../media/media-storage.service';
 import {
   TemplatesController,
   ASSET_UPLOAD_LIMITS,
@@ -216,6 +217,19 @@ describe('template video assets through replaceAssets', () => {
       'could not verify stored asset sizes',
     );
     expect(storage.writeFile).not.toHaveBeenCalled();
+  });
+
+  it('counts a stored asset whose file is definitely gone as 0 bytes', async () => {
+    const { service, storage, tx } = makeService([
+      { slot: 'image', order: 0, storageKey: 'media/gone.png', size: 140 * MB },
+    ]);
+    storage.getStoredSize.mockRejectedValueOnce(
+      new StoredObjectNotFoundError('media/gone.png'),
+    );
+    await service.replaceAssets('t1', meta(['video', 0]), [
+      file('asset_0', MP4, 30 * MB),
+    ]);
+    expect(tx.templateAsset.create).toHaveBeenCalled();
   });
 
   it('keeps the legacy background slot at its old 8 MB video limit', async () => {

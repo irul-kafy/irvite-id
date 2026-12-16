@@ -135,7 +135,8 @@ describe('template package video assets', () => {
 
   it('sets the video limits verbatim', () => {
     expect(TEMPLATE_PACKAGE_LIMITS).toMatchObject({
-      files: 36,
+      // 24 images + 8 ornaments + thumbnail + background + music + 3 videos + 3 posters.
+      files: 41,
       videoBytes: 30 * 1024 * 1024,
       maxVideos: 3,
       totalAssetBytes: 150 * 1024 * 1024,

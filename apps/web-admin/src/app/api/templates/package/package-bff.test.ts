@@ -51,8 +51,8 @@ test('template package BFF', async (t) => {
 
 test('template package BFF limits match the API package limits', async (t) => {
   const { PACKAGE_PROXY_LIMITS } = require('../upload-limits');
-  await t.test('36 files, 150 MB of assets, manifest room for a 256 KB config', () => {
-    assert.equal(PACKAGE_PROXY_LIMITS.files, 36);
+  await t.test('41 files, 150 MB of assets, manifest room for a 256 KB config', () => {
+    assert.equal(PACKAGE_PROXY_LIMITS.files, 41);
     assert.equal(PACKAGE_PROXY_LIMITS.totalAssetBytes, 150 * 1024 * 1024);
     assert.equal(PACKAGE_PROXY_LIMITS.manifestBytes, 288 * 1024);
     assert.ok(PACKAGE_PROXY_LIMITS.requestBytes > 150 * 1024 * 1024 + 288 * 1024);
@@ -78,11 +78,50 @@ test('template package BFF limits match the API package limits', async (t) => {
     mock.reset();
   });
 
-  await t.test('refuses 37 files', async () => {
+  await t.test('forwards a full template package of 41 files', async () => {
+    let forwardedFiles = 0;
+    mock.method(global, 'fetch', async (_url: string | URL | Request, init?: RequestInit) => {
+      forwardedFiles = [...(init?.body as FormData).values()].filter((v) => v instanceof File).length;
+      return new Response(JSON.stringify({ id: 'template-1' }), { status: 201, headers: { 'Content-Type': 'application/json' } });
+    });
     const form = new FormData();
     form.append('manifest', JSON.stringify({ schemaVersion: 1 }));
     form.append('assets', '[]');
-    for (let i = 0; i < 37; i++) form.append(`asset_${i}`, new Blob(['x'], { type: 'image/png' }), `a${i}.png`);
+    for (let i = 0; i < 41; i++) form.append(`asset_${i}`, new Blob(['x'], { type: 'image/png' }), `a${i}.png`);
+    const response = await POST(new Request('http://localhost:3001/api/templates/package', {
+      method: 'POST',
+      headers: { origin: 'http://localhost:3001' },
+      body: form,
+    }));
+    assert.equal(response.status, 201);
+    assert.equal(forwardedFiles, 41);
+    mock.reset();
+  });
+
+  await t.test('caps a chunked body (no Content-Length) with its bounded reader', async () => {
+    const chunk = new Uint8Array(4 * 1024 * 1024);
+    let pulled = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1;
+        controller.enqueue(chunk);
+      },
+    }, { highWaterMark: 0 });
+    const response = await POST(new Request('http://localhost:3001/api/templates/package', {
+      method: 'POST',
+      headers: { origin: 'http://localhost:3001', 'content-type': 'multipart/form-data; boundary=x' },
+      body: stream,
+      duplex: 'half',
+    } as RequestInit));
+    assert.equal(response.status, 413);
+    assert.ok(pulled * chunk.byteLength <= PACKAGE_PROXY_LIMITS.requestBytes + 2 * chunk.byteLength, 'stopped reading at the cap');
+  });
+
+  await t.test('refuses 42 files', async () => {
+    const form = new FormData();
+    form.append('manifest', JSON.stringify({ schemaVersion: 1 }));
+    form.append('assets', '[]');
+    for (let i = 0; i < 42; i++) form.append(`asset_${i}`, new Blob(['x'], { type: 'image/png' }), `a${i}.png`);
     const response = await POST(new Request('http://localhost:3001/api/templates/package', {
       method: 'POST',
       headers: { origin: 'http://localhost:3001' },

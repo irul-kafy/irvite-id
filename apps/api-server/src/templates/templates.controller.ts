@@ -36,19 +36,19 @@ import { UploadSizeGuard } from './guards/upload-size.guard';
 
 // Multer counts files and fields together as parts.
 export const PACKAGE_UPLOAD_LIMITS = {
-  files: 36,
+  files: TEMPLATE_PACKAGE_LIMITS.files,
   fileSize: TEMPLATE_PACKAGE_LIMITS.videoBytes,
   fields: 2,
   fieldSize: TEMPLATE_PACKAGE_LIMITS.manifestBytes,
-  parts: 38,
+  parts: TEMPLATE_PACKAGE_LIMITS.files + 2,
 } as const;
 
 export const ASSET_UPLOAD_LIMITS = {
-  files: 36,
+  files: TEMPLATE_PACKAGE_LIMITS.files,
   fileSize: TEMPLATE_PACKAGE_LIMITS.videoBytes,
   fields: 1,
   fieldSize: 16 * 1024,
-  parts: 37,
+  parts: TEMPLATE_PACKAGE_LIMITS.files + 1,
 } as const;
 
 @Controller(['api/v1/templates', 'templates'])

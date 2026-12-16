@@ -25,7 +25,10 @@ import {
   syncTemplateIdentities,
 } from './sync-templates';
 import { Prisma } from 'database';
-import { MediaStorageService } from '../media/media-storage.service';
+import {
+  MediaStorageService,
+  StoredObjectNotFoundError,
+} from '../media/media-storage.service';
 import { detectSignature } from '../media/media-signature';
 import {
   parseTemplateAssetMetadata,
@@ -377,7 +380,13 @@ export class TemplatesService implements OnModuleInit {
     let keptSizes: number[];
     try {
       keptSizes = await Promise.all(
-        kept.map((asset) => this.storage.getStoredSize(asset.storageKey)),
+        kept.map((asset) =>
+          this.storage.getStoredSize(asset.storageKey).catch((error) => {
+            // A file that is definitely gone holds no bytes; it must not block uploads forever.
+            if (error instanceof StoredObjectNotFoundError) return 0;
+            throw error;
+          }),
+        ),
       );
     } catch {
       throw new ServiceUnavailableException(

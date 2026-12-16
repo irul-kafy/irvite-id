@@ -9,7 +9,9 @@ export const TEMPLATE_PACKAGE_LIMITS = {
   // The manifest carries the whole config, so it must fit the largest blocks
   // config (256 KB) plus the manifest envelope (name, themeCode, assets).
   manifestBytes: BLOCK_LIMITS.maxConfigBytesBlocks + 32 * 1024,
-  files: 36,
+  // A full template: 24 images + 8 ornaments + thumbnail + background + music
+  // + 3 videos + 3 video posters.
+  files: 41,
   // Every stored asset of one template together, counted on the server.
   totalAssetBytes: 150 * 1024 * 1024,
   imageBytes: 5 * 1024 * 1024,
@@ -239,7 +241,9 @@ export function parseTemplateAssetMetadata(
     throw new BadRequestException('Asset metadata is not valid JSON');
   }
   if (!Array.isArray(value) || value.length > TEMPLATE_PACKAGE_LIMITS.files) {
-    throw new BadRequestException('A package can contain at most 36 assets');
+    throw new BadRequestException(
+      `A package can contain at most ${TEMPLATE_PACKAGE_LIMITS.files} assets`,
+    );
   }
 
   const seenFields = new Set<string>();

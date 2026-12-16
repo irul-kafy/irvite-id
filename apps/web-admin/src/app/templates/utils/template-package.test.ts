@@ -32,8 +32,8 @@ test('template package manifest parser', async (t) => {
     );
   });
 
-  await t.test('allows as many package files as the API (36)', () => {
-    assert.equal(CLIENT_PACKAGE_LIMITS.files, 36);
+  await t.test('allows as many package files as the API (41, a full template)', () => {
+    assert.equal(CLIENT_PACKAGE_LIMITS.files, 41);
   });
 
   await t.test('rejects malformed configs without throwing implementation errors', () => {

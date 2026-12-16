@@ -12,7 +12,9 @@ export const CLIENT_PACKAGE_LIMITS = {
   // The manifest carries the whole config: room for the largest blocks config
   // (256 KB) plus the manifest envelope. Mirrors the API's TEMPLATE_PACKAGE_LIMITS.
   manifestBytes: BLOCK_LIMITS.maxConfigBytesBlocks + 32 * 1024,
-  files: 36,
+  // A full template: 24 images + 8 ornaments + thumbnail + background + music
+  // + 3 videos + 3 video posters. Mirrors the API's TEMPLATE_PACKAGE_LIMITS.files.
+  files: 41,
   totalAssetBytes: 150 * 1024 * 1024,
 } as const;
 
