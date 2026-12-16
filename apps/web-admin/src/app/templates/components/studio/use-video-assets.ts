@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BLOCK_LIMITS } from '../../utils/studio-blocks';
 import { friendlyPackageError } from '../../utils/package-assets';
+import { AssetUploadError, stageAssets } from '../../utils/asset-upload';
 import {
   POSTER_FAILED_MESSAGE,
   VIDEO_BUSY_MESSAGE,
@@ -68,6 +69,7 @@ function posterName(name: string, type: string): string {
 export function useVideoAssets({ mode, templateId, initialAssets, persistence, onUnauthorized }: UseVideoAssetsOptions) {
   const { previewAssets, upsertLocalAsset, upsertSavedAsset, removeLocalAsset, setErrorMessage, showToast } = persistence;
   const [uploading, setUploading] = useState(false);
+  const [uploadPercent, setUploadPercent] = useState<number | null>(null);
   const busyRef = useRef(false);
   const claimedOrdersRef = useRef<Set<number>>(new Set());
 
@@ -135,20 +137,46 @@ export function useVideoAssets({ mode, templateId, initialAssets, persistence, o
           return { order, poster };
         }
 
-        const form = new FormData();
-        form.append('asset_0', file, name);
-        form.append('asset_1', poster, pName);
-        form.append(
-          'assets',
-          JSON.stringify([
-            { fieldName: 'asset_0', slot: 'video', order },
-            { fieldName: 'asset_1', slot: 'videoPoster', order },
-          ]),
-        );
-        const res = await fetch(`/api/templates/${encodeURIComponent(templateId)}/assets`, {
-          method: 'POST',
-          body: form,
-        });
+        let res: Response;
+        try {
+          const staged = await stageAssets(
+            [
+              { fieldName: 'asset_0', slot: 'video', order, blob: file, name },
+              { fieldName: 'asset_1', slot: 'videoPoster', order, blob: poster, name: pName },
+            ],
+            {
+              templateId,
+              onByteProgress: (pct) => setUploadPercent(pct),
+            },
+          );
+          if (staged.mode === 'blob') {
+            res = await fetch(`/api/templates/${encodeURIComponent(templateId)}/assets`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ assets: JSON.stringify(staged.refs) }),
+            });
+          } else {
+            const form = new FormData();
+            form.append('asset_0', file, name);
+            form.append('asset_1', poster, pName);
+            form.append(
+              'assets',
+              JSON.stringify([
+                { fieldName: 'asset_0', slot: 'video', order },
+                { fieldName: 'asset_1', slot: 'videoPoster', order },
+              ]),
+            );
+            res = await fetch(`/api/templates/${encodeURIComponent(templateId)}/assets`, {
+              method: 'POST',
+              body: form,
+            });
+          }
+        } catch (stageErr) {
+          if (stageErr instanceof AssetUploadError) {
+            throw new VideoUploadError(stageErr.message);
+          }
+          throw stageErr;
+        }
         if (res.status === 401) {
           onUnauthorized();
           return null;
@@ -180,6 +208,7 @@ export function useVideoAssets({ mode, templateId, initialAssets, persistence, o
       } finally {
         busyRef.current = false;
         setUploading(false);
+        setUploadPercent(null);
       }
     },
     [mode, templateId, usedVideoOrders, previewAssets, upsertLocalAsset, upsertSavedAsset, setErrorMessage, showToast, onUnauthorized],
@@ -210,7 +239,7 @@ export function useVideoAssets({ mode, templateId, initialAssets, persistence, o
     [removeLocalAsset, setErrorMessage, showToast],
   );
 
-  return { videos, uploading, uploadVideo, removeVideo, full: usedVideoOrders.size >= BLOCK_LIMITS.maxVideoAssets };
+  return { videos, uploading, uploadPercent, uploadVideo, removeVideo, full: usedVideoOrders.size >= BLOCK_LIMITS.maxVideoAssets };
 }
 
 export type VideoAssets = ReturnType<typeof useVideoAssets>;

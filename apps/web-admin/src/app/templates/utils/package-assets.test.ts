@@ -55,6 +55,17 @@ test('buildPackageAssetDeclarations', async (t) => {
     const parsed = parsePackageManifest(JSON.stringify({ ...TEMPLATE_PACKAGE_EXAMPLE, assets: manifestAssets }));
     assert.equal(parsed.assets?.images?.length, 2);
   });
+
+  await t.test('carries sourceAssetId for non-dirty assets with id and omits it for dirty assets', () => {
+    const { orderedAssets } = buildPackageAssetDeclarations([
+      { slot: 'image', order: 0, blob: blob(), id: 'stored-img-0', dirty: false },
+      { slot: 'image', order: 1, blob: blob(), id: 'stored-img-1', dirty: true },
+      { slot: 'video', order: 0, blob: blob('video/mp4'), id: 'stored-vid-0' },
+    ]);
+    assert.equal(orderedAssets[0].sourceAssetId, 'stored-img-0');
+    assert.equal(orderedAssets[1].sourceAssetId, undefined);
+    assert.equal(orderedAssets[2].sourceAssetId, 'stored-vid-0');
+  });
 });
 
 test('parsePackageManifest images', async (t) => {

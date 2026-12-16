@@ -10,6 +10,11 @@ import {
   TEMPLATE_PACKAGE_EXAMPLE,
 } from '../utils/template-package';
 import { friendlyPackageError } from '../utils/package-assets';
+import {
+  buildStagedPackageBody,
+  stageAssets,
+  type StagedRefJson,
+} from '../utils/asset-upload';
 import { userFacingError } from '../utils/user-facing-error';
 
 export function TemplatePackageImporter() {
@@ -17,8 +22,10 @@ export function TemplatePackageImporter() {
   const [pkg, setPackage] = useState<ParsedTemplatePackage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{ done: number; total: number } | null>(null);
   const [saved, setSaved] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const stagedCacheRef = useRef<Map<Blob, StagedRefJson>>(new Map());
   const invitationOrigin = getCanonicalInvitationOrigin();
   const previewSrc = `${invitationOrigin}/preview/template`;
 
@@ -55,6 +62,7 @@ export function TemplatePackageImporter() {
     setBusy(true);
     setError(null);
     setSaved(false);
+    stagedCacheRef.current.clear();
     try {
       setPackage(await readTemplatePackage(file));
     } catch (cause) {
@@ -69,23 +77,37 @@ export function TemplatePackageImporter() {
     if (!pkg) return;
     setBusy(true);
     setError(null);
+    setUploadProgress(null);
     try {
-      const response = await fetch('/api/templates/package', {
-        method: 'POST',
-        body: buildTemplatePackageFormData(pkg),
+      const staged = await stageAssets(pkg.assets, {
+        cache: stagedCacheRef.current,
+        onProgress: (done, total) => setUploadProgress({ done, total }),
       });
+      const response =
+        staged.mode === 'blob'
+          ? await fetch('/api/templates/package', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(buildStagedPackageBody(pkg.manifestJson, staged.refs)),
+            })
+          : await fetch('/api/templates/package', {
+              method: 'POST',
+              body: buildTemplatePackageFormData(pkg),
+            });
       const result = await response.json().catch(() => ({}));
       if (response.status === 401) {
         router.push('/login');
         return;
       }
       if (!response.ok) throw new Error(friendlyPackageError(result.message, 'Paket gagal disimpan.'));
+      stagedCacheRef.current.clear();
       setSaved(true);
       window.setTimeout(() => router.push('/templates'), 700);
     } catch (cause) {
       setError(userFacingError(cause, 'Paket gagal disimpan.'));
     } finally {
       setBusy(false);
+      setUploadProgress(null);
     }
   };
 
@@ -160,7 +182,13 @@ export function TemplatePackageImporter() {
               </ul>
             )}
             <button type="button" className="studio-btn studio-btn--primary package-save" onClick={handleSave} disabled={busy || saved}>
-              {busy ? 'Menyimpan…' : saved ? 'Tersimpan' : 'Simpan sebagai Draft'}
+              {busy
+                ? uploadProgress
+                  ? `Mengunggah aset (${uploadProgress.done}/${uploadProgress.total})…`
+                  : 'Menyimpan…'
+                : saved
+                  ? 'Tersimpan'
+                  : 'Simpan sebagai Draft'}
             </button>
           </div>
         )}

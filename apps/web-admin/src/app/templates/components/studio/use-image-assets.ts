@@ -5,6 +5,7 @@ import { nextFreeImageOrder } from '../../utils/studio-blocks';
 import { compressImageForUpload } from '../../utils/image-compression';
 import { convertHeicToJpeg, isHeicFile } from '../../utils/heic';
 import { friendlyPackageError, packageAssetTotalError } from '../../utils/package-assets';
+import { stageAssets } from '../../utils/asset-upload';
 import { userFacingError } from '../../utils/user-facing-error';
 import type { LocalAssetBlob, StudioAssetItem, StudioPersistence } from './use-studio-persistence';
 
@@ -136,13 +137,26 @@ export function useImageAssets({ mode, templateId, initialAssets, persistence, o
           return order;
         }
 
-        const form = new FormData();
-        form.append('asset_0', blob, name);
-        form.append('assets', JSON.stringify([{ fieldName: 'asset_0', slot: 'image', order }]));
-        const res = await fetch(`/api/templates/${encodeURIComponent(templateId)}/assets`, {
-          method: 'POST',
-          body: form,
-        });
+        const staged = await stageAssets(
+          [{ fieldName: 'asset_0', slot: 'image', order, blob, name }],
+          { templateId },
+        );
+        let res: Response;
+        if (staged.mode === 'blob') {
+          res = await fetch(`/api/templates/${encodeURIComponent(templateId)}/assets`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ assets: JSON.stringify(staged.refs) }),
+          });
+        } else {
+          const form = new FormData();
+          form.append('asset_0', blob, name);
+          form.append('assets', JSON.stringify([{ fieldName: 'asset_0', slot: 'image', order }]));
+          res = await fetch(`/api/templates/${encodeURIComponent(templateId)}/assets`, {
+            method: 'POST',
+            body: form,
+          });
+        }
         if (res.status === 401) {
           onUnauthorized();
           return null;

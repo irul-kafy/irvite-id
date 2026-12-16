@@ -69,18 +69,24 @@ export function UploadPhotoButton({
 const PHOTO_ACCEPT = `${IMAGE_UPLOAD_TYPES.join(',')},.heic,.heif,image/heic,image/heif`;
 export const VIDEO_ACCEPT = VIDEO_UPLOAD_TYPES.join(',');
 
-/** "Unggah video": MP4/WebM picker; reads "Mengunggah video…" while a video uploads. */
+/** "Unggah video": MP4/WebM picker; reads "Mengunggah video…" (with % when available) while a video uploads. */
 export function UploadVideoButton({
   onFile,
   busy,
+  progressPercent = null,
   disabled,
   className,
 }: {
   onFile: (file: File) => void;
   busy?: boolean;
+  progressPercent?: number | null;
   disabled?: boolean;
   className?: string;
 }) {
+  const busyLabel =
+    typeof progressPercent === 'number'
+      ? `Mengunggah video… ${progressPercent}%`
+      : 'Mengunggah video…';
   return (
     <UploadPhotoButton
       onFile={onFile}
@@ -88,7 +94,7 @@ export function UploadVideoButton({
       disabled={disabled}
       className={className}
       label="Unggah video"
-      busyLabel="Mengunggah video…"
+      busyLabel={busyLabel}
       accept={VIDEO_ACCEPT}
     />
   );
@@ -125,6 +131,7 @@ interface PanelAssetsProps {
   onDragStateChange?: (dragging: boolean) => void;
   videos?: StudioVideoAsset[];
   videoUploading?: boolean;
+  videoUploadPercent?: number | null;
   onUploadVideo?: (file: File) => void;
   /** All 3 video orders are taken, stored videos still loading included (useVideoAssets().full). */
   videoLimitReached?: boolean;
@@ -150,6 +157,7 @@ export function PanelAssets({
   onDragStateChange,
   videos = [],
   videoUploading = false,
+  videoUploadPercent = null,
   onUploadVideo,
   videoLimitReached = false,
   onPickVideo,
@@ -246,7 +254,7 @@ export function PanelAssets({
       <div className="sx-label">
         Video <span className="sx-count">{videos.length}/{BLOCK_LIMITS.maxVideoAssets}</span>
       </div>
-      <UploadVideoButton onFile={(file) => onUploadVideo?.(file)} busy={videoUploading} disabled={videosFull || !onUploadVideo} />
+      <UploadVideoButton onFile={(file) => onUploadVideo?.(file)} busy={videoUploading} progressPercent={videoUploadPercent} disabled={videosFull || !onUploadVideo} />
       <div className="sx-upload-note">{videosFull ? 'Maksimal 3 video per template.' : 'MP4 atau WebM, maksimal 30 MB'}</div>
       {pickVideoForReplace && videos.length > 0 && (
         <div className="sx-hint">

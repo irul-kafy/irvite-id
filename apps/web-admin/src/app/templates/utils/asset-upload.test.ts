@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import {
   AssetUploadError,
+  buildStagedPackageBody,
   stageAssets,
   type StagedRefJson,
   type UploadItem,
@@ -235,4 +236,15 @@ test('friendlyPackageError maps new Blob upload API errors to Indonesian', () =>
     friendlyPackageError('source asset not found', 'fallback'),
     'Aset template asal sudah tidak ada. Muat ulang lalu duplikat lagi.',
   );
+});
+
+test('buildStagedPackageBody produces { manifest, assets } JSON accepted by staged registration', () => {
+  const manifestJson = JSON.stringify({ name: 'Demo' });
+  const refs: StagedRefJson[] = [
+    { fieldName: 'asset_0', slot: 'video', order: 0, ticket: 'tkt.sig' },
+    { fieldName: 'asset_1', slot: 'image', order: 0, sourceAssetId: 'src-1' },
+  ];
+  const body = buildStagedPackageBody(manifestJson, refs);
+  assert.strictEqual(body.manifest, manifestJson);
+  assert.deepStrictEqual(JSON.parse(body.assets), refs);
 });

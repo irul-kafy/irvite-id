@@ -36,6 +36,16 @@ export class AssetUploadError extends Error {
   }
 }
 
+export function buildStagedPackageBody(
+  manifestJson: string,
+  refs: readonly StagedRefJson[],
+): { manifest: string; assets: string } {
+  return {
+    manifest: manifestJson,
+    assets: JSON.stringify(refs),
+  };
+}
+
 type TicketResponseBody =
   | { mode: 'direct' }
   | {

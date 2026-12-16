@@ -3,16 +3,22 @@ import type { CanvasElement, TemplateConfigV1 } from './template-studio-model';
 import { BLOCK_LIMITS, type StudioBlock } from './studio-blocks';
 
 export interface PackageSourceAsset {
+  id?: string;
   slot: PackageAssetSlot;
   order: number;
   blob: Blob;
   name?: string;
+  dirty?: boolean;
+}
+
+export interface OrderedPackageAsset extends ParsedPackageAsset {
+  sourceAssetId?: string;
 }
 
 export interface PackageAssetDeclarations {
   manifestAssets: PackageManifest['assets'];
   /** Files in the exact sequence the API derives from the manifest (asset_<index>). */
-  orderedAssets: ParsedPackageAsset[];
+  orderedAssets: OrderedPackageAsset[];
   /** Old order -> contiguous order (0..n-1). */
   imageOrderMap: Map<number, number>;
   ornamentOrderMap: Map<number, number>;
@@ -68,12 +74,13 @@ export function buildPackageAssetDeclarations(assets: readonly PackageSourceAsse
   videos.forEach((asset, order) => entries.push({ asset, order, path: pathFor(asset, `video-${order}`) }));
   videoPosters.forEach(({ asset, order }) => entries.push({ asset, order, path: pathFor(asset, `video-poster-${order}`) }));
 
-  const orderedAssets: ParsedPackageAsset[] = entries.map(({ asset, order, path }, index) => ({
+  const orderedAssets: OrderedPackageAsset[] = entries.map(({ asset, order, path }, index) => ({
     fieldName: `asset_${index}`,
     slot: asset.slot,
     order,
     path,
     blob: asset.blob,
+    ...(asset.id && !asset.dirty ? { sourceAssetId: asset.id } : {}),
   }));
 
   const pathsOf = (slot: PackageAssetSlot) => orderedAssets.filter((a) => a.slot === slot).map((a) => a.path);
