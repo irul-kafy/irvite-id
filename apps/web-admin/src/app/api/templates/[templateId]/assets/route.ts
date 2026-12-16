@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { isValidAdminOrigin } from '@/utils/origin';
 
-import { previewUnconfiguredResponse, ASSET_PROXY_MAX_REQUEST_BYTES } from '../../upload-limits';
+import { previewUnconfiguredResponse, ASSET_PROXY_MAX_REQUEST_BYTES, uploadTimeoutMs } from '../../upload-limits';
 
 const MAX_REQUEST_BYTES = ASSET_PROXY_MAX_REQUEST_BYTES;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -55,7 +55,7 @@ export async function POST(
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
       body: upstream,
-      signal: AbortSignal.timeout(60000),
+      signal: AbortSignal.timeout(uploadTimeoutMs(contentLength)),
     });
     const data = await response.json().catch(() => ({ message: 'Invalid API response' }));
     if (response.status === 401) {

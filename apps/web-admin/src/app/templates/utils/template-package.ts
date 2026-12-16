@@ -206,7 +206,7 @@ function readBoundedEntry(entry: JSZip.JSZipObject, limit: number): Promise<Uint
 
 export async function readTemplatePackage(file: File): Promise<ParsedTemplatePackage> {
   if (file.size > CLIENT_PACKAGE_LIMITS.inputBytes) {
-    throw new Error(`File melebihi batas ${Math.ceil(CLIENT_PACKAGE_LIMITS.inputBytes / (1024 * 1024))} MB.`);
+    throw new Error(`File melebihi batas ${CLIENT_PACKAGE_LIMITS.totalAssetBytes / (1024 * 1024)} MB.`);
   }
   const lowerName = file.name.toLowerCase();
 
@@ -259,7 +259,8 @@ export async function readTemplatePackage(file: File): Promise<ParsedTemplatePac
         : ({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' } as Record<string, string>)[extension ?? ''];
     if (!mime) throw new Error(`Format aset ${declaration.path} tidak didukung.`);
     const fileLimit = (declaration.slot === 'video' ? 30 : declaration.slot === 'music' ? 10 : 5) * 1024 * 1024;
-    const bytes = await readBoundedEntry(entry, Math.min(fileLimit, CLIENT_PACKAGE_LIMITS.totalAssetBytes - totalBytes));
+    // Cap by the file's own limit; the total is checked right after, with its own message.
+    const bytes = await readBoundedEntry(entry, fileLimit);
     totalBytes += bytes.byteLength;
     if (totalBytes > CLIENT_PACKAGE_LIMITS.totalAssetBytes) {
       throw new Error('Total aset setelah diekstrak melebihi 150 MB.');

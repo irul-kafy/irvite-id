@@ -21,6 +21,7 @@ import {
 } from '../../utils/studio-versions';
 import { compressImageForUpload } from '../../utils/image-compression';
 import { assetKey, loadStoredAssets, mergeLoadedAssets, storedAssetIdToDelete } from '../../utils/load-stored-assets';
+import { userFacingError } from '../../utils/user-facing-error';
 import {
   buildPackageAssetDeclarations,
   configSizeError,
@@ -184,11 +185,15 @@ export function useStudioPersistence({
 
   // Load existing assets as blobs so the preview can show them. One failed asset (e.g. a large
   // video on a slow link) does not drop the others: it only raises a non-blocking toast.
+  // Duplicate copies what the preview holds, so it waits for every stored asset.
+  const storedAssetsStatusRef = useRef<'loading' | 'ready' | 'failed'>('loading');
   useEffect(() => {
     const controller = new AbortController();
     const stored = initialAssets ?? [];
+    storedAssetsStatusRef.current = 'loading';
     loadStoredAssets(stored, (url, init) => fetch(url, init), controller.signal).then(({ loaded, failed }) => {
       if (controller.signal.aborted) return;
+      storedAssetsStatusRef.current = failed > 0 ? 'failed' : 'ready';
       // Uploads made while loading win; assets removed while loading stay removed.
       setPreviewAssets((prev) => mergeLoadedAssets(prev, loaded, removedWhileLoadingRef.current));
       if (failed > 0 && loaded.length === 0) {
@@ -485,7 +490,7 @@ export function useStudioPersistence({
         router.push('/login');
         return;
       }
-      setErrorMessage(err instanceof Error ? err.message : 'Terjadi kesalahan saat menyimpan.');
+      setErrorMessage(userFacingError(err, 'Terjadi kesalahan saat menyimpan.'));
     } finally {
       setSaving(false);
     }
@@ -493,6 +498,14 @@ export function useStudioPersistence({
 
   const handleDuplicate = async () => {
     if (mode !== 'edit' || !initialThemeCode) return;
+    if (storedAssetsStatusRef.current === 'loading') {
+      setErrorMessage('Aset template masih dimuat. Tunggu sebentar lalu duplikat lagi.');
+      return;
+    }
+    if (storedAssetsStatusRef.current === 'failed') {
+      setErrorMessage('Ada aset yang gagal dimuat, jadi salinannya tidak lengkap. Muat ulang halaman lalu duplikat lagi.');
+      return;
+    }
     setSaving(true);
     setErrorMessage(null);
     try {
@@ -519,7 +532,7 @@ export function useStudioPersistence({
         router.push('/templates');
       }
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Gagal menduplikat template');
+      setErrorMessage(userFacingError(err, 'Gagal menduplikat template'));
     } finally {
       setSaving(false);
     }

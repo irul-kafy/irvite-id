@@ -72,5 +72,5 @@ test('readTemplatePackage accepts a ZIP over 30 MB (videos) and refuses one over
   const big = new File([new Uint8Array(40 * MB)], 'video-template.zip');
   await assert.rejects(readTemplatePackage(big), (error: Error) => !/batas/.test(error.message));
   const tooBig = { name: 'huge.zip', size: CLIENT_PACKAGE_LIMITS.inputBytes + 1 } as File;
-  await assert.rejects(readTemplatePackage(tooBig), /File melebihi batas 15\d MB\./);
+  await assert.rejects(readTemplatePackage(tooBig), /File melebihi batas 150 MB\./);
 });

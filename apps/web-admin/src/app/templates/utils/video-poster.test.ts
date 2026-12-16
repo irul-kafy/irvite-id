@@ -7,6 +7,7 @@ import {
   POSTER_ENCODINGS,
   VideoUploadError,
   acceptablePoster,
+  takenVideoOrders,
   videoTotalError,
   videoUploadErrorMessage,
   nextFreeVideoOrder,
@@ -113,4 +114,17 @@ test('POSTER_ENCODINGS fall back from WebP to smaller JPEGs', () => {
   assert.equal(POSTER_ENCODINGS[0].type, 'image/webp');
   assert.ok(POSTER_ENCODINGS.slice(1).every((e) => e.type === 'image/jpeg'));
   assert.ok(POSTER_ENCODINGS[POSTER_ENCODINGS.length - 1].quality < POSTER_ENCODINGS[1].quality);
+});
+
+test('takenVideoOrders: shown videos, stored ones still loading, minus the ones removed', () => {
+  const stored = [
+    { id: 'a', slot: 'video' as const, order: 0, mimeType: 'video/mp4' },
+    { id: 'b', slot: 'video' as const, order: 1, mimeType: 'video/mp4' },
+    { id: 'p', slot: 'videoPoster' as const, order: 0, mimeType: 'image/webp' },
+  ];
+  assert.deepEqual([...takenVideoOrders([2], stored, new Set())].sort(), [0, 1, 2]);
+  // Removing stored video 1 frees its order for a new upload.
+  assert.deepEqual([...takenVideoOrders([], stored, new Set([1]))].sort(), [0]);
+  // A video shown in the preview holds its order even if that order was removed earlier.
+  assert.deepEqual([...takenVideoOrders([1], stored, new Set([1]))].sort(), [0, 1]);
 });

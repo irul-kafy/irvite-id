@@ -63,6 +63,22 @@ export function videoSourceError(file: { type: string; size: number }): string |
 }
 
 /** Lowest free `video` order (0..2), or null when all are taken. */
+/**
+ * Video orders in use: videos in the preview, plus stored ones still loading into it, minus
+ * the stored ones the user removed this session (their order is free again).
+ */
+export function takenVideoOrders(
+  shownOrders: readonly number[],
+  storedAssets: ReadonlyArray<{ slot: string; order: number }> | undefined,
+  removedOrders: ReadonlySet<number>,
+): Set<number> {
+  const orders = new Set(shownOrders);
+  for (const a of storedAssets ?? []) {
+    if (a.slot === 'video' && !removedOrders.has(a.order)) orders.add(a.order);
+  }
+  return orders;
+}
+
 export function nextFreeVideoOrder(used: Set<number>): number | null {
   for (let order = 0; order < BLOCK_LIMITS.maxVideoAssets; order++) {
     if (!used.has(order)) return order;

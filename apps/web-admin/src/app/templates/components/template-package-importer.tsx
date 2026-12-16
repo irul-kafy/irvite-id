@@ -10,6 +10,7 @@ import {
   TEMPLATE_PACKAGE_EXAMPLE,
 } from '../utils/template-package';
 import { friendlyPackageError } from '../utils/package-assets';
+import { userFacingError } from '../utils/user-facing-error';
 
 export function TemplatePackageImporter() {
   const router = useRouter();
@@ -58,7 +59,7 @@ export function TemplatePackageImporter() {
       setPackage(await readTemplatePackage(file));
     } catch (cause) {
       setPackage(null);
-      setError(cause instanceof Error ? cause.message : 'Paket tidak dapat dibaca.');
+      setError(userFacingError(cause, 'Paket tidak dapat dibaca.'));
     } finally {
       setBusy(false);
     }
@@ -82,7 +83,7 @@ export function TemplatePackageImporter() {
       setSaved(true);
       window.setTimeout(() => router.push('/templates'), 700);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Paket gagal disimpan.');
+      setError(userFacingError(cause, 'Paket gagal disimpan.'));
     } finally {
       setBusy(false);
     }
