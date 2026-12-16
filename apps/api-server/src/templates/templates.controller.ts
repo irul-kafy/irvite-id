@@ -92,7 +92,6 @@ export class TemplatesController {
 
   @Public()
   @Get('assets/:assetId/file')
-  @Header('Cache-Control', 'public, max-age=31536000, immutable')
   @Header('X-Content-Type-Options', 'nosniff')
   async getAssetFile(
     @Param('assetId', ParseUUIDPipe) assetId: string,
@@ -107,6 +106,15 @@ export class TemplatesController {
       response.setHeader('Cache-Control', 'no-store');
       throw error;
     }
+
+    if ('redirectUrl' in asset) {
+      response.setHeader('Cache-Control', 'public, max-age=86400');
+      response.setHeader('Location', asset.redirectUrl);
+      response.status(HttpStatus.FOUND);
+      return response.end();
+    }
+
+    response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     response.setHeader('Accept-Ranges', 'bytes');
 
     let range: { start: number; end: number } | null;

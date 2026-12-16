@@ -534,17 +534,44 @@ export class TemplatesService implements OnModuleInit {
     return { deleted: true, id: asset.id };
   }
 
-  async getAssetFile(assetId: string) {
+  async getAssetFile(assetId: string): Promise<
+    | { storageKey: string; mimeType: string; redirectUrl: string }
+    | {
+        storageKey: string;
+        size: number;
+        mimeType: string;
+        createStream: (range?: {
+          start: number;
+          end: number;
+        }) => ReturnType<MediaStorageService['createReadStream']>;
+      }
+  > {
     const asset = await this.prisma.templateAsset.findUnique({
       where: { id: assetId },
       select: { storageKey: true, mimeType: true },
     });
     if (!asset) throw new NotFoundException('Template asset not found');
-    const stat = await this.storage
-      .getFileStat(asset.storageKey)
-      .catch(() => null);
-    if (!stat) throw new NotFoundException('Template asset file not found');
     const { storageKey } = asset;
+
+    if (this.storage.blobEnabled) {
+      let redirectUrl: string;
+      try {
+        redirectUrl = await this.storage.publicUrl(storageKey);
+      } catch (error) {
+        if (isObjectNotFoundError(error)) {
+          throw new NotFoundException('Template asset file not found');
+        }
+        throw error;
+      }
+      return {
+        storageKey,
+        mimeType: asset.mimeType,
+        redirectUrl,
+      };
+    }
+
+    const stat = await this.storage.getFileStat(storageKey).catch(() => null);
+    if (!stat) throw new NotFoundException('Template asset file not found');
     return {
       storageKey,
       size: stat.size,
