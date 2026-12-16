@@ -181,7 +181,7 @@ export function PanelAssets({
             className="sx-asset-remove"
             title={`Hapus ${name.toLowerCase()}`}
             aria-label={`Hapus ${name.toLowerCase()}`}
-            disabled={videoUploading}
+            disabled={videoUploading || (pickVideoForReplace && video.order === replacingVideoOrder)}
             onClick={() => onRemoveVideo(video)}
           >
             ×

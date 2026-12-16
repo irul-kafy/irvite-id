@@ -20,7 +20,7 @@ import {
   type EditingSource,
 } from '../../utils/studio-versions';
 import { compressImageForUpload } from '../../utils/image-compression';
-import { assetKey, loadStoredAssets, mergeLoadedAssets, storedAssetIdToDelete } from '../../utils/load-stored-assets';
+import { assetKey, loadStoredAssets, mergeLoadedAssets, pruneRemovedKeys, storedAssetIdToDelete } from '../../utils/load-stored-assets';
 import { userFacingError } from '../../utils/user-facing-error';
 import {
   buildPackageAssetDeclarations,
@@ -191,6 +191,8 @@ export function useStudioPersistence({
     const controller = new AbortController();
     const stored = initialAssets ?? [];
     storedAssetsStatusRef.current = 'loading';
+    // Keep marks only for slots this list still holds (their DELETE may be pending).
+    removedWhileLoadingRef.current = pruneRemovedKeys(removedWhileLoadingRef.current, stored);
     loadStoredAssets(stored, (url, init) => fetch(url, init), controller.signal).then(({ loaded, failed }) => {
       if (controller.signal.aborted) return;
       storedAssetsStatusRef.current = failed > 0 ? 'failed' : 'ready';

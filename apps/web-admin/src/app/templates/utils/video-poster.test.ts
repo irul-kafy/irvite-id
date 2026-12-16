@@ -97,7 +97,9 @@ test('videoTotalError does not count the video and poster being replaced', () =>
 test('videoUploadErrorMessage keeps our messages and hides browser network text', () => {
   assert.equal(videoUploadErrorMessage(new VideoUploadError('Ukuran video maksimal 30 MB.')), 'Ukuran video maksimal 30 MB.');
   assert.equal(videoUploadErrorMessage(new TypeError('Failed to fetch')), VIDEO_NETWORK_MESSAGE);
-  assert.equal(videoUploadErrorMessage('boom'), VIDEO_NETWORK_MESSAGE);
+  assert.equal(videoUploadErrorMessage('boom'), 'Upload video gagal. Coba lagi.');
+  // A code bug is not a lost connection.
+  assert.equal(videoUploadErrorMessage(new TypeError("Cannot read properties of null (reading 'x')")), 'Upload video gagal. Coba lagi.');
 });
 
 test('acceptablePoster takes only a non-empty poster of the asked type within 5 MB', () => {

@@ -174,7 +174,19 @@ function declaredAssets(manifest: PackageManifest) {
   return items;
 }
 
-function readBoundedEntry(entry: JSZip.JSZipObject, limit: number): Promise<Uint8Array<ArrayBuffer>> {
+const TOTAL_EXCEEDED_MESSAGE = `Total aset setelah diekstrak melebihi ${PACKAGE_TOTAL_ASSET_BYTES / (1024 * 1024)} MB.`;
+
+/**
+ * How much of one ZIP entry may be decoded: its own size limit, or what is left of the 150 MB
+ * total when that is less (so memory never passes the total). The message names whichever
+ * limit applies.
+ */
+export function entryReadLimit(fileLimit: number, remainingTotal: number, entryName: string): { limit: number; message: string } {
+  if (remainingTotal < fileLimit) return { limit: Math.max(0, remainingTotal), message: TOTAL_EXCEEDED_MESSAGE };
+  return { limit: fileLimit, message: `File ${entryName} setelah diekstrak melebihi batas ukuran.` };
+}
+
+function readBoundedEntry(entry: JSZip.JSZipObject, limit: number, overLimitMessage: string): Promise<Uint8Array<ArrayBuffer>> {
   return new Promise((resolve, reject) => {
     const chunks: Uint8Array[] = [];
     let size = 0;
@@ -188,7 +200,7 @@ function readBoundedEntry(entry: JSZip.JSZipObject, limit: number): Promise<Uint
       if (size > limit) {
         stream.pause();
         chunks.length = 0;
-        reject(new Error(`File ${entry.name} setelah diekstrak melebihi batas ukuran.`));
+        reject(new Error(overLimitMessage));
         return;
       }
       chunks.push(chunk);
@@ -238,7 +250,7 @@ export async function readTemplatePackage(file: File): Promise<ParsedTemplatePac
   }
   const manifestEntry = zip.file('manifest.json');
   if (!manifestEntry) throw new Error('ZIP wajib memiliki manifest.json di folder utama.');
-  const manifestJson = new TextDecoder().decode(await readBoundedEntry(manifestEntry, CLIENT_PACKAGE_LIMITS.manifestBytes));
+  const manifestJson = new TextDecoder().decode(await readBoundedEntry(manifestEntry, CLIENT_PACKAGE_LIMITS.manifestBytes, 'manifest.json melebihi batas 288 KB.'));
   const manifest = parsePackageManifest(manifestJson);
   const declarations = declaredAssets(manifest);
   const declaredPaths = new Set(['manifest.json', ...declarations.map((item) => item.path)]);
@@ -259,12 +271,9 @@ export async function readTemplatePackage(file: File): Promise<ParsedTemplatePac
         : ({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' } as Record<string, string>)[extension ?? ''];
     if (!mime) throw new Error(`Format aset ${declaration.path} tidak didukung.`);
     const fileLimit = (declaration.slot === 'video' ? 30 : declaration.slot === 'music' ? 10 : 5) * 1024 * 1024;
-    // Cap by the file's own limit; the total is checked right after, with its own message.
-    const bytes = await readBoundedEntry(entry, fileLimit);
+    const read = entryReadLimit(fileLimit, CLIENT_PACKAGE_LIMITS.totalAssetBytes - totalBytes, entry.name);
+    const bytes = await readBoundedEntry(entry, read.limit, read.message);
     totalBytes += bytes.byteLength;
-    if (totalBytes > CLIENT_PACKAGE_LIMITS.totalAssetBytes) {
-      throw new Error('Total aset setelah diekstrak melebihi 150 MB.');
-    }
     const copiedBytes = new Uint8Array(bytes.byteLength);
     copiedBytes.set(bytes);
     assets.push({

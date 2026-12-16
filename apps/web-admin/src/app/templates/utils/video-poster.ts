@@ -2,6 +2,7 @@ import { BLOCK_LIMITS } from './studio-blocks';
 import { packageAssetTotalError } from './package-assets';
 import { PHOTO_PLACE_WIDTH, photoSizeForAspect } from './photo-placement';
 import type { CanvasElement } from './template-studio-model';
+import { NETWORK_ERROR_MESSAGE, userFacingError } from './user-facing-error';
 
 export const VIDEO_UPLOAD_TYPES = ['video/mp4', 'video/webm'] as const;
 export const VIDEO_UPLOAD_MAX_BYTES = 30 * 1024 * 1024;
@@ -17,7 +18,9 @@ export class VideoUploadError extends Error {}
 
 /** The user-facing text for a failed video upload; never the browser's own (English) text. */
 export function videoUploadErrorMessage(error: unknown): string {
-  return error instanceof VideoUploadError ? error.message : VIDEO_NETWORK_MESSAGE;
+  if (error instanceof VideoUploadError) return error.message;
+  const text = userFacingError(error, 'Upload video gagal. Coba lagi.');
+  return text === NETWORK_ERROR_MESSAGE ? VIDEO_NETWORK_MESSAGE : 'Upload video gagal. Coba lagi.';
 }
 
 /**
@@ -62,7 +65,6 @@ export function videoSourceError(file: { type: string; size: number }): string |
   return null;
 }
 
-/** Lowest free `video` order (0..2), or null when all are taken. */
 /**
  * Video orders in use: videos in the preview, plus stored ones still loading into it, minus
  * the stored ones the user removed this session (their order is free again).
@@ -79,6 +81,7 @@ export function takenVideoOrders(
   return orders;
 }
 
+/** Lowest free `video` order (0..2), or null when all are taken. */
 export function nextFreeVideoOrder(used: Set<number>): number | null {
   for (let order = 0; order < BLOCK_LIMITS.maxVideoAssets; order++) {
     if (!used.has(order)) return order;
