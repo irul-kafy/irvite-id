@@ -300,3 +300,43 @@ export function parseTemplateAssetMetadata(
     return { fieldName, slot, order };
   });
 }
+
+export function assertManifestAssetDeclarationsMatch(
+  manifest: TemplatePackageManifest,
+  metadata: ReadonlyArray<TemplateAssetMetadata>,
+): void {
+  const expectedSlots: Array<{ slot: TemplateAssetSlot; order: number }> = [];
+  if (manifest.assets?.thumbnail)
+    expectedSlots.push({ slot: 'thumbnail', order: 0 });
+  if (manifest.assets?.background)
+    expectedSlots.push({ slot: 'background', order: 0 });
+  manifest.assets?.ornaments?.forEach((_, order) =>
+    expectedSlots.push({ slot: 'ornament', order }),
+  );
+  manifest.assets?.images?.forEach((_, order) =>
+    expectedSlots.push({ slot: 'image', order }),
+  );
+  if (manifest.assets?.music) expectedSlots.push({ slot: 'music', order: 0 });
+  manifest.assets?.videos?.forEach((_, order) =>
+    expectedSlots.push({ slot: 'video', order }),
+  );
+  manifest.assets?.videoPosters?.forEach((_, order) =>
+    expectedSlots.push({ slot: 'videoPoster', order }),
+  );
+  if (
+    expectedSlots.length !== metadata.length ||
+    expectedSlots.some(
+      (expected, index) =>
+        !metadata.some(
+          (item) =>
+            item.fieldName === `asset_${index}` &&
+            item.slot === expected.slot &&
+            item.order === expected.order,
+        ),
+    )
+  ) {
+    throw new BadRequestException(
+      'Uploaded assets must match the manifest declarations',
+    );
+  }
+}

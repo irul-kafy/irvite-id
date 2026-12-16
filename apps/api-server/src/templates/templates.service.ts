@@ -25,26 +25,62 @@ import {
   syncTemplateIdentities,
 } from './sync-templates';
 import { Prisma } from 'database';
+import { BlobNotFoundError } from '@vercel/blob';
 import {
   MediaStorageService,
   StoredObjectNotFoundError,
 } from '../media/media-storage.service';
 import { detectSignature } from '../media/media-signature';
 import {
+  assertManifestAssetDeclarationsMatch,
   parseTemplateAssetMetadata,
   parseTemplatePackageManifest,
   TEMPLATE_PACKAGE_LIMITS,
   TemplateAssetSlot,
+  TemplatePackageManifest,
 } from './template-package';
 import { randomUUID } from 'crypto';
 import {
   extensionForContentType,
   signUploadTicket,
+  UPLOAD_TICKET_ERROR,
   UPLOAD_TICKET_TTL_MS,
+  verifyUploadTicket,
 } from './upload-tickets';
 import type { UploadTicketsDto } from './dto/upload-tickets.dto';
+import {
+  parseStagedAssetRefs,
+  type StagedAssetRef,
+} from './staged-assets';
 
 const TOTAL_ASSET_BYTES_MESSAGE = 'template assets exceed 150 MB in total';
+
+type PreparedAsset = {
+  id: string;
+  slot: TemplateAssetSlot;
+  order: number;
+  mimeType: string;
+  storageKey: string;
+  size: number;
+  buffer?: Buffer;
+};
+
+function isObjectNotFoundError(error: unknown): boolean {
+  if (
+    error instanceof StoredObjectNotFoundError ||
+    error instanceof BlobNotFoundError
+  ) {
+    return true;
+  }
+  if (
+    error &&
+    typeof error === 'object' &&
+    (error as { name?: unknown }).name === 'BlobNotFoundError'
+  ) {
+    return true;
+  }
+  return false;
+}
 
 function assetByteLimit(slot: TemplateAssetSlot, mimeType: string): number {
   if (slot === 'music') return TEMPLATE_PACKAGE_LIMITS.audioBytes;
@@ -168,40 +204,7 @@ export class TemplatesService implements OnModuleInit {
     const manifest = parseTemplatePackageManifest(manifestJson);
     assertBlocksAllowed(manifest.config);
     const metadata = parseTemplateAssetMetadata(assetMetadataJson);
-    const expectedSlots: Array<{ slot: string; order: number }> = [];
-    if (manifest.assets?.thumbnail)
-      expectedSlots.push({ slot: 'thumbnail', order: 0 });
-    if (manifest.assets?.background)
-      expectedSlots.push({ slot: 'background', order: 0 });
-    manifest.assets?.ornaments?.forEach((_, order) =>
-      expectedSlots.push({ slot: 'ornament', order }),
-    );
-    manifest.assets?.images?.forEach((_, order) =>
-      expectedSlots.push({ slot: 'image', order }),
-    );
-    if (manifest.assets?.music) expectedSlots.push({ slot: 'music', order: 0 });
-    manifest.assets?.videos?.forEach((_, order) =>
-      expectedSlots.push({ slot: 'video', order }),
-    );
-    manifest.assets?.videoPosters?.forEach((_, order) =>
-      expectedSlots.push({ slot: 'videoPoster', order }),
-    );
-    if (
-      expectedSlots.length !== metadata.length ||
-      expectedSlots.some(
-        (expected, index) =>
-          !metadata.some(
-            (item) =>
-              item.fieldName === `asset_${index}` &&
-              item.slot === expected.slot &&
-              item.order === expected.order,
-          ),
-      )
-    ) {
-      throw new BadRequestException(
-        'Uploaded assets must match the manifest declarations',
-      );
-    }
+    assertManifestAssetDeclarationsMatch(manifest, metadata);
     if (
       files.length !== metadata.length ||
       new Set(files.map((file) => file.fieldname)).size !== files.length
@@ -227,7 +230,7 @@ export class TemplatesService implements OnModuleInit {
     const metadataByField = new Map(
       metadata.map((item) => [item.fieldName, item]),
     );
-    const prepared = files.map((file) => {
+    const prepared: PreparedAsset[] = files.map((file) => {
       const meta = metadataByField.get(file.fieldname);
       if (!meta)
         throw new BadRequestException('An undeclared asset was uploaded');
@@ -236,23 +239,220 @@ export class TemplatesService implements OnModuleInit {
         throw new PayloadTooLargeException(
           `${meta.slot} asset exceeds its size limit`,
         );
-      const id = randomUUID();
       return {
-        id,
+        id: randomUUID(),
         slot: meta.slot,
         order: meta.order,
         mimeType: detected.mimeType,
         storageKey: this.storage.generateKey(detected.extension),
+        size: file.size,
         buffer: file.buffer,
       };
     });
 
+    return this.persistPackageAssets(manifest, prepared, []);
+  }
+
+  async importPackageStaged(manifestJson: string, refsJson: string) {
+    const manifest = parseTemplatePackageManifest(manifestJson);
+    assertBlocksAllowed(manifest.config);
+    const refs = parseStagedAssetRefs(refsJson);
+    assertManifestAssetDeclarationsMatch(manifest, refs);
+
+    const { prepared, cleanupKeys } = await this.prepareStagedAssets(
+      refs,
+      null,
+      true,
+    );
+    try {
+      const videoCount = prepared.filter((a) => a.slot === 'video').length;
+      if (videoCount > TEMPLATE_PACKAGE_LIMITS.maxVideos) {
+        throw new BadRequestException(
+          `A template can hold at most ${TEMPLATE_PACKAGE_LIMITS.maxVideos} videos`,
+        );
+      }
+      const totalBytes = prepared.reduce((sum, a) => sum + a.size, 0);
+      if (totalBytes > TEMPLATE_PACKAGE_LIMITS.totalAssetBytes) {
+        throw new PayloadTooLargeException(TOTAL_ASSET_BYTES_MESSAGE);
+      }
+
+      const existing = await this.prisma.template.findFirst({
+        where: { themeCode: manifest.themeCode },
+        select: { id: true },
+      });
+      if (existing) {
+        throw new ConflictException(
+          'themeCode is already used by another template',
+        );
+      }
+    } catch (error) {
+      await Promise.allSettled(
+        cleanupKeys.map((key) => this.storage.deleteFile(key)),
+      );
+      throw error;
+    }
+
+    return this.persistPackageAssets(manifest, prepared, cleanupKeys);
+  }
+
+  private async prepareStagedAssets(
+    refs: StagedAssetRef[],
+    expectedTemplateId: string | null,
+    allowSourceCopy: boolean,
+  ): Promise<{ prepared: PreparedAsset[]; cleanupKeys: string[] }> {
+    const hasTickets = refs.some((ref) => 'ticket' in ref);
+    let secret = '';
+    if (hasTickets) {
+      secret = process.env.TEMPLATE_UPLOAD_TICKET_SECRET?.trim() ?? '';
+      if (!secret) {
+        throw new ServiceUnavailableException(
+          'Direct Blob upload is not configured (missing TEMPLATE_UPLOAD_TICKET_SECRET)',
+        );
+      }
+    }
+
+    // Verify all tickets upfront so we collect every staged storageKey for cleanup on any failure.
+    const verifiedTicketByField = new Map<
+      string,
+      ReturnType<typeof verifyUploadTicket>
+    >();
+    const cleanupKeys: string[] = [];
+    for (const ref of refs) {
+      if ('sourceAssetId' in ref) {
+        if (!allowSourceCopy) {
+          throw new BadRequestException(
+            'sourceAssetId is only supported when importing a template package',
+          );
+        }
+        continue;
+      }
+      const claims = verifyUploadTicket(ref.ticket, secret);
+      cleanupKeys.push(claims.storageKey);
+      verifiedTicketByField.set(ref.fieldName, claims);
+    }
+
+    const prepared: PreparedAsset[] = [];
+    try {
+      for (const ref of refs) {
+        if ('sourceAssetId' in ref) {
+          const source = await this.prisma.templateAsset.findUnique({
+            where: { id: ref.sourceAssetId },
+            select: { id: true, storageKey: true, mimeType: true },
+          });
+          if (!source) {
+            throw new BadRequestException('source asset not found');
+          }
+          const ext = extensionForContentType(ref.slot, source.mimeType);
+          const newKey = this.storage.generateKey(ext);
+          try {
+            await this.storage.copyObject(source.storageKey, newKey);
+          } catch (error) {
+            if (isObjectNotFoundError(error)) {
+              throw new BadRequestException('source asset not found');
+            }
+            throw error;
+          }
+          cleanupKeys.push(newKey);
+
+          const { size, detected } = await this.verifyStoredBlobAsset(
+            newKey,
+            ref.slot,
+          );
+          prepared.push({
+            id: randomUUID(),
+            slot: ref.slot,
+            order: ref.order,
+            mimeType: detected.mimeType,
+            storageKey: newKey,
+            size,
+          });
+          continue;
+        }
+
+        const claims = verifiedTicketByField.get(ref.fieldName)!;
+        if (
+          claims.templateId !== expectedTemplateId ||
+          claims.slot !== ref.slot ||
+          claims.order !== ref.order
+        ) {
+          throw new BadRequestException(UPLOAD_TICKET_ERROR);
+        }
+
+        const { size, detected } = await this.verifyStoredBlobAsset(
+          claims.storageKey,
+          ref.slot,
+        );
+        if (detected.mimeType !== claims.contentType) {
+          throw new BadRequestException(
+            'uploaded file content does not match declared type',
+          );
+        }
+        prepared.push({
+          id: randomUUID(),
+          slot: ref.slot,
+          order: ref.order,
+          mimeType: detected.mimeType,
+          storageKey: claims.storageKey,
+          size,
+        });
+      }
+    } catch (error) {
+      await Promise.allSettled(
+        cleanupKeys.map((key) => this.storage.deleteFile(key)),
+      );
+      throw error;
+    }
+
+    return { prepared, cleanupKeys };
+  }
+
+  private async verifyStoredBlobAsset(
+    storageKey: string,
+    slot: TemplateAssetSlot,
+  ): Promise<{
+    size: number;
+    detected: { mimeType: string; extension: string };
+  }> {
+    let size: number;
+    try {
+      size = await this.storage.getStoredSize(storageKey);
+    } catch (error) {
+      if (isObjectNotFoundError(error)) {
+        throw new BadRequestException('uploaded file was not found in storage');
+      }
+      throw error;
+    }
+
+    let header: Buffer;
+    try {
+      header = await this.storage.readFirstBytes(storageKey, 64);
+    } catch (error) {
+      if (isObjectNotFoundError(error)) {
+        throw new BadRequestException('uploaded file was not found in storage');
+      }
+      throw error;
+    }
+
+    const detected = this.detectTemplateAsset(header, slot);
+    if (size > assetByteLimit(slot, detected.mimeType)) {
+      throw new PayloadTooLargeException(`${slot} asset exceeds its size limit`);
+    }
+    return { size, detected };
+  }
+
+  private async persistPackageAssets(
+    manifest: TemplatePackageManifest,
+    prepared: PreparedAsset[],
+    initialCleanupKeys: string[],
+  ) {
     const thumbnail = prepared.find((asset) => asset.slot === 'thumbnail');
-    const writtenKeys: string[] = [];
+    const cleanupKeys = [...initialCleanupKeys];
     try {
       for (const asset of prepared) {
-        writtenKeys.push(asset.storageKey);
-        await this.storage.writeFile(asset.storageKey, asset.buffer);
+        if (asset.buffer) {
+          cleanupKeys.push(asset.storageKey);
+          await this.storage.writeFile(asset.storageKey, asset.buffer);
+        }
       }
 
       return await this.prisma.$transaction(
@@ -301,7 +501,7 @@ export class TemplatesService implements OnModuleInit {
       );
     } catch (error) {
       await Promise.allSettled(
-        writtenKeys.map((key) => this.storage.deleteFile(key)),
+        cleanupKeys.map((key) => this.storage.deleteFile(key)),
       );
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -577,7 +777,7 @@ export class TemplatesService implements OnModuleInit {
     const metadataByField = new Map(
       metadata.map((item) => [item.fieldName, item]),
     );
-    const prepared = files.map((file) => {
+    const prepared: PreparedAsset[] = files.map((file) => {
       const meta = metadataByField.get(file.fieldname);
       if (!meta) {
         throw new BadRequestException('An undeclared asset was uploaded');
@@ -599,13 +799,45 @@ export class TemplatesService implements OnModuleInit {
       };
     });
     await this.assertAssetBudget(template.id, prepared);
+    return this.persistReplacedAssets(template.id, prepared, []);
+  }
 
-    const writtenKeys: string[] = [];
+  async replaceAssetsStaged(id: string, refsJson: string) {
+    const template = await this.findOne(id);
+    const refs = parseStagedAssetRefs(refsJson ?? '[]');
+    if (refs.length === 0) {
+      throw new BadRequestException('No asset files uploaded');
+    }
+
+    const { prepared, cleanupKeys } = await this.prepareStagedAssets(
+      refs,
+      template.id,
+      false,
+    );
+    try {
+      await this.assertAssetBudget(template.id, prepared);
+    } catch (error) {
+      await Promise.allSettled(
+        cleanupKeys.map((key) => this.storage.deleteFile(key)),
+      );
+      throw error;
+    }
+    return this.persistReplacedAssets(template.id, prepared, cleanupKeys);
+  }
+
+  private async persistReplacedAssets(
+    templateId: string,
+    prepared: PreparedAsset[],
+    initialCleanupKeys: string[],
+  ) {
+    const cleanupKeys = [...initialCleanupKeys];
     const oldKeysToDelete: string[] = [];
     try {
       for (const asset of prepared) {
-        writtenKeys.push(asset.storageKey);
-        await this.storage.writeFile(asset.storageKey, asset.buffer);
+        if (asset.buffer) {
+          cleanupKeys.push(asset.storageKey);
+          await this.storage.writeFile(asset.storageKey, asset.buffer);
+        }
       }
 
       const updated = await this.prisma.$transaction(async (tx) => {
@@ -613,7 +845,7 @@ export class TemplatesService implements OnModuleInit {
           const existing = await tx.templateAsset.findUnique({
             where: {
               templateId_slot_order: {
-                templateId: template.id,
+                templateId,
                 slot: asset.slot,
                 order: asset.order,
               },
@@ -627,7 +859,7 @@ export class TemplatesService implements OnModuleInit {
           await tx.templateAsset.create({
             data: {
               id: asset.id,
-              templateId: template.id,
+              templateId,
               slot: asset.slot,
               order: asset.order,
               mimeType: asset.mimeType,
@@ -637,7 +869,7 @@ export class TemplatesService implements OnModuleInit {
         }
         const newThumb = prepared.find((a) => a.slot === 'thumbnail');
         return tx.template.update({
-          where: { id: template.id },
+          where: { id: templateId },
           data: newThumb
             ? { previewImageUrl: `/api/v1/templates/assets/${newThumb.id}/file` }
             : {},
@@ -656,7 +888,7 @@ export class TemplatesService implements OnModuleInit {
       return updated;
     } catch (error) {
       await Promise.allSettled(
-        writtenKeys.map((key) => this.storage.deleteFile(key)),
+        cleanupKeys.map((key) => this.storage.deleteFile(key)),
       );
       throw error;
     }

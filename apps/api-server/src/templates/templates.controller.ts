@@ -76,7 +76,11 @@ export class TemplatesController {
     @Body('manifest') manifest: string,
     @Body('assets') assets: string,
     @UploadedFiles() files: Express.Multer.File[] = [],
+    @Headers('content-type') contentType?: string,
   ) {
+    if ((contentType ?? '').toLowerCase().includes('application/json')) {
+      return this.templatesService.importPackageStaged(manifest, assets);
+    }
     return this.templatesService.importPackage(manifest, assets, files);
   }
 
@@ -202,7 +206,11 @@ export class TemplatesController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body('assets') assets: string,
     @UploadedFiles() files: Express.Multer.File[] = [],
+    @Headers('content-type') contentType?: string,
   ) {
+    if ((contentType ?? '').toLowerCase().includes('application/json')) {
+      return this.templatesService.replaceAssetsStaged(id, assets);
+    }
     return this.templatesService.replaceAssets(id, assets, files);
   }
 

@@ -26,6 +26,10 @@ export const MAX_UPLOAD_REQUEST_BYTES =
 export class UploadSizeGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest<Request>();
+    const contentType = String(request.headers['content-type'] ?? '').toLowerCase();
+    if (contentType.includes('application/json')) {
+      return true;
+    }
     const raw = request.headers['content-length'];
     if (raw === undefined || raw === '' || !/^\d+$/.test(raw)) {
       throw new HttpException(
