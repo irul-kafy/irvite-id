@@ -1412,6 +1412,23 @@
   background: radial-gradient(90% 80% at 50% 0%, #d8c3a0, #8f7b5e 70%);
 }
 
+/* Dark like --image so the white label reads; a small play glyph marks it as video. */
+.sx-studio .sx-bgopt--video {
+  position: relative;
+  background: radial-gradient(90% 80% at 50% 0%, var(--sx-green-2), #14261f 75%);
+}
+
+.sx-studio .sx-bgopt--video::before {
+  content: '';
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-35%);
+  border-style: solid;
+  border-width: 7px 0 7px 11px;
+  border-color: transparent transparent transparent rgba(255, 255, 255, 0.85);
+}
+
 .sx-studio .sx-bgopt.on {
   outline: 2px solid var(--sx-gold);
   outline-offset: 2px;

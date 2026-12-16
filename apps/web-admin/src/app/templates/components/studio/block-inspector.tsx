@@ -111,7 +111,12 @@ export function BlockInspector({
     else if (type === 'gradient')
       setBg({ type, gradient: bg.gradient ?? { from: theme.backgroundColor, to: theme.primaryColor, angle: 180 }, overlay });
     else if (type === 'video')
-      setBg({ type, videoAssetOrder: bg.videoAssetOrder ?? videos[0]?.order, overlay: overlay ?? DEFAULT_OVERLAY });
+      setBg({
+        type,
+        videoAssetOrder: bg.videoAssetOrder ?? videos[0]?.order,
+        color: bg.color,
+        overlay: overlay ?? DEFAULT_OVERLAY,
+      });
     else
       setBg({
         type,
@@ -283,7 +288,7 @@ export function BlockInspector({
             {showOverlay && (
               <>
                 <Field label={bg.type === 'image' ? 'Gradasi di atas foto (biar teks kebaca)' : bg.type === 'video' ? 'Gradasi di atas video (biar teks kebaca)' : 'Gradasi di atas latar'}>
-                  <div className="sx-grad" role="group" aria-label="Arah gradasi di atas foto">
+                  <div className="sx-grad" role="group" aria-label={bg.type === 'video' ? 'Arah gradasi di atas video' : 'Arah gradasi di atas foto'}>
                     {OVERLAY_DIRECTIONS.map((d) => (
                       <button
                         key={d.id}

@@ -33,6 +33,35 @@ test('asset upload BFF', async (t) => {
     assert.equal(tooBig.status, 413);
   });
 
+  await t.test('refuses a chunked body (no Content-Length) with 411 before parsing the form', async () => {
+    let pulled = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1;
+        controller.enqueue(new TextEncoder().encode('--x--'));
+        controller.close();
+      },
+    }, { highWaterMark: 0 });
+    const response = await POST(new Request(`http://localhost:3001/api/templates/${TEMPLATE_ID}/assets`, {
+      method: 'POST',
+      headers: { origin: 'http://localhost:3001', 'content-type': 'multipart/form-data; boundary=x' },
+      body: stream,
+      duplex: 'half',
+    } as RequestInit), context);
+    assert.equal(response.status, 411);
+    assert.match((await response.json()).message, /requires a Content-Length/);
+    assert.equal(pulled, 0, 'body was not read');
+  });
+
+  await t.test('refuses a non-numeric Content-Length with 411', async () => {
+    const response = await POST(new Request(`http://localhost:3001/api/templates/${TEMPLATE_ID}/assets`, {
+      method: 'POST',
+      headers: { origin: 'http://localhost:3001', 'content-type': 'multipart/form-data; boundary=x', 'content-length': 'abc' },
+      body: '--x--',
+    }), context);
+    assert.equal(response.status, 411);
+  });
+
   await t.test('forwards a video with a Content-Length upstream (the API answers 411 without one)', async () => {
     const seen: { contentLength?: string; transferEncoding?: string; bytes: number; url?: string } = { bytes: 0 };
     const server = http.createServer((req, res) => {
@@ -56,10 +85,16 @@ test('asset upload BFF', async (t) => {
         { fieldName: 'asset_0', slot: 'video', order: 0 },
         { fieldName: 'asset_1', slot: 'videoPoster', order: 0 },
       ]));
+      const encoded = new Response(form);
+      const body = await encoded.arrayBuffer();
       const response = await POST(new Request(`http://localhost:3001/api/templates/${TEMPLATE_ID}/assets`, {
         method: 'POST',
-        headers: { origin: 'http://localhost:3001' },
-        body: form,
+        headers: {
+          origin: 'http://localhost:3001',
+          'content-type': encoded.headers.get('content-type')!,
+          'content-length': String(body.byteLength),
+        },
+        body,
       }), context);
       assert.equal(response.status, 201);
       assert.equal(seen.url, `/templates/${TEMPLATE_ID}/assets`);

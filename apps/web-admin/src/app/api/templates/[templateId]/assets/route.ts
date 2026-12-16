@@ -22,8 +22,13 @@ export async function POST(
     if (!UUID_PATTERN.test(id)) {
       return NextResponse.json({ message: 'Invalid template ID' }, { status: 400 });
     }
-    const contentLength = Number(request.headers.get('content-length') || '0');
-    if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BYTES) {
+    // A chunked body has no Content-Length and would reach formData() unbounded: refuse it.
+    const rawLength = request.headers.get('content-length')?.trim() ?? '';
+    if (!/^\d+$/.test(rawLength)) {
+      return NextResponse.json({ message: 'Upload requires a Content-Length header' }, { status: 411 });
+    }
+    const contentLength = Number(rawLength);
+    if (contentLength > MAX_REQUEST_BYTES) {
       return NextResponse.json({ message: 'Upload exceeds 36MB limit' }, { status: 413 });
     }
     if (!request.headers.get('content-type')?.includes('multipart/form-data')) {

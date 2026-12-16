@@ -20,6 +20,7 @@ import {
   type EditingSource,
 } from '../../utils/studio-versions';
 import { compressImageForUpload } from '../../utils/image-compression';
+import { loadStoredAssets } from '../../utils/load-stored-assets';
 import {
   buildPackageAssetDeclarations,
   configSizeError,
@@ -160,40 +161,6 @@ export function useStudioPersistence({
 
   const dirty = isEditorDirty(initialSnapshot, currentSnapshot) || previewAssets.some((a) => a.dirty);
 
-  // Load existing assets as blobs so the preview can show them.
-  useEffect(() => {
-    const controller = new AbortController();
-    Promise.all(
-      (initialAssets ?? []).map(async (asset) => {
-        const response = await fetch(`/api/template-assets/${encodeURIComponent(asset.id)}`, {
-          signal: controller.signal,
-        });
-        if (!response.ok) throw new Error('Aset preview belum dapat dimuat. Muat ulang halaman.');
-        return {
-          id: asset.id,
-          slot: asset.slot,
-          order: asset.order,
-          blob: await response.blob(),
-          dirty: false,
-        } as LocalAssetBlob;
-      }),
-    )
-      .then((assets) => {
-        if (controller.signal.aborted) return;
-        // Assets added while loading (an upload) win over the stored copy of the same slot/order.
-        setPreviewAssets((prev) => [
-          ...assets.filter((a) => !prev.some((p) => p.slot === a.slot && p.order === a.order)),
-          ...prev,
-        ]);
-      })
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted) {
-          setErrorMessage(error instanceof Error ? error.message : 'Preview gagal dimuat.');
-        }
-      });
-    return () => controller.abort();
-  }, [initialAssets]);
-
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
       if (dirty) e.preventDefault();
@@ -214,6 +181,32 @@ export function useStudioPersistence({
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToastMessage(null), 3500);
   }, []);
+
+  // Load existing assets as blobs so the preview can show them. One failed asset (e.g. a large
+  // video on a slow link) does not drop the others: it only raises a non-blocking toast.
+  useEffect(() => {
+    const controller = new AbortController();
+    const stored = initialAssets ?? [];
+    loadStoredAssets(stored, (url, init) => fetch(url, init), controller.signal).then(({ loaded, failed }) => {
+      if (controller.signal.aborted) return;
+      // Assets added while loading (an upload) win over the stored copy of the same slot/order.
+      setPreviewAssets((prev) => [
+        ...loaded.filter((a) => !prev.some((p) => p.slot === a.slot && p.order === a.order)),
+        ...prev,
+      ]);
+      if (failed > 0 && loaded.length === 0) {
+        setErrorMessage('Aset preview belum dapat dimuat. Muat ulang halaman.');
+      } else if (failed > 0) {
+        showToast(
+          failed === 1
+            ? 'Satu aset gagal dimuat. Muat ulang halaman untuk mencoba lagi.'
+            : `${failed} aset gagal dimuat. Muat ulang halaman untuk mencoba lagi.`,
+          'error',
+        );
+      }
+    });
+    return () => controller.abort();
+  }, [initialAssets, showToast]);
 
   const upsertLocalAsset = useCallback((slot: StudioAssetSlot, order: number, blob: Blob, name?: string) => {
     setPreviewAssets((prev) => [

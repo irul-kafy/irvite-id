@@ -136,3 +136,41 @@ test('video latar shows hint and overlay controls; empty state when no videos', 
   const empty = renderToStaticMarkup(React.createElement(BlockInspector, blockProps(block({ type: 'video' }), [])));
   assert.match(empty, /Unggah video di Aset untuk dipakai sebagai latar\./);
 });
+
+test('switching an image background to Video keeps its overlay and fallback color', () => {
+  const actions: Array<{ patch?: { background?: unknown } }> = [];
+  const overlay = { direction: 'bottom', color: '#123456', opacity: 0.4 };
+  const root = BlockInspector(blockProps(
+    block({ type: 'image', imageAssetOrder: 0, color: '#abcdef', overlay } as never),
+    vids,
+    (a) => actions.push(a as never),
+  ));
+  const b = buttons(root, (el) => el.props['aria-pressed'] === false && el.props.children === 'Video')[0];
+  (b.props.onClick as () => void)();
+  const bg = actions[0].patch?.background as Record<string, unknown>;
+  assert.strictEqual(bg.type, 'video');
+  assert.strictEqual(bg.color, '#abcdef');
+  assert.deepStrictEqual(bg.overlay, overlay);
+});
+
+test('switching a video background to Warna drops videoAssetOrder', () => {
+  const actions: Array<{ patch?: { background?: unknown } }> = [];
+  const root = BlockInspector(blockProps(
+    block({ type: 'video', videoAssetOrder: 2, color: '#abcdef' } as never),
+    vids,
+    (a) => actions.push(a as never),
+  ));
+  const b = buttons(root, (el) => el.props['aria-pressed'] === false && el.props.children === 'Warna')[0];
+  (b.props.onClick as () => void)();
+  const bg = actions[0].patch?.background as Record<string, unknown>;
+  assert.strictEqual(bg.type, 'color');
+  assert.strictEqual(bg.color, '#abcdef');
+  assert.ok(!('videoAssetOrder' in bg), 'videoAssetOrder is dropped');
+});
+
+test('the overlay group of a video background is labelled for video', () => {
+  const html = renderToStaticMarkup(React.createElement(BlockInspector, blockProps(block({ type: 'video', videoAssetOrder: 0 }), vids)));
+  assert.match(html, /aria-label="Arah gradasi di atas video"/);
+  const image = renderToStaticMarkup(React.createElement(BlockInspector, blockProps(block({ type: 'image' } as never), vids)));
+  assert.match(image, /aria-label="Arah gradasi di atas foto"/);
+});

@@ -144,6 +144,7 @@ test('friendlyPackageError', async (t) => {
       ['Unsupported or unrecognized asset file signature', /Format aset tidak didukung/],
       ['image only accepts PNG, JPEG, or WebP images', /Format aset tidak didukung/],
       ['Widget rsvp can be used only once', /lebih dari sekali/],
+      ['Upload requires a Content-Length header', /ukuran unggahan tidak diketahui/i],
     ];
     for (const [raw, expected] of cases) {
       const out = friendlyPackageError(raw, 'fallback');
