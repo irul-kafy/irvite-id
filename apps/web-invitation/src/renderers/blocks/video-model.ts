@@ -34,6 +34,34 @@ export function musicActionFor(
   return event === 'videoPlay' ? 'pause' : 'resume';
 }
 
+/**
+ * Whether a started `tap` video must pause. Off screen only counts once the visibility observer
+ * has reported: a tap before its first report must not pause the video it just started.
+ */
+export function shouldPauseTapVideo({
+  editing,
+  canTrackScreen,
+  onScreen,
+  visibilityReported,
+}: {
+  editing: boolean;
+  canTrackScreen: boolean;
+  onScreen: boolean;
+  visibilityReported: boolean;
+}): boolean {
+  if (editing) return true;
+  return canTrackScreen && visibilityReported && !onScreen;
+}
+
+/**
+ * Whether a failed music play() deserves the "could not play" toast: not when a newer request
+ * (a pause, e.g. by a `tap` video) superseded it, and not when a pause aborted it.
+ */
+export function shouldReportMusicPlayFailure(request: number, latestRequest: number, error: unknown): boolean {
+  if (request !== latestRequest) return false;
+  return (error as { name?: string } | null)?.name !== 'AbortError';
+}
+
 /** MP4 / WebM mime type from the asset's mime type, else from the file extension. */
 export function videoMimeFor(src: string, mimeType?: string): string | undefined {
   const base = mimeType?.split(';')[0].trim().toLowerCase();

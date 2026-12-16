@@ -2,13 +2,16 @@
 
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { BLOCK_LIMITS } from '../../utils/studio-blocks';
-import { friendlyPackageError, packageAssetTotalError } from '../../utils/package-assets';
+import { friendlyPackageError } from '../../utils/package-assets';
 import {
   POSTER_FAILED_MESSAGE,
   VIDEO_LIMIT_MESSAGE,
+  VideoUploadError,
   capturePoster,
   nextFreeVideoOrder,
   videoSourceError,
+  videoTotalError,
+  videoUploadErrorMessage,
 } from '../../utils/video-poster';
 import type { LocalAssetBlob, StudioAssetItem, StudioPersistence } from './use-studio-persistence';
 
@@ -102,16 +105,17 @@ export function useVideoAssets({ mode, templateId, initialAssets, persistence, o
         const name = file.name || `video_${order}.${file.type === 'video/webm' ? 'webm' : 'mp4'}`;
         const pName = posterName(name, poster.type);
 
+        // Refuse before storing anything; the server applies the same total in edit mode.
+        const totalError = videoTotalError(previewAssets, order, file, poster);
+        if (totalError) {
+          setErrorMessage(totalError);
+          return null;
+        }
+
         if (mode !== 'edit' || !templateId) {
           upsertLocalAsset('video', order, file, name);
           upsertLocalAsset('videoPoster', order, poster, pName);
-          const totalWarning = packageAssetTotalError([
-            ...previewAssets.filter((a) => !((a.slot === 'video' || a.slot === 'videoPoster') && a.order === order)),
-            { blob: file },
-            { blob: poster },
-          ]);
-          if (totalWarning) showToast(totalWarning, 'error');
-          else showToast('Video ditambahkan. Tersimpan ke server saat template disimpan.');
+          showToast('Video ditambahkan. Tersimpan ke server saat template disimpan.');
           return { order, poster };
         }
 
@@ -139,7 +143,7 @@ export function useVideoAssets({ mode, templateId, initialAssets, persistence, o
         } | null;
         if (!res.ok) {
           console.error('[studio] video upload failed', data?.message);
-          throw new Error(friendlyPackageError(data?.message, 'Upload video gagal.'));
+          throw new VideoUploadError(friendlyPackageError(data?.message, 'Upload video gagal.'));
         }
         const storedVideo = data?.assets?.find((a) => a.slot === 'video' && a.order === order);
         const storedPoster = data?.assets?.find((a) => a.slot === 'videoPoster' && a.order === order);
@@ -154,7 +158,7 @@ export function useVideoAssets({ mode, templateId, initialAssets, persistence, o
         showToast('Video diunggah.');
         return { order, poster };
       } catch (err) {
-        setErrorMessage(err instanceof Error ? err.message : 'Upload video gagal.');
+        setErrorMessage(videoUploadErrorMessage(err));
         return null;
       } finally {
         busyRef.current = false;

@@ -32,3 +32,26 @@ export async function loadStoredAssets(
   }
   return { loaded, failed };
 }
+
+/** Identity of an asset position in the template: one asset per slot and order. */
+export function assetKey(slot: string, order: number): string {
+  return `${slot}:${order}`;
+}
+
+/**
+ * Adds the stored assets that finished loading to the preview. Assets added while loading (an
+ * upload) win over the stored copy of the same slot and order, and an asset the user removed
+ * while it was still loading stays removed.
+ */
+export function mergeLoadedAssets(
+  prev: readonly LocalAssetBlob[],
+  loaded: readonly LocalAssetBlob[],
+  removed: ReadonlySet<string>,
+): LocalAssetBlob[] {
+  return [
+    ...loaded.filter(
+      (a) => !removed.has(assetKey(a.slot, a.order)) && !prev.some((p) => p.slot === a.slot && p.order === a.order),
+    ),
+    ...prev,
+  ];
+}

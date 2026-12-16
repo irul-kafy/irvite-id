@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { shouldAttachSource, videoMimeFor, type LazyVideoMode } from './video-model';
+import { shouldAttachSource, shouldPauseTapVideo, videoMimeFor, type LazyVideoMode } from './video-model';
 
 export interface LazyVideoProps {
   src: string;
@@ -42,6 +42,7 @@ export function LazyVideo({
   const videoRef = useRef<HTMLVideoElement>(null);
   const [nearViewport, setNearViewport] = useState(false);
   const [onScreen, setOnScreen] = useState(false);
+  const [visibilityReported, setVisibilityReported] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [userStarted, setUserStarted] = useState(false);
   const soundOnRef = useRef(false);
@@ -77,7 +78,10 @@ export function LazyVideo({
       { rootMargin: NEAR_ROOT_MARGIN },
     );
     const visible = new IntersectionObserver((entries) =>
-      entries.forEach((entry) => setOnScreen(entry.isIntersecting)),
+      entries.forEach((entry) => {
+        setVisibilityReported(true);
+        setOnScreen(entry.isIntersecting);
+      }),
     );
     near.observe(root);
     visible.observe(root);
@@ -118,8 +122,8 @@ export function LazyVideo({
     const video = videoRef.current;
     if (!video || !isTap || !userStarted) return;
     const canTrackScreen = typeof IntersectionObserver !== 'undefined';
-    if (editing || (canTrackScreen && !onScreen)) video.pause();
-  }, [isTap, userStarted, onScreen, editing]);
+    if (shouldPauseTapVideo({ editing, canTrackScreen, onScreen, visibilityReported })) video.pause();
+  }, [isTap, userStarted, onScreen, visibilityReported, editing]);
 
   // A sounding video that unmounts must hand the sound back.
   useEffect(

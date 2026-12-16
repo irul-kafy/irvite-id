@@ -1,4 +1,5 @@
 import { BLOCK_LIMITS } from './studio-blocks';
+import { packageAssetTotalError } from './package-assets';
 import { PHOTO_PLACE_WIDTH, photoSizeForAspect } from './photo-placement';
 import type { CanvasElement } from './template-studio-model';
 
@@ -8,6 +9,29 @@ export const VIDEO_TYPE_MESSAGE = 'Format video harus MP4 atau WebM.';
 export const VIDEO_SIZE_MESSAGE = 'Ukuran video maksimal 30 MB.';
 export const VIDEO_LIMIT_MESSAGE = 'Maksimal 3 video per template.';
 export const POSTER_FAILED_MESSAGE = 'Sampul video gagal dibuat. Coba file lain.';
+export const VIDEO_NETWORK_MESSAGE = 'Upload video gagal. Periksa koneksi internet lalu coba lagi.';
+
+/** A video upload failure whose message is already written for the user. */
+export class VideoUploadError extends Error {}
+
+/** The user-facing text for a failed video upload; never the browser's own (English) text. */
+export function videoUploadErrorMessage(error: unknown): string {
+  return error instanceof VideoUploadError ? error.message : VIDEO_NETWORK_MESSAGE;
+}
+
+/**
+ * Refusal when adding this video and its poster would push the template's assets past the
+ * package total. The video and poster already at `order` are being replaced, so they don't count.
+ */
+export function videoTotalError(
+  assets: ReadonlyArray<{ slot: string; order: number; blob: Blob }>,
+  order: number,
+  video: Blob,
+  poster: Blob,
+): string | null {
+  const kept = assets.filter((a) => !((a.slot === 'video' || a.slot === 'videoPoster') && a.order === order));
+  return packageAssetTotalError([...kept, { blob: video }, { blob: poster }]);
+}
 
 /** Widest poster exported; taller videos keep their own width. */
 const POSTER_MAX_WIDTH = 1280;

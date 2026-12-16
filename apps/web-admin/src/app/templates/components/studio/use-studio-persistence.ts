@@ -20,7 +20,7 @@ import {
   type EditingSource,
 } from '../../utils/studio-versions';
 import { compressImageForUpload } from '../../utils/image-compression';
-import { loadStoredAssets } from '../../utils/load-stored-assets';
+import { assetKey, loadStoredAssets, mergeLoadedAssets } from '../../utils/load-stored-assets';
 import {
   buildPackageAssetDeclarations,
   configSizeError,
@@ -189,11 +189,8 @@ export function useStudioPersistence({
     const stored = initialAssets ?? [];
     loadStoredAssets(stored, (url, init) => fetch(url, init), controller.signal).then(({ loaded, failed }) => {
       if (controller.signal.aborted) return;
-      // Assets added while loading (an upload) win over the stored copy of the same slot/order.
-      setPreviewAssets((prev) => [
-        ...loaded.filter((a) => !prev.some((p) => p.slot === a.slot && p.order === a.order)),
-        ...prev,
-      ]);
+      // Uploads made while loading win; assets removed while loading stay removed.
+      setPreviewAssets((prev) => mergeLoadedAssets(prev, loaded, removedWhileLoadingRef.current));
       if (failed > 0 && loaded.length === 0) {
         setErrorMessage('Aset preview belum dapat dimuat. Muat ulang halaman.');
       } else if (failed > 0) {
@@ -208,7 +205,11 @@ export function useStudioPersistence({
     return () => controller.abort();
   }, [initialAssets, showToast]);
 
+  // Positions removed by the user, so a stored copy that finishes loading later doesn't return.
+  const removedWhileLoadingRef = useRef<Set<string>>(new Set());
+
   const upsertLocalAsset = useCallback((slot: StudioAssetSlot, order: number, blob: Blob, name?: string) => {
+    removedWhileLoadingRef.current.delete(assetKey(slot, order));
     setPreviewAssets((prev) => [
       ...prev.filter((a) => !(a.slot === slot && a.order === order)),
       { slot, order, blob, name, dirty: true },
@@ -217,6 +218,7 @@ export function useStudioPersistence({
 
   /** Asset already stored on the server (edit-mode upload): shown in the preview, not re-uploaded on save. */
   const upsertSavedAsset = useCallback((asset: { id: string; slot: StudioAssetSlot; order: number; blob: Blob; name?: string }) => {
+    removedWhileLoadingRef.current.delete(assetKey(asset.slot, asset.order));
     setPreviewAssets((prev) => [
       ...prev.filter((a) => !(a.slot === asset.slot && a.order === asset.order)),
       { ...asset, dirty: false },
@@ -225,15 +227,19 @@ export function useStudioPersistence({
 
   const removeLocalAsset = useCallback(
     (slot: StudioAssetSlot, order: number) => {
-      const target = previewAssets.find((a) => a.slot === slot && a.order === order);
+      // A stored asset may still be loading: fall back to its id from the stored list.
+      const targetId =
+        previewAssets.find((a) => a.slot === slot && a.order === order)?.id ??
+        initialAssets?.find((a) => a.slot === slot && a.order === order)?.id;
+      removedWhileLoadingRef.current.add(assetKey(slot, order));
       setPreviewAssets((prev) => prev.filter((a) => !(a.slot === slot && a.order === order)));
-      if (mode === 'edit' && templateId && target?.id) {
-        void fetch(`/api/templates/${encodeURIComponent(templateId)}/assets/${encodeURIComponent(target.id)}`, {
+      if (mode === 'edit' && templateId && targetId) {
+        void fetch(`/api/templates/${encodeURIComponent(templateId)}/assets/${encodeURIComponent(targetId)}`, {
           method: 'DELETE',
         }).catch(() => undefined);
       }
     },
-    [previewAssets, mode, templateId],
+    [previewAssets, initialAssets, mode, templateId],
   );
 
   const handleThumbnailUpload = useCallback(

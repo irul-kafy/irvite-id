@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import {
   POSTER_FAILED_MESSAGE,
   VIDEO_LIMIT_MESSAGE,
+  VIDEO_NETWORK_MESSAGE,
+  VideoUploadError,
+  videoTotalError,
+  videoUploadErrorMessage,
   nextFreeVideoOrder,
   posterSize,
   posterSeekTime,
@@ -65,4 +69,30 @@ test('posterSeekTime is 0.1 s, or earlier for very short clips', () => {
   assert.equal(posterSeekTime(0.1), 0.05);
   assert.equal(posterSeekTime(Number.NaN), 0.1);
   assert.equal(posterSeekTime(Number.POSITIVE_INFINITY), 0.1);
+});
+
+const blobOf = (bytes: number) => new Blob([new Uint8Array(bytes)]);
+
+test('videoTotalError refuses a video that pushes the template past 150 MB', () => {
+  const existing = [
+    { slot: 'image', order: 0, blob: blobOf(100 * MB) },
+    { slot: 'video', order: 1, blob: blobOf(25 * MB) },
+  ];
+  assert.equal(videoTotalError(existing, 0, blobOf(20 * MB), blobOf(1 * MB)), null);
+  assert.match(videoTotalError(existing, 0, blobOf(30 * MB), blobOf(1 * MB)) ?? '', /150 MB/);
+});
+
+test('videoTotalError does not count the video and poster being replaced', () => {
+  const existing = [
+    { slot: 'image', order: 0, blob: blobOf(100 * MB) },
+    { slot: 'video', order: 0, blob: blobOf(30 * MB) },
+    { slot: 'videoPoster', order: 0, blob: blobOf(1 * MB) },
+  ];
+  assert.equal(videoTotalError(existing, 0, blobOf(30 * MB), blobOf(1 * MB)), null);
+});
+
+test('videoUploadErrorMessage keeps our messages and hides browser network text', () => {
+  assert.equal(videoUploadErrorMessage(new VideoUploadError('Ukuran video maksimal 30 MB.')), 'Ukuran video maksimal 30 MB.');
+  assert.equal(videoUploadErrorMessage(new TypeError('Failed to fetch')), VIDEO_NETWORK_MESSAGE);
+  assert.equal(videoUploadErrorMessage('boom'), VIDEO_NETWORK_MESSAGE);
 });

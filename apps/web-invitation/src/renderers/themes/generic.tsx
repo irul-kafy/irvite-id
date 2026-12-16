@@ -39,7 +39,13 @@ import { Gallery, type GalleryProps } from '../blocks/Gallery';
 import { GalleryLightbox } from '../blocks/GalleryLightbox';
 import { galleryMediaPhotos, galleryPhotosFor, gallerySettings } from '../blocks/gallery-model';
 import { LazyVideo } from '../blocks/LazyVideo';
-import { INITIAL_VIDEO_SOUND, videoBoxStyle, videoSoundReducer, type VideoSoundEvent } from '../blocks/video-model';
+import {
+  INITIAL_VIDEO_SOUND,
+  shouldReportMusicPlayFailure,
+  videoBoxStyle,
+  videoSoundReducer,
+  type VideoSoundEvent,
+} from '../blocks/video-model';
 import './generic-theme.css';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -664,8 +670,8 @@ function MusicFab({
         if (request !== requestRef.current) return;
         setPlaying(true);
         showToast('Memutar musik...');
-      }).catch(() => {
-        showToast('Tidak dapat memutar musik');
+      }).catch((error: unknown) => {
+        if (shouldReportMusicPlayFailure(request, requestRef.current, error)) showToast('Tidak dapat memutar musik');
       });
     }
   }, [playing, showToast, onUserToggle]);

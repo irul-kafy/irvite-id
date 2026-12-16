@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   INITIAL_VIDEO_SOUND,
   musicActionFor,
+  shouldPauseTapVideo,
+  shouldReportMusicPlayFailure,
   shouldAttachSource,
   videoBoxStyle,
   videoMimeFor,
@@ -145,5 +147,38 @@ describe('videoSoundReducer', () => {
       { type: 'stop', id: 'a' },
     ]);
     assert.deepEqual(music, ['pause', 'none', 'none']);
+  });
+});
+
+describe('shouldPauseTapVideo', () => {
+  const base = { editing: false, canTrackScreen: true, onScreen: false, visibilityReported: false };
+
+  it('does not pause a video tapped before the observer reported its visibility', () => {
+    assert.equal(shouldPauseTapVideo(base), false);
+  });
+
+  it('pauses once the observer reports the video off screen', () => {
+    assert.equal(shouldPauseTapVideo({ ...base, visibilityReported: true }), true);
+    assert.equal(shouldPauseTapVideo({ ...base, visibilityReported: true, onScreen: true }), false);
+  });
+
+  it('always pauses while editing, never without an observer', () => {
+    assert.equal(shouldPauseTapVideo({ ...base, editing: true }), true);
+    assert.equal(shouldPauseTapVideo({ ...base, canTrackScreen: false, visibilityReported: true }), false);
+  });
+});
+
+describe('shouldReportMusicPlayFailure', () => {
+  it('reports a real failure of the latest request', () => {
+    assert.equal(shouldReportMusicPlayFailure(3, 3, new Error('NotAllowedError')), true);
+  });
+
+  it('stays quiet when a newer request (a video pausing the music) superseded the play', () => {
+    assert.equal(shouldReportMusicPlayFailure(3, 4, new Error('x')), false);
+  });
+
+  it('stays quiet when the play was aborted by a pause', () => {
+    const abort = Object.assign(new Error('interrupted'), { name: 'AbortError' });
+    assert.equal(shouldReportMusicPlayFailure(3, 3, abort), false);
   });
 });

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadStoredAssets } from './load-stored-assets';
+import { assetKey, loadStoredAssets, mergeLoadedAssets } from './load-stored-assets';
 
 const asset = (id: string, order: number) => ({ id, slot: 'image' as const, order, mimeType: 'image/png' });
 
@@ -37,5 +37,22 @@ test('loadStoredAssets', async (t) => {
 
   await t.test('an empty list loads nothing', async () => {
     assert.deepEqual(await loadStoredAssets([], async () => new Response('')), { loaded: [], failed: 0 });
+  });
+});
+
+test('mergeLoadedAssets', async (t) => {
+  const blob = new Blob(['x']);
+  const stored = (slot: 'image' | 'video', order: number) => ({ id: `${slot}-${order}`, slot, order, blob, dirty: false });
+
+  await t.test('does not bring back an asset removed while it was still loading', () => {
+    const merged = mergeLoadedAssets([], [stored('image', 0), stored('video', 0)], new Set([assetKey('video', 0)]));
+    assert.deepEqual(merged.map((a) => `${a.slot}:${a.order}`), ['image:0']);
+  });
+
+  await t.test('keeps an asset added while loading over the stored copy of the same slot and order', () => {
+    const upload = { slot: 'image' as const, order: 0, blob, dirty: true };
+    const merged = mergeLoadedAssets([upload], [stored('image', 0)], new Set());
+    assert.equal(merged.length, 1);
+    assert.equal(merged[0].dirty, true);
   });
 });
