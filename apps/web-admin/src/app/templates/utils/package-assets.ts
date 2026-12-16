@@ -210,6 +210,9 @@ const API_ERROR_MESSAGES: Array<[RegExp, string]> = [
   [/upload timed out/i,
     'Unggahan terlalu lama. Template mungkin sudah tersimpan: periksa daftar template sebelum mencoba lagi.'],
   [/can be used only once/i, 'Ada widget yang dipakai lebih dari sekali. Setiap widget hanya boleh dipakai satu kali.'],
+  [/upload ticket is invalid or expired/i, 'Sesi unggah kedaluwarsa. Simpan lagi.'],
+  [/uploaded file was not found in storage/i, 'File belum sampai ke penyimpanan. Simpan lagi.'],
+  [/source asset not found/i, 'Aset template asal sudah tidak ada. Muat ulang lalu duplikat lagi.'],
 ];
 
 /**
