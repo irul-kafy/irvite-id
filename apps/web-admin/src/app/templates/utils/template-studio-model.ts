@@ -115,7 +115,8 @@ export type CanvasElementKind =
   | 'ornament'
   | 'widget'
   | 'shape'
-  | 'gradientOverlay';
+  | 'gradientOverlay'
+  | 'video';
 
 export type CanvasBindingKey =
   | 'none'
@@ -163,6 +164,12 @@ export interface CanvasElement {
   assetOrder?: number;
   /** Blocks mode: photoFrame shows the template `image` asset with this order (0..23). */
   imageAssetOrder?: number;
+  /** Video element: the template `video` asset with this order (0..2). */
+  videoAssetOrder?: number;
+  /** `autoplay` (default): muted loop. `tap`: poster with a play badge, sound after a tap. */
+  videoMode?: 'autoplay' | 'tap';
+  /** Default `cover`. */
+  videoFit?: 'cover' | 'contain';
   buttonAction?: 'open-cover' | 'scroll-rsvp' | 'scroll-map' | 'none';
   fontFamily?: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
   fontSizePx?: number;

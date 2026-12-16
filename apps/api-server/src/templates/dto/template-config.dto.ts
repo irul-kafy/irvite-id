@@ -352,6 +352,7 @@ export class CanvasElementDto {
     'widget',
     'shape',
     'gradientOverlay',
+    'video',
   ])
   kind:
     | 'text'
@@ -361,7 +362,8 @@ export class CanvasElementDto {
     | 'ornament'
     | 'widget'
     | 'shape'
-    | 'gradientOverlay';
+    | 'gradientOverlay'
+    | 'video';
 
   @IsString()
   @MaxLength(80)
@@ -489,6 +491,21 @@ export class CanvasElementDto {
   @Min(0)
   @Max(23)
   imageAssetOrder?: number;
+
+  /** Video element: the template `video` asset with this order (0..2). */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(2)
+  videoAssetOrder?: number;
+
+  @IsOptional()
+  @IsIn(['autoplay', 'tap'])
+  videoMode?: 'autoplay' | 'tap';
+
+  @IsOptional()
+  @IsIn(['cover', 'contain'])
+  videoFit?: 'cover' | 'contain';
 
   @IsOptional()
   @IsIn(['open-cover', 'scroll-rsvp', 'scroll-map', 'none'])
@@ -738,8 +755,8 @@ export class BlockOverlayDto {
 }
 
 export class BlockBackgroundDto {
-  @IsIn(['none', 'color', 'gradient', 'image'])
-  type: 'none' | 'color' | 'gradient' | 'image';
+  @IsIn(['none', 'color', 'gradient', 'image', 'video'])
+  type: 'none' | 'color' | 'gradient' | 'image' | 'video';
 
   @IsOptional()
   @IsString()
@@ -756,6 +773,13 @@ export class BlockBackgroundDto {
   @Min(0)
   @Max(23)
   imageAssetOrder?: number;
+
+  /** type 'video': the template `video` asset with this order (0..2). */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(2)
+  videoAssetOrder?: number;
 
   @IsOptional()
   @IsIn(['cover', 'contain', 'repeat'])

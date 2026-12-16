@@ -346,6 +346,30 @@ test('normalizeConfig', async (t) => {
     }
   });
 
+  await t.test('video fields are validated or dropped', () => {
+    const c: any = normalizeConfig({ version: 1, layoutMode: 'blocks', blocks: [
+      { id: 'c', kind: 'cover', label: 'c', background: { type: 'video', videoAssetOrder: 1, color: '#112233' }, elements: [
+        { id: 'a', kind: 'video', videoAssetOrder: 2, videoMode: 'tap', videoFit: 'contain' },
+        { id: 'b', kind: 'video', videoAssetOrder: 5, videoMode: 'loop', videoFit: 'fill' },
+        { id: 'd', kind: 'photoFrame' },
+      ] },
+      { id: 'e', kind: 'eventDetails', label: 'e', background: { type: 'video', videoAssetOrder: 7 }, elements: [] },
+    ] });
+    const [a, b, d] = c.blocks[0].elements;
+    assert.strictEqual(a.kind, 'video');
+    assert.strictEqual(a.videoAssetOrder, 2);
+    assert.strictEqual(a.videoMode, 'tap');
+    assert.strictEqual(a.videoFit, 'contain');
+    assert.strictEqual(b.kind, 'video');
+    assert.strictEqual(b.videoAssetOrder, undefined);
+    assert.strictEqual(b.videoMode, undefined);
+    assert.strictEqual(b.videoFit, undefined);
+    for (const key of ['videoAssetOrder', 'videoMode', 'videoFit']) assert.strictEqual(d[key], undefined, key);
+    assert.deepStrictEqual(c.blocks[0].background, { type: 'video', videoAssetOrder: 1, color: '#112233' });
+    assert.strictEqual(c.blocks[1].background.type, 'video');
+    assert.strictEqual(c.blocks[1].background.videoAssetOrder, undefined);
+  });
+
   await t.test('isHexColorWithAlpha accepts 6 or 8 digit hex only', () => {
     assert.strictEqual(isHexColorWithAlpha('#C9A84C'), true);
     assert.strictEqual(isHexColorWithAlpha('#C9A84C40'), true);

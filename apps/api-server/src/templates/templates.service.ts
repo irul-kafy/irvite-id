@@ -5,6 +5,7 @@ import {
   ConflictException,
   Logger,
   PayloadTooLargeException,
+  ServiceUnavailableException,
   OnModuleInit,
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
@@ -24,7 +25,10 @@ import {
   syncTemplateIdentities,
 } from './sync-templates';
 import { Prisma } from 'database';
-import { MediaStorageService } from '../media/media-storage.service';
+import {
+  MediaStorageService,
+  StoredObjectNotFoundError,
+} from '../media/media-storage.service';
 import { detectSignature } from '../media/media-signature';
 import {
   parseTemplateAssetMetadata,
@@ -33,6 +37,16 @@ import {
   TemplateAssetSlot,
 } from './template-package';
 import { randomUUID } from 'crypto';
+
+const TOTAL_ASSET_BYTES_MESSAGE = 'template assets exceed 150 MB in total';
+
+function assetByteLimit(slot: TemplateAssetSlot, mimeType: string): number {
+  if (slot === 'music') return TEMPLATE_PACKAGE_LIMITS.audioBytes;
+  if (slot === 'video') return TEMPLATE_PACKAGE_LIMITS.videoBytes;
+  if (slot === 'background' && mimeType.startsWith('video/'))
+    return TEMPLATE_PACKAGE_LIMITS.legacyBackgroundVideoBytes;
+  return TEMPLATE_PACKAGE_LIMITS.imageBytes;
+}
 
 @Injectable()
 export class TemplatesService implements OnModuleInit {
@@ -160,6 +174,12 @@ export class TemplatesService implements OnModuleInit {
       expectedSlots.push({ slot: 'image', order }),
     );
     if (manifest.assets?.music) expectedSlots.push({ slot: 'music', order: 0 });
+    manifest.assets?.videos?.forEach((_, order) =>
+      expectedSlots.push({ slot: 'video', order }),
+    );
+    manifest.assets?.videoPosters?.forEach((_, order) =>
+      expectedSlots.push({ slot: 'videoPoster', order }),
+    );
     if (
       expectedSlots.length !== metadata.length ||
       expectedSlots.some(
@@ -186,9 +206,7 @@ export class TemplatesService implements OnModuleInit {
     }
     const totalBytes = files.reduce((sum, file) => sum + file.size, 0);
     if (totalBytes > TEMPLATE_PACKAGE_LIMITS.totalAssetBytes) {
-      throw new PayloadTooLargeException(
-        'Template assets exceed the 30MB package limit',
-      );
+      throw new PayloadTooLargeException(TOTAL_ASSET_BYTES_MESSAGE);
     }
 
     const existing = await this.prisma.template.findFirst({
@@ -208,13 +226,7 @@ export class TemplatesService implements OnModuleInit {
       if (!meta)
         throw new BadRequestException('An undeclared asset was uploaded');
       const detected = this.detectTemplateAsset(file.buffer, meta.slot);
-      const limit =
-        meta.slot === 'music'
-          ? TEMPLATE_PACKAGE_LIMITS.audioBytes
-          : detected.mimeType.startsWith('video/')
-            ? TEMPLATE_PACKAGE_LIMITS.videoBytes
-            : TEMPLATE_PACKAGE_LIMITS.imageBytes;
-      if (file.size > limit)
+      if (file.size > assetByteLimit(meta.slot, detected.mimeType))
         throw new PayloadTooLargeException(
           `${meta.slot} asset exceeds its size limit`,
         );
@@ -326,11 +338,67 @@ export class TemplatesService implements OnModuleInit {
       .getFileStat(asset.storageKey)
       .catch(() => null);
     if (!stat) throw new NotFoundException('Template asset file not found');
+    const { storageKey } = asset;
     return {
-      stream: this.storage.createReadStream(asset.storageKey),
+      storageKey,
       size: stat.size,
       mimeType: asset.mimeType,
+      createStream: (range?: { start: number; end: number }) =>
+        this.storage.createReadStream(storageKey, range),
     };
+  }
+
+  /**
+   * Enforces the per-template video count and the total size of every stored
+   * asset after this upload. An asset replaced at the same slot and order no
+   * longer counts. It runs outside the write transaction, so concurrent
+   * uploads to one template can overshoot the total slightly.
+   */
+  private async assertAssetBudget(
+    templateId: string,
+    incoming: Array<{ slot: TemplateAssetSlot; order: number; size: number }>,
+  ) {
+    const incomingPositions = new Set(
+      incoming.map((asset) => `${asset.slot}:${asset.order}`),
+    );
+    const kept = (
+      await this.prisma.templateAsset.findMany({
+        where: { templateId },
+        select: { slot: true, order: true, storageKey: true },
+      })
+    ).filter((asset) => !incomingPositions.has(`${asset.slot}:${asset.order}`));
+
+    const videoCount =
+      kept.filter((asset) => asset.slot === 'video').length +
+      incoming.filter((asset) => asset.slot === 'video').length;
+    if (videoCount > TEMPLATE_PACKAGE_LIMITS.maxVideos) {
+      throw new BadRequestException(
+        `A template can hold at most ${TEMPLATE_PACKAGE_LIMITS.maxVideos} videos`,
+      );
+    }
+
+    let keptSizes: number[];
+    try {
+      keptSizes = await Promise.all(
+        kept.map((asset) =>
+          this.storage.getStoredSize(asset.storageKey).catch((error) => {
+            // A file that is definitely gone holds no bytes; it must not block uploads forever.
+            if (error instanceof StoredObjectNotFoundError) return 0;
+            throw error;
+          }),
+        ),
+      );
+    } catch {
+      throw new ServiceUnavailableException(
+        'could not verify stored asset sizes',
+      );
+    }
+    const total =
+      keptSizes.reduce((sum, size) => sum + size, 0) +
+      incoming.reduce((sum, asset) => sum + asset.size, 0);
+    if (total > TEMPLATE_PACKAGE_LIMITS.totalAssetBytes) {
+      throw new PayloadTooLargeException(TOTAL_ASSET_BYTES_MESSAGE);
+    }
   }
 
   private detectTemplateAsset(buffer: Buffer, slot: TemplateAssetSlot) {
@@ -341,6 +409,12 @@ export class TemplatesService implements OnModuleInit {
       );
     if (slot === 'music' && detected.mime !== 'audio/mpeg') {
       throw new BadRequestException('The music slot only accepts MP3 audio');
+    }
+    if (slot === 'video') {
+      if (!['MP4', 'WEBM'].includes(detected.kind)) {
+        throw new BadRequestException('video only accepts MP4 or WebM videos');
+      }
+      return { mimeType: detected.mime, extension: detected.extension };
     }
     if (slot === 'background') {
       if (!['PNG', 'JPEG', 'WEBP', 'MP4', 'WEBM'].includes(detected.kind)) {
@@ -385,13 +459,7 @@ export class TemplatesService implements OnModuleInit {
         throw new BadRequestException('An undeclared asset was uploaded');
       }
       const detected = this.detectTemplateAsset(file.buffer, meta.slot);
-      const limit =
-        meta.slot === 'music'
-          ? TEMPLATE_PACKAGE_LIMITS.audioBytes
-          : detected.mimeType.startsWith('video/')
-            ? TEMPLATE_PACKAGE_LIMITS.videoBytes
-            : TEMPLATE_PACKAGE_LIMITS.imageBytes;
-      if (file.size > limit) {
+      if (file.size > assetByteLimit(meta.slot, detected.mimeType)) {
         throw new PayloadTooLargeException(
           `${meta.slot} asset exceeds its size limit`,
         );
@@ -403,8 +471,10 @@ export class TemplatesService implements OnModuleInit {
         mimeType: detected.mimeType,
         storageKey: this.storage.generateKey(detected.extension),
         buffer: file.buffer,
+        size: file.size,
       };
     });
+    await this.assertAssetBudget(template.id, prepared);
 
     const writtenKeys: string[] = [];
     const oldKeysToDelete: string[] = [];

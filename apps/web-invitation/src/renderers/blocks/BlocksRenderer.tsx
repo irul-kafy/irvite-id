@@ -8,7 +8,7 @@ import {
 } from '../../utils/config-normalizer';
 import type { AnchorY } from '../../preview/preview-types';
 import { autoDesignHeightPx, blockHeightPx, columnWidth, freeElementBox, layoutScale } from './block-layout';
-import { BlockBackground } from './BlockBackground';
+import { BlockBackground, type ResolvedVideoAsset } from './BlockBackground';
 import { ElementMotion } from './ElementMotion';
 import './blocks.css';
 
@@ -113,6 +113,10 @@ export interface BlocksRendererProps {
   /** Widget elements (`kind: 'widget'`); receives the element so widgets can read their settings. */
   renderWidget(el: NormalizedBlockElement): React.ReactNode | null;
   resolveImageAsset(order: number): string | undefined;
+  /** Template `video` asset by order (video block backgrounds). */
+  resolveVideoAsset?(order: number): ResolvedVideoAsset | undefined;
+  /** Template `videoPoster` image by order. */
+  resolveVideoPoster?(order: number): string | undefined;
   fallbackCoverImage?: string;
   themeBackground: string;
   isPreview: boolean;
@@ -145,6 +149,8 @@ function BlockView({
   isOpened,
   renderRevision = 1,
   resolveImageAsset,
+  resolveVideoAsset,
+  resolveVideoPoster,
   fallbackCoverImage,
   isPreview,
   selectedLayerId,
@@ -253,6 +259,8 @@ function BlockView({
       <BlockBackground
         background={block.background}
         resolveImageAsset={resolveImageAsset}
+        resolveVideoAsset={resolveVideoAsset}
+        resolveVideoPoster={resolveVideoPoster}
         eager={eagerBackground}
         fallbackImage={block.kind === 'cover' ? fallbackCoverImage : undefined}
       />

@@ -38,6 +38,14 @@ import { scrollToBlockForAction } from '../blocks/button-actions';
 import { Gallery, type GalleryProps } from '../blocks/Gallery';
 import { GalleryLightbox } from '../blocks/GalleryLightbox';
 import { galleryMediaPhotos, galleryPhotosFor, gallerySettings } from '../blocks/gallery-model';
+import { LazyVideo } from '../blocks/LazyVideo';
+import {
+  INITIAL_VIDEO_SOUND,
+  shouldReportMusicPlayFailure,
+  videoBoxStyle,
+  videoSoundReducer,
+  type VideoSoundEvent,
+} from '../blocks/video-model';
 import './generic-theme.css';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -595,9 +603,51 @@ function CoverScreen({
 
 // ── Floating Music FAB ─────────────────────────────────────────────────────────
 
-function MusicFab({ audioSrc }: { audioSrc?: string }) {
+/** Lets a `tap` video with sound pause the background music and resume it afterwards. */
+interface MusicControl {
+  isPlaying(): boolean;
+  pause(): void;
+  resume(): void;
+}
+
+function MusicFab({
+  audioSrc,
+  controlRef,
+  onUserToggle,
+}: {
+  audioSrc?: string;
+  controlRef?: React.MutableRefObject<MusicControl | null>;
+  /** The user pressed the button: their choice wins over a resume after a video. */
+  onUserToggle?: () => void;
+}) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
+  // Bumped on every play or pause request; a play that resolves after a newer request is stale.
+  const requestRef = useRef(0);
+
+  useEffect(() => {
+    if (!controlRef) return;
+    controlRef.current = {
+      isPlaying: () => Boolean(audioRef.current && !audioRef.current.paused),
+      pause: () => {
+        requestRef.current += 1;
+        audioRef.current?.pause();
+        setPlaying(false);
+      },
+      resume: () => {
+        const request = ++requestRef.current;
+        audioRef.current
+          ?.play()
+          .then(() => {
+            if (request === requestRef.current) setPlaying(true);
+          })
+          .catch(() => undefined);
+      },
+    };
+    return () => {
+      controlRef.current = null;
+    };
+  }, [controlRef]);
   const [toastMsg, setToastMsg] = useState('');
   const [toastVisible, setToastVisible] = useState(false);
 
@@ -609,19 +659,22 @@ function MusicFab({ audioSrc }: { audioSrc?: string }) {
 
   const toggle = useCallback(() => {
     if (!audioRef.current) return;
+    onUserToggle?.();
+    const request = ++requestRef.current;
     if (playing) {
       audioRef.current.pause();
       setPlaying(false);
       showToast('Musik dijeda');
     } else {
       audioRef.current.play().then(() => {
+        if (request !== requestRef.current) return;
         setPlaying(true);
         showToast('Memutar musik...');
-      }).catch(() => {
-        showToast('Tidak dapat memutar musik');
+      }).catch((error: unknown) => {
+        if (shouldReportMusicPlayFailure(request, requestRef.current, error)) showToast('Tidak dapat memutar musik');
       });
     }
-  }, [playing, showToast]);
+  }, [playing, showToast, onUserToggle]);
 
   if (!audioSrc) return null;
 
@@ -835,11 +888,32 @@ export default function GenericTheme({
   const resolveTemplateAsset = resolveTemplateAssetSrc;
   const resolveImageAsset = (order: number) =>
     resolveTemplateAsset(templateImages.find((asset) => asset.order === order)?.src);
+  const resolveVideoAsset = (order: number) => {
+    const asset = templateAssets.find((a) => a.slot === 'video' && a.order === order);
+    const src = resolveTemplateAsset(asset?.src);
+    return src ? { src, mimeType: asset?.mimeType } : undefined;
+  };
+  const resolveVideoPoster = (order: number) =>
+    resolveTemplateAsset(templateAssets.find((a) => a.slot === 'videoPoster' && a.order === order)?.src);
+  // The studio is editing when it can select layers: a `tap` video never plays then.
+  const editing = isPreview && Boolean(onSelectLayer);
 
   // Handle cover open — also unlocks audio via user gesture
   const handleOpen = useCallback(() => {
     setIsOpened(true);
   }, []);
+
+  // `tap` videos with sound pause the music; the last one to stop resumes it, only if a video
+  // paused it and the user has not toggled the music since (see videoSoundReducer).
+  const musicControlRef = useRef<MusicControl | null>(null);
+  const videoSoundRef = useRef(INITIAL_VIDEO_SOUND);
+  const dispatchVideoSound = useCallback((event: VideoSoundEvent) => {
+    const out = videoSoundReducer(videoSoundRef.current, event);
+    videoSoundRef.current = out.state;
+    if (out.music === 'pause') musicControlRef.current?.pause();
+    else if (out.music === 'resume') musicControlRef.current?.resume();
+  }, []);
+  const handleMusicUserToggle = useCallback(() => dispatchVideoSound({ type: 'musicToggledByUser' }), [dispatchVideoSound]);
 
   const resolvedQrUrl =
     canonicalUrl ||
@@ -1012,6 +1086,34 @@ export default function GenericTheme({
         );
       }
 
+      case 'video': {
+        // Blocks layout only: legacy canvas layouts never rendered a video element.
+        if (!isBlocksLayout) return null;
+        const order = el.videoAssetOrder;
+        const video = order !== undefined ? resolveVideoAsset(order) : undefined;
+        if (!video || order === undefined) {
+          // The studio keeps an empty, selectable box; the public page shows nothing.
+          return isPreview ? <div className="gt-video gt-video--empty" style={videoBoxStyle(el)} /> : null;
+        }
+        return (
+          <div style={videoBoxStyle(el)} data-video-frame="">
+            <LazyVideo
+              key={video.src}
+              src={video.src}
+              mimeType={video.mimeType}
+              poster={resolveVideoPoster(order)}
+              mode={el.videoMode ?? 'autoplay'}
+              fit={el.videoFit ?? 'cover'}
+              editing={editing}
+              onSoundStart={() =>
+                dispatchVideoSound({ type: 'start', id: el.id, musicPlaying: Boolean(musicControlRef.current?.isPlaying()) })
+              }
+              onSoundStop={() => dispatchVideoSound({ type: 'stop', id: el.id })}
+            />
+          </div>
+        );
+      }
+
       case 'widget':
         // Legacy canvas widgets never rendered; keep that output unchanged.
         return isBlocksLayout && el.widgetKey ? renderWidget(el) : null;
@@ -1094,7 +1196,7 @@ export default function GenericTheme({
           settings={settings}
           photos={photos}
           isPlaceholder={photos.length === 0}
-          editing={isPreview && Boolean(onSelectLayer)}
+          editing={editing}
         />
       </section>
     );
@@ -1382,6 +1484,8 @@ export default function GenericTheme({
             renderElement={(el, openCover) => renderCanvasNode(el, openCover)}
             renderWidget={renderWidget}
             resolveImageAsset={resolveImageAsset}
+            resolveVideoAsset={resolveVideoAsset}
+            resolveVideoPoster={resolveVideoPoster}
             fallbackCoverImage={bgIsVideo ? undefined : bgResolvedSrc}
             themeBackground={backgroundColor}
             isPreview={isPreview}
@@ -1397,7 +1501,11 @@ export default function GenericTheme({
         </div>
 
         {(audioMedia || templateMusic) && isOpened && (
-          <MusicFab audioSrc={resolveMediaSrc(audioMedia?.src) || resolveTemplateAsset(templateMusic?.src) || ''} />
+          <MusicFab
+            audioSrc={resolveMediaSrc(audioMedia?.src) || resolveTemplateAsset(templateMusic?.src) || ''}
+            controlRef={musicControlRef}
+            onUserToggle={handleMusicUserToggle}
+          />
         )}
       </>
     );

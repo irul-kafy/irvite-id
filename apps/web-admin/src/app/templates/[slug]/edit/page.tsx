@@ -17,7 +17,7 @@ interface TemplateDetail {
   themeCode: string;
   status?: string;
   config?: TemplateConfigV1 | null;
-  assets?: Array<{ id: string; slot: 'thumbnail' | 'background' | 'ornament' | 'image' | 'music'; order: number; mimeType: string }>;
+  assets?: Array<{ id: string; slot: 'thumbnail' | 'background' | 'ornament' | 'image' | 'music' | 'video' | 'videoPoster'; order: number; mimeType: string }>;
 }
 
 export default function EditTemplatePage({ params }: EditTemplatePageProps) {

@@ -446,3 +446,77 @@ test('PREVIEW_ELEMENT_RECT round-trips; null rect means hidden; bad numbers reje
   assert.strictEqual(bad('rect'), null);
   assert.strictEqual(parsePreviewElementRect({ type: 'PREVIEW_ELEMENT_RECT', version: 1, elementId: '', rect: null }), null);
 });
+
+// ── Video assets (Fase B3) ────────────────────────────────────────────────────
+
+const MB = 1024 * 1024;
+
+/** A Blob that reports a given size without allocating it. */
+function sizedBlob(type: string, size: number): Blob {
+  const blob = new Blob(['x'], { type });
+  Object.defineProperty(blob, 'size', { value: size });
+  return blob;
+}
+
+function withAssets(assets: unknown[]) {
+  return parsePreviewMessage({
+    type: PREVIEW_MESSAGE_TYPE,
+    version: PREVIEW_PROTOCOL_VERSION,
+    payload: { name: 'T', config: validConfig(), assets },
+  });
+}
+
+test('parsePreviewMessage accepts video (mp4/webm, up to 30 MB, orders 0-2) and videoPoster images', () => {
+  const ok = withAssets([
+    { slot: 'video', order: 0, blob: sizedBlob('video/mp4', 30 * MB) },
+    { slot: 'video', order: 1, blob: sizedBlob('video/webm', 1 * MB) },
+    { slot: 'video', order: 2, blob: sizedBlob('video/mp4', 1 * MB) },
+    { slot: 'videoPoster', order: 0, blob: sizedBlob('image/jpeg', 200_000) },
+    { slot: 'videoPoster', order: 2, blob: sizedBlob('image/webp', 5 * MB) },
+  ]);
+  assert.ok(ok);
+  assert.equal(ok.payload.assets?.length, 5);
+});
+
+test('parsePreviewMessage refuses bad video assets', () => {
+  assert.equal(withAssets([{ slot: 'video', order: 0, blob: sizedBlob('video/mp4', 30 * MB + 1) }]), null);
+  assert.equal(withAssets([{ slot: 'video', order: 3, blob: sizedBlob('video/mp4', MB) }]), null);
+  assert.equal(withAssets([{ slot: 'video', order: 0, blob: sizedBlob('video/quicktime', MB) }]), null);
+  assert.equal(withAssets([{ slot: 'video', order: 0, blob: sizedBlob('image/png', MB) }]), null);
+  assert.equal(withAssets([{ slot: 'videoPoster', order: 3, blob: sizedBlob('image/png', MB) }]), null);
+  assert.equal(withAssets([{ slot: 'videoPoster', order: 0, blob: sizedBlob('video/mp4', MB) }]), null);
+  assert.equal(withAssets([{ slot: 'videoPoster', order: 0, blob: sizedBlob('image/png', 5 * MB + 1) }]), null);
+});
+
+test('parsePreviewMessage allows 150 MB in total, not more', () => {
+  const images = Array.from({ length: 12 }, (_, order) => ({ slot: 'image', order, blob: sizedBlob('image/jpeg', 5 * MB) }));
+  const videos = [0, 1, 2].map((order) => ({ slot: 'video', order, blob: sizedBlob('video/mp4', 30 * MB) }));
+  // 3 × 30 + 12 × 5 = 150 MB
+  assert.ok(withAssets([...videos, ...images]));
+  assert.equal(
+    withAssets([...videos, ...images, { slot: 'videoPoster', order: 0, blob: sizedBlob('image/jpeg', 1) }]),
+    null,
+  );
+});
+
+test('parsePreviewMessage allows every slot filled (41 assets)', () => {
+  const all = [
+    { slot: 'thumbnail', order: 0, blob: sizedBlob('image/png', 10) },
+    { slot: 'background', order: 0, blob: sizedBlob('image/png', 10) },
+    { slot: 'music', order: 0, blob: sizedBlob('audio/mpeg', 10) },
+    ...Array.from({ length: 8 }, (_, order) => ({ slot: 'ornament', order, blob: sizedBlob('image/png', 10) })),
+    ...Array.from({ length: 24 }, (_, order) => ({ slot: 'image', order, blob: sizedBlob('image/png', 10) })),
+    ...[0, 1, 2].map((order) => ({ slot: 'video', order, blob: sizedBlob('video/mp4', 10) })),
+    ...[0, 1, 2].map((order) => ({ slot: 'videoPoster', order, blob: sizedBlob('image/jpeg', 10) })),
+  ];
+  assert.equal(all.length, 41);
+  assert.ok(withAssets(all));
+  assert.equal(withAssets([...all, { slot: 'image', order: 0, blob: sizedBlob('image/png', 10) }]), null);
+});
+
+test('the legacy background slot keeps its rules: video up to 8 MB, order 0 only', () => {
+  assert.ok(withAssets([{ slot: 'background', order: 0, blob: sizedBlob('video/mp4', 8 * MB) }]));
+  assert.equal(withAssets([{ slot: 'background', order: 0, blob: sizedBlob('video/mp4', 8 * MB + 1) }]), null);
+  assert.equal(withAssets([{ slot: 'background', order: 1, blob: sizedBlob('image/png', MB) }]), null);
+  assert.equal(withAssets([{ slot: 'background', order: 0, blob: sizedBlob('image/png', 5 * MB + 1) }]), null);
+});

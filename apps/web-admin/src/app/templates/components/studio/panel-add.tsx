@@ -11,7 +11,7 @@ import {
 import type { StudioBlock } from '../../utils/studio-blocks';
 import type { CanvasWidgetKey } from '../../utils/template-studio-model';
 import { blockLabel } from './studio-panels';
-import { UploadPhotoButton } from './panel-assets';
+import { UploadPhotoButton, VIDEO_ACCEPT } from './panel-assets';
 
 import { PRESET_DRAG_TYPE } from '../../utils/studio-drop';
 
@@ -56,6 +56,12 @@ const TILE_ICONS: Record<ElementPresetKind, React.ReactNode> = {
     </>
   ),
   ornament: <path d="M12 3c2 4 5 5 9 5-4 2-6 5-6 9-1-3-4-5-9-5 4-1 6-4 6-9z" />,
+  video: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="3" />
+      <path d="M10 9v6l5-3z" fill="currentColor" />
+    </>
+  ),
   date: (
     <>
       <rect x="3" y="5" width="18" height="16" rx="2" />
@@ -108,6 +114,11 @@ interface PanelAddProps {
   uploading?: boolean;
   /** The template already holds the maximum number of photos. */
   photoLimitReached?: boolean;
+  /** Template already has a video: the Video tile adds one; otherwise it opens the file picker. */
+  hasVideo?: boolean;
+  onAddVideo?: () => void;
+  onUploadVideo?: (file: File) => void;
+  videoUploading?: boolean;
 }
 
 export const NO_ORNAMENT_TITLE = 'Unggah hiasan dulu di Aset';
@@ -123,10 +134,55 @@ function widgetOwners(blocks: StudioBlock[]): Map<CanvasWidgetKey, string> {
   return owners;
 }
 
-export function PanelAdd({ blocks, onAdd, onDragStateChange, hasOrnament, onUploadPhoto, uploading, photoLimitReached = false }: PanelAddProps) {
+export function PanelAdd({
+  blocks,
+  onAdd,
+  onDragStateChange,
+  hasOrnament,
+  onUploadPhoto,
+  uploading,
+  photoLimitReached = false,
+  hasVideo = false,
+  onAddVideo,
+  onUploadVideo,
+  videoUploading = false,
+}: PanelAddProps) {
   const owners = widgetOwners(blocks);
 
+  /** Video tile: adds the lowest-order video, or picks a file to upload and place first. */
+  const videoTile = () => {
+    const label = ELEMENT_PRESET_LABELS.video;
+    const icon = <svg {...ICON_PROPS}>{TILE_ICONS.video}</svg>;
+    if (hasVideo) {
+      return (
+        <button key="video" type="button" className="sx-tile" title="Tambah video" disabled={videoUploading} onClick={() => onAddVideo?.()}>
+          {icon}
+          {label}
+        </button>
+      );
+    }
+    const off = videoUploading || !onUploadVideo;
+    return (
+      <label key="video" className={`sx-tile${off ? ' is-disabled' : ''}`} title="Unggah video" aria-disabled={off}>
+        <input
+          type="file"
+          accept={VIDEO_ACCEPT}
+          hidden
+          disabled={off}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (file) onUploadVideo?.(file);
+          }}
+        />
+        {icon}
+        {videoUploading ? 'Mengunggah video…' : label}
+      </label>
+    );
+  };
+
   const tile = (kind: ElementPresetKind) => {
+    if (kind === 'video') return videoTile();
     const widgetKey = PRESET_WIDGET_KEY[kind];
     const owner = widgetKey ? owners.get(widgetKey) : undefined;
     const noOrnament = kind === 'ornament' && !hasOrnament;

@@ -20,15 +20,17 @@ import {
   type EditingSource,
 } from '../../utils/studio-versions';
 import { compressImageForUpload } from '../../utils/image-compression';
+import { assetKey, loadStoredAssets, mergeLoadedAssets } from '../../utils/load-stored-assets';
 import {
   buildPackageAssetDeclarations,
   configSizeError,
   friendlyPackageError,
   packageAssetTotalError,
+  planAssetUploads,
   remapConfigAssetOrders,
 } from '../../utils/package-assets';
 
-export type StudioAssetSlot = 'thumbnail' | 'background' | 'ornament' | 'image' | 'music';
+export type StudioAssetSlot = 'thumbnail' | 'background' | 'ornament' | 'image' | 'music' | 'video' | 'videoPoster';
 
 export interface StudioAssetItem {
   id: string;
@@ -111,8 +113,9 @@ function buildCreatePackage(
   assets: LocalAssetBlob[],
   sourceName: string,
 ) {
-  const { manifestAssets, orderedAssets, imageOrderMap, ornamentOrderMap } = buildPackageAssetDeclarations(assets);
-  const config = remapConfigAssetOrders(payload.config, imageOrderMap, ornamentOrderMap);
+  const { manifestAssets, orderedAssets, imageOrderMap, ornamentOrderMap, videoOrderMap } =
+    buildPackageAssetDeclarations(assets);
+  const config = remapConfigAssetOrders(payload.config, imageOrderMap, ornamentOrderMap, videoOrderMap);
   const manifestJson = JSON.stringify({
     ...payload,
     config,
@@ -158,40 +161,6 @@ export function useStudioPersistence({
 
   const dirty = isEditorDirty(initialSnapshot, currentSnapshot) || previewAssets.some((a) => a.dirty);
 
-  // Load existing assets as blobs so the preview can show them.
-  useEffect(() => {
-    const controller = new AbortController();
-    Promise.all(
-      (initialAssets ?? []).map(async (asset) => {
-        const response = await fetch(`/api/template-assets/${encodeURIComponent(asset.id)}`, {
-          signal: controller.signal,
-        });
-        if (!response.ok) throw new Error('Aset preview belum dapat dimuat. Muat ulang halaman.');
-        return {
-          id: asset.id,
-          slot: asset.slot,
-          order: asset.order,
-          blob: await response.blob(),
-          dirty: false,
-        } as LocalAssetBlob;
-      }),
-    )
-      .then((assets) => {
-        if (controller.signal.aborted) return;
-        // Assets added while loading (an upload) win over the stored copy of the same slot/order.
-        setPreviewAssets((prev) => [
-          ...assets.filter((a) => !prev.some((p) => p.slot === a.slot && p.order === a.order)),
-          ...prev,
-        ]);
-      })
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted) {
-          setErrorMessage(error instanceof Error ? error.message : 'Preview gagal dimuat.');
-        }
-      });
-    return () => controller.abort();
-  }, [initialAssets]);
-
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
       if (dirty) e.preventDefault();
@@ -213,7 +182,34 @@ export function useStudioPersistence({
     toastTimer.current = setTimeout(() => setToastMessage(null), 3500);
   }, []);
 
+  // Load existing assets as blobs so the preview can show them. One failed asset (e.g. a large
+  // video on a slow link) does not drop the others: it only raises a non-blocking toast.
+  useEffect(() => {
+    const controller = new AbortController();
+    const stored = initialAssets ?? [];
+    loadStoredAssets(stored, (url, init) => fetch(url, init), controller.signal).then(({ loaded, failed }) => {
+      if (controller.signal.aborted) return;
+      // Uploads made while loading win; assets removed while loading stay removed.
+      setPreviewAssets((prev) => mergeLoadedAssets(prev, loaded, removedWhileLoadingRef.current));
+      if (failed > 0 && loaded.length === 0) {
+        setErrorMessage('Aset preview belum dapat dimuat. Muat ulang halaman.');
+      } else if (failed > 0) {
+        showToast(
+          failed === 1
+            ? 'Satu aset gagal dimuat. Muat ulang halaman untuk mencoba lagi.'
+            : `${failed} aset gagal dimuat. Muat ulang halaman untuk mencoba lagi.`,
+          'error',
+        );
+      }
+    });
+    return () => controller.abort();
+  }, [initialAssets, showToast]);
+
+  // Positions removed by the user, so a stored copy that finishes loading later doesn't return.
+  const removedWhileLoadingRef = useRef<Set<string>>(new Set());
+
   const upsertLocalAsset = useCallback((slot: StudioAssetSlot, order: number, blob: Blob, name?: string) => {
+    removedWhileLoadingRef.current.delete(assetKey(slot, order));
     setPreviewAssets((prev) => [
       ...prev.filter((a) => !(a.slot === slot && a.order === order)),
       { slot, order, blob, name, dirty: true },
@@ -222,6 +218,7 @@ export function useStudioPersistence({
 
   /** Asset already stored on the server (edit-mode upload): shown in the preview, not re-uploaded on save. */
   const upsertSavedAsset = useCallback((asset: { id: string; slot: StudioAssetSlot; order: number; blob: Blob; name?: string }) => {
+    removedWhileLoadingRef.current.delete(assetKey(asset.slot, asset.order));
     setPreviewAssets((prev) => [
       ...prev.filter((a) => !(a.slot === asset.slot && a.order === asset.order)),
       { ...asset, dirty: false },
@@ -230,15 +227,19 @@ export function useStudioPersistence({
 
   const removeLocalAsset = useCallback(
     (slot: StudioAssetSlot, order: number) => {
-      const target = previewAssets.find((a) => a.slot === slot && a.order === order);
+      // A stored asset may still be loading: fall back to its id from the stored list.
+      const targetId =
+        previewAssets.find((a) => a.slot === slot && a.order === order)?.id ??
+        initialAssets?.find((a) => a.slot === slot && a.order === order)?.id;
+      removedWhileLoadingRef.current.add(assetKey(slot, order));
       setPreviewAssets((prev) => prev.filter((a) => !(a.slot === slot && a.order === order)));
-      if (mode === 'edit' && templateId && target?.id) {
-        void fetch(`/api/templates/${encodeURIComponent(templateId)}/assets/${encodeURIComponent(target.id)}`, {
+      if (mode === 'edit' && templateId && targetId) {
+        void fetch(`/api/templates/${encodeURIComponent(templateId)}/assets/${encodeURIComponent(targetId)}`, {
           method: 'DELETE',
         }).catch(() => undefined);
       }
     },
-    [previewAssets, mode, templateId],
+    [previewAssets, initialAssets, mode, templateId],
   );
 
   const handleThumbnailUpload = useCallback(
@@ -415,24 +416,29 @@ export function useStudioPersistence({
             break;
           }
           case 'uploadAssets': {
-            const assetForm = new FormData();
-            const meta = dirtyAssets.map((a, idx) => {
-              const fieldName = `asset_${idx}`;
-              assetForm.append(fieldName, a.blob, a.name || `${a.slot}_${a.order}`);
-              return { fieldName, slot: a.slot, order: a.order };
-            });
-            assetForm.append('assets', JSON.stringify(meta));
-            const assetRes = await fetch(`/api/templates/${templateId}/assets`, {
-              method: 'POST',
-              body: assetForm,
-            });
-            if (assetRes.status === 401) throw new UnauthorizedError();
-            if (!assetRes.ok) {
-              const errAsset = await assetRes.json().catch(() => ({}));
-              console.error('[studio] asset upload failed', errAsset.message);
-              throw new Error(
-                `Konfigurasi tersimpan, tetapi upload aset gagal. ${friendlyPackageError(errAsset.message, '')}`.trim(),
-              );
+            // One video (with its poster) per request, so each request fits the 36 MB asset route.
+            for (const batch of planAssetUploads(dirtyAssets)) {
+              const assetForm = new FormData();
+              const meta = batch.map((a, idx) => {
+                const fieldName = `asset_${idx}`;
+                assetForm.append(fieldName, a.blob, a.name || `${a.slot}_${a.order}`);
+                return { fieldName, slot: a.slot, order: a.order };
+              });
+              assetForm.append('assets', JSON.stringify(meta));
+              const assetRes = await fetch(`/api/templates/${templateId}/assets`, {
+                method: 'POST',
+                body: assetForm,
+              });
+              if (assetRes.status === 401) throw new UnauthorizedError();
+              if (!assetRes.ok) {
+                const errAsset = await assetRes.json().catch(() => ({}));
+                console.error('[studio] asset upload failed', errAsset.message);
+                throw new Error(
+                  `Konfigurasi tersimpan, tetapi upload aset gagal. ${friendlyPackageError(errAsset.message, '')}`.trim(),
+                );
+              }
+              // Stored now: a later failing request must not upload this batch again.
+              setPreviewAssets((prev) => prev.map((a) => (batch.includes(a) ? { ...a, dirty: false } : a)));
             }
             break;
           }

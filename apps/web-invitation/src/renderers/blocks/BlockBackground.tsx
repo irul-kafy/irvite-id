@@ -1,5 +1,9 @@
 import React from 'react';
 import type { BlockBackground as BlockBackgroundConfig, BlockOverlay } from '../../preview/preview-types';
+import { LazyVideo } from './LazyVideo';
+
+/** A resolved template `video` asset. */
+export type ResolvedVideoAsset = { src: string; mimeType?: string };
 
 function hexToRgba(hex: string, opacity: number): string {
   const clean = hex.replace('#', '');
@@ -30,15 +34,19 @@ export function overlayBackground(overlay: BlockOverlay): string | undefined {
   }
 }
 
-/** Bottom layer of a block: color / gradient / photo, plus an optional overlay. */
+/** Bottom layer of a block: color / gradient / photo / video, plus an optional overlay. */
 export function BlockBackground({
   background,
   resolveImageAsset,
+  resolveVideoAsset,
+  resolveVideoPoster,
   eager = false,
   fallbackImage,
 }: {
   background?: BlockBackgroundConfig;
   resolveImageAsset: (order: number) => string | undefined;
+  resolveVideoAsset?: (order: number) => ResolvedVideoAsset | undefined;
+  resolveVideoPoster?: (order: number) => string | undefined;
   eager?: boolean;
   /** Shown when the background type is 'none' (cover uses the legacy background asset). */
   fallbackImage?: string;
@@ -74,6 +82,23 @@ export function BlockBackground({
           alt=""
           loading={eager ? 'eager' : 'lazy'}
           style={{ objectFit: background?.fit === 'contain' ? 'contain' : 'cover' }}
+        />
+      );
+    }
+  } else if (type === 'video') {
+    const order = background?.videoAssetOrder;
+    const video = order !== undefined ? resolveVideoAsset?.(order) : undefined;
+    // The block color sits under the poster; with no resolvable video it is all there is.
+    color = background?.color;
+    if (video && order !== undefined) {
+      fill = (
+        <LazyVideo
+          className="gt-block__bg-video"
+          src={video.src}
+          mimeType={video.mimeType}
+          poster={resolveVideoPoster?.(order)}
+          mode="background"
+          fit="cover"
         />
       );
     }

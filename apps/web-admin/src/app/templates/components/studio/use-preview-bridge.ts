@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { buildPreviewMessage, type EditorSnapshot } from '../../utils/template-studio-model';
 import type { AnchorY } from '../../utils/studio-blocks';
 
-export type PreviewAssetSlot = 'thumbnail' | 'background' | 'ornament' | 'image' | 'music';
+export type PreviewAssetSlot = 'thumbnail' | 'background' | 'ornament' | 'image' | 'music' | 'video' | 'videoPoster';
 
 export interface PreviewBridgeAsset {
   slot: PreviewAssetSlot;

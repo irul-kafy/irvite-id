@@ -12,11 +12,13 @@ export const CLIENT_PACKAGE_LIMITS = {
   // The manifest carries the whole config: room for the largest blocks config
   // (256 KB) plus the manifest envelope. Mirrors the API's TEMPLATE_PACKAGE_LIMITS.
   manifestBytes: BLOCK_LIMITS.maxConfigBytesBlocks + 32 * 1024,
-  files: 36,
-  totalAssetBytes: 30 * 1024 * 1024,
+  // A full template: 24 images + 8 ornaments + thumbnail + background + music
+  // + 3 videos + 3 video posters. Mirrors the API's TEMPLATE_PACKAGE_LIMITS.files.
+  files: 41,
+  totalAssetBytes: 150 * 1024 * 1024,
 } as const;
 
-export type PackageAssetSlot = 'thumbnail' | 'background' | 'ornament' | 'image' | 'music';
+export type PackageAssetSlot = 'thumbnail' | 'background' | 'ornament' | 'image' | 'music' | 'video' | 'videoPoster';
 
 export interface PackageManifest {
   schemaVersion: 1;
@@ -30,6 +32,8 @@ export interface PackageManifest {
     ornaments?: string[];
     images?: string[];
     music?: string;
+    videos?: string[];
+    videoPosters?: string[];
   };
 }
 
@@ -108,7 +112,7 @@ export function parsePackageManifest(raw: string): PackageManifest {
   let assets: PackageManifest['assets'];
   if (value.assets !== undefined) {
     if (!isRecord(value.assets)) throw new Error('assets harus berupa object.');
-    if (Object.keys(value.assets).some((key) => !['thumbnail', 'background', 'ornaments', 'images', 'music'].includes(key))) throw new Error('Properti aset tidak dikenal.');
+    if (Object.keys(value.assets).some((key) => !['thumbnail', 'background', 'ornaments', 'images', 'music', 'videos', 'videoPosters'].includes(key))) throw new Error('Properti aset tidak dikenal.');
     const ornamentsValue = value.assets.ornaments;
     let ornaments: string[] | undefined;
     if (ornamentsValue !== undefined) {
@@ -125,12 +129,21 @@ export function parsePackageManifest(raw: string): PackageManifest {
       }
       images = imagesValue.map((item, index) => safeAssetPath(item, `images[${index}]`) as string);
     }
+    const pathList = (raw: unknown, key: 'videos' | 'videoPosters', max: number, message: string): string[] | undefined => {
+      if (raw === undefined) return undefined;
+      if (!Array.isArray(raw) || raw.length > max || raw.some((item) => typeof item !== 'string')) throw new Error(message);
+      return raw.map((item, index) => safeAssetPath(item, `${key}[${index}]`) as string);
+    };
+    const videos = pathList(value.assets.videos, 'videos', 3, 'Maksimal 3 video dalam satu paket.');
+    const videoPosters = pathList(value.assets.videoPosters, 'videoPosters', 3, 'Maksimal 3 poster video dalam satu paket.');
     assets = {
       thumbnail: safeAssetPath(value.assets.thumbnail, 'thumbnail'),
       background: safeAssetPath(value.assets.background, 'background'),
       ornaments,
       images,
       music: safeAssetPath(value.assets.music, 'music'),
+      videos,
+      videoPosters,
     };
   }
 
@@ -151,6 +164,8 @@ function declaredAssets(manifest: PackageManifest) {
   manifest.assets?.ornaments?.forEach((path, order) => items.push({ path, slot: 'ornament', order }));
   manifest.assets?.images?.forEach((path, order) => items.push({ path, slot: 'image', order }));
   if (manifest.assets?.music) items.push({ path: manifest.assets.music, slot: 'music', order: 0 });
+  manifest.assets?.videos?.forEach((path, order) => items.push({ path, slot: 'video', order }));
+  manifest.assets?.videoPosters?.forEach((path, order) => items.push({ path, slot: 'videoPoster', order }));
   return items;
 }
 
@@ -232,13 +247,15 @@ export async function readTemplatePackage(file: File): Promise<ParsedTemplatePac
     const extension = declaration.path.split('.').at(-1)?.toLowerCase();
     const mime = declaration.slot === 'music'
       ? (extension === 'mp3' ? 'audio/mpeg' : undefined)
-      : ({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' } as Record<string, string>)[extension ?? ''];
+      : declaration.slot === 'video'
+        ? ({ mp4: 'video/mp4', webm: 'video/webm' } as Record<string, string>)[extension ?? '']
+        : ({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' } as Record<string, string>)[extension ?? ''];
     if (!mime) throw new Error(`Format aset ${declaration.path} tidak didukung.`);
-    const fileLimit = (declaration.slot === 'music' ? 10 : 5) * 1024 * 1024;
+    const fileLimit = (declaration.slot === 'video' ? 30 : declaration.slot === 'music' ? 10 : 5) * 1024 * 1024;
     const bytes = await readBoundedEntry(entry, Math.min(fileLimit, CLIENT_PACKAGE_LIMITS.totalAssetBytes - totalBytes));
     totalBytes += bytes.byteLength;
     if (totalBytes > CLIENT_PACKAGE_LIMITS.totalAssetBytes) {
-      throw new Error('Total aset setelah diekstrak melebihi 30 MB.');
+      throw new Error('Total aset setelah diekstrak melebihi 150 MB.');
     }
     const copiedBytes = new Uint8Array(bytes.byteLength);
     copiedBytes.set(bytes);

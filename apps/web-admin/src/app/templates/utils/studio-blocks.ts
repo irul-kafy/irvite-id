@@ -40,10 +40,12 @@ export interface BlockOverlay {
 }
 
 export interface BlockBackground {
-  type: 'none' | 'color' | 'gradient' | 'image';
+  type: 'none' | 'color' | 'gradient' | 'image' | 'video';
   color?: string;
   gradient?: { from: string; to: string; angle: number };
   imageAssetOrder?: number;
+  /** type 'video': template `video` asset order (0..2). */
+  videoAssetOrder?: number;
   fit?: 'cover' | 'contain' | 'repeat';
   overlay?: BlockOverlay;
 }
@@ -68,6 +70,7 @@ export const BLOCK_LIMITS = {
   fixedHeightMin: 120,
   fixedHeightMax: 2400,
   maxImageAssets: 24,
+  maxVideoAssets: 3,
   desktopColumnMax: 480,
 } as const;
 
@@ -196,6 +199,10 @@ export function clampBackground(bg: BlockBackground): BlockBackground {
   }
   if (bg.imageAssetOrder !== undefined) {
     next.imageAssetOrder = Math.round(clampNum(bg.imageAssetOrder, 0, BLOCK_LIMITS.maxImageAssets - 1, 0));
+  }
+  if (bg.type !== 'video') delete next.videoAssetOrder;
+  else if (bg.videoAssetOrder !== undefined) {
+    next.videoAssetOrder = Math.round(clampNum(bg.videoAssetOrder, 0, BLOCK_LIMITS.maxVideoAssets - 1, 0));
   }
   return next;
 }
@@ -471,4 +478,8 @@ export function validateBlocks(config: TemplateConfigV1): string[] {
     errors.push(`Tinggi minimum bagian harus ${BLOCK_LIMITS.fixedHeightMin}–${BLOCK_LIMITS.fixedHeightMax} px`);
   }
   return errors;
+}
+
+export function blockLabel(block: StudioBlock): string {
+  return block.label?.trim() || BLOCK_KIND_LABELS[block.kind];
 }

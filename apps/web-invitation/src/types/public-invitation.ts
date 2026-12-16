@@ -7,7 +7,7 @@ export interface PublicMediaDescriptor {
 }
 
 export interface PublicTemplateAssetDescriptor {
-  slot: 'thumbnail' | 'background' | 'ornament' | 'music' | 'image';
+  slot: 'thumbnail' | 'background' | 'ornament' | 'music' | 'image' | 'video' | 'videoPoster';
   mimeType: string;
   order: number;
   src: string;

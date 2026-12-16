@@ -33,7 +33,59 @@ export interface PreviewMessagePayload {
   scrollToSectionId?: string | null;
   selectedBlockId?: string | null;
   scrollToBlockId?: string | null;
-  assets?: Array<{ slot: 'thumbnail' | 'background' | 'ornament' | 'music' | 'image'; order: number; blob: Blob }>;
+  assets?: Array<{ slot: PreviewAssetSlot; order: number; blob: Blob }>;
+}
+
+export type PreviewAssetSlot = 'thumbnail' | 'background' | 'ornament' | 'music' | 'image' | 'video' | 'videoPoster';
+
+const MB = 1024 * 1024;
+const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+const VIDEO_TYPES = ['video/mp4', 'video/webm'];
+
+/** Mirrors the server's template asset limits (spec §15). */
+export const PREVIEW_ASSET_RULES = {
+  /** Every slot filled: thumbnail, background, music, 8 ornaments, 24 images, 3 videos, 3 posters. */
+  maxAssets: 41,
+  totalBytes: 150 * MB,
+  imageBytes: 5 * MB,
+  audioBytes: 10 * MB,
+  videoBytes: 30 * MB,
+  /** The legacy template-level `background` slot keeps its old video limit. */
+  legacyBackgroundVideoBytes: 8 * MB,
+} as const;
+
+const MAX_ORDER: Record<PreviewAssetSlot, number> = {
+  thumbnail: 0,
+  background: 0,
+  music: 0,
+  ornament: 7,
+  image: 23,
+  video: 2,
+  videoPoster: 2,
+};
+
+/** Allowed mime types and byte limit for one asset, or null when the slot is unknown. */
+function assetRule(slot: string, type: string): { types: string[]; maxBytes: number } | null {
+  switch (slot) {
+    case 'music':
+      return { types: ['audio/mpeg'], maxBytes: PREVIEW_ASSET_RULES.audioBytes };
+    case 'background':
+      return {
+        types: [...IMAGE_TYPES, ...VIDEO_TYPES],
+        maxBytes: type.startsWith('video/')
+          ? PREVIEW_ASSET_RULES.legacyBackgroundVideoBytes
+          : PREVIEW_ASSET_RULES.imageBytes,
+      };
+    case 'video':
+      return { types: VIDEO_TYPES, maxBytes: PREVIEW_ASSET_RULES.videoBytes };
+    case 'thumbnail':
+    case 'ornament':
+    case 'image':
+    case 'videoPoster':
+      return { types: IMAGE_TYPES, maxBytes: PREVIEW_ASSET_RULES.imageBytes };
+    default:
+      return null;
+  }
 }
 
 export interface PreviewMessage {
@@ -94,34 +146,23 @@ export function parsePreviewMessage(data: unknown): PreviewMessage | null {
   if (!Array.isArray(c.sections)) return null;
 
   if (p.assets !== undefined) {
-    if (!Array.isArray(p.assets) || p.assets.length > 36) return null;
+    if (!Array.isArray(p.assets) || p.assets.length > PREVIEW_ASSET_RULES.maxAssets) return null;
     let bytes = 0;
     const positions = new Set<string>();
     for (const asset of p.assets) {
       if (!asset || typeof asset !== 'object') return null;
       const a = asset as Record<string, unknown>;
-      if (!['thumbnail', 'background', 'ornament', 'music', 'image'].includes(a.slot as string) || !Number.isInteger(a.order) || (a.order as number) < 0 || !(a.blob instanceof Blob)) return null;
-      const maxOrder = a.slot === 'image' ? 23 : a.slot === 'ornament' ? 7 : 0;
-      if ((a.order as number) > maxOrder) return null;
+      if (typeof a.slot !== 'string' || !Number.isInteger(a.order) || (a.order as number) < 0 || !(a.blob instanceof Blob)) return null;
+      const rule = assetRule(a.slot, a.blob.type);
+      if (!rule) return null;
+      if ((a.order as number) > MAX_ORDER[a.slot as PreviewAssetSlot]) return null;
       const position = `${a.slot}:${a.order}`;
       if (positions.has(position)) return null;
       positions.add(position);
-      const allowed =
-        a.slot === 'music'
-          ? ['audio/mpeg']
-          : a.slot === 'background'
-            ? ['image/png', 'image/jpeg', 'image/webp', 'video/mp4', 'video/webm']
-            : ['image/png', 'image/jpeg', 'image/webp'];
-      const maxSize =
-        a.slot === 'music'
-          ? 10 * 1024 * 1024
-          : a.blob.type.startsWith('video/')
-            ? 8 * 1024 * 1024
-            : 5 * 1024 * 1024;
-      if (!allowed.includes(a.blob.type) || a.blob.size > maxSize) return null;
+      if (!rule.types.includes(a.blob.type) || a.blob.size > rule.maxBytes) return null;
       bytes += a.blob.size;
     }
-    if (bytes > 30 * 1024 * 1024) return null;
+    if (bytes > PREVIEW_ASSET_RULES.totalBytes) return null;
   }
 
   const payloadOut: PreviewMessagePayload = {

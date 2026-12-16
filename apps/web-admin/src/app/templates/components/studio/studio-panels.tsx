@@ -10,7 +10,7 @@ import {
   type PresetId,
   type TemplateConfigV1,
 } from '../../utils/template-studio-model';
-import { BLOCK_KIND_LABELS, type StudioBlock } from '../../utils/studio-blocks';
+import { BLOCK_KIND_LABELS, blockLabel, type StudioBlock } from '../../utils/studio-blocks';
 import type { StudioAction } from '../../utils/studio-reducer';
 import { ColorControls } from '../color-controls';
 import { TypographyControls } from '../typography-controls';
@@ -204,6 +204,5 @@ export function DataPanel({ config, dispatch, hasThumbnail, onThumbnailUpload, o
 
 /* ── Shared labels ── */
 
-export function blockLabel(block: StudioBlock): string {
-  return block.label?.trim() || BLOCK_KIND_LABELS[block.kind];
-}
+// Lives in studio-blocks (no font imports) so the block inspector stays unit-testable; re-exported here.
+export { blockLabel };

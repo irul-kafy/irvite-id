@@ -13,6 +13,8 @@ import type { StudioImageAsset } from './studio/use-image-assets';
 import { replacePhotoOrder } from '../utils/photo-replace';
 import { photoPanAxes, readImageSize } from '../utils/photo-placement';
 import { GalleryFields } from './studio/gallery-fields';
+import { VideoFields } from './studio/video-fields';
+import type { StudioVideoAsset } from './studio/use-video-assets';
 import { ChipRow, ColorBox, Field, InspectorTabs, NumberBox, Seg, Slider, Toggle, hexOr } from './studio/inspector-controls';
 
 const BLOCKS_BINDING_KEYS: readonly CanvasBindingKey[] = [
@@ -66,6 +68,8 @@ interface ElementTabBodyProps {
   onPatch: ElementPatchFn;
   /** The template's `image` assets (photoFrame). */
   images?: readonly StudioImageAsset[];
+  /** The template's `video` assets (video element). */
+  videos?: readonly StudioVideoAsset[];
   uploading?: boolean;
   /** Resolves to the new asset order, or null when the upload was refused or failed. */
   onUploadImage?: (file: File) => Promise<number | null>;
@@ -186,7 +190,7 @@ export function PhotoStyleFields({
 }
 
 /** Isi / Gaya / Gerak fields of the blocks studio element inspector. */
-export function ElementTabBody({ element, tab, onPatch, images = [], uploading = false, onUploadImage, onPhotoReplaced, photoNaturalSize = null, elementStillExists }: ElementTabBodyProps) {
+export function ElementTabBody({ element, tab, onPatch, images = [], videos = [], uploading = false, onUploadImage, onPhotoReplaced, photoNaturalSize = null, elementStillExists }: ElementTabBodyProps) {
   const bound = Boolean(element.bindingKey && element.bindingKey !== 'none');
   return (
     <>
@@ -326,6 +330,8 @@ export function ElementTabBody({ element, tab, onPatch, images = [], uploading =
               </div>
             )}
 
+            {element.kind === 'video' && <VideoFields element={element} part="isi" onPatch={onPatch} videos={videos} />}
+
             {element.kind === 'widget' && element.widgetKey === 'gallery' ? (
               <GalleryFields element={element} part="isi" onPatch={onPatch} images={images} />
             ) : (
@@ -451,6 +457,8 @@ export function ElementTabBody({ element, tab, onPatch, images = [], uploading =
               </div>
             )}
 
+            {element.kind === 'video' && <VideoFields element={element} part="gaya" onPatch={onPatch} />}
+
             {element.kind === 'photoFrame' && <PhotoStyleFields element={element} onPatch={onPatch} naturalSize={photoNaturalSize} />}
 
             <div className="studio-section-block">
@@ -547,6 +555,7 @@ export const ELEMENT_KIND_LABELS: Record<CanvasElement['kind'], string> = {
   widget: 'Isi undangan',
   shape: 'Bentuk',
   gradientOverlay: 'Gradasi',
+  video: 'Video',
 };
 
 const POSITION_MODES: ReadonlyArray<{ id: 'free' | 'flow' | 'sticky'; label: string }> = [
@@ -676,6 +685,7 @@ interface BlocksElementInspectorProps {
   onTabChange: (tab: ElementInspectorTab) => void;
   dispatch: (action: StudioAction) => void;
   images: readonly StudioImageAsset[];
+  videos?: readonly StudioVideoAsset[];
   uploading: boolean;
   onUploadImage: (file: File) => Promise<number | null>;
   onPhotoReplaced?: () => void;
@@ -711,7 +721,7 @@ function useAssetNaturalSize(images: readonly StudioImageAsset[], order: number 
 }
 
 /** Right inspector of the blocks studio for the selected element. */
-export function BlocksElementInspector({ block, blockLabel, element, tab, onTabChange, dispatch, images, uploading, onUploadImage, onPhotoReplaced, elementExists }: BlocksElementInspectorProps) {
+export function BlocksElementInspector({ block, blockLabel, element, tab, onTabChange, dispatch, images, videos, uploading, onUploadImage, onPhotoReplaced, elementExists }: BlocksElementInspectorProps) {
   const photoNaturalSize = useAssetNaturalSize(images, element.kind === 'photoFrame' ? element.imageAssetOrder : undefined);
   const kindLabel = ELEMENT_KIND_LABELS[element.kind] ?? element.kind;
   const bound = element.kind === 'text' && element.bindingKey && element.bindingKey !== 'none';
@@ -739,6 +749,7 @@ export function BlocksElementInspector({ block, blockLabel, element, tab, onTabC
             element={element}
             tab={tab}
             images={images}
+            videos={videos}
             uploading={uploading}
             onUploadImage={onUploadImage}
             onPhotoReplaced={onPhotoReplaced}

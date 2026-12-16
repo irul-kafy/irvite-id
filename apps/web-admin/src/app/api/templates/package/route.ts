@@ -2,17 +2,22 @@ import { getInternalApiBaseUrl } from '@/utils/url';
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { isValidAdminOrigin } from '@/utils/origin';
+import { previewUnconfiguredResponse, PACKAGE_PROXY_LIMITS } from '../upload-limits';
 
-const MAX_REQUEST_BYTES = 32 * 1024 * 1024;
+const MAX_REQUEST_BYTES = PACKAGE_PROXY_LIMITS.requestBytes;
+/** Same text as the API's UploadSizeGuard, so the studio maps it to the same Indonesian message. */
+const REQUEST_LIMIT_MESSAGE = 'upload exceeds 150 MB in total';
 
 export async function POST(request: Request) {
   try {
+    const unconfigured = previewUnconfiguredResponse();
+    if (unconfigured) return unconfigured;
     if (!isValidAdminOrigin(request)) {
       return NextResponse.json({ message: 'Forbidden' }, { status: 403 });
     }
     const contentLength = Number(request.headers.get('content-length') || '0');
     if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BYTES) {
-      return NextResponse.json({ message: 'Package exceeds the 32MB request limit' }, { status: 413 });
+      return NextResponse.json({ message: REQUEST_LIMIT_MESSAGE }, { status: 413 });
     }
     if (!request.headers.get('content-type')?.includes('multipart/form-data')) {
       return NextResponse.json({ message: 'Unsupported Media Type' }, { status: 415 });
@@ -30,7 +35,7 @@ export async function POST(request: Request) {
       receivedBytes += value.byteLength;
       if (receivedBytes > MAX_REQUEST_BYTES) {
         await reader.cancel();
-        return NextResponse.json({ message: 'Package exceeds the 32MB request limit' }, { status: 413 });
+        return NextResponse.json({ message: REQUEST_LIMIT_MESSAGE }, { status: 413 });
       }
       chunks.push(new Uint8Array(value));
     }
@@ -45,7 +50,10 @@ export async function POST(request: Request) {
     if (typeof manifest !== 'string' || typeof assets !== 'string') {
       return NextResponse.json({ message: 'Manifest and asset metadata are required' }, { status: 400 });
     }
-    if (new TextEncoder().encode(manifest).byteLength > 64 * 1024 || assets.length > 8 * 1024) {
+    if (
+      new TextEncoder().encode(manifest).byteLength > PACKAGE_PROXY_LIMITS.manifestBytes ||
+      assets.length > PACKAGE_PROXY_LIMITS.metadataBytes
+    ) {
       return NextResponse.json({ message: 'Package metadata exceeds its size limit' }, { status: 413 });
     }
 
@@ -58,8 +66,11 @@ export async function POST(request: Request) {
       if (value instanceof File) {
         fileCount += 1;
         totalBytes += value.size;
-        if (fileCount > 12 || totalBytes > 30 * 1024 * 1024) {
-          return NextResponse.json({ message: 'Package asset limits exceeded' }, { status: 413 });
+        if (fileCount > PACKAGE_PROXY_LIMITS.files) {
+          return NextResponse.json({ message: `A package can contain at most ${PACKAGE_PROXY_LIMITS.files} assets` }, { status: 413 });
+        }
+        if (totalBytes > PACKAGE_PROXY_LIMITS.totalAssetBytes) {
+          return NextResponse.json({ message: 'template assets exceed 150 MB in total' }, { status: 413 });
         }
         upstream.append(name, value, value.name);
       }

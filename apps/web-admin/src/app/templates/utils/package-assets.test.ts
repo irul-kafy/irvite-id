@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPackageAssetDeclarations, remapConfigAssetOrders, friendlyPackageError, configSizeError, packageAssetTotalError } from './package-assets';
+import { buildPackageAssetDeclarations, remapConfigAssetOrders, friendlyPackageError, configSizeError, packageAssetTotalError, planAssetUploads } from './package-assets';
 import { parsePackageManifest, TEMPLATE_PACKAGE_EXAMPLE } from './template-package';
 import type { TemplateConfigV1 } from './template-studio-model';
 
@@ -134,7 +134,7 @@ test('friendlyPackageError', async (t) => {
       ['Every uploaded asset must be declared exactly once', /Aset yang diunggah tidak cocok/],
       ['themeCode is already used by another template', /Kode template sudah dipakai/],
       ['Use a new themeCode; built-in theme codes are reserved', /Kode template bawaan/],
-      ['Template assets exceed the 30MB package limit', /Total aset melebihi batas 30 MB/],
+      ['template assets exceed 150 MB in total', /Total aset template maksimal 150 MB\./],
       ['image asset exceeds its size limit', /Ukuran salah satu aset/],
       ['manifest.json exceeds the 288KB limit', /Desain terlalu besar/],
       ['Template configuration exceeds 256KB limit', /Desain terlalu besar/],
@@ -144,6 +144,7 @@ test('friendlyPackageError', async (t) => {
       ['Unsupported or unrecognized asset file signature', /Format aset tidak didukung/],
       ['image only accepts PNG, JPEG, or WebP images', /Format aset tidak didukung/],
       ['Widget rsvp can be used only once', /lebih dari sekali/],
+      ['Upload requires a Content-Length header', /ukuran unggahan tidak diketahui/i],
     ];
     for (const [raw, expected] of cases) {
       const out = friendlyPackageError(raw, 'fallback');
@@ -191,9 +192,9 @@ test('configSizeError', async (t) => {
 test('packageAssetTotalError', () => {
   const MB = 1024 * 1024;
   const sized = (size: number) => ({ blob: new Blob([new Uint8Array(size)]) });
-  assert.equal(packageAssetTotalError([sized(10 * MB), sized(20 * MB)]), null);
-  const message = packageAssetTotalError([sized(20 * MB), sized(11 * MB)]);
-  assert.match(message ?? '', /^Total aset 31 MB melebihi batas 30 MB/);
+  assert.equal(packageAssetTotalError([sized(100 * MB), sized(50 * MB)]), null);
+  const message = packageAssetTotalError([sized(100 * MB), sized(51 * MB)]);
+  assert.match(message ?? '', /^Total aset 151 MB melebihi batas 150 MB/);
   assert.equal(packageAssetTotalError([]), null);
 });
 
@@ -211,4 +212,124 @@ test('remapConfigAssetOrders remaps gallery sampleImageOrders', () => {
   };
   assert.deepEqual(out.blocks[0].elements[0].sampleImageOrders, [1, 0]);
   assert.ok(!('sampleImageOrders' in out.canvasElements[0]));
+});
+
+test('video orders: declared in the manifest, ordered after music, and remapped', async (t) => {
+  await t.test('manifest lists videos and videoPosters; files follow music (API order)', () => {
+    const { manifestAssets, orderedAssets } = buildPackageAssetDeclarations([
+      asset('videoPoster', 2, 'image/jpeg'),
+      asset('video', 2, 'video/mp4'),
+      asset('music', 0, 'audio/mpeg'),
+      asset('image', 0),
+      asset('video', 0, 'video/webm'),
+      asset('videoPoster', 0, 'image/jpeg'),
+    ]);
+    assert.deepEqual(
+      orderedAssets.map((x) => [x.slot, x.order]),
+      [['image', 0], ['music', 0], ['video', 0], ['video', 1], ['videoPoster', 0], ['videoPoster', 1]],
+    );
+    assert.deepEqual(manifestAssets?.videos, ['assets/video-0.webm', 'assets/video-1.mp4']);
+    assert.deepEqual(manifestAssets?.videoPosters, ['assets/video-poster-0.jpg', 'assets/video-poster-1.jpg']);
+  });
+  await t.test('returns a videoOrderMap with the renumbering', () => {
+    const { videoOrderMap } = buildPackageAssetDeclarations([asset('video', 2, 'video/mp4'), asset('videoPoster', 2, 'image/jpeg')]);
+    assert.deepEqual([...videoOrderMap], [[2, 0]]);
+  });
+  const config = {
+    version: 1,
+    layoutMode: 'blocks',
+    canvasElements: [{ id: 'c', kind: 'video', videoAssetOrder: 1 }],
+    blocks: [
+      { id: 'b', background: { type: 'video', videoAssetOrder: 2 }, elements: [{ id: 'v', kind: 'video', videoAssetOrder: 2 }] },
+      { id: 'b2', background: { type: 'video', videoAssetOrder: 1 }, elements: [] },
+    ],
+  } as unknown as TemplateConfigV1;
+  await t.test('{2->0} remaps elements and backgrounds, and a dropped order clears the field', () => {
+    const out = remapConfigAssetOrders(config, new Map(), new Map(), new Map([[2, 0]])) as unknown as {
+      canvasElements: Array<{ videoAssetOrder?: number }>;
+      blocks: Array<{ background: { videoAssetOrder?: number }; elements: Array<{ videoAssetOrder?: number }> }>;
+    };
+    assert.equal(out.blocks[0].background.videoAssetOrder, 0);
+    assert.equal(out.blocks[0].elements[0].videoAssetOrder, 0);
+    assert.equal(out.canvasElements[0].videoAssetOrder, undefined);
+    assert.equal(out.blocks[1].background.videoAssetOrder, undefined);
+  });
+  await t.test('an identity video map leaves the config untouched', () => {
+    assert.equal(remapConfigAssetOrders(config, new Map(), new Map(), new Map([[2, 2]])), config);
+    assert.equal(remapConfigAssetOrders(config, new Map(), new Map()), config);
+  });
+});
+
+test('video posters stay paired with their video', async (t) => {
+  const paths = (assets: Parameters<typeof buildPackageAssetDeclarations>[0]) => {
+    const { manifestAssets, orderedAssets } = buildPackageAssetDeclarations(assets);
+    return { manifestAssets, posters: orderedAssets.filter((x) => x.slot === 'videoPoster').map((x) => x.order) };
+  };
+  const v = (o: number) => asset('video', o, 'video/mp4');
+  const p = (o: number) => asset('videoPoster', o, 'image/jpeg');
+  await t.test('a video without a poster: posters before the gap stay paired, later ones are dropped', () => {
+    const out = paths([v(0), v(1), v(2), p(0), p(2)]);
+    assert.deepEqual(out.manifestAssets?.videos?.length, 3);
+    assert.deepEqual(out.posters, [0]);
+    assert.equal(out.manifestAssets?.videoPosters?.length, 1);
+  });
+  await t.test('only video 1 has a poster: the poster is not paired with video 0', () => {
+    const out = paths([v(0), v(1), v(2), p(1)]);
+    assert.deepEqual(out.posters, []);
+    assert.equal(out.manifestAssets?.videoPosters, undefined);
+  });
+  await t.test('an orphan poster (no video at that order) is dropped; renumbering follows the video', () => {
+    const out = paths([v(2), p(2), p(1)]);
+    assert.deepEqual(out.posters, [0]);
+    assert.equal(out.manifestAssets?.videoPosters?.length, 1);
+  });
+});
+
+test('planAssetUploads: at most one video per request, poster beside its video', async (t) => {
+  const MB = 1024 * 1024;
+  const sized = (slot: string, order: number, size: number, type = 'image/webp') => ({
+    slot: slot as never,
+    order,
+    blob: new Blob([new Uint8Array(size)], { type }),
+  });
+  const keys = (plan: Array<Array<{ slot: string; order: number }>>) => plan.map((req) => req.map((a) => `${a.slot}:${a.order}`));
+  await t.test('no assets: no request', () => {
+    assert.deepEqual(planAssetUploads([]), []);
+  });
+  await t.test('photos only: one request', () => {
+    assert.deepEqual(keys(planAssetUploads([sized('thumbnail', 0, 10), sized('image', 1, 10)])), [['thumbnail:0', 'image:1']]);
+  });
+  await t.test('two videos with posters and a photo', () => {
+    const plan = planAssetUploads([
+      sized('video', 1, 10, 'video/mp4'),
+      sized('image', 0, 10),
+      sized('videoPoster', 0, 10),
+      sized('video', 0, 10, 'video/webm'),
+      sized('videoPoster', 1, 10),
+    ]);
+    assert.deepEqual(keys(plan), [['image:0'], ['video:0', 'videoPoster:0'], ['video:1', 'videoPoster:1']]);
+    for (const req of plan) assert.ok(req.filter((a) => a.slot === 'video').length <= 1);
+  });
+  await t.test('a poster whose video is not dirty goes with the other assets', () => {
+    assert.deepEqual(keys(planAssetUploads([sized('videoPoster', 2, 10)])), [['videoPoster:2']]);
+  });
+  await t.test('non-video assets are split so one request stays within 30 MB', () => {
+    const plan = planAssetUploads(Array.from({ length: 8 }, (_, i) => sized('image', i, 5 * MB)));
+    assert.deepEqual(plan.map((req) => req.length), [6, 2]);
+    for (const req of plan) assert.ok(req.reduce((s, a) => s + a.blob.size, 0) <= 30 * MB);
+  });
+});
+
+test('friendlyPackageError maps the video and total-size server messages', () => {
+  const cases: Array<[string, string]> = [
+    ['video asset exceeds its size limit', 'Ukuran video maksimal 30 MB.'],
+    ['A template can hold at most 3 videos', 'Maksimal 3 video per template.'],
+    ['video order must be between 0 and 2', 'Maksimal 3 video per template.'],
+    ['video only accepts MP4 or WebM videos', 'Format video harus MP4 atau WebM.'],
+    ['template assets exceed 150 MB in total', 'Total aset template maksimal 150 MB.'],
+    ['upload exceeds 150 MB in total', 'Total aset template maksimal 150 MB.'],
+    ['could not verify stored asset sizes', 'Ukuran aset tersimpan belum dapat diperiksa. Coba lagi sebentar lagi.'],
+    ['videoPoster asset exceeds its size limit', 'Ukuran salah satu aset melebihi batas (foto 5 MB, video 30 MB, musik 10 MB).'],
+  ];
+  for (const [raw, expected] of cases) assert.equal(friendlyPackageError(raw, 'fallback'), expected, raw);
 });
