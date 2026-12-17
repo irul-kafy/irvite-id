@@ -295,6 +295,28 @@ describe('upload-tickets (Task 1)', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
+    it('M7: refuses a ticket secret shorter than 32 characters with a neutral 503 and a server log', async () => {
+      process.env.TEMPLATE_UPLOAD_TICKET_SECRET = 'x'.repeat(31);
+      const logSpy = jest
+        .spyOn(
+          (service as unknown as { logger: { error: () => void } }).logger,
+          'error',
+        )
+        .mockImplementation(() => undefined);
+      const attempt = service.issueUploadTickets({
+        files: [
+          { slot: 'image', order: 0, contentType: 'image/png', size: 1024 },
+        ],
+      });
+      await expect(attempt).rejects.toThrow(ServiceUnavailableException);
+      await expect(attempt).rejects.toThrow('Upload is temporarily unavailable');
+      await attempt.catch((error: Error) => {
+        expect(error.message).not.toContain('TEMPLATE_UPLOAD_TICKET_SECRET');
+      });
+      expect(logSpy).toHaveBeenCalled();
+      expect(storage.createClientUploadToken).not.toHaveBeenCalled();
+    });
+
     it('throws ServiceUnavailableException when TEMPLATE_UPLOAD_TICKET_SECRET is empty in blob mode', async () => {
       delete process.env.TEMPLATE_UPLOAD_TICKET_SECRET;
       await expect(

@@ -184,6 +184,38 @@ describe('MediaStorageService', () => {
       ).rejects.toThrow('blob down');
     });
 
+    it('M5: readFirstBytes stops after count bytes when the server ignores Range', async () => {
+      process.env.BLOB_PUBLIC_BASE_URL = 'https://blob.test';
+      let pulls = 0;
+      let cancelled = false;
+      const chunk = new Uint8Array(1024).fill(7);
+      const body = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          pulls += 1;
+          if (pulls > 1000) {
+            controller.close();
+            return;
+          }
+          controller.enqueue(chunk);
+        },
+        cancel() {
+          cancelled = true;
+        },
+      });
+      const fetchSpy = jest
+        .spyOn(global, 'fetch')
+        .mockResolvedValue(new Response(body, { status: 200 }));
+      try {
+        const head = await blobService.readFirstBytes('media/big.mp4', 64);
+        expect(head.length).toBe(64);
+        expect(pulls).toBeLessThan(5);
+        expect(cancelled).toBe(true);
+      } finally {
+        fetchSpy.mockRestore();
+        delete process.env.BLOB_PUBLIC_BASE_URL;
+      }
+    });
+
     it('calls vercel blob del on deleteFile', async () => {
       const key = 'media/blob-delete.png';
       await blobService.deleteFile(key);

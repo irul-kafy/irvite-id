@@ -151,7 +151,25 @@ export class MediaStorageService {
         `Failed to read object header for ${key}: HTTP ${resp.status}`,
       );
     }
-    return Buffer.from(await resp.arrayBuffer()).subarray(0, count);
+    if (!resp.body) {
+      return Buffer.from(await resp.arrayBuffer()).subarray(0, count);
+    }
+    // Read only what is needed: a server that ignores Range would otherwise send the
+    // whole object (up to 30 MB) into memory.
+    const reader = resp.body.getReader();
+    const chunks: Buffer[] = [];
+    let total = 0;
+    try {
+      while (total < count) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(Buffer.from(value));
+        total += value.byteLength;
+      }
+    } finally {
+      await reader.cancel().catch(() => undefined);
+    }
+    return Buffer.concat(chunks).subarray(0, count);
   }
 
   async copyObject(fromKey: string, toKey: string): Promise<void> {

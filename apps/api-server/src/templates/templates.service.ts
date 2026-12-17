@@ -52,8 +52,12 @@ import {
   parseStagedAssetRefs,
   type StagedAssetRef,
 } from './staged-assets';
+import { mapWithConcurrency } from './utils/map-with-concurrency';
 
 const TOTAL_ASSET_BYTES_MESSAGE = 'template assets exceed 150 MB in total';
+const UPLOAD_UNAVAILABLE_MESSAGE = 'Upload is temporarily unavailable';
+const MIN_UPLOAD_TICKET_SECRET_LENGTH = 32;
+const STAGED_REGISTRATION_CONCURRENCY = 4;
 
 type PreparedAsset = {
   id: string;
@@ -257,12 +261,12 @@ export class TemplatesService implements OnModuleInit {
     const manifest = parseTemplatePackageManifest(manifestJson);
     assertBlocksAllowed(manifest.config);
     const refs = parseStagedAssetRefs(refsJson);
-    assertManifestAssetDeclarationsMatch(manifest, refs);
 
     const { prepared, cleanupKeys } = await this.prepareStagedAssets(
       refs,
       null,
       true,
+      () => assertManifestAssetDeclarationsMatch(manifest, refs),
     );
     try {
       const videoCount = prepared.filter((a) => a.slot === 'video').length;
@@ -286,120 +290,188 @@ export class TemplatesService implements OnModuleInit {
         );
       }
     } catch (error) {
-      await Promise.allSettled(
-        cleanupKeys.map((key) => this.storage.deleteFile(key)),
-      );
+      await this.deleteUnregisteredKeys(cleanupKeys);
       throw error;
     }
 
     return this.persistPackageAssets(manifest, prepared, cleanupKeys);
   }
 
+  /**
+   * Returns the ticket secret, or refuses with a neutral 503 when it is missing or weak.
+   * The env var name is logged on the server only.
+   */
+  private requireUploadTicketSecret(): string {
+    const secret = process.env.TEMPLATE_UPLOAD_TICKET_SECRET?.trim() ?? '';
+    if (secret.length < MIN_UPLOAD_TICKET_SECRET_LENGTH) {
+      this.logger.error(
+        `TEMPLATE_UPLOAD_TICKET_SECRET is missing or shorter than ${MIN_UPLOAD_TICKET_SECRET_LENGTH} characters; Blob uploads are refused`,
+      );
+      throw new ServiceUnavailableException(UPLOAD_UNAVAILABLE_MESSAGE);
+    }
+    return secret;
+  }
+
+  /** Storage keys among `keys` that a TemplateAsset row already references (any template). */
+  private async findRegisteredKeys(keys: string[]): Promise<Set<string>> {
+    if (keys.length === 0) return new Set();
+    const rows = await this.prisma.templateAsset.findMany({
+      where: { storageKey: { in: keys } },
+      select: { storageKey: true },
+    });
+    const wanted = new Set(keys);
+    return new Set(
+      rows
+        .map((row) => row.storageKey)
+        .filter((key): key is string => wanted.has(key)),
+    );
+  }
+
+  /**
+   * Deletes keys created by this request, skipping any key a stored asset references
+   * (for example one registered by a concurrent request). If the check itself fails,
+   * nothing is deleted: an orphan is cheaper than a broken live asset.
+   */
+  private async deleteUnregisteredKeys(keys: string[]): Promise<void> {
+    if (keys.length === 0) return;
+    let registered: Set<string>;
+    try {
+      registered = await this.findRegisteredKeys(keys);
+    } catch (error) {
+      this.logger.warn(
+        `Skipped cleanup of ${keys.length} staged upload(s): ${(error as Error)?.message ?? 'unknown error'}`,
+      );
+      return;
+    }
+    await Promise.allSettled(
+      keys
+        .filter((key) => !registered.has(key))
+        .map((key) => this.storage.deleteFile(key)),
+    );
+  }
+
   private async prepareStagedAssets(
     refs: StagedAssetRef[],
     expectedTemplateId: string | null,
     allowSourceCopy: boolean,
+    validate?: () => void,
   ): Promise<{ prepared: PreparedAsset[]; cleanupKeys: string[] }> {
     const hasTickets = refs.some((ref) => 'ticket' in ref);
-    let secret = '';
-    if (hasTickets) {
-      secret = process.env.TEMPLATE_UPLOAD_TICKET_SECRET?.trim() ?? '';
-      if (!secret) {
-        throw new ServiceUnavailableException(
-          'Direct Blob upload is not configured (missing TEMPLATE_UPLOAD_TICKET_SECRET)',
-        );
-      }
-    }
+    const secret = hasTickets ? this.requireUploadTicketSecret() : '';
 
-    // Verify all tickets upfront so we collect every staged storageKey for cleanup on any failure.
+    // First pass: verify every ticket and remember the first failure, so the keys of all
+    // valid tickets are known before anything can throw.
     const verifiedTicketByField = new Map<
       string,
       ReturnType<typeof verifyUploadTicket>
     >();
-    const cleanupKeys: string[] = [];
+    const stagedKeys: string[] = [];
+    let firstError: Error | undefined;
     for (const ref of refs) {
       if ('sourceAssetId' in ref) {
-        if (!allowSourceCopy) {
-          throw new BadRequestException(
+        if (!allowSourceCopy && firstError === undefined) {
+          firstError = new BadRequestException(
             'sourceAssetId is only supported when importing a template package',
           );
         }
         continue;
       }
-      const claims = verifyUploadTicket(ref.ticket, secret);
-      cleanupKeys.push(claims.storageKey);
-      verifiedTicketByField.set(ref.fieldName, claims);
+      try {
+        const claims = verifyUploadTicket(ref.ticket, secret);
+        stagedKeys.push(claims.storageKey);
+        verifiedTicketByField.set(ref.fieldName, claims);
+      } catch (error) {
+        if (firstError === undefined) {
+          firstError =
+            error instanceof Error
+              ? error
+              : new BadRequestException(UPLOAD_TICKET_ERROR);
+        }
+      }
     }
 
-    const prepared: PreparedAsset[] = [];
+    // A ticket whose key is already registered is a replay: refuse it and never delete
+    // that key, because it belongs to a stored asset.
+    const registeredKeys = await this.findRegisteredKeys(stagedKeys);
+    if (registeredKeys.size > 0 && firstError === undefined) {
+      firstError = new BadRequestException(UPLOAD_TICKET_ERROR);
+    }
+    const cleanupKeys = stagedKeys.filter((key) => !registeredKeys.has(key));
+
+    let prepared: PreparedAsset[];
     try {
-      for (const ref of refs) {
-        if ('sourceAssetId' in ref) {
-          const source = await this.prisma.templateAsset.findUnique({
-            where: { id: ref.sourceAssetId },
-            select: { id: true, storageKey: true, mimeType: true },
-          });
-          if (!source) {
-            throw new BadRequestException('source asset not found');
-          }
-          const ext = extensionForContentType(ref.slot, source.mimeType);
-          const newKey = this.storage.generateKey(ext);
-          try {
-            await this.storage.copyObject(source.storageKey, newKey);
-          } catch (error) {
-            if (isObjectNotFoundError(error)) {
+      if (firstError !== undefined) throw firstError;
+      validate?.();
+
+      prepared = await mapWithConcurrency(
+        refs,
+        STAGED_REGISTRATION_CONCURRENCY,
+        async (ref): Promise<PreparedAsset> => {
+          if ('sourceAssetId' in ref) {
+            const source = await this.prisma.templateAsset.findUnique({
+              where: { id: ref.sourceAssetId },
+              select: { id: true, storageKey: true, mimeType: true },
+            });
+            if (!source) {
               throw new BadRequestException('source asset not found');
             }
-            throw error;
+            const ext = extensionForContentType(ref.slot, source.mimeType);
+            const newKey = this.storage.generateKey(ext);
+            // Recorded before the copy so a partial copy is cleaned up too.
+            cleanupKeys.push(newKey);
+            try {
+              await this.storage.copyObject(source.storageKey, newKey);
+            } catch (error) {
+              if (isObjectNotFoundError(error)) {
+                throw new BadRequestException('source asset not found');
+              }
+              throw error;
+            }
+
+            const { size, detected } = await this.verifyStoredBlobAsset(
+              newKey,
+              ref.slot,
+            );
+            return {
+              id: randomUUID(),
+              slot: ref.slot,
+              order: ref.order,
+              mimeType: detected.mimeType,
+              storageKey: newKey,
+              size,
+            };
           }
-          cleanupKeys.push(newKey);
+
+          const claims = verifiedTicketByField.get(ref.fieldName)!;
+          if (
+            claims.templateId !== expectedTemplateId ||
+            claims.slot !== ref.slot ||
+            claims.order !== ref.order
+          ) {
+            throw new BadRequestException(UPLOAD_TICKET_ERROR);
+          }
 
           const { size, detected } = await this.verifyStoredBlobAsset(
-            newKey,
+            claims.storageKey,
             ref.slot,
           );
-          prepared.push({
+          if (detected.mimeType !== claims.contentType) {
+            throw new BadRequestException(
+              'uploaded file content does not match declared type',
+            );
+          }
+          return {
             id: randomUUID(),
             slot: ref.slot,
             order: ref.order,
             mimeType: detected.mimeType,
-            storageKey: newKey,
+            storageKey: claims.storageKey,
             size,
-          });
-          continue;
-        }
-
-        const claims = verifiedTicketByField.get(ref.fieldName)!;
-        if (
-          claims.templateId !== expectedTemplateId ||
-          claims.slot !== ref.slot ||
-          claims.order !== ref.order
-        ) {
-          throw new BadRequestException(UPLOAD_TICKET_ERROR);
-        }
-
-        const { size, detected } = await this.verifyStoredBlobAsset(
-          claims.storageKey,
-          ref.slot,
-        );
-        if (detected.mimeType !== claims.contentType) {
-          throw new BadRequestException(
-            'uploaded file content does not match declared type',
-          );
-        }
-        prepared.push({
-          id: randomUUID(),
-          slot: ref.slot,
-          order: ref.order,
-          mimeType: detected.mimeType,
-          storageKey: claims.storageKey,
-          size,
-        });
-      }
-    } catch (error) {
-      await Promise.allSettled(
-        cleanupKeys.map((key) => this.storage.deleteFile(key)),
+          };
+        },
       );
+    } catch (error) {
+      await this.deleteUnregisteredKeys(cleanupKeys);
       throw error;
     }
 
@@ -446,11 +518,11 @@ export class TemplatesService implements OnModuleInit {
     initialCleanupKeys: string[],
   ) {
     const thumbnail = prepared.find((asset) => asset.slot === 'thumbnail');
-    const cleanupKeys = [...initialCleanupKeys];
+    const writtenKeys: string[] = [];
     try {
       for (const asset of prepared) {
         if (asset.buffer) {
-          cleanupKeys.push(asset.storageKey);
+          writtenKeys.push(asset.storageKey);
           await this.storage.writeFile(asset.storageKey, asset.buffer);
         }
       }
@@ -501,8 +573,9 @@ export class TemplatesService implements OnModuleInit {
       );
     } catch (error) {
       await Promise.allSettled(
-        cleanupKeys.map((key) => this.storage.deleteFile(key)),
+        writtenKeys.map((key) => this.storage.deleteFile(key)),
       );
+      await this.deleteUnregisteredKeys(initialCleanupKeys);
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2034'
@@ -687,12 +760,7 @@ export class TemplatesService implements OnModuleInit {
       return { mode: 'blob', files: [] };
     }
 
-    const secret = process.env.TEMPLATE_UPLOAD_TICKET_SECRET?.trim();
-    if (!secret) {
-      throw new ServiceUnavailableException(
-        'Direct Blob upload is not configured (missing TEMPLATE_UPLOAD_TICKET_SECRET)',
-      );
-    }
+    const secret = this.requireUploadTicketSecret();
 
     if (files.length > TEMPLATE_PACKAGE_LIMITS.files) {
       throw new BadRequestException(
@@ -844,9 +912,7 @@ export class TemplatesService implements OnModuleInit {
     try {
       await this.assertAssetBudget(template.id, prepared);
     } catch (error) {
-      await Promise.allSettled(
-        cleanupKeys.map((key) => this.storage.deleteFile(key)),
-      );
+      await this.deleteUnregisteredKeys(cleanupKeys);
       throw error;
     }
     return this.persistReplacedAssets(template.id, prepared, cleanupKeys);
@@ -857,12 +923,13 @@ export class TemplatesService implements OnModuleInit {
     prepared: PreparedAsset[],
     initialCleanupKeys: string[],
   ) {
-    const cleanupKeys = [...initialCleanupKeys];
+    const writtenKeys: string[] = [];
     const oldKeysToDelete: string[] = [];
+    const newKeys = new Set(prepared.map((asset) => asset.storageKey));
     try {
       for (const asset of prepared) {
         if (asset.buffer) {
-          cleanupKeys.push(asset.storageKey);
+          writtenKeys.push(asset.storageKey);
           await this.storage.writeFile(asset.storageKey, asset.buffer);
         }
       }
@@ -880,7 +947,10 @@ export class TemplatesService implements OnModuleInit {
             select: { id: true, storageKey: true },
           });
           if (existing) {
-            oldKeysToDelete.push(existing.storageKey);
+            // A replaced row never takes a key that one of the new rows uses.
+            if (!newKeys.has(existing.storageKey)) {
+              oldKeysToDelete.push(existing.storageKey);
+            }
             await tx.templateAsset.delete({ where: { id: existing.id } });
           }
           await tx.templateAsset.create({
@@ -915,8 +985,9 @@ export class TemplatesService implements OnModuleInit {
       return updated;
     } catch (error) {
       await Promise.allSettled(
-        cleanupKeys.map((key) => this.storage.deleteFile(key)),
+        writtenKeys.map((key) => this.storage.deleteFile(key)),
       );
+      await this.deleteUnregisteredKeys(initialCleanupKeys);
       throw error;
     }
   }

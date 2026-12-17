@@ -33,7 +33,7 @@ import {
   parseSingleByteRange,
   RangeNotSatisfiableError,
 } from '../media/media-stream-range';
-import { UploadSizeGuard } from './guards/upload-size.guard';
+import { isJsonMediaType, UploadSizeGuard } from './guards/upload-size.guard';
 
 // Multer counts files and fields together as parts.
 export const PACKAGE_UPLOAD_LIMITS = {
@@ -78,7 +78,7 @@ export class TemplatesController {
     @UploadedFiles() files: Express.Multer.File[] = [],
     @Headers('content-type') contentType?: string,
   ) {
-    if ((contentType ?? '').toLowerCase().includes('application/json')) {
+    if (isJsonMediaType(contentType)) {
       return this.templatesService.importPackageStaged(manifest, assets);
     }
     return this.templatesService.importPackage(manifest, assets, files);
@@ -216,7 +216,7 @@ export class TemplatesController {
     @UploadedFiles() files: Express.Multer.File[] = [],
     @Headers('content-type') contentType?: string,
   ) {
-    if ((contentType ?? '').toLowerCase().includes('application/json')) {
+    if (isJsonMediaType(contentType)) {
       return this.templatesService.replaceAssetsStaged(id, assets);
     }
     return this.templatesService.replaceAssets(id, assets, files);

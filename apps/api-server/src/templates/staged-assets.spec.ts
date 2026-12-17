@@ -3,6 +3,7 @@ import {
   BadRequestException,
   ExecutionContext,
   PayloadTooLargeException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { BlobNotFoundError } from '@vercel/blob';
 import { parseStagedAssetRefs } from './staged-assets';
@@ -587,6 +588,305 @@ describe('staged-assets (Task 2)', () => {
       );
       expect(svc.replaceAssetsStaged).toHaveBeenCalledWith(TEMPLATE_ID, '[]');
       expect(svc.replaceAssets).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('fix wave: replay, early cleanup, concurrency, secret, media type', () => {
+    const REG_KEY = 'media/aaaaaaaa-0000-4000-8000-0000000000aa.mp4';
+    const NEW_KEY = 'media/bbbbbbbb-0000-4000-8000-0000000000bb.png';
+
+    function registeredKeysMock(registered: string[]) {
+      return (args: { where?: { storageKey?: { in?: string[] } } }) => {
+        const wanted = args?.where?.storageKey?.in;
+        if (!wanted) return Promise.resolve([]);
+        return Promise.resolve(
+          registered
+            .filter((key) => wanted.includes(key))
+            .map((storageKey) => ({ storageKey })),
+        );
+      };
+    }
+
+    it('I1: rejects a replayed ticket whose key is already registered (edit) with 400 and never deletes that key', async () => {
+      const { prisma, storage, service, tx } = makeHarness();
+      prisma.templateAsset.findMany.mockImplementation(
+        registeredKeysMock([REG_KEY]),
+      );
+      storage.readFirstBytes.mockImplementation((key: string) =>
+        Promise.resolve(key === REG_KEY ? MP4 : PNG),
+      );
+
+      await expect(
+        service.replaceAssetsStaged(
+          TEMPLATE_ID,
+          JSON.stringify([
+            {
+              fieldName: 'asset_0',
+              slot: 'video',
+              order: 0,
+              ticket: makeTicket({
+                templateId: TEMPLATE_ID,
+                storageKey: REG_KEY,
+              }),
+            },
+            {
+              fieldName: 'asset_1',
+              slot: 'videoPoster',
+              order: 0,
+              ticket: makeTicket({
+                templateId: TEMPLATE_ID,
+                storageKey: NEW_KEY,
+                slot: 'videoPoster',
+                contentType: 'image/png',
+              }),
+            },
+          ]),
+        ),
+      ).rejects.toThrow('upload ticket is invalid or expired');
+
+      expect(storage.deleteFile).not.toHaveBeenCalledWith(REG_KEY);
+      expect(storage.deleteFile).toHaveBeenCalledWith(NEW_KEY);
+      expect(tx.templateAsset.create).not.toHaveBeenCalled();
+    });
+
+    it('I1: rejects a replayed package ticket whose key belongs to a stored template and never deletes it', async () => {
+      const { prisma, storage, service } = makeHarness();
+      prisma.templateAsset.findMany.mockImplementation(
+        registeredKeysMock([REG_KEY]),
+      );
+      // A replay after a committed import also hits the themeCode conflict.
+      prisma.template.findFirst.mockResolvedValue({ id: 'already-created' });
+
+      await expect(
+        service.importPackageStaged(
+          makeManifest({ videos: ['assets/video-0.mp4'] }),
+          JSON.stringify([
+            {
+              fieldName: 'asset_0',
+              slot: 'video',
+              order: 0,
+              ticket: makeTicket({ storageKey: REG_KEY }),
+            },
+          ]),
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(storage.deleteFile).not.toHaveBeenCalled();
+    });
+
+    it('I1: cleanup after a later failure skips a key that another request registered meanwhile', async () => {
+      const { prisma, storage, service } = makeHarness();
+      // Upfront check: not registered yet. At cleanup time: registered by a concurrent import.
+      prisma.templateAsset.findMany
+        .mockResolvedValueOnce([])
+        .mockImplementation(registeredKeysMock([REG_KEY]));
+      prisma.template.findFirst.mockResolvedValue({ id: 'other' });
+
+      await expect(
+        service.importPackageStaged(
+          makeManifest({ videos: ['assets/video-0.mp4'] }),
+          JSON.stringify([
+            {
+              fieldName: 'asset_0',
+              slot: 'video',
+              order: 0,
+              ticket: makeTicket({ storageKey: REG_KEY }),
+            },
+          ]),
+        ),
+      ).rejects.toThrow('themeCode is already used');
+
+      expect(storage.deleteFile).not.toHaveBeenCalledWith(REG_KEY);
+    });
+
+    it('I1: edit persist never deletes an old key that equals a new key', async () => {
+      const { tx, storage, service } = makeHarness();
+      tx.templateAsset.findUnique.mockResolvedValue({
+        id: 'old-row',
+        storageKey: REG_KEY,
+      });
+
+      await service.replaceAssetsStaged(
+        TEMPLATE_ID,
+        JSON.stringify([
+          {
+            fieldName: 'asset_0',
+            slot: 'video',
+            order: 0,
+            ticket: makeTicket({ templateId: TEMPLATE_ID, storageKey: REG_KEY }),
+          },
+        ]),
+      );
+
+      expect(storage.deleteFile).not.toHaveBeenCalledWith(REG_KEY);
+    });
+
+    it('I2: an invalid second ticket deletes the staged key of the valid first ticket', async () => {
+      const { storage, service } = makeHarness();
+      const firstKey = 'media/cccccccc-0000-4000-8000-0000000000cc.mp4';
+
+      await expect(
+        service.replaceAssetsStaged(
+          TEMPLATE_ID,
+          JSON.stringify([
+            {
+              fieldName: 'asset_0',
+              slot: 'video',
+              order: 0,
+              ticket: makeTicket({ templateId: TEMPLATE_ID, storageKey: firstKey }),
+            },
+            {
+              fieldName: 'asset_1',
+              slot: 'videoPoster',
+              order: 0,
+              ticket: 'tampered.ticket',
+            },
+          ]),
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(storage.deleteFile).toHaveBeenCalledWith(firstKey);
+      expect(storage.getStoredSize).not.toHaveBeenCalled();
+    });
+
+    it('I2: sourceAssetId on :id/assets still deletes the staged key of a valid ticket', async () => {
+      const { storage, service } = makeHarness();
+      const firstKey = 'media/dddddddd-0000-4000-8000-0000000000dd.mp4';
+
+      await expect(
+        service.replaceAssetsStaged(
+          TEMPLATE_ID,
+          JSON.stringify([
+            {
+              fieldName: 'asset_0',
+              slot: 'video',
+              order: 0,
+              ticket: makeTicket({ templateId: TEMPLATE_ID, storageKey: firstKey }),
+            },
+            {
+              fieldName: 'asset_1',
+              slot: 'image',
+              order: 0,
+              sourceAssetId: 'src-1',
+            },
+          ]),
+        ),
+      ).rejects.toThrow('sourceAssetId is only supported');
+
+      expect(storage.deleteFile).toHaveBeenCalledWith(firstKey);
+    });
+
+    it('I2: a manifest that does not match the refs deletes the staged keys', async () => {
+      const { storage, service } = makeHarness();
+      const firstKey = 'media/eeeeeeee-0000-4000-8000-0000000000ee.mp4';
+
+      await expect(
+        service.importPackageStaged(
+          makeManifest({ images: ['assets/img-0.png'] }),
+          JSON.stringify([
+            {
+              fieldName: 'asset_0',
+              slot: 'video',
+              order: 0,
+              ticket: makeTicket({ storageKey: firstKey }),
+            },
+          ]),
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(storage.deleteFile).toHaveBeenCalledWith(firstKey);
+    });
+
+    it('M4: runs per-file registration checks with at most 4 in flight', async () => {
+      const { storage, service } = makeHarness();
+      let inFlight = 0;
+      let maxInFlight = 0;
+      storage.getStoredSize.mockImplementation(async () => {
+        inFlight += 1;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        inFlight -= 1;
+        return 1 * MB;
+      });
+      storage.readFirstBytes.mockResolvedValue(PNG);
+
+      const refs = Array.from({ length: 8 }, (_, idx) => ({
+        fieldName: `asset_${idx}`,
+        slot: 'image',
+        order: idx,
+        ticket: makeTicket({
+          templateId: TEMPLATE_ID,
+          storageKey: `media/ffffffff-0000-4000-8000-00000000000${idx}.png`,
+          slot: 'image',
+          order: idx,
+          contentType: 'image/png',
+        }),
+      }));
+
+      await service.replaceAssetsStaged(TEMPLATE_ID, JSON.stringify(refs));
+
+      expect(maxInFlight).toBe(4);
+      expect(storage.getStoredSize).toHaveBeenCalledTimes(8);
+    });
+
+    it('M7: a short ticket secret gives a neutral 503 at registration and logs on the server', async () => {
+      process.env.TEMPLATE_UPLOAD_TICKET_SECRET = 'short-secret';
+      const { service } = makeHarness();
+      const logSpy = jest
+        .spyOn((service as unknown as { logger: { error: () => void } }).logger, 'error')
+        .mockImplementation(() => undefined);
+
+      const attempt = service.replaceAssetsStaged(
+        TEMPLATE_ID,
+        JSON.stringify([
+          {
+            fieldName: 'asset_0',
+            slot: 'video',
+            order: 0,
+            ticket: makeTicket({ templateId: TEMPLATE_ID }),
+          },
+        ]),
+      );
+      await expect(attempt).rejects.toThrow(ServiceUnavailableException);
+      await expect(attempt).rejects.toThrow('Upload is temporarily unavailable');
+      await attempt.catch((error: Error) => {
+        expect(error.message).not.toContain('TEMPLATE_UPLOAD_TICKET_SECRET');
+      });
+      expect(logSpy).toHaveBeenCalled();
+    });
+
+    it('M1: UploadSizeGuard checks the size of multipart requests whose boundary mentions application/json', () => {
+      const guard = new UploadSizeGuard();
+      const ctx = {
+        switchToHttp: () => ({
+          getRequest: () => ({
+            headers: {
+              'content-type': 'multipart/form-data; boundary=application/json',
+            },
+          }),
+        }),
+      } as unknown as ExecutionContext;
+      expect(() => guard.canActivate(ctx)).toThrow('Content-Length is required');
+    });
+
+    it('M1: TemplatesController sends multipart with an application/json boundary to the direct methods', async () => {
+      const svc = {
+        importPackage: jest.fn().mockResolvedValue({ mode: 'direct' }),
+        importPackageStaged: jest.fn().mockResolvedValue({ mode: 'staged' }),
+        replaceAssets: jest.fn().mockResolvedValue({ mode: 'direct' }),
+        replaceAssetsStaged: jest.fn().mockResolvedValue({ mode: 'staged' }),
+      };
+      const controller = new TemplatesController(svc as never);
+      const ct = 'multipart/form-data; boundary=application/json';
+
+      await controller.importPackage('{"m":1}', '[]', [], ct);
+      await controller.replaceAssets(TEMPLATE_ID, '[]', [], ct);
+      await controller.importPackage('{"m":1}', '[]', [], ' Application/JSON ; charset=utf-8');
+
+      expect(svc.importPackage).toHaveBeenCalledTimes(1);
+      expect(svc.replaceAssets).toHaveBeenCalledTimes(1);
+      expect(svc.importPackageStaged).toHaveBeenCalledTimes(1);
+      expect(svc.replaceAssetsStaged).not.toHaveBeenCalled();
     });
   });
 });
