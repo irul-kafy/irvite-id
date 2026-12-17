@@ -9,9 +9,11 @@ import {
   addBlock,
   addElementToBlock,
   designHeightOfBlock,
+  duplicateBlock,
   duplicateElementInBlock,
   findBlockOfElement,
   moveBlock,
+  newId,
   removeBlock,
   removeElementFromBlock,
   setElementPositionMode,
@@ -29,7 +31,12 @@ export interface StudioState {
   past: EditorSnapshot[];
   future: EditorSnapshot[];
   selectedBlockId: string | null;
+  /** Primary selected element (always synced to selectedElementIds[0] ?? null). */
   selectedElementId: string | null;
+  /** All selected elements in selectedBlockId (Fase C1.2 multi-select & C1.4 groups). */
+  selectedElementIds: string[];
+  /** Fase C1.10: locks move/resize/rotate/nudge across canvas while keeping content/style editable. */
+  layoutLocked: boolean;
   focus: 'cover' | 'page';
   device: 'mobile' | 'desktop';
   /** Key of the current updateElement merge run, if any. */
@@ -40,9 +47,12 @@ export type StudioAction =
   | { type: 'load'; snapshot: EditorSnapshot }
   | { type: 'rename'; name: string }
   | { type: 'selectBlock'; blockId: string | null }
-  | { type: 'selectElement'; blockId: string; elementId: string }
+  | { type: 'selectElement'; blockId: string; elementId: string; memberOnly?: boolean }
+  | { type: 'selectElements'; blockId: string; elementIds: string[] }
+  | { type: 'toggleSelectElement'; blockId: string; elementId: string; memberOnly?: boolean }
   | { type: 'clearSelection' }
   | { type: 'addBlock'; kind: StudioBlockKind; afterBlockId?: string }
+  | { type: 'duplicateBlock'; blockId: string }
   | { type: 'removeBlock'; blockId: string }
   | { type: 'moveBlock'; blockId: string; toIndex: number }
   | {
@@ -53,11 +63,21 @@ export type StudioAction =
       mergeKey?: string;
     }
   | { type: 'addElement'; element: CanvasElement; blockId?: string }
+  | { type: 'pasteElements'; elements: CanvasElement[]; blockId?: string }
   | { type: 'updateElement'; blockId: string; elementId: string; patch: Partial<CanvasElement>; mergeKey?: string }
+  | {
+      type: 'updateElements';
+      blockId: string;
+      patches: Array<{ elementId: string; patch: Partial<CanvasElement> }>;
+      mergeKey?: string;
+    }
   | { type: 'removeElement' }
   | { type: 'duplicateElement' }
+  | { type: 'groupSelection' }
+  | { type: 'ungroupSelection' }
   | { type: 'nudge'; dx: number; dy: number }
   | { type: 'setPositionMode'; mode: 'free' | 'flow' | 'sticky' }
+  | { type: 'toggleLayoutLock'; locked?: boolean }
   | { type: 'updateConfig'; recipe: (c: TemplateConfigV1) => TemplateConfigV1 }
   | { type: 'undo' }
   | { type: 'redo' }
@@ -71,6 +91,8 @@ export function createStudioState(snapshot: EditorSnapshot): StudioState {
     future: [],
     selectedBlockId: null,
     selectedElementId: null,
+    selectedElementIds: [],
+    layoutLocked: false,
     focus: 'page',
     device: 'mobile',
     mergeKey: null,
@@ -90,6 +112,7 @@ export function previewTransformAction(
 }
 
 const blocksOf = (c: TemplateConfigV1): StudioBlock[] => c.blocks ?? [];
+const isFree = (el: CanvasElement): boolean => (el.positionMode ?? 'free') === 'free';
 
 function focusOf(config: TemplateConfigV1, blockId: string | null): 'cover' | 'page' | null {
   const block = blocksOf(config).find((b) => b.id === blockId);
@@ -97,21 +120,51 @@ function focusOf(config: TemplateConfigV1, blockId: string | null): 'cover' | 'p
   return block.kind === 'cover' ? 'cover' : 'page';
 }
 
-/** Drop selection ids that no longer exist in the config. */
+function expandGroupIds(block: StudioBlock, elementId: string, memberOnly?: boolean): string[] {
+  const target = block.elements.find((e) => e.id === elementId);
+  if (!target) return [];
+  if (memberOnly || !target.groupId || !isFree(target)) return [target.id];
+  const members = block.elements
+    .filter((e) => e.groupId === target.groupId && isFree(e))
+    .map((e) => e.id);
+  if (members.length <= 1) return [target.id];
+  return [target.id, ...members.filter((id) => id !== target.id)];
+}
+
+/** Drop selection ids that no longer exist in the config and keep selectedElementId synced. */
 function validSelection(state: StudioState, config: TemplateConfigV1): StudioState {
   const blocks = blocksOf(config);
-  let { selectedBlockId, selectedElementId } = state;
+  let { selectedBlockId, selectedElementIds } = state;
   if (selectedBlockId && !blocks.some((b) => b.id === selectedBlockId)) {
     selectedBlockId = null;
-    selectedElementId = null;
+    selectedElementIds = [];
   }
-  if (selectedElementId) {
-    const owner = findBlockOfElement(config, selectedElementId);
-    if (!owner) selectedElementId = null;
-    else selectedBlockId = owner.id;
+  const block = selectedBlockId ? blocks.find((b) => b.id === selectedBlockId) : undefined;
+  if (selectedElementIds.length > 0) {
+    if (block) {
+      const present = new Set(block.elements.map((e) => e.id));
+      selectedElementIds = selectedElementIds.filter((id) => present.has(id));
+    } else {
+      const owner = findBlockOfElement(config, selectedElementIds[0]!);
+      if (!owner) {
+        selectedElementIds = [];
+      } else {
+        selectedBlockId = owner.id;
+        const present = new Set(owner.elements.map((e) => e.id));
+        selectedElementIds = selectedElementIds.filter((id) => present.has(id));
+      }
+    }
   }
-  if (selectedBlockId === state.selectedBlockId && selectedElementId === state.selectedElementId) return state;
-  return { ...state, selectedBlockId, selectedElementId };
+  const selectedElementId = selectedElementIds[0] ?? null;
+  if (
+    selectedBlockId === state.selectedBlockId &&
+    selectedElementId === state.selectedElementId &&
+    selectedElementIds.length === state.selectedElementIds.length &&
+    selectedElementIds.every((id, i) => id === state.selectedElementIds[i])
+  ) {
+    return state;
+  }
+  return { ...state, selectedBlockId, selectedElementId, selectedElementIds };
 }
 
 /** Apply a content change; identical config means no change and no history. */
@@ -145,6 +198,15 @@ function selectedElement(state: StudioState): { block: StudioBlock; element: Can
   return block && element ? { block, element } : null;
 }
 
+function selectedElementsList(state: StudioState): { block: StudioBlock; elements: CanvasElement[] } | null {
+  if (!state.selectedBlockId || state.selectedElementIds.length === 0) return null;
+  const block = blocksOf(state.snapshot.config).find((b) => b.id === state.selectedBlockId);
+  if (!block) return null;
+  const idSet = new Set(state.selectedElementIds);
+  const elements = block.elements.filter((e) => idSet.has(e.id));
+  return elements.length > 0 ? { block, elements } : null;
+}
+
 /** The eventDetails widget is required content: it can never be deleted. */
 export function canRemoveElement(element: Pick<CanvasElement, 'kind' | 'widgetKey'>): boolean {
   return !(element.kind === 'widget' && element.widgetKey === 'eventDetails');
@@ -170,6 +232,31 @@ export function addBlockAllowed(config: TemplateConfigV1, kind: StudioBlockKind)
   return true;
 }
 
+function applyElementPatches(
+  config: TemplateConfigV1,
+  blockId: string,
+  patches: ReadonlyArray<{ elementId: string; patch: Partial<CanvasElement> }>,
+): TemplateConfigV1 {
+  if (patches.length === 0) return config;
+  const patchMap = new Map<string, Partial<CanvasElement>>();
+  for (const item of patches) {
+    const prev = patchMap.get(item.elementId);
+    patchMap.set(item.elementId, prev ? { ...prev, ...item.patch } : item.patch);
+  }
+  let changed = false;
+  const nextBlocks = blocksOf(config).map((b) => {
+    if (b.id !== blockId) return b;
+    const nextEls = b.elements.map((e) => {
+      const p = patchMap.get(e.id);
+      if (!p) return e;
+      changed = true;
+      return { ...e, ...p, id: e.id };
+    });
+    return changed ? { ...b, elements: nextEls } : b;
+  });
+  return changed ? { ...config, blocks: nextBlocks } : config;
+}
+
 function reduce(state: StudioState, action: StudioAction): StudioState {
   const config = state.snapshot.config;
   switch (action.type) {
@@ -181,28 +268,116 @@ function reduce(state: StudioState, action: StudioAction): StudioState {
 
     case 'selectBlock': {
       const focus = focusOf(config, action.blockId) ?? state.focus;
-      return { ...state, selectedBlockId: action.blockId, selectedElementId: null, focus };
+      return {
+        ...state,
+        selectedBlockId: action.blockId,
+        selectedElementId: null,
+        selectedElementIds: [],
+        focus,
+      };
     }
 
     case 'selectElement': {
       const block = blocksOf(config).find((b) => b.id === action.blockId);
-      if (!block?.elements.some((e) => e.id === action.elementId)) return state;
+      if (!block) return state;
+      const expanded = expandGroupIds(block, action.elementId, action.memberOnly);
+      if (expanded.length === 0) return state;
       return {
         ...state,
         selectedBlockId: block.id,
-        selectedElementId: action.elementId,
+        selectedElementId: expanded[0]!,
+        selectedElementIds: expanded,
         focus: block.kind === 'cover' ? 'cover' : 'page',
       };
     }
 
+    case 'selectElements': {
+      const block = blocksOf(config).find((b) => b.id === action.blockId);
+      if (!block) return state;
+      const byId = new Map(block.elements.map((e) => [e.id, e]));
+      const deduped: string[] = [];
+      for (const rawId of action.elementIds) {
+        const el = byId.get(rawId);
+        if (!el || deduped.includes(el.id)) continue;
+        // Multi-selection only includes free elements (single selection can include any element).
+        if (action.elementIds.length > 1 && !isFree(el)) continue;
+        deduped.push(el.id);
+      }
+      return {
+        ...state,
+        selectedBlockId: block.id,
+        selectedElementId: deduped[0] ?? null,
+        selectedElementIds: deduped,
+        focus: block.kind === 'cover' ? 'cover' : 'page',
+      };
+    }
+
+    case 'toggleSelectElement': {
+      const block = blocksOf(config).find((b) => b.id === action.blockId);
+      const target = block?.elements.find((e) => e.id === action.elementId);
+      if (!block || !target) return state;
+
+      const focus = block.kind === 'cover' ? 'cover' : 'page';
+      // Flow elements never participate in multi-select (spec §11.4): select them singly.
+      if (!isFree(target)) {
+        return {
+          ...state,
+          selectedBlockId: block.id,
+          selectedElementId: target.id,
+          selectedElementIds: [target.id],
+          focus,
+        };
+      }
+
+      const targetIds = expandGroupIds(block, target.id, action.memberOnly);
+      // Starting fresh if different block or existing selection contains a non-free element.
+      const existingFreeIds =
+        state.selectedBlockId === block.id
+          ? state.selectedElementIds.filter((id) => {
+              const found = block.elements.find((e) => e.id === id);
+              return found ? isFree(found) : false;
+            })
+          : [];
+
+      const alreadySelected = targetIds.every((id) => existingFreeIds.includes(id));
+      const nextIds = alreadySelected
+        ? existingFreeIds.filter((id) => !targetIds.includes(id))
+        : [...existingFreeIds, ...targetIds.filter((id) => !existingFreeIds.includes(id))];
+
+      return {
+        ...state,
+        selectedBlockId: block.id,
+        selectedElementId: nextIds[0] ?? null,
+        selectedElementIds: nextIds,
+        focus,
+      };
+    }
+
     case 'clearSelection':
-      if (!state.selectedBlockId && !state.selectedElementId) return state;
-      return { ...state, selectedBlockId: null, selectedElementId: null };
+      if (!state.selectedBlockId && !state.selectedElementId && state.selectedElementIds.length === 0) {
+        return state;
+      }
+      return { ...state, selectedBlockId: null, selectedElementId: null, selectedElementIds: [] };
 
     case 'addBlock': {
       if (!addBlockAllowed(config, action.kind)) return state;
       const res = addBlock(config, action.kind, action.afterBlockId);
-      return commitConfig(state, res.config, { selectedBlockId: res.blockId, selectedElementId: null });
+      return commitConfig(state, res.config, {
+        selectedBlockId: res.blockId,
+        selectedElementId: null,
+        selectedElementIds: [],
+      });
+    }
+
+    case 'duplicateBlock': {
+      const res = duplicateBlock(config, action.blockId);
+      if (!res.blockId || res.config === config) return state;
+      return commitConfig(state, res.config, {
+        selectedBlockId: res.blockId,
+        selectedElementId: null,
+        selectedElementIds: [],
+        focus: 'page',
+      });
     }
 
     case 'removeBlock':
@@ -223,7 +398,37 @@ function reduce(state: StudioState, action: StudioAction): StudioState {
         (blocks.find((b) => b.kind !== 'cover') ?? blocks[0])?.id;
       if (!targetId) return state;
       const next = addElementToBlock(config, targetId, action.element);
-      return commitConfig(state, next, { selectedBlockId: targetId, selectedElementId: action.element.id });
+      return commitConfig(state, next, {
+        selectedBlockId: targetId,
+        selectedElementId: action.element.id,
+        selectedElementIds: [action.element.id],
+      });
+    }
+
+    case 'pasteElements': {
+      if (action.elements.length === 0) return state;
+      const blocks = blocksOf(config);
+      const targetId =
+        action.blockId ??
+        state.selectedBlockId ??
+        (blocks.find((b) => b.kind !== 'cover') ?? blocks[0])?.id;
+      if (!targetId) return state;
+      let next = config;
+      const addedIds: string[] = [];
+      for (const el of action.elements) {
+        const after = addElementToBlock(next, targetId, el);
+        if (after !== next) {
+          next = after;
+          addedIds.push(el.id);
+        }
+      }
+      if (addedIds.length === 0) return state;
+      return commitConfig(state, next, {
+        selectedBlockId: targetId,
+        selectedElementId: addedIds[0]!,
+        selectedElementIds: addedIds,
+        focus: focusOf(next, targetId) ?? state.focus,
+      });
     }
 
     case 'updateElement':
@@ -233,35 +438,107 @@ function reduce(state: StudioState, action: StudioAction): StudioState {
         action.mergeKey,
       );
 
+    case 'updateElements':
+      return commitMergeable(
+        state,
+        applyElementPatches(config, action.blockId, action.patches),
+        action.mergeKey,
+      );
+
     case 'removeElement': {
-      const sel = selectedElement(state);
-      if (!sel || !canRemoveElement(sel.element)) return state;
-      return commitConfig(state, removeElementFromBlock(config, sel.block.id, sel.element.id), {
+      const sel = selectedElementsList(state);
+      if (!sel) return state;
+      const removable = sel.elements.filter((el) => canRemoveElement(el));
+      if (removable.length === 0) return state;
+      let next = config;
+      for (const el of removable) {
+        next = removeElementFromBlock(next, sel.block.id, el.id);
+      }
+      return commitConfig(state, next, {
         selectedElementId: null,
+        selectedElementIds: [],
       });
     }
 
     case 'duplicateElement': {
-      const sel = selectedElement(state);
+      const sel = selectedElementsList(state);
       if (!sel) return state;
-      const res = duplicateElementInBlock(config, sel.block.id, sel.element.id);
-      if (res.config === config) return state;
-      return commitConfig(state, res.config, { selectedElementId: res.elementId });
+      if (sel.elements.length === 1) {
+        const res = duplicateElementInBlock(config, sel.block.id, sel.elements[0]!.id);
+        if (res.config === config) return state;
+        return commitConfig(state, res.config, {
+          selectedElementId: res.elementId,
+          selectedElementIds: [res.elementId],
+        });
+      }
+      // Multi-duplicate: clone all non-widget elements in one undo step, remapping groupIds.
+      const groupRemap = new Map<string, string>();
+      let next = config;
+      const newIds: string[] = [];
+      for (const src of sel.elements) {
+        if (src.kind === 'widget') continue;
+        let nextGroupId = src.groupId;
+        if (nextGroupId) {
+          const mapped = groupRemap.get(nextGroupId) ?? newId('grp');
+          groupRemap.set(nextGroupId, mapped);
+          nextGroupId = mapped;
+        }
+        const copy: CanvasElement = {
+          ...src,
+          id: newId('el'),
+          x: isFree(src) ? src.x + 12 : src.x,
+          y: isFree(src) ? src.y + 12 : src.y,
+        };
+        if (nextGroupId) copy.groupId = nextGroupId;
+        else delete copy.groupId;
+        const after = addElementToBlock(next, sel.block.id, copy);
+        if (after !== next) {
+          next = after;
+          newIds.push(copy.id);
+        }
+      }
+      if (newIds.length === 0) return state;
+      return commitConfig(state, next, {
+        selectedElementId: newIds[0]!,
+        selectedElementIds: newIds,
+      });
+    }
+
+    case 'groupSelection': {
+      const sel = selectedElementsList(state);
+      if (!sel) return state;
+      const freeEls = sel.elements.filter(isFree);
+      if (freeEls.length < 2) return state;
+      const gid = newId('grp');
+      const patches = freeEls.map((e) => ({ elementId: e.id, patch: { groupId: gid } }));
+      return commitConfig(state, applyElementPatches(config, sel.block.id, patches));
+    }
+
+    case 'ungroupSelection': {
+      const sel = selectedElementsList(state);
+      if (!sel) return state;
+      const groupIds = new Set(
+        sel.elements.map((e) => e.groupId).filter((g): g is string => Boolean(g)),
+      );
+      if (groupIds.size === 0) return state;
+      // Clear groupId on every element in the block belonging to any of the selected groups.
+      const patches = sel.block.elements
+        .filter((e) => e.groupId && groupIds.has(e.groupId))
+        .map((e) => ({ elementId: e.id, patch: { groupId: undefined } }));
+      if (patches.length === 0) return state;
+      return commitConfig(state, applyElementPatches(config, sel.block.id, patches));
     }
 
     case 'nudge': {
-      const sel = selectedElement(state);
-      if (!sel) return state;
-      const { element } = sel;
-      if ((element.positionMode ?? 'free') !== 'free' || element.locked) return state;
+      if (state.layoutLocked) return state;
       if (!Number.isFinite(action.dx) || !Number.isFinite(action.dy)) return state;
-      return commitConfig(
-        state,
-        updateElementInBlock(config, sel.block.id, element.id, {
-          x: element.x + action.dx,
-          y: element.y + action.dy,
-        }),
-      );
+      const sel = selectedElementsList(state);
+      if (!sel) return state;
+      const patches = sel.elements
+        .filter((e) => isFree(e) && !e.locked)
+        .map((e) => ({ elementId: e.id, patch: { x: e.x + action.dx, y: e.y + action.dy } }));
+      if (patches.length === 0) return state;
+      return commitConfig(state, applyElementPatches(config, sel.block.id, patches));
     }
 
     case 'setPositionMode': {
@@ -269,7 +546,16 @@ function reduce(state: StudioState, action: StudioAction): StudioState {
       if (!sel) return state;
       if ((sel.element.positionMode ?? 'free') === action.mode) return state;
       const changed = setElementPositionMode(sel.element, action.mode, designHeightOfBlock(sel.block));
+      // Moving out of free mode also drops any groupId (flow elements cannot be grouped).
+      if (action.mode !== 'free' && changed.groupId) {
+        delete changed.groupId;
+      }
       return commitConfig(state, updateElementInBlock(config, sel.block.id, sel.element.id, changed));
+    }
+
+    case 'toggleLayoutLock': {
+      const nextLocked = action.locked ?? !state.layoutLocked;
+      return nextLocked === state.layoutLocked ? state : { ...state, layoutLocked: nextLocked };
     }
 
     case 'updateConfig':
@@ -304,6 +590,13 @@ function reduce(state: StudioState, action: StudioAction): StudioState {
 export function studioReducer(state: StudioState, action: StudioAction): StudioState {
   const next = reduce(state, action);
   // Any action other than a mergeable update ends a merge run.
-  if (action.type !== 'updateElement' && action.type !== 'updateBlock' && next.mergeKey) return { ...next, mergeKey: null };
+  if (
+    action.type !== 'updateElement' &&
+    action.type !== 'updateElements' &&
+    action.type !== 'updateBlock' &&
+    next.mergeKey
+  ) {
+    return { ...next, mergeKey: null };
+  }
   return next;
 }

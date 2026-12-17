@@ -261,3 +261,94 @@ test('each preview drag (one transform on pointer-up) is its own undo step', () 
   s = run(s, { type: 'undo' });
   assert.strictEqual(find(s, 'b1').elements[0].x, 50);
 });
+
+test('Fase C1: multi-select, group/ungroup, click selects group, double-click selects member', () => {
+  const c = {
+    version: 1,
+    layoutMode: 'blocks',
+    blocks: [
+      blk('cover', 'cover'),
+      blk('b1', 'custom', [
+        el('e1', { x: 20, y: 20 }),
+        el('e2', { x: 100, y: 20 }),
+        el('f1', { positionMode: 'flow', x: 0, y: 0 }),
+      ]),
+    ],
+  } as unknown as TemplateConfigV1;
+  let s = createStudioState({ name: 'T', config: c });
+
+  s = run(
+    s,
+    { type: 'selectElement', blockId: 'b1', elementId: 'e1' },
+    { type: 'toggleSelectElement', blockId: 'b1', elementId: 'e2' },
+  );
+  assert.deepStrictEqual(s.selectedElementIds, ['e1', 'e2']);
+
+  s = run(s, { type: 'groupSelection' });
+  const g1 = find(s, 'b1').elements.find((e) => e.id === 'e1')!.groupId;
+  const g2 = find(s, 'b1').elements.find((e) => e.id === 'e2')!.groupId;
+  assert.ok(g1 && g1 === g2);
+
+  s = run(s, { type: 'clearSelection' }, { type: 'selectElement', blockId: 'b1', elementId: 'e2' });
+  assert.deepStrictEqual(s.selectedElementIds, ['e2', 'e1']);
+
+  s = run(s, { type: 'selectElement', blockId: 'b1', elementId: 'e2', memberOnly: true });
+  assert.deepStrictEqual(s.selectedElementIds, ['e2']);
+
+  s = run(s, { type: 'ungroupSelection' });
+  assert.strictEqual(find(s, 'b1').elements.find((e) => e.id === 'e1')!.groupId, undefined);
+  assert.strictEqual(find(s, 'b1').elements.find((e) => e.id === 'e2')!.groupId, undefined);
+});
+
+test('Fase C1: batch updateElements, multi-delete, multi-duplicate, pasteElements, duplicateBlock, layoutLocked', () => {
+  const c = {
+    version: 1,
+    layoutMode: 'blocks',
+    blocks: [
+      blk('cover', 'cover'),
+      blk('b1', 'custom', [el('e1', { x: 20, y: 20 }), el('e2', { x: 80, y: 40 })]),
+    ],
+  } as unknown as TemplateConfigV1;
+  let s = createStudioState({ name: 'T', config: c });
+
+  s = run(
+    s,
+    { type: 'selectElements', blockId: 'b1', elementIds: ['e1', 'e2'] },
+    {
+      type: 'updateElements',
+      blockId: 'b1',
+      patches: [
+        { elementId: 'e1', patch: { color: '#ff0000' } },
+        { elementId: 'e2', patch: { color: '#ff0000' } },
+      ],
+    },
+  );
+  assert.strictEqual(s.past.length, 1);
+  assert.strictEqual(find(s, 'b1').elements[0]!.color, '#ff0000');
+  assert.strictEqual(find(s, 'b1').elements[1]!.color, '#ff0000');
+
+  s = run(s, { type: 'toggleLayoutLock' });
+  assert.strictEqual(s.layoutLocked, true);
+  s = run(s, { type: 'nudge', dx: 10, dy: 0 });
+  assert.strictEqual(find(s, 'b1').elements[0]!.x, 20);
+
+  s = run(s, { type: 'toggleLayoutLock', locked: false }, { type: 'nudge', dx: 10, dy: 5 });
+  assert.strictEqual(find(s, 'b1').elements[0]!.x, 30);
+  assert.strictEqual(find(s, 'b1').elements[1]!.x, 90);
+
+  s = run(s, { type: 'duplicateElement' });
+  assert.strictEqual(find(s, 'b1').elements.length, 4);
+  assert.strictEqual(s.selectedElementIds.length, 2);
+
+  s = run(s, { type: 'removeElement' });
+  assert.strictEqual(find(s, 'b1').elements.length, 2);
+  assert.deepStrictEqual(s.selectedElementIds, []);
+
+  s = run(s, { type: 'duplicateBlock', blockId: 'b1' });
+  assert.strictEqual(s.snapshot.config.blocks!.length, 3);
+  assert.ok(s.selectedBlockId && s.selectedBlockId !== 'b1');
+
+  s = run(s, { type: 'pasteElements', elements: [el('p1', { x: 50, y: 50 })], blockId: 'b1' });
+  assert.strictEqual(find(s, 'b1').elements.length, 3);
+  assert.deepStrictEqual(s.selectedElementIds, ['p1']);
+});

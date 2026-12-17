@@ -15,6 +15,7 @@ export function shortcutToAction(e: ShortcutEvent): StudioAction | null {
 
   if (mod) {
     if (key === 'd') return { type: 'duplicateElement' };
+    if (key === 'g') return e.shiftKey ? { type: 'ungroupSelection' } : { type: 'groupSelection' };
     if (key === 'z') return e.shiftKey ? { type: 'redo' } : { type: 'undo' };
     if (key === 'y' && e.ctrlKey) return { type: 'redo' };
     return null;
@@ -38,4 +39,13 @@ export function shortcutToAction(e: ShortcutEvent): StudioAction | null {
     default:
       return null;
   }
+}
+
+export function shortcutToClipboardIntent(e: ShortcutEvent): 'copy' | 'paste' | null {
+  if (e.targetIsInput || e.shiftKey) return null;
+  if (!e.ctrlKey && !e.metaKey) return null;
+  const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (key === 'c') return 'copy';
+  if (key === 'v') return 'paste';
+  return null;
 }

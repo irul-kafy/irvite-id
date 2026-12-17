@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { shortcutToAction } from './studio-shortcuts';
+import { shortcutToAction, shortcutToClipboardIntent } from './studio-shortcuts';
 
 const base = { key: '', ctrlKey: false, metaKey: false, shiftKey: false, targetIsInput: false };
 const k = (o: Partial<typeof base>) => shortcutToAction({ ...base, ...o });
@@ -33,4 +33,13 @@ test('escape clears selection; unknown keys and input targets give null', () => 
   assert.strictEqual(k({ key: 'Delete', targetIsInput: true }), null);
   assert.strictEqual(k({ key: 'z', ctrlKey: true, targetIsInput: true }), null);
   assert.strictEqual(k({ key: 'ArrowUp', targetIsInput: true }), null);
+});
+
+test('Fase C1: Ctrl+G groups, Ctrl+Shift+G ungroups, Ctrl+C/V map to clipboard intent', () => {
+  assert.deepStrictEqual(k({ key: 'g', ctrlKey: true }), { type: 'groupSelection' });
+  assert.deepStrictEqual(k({ key: 'G', metaKey: true, shiftKey: true }), { type: 'ungroupSelection' });
+  assert.strictEqual(shortcutToClipboardIntent({ ...base, key: 'c', ctrlKey: true }), 'copy');
+  assert.strictEqual(shortcutToClipboardIntent({ ...base, key: 'V', metaKey: true }), 'paste');
+  assert.strictEqual(shortcutToClipboardIntent({ ...base, key: 'c', ctrlKey: true, targetIsInput: true }), null);
+  assert.strictEqual(shortcutToClipboardIntent({ ...base, key: 'c', ctrlKey: true, shiftKey: true }), null);
 });

@@ -104,7 +104,7 @@ export const WIDGET_LABELS: Record<CanvasWidgetKey, string> = {
 
 const ID_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
-export function newId(prefix: 'blk' | 'el'): string {
+export function newId(prefix: 'blk' | 'el' | 'grp'): string {
   let out = '';
   for (let i = 0; i < 8; i++) {
     out += ID_CHARS[Math.floor(Math.random() * ID_CHARS.length)];
@@ -314,6 +314,78 @@ export function duplicateElementInBlock(
     config: mapBlock(config, blockId, (b) => ({ ...b, elements: [...b.elements, copy] })),
     elementId: copy.id,
   };
+}
+
+/**
+ * Duplicates a non-cover block directly below the source block:
+ * - remaps every element id and groupId to fresh ids;
+ * - skips singleton widgets already in use;
+ * - converts duplicated singleton block kinds (like eventDetails) to `custom`;
+ * - respects maxBlocks and maxElementsTotal.
+ */
+export function duplicateBlock(
+  config: TemplateConfigV1,
+  blockId: string,
+): { config: TemplateConfigV1; blockId: string | null } {
+  const blocks = blocksOf(config);
+  const idx = blocks.findIndex((b) => b.id === blockId);
+  if (idx < 0) return { config, blockId: null };
+  const source = blocks[idx]!;
+  if (source.kind === 'cover') return { config, blockId: null };
+  if (blocks.length >= BLOCK_LIMITS.maxBlocks) return { config, blockId: null };
+
+  const usedWidgets = new Set(widgetsInUse(config));
+  const groupRemap = new Map<string, string>();
+  let remainingTotal = BLOCK_LIMITS.maxElementsTotal - totalElements(config);
+
+  const clonedElements: CanvasElement[] = [];
+  for (const el of source.elements) {
+    if (clonedElements.length >= BLOCK_LIMITS.maxElementsPerBlock) break;
+    if (remainingTotal <= 0) break;
+    if (el.kind === 'widget' && el.widgetKey) {
+      const normalizedKey = el.widgetKey === 'rsvpQr' ? 'rsvp' : el.widgetKey;
+      if (usedWidgets.has(el.widgetKey) || usedWidgets.has(normalizedKey)) {
+        continue;
+      }
+      usedWidgets.add(el.widgetKey);
+      usedWidgets.add(normalizedKey);
+    }
+    let nextGroupId = el.groupId;
+    if (nextGroupId) {
+      const mapped = groupRemap.get(nextGroupId) ?? newId('grp');
+      groupRemap.set(nextGroupId, mapped);
+      nextGroupId = mapped;
+    }
+    const copy: CanvasElement = { ...el, id: newId('el') };
+    if (nextGroupId) copy.groupId = nextGroupId;
+    else delete copy.groupId;
+    clonedElements.push(copy);
+    remainingTotal -= 1;
+  }
+
+  const nextId = newId('blk');
+  const baseLabel = source.label.replace(/\s*\(Salinan\)$/, '').trim() || BLOCK_KIND_LABELS[source.kind];
+  const label = `${baseLabel} (Salinan)`.slice(0, 60);
+  const clonedKind: StudioBlockKind = source.kind === 'eventDetails' ? 'custom' : source.kind;
+  const clonedBlock: StudioBlock = {
+    ...source,
+    id: nextId,
+    kind: clonedKind,
+    label,
+    height: { ...source.height },
+    background: source.background
+      ? {
+          ...source.background,
+          gradient: source.background.gradient ? { ...source.background.gradient } : undefined,
+          overlay: source.background.overlay ? { ...source.background.overlay } : undefined,
+        }
+      : undefined,
+    elements: clonedElements,
+  };
+
+  const nextBlocks = [...blocks];
+  nextBlocks.splice(idx + 1, 0, clonedBlock);
+  return { config: withBlocks(config, nextBlocks), blockId: nextId };
 }
 
 export function moveElementBetweenBlocks(
