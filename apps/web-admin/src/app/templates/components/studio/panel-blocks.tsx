@@ -112,6 +112,25 @@ export function PanelBlocks({ config, blocks, selectedBlockId, dispatch, onSelec
               </button>
               <button
                 type="button"
+                className="sx-blist__ic"
+                disabled={isCover || full}
+                title={
+                  isCover
+                    ? 'Sampul tidak bisa diduplikat'
+                    : full
+                      ? `Maksimal ${BLOCK_LIMITS.maxBlocks} bagian`
+                      : 'Duplikat bagian'
+                }
+                aria-label={`Duplikat bagian ${label}`}
+                onClick={() => dispatch({ type: 'duplicateBlock', blockId: block.id })}
+              >
+                <svg {...ICON}>
+                  <rect x="9" y="9" width="12" height="12" rx="2" />
+                  <rect x="3" y="3" width="12" height="12" rx="2" />
+                </svg>
+              </button>
+              <button
+                type="button"
                 className="sx-blist__ic sx-blist__ic--del"
                 disabled={isCover || isDetails}
                 title={isCover ? 'Sampul tidak bisa dihapus' : isDetails ? 'Detail Acara tidak bisa dihapus' : 'Hapus bagian'}

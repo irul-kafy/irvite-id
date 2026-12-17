@@ -35,12 +35,19 @@ export interface PreviewBridgeOptions {
   replayNonce: number;
   selectedBlockId: string | null;
   selectedElementId: string | null;
+  selectedElementIds?: string[];
+  layoutLocked?: boolean;
   scrollToBlockId: string | null;
   scrollToSectionId?: string | null;
   assets: PreviewBridgeAsset[];
   onBlockSelected?: (blockId: string) => void;
   onElementTransform?: (blockId: string, elementId: string, patch: ElementTransformPatch) => void;
-  onLayerSelected?: (layerId: string | null) => void;
+  onElementsTransform?: (
+    blockId: string,
+    transforms: Array<{ elementId: string; patch: ElementTransformPatch }>,
+  ) => void;
+  onLayerSelected?: (layerId: string | null, opts?: { shiftKey: boolean; memberOnly: boolean }) => void;
+  onMultiSelect?: (blockId: string, elementIds: string[]) => void;
   /** Answer to `hitTest`: the block under the point (null = none) and y in design px. */
   onHitResult?: (blockId: string | null, yPx: number) => void;
   /** Rect (iframe viewport px) of the selected element; null when it is not visible. */
@@ -113,6 +120,52 @@ export function sanitizeElementRect(raw: unknown): { elementId: string; rect: Pr
   return { elementId: r.elementId, rect: out as PreviewElementRect };
 }
 
+export function sanitizeMultiSelect(raw: unknown): { blockId: string; elementIds: string[] } | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (!isId(r.blockId) || !Array.isArray(r.elementIds)) return null;
+  const ids: string[] = [];
+  for (const item of r.elementIds) {
+    if (isId(item) && !ids.includes(item)) ids.push(item);
+    if (ids.length >= 40) break;
+  }
+  return { blockId: r.blockId, elementIds: ids };
+}
+
+export function sanitizeElementsTransform(
+  raw: unknown,
+): { blockId: string; transforms: Array<{ elementId: string; patch: ElementTransformPatch }> } | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (!isId(r.blockId) || !Array.isArray(r.transforms)) return null;
+  const transforms: Array<{ elementId: string; patch: ElementTransformPatch }> = [];
+  for (const entry of r.transforms) {
+    if (!entry || typeof entry !== 'object') continue;
+    const rec = entry as Record<string, unknown>;
+    if (!isId(rec.elementId)) continue;
+    const patch = sanitizeTransformPatch(rec.patch);
+    if (patch) transforms.push({ elementId: rec.elementId, patch });
+    if (transforms.length >= 40) break;
+  }
+  return transforms.length > 0 ? { blockId: r.blockId, transforms } : null;
+}
+
+export function sanitizeLayerSelected(
+  raw: unknown,
+): { layerId: string | null; shiftKey: boolean; memberOnly: boolean } | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const data = raw as Record<string, unknown>;
+  const payload = data.payload as Record<string, unknown> | undefined;
+  const rawId = data.layerId !== undefined ? data.layerId : payload?.layerId;
+  const shiftKey = Boolean(data.shiftKey);
+  const memberOnly = Boolean(data.memberOnly);
+  if (rawId === null || rawId === undefined) {
+    return { layerId: null, shiftKey, memberOnly };
+  }
+  if (!isId(rawId)) return null;
+  return { layerId: rawId, shiftKey, memberOnly };
+}
+
 /**
  * Studio ↔ preview iframe bridge.
  * The iframe counts as 'ready' only after it posts PREVIEW_READY; every READY bumps a
@@ -127,6 +180,8 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
     replayNonce,
     selectedBlockId,
     selectedElementId,
+    selectedElementIds = [],
+    layoutLocked = false,
     scrollToBlockId,
     scrollToSectionId = null,
     assets,
@@ -154,6 +209,8 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
             previewFocus,
             replayNonce,
             selectedLayerId: selectedElementId,
+            selectedLayerIds: selectedElementIds,
+            layoutLocked,
             scrollToSectionId,
             selectedBlockId,
             scrollToBlockId,
@@ -172,6 +229,8 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
     previewFocus,
     replayNonce,
     selectedElementId,
+    selectedElementIds,
+    layoutLocked,
     scrollToSectionId,
     selectedBlockId,
     scrollToBlockId,
@@ -200,12 +259,21 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
           if (patch) h.onElementTransform?.(data.blockId, data.elementId, patch);
           break;
         }
+        case 'PREVIEW_ELEMENTS_TRANSFORM': {
+          const res = sanitizeElementsTransform(data);
+          if (res) h.onElementsTransform?.(res.blockId, res.transforms);
+          break;
+        }
+        case 'PREVIEW_MULTI_SELECT': {
+          const res = sanitizeMultiSelect(data);
+          if (res) h.onMultiSelect?.(res.blockId, res.elementIds);
+          break;
+        }
         case 'PREVIEW_LAYER_SELECTED': {
-          // The preview posts layerId at the top level; older builds nested it in payload.
-          const payload = data.payload as Record<string, unknown> | undefined;
-          const raw = data.layerId !== undefined ? data.layerId : payload?.layerId;
-          if (raw === null || raw === undefined) h.onLayerSelected?.(null);
-          else if (isId(raw)) h.onLayerSelected?.(raw);
+          const res = sanitizeLayerSelected(data);
+          if (res) {
+            h.onLayerSelected?.(res.layerId, { shiftKey: res.shiftKey, memberOnly: res.memberOnly });
+          }
           break;
         }
         case 'PREVIEW_HIT_RESULT': {

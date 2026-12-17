@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { getCanonicalInvitationOrigin } from '@/utils/url';
 import { validateEditorState, type CanvasElement, type TemplateConfigV1 } from '../../utils/template-studio-model';
 import { createStudioState, previewTransformAction, studioReducer } from '../../utils/studio-reducer';
-import { shortcutToAction } from '../../utils/studio-shortcuts';
+import { shortcutToAction, shortcutToClipboardIntent } from '../../utils/studio-shortcuts';
+import { copyElementsToSession, preparePastedElements, readElementsFromSession } from '../../utils/studio-clipboard';
 import { buildStudioInitial } from '../../utils/studio-initial';
 import { BLOCK_LIMITS, designHeightOfBlock, findBlockOfElement, setBlockImageBackground } from '../../utils/studio-blocks';
 import { INSPECTOR_MIN_WIDTH_QUERY, useMediaQuery } from './use-media-query';
@@ -82,7 +83,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   // Computed once: the legacy converter generates random ids.
   const [initial] = useState(() => buildStudioInitial(mode, initialData?.name, initialData?.config));
   const [state, dispatch] = useReducer(studioReducer, initial.editing, createStudioState);
-  const { snapshot, past, future, selectedBlockId, selectedElementId, focus, device } = state;
+  const { snapshot, past, future, selectedBlockId, selectedElementId, selectedElementIds, layoutLocked, focus, device } = state;
 
   const [railTab, setRailTab] = useState<StudioRailTab>(DEFAULT_RAIL_TAB);
   const [replaceTargetId, setReplaceTargetId] = useState<string | null>(null);
@@ -168,6 +169,13 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
 
   const blocks = useMemo(() => snapshot.config.blocks ?? [], [snapshot.config.blocks]);
   const selectedBlock = blocks.find((b) => b.id === selectedBlockId) ?? null;
+  const selectedElements = useMemo(
+    () =>
+      selectedBlock
+        ? selectedBlock.elements.filter((e) => selectedElementIds.includes(e.id))
+        : [],
+    [selectedBlock, selectedElementIds],
+  );
   const selectedElement = selectedBlock?.elements.find((e) => e.id === selectedElementId) ?? null;
   // With nothing selected the inspector shows the cover block.
   const inspectorBlock = selectedBlock ?? blocks.find((b) => b.kind === 'cover') ?? null;
@@ -181,20 +189,49 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.altKey && e.key.startsWith('Arrow')) return;
-      const action = shortcutToAction({
+      const ev = {
         key: e.key,
         ctrlKey: e.ctrlKey,
         metaKey: e.metaKey,
         shiftKey: e.shiftKey,
         targetIsInput: isEditableTarget(e.target),
-      });
+      };
+      const clipIntent = shortcutToClipboardIntent(ev);
+      if (clipIntent === 'copy') {
+        const sel = selectionRef.current;
+        const blk = (configRef.current.blocks ?? []).find((b) => b.id === sel.selectedBlockId);
+        const toCopy = blk
+          ? blk.elements.filter((el) => sel.selectedElementIds.includes(el.id))
+          : [];
+        if (toCopy.length > 0) {
+          e.preventDefault();
+          const n = copyElementsToSession(toCopy);
+          if (n > 0) showToast(`${n} elemen disalin.`);
+        }
+        return;
+      }
+      if (clipIntent === 'paste') {
+        const stored = readElementsFromSession();
+        if (stored.length > 0) {
+          e.preventDefault();
+          const prepared = preparePastedElements(stored, configRef.current, 16);
+          if (prepared.length > 0) {
+            dispatch({ type: 'pasteElements', elements: prepared });
+            showToast(`${prepared.length} elemen ditempel.`);
+          } else {
+            showToast('Elemen tidak bisa ditempel karena widget sudah ada.', 'error');
+          }
+        }
+        return;
+      }
+      const action = shortcutToAction(ev);
       if (!action) return;
       e.preventDefault();
       dispatch(action);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [showToast]);
 
   // ── Preview bridge ──
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -204,10 +241,10 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   useEffect(() => {
     configRef.current = snapshot.config;
   }, [snapshot.config]);
-  const selectionRef = useRef({ selectedBlockId, selectedElementId, focus });
+  const selectionRef = useRef({ selectedBlockId, selectedElementId, selectedElementIds, focus });
   useEffect(() => {
-    selectionRef.current = { selectedBlockId, selectedElementId, focus };
-  }, [selectedBlockId, selectedElementId, focus]);
+    selectionRef.current = { selectedBlockId, selectedElementId, selectedElementIds, focus };
+  }, [selectedBlockId, selectedElementId, selectedElementIds, focus]);
 
   // ── Tambah: click adds to the selected block (or cover / first content block) ──
   const addPreset = useCallback((kind: ElementPresetKind, extra?: Partial<CanvasElement>) => {
@@ -256,15 +293,36 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
     replayNonce,
     selectedBlockId,
     selectedElementId,
+    selectedElementIds,
+    layoutLocked,
     scrollToBlockId,
     assets: previewSelection.assets,
     onBlockSelected: (blockId) => dispatch({ type: 'selectBlock', blockId }),
     onElementTransform: (blockId, elementId, patch) =>
       dispatch(previewTransformAction(blockId, elementId, patch)),
-    onLayerSelected: (layerId) => {
+    onElementsTransform: (blockId, transforms) =>
+      dispatch({ type: 'updateElements', blockId, patches: transforms }),
+    onMultiSelect: (blockId, elementIds) =>
+      dispatch({ type: 'selectElements', blockId, elementIds }),
+    onLayerSelected: (layerId, opts) => {
       if (layerId) {
         const owner = findBlockOfElement(configRef.current, layerId);
-        if (owner) dispatch({ type: 'selectElement', blockId: owner.id, elementId: layerId });
+        if (!owner) return;
+        if (opts?.shiftKey) {
+          dispatch({
+            type: 'toggleSelectElement',
+            blockId: owner.id,
+            elementId: layerId,
+            memberOnly: opts.memberOnly,
+          });
+        } else {
+          dispatch({
+            type: 'selectElement',
+            blockId: owner.id,
+            elementId: layerId,
+            memberOnly: opts?.memberOnly,
+          });
+        }
         return;
       }
       const sel = selectionRef.current;
@@ -605,6 +663,8 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
         onFocusChange={handleFocusChange}
         device={device}
         onDeviceChange={(d) => dispatch({ type: 'setDevice', device: d })}
+        layoutLocked={layoutLocked}
+        onToggleLayoutLock={() => dispatch({ type: 'toggleLayoutLock' })}
         onReplay={() => setReplayNonce((n) => n + 1)}
         onBack={handleBack}
         isSuperAdmin={isSuperAdmin}
@@ -657,6 +717,9 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
                 <SelectionToolbar
                   blockId={selectedBlock.id}
                   element={selectedElement}
+                  elements={selectedElements}
+                  blockHeight={selectedBlock.height.mode === 'auto' ? null : designHeightOfBlock(selectedBlock)}
+                  layoutLocked={layoutLocked}
                   theme={snapshot.config.theme}
                   rect={elementRect.rect}
                   scale={scale}

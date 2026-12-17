@@ -1,7 +1,9 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { bumpZIndex, colorFieldOf, toColorInputValue } from '../../utils/element-presets';
+import { alignElements, distributeElements, type AlignKind, type DistributeAxis } from '../../utils/multi-geometry';
+import { BLOCK_LIMITS } from '../../utils/studio-blocks';
 import { canRemoveElement, type StudioAction } from '../../utils/studio-reducer';
 import { toolbarPlacement, type FrameRect } from '../../utils/stage-geometry';
 import type { CanvasElement, ThemeColors } from '../../utils/template-studio-model';
@@ -30,13 +32,27 @@ const ALIGN_PATH = {
   right: 'M4 6h16M10 12h10M6 18h14',
 } as const;
 
+const POSITION_ALIGN_ITEMS: ReadonlyArray<{ kind: AlignKind; label: string; short: string }> = [
+  { kind: 'left', label: 'Rata kiri', short: 'Kiri' },
+  { kind: 'centerX', label: 'Tengah horizontal', short: 'Tengah H' },
+  { kind: 'right', label: 'Rata kanan', short: 'Kanan' },
+  { kind: 'top', label: 'Rata atas', short: 'Atas' },
+  { kind: 'centerY', label: 'Tengah vertikal', short: 'Tengah V' },
+  { kind: 'bottom', label: 'Rata bawah', short: 'Bawah' },
+];
+
 const ICON = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, 'aria-hidden': true } as const;
 
 interface SelectionToolbarProps {
   blockId: string;
   element: CanvasElement;
+  /** All selected elements (single or multi-select). */
+  elements?: CanvasElement[];
+  /** Design height of block (px) for fixed/screen blocks, or null for auto blocks. */
+  blockHeight?: number | null;
+  layoutLocked?: boolean;
   theme: ThemeColors;
-  /** Selected element's rect in iframe viewport px; null = not visible. */
+  /** Selected element's (or combined selection's) rect in iframe viewport px; null = not visible. */
   rect: FrameRect | null;
   scale: number;
   offset: number;
@@ -46,8 +62,23 @@ interface SelectionToolbarProps {
   onReplacePhoto?: () => void;
 }
 
-/** Floating quick actions above the selected element on the stage. */
-export function SelectionToolbar({ blockId, element, theme, rect, scale, offset, frame, dispatch, onReplacePhoto }: SelectionToolbarProps) {
+/** Floating quick actions above the selected element(s) on the stage. */
+export function SelectionToolbar({
+  blockId,
+  element,
+  elements,
+  blockHeight = null,
+  layoutLocked = false,
+  theme,
+  rect,
+  scale,
+  offset,
+  frame,
+  dispatch,
+  onReplacePhoto,
+}: SelectionToolbarProps) {
+  const [alignOpen, setAlignOpen] = useState(false);
+
   const place = toolbarPlacement(rect, {
     scale,
     offsetX: offset,
@@ -59,26 +90,104 @@ export function SelectionToolbar({ blockId, element, theme, rect, scale, offset,
   });
   if (!place) return null;
 
+  const list = elements && elements.length > 0 ? elements : [element];
+  const isMulti = list.length > 1;
+  const freeUnlocked = list.filter((e) => (e.positionMode ?? 'free') === 'free' && !e.locked);
+  const canPositionAlign = !layoutLocked && freeUnlocked.length > 0;
+  const canDistribute = !layoutLocked && freeUnlocked.length >= 3;
+
+  const freeSelected = list.filter((e) => (e.positionMode ?? 'free') === 'free');
+  const uniqueGroupIds = new Set(list.map((e) => e.groupId).filter((g): g is string => Boolean(g)));
+  const allInSameGroup =
+    uniqueGroupIds.size === 1 && list.every((e) => Boolean(e.groupId));
+  const canGroup = freeSelected.length >= 2 && !allInSameGroup;
+  const canUngroup = uniqueGroupIds.size > 0;
+
   const update = (patch: Partial<CanvasElement>, mergeKey?: string) =>
     dispatch({ type: 'updateElement', blockId, elementId: element.id, patch, mergeKey });
 
-  const isText = element.kind === 'text';
-  const colorField = colorFieldOf(element.kind);
+  const handleAlign = (kind: AlignKind) => {
+    const patches = alignElements(list, kind, { width: BLOCK_LIMITS.refWidth, height: blockHeight });
+    if (patches.length > 0) {
+      dispatch({
+        type: 'updateElements',
+        blockId,
+        patches: patches.map((p) => ({ elementId: p.id, patch: p.patch })),
+      });
+    }
+    setAlignOpen(false);
+  };
+
+  const handleDistribute = (axis: DistributeAxis) => {
+    const patches = distributeElements(list, axis);
+    if (patches.length > 0) {
+      dispatch({
+        type: 'updateElements',
+        blockId,
+        patches: patches.map((p) => ({ elementId: p.id, patch: p.patch })),
+      });
+    }
+    setAlignOpen(false);
+  };
+
+  const colorableList = list.filter((e) => Boolean(colorFieldOf(e.kind)));
+  const firstColorEl = colorableList[0];
+  const firstColorField = firstColorEl ? colorFieldOf(firstColorEl.kind) : null;
+  const firstColorFallback =
+    firstColorField === 'fillColor'
+      ? theme.primaryColor
+      : firstColorEl?.kind === 'text'
+        ? theme.textColor
+        : theme.primaryColor;
+  const sharedColorValue =
+    firstColorEl && firstColorField
+      ? toColorInputValue(firstColorEl[firstColorField], firstColorFallback)
+      : '#000000';
+
+  const handleMultiColor = (hex: string) => {
+    const patches = colorableList.map((el) => {
+      const f = colorFieldOf(el.kind);
+      return {
+        elementId: el.id,
+        patch: f === 'fillColor' ? { fillColor: hex } : { color: hex },
+      };
+    });
+    if (patches.length > 0) {
+      dispatch({ type: 'updateElements', blockId, patches, mergeKey: `multi-color-${blockId}` });
+    }
+  };
+
+  const isText = !isMulti && element.kind === 'text';
+  const colorField = !isMulti ? colorFieldOf(element.kind) : null;
   const colorFallback = colorField === 'fillColor' ? theme.primaryColor : isText ? theme.textColor : theme.primaryColor;
   const colorValue = colorField ? toColorInputValue(element[colorField], colorFallback) : '#000000';
   const align = element.textAlign ?? 'center';
   const z = element.zIndex;
-  const isWidget = element.kind === 'widget';
-  const removable = canRemoveElement(element);
+  const anyNonWidget = list.some((e) => e.kind !== 'widget');
+  const anyRemovable = list.some((e) => canRemoveElement(e));
 
   return (
     <div
       className={`sx-seltb${place.below ? ' is-below' : ''}`}
       style={{ left: place.left, top: place.top, height: TOOLBAR_H }}
       role="toolbar"
-      aria-label="Aksi elemen"
+      aria-label={isMulti ? `Aksi ${list.length} elemen terpilih` : 'Aksi elemen'}
       onMouseDown={(e) => e.stopPropagation()}
     >
+      {isMulti && <span className="sx-seltb__count">{list.length} dipilih</span>}
+
+      {isMulti && colorableList.length > 0 && (
+        <label className="sx-seltb__btn sx-seltb__color" title="Ubah warna bersama">
+          <span className="sx-seltb__swatch" style={{ background: sharedColorValue }} />
+          <input
+            type="color"
+            aria-label="Ubah warna bersama"
+            value={sharedColorValue}
+            onChange={(e) => handleMultiColor(e.target.value)}
+          />
+        </label>
+      )}
+
       {isText && (
         <>
           <label className="sx-seltb__font" title="Ganti font">
@@ -114,7 +223,7 @@ export function SelectionToolbar({ blockId, element, theme, rect, scale, offset,
           </svg>
         </button>
       )}
-      {element.kind === 'photoFrame' && onReplacePhoto && (
+      {!isMulti && element.kind === 'photoFrame' && onReplacePhoto && (
         <button type="button" className="sx-seltb__btn" title="Ganti foto" aria-label="Ganti foto" onClick={onReplacePhoto}>
           <svg {...ICON}>
             <rect x="3" y="5" width="18" height="14" rx="2" />
@@ -123,25 +232,95 @@ export function SelectionToolbar({ blockId, element, theme, rect, scale, offset,
           </svg>
         </button>
       )}
-      {(colorField || isText || (element.kind === 'photoFrame' && onReplacePhoto)) && <span className="sx-seltb__s" />}
-      <button type="button" className="sx-seltb__btn" title="Ke depan" aria-label="Ke depan" disabled={bumpZIndex(z, 1) === z} onClick={() => update({ zIndex: bumpZIndex(z, 1) })}>
-        <svg {...ICON}>
-          <rect x="8" y="8" width="12" height="12" rx="2" />
-          <path d="M4 16V6a2 2 0 012-2h10" />
-        </svg>
-      </button>
-      <button type="button" className="sx-seltb__btn" title="Ke belakang" aria-label="Ke belakang" disabled={bumpZIndex(z, -1) === z} onClick={() => update({ zIndex: bumpZIndex(z, -1) })}>
-        <svg {...ICON}>
-          <rect x="4" y="4" width="12" height="12" rx="2" />
-          <path d="M20 8v10a2 2 0 01-2 2H8" />
-        </svg>
-      </button>
+
+      {canPositionAlign && (
+        <div className="sx-seltb__popwrap">
+          <button
+            type="button"
+            className={`sx-seltb__btn${alignOpen ? ' on' : ''}`}
+            title="Ratakan & sebar"
+            aria-label="Ratakan & sebar"
+            aria-expanded={alignOpen}
+            onClick={() => setAlignOpen((o) => !o)}
+          >
+            <svg {...ICON}>
+              <path d="M4 4v16M9 7h11M9 12h7M9 17h11" />
+            </svg>
+          </button>
+          {alignOpen && (
+            <div className="sx-seltb__pop" role="menu" aria-label="Ratakan dan sebar elemen">
+              <div className="sx-seltb__poptitle">Ratakan</div>
+              <div className="sx-seltb__grid">
+                {POSITION_ALIGN_ITEMS.map((item) => (
+                  <button
+                    key={item.kind}
+                    type="button"
+                    role="menuitem"
+                    title={item.label}
+                    onClick={() => handleAlign(item.kind)}
+                  >
+                    {item.short}
+                  </button>
+                ))}
+              </div>
+              {canDistribute && (
+                <>
+                  <div className="sx-seltb__poptitle">Sebar merata</div>
+                  <div className="sx-seltb__grid sx-seltb__grid--2">
+                    <button type="button" role="menuitem" onClick={() => handleDistribute('horizontal')}>
+                      Horizontal
+                    </button>
+                    <button type="button" role="menuitem" onClick={() => handleDistribute('vertical')}>
+                      Vertikal
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {(canGroup || canUngroup) && (
+        <button
+          type="button"
+          className={`sx-seltb__btn${allInSameGroup ? ' on' : ''}`}
+          title={allInSameGroup ? 'Pisah grup (Ctrl+Shift+G)' : 'Grup (Ctrl+G)'}
+          aria-label={allInSameGroup ? 'Pisah grup' : 'Grup'}
+          onClick={() => dispatch({ type: allInSameGroup ? 'ungroupSelection' : 'groupSelection' })}
+        >
+          <svg {...ICON}>
+            <rect x="3" y="3" width="8" height="8" rx="1.5" />
+            <rect x="13" y="13" width="8" height="8" rx="1.5" />
+            <path d={allInSameGroup ? 'M14 4l6 6M20 4l-6 6' : 'M11 7h4a2 2 0 012 2v4M7 11v4a2 2 0 002 2h4'} />
+          </svg>
+        </button>
+      )}
+
+      <span className="sx-seltb__s" />
+
+      {!isMulti && (
+        <>
+          <button type="button" className="sx-seltb__btn" title="Ke depan" aria-label="Ke depan" disabled={bumpZIndex(z, 1) === z} onClick={() => update({ zIndex: bumpZIndex(z, 1) })}>
+            <svg {...ICON}>
+              <rect x="8" y="8" width="12" height="12" rx="2" />
+              <path d="M4 16V6a2 2 0 012-2h10" />
+            </svg>
+          </button>
+          <button type="button" className="sx-seltb__btn" title="Ke belakang" aria-label="Ke belakang" disabled={bumpZIndex(z, -1) === z} onClick={() => update({ zIndex: bumpZIndex(z, -1) })}>
+            <svg {...ICON}>
+              <rect x="4" y="4" width="12" height="12" rx="2" />
+              <path d="M20 8v10a2 2 0 01-2 2H8" />
+            </svg>
+          </button>
+        </>
+      )}
       <button
         type="button"
         className="sx-seltb__btn"
-        title={isWidget ? 'Isi undangan tidak bisa diduplikat' : 'Duplikat'}
+        title={!anyNonWidget ? 'Isi undangan tidak bisa diduplikat' : 'Duplikat (Ctrl+D)'}
         aria-label="Duplikat"
-        disabled={isWidget}
+        disabled={!anyNonWidget}
         onClick={() => dispatch({ type: 'duplicateElement' })}
       >
         <svg {...ICON}>
@@ -149,25 +328,27 @@ export function SelectionToolbar({ blockId, element, theme, rect, scale, offset,
           <rect x="3" y="3" width="12" height="12" rx="2" />
         </svg>
       </button>
-      <button
-        type="button"
-        className={`sx-seltb__btn${element.locked ? ' on' : ''}`}
-        title={element.locked ? 'Buka kunci' : 'Kunci'}
-        aria-label={element.locked ? 'Buka kunci' : 'Kunci'}
-        aria-pressed={Boolean(element.locked)}
-        onClick={() => update({ locked: !element.locked })}
-      >
-        <svg {...ICON}>
-          <rect x="5" y="11" width="14" height="10" rx="2" />
-          <path d={element.locked ? 'M8 11V7a4 4 0 018 0v4' : 'M8 11V7a4 4 0 017.5-2'} />
-        </svg>
-      </button>
+      {!isMulti && (
+        <button
+          type="button"
+          className={`sx-seltb__btn${element.locked ? ' on' : ''}`}
+          title={element.locked ? 'Buka kunci' : 'Kunci'}
+          aria-label={element.locked ? 'Buka kunci' : 'Kunci'}
+          aria-pressed={Boolean(element.locked)}
+          onClick={() => update({ locked: !element.locked })}
+        >
+          <svg {...ICON}>
+            <rect x="5" y="11" width="14" height="10" rx="2" />
+            <path d={element.locked ? 'M8 11V7a4 4 0 018 0v4' : 'M8 11V7a4 4 0 017.5-2'} />
+          </svg>
+        </button>
+      )}
       <button
         type="button"
         className="sx-seltb__btn sx-seltb__del"
-        title={removable ? 'Hapus' : 'Detail acara wajib ada dan tidak bisa dihapus'}
+        title={anyRemovable ? 'Hapus' : 'Detail acara wajib ada dan tidak bisa dihapus'}
         aria-label="Hapus"
-        disabled={!removable}
+        disabled={!anyRemovable}
         onClick={() => dispatch({ type: 'removeElement' })}
       >
         <svg {...ICON}>
