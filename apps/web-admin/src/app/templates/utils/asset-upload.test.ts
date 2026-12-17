@@ -7,6 +7,7 @@ import {
   registerStaged,
   sniffContentType,
   StagedUploadCache,
+  stagedCacheFrom,
   stageAssets,
   type StagedRefJson,
   type UploadItem,
@@ -423,4 +424,125 @@ test('M2/M7: new API messages map to Indonesian', () => {
     friendlyPackageError('Upload is temporarily unavailable', 'fallback'),
     'Unggahan sedang tidak tersedia. Hubungi admin.',
   );
+});
+
+// ---- Graphify review fixes ----
+
+function blobTickets(count: number): typeof fetch {
+  return async () =>
+    new Response(
+      JSON.stringify({
+        mode: 'blob',
+        files: Array.from({ length: count }, (_, i) => ({
+          storageKey: `media/k${i}.png`,
+          clientToken: `tok-${i}`,
+          ticket: `tkt-${i}`,
+        })),
+      }),
+      { status: 201 },
+    );
+}
+
+test('stageAssets: one failed put stops the other workers (no new put, no cache write, no progress) and aborts in-flight puts', async () => {
+  const cache = new StagedUploadCache();
+  const progressCalls: Array<[number, number]> = [];
+  const signals: Array<AbortSignal | undefined> = [];
+  let putCalls = 0;
+  const mockPut = async (
+    pathname: string,
+    _body: unknown,
+    opts: { abortSignal?: AbortSignal },
+  ) => {
+    putCalls += 1;
+    signals.push(opts.abortSignal);
+    if (pathname === 'media/k0.png') {
+      throw new Error('Network offline');
+    }
+    // Ignores the abort on purpose: a late success must still be dropped.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    return {} as never;
+  };
+  const items: UploadItem[] = Array.from({ length: 5 }, (_, i) => ({
+    fieldName: `asset_${i}`,
+    slot: 'image' as const,
+    order: i,
+    blob: makeBlob(100),
+  }));
+
+  await assert.rejects(
+    () =>
+      stageAssets(items, {
+        cache,
+        onProgress: (done, total) => progressCalls.push([done, total]),
+        deps: { fetch: blobTickets(5), put: mockPut as never },
+      }),
+    AssetUploadError,
+  );
+  await new Promise((resolve) => setTimeout(resolve, 60));
+
+  assert.strictEqual(putCalls, 3, 'no put starts after the failure');
+  assert.deepStrictEqual(progressCalls, []);
+  for (const item of items) {
+    assert.strictEqual(cache.get(undefined, item.slot, item.order, item.blob), undefined);
+  }
+  assert.ok(signals.every((signal) => signal?.aborted === true), 'in-flight puts are aborted');
+});
+
+for (const [label, body] of [
+  ['a body that is not JSON', '<html>gateway</html>'],
+  ['a JSON body without mode', '{}'],
+  ['an unknown mode', '{"mode":"other"}'],
+  ['blob mode without files', '{"mode":"blob"}'],
+] as const) {
+  test(`stageAssets: a 2xx tickets response with ${label} is an error, never direct mode`, async () => {
+    let putCalls = 0;
+    await assert.rejects(
+      () =>
+        stageAssets(
+          [{ fieldName: 'asset_0', slot: 'image', order: 0, blob: makeBlob(100) }],
+          {
+            deps: {
+              fetch: async () => new Response(body, { status: 200 }),
+              put: (async () => {
+                putCalls += 1;
+                return {} as never;
+              }) as never,
+            },
+          },
+        ),
+      (err: unknown) =>
+        err instanceof AssetUploadError &&
+        err.message === 'Gagal menyiapkan unggahan aset. Coba simpan lagi.',
+    );
+    assert.strictEqual(putCalls, 0);
+  });
+}
+
+test('stageAssets: an empty templateId is package scope for both the cache and the request body', async () => {
+  const cache = new StagedUploadCache();
+  const log: Array<{ files: Array<{ contentType: string }>; templateId?: string }> = [];
+  let putCalls = 0;
+  const deps = {
+    fetch: ticketingFetch(log),
+    put: (async () => {
+      putCalls += 1;
+      return {} as never;
+    }) as never,
+  };
+  const items: UploadItem[] = [{ fieldName: 'asset_0', slot: 'image', order: 0, blob: makeBlob(100) }];
+
+  await stageAssets(items, { cache, templateId: '', deps });
+  assert.strictEqual(log[0].templateId, undefined);
+  await stageAssets(items, { cache, deps });
+  assert.strictEqual(putCalls, 1, 'the package-scope ticket is reused');
+  assert.ok(cache.get('', 'image', 0, items[0].blob));
+  assert.ok(cache.get(undefined, 'image', 0, items[0].blob));
+});
+
+test('stagedCacheFrom creates the cache once and then reuses it', () => {
+  const ref: { current: StagedUploadCache | null } = { current: null };
+  const first = stagedCacheFrom(ref);
+  assert.ok(first instanceof StagedUploadCache);
+  assert.strictEqual(stagedCacheFrom(ref), first);
+  assert.strictEqual(ref.current, first);
 });

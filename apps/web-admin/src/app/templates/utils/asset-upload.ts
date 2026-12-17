@@ -44,6 +44,16 @@ export class AssetUploadUnauthorizedError extends AssetUploadError {
   }
 }
 
+const TICKETS_FAILED_MESSAGE = 'Gagal menyiapkan unggahan aset. Coba simpan lagi.';
+const STORAGE_UPLOAD_FAILED_MESSAGE =
+  'Unggahan ke penyimpanan gagal. Periksa koneksi lalu simpan lagi.';
+
+/** One rule for "no template" (package scope): undefined, empty or blank all mean none. */
+export function normalizeTemplateId(templateId: string | undefined): string | undefined {
+  const trimmed = templateId?.trim();
+  return trimmed ? trimmed : undefined;
+}
+
 /**
  * Tickets of files already put to Blob in this save session, so a retry after a network
  * failure does not upload them again. A ticket is bound to (templateId, slot, order), so
@@ -54,7 +64,7 @@ export class StagedUploadCache {
   private readonly byScope = new Map<string, Map<Blob, string>>();
 
   private static scope(templateId: string | undefined, slot: PackageAssetSlot, order: number): string {
-    return `${templateId ?? 'package'}|${slot}|${order}`;
+    return `${normalizeTemplateId(templateId) ?? 'package'}|${slot}|${order}`;
   }
 
   get(templateId: string | undefined, slot: PackageAssetSlot, order: number, blob: Blob): string | undefined {
@@ -74,6 +84,12 @@ export class StagedUploadCache {
   clear(): void {
     this.byScope.clear();
   }
+}
+
+/** Lazy ref init: the cache is created on first use, not on every render. */
+export function stagedCacheFrom(ref: { current: StagedUploadCache | null }): StagedUploadCache {
+  if (!ref.current) ref.current = new StagedUploadCache();
+  return ref.current;
 }
 
 /**
@@ -101,16 +117,34 @@ export function buildStagedPackageBody(
   };
 }
 
-type TicketResponseBody =
-  | { mode: 'direct' }
-  | {
-      mode: 'blob';
-      files: Array<{
-        storageKey: string;
-        clientToken: string;
-        ticket: string;
-      }>;
-    };
+type TicketFile = {
+  storageKey: string;
+  clientToken: string;
+  ticket: string;
+};
+
+type TicketResponseBody = { mode: 'direct' } | { mode: 'blob'; files: TicketFile[] };
+
+function isTicketFile(value: unknown): value is TicketFile {
+  if (!value || typeof value !== 'object') return false;
+  const v = value as Record<string, unknown>;
+  return (
+    typeof v.storageKey === 'string' &&
+    typeof v.clientToken === 'string' &&
+    typeof v.ticket === 'string'
+  );
+}
+
+/** Only an explicit { mode: 'direct' } means direct; anything unexpected is null. */
+function parseTicketResponse(value: unknown): TicketResponseBody | null {
+  if (!value || typeof value !== 'object') return null;
+  const v = value as Record<string, unknown>;
+  if (v.mode === 'direct') return { mode: 'direct' };
+  if (v.mode === 'blob' && Array.isArray(v.files) && v.files.every(isTicketFile)) {
+    return { mode: 'blob', files: v.files };
+  }
+  return null;
+}
 
 /**
  * Content type from the file's first bytes, with the same signatures the API checks
@@ -182,6 +216,7 @@ export async function stageAssets(
 ): Promise<StagedResult> {
   const fetchFn = opts.deps?.fetch ?? globalThis.fetch;
   const putFn = opts.deps?.put ?? vercelBlobPut;
+  const templateId = normalizeTemplateId(opts.templateId);
 
   const toUpload: Array<{ index: number; item: UploadItem; contentType: string }> = [];
   const cachedRefs = new Map<number, StagedRefJson>();
@@ -196,7 +231,7 @@ export async function stageAssets(
       });
       continue;
     }
-    const cachedTicket = opts.cache?.get(opts.templateId, item.slot, item.order, item.blob);
+    const cachedTicket = opts.cache?.get(templateId, item.slot, item.order, item.blob);
     if (cachedTicket) {
       cachedRefs.set(index, {
         fieldName: item.fieldName,
@@ -215,7 +250,7 @@ export async function stageAssets(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        ...(opts.templateId ? { templateId: opts.templateId } : {}),
+        ...(templateId ? { templateId } : {}),
         files: toUpload.map(({ item, contentType }) => ({
           slot: item.slot,
           order: item.order,
@@ -225,38 +260,35 @@ export async function stageAssets(
       }),
     });
   } catch {
-    throw new AssetUploadError(
-      'Unggahan ke penyimpanan gagal. Periksa koneksi lalu simpan lagi.',
-    );
+    throw new AssetUploadError(STORAGE_UPLOAD_FAILED_MESSAGE);
   }
-
-  const ticketData = (await ticketRes.json().catch(() => ({}))) as
-    | TicketResponseBody
-    | { message?: unknown };
 
   if (ticketRes.status === 401) {
     throw new AssetUploadUnauthorizedError();
   }
 
+  const rawBody: unknown = await ticketRes.json().catch(() => null);
+
   if (!ticketRes.ok) {
-    const rawMsg = 'message' in ticketData ? ticketData.message : undefined;
-    throw new AssetUploadError(
-      friendlyPackageError(
-        rawMsg,
-        'Gagal menyiapkan unggahan aset. Coba simpan lagi.',
-      ),
-    );
+    const rawMsg =
+      rawBody && typeof rawBody === 'object'
+        ? (rawBody as { message?: unknown }).message
+        : undefined;
+    throw new AssetUploadError(friendlyPackageError(rawMsg, TICKETS_FAILED_MESSAGE));
   }
 
-  if (!('mode' in ticketData) || ticketData.mode === 'direct') {
+  const ticketData = parseTicketResponse(rawBody);
+  if (!ticketData) {
+    throw new AssetUploadError(TICKETS_FAILED_MESSAGE);
+  }
+  if (ticketData.mode === 'direct') {
     return { mode: 'direct' };
   }
 
   if (ticketData.files.length !== toUpload.length) {
-    throw new AssetUploadError(
-      'Gagal menyiapkan unggahan aset. Coba simpan lagi.',
-    );
+    throw new AssetUploadError(TICKETS_FAILED_MESSAGE);
   }
+  const ticketFiles = ticketData.files;
 
   const refs: Array<StagedRefJson | undefined> = new Array(items.length);
   for (const [index, ref] of cachedRefs.entries()) {
@@ -270,19 +302,24 @@ export async function stageAssets(
     const totalBytes = toUpload.reduce((sum, entry) => sum + entry.item.blob.size, 0);
     const loadedByTask = new Array<number>(totalToUpload).fill(0);
 
+    // The first failure stops the run: no new put starts, in-flight puts are aborted,
+    // and late results write nothing to the cache and report no progress.
+    const abort = new AbortController();
+    let failed = false;
+
     const emitByteProgress = () => {
-      if (!opts.onByteProgress || totalBytes <= 0) return;
+      if (failed || !opts.onByteProgress || totalBytes <= 0) return;
       const loaded = loadedByTask.reduce((sum, n) => sum + n, 0);
       const pct = Math.min(100, Math.max(0, Math.round((loaded / totalBytes) * 100)));
       opts.onByteProgress(pct);
     };
 
     const worker = async () => {
-      while (nextCursor < totalToUpload) {
+      while (!failed && nextCursor < totalToUpload) {
         const taskIndex = nextCursor;
         nextCursor += 1;
         const { index, item, contentType } = toUpload[taskIndex];
-        const ticketInfo = ticketData.files[taskIndex];
+        const ticketInfo = ticketFiles[taskIndex];
 
         try {
           await putFn(ticketInfo.storageKey, item.blob, {
@@ -290,16 +327,20 @@ export async function stageAssets(
             token: ticketInfo.clientToken,
             contentType,
             multipart: item.blob.size > MULTIPART_THRESHOLD_BYTES,
+            abortSignal: abort.signal,
             onUploadProgress: (evt) => {
               loadedByTask[taskIndex] = evt.loaded;
               emitByteProgress();
             },
           });
         } catch {
-          throw new AssetUploadError(
-            'Unggahan ke penyimpanan gagal. Periksa koneksi lalu simpan lagi.',
-          );
+          if (!failed) {
+            failed = true;
+            abort.abort();
+          }
+          throw new AssetUploadError(STORAGE_UPLOAD_FAILED_MESSAGE);
         }
+        if (failed) return;
 
         loadedByTask[taskIndex] = item.blob.size;
         emitByteProgress();
@@ -311,7 +352,7 @@ export async function stageAssets(
           ticket: ticketInfo.ticket,
         };
         refs[index] = ref;
-        opts.cache?.set(opts.templateId, item.slot, item.order, item.blob, ticketInfo.ticket);
+        opts.cache?.set(templateId, item.slot, item.order, item.blob, ticketInfo.ticket);
         completed += 1;
         opts.onProgress?.(completed, totalToUpload);
       }

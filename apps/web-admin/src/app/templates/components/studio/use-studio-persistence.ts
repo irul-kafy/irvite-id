@@ -34,6 +34,7 @@ import {
   AssetUploadUnauthorizedError,
   buildStagedPackageBody,
   registerStaged,
+  stagedCacheFrom,
   StagedUploadCache,
   stageAssets,
 } from '../../utils/asset-upload';
@@ -171,7 +172,7 @@ export function useStudioPersistence({
   const [toastMessage, setToastMessage] = useState<StudioToast | null>(null);
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const stagedCacheRef = useRef<StagedUploadCache>(new StagedUploadCache());
+  const stagedCacheRef = useRef<StagedUploadCache | null>(null);
 
   const dirty = isEditorDirty(initialSnapshot, currentSnapshot) || previewAssets.some((a) => a.dirty);
 
@@ -324,11 +325,11 @@ export function useStudioPersistence({
       if (mode === 'create') {
         const prepared = prepareCreatePackage(payload, previewAssets, 'Studio');
         const staged = await stageAssets(prepared.orderedAssets, {
-          cache: stagedCacheRef.current,
+          cache: stagedCacheFrom(stagedCacheRef),
         });
         const res =
           staged.mode === 'blob'
-            ? await registerStaged(stagedCacheRef.current, () =>
+            ? await registerStaged(stagedCacheFrom(stagedCacheRef), () =>
                 fetch('/api/templates/package', {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
@@ -463,10 +464,10 @@ export function useStudioPersistence({
             }));
             const staged = await stageAssets(items, {
               templateId,
-              cache: stagedCacheRef.current,
+              cache: stagedCacheFrom(stagedCacheRef),
             });
             if (staged.mode === 'blob') {
-              const assetRes = await registerStaged(stagedCacheRef.current, () =>
+              const assetRes = await registerStaged(stagedCacheFrom(stagedCacheRef), () =>
                 fetch(`/api/templates/${templateId}/assets`, {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
@@ -590,12 +591,12 @@ export function useStudioPersistence({
 
       const prepared = prepareCreatePackage(payload, duplicateAssets, 'StudioDuplicate');
       const staged = await stageAssets(prepared.orderedAssets, {
-        cache: stagedCacheRef.current,
+        cache: stagedCacheFrom(stagedCacheRef),
       });
 
       let res: Response;
       if (staged.mode === 'blob') {
-        res = await registerStaged(stagedCacheRef.current, () =>
+        res = await registerStaged(stagedCacheFrom(stagedCacheRef), () =>
           fetch('/api/templates/package', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
