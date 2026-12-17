@@ -216,6 +216,65 @@ describe('MediaStorageService', () => {
       }
     });
 
+    describe('publicUrl', () => {
+      const originalBase = process.env.BLOB_PUBLIC_BASE_URL;
+
+      async function serviceWithToken(token: string) {
+        process.env.BLOB_READ_WRITE_TOKEN = token;
+        const module: TestingModule = await Test.createTestingModule({
+          providers: [MediaStorageService],
+        }).compile();
+        return module.get<MediaStorageService>(MediaStorageService);
+      }
+
+      beforeEach(() => {
+        delete process.env.BLOB_PUBLIC_BASE_URL;
+      });
+
+      afterEach(() => {
+        if (originalBase === undefined) delete process.env.BLOB_PUBLIC_BASE_URL;
+        else process.env.BLOB_PUBLIC_BASE_URL = originalBase;
+      });
+
+      it('derives the public URL from the store id in the read-write token', async () => {
+        const svc = await serviceWithToken(
+          'vercel_blob_rw_AbCdEf123_secretPart456',
+        );
+        await expect(svc.publicUrl('media/clip.mp4')).resolves.toBe(
+          'https://abcdef123.public.blob.vercel-storage.com/media/clip.mp4',
+        );
+        expect(vercelBlob.head).not.toHaveBeenCalled();
+      });
+
+      it('prefers BLOB_PUBLIC_BASE_URL over the token-derived base', async () => {
+        process.env.BLOB_PUBLIC_BASE_URL = 'https://cdn.example.test/';
+        const svc = await serviceWithToken(
+          'vercel_blob_rw_AbCdEf123_secretPart456',
+        );
+        await expect(svc.publicUrl('media/clip.mp4')).resolves.toBe(
+          'https://cdn.example.test/media/clip.mp4',
+        );
+        expect(vercelBlob.head).not.toHaveBeenCalled();
+      });
+
+      it('falls back to head() without caching when no base can be derived', async () => {
+        (vercelBlob.head as jest.Mock)
+          .mockResolvedValueOnce({ url: 'https://x.test/media/a.png' })
+          .mockRejectedValueOnce(new vercelBlob.BlobNotFoundError());
+
+        await expect(blobService.publicUrl('media/a.png')).resolves.toBe(
+          'https://x.test/media/a.png',
+        );
+        // Deleted by another instance: this one must not answer from a stale cache.
+        const other = await serviceWithToken('test-blob-token-123');
+        await other.deleteFile('media/a.png');
+        await expect(
+          blobService.publicUrl('media/a.png'),
+        ).rejects.toBeInstanceOf(StoredObjectNotFoundError);
+        expect(vercelBlob.head).toHaveBeenCalledTimes(2);
+      });
+    });
+
     it('calls vercel blob del on deleteFile', async () => {
       const key = 'media/blob-delete.png';
       await blobService.deleteFile(key);

@@ -30,6 +30,20 @@ export function warnIfVercelBlobMissingOnStartup(
   return false;
 }
 
+/**
+ * Public Blob base URL for a read-write token shaped
+ * `vercel_blob_rw_<storeId>_<secret>`, parsed the way @vercel/blob does
+ * (`token.split('_')[3]`). Undefined when the token has another shape.
+ */
+export function blobBaseUrlFromToken(
+  token: string | undefined,
+): string | undefined {
+  if (!token?.startsWith('vercel_blob_rw_')) return undefined;
+  const storeId = token.split('_')[3];
+  if (!storeId || !/^[A-Za-z0-9]+$/.test(storeId)) return undefined;
+  return `https://${storeId.toLowerCase()}.public.blob.vercel-storage.com`;
+}
+
 /** The stored object definitely does not exist (as opposed to storage being unreachable). */
 export class StoredObjectNotFoundError extends Error {
   constructor(key: string) {
@@ -45,7 +59,6 @@ export class MediaStorageService {
   private readonly isBlobConfigured: boolean;
   private readonly blobToken?: string;
   private readonly publicBaseUrl?: string;
-  private readonly publicUrlCache = new Map<string, string>();
 
   constructor() {
     this.blobToken = process.env.BLOB_READ_WRITE_TOKEN?.trim() || undefined;
@@ -53,7 +66,7 @@ export class MediaStorageService {
     const rawBaseUrl = process.env.BLOB_PUBLIC_BASE_URL?.trim();
     this.publicBaseUrl = rawBaseUrl
       ? rawBaseUrl.replace(/\/+$/, '')
-      : undefined;
+      : blobBaseUrlFromToken(this.blobToken);
 
     warnIfVercelBlobMissingOnStartup(this.logger, process.env);
 
@@ -95,15 +108,13 @@ export class MediaStorageService {
   async publicUrl(key: string): Promise<string> {
     this.resolvePath(key);
     const baseUrl =
-      this.publicBaseUrl ||
       process.env.BLOB_PUBLIC_BASE_URL?.trim().replace(/\/+$/, '') ||
-      undefined;
+      this.publicBaseUrl;
     if (baseUrl) {
       return `${baseUrl}/${key.replace(/^\/+/, '')}`;
     }
-    const cached = this.publicUrlCache.get(key);
-    if (cached) return cached;
 
+    // No cache: a key deleted elsewhere must not keep resolving here.
     let blobMeta: Awaited<ReturnType<typeof head>>;
     try {
       blobMeta = await head(key, { token: this.blobToken });
@@ -116,7 +127,6 @@ export class MediaStorageService {
     if (!blobMeta?.url) {
       throw new StoredObjectNotFoundError(key);
     }
-    this.publicUrlCache.set(key, blobMeta.url);
     return blobMeta.url;
   }
 
@@ -315,7 +325,6 @@ export class MediaStorageService {
       }
     }
 
-    this.publicUrlCache.delete(key);
     if (this.isBlobConfigured) {
       try {
         await del(key, { token: this.blobToken });
