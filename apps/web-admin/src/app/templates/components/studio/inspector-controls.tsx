@@ -130,6 +130,7 @@ export function NumberBox({
   max,
   unit = 'px',
   onCommit,
+  disabled = false,
 }: {
   label: string;
   value: number;
@@ -137,6 +138,7 @@ export function NumberBox({
   max: number;
   unit?: string;
   onCommit: (value: number) => void;
+  disabled?: boolean;
 }) {
   const shown = String(Math.round(value));
   const [draft, setDraft] = useState(shown);
@@ -159,6 +161,7 @@ export function NumberBox({
         inputMode="numeric"
         min={min}
         max={max}
+        disabled={disabled}
         value={draft}
         onFocus={() => {
           setFocused(true);
