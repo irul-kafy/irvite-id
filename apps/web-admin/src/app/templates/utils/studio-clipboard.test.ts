@@ -8,6 +8,8 @@ import {
   copyElementsToSession,
   readElementsFromSession,
   preparePastedElements,
+  preparePaste,
+  readClipboardFromSession,
 } from './studio-clipboard';
 
 const mk = (id: string, over: Partial<CanvasElement> = {}): CanvasElement => ({
@@ -109,4 +111,61 @@ test('preparePastedElements remaps ids & groupIds, offsets free elements, skips 
   assert.strictEqual(pasted[0]!.x, 66);
   assert.strictEqual(pasted[0]!.y, 76);
   assert.strictEqual(pasted[2]!.widgetKey, 'countdown');
+});
+
+const emptyConfig = (): TemplateConfigV1 =>
+  ({
+    version: 1,
+    layoutMode: 'blocks',
+    blocks: [{ id: 'blk_1', kind: 'custom', label: 'Bagian', height: { mode: 'auto' }, elements: [] }],
+  }) as unknown as TemplateConfigV1;
+
+test('clipboard records the source template; old payloads read as unknown source (I5)', () => {
+  const store = memoryStorage();
+  copyElementsToSession([mk('a')], store, 'tpl_A');
+  assert.deepStrictEqual(readClipboardFromSession(store).sourceTemplateId, 'tpl_A');
+  store.setItem(CLIPBOARD_STORAGE_KEY, JSON.stringify({ version: 1, elements: [mk('b')] }));
+  const legacy = readClipboardFromSession(store);
+  assert.strictEqual(legacy.sourceTemplateId, null);
+  assert.strictEqual(legacy.elements.length, 1);
+});
+
+test('cross-template paste skips elements bound to template assets; same template keeps them (I5)', () => {
+  const source = [
+    mk('photo', { kind: 'photoFrame', imageAssetOrder: 3 }),
+    mk('video', { kind: 'video', videoAssetOrder: 0 }),
+    mk('orn', { kind: 'ornament', assetOrder: 1 }),
+    mk('txt'),
+    mk('emptyPhoto', { kind: 'photoFrame' }),
+  ];
+  const cross = preparePaste(source, emptyConfig(), { offsetPx: 16, crossTemplate: true });
+  assert.deepStrictEqual(cross.elements.map((e) => e.label), ['txt', 'emptyPhoto']);
+  assert.strictEqual(cross.skippedAssets, 3);
+  assert.strictEqual(cross.skippedWidgets, 0);
+
+  const same = preparePaste(source, emptyConfig(), { offsetPx: 16, crossTemplate: false });
+  assert.strictEqual(same.elements.length, 5);
+  assert.strictEqual(same.elements[0]!.imageAssetOrder, 3);
+  assert.strictEqual(same.skippedAssets, 0);
+});
+
+test('paste reports skipped widgets and un-hides pasted elements (M10)', () => {
+  const config = emptyConfig();
+  (config.blocks![0]!.elements as unknown[]).push(mk('w1', { kind: 'widget', widgetKey: 'rsvp' }));
+  const res = preparePaste([mk('w2', { kind: 'widget', widgetKey: 'rsvp' }), mk('h', { hidden: true })], config, {
+    offsetPx: 32,
+    crossTemplate: false,
+  });
+  assert.strictEqual(res.skippedWidgets, 1);
+  assert.strictEqual(res.elements.length, 1);
+  assert.strictEqual(res.elements[0]!.hidden, undefined);
+  assert.strictEqual(res.elements[0]!.x, 72);
+});
+
+test('clipboard parsing drops elements with unknown kinds or non-finite geometry (M9)', () => {
+  const raw = JSON.stringify({
+    version: 1,
+    elements: [mk('ok'), mk('badKind', { kind: 'script' as never }), mk('badX', { x: 'abc' as never }), mk('nanW', { width: null as never })],
+  });
+  assert.deepStrictEqual(parseClipboardElements(raw).map((e) => e.id), ['ok']);
 });

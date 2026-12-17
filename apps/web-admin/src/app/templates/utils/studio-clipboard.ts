@@ -4,7 +4,7 @@
  * blocks AND across templates opened in the same browser session.
  */
 
-import type { CanvasElement, TemplateConfigV1 } from './template-studio-model';
+import type { CanvasElement, CanvasElementKind, TemplateConfigV1 } from './template-studio-model';
 import { newId, widgetsInUse } from './studio-blocks';
 
 export const CLIPBOARD_STORAGE_KEY = 'irvite_studio_clipboard_v1';
@@ -16,8 +16,30 @@ const clampPos = (v: number): number =>
 
 interface ClipboardPayload {
   version: 1;
+  /** Template the elements were copied from; asset orders only make sense there. */
+  sourceTemplateId?: string;
   elements: CanvasElement[];
 }
+
+export interface ClipboardContents {
+  elements: CanvasElement[];
+  /** null for payloads written before the source was recorded. */
+  sourceTemplateId: string | null;
+}
+
+const ELEMENT_KINDS: ReadonlySet<CanvasElementKind> = new Set<CanvasElementKind>([
+  'text',
+  'photoFrame',
+  'button',
+  'divider',
+  'ornament',
+  'widget',
+  'shape',
+  'gradientOverlay',
+  'video',
+]);
+
+const isFiniteNum = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v);
 
 function isValidElementShape(item: unknown): item is CanvasElement {
   if (!item || typeof item !== 'object') return false;
@@ -26,35 +48,49 @@ function isValidElementShape(item: unknown): item is CanvasElement {
     typeof r.id === 'string' &&
     r.id.length > 0 &&
     typeof r.kind === 'string' &&
+    ELEMENT_KINDS.has(r.kind as CanvasElementKind) &&
     typeof r.label === 'string' &&
-    (r.scope === 'cover' || r.scope === 'page')
+    (r.scope === 'cover' || r.scope === 'page') &&
+    isFiniteNum(r.x) &&
+    isFiniteNum(r.y) &&
+    isFiniteNum(r.width) &&
+    (r.zIndex === undefined || isFiniteNum(r.zIndex)) &&
+    (r.opacity === undefined || isFiniteNum(r.opacity))
   );
 }
 
-export function serializeClipboardElements(elements: readonly CanvasElement[]): string {
+export function serializeClipboardElements(elements: readonly CanvasElement[], sourceTemplateId?: string): string {
   const payload: ClipboardPayload = {
     version: 1,
+    ...(sourceTemplateId ? { sourceTemplateId } : {}),
     elements: elements.map((el) => ({ ...el })),
   };
   return JSON.stringify(payload);
 }
 
-export function parseClipboardElements(raw: string | null): CanvasElement[] {
-  if (!raw) return [];
+export function parseClipboard(raw: string | null): ClipboardContents {
+  const empty: ClipboardContents = { elements: [], sourceTemplateId: null };
+  if (!raw) return empty;
   try {
     const parsed = JSON.parse(raw) as unknown;
-    if (!parsed || typeof parsed !== 'object') return [];
+    if (!parsed || typeof parsed !== 'object') return empty;
     const record = parsed as Record<string, unknown>;
-    if (record.version !== 1 || !Array.isArray(record.elements)) return [];
+    if (record.version !== 1 || !Array.isArray(record.elements)) return empty;
     const out: CanvasElement[] = [];
     for (const item of record.elements) {
       if (isValidElementShape(item)) out.push({ ...item });
       if (out.length >= 40) break;
     }
-    return out;
+    const source = record.sourceTemplateId;
+    const sourceTemplateId = typeof source === 'string' && source.length > 0 && source.length <= 120 ? source : null;
+    return { elements: out, sourceTemplateId };
   } catch {
-    return [];
+    return empty;
   }
+}
+
+export function parseClipboardElements(raw: string | null): CanvasElement[] {
+  return parseClipboard(raw).elements;
 }
 
 function resolveStorage(storage?: Storage): Storage | null {
@@ -70,26 +106,54 @@ function resolveStorage(storage?: Storage): Storage | null {
 export function copyElementsToSession(
   elements: readonly CanvasElement[],
   storage?: Storage,
+  sourceTemplateId?: string,
 ): number {
   if (elements.length === 0) return 0;
   const target = resolveStorage(storage);
   if (!target) return 0;
   try {
-    target.setItem(CLIPBOARD_STORAGE_KEY, serializeClipboardElements(elements));
+    target.setItem(CLIPBOARD_STORAGE_KEY, serializeClipboardElements(elements, sourceTemplateId));
     return elements.length;
   } catch {
     return 0;
   }
 }
 
-export function readElementsFromSession(storage?: Storage): CanvasElement[] {
+export function readClipboardFromSession(storage?: Storage): ClipboardContents {
   const target = resolveStorage(storage);
-  if (!target) return [];
+  if (!target) return { elements: [], sourceTemplateId: null };
   try {
-    return parseClipboardElements(target.getItem(CLIPBOARD_STORAGE_KEY));
+    return parseClipboard(target.getItem(CLIPBOARD_STORAGE_KEY));
   } catch {
-    return [];
+    return { elements: [], sourceTemplateId: null };
   }
+}
+
+export function readElementsFromSession(storage?: Storage): CanvasElement[] {
+  return readClipboardFromSession(storage).elements;
+}
+
+/** True when the element shows one of the template's own uploaded files (photo, video, ornament). */
+export function usesTemplateAsset(el: CanvasElement): boolean {
+  return (
+    (el.kind === 'photoFrame' && el.imageAssetOrder !== undefined) ||
+    (el.kind === 'video' && el.videoAssetOrder !== undefined) ||
+    (el.kind === 'ornament' && el.assetOrder !== undefined)
+  );
+}
+
+export interface PreparePasteOptions {
+  offsetPx: number;
+  /** Pasting into another template than the one copied from: asset-bound elements are skipped. */
+  crossTemplate: boolean;
+}
+
+export interface PreparedPaste {
+  elements: CanvasElement[];
+  /** Singleton widgets already present in the target. */
+  skippedWidgets: number;
+  /** Photos/videos/ornaments that point at the source template's files. */
+  skippedAssets: number;
 }
 
 /**
@@ -104,11 +168,31 @@ export function preparePastedElements(
   existingConfig: TemplateConfigV1,
   offsetPx = 16,
 ): CanvasElement[] {
+  return preparePaste(source, existingConfig, { offsetPx, crossTemplate: false }).elements;
+}
+
+/**
+ * Same as `preparePastedElements`, plus: asset-bound elements are skipped on a cross-template
+ * paste (their asset order would silently point at another file), pasted elements are
+ * never hidden, and the skipped counts are reported for the toast.
+ */
+export function preparePaste(
+  source: readonly CanvasElement[],
+  existingConfig: TemplateConfigV1,
+  opts: PreparePasteOptions,
+): PreparedPaste {
+  const { offsetPx, crossTemplate } = opts;
   const usedWidgets = new Set(widgetsInUse(existingConfig));
   const groupRemap = new Map<string, string>();
   const out: CanvasElement[] = [];
+  let skippedWidgets = 0;
+  let skippedAssets = 0;
 
   for (const el of source) {
+    if (crossTemplate && usesTemplateAsset(el)) {
+      skippedAssets += 1;
+      continue;
+    }
     if (el.kind === 'widget' && el.widgetKey) {
       const normalizedKey = el.widgetKey === 'rsvpQr' ? 'rsvp' : el.widgetKey;
       if (
@@ -116,6 +200,7 @@ export function preparePastedElements(
         usedWidgets.has(el.widgetKey) ||
         usedWidgets.has(normalizedKey)
       ) {
+        skippedWidgets += 1;
         continue;
       }
       usedWidgets.add(el.widgetKey);
@@ -138,7 +223,8 @@ export function preparePastedElements(
     };
     if (nextGroupId) cloned.groupId = nextGroupId;
     else delete cloned.groupId;
+    delete cloned.hidden;
     out.push(cloned);
   }
-  return out;
+  return { elements: out, skippedWidgets, skippedAssets };
 }
