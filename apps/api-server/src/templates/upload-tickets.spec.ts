@@ -280,6 +280,23 @@ describe('upload-tickets (Task 1)', () => {
       expect(replaced.mode).toBe('blob');
     });
 
+    it('builds the video order range message from TEMPLATE_PACKAGE_LIMITS.maxVideos', async () => {
+      const limits = TEMPLATE_PACKAGE_LIMITS as { maxVideos: number };
+      const original = limits.maxVideos;
+      limits.maxVideos = 2;
+      try {
+        await expect(
+          service.issueUploadTickets({
+            files: [
+              { slot: 'video', order: 2, contentType: 'video/mp4', size: 1024 },
+            ],
+          }),
+        ).rejects.toThrow('video order must be between 0 and 1');
+      } finally {
+        limits.maxVideos = original;
+      }
+    });
+
     it('rejects image/gif in image slot', async () => {
       await expect(
         service.issueUploadTickets({

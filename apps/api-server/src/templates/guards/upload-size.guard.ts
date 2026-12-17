@@ -50,7 +50,12 @@ export class UploadSizeGuard implements CanActivate {
       );
     }
     if (Number(raw) > MAX_UPLOAD_REQUEST_BYTES) {
-      throw new PayloadTooLargeException('upload exceeds 150 MB in total');
+      const totalMb = Math.round(
+        TEMPLATE_PACKAGE_LIMITS.totalAssetBytes / (1024 * 1024),
+      );
+      throw new PayloadTooLargeException(
+        `upload exceeds ${totalMb} MB in total`,
+      );
     }
     return true;
   }

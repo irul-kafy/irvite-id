@@ -339,6 +339,9 @@ test('friendlyPackageError maps the video and total-size server messages', () =>
     ['video only accepts MP4 or WebM videos', 'Format video harus MP4 atau WebM.'],
     ['template assets exceed 150 MB in total', 'Total aset template maksimal 150 MB.'],
     ['upload exceeds 150 MB in total', 'Total aset template maksimal 150 MB.'],
+    // The API builds these from its limits, so any number must still map.
+    ['upload exceeds 200 MB in total', 'Total aset template maksimal 150 MB.'],
+    ['video order must be between 0 and 4', 'Maksimal 3 video per template.'],
     ['could not verify stored asset sizes', 'Ukuran aset tersimpan belum dapat diperiksa. Coba lagi sebentar lagi.'],
     ['videoPoster asset exceeds its size limit', 'Ukuran salah satu aset melebihi batas (foto 5 MB, video 30 MB, musik 10 MB).'],
   ];

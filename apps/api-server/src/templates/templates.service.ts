@@ -48,10 +48,7 @@ import {
   verifyUploadTicket,
 } from './upload-tickets';
 import type { UploadTicketsDto } from './dto/upload-tickets.dto';
-import {
-  parseStagedAssetRefs,
-  type StagedAssetRef,
-} from './staged-assets';
+import { parseStagedAssetRefs, type StagedAssetRef } from './staged-assets';
 import { mapWithConcurrency } from './utils/map-with-concurrency';
 
 const TOTAL_ASSET_BYTES_MESSAGE = 'template assets exceed 150 MB in total';
@@ -507,7 +504,9 @@ export class TemplatesService implements OnModuleInit {
 
     const detected = this.detectTemplateAsset(header, slot);
     if (size > assetByteLimit(slot, detected.mimeType)) {
-      throw new PayloadTooLargeException(`${slot} asset exceeds its size limit`);
+      throw new PayloadTooLargeException(
+        `${slot} asset exceeds its size limit`,
+      );
     }
     return { size, detected };
   }
@@ -738,9 +737,7 @@ export class TemplatesService implements OnModuleInit {
     return { mimeType: detected.mime, extension: detected.extension };
   }
 
-  async issueUploadTickets(
-    dto: UploadTicketsDto,
-  ): Promise<
+  async issueUploadTickets(dto: UploadTicketsDto): Promise<
     | { mode: 'direct' }
     | {
         mode: 'blob';
@@ -777,7 +774,9 @@ export class TemplatesService implements OnModuleInit {
         (slot === 'video' || slot === 'videoPoster') &&
         order > TEMPLATE_PACKAGE_LIMITS.maxVideos - 1
       ) {
-        throw new BadRequestException(`${slot} order must be between 0 and 2`);
+        throw new BadRequestException(
+          `${slot} order must be between 0 and ${TEMPLATE_PACKAGE_LIMITS.maxVideos - 1}`,
+        );
       }
       if (
         (slot === 'ornament' && order > 7) ||
@@ -968,7 +967,9 @@ export class TemplatesService implements OnModuleInit {
         return tx.template.update({
           where: { id: templateId },
           data: newThumb
-            ? { previewImageUrl: `/api/v1/templates/assets/${newThumb.id}/file` }
+            ? {
+                previewImageUrl: `/api/v1/templates/assets/${newThumb.id}/file`,
+              }
             : {},
           include: {
             assets: {

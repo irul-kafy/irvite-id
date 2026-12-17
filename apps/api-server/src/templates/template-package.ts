@@ -279,7 +279,9 @@ export function parseTemplateAssetMetadata(
       (slot === 'video' || slot === 'videoPoster') &&
       order > TEMPLATE_PACKAGE_LIMITS.maxVideos - 1
     ) {
-      throw new BadRequestException(`${slot} order must be between 0 and 2`);
+      throw new BadRequestException(
+        `${slot} order must be between 0 and ${TEMPLATE_PACKAGE_LIMITS.maxVideos - 1}`,
+      );
     }
     if (
       (slot === 'ornament' && order > 7) ||
