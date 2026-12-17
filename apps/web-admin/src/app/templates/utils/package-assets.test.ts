@@ -152,6 +152,7 @@ test('friendlyPackageError', async (t) => {
       ['Field value too long', /Desain terlalu besar/],
       ['Block layout requires TEMPLATE_STUDIO_V2', /TEMPLATE_STUDIO_V2/],
       ['Another template import is in progress. Check the catalog before retrying.', /Impor template lain/],
+      ['Another asset update for this template is in progress. Reload before retrying.', /Perubahan aset lain/],
       ['Unsupported or unrecognized asset file signature', /Format aset tidak didukung/],
       ['image only accepts PNG, JPEG, or WebP images', /Format aset tidak didukung/],
       ['Widget rsvp can be used only once', /lebih dari sekali/],

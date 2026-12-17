@@ -210,6 +210,8 @@ const API_ERROR_MESSAGES: Array<[RegExp, string]> = [
   [/requires TEMPLATE_STUDIO_V2/i,
     'Tata letak Bagian belum diaktifkan di server (TEMPLATE_STUDIO_V2). Hubungi admin teknis.'],
   [/import is in progress/i, 'Impor template lain sedang berjalan. Periksa katalog sebelum mencoba lagi.'],
+  [/asset update for this template is in progress/i,
+    'Perubahan aset lain pada template ini sedang berjalan. Muat ulang halaman sebelum mencoba lagi.'],
   [/uploaded file content does not match declared type/i, 'Isi file tidak sesuai jenisnya. Pilih file lain.'],
   [/upload is temporarily unavailable/i, 'Unggahan sedang tidak tersedia. Hubungi admin.'],
   [/unrecognized asset file signature|only accepts|music slot only/i,

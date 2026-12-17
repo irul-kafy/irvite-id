@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call */
 import {
   BadRequestException,
+  ConflictException,
   ExecutionContext,
   PayloadTooLargeException,
   ServiceUnavailableException,
@@ -12,6 +13,7 @@ import { TemplatesService } from './templates.service';
 import { TemplatesController } from './templates.controller';
 import { UploadSizeGuard } from './guards/upload-size.guard';
 import { StoredObjectNotFoundError } from '../media/media-storage.service';
+import { Prisma } from '@prisma/client';
 
 const TEST_SECRET = 'test-upload-ticket-secret-at-least-32-chars!!';
 const MB = 1024 * 1024;
@@ -49,7 +51,9 @@ function makeManifest(assets?: Record<string, unknown>) {
   });
 }
 
-function makeTicket(overrides: Partial<Parameters<typeof signUploadTicket>[0]>) {
+function makeTicket(
+  overrides: Partial<Parameters<typeof signUploadTicket>[0]>,
+) {
   return signUploadTicket(
     {
       storageKey: 'media/11111111-1111-4111-8111-111111111111.mp4',
@@ -76,6 +80,7 @@ function makeHarness() {
       update: jest.fn().mockResolvedValue({ id: TEMPLATE_ID, assets: [] }),
     },
     templateAsset: {
+      findMany: jest.fn().mockResolvedValue([]),
       findUnique: jest.fn().mockResolvedValue(null),
       delete: jest.fn().mockResolvedValue({}),
       create: jest.fn().mockResolvedValue({}),
@@ -101,7 +106,9 @@ function makeHarness() {
   let keyCounter = 0;
   const storage: any = {
     blobEnabled: true,
-    generateKey: jest.fn((ext: string) => `media/copied-${++keyCounter}.${ext}`),
+    generateKey: jest.fn(
+      (ext: string) => `media/copied-${++keyCounter}.${ext}`,
+    ),
     writeFile: jest.fn().mockResolvedValue(undefined),
     deleteFile: jest.fn().mockResolvedValue(undefined),
     getStoredSize: jest.fn().mockResolvedValue(2 * MB),
@@ -713,7 +720,10 @@ describe('staged-assets (Task 2)', () => {
             fieldName: 'asset_0',
             slot: 'video',
             order: 0,
-            ticket: makeTicket({ templateId: TEMPLATE_ID, storageKey: REG_KEY }),
+            ticket: makeTicket({
+              templateId: TEMPLATE_ID,
+              storageKey: REG_KEY,
+            }),
           },
         ]),
       );
@@ -733,7 +743,10 @@ describe('staged-assets (Task 2)', () => {
               fieldName: 'asset_0',
               slot: 'video',
               order: 0,
-              ticket: makeTicket({ templateId: TEMPLATE_ID, storageKey: firstKey }),
+              ticket: makeTicket({
+                templateId: TEMPLATE_ID,
+                storageKey: firstKey,
+              }),
             },
             {
               fieldName: 'asset_1',
@@ -761,7 +774,10 @@ describe('staged-assets (Task 2)', () => {
               fieldName: 'asset_0',
               slot: 'video',
               order: 0,
-              ticket: makeTicket({ templateId: TEMPLATE_ID, storageKey: firstKey }),
+              ticket: makeTicket({
+                templateId: TEMPLATE_ID,
+                storageKey: firstKey,
+              }),
             },
             {
               fieldName: 'asset_1',
@@ -833,7 +849,10 @@ describe('staged-assets (Task 2)', () => {
       process.env.TEMPLATE_UPLOAD_TICKET_SECRET = 'short-secret';
       const { service } = makeHarness();
       const logSpy = jest
-        .spyOn((service as unknown as { logger: { error: () => void } }).logger, 'error')
+        .spyOn(
+          (service as unknown as { logger: { error: () => void } }).logger,
+          'error',
+        )
         .mockImplementation(() => undefined);
 
       const attempt = service.replaceAssetsStaged(
@@ -848,7 +867,9 @@ describe('staged-assets (Task 2)', () => {
         ]),
       );
       await expect(attempt).rejects.toThrow(ServiceUnavailableException);
-      await expect(attempt).rejects.toThrow('Upload is temporarily unavailable');
+      await expect(attempt).rejects.toThrow(
+        'Upload is temporarily unavailable',
+      );
       await attempt.catch((error: Error) => {
         expect(error.message).not.toContain('TEMPLATE_UPLOAD_TICKET_SECRET');
       });
@@ -866,7 +887,9 @@ describe('staged-assets (Task 2)', () => {
           }),
         }),
       } as unknown as ExecutionContext;
-      expect(() => guard.canActivate(ctx)).toThrow('Content-Length is required');
+      expect(() => guard.canActivate(ctx)).toThrow(
+        'Content-Length is required',
+      );
     });
 
     it('M1: TemplatesController sends multipart with an application/json boundary to the direct methods', async () => {
@@ -881,12 +904,151 @@ describe('staged-assets (Task 2)', () => {
 
       await controller.importPackage('{"m":1}', '[]', [], ct);
       await controller.replaceAssets(TEMPLATE_ID, '[]', [], ct);
-      await controller.importPackage('{"m":1}', '[]', [], ' Application/JSON ; charset=utf-8');
+      await controller.importPackage(
+        '{"m":1}',
+        '[]',
+        [],
+        ' Application/JSON ; charset=utf-8',
+      );
 
       expect(svc.importPackage).toHaveBeenCalledTimes(1);
       expect(svc.replaceAssets).toHaveBeenCalledTimes(1);
       expect(svc.importPackageStaged).toHaveBeenCalledTimes(1);
       expect(svc.replaceAssetsStaged).not.toHaveBeenCalled();
+    });
+  });
+  describe('concurrent registration of one staged key', () => {
+    const RACE_KEY = 'media/eeeeeeee-0000-4000-8000-0000000000ee.mp4';
+
+    function videoRefs(templateId: string | null) {
+      return JSON.stringify([
+        {
+          fieldName: 'asset_0',
+          slot: 'video',
+          order: 0,
+          ticket: makeTicket({ templateId, storageKey: RACE_KEY }),
+        },
+      ]);
+    }
+
+    function serializationFailure() {
+      return new Prisma.PrismaClientKnownRequestError(
+        'Transaction failed due to a write conflict or a deadlock',
+        { code: 'P2034', clientVersion: 'test' },
+      );
+    }
+
+    /** The winner commits while this request waits inside its transaction. */
+    function winnerCommitsDuringTransaction(
+      harness: ReturnType<typeof makeHarness>,
+    ) {
+      let committed = false;
+      harness.tx.templateAsset.findMany.mockImplementation(() => {
+        committed = true;
+        return Promise.resolve([{ storageKey: RACE_KEY }]);
+      });
+      harness.prisma.templateAsset.findMany.mockImplementation(
+        (args: { where?: { storageKey?: { in?: string[] } } }) =>
+          Promise.resolve(
+            committed && args?.where?.storageKey?.in?.includes(RACE_KEY)
+              ? [{ storageKey: RACE_KEY }]
+              : [],
+          ),
+      );
+    }
+
+    it('import: the in-transaction re-check refuses a key registered meanwhile and keeps it', async () => {
+      const harness = makeHarness();
+      winnerCommitsDuringTransaction(harness);
+
+      await expect(
+        harness.service.importPackageStaged(
+          makeManifest({ videos: ['assets/video-0.mp4'] }),
+          videoRefs(null),
+        ),
+      ).rejects.toThrow('upload ticket is invalid or expired');
+
+      expect(harness.tx.templateAsset.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { storageKey: { in: [RACE_KEY] } },
+        }),
+      );
+      expect(harness.tx.template.create).not.toHaveBeenCalled();
+      expect(harness.tx.templateAsset.createMany).not.toHaveBeenCalled();
+      expect(harness.storage.deleteFile).not.toHaveBeenCalledWith(RACE_KEY);
+    });
+
+    it('edit: the in-transaction re-check refuses a key registered meanwhile and keeps it', async () => {
+      const harness = makeHarness();
+      winnerCommitsDuringTransaction(harness);
+
+      await expect(
+        harness.service.replaceAssetsStaged(
+          TEMPLATE_ID,
+          videoRefs(TEMPLATE_ID),
+        ),
+      ).rejects.toThrow('upload ticket is invalid or expired');
+
+      expect(harness.tx.templateAsset.create).not.toHaveBeenCalled();
+      expect(harness.tx.templateAsset.delete).not.toHaveBeenCalled();
+      expect(harness.storage.deleteFile).not.toHaveBeenCalledWith(RACE_KEY);
+    });
+
+    it('edit: runs the asset swap in a Serializable transaction', async () => {
+      const harness = makeHarness();
+      await harness.service.replaceAssetsStaged(
+        TEMPLATE_ID,
+        videoRefs(TEMPLATE_ID),
+      );
+      expect(harness.prisma.$transaction).toHaveBeenCalledWith(
+        expect.any(Function),
+        expect.objectContaining({
+          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        }),
+      );
+    });
+
+    it('import: a serialization failure is a 409 and never deletes the staged key (winner may not have committed yet)', async () => {
+      const harness = makeHarness();
+      harness.prisma.$transaction.mockRejectedValue(serializationFailure());
+
+      const attempt = harness.service.importPackageStaged(
+        makeManifest({ videos: ['assets/video-0.mp4'] }),
+        videoRefs(null),
+      );
+      await expect(attempt).rejects.toBeInstanceOf(ConflictException);
+      expect(harness.storage.deleteFile).not.toHaveBeenCalledWith(RACE_KEY);
+    });
+
+    it('edit: a serialization failure is a 409 and never deletes the staged key', async () => {
+      const harness = makeHarness();
+      harness.prisma.$transaction.mockRejectedValue(serializationFailure());
+
+      const attempt = harness.service.replaceAssetsStaged(
+        TEMPLATE_ID,
+        videoRefs(TEMPLATE_ID),
+      );
+      await expect(attempt).rejects.toBeInstanceOf(ConflictException);
+      expect(harness.storage.deleteFile).not.toHaveBeenCalledWith(RACE_KEY);
+    });
+
+    it('edit: a MySQL deadlock reported through meta.code is also a 409', async () => {
+      const harness = makeHarness();
+      harness.prisma.$transaction.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('Raw query failed', {
+          code: 'P2010',
+          clientVersion: 'test',
+          meta: { code: '1213', message: 'Deadlock found' },
+        }),
+      );
+
+      await expect(
+        harness.service.replaceAssetsStaged(
+          TEMPLATE_ID,
+          videoRefs(TEMPLATE_ID),
+        ),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(harness.storage.deleteFile).not.toHaveBeenCalledWith(RACE_KEY);
     });
   });
 });
