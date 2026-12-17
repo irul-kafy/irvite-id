@@ -8,12 +8,14 @@ import {
   BLOCK_LIMITS,
   addBlock,
   addElementToBlock,
+  clampPosition,
   designHeightOfBlock,
   duplicateBlock,
   duplicateElementInBlock,
   findBlockOfElement,
   moveBlock,
   newId,
+  normalizeGroups,
   removeBlock,
   removeElementFromBlock,
   setElementPositionMode,
@@ -64,12 +66,21 @@ export type StudioAction =
     }
   | { type: 'addElement'; element: CanvasElement; blockId?: string }
   | { type: 'pasteElements'; elements: CanvasElement[]; blockId?: string }
-  | { type: 'updateElement'; blockId: string; elementId: string; patch: Partial<CanvasElement>; mergeKey?: string }
+  | {
+      type: 'updateElement';
+      blockId: string;
+      elementId: string;
+      patch: Partial<CanvasElement>;
+      mergeKey?: string;
+      /** Came from the preview iframe: applied only to free, unlocked elements while the layout is unlocked. */
+      fromPreview?: boolean;
+    }
   | {
       type: 'updateElements';
       blockId: string;
       patches: Array<{ elementId: string; patch: Partial<CanvasElement> }>;
       mergeKey?: string;
+      fromPreview?: boolean;
     }
   | { type: 'removeElement' }
   | { type: 'duplicateElement' }
@@ -108,7 +119,48 @@ export function previewTransformAction(
   elementId: string,
   patch: Partial<CanvasElement>,
 ): StudioAction {
-  return { type: 'updateElement', blockId, elementId, patch };
+  return { type: 'updateElement', blockId, elementId, patch, fromPreview: true };
+}
+
+/**
+ * Preview transforms are untrusted input and may arrive after the user locked the layout
+ * mid-drag: keep only patches for free, unlocked elements, and none while the layout is locked.
+ */
+function previewPatchesAllowed(
+  state: StudioState,
+  blockId: string,
+  patches: ReadonlyArray<{ elementId: string; patch: Partial<CanvasElement> }>,
+): Array<{ elementId: string; patch: Partial<CanvasElement> }> {
+  if (state.layoutLocked) return [];
+  const block = blocksOf(state.snapshot.config).find((b) => b.id === blockId);
+  if (!block) return [];
+  const movable = new Set(block.elements.filter((e) => isFree(e) && !e.locked).map((e) => e.id));
+  return patches.filter((p) => movable.has(p.elementId));
+}
+
+/**
+ * Where a paste lands (explicit block, else the selected block, else the first content block)
+ * and which elements fit under the block/total limits.
+ */
+export function pasteResult(
+  config: TemplateConfigV1,
+  selectedBlockId: string | null,
+  elements: readonly CanvasElement[],
+  blockId?: string,
+): { targetId: string | null; config: TemplateConfigV1; addedIds: string[] } {
+  const blocks = blocksOf(config);
+  const targetId = blockId ?? selectedBlockId ?? (blocks.find((b) => b.kind !== 'cover') ?? blocks[0])?.id ?? null;
+  if (!targetId) return { targetId: null, config, addedIds: [] };
+  let next = config;
+  const addedIds: string[] = [];
+  for (const el of elements) {
+    const after = addElementToBlock(next, targetId, el);
+    if (after !== next) {
+      next = after;
+      addedIds.push(el.id);
+    }
+  }
+  return { targetId, config: next, addedIds };
 }
 
 const blocksOf = (c: TemplateConfigV1): StudioBlock[] => c.blocks ?? [];
@@ -170,6 +222,9 @@ function validSelection(state: StudioState, config: TemplateConfigV1): StudioSta
 /** Apply a content change; identical config means no change and no history. */
 function commit(state: StudioState, snapshot: EditorSnapshot, extra: Partial<StudioState> = {}): StudioState {
   if (snapshot.config === state.snapshot.config && snapshot.name === state.snapshot.name) return state;
+  // Deletes, mode switches and regrouping can leave a one-member group behind: dissolve it.
+  const normalized = normalizeGroups(snapshot.config);
+  if (normalized !== snapshot.config) snapshot = { ...snapshot, config: normalized };
   const past = [...state.past, state.snapshot];
   if (past.length > HISTORY_CAP) past.splice(0, past.length - HISTORY_CAP);
   return validSelection({ ...state, ...extra, snapshot, past, future: [] }, snapshot.config);
@@ -185,7 +240,8 @@ function commitMergeable(state: StudioState, next: TemplateConfigV1, mergeKey?: 
   if (next === state.snapshot.config) return state;
   const key = mergeKey || null;
   if (key && state.mergeKey === key && state.past.length > 0) {
-    return validSelection({ ...state, snapshot: { ...state.snapshot, config: next } }, next);
+    const normalized = normalizeGroups(next);
+    return validSelection({ ...state, snapshot: { ...state.snapshot, config: normalized } }, normalized);
   }
   return commitConfig(state, next, { mergeKey: key });
 }
@@ -407,22 +463,8 @@ function reduce(state: StudioState, action: StudioAction): StudioState {
 
     case 'pasteElements': {
       if (action.elements.length === 0) return state;
-      const blocks = blocksOf(config);
-      const targetId =
-        action.blockId ??
-        state.selectedBlockId ??
-        (blocks.find((b) => b.kind !== 'cover') ?? blocks[0])?.id;
-      if (!targetId) return state;
-      let next = config;
-      const addedIds: string[] = [];
-      for (const el of action.elements) {
-        const after = addElementToBlock(next, targetId, el);
-        if (after !== next) {
-          next = after;
-          addedIds.push(el.id);
-        }
-      }
-      if (addedIds.length === 0) return state;
+      const { targetId, config: next, addedIds } = pasteResult(config, state.selectedBlockId, action.elements, action.blockId);
+      if (!targetId || addedIds.length === 0) return state;
       return commitConfig(state, next, {
         selectedBlockId: targetId,
         selectedElementId: addedIds[0]!,
@@ -432,18 +474,24 @@ function reduce(state: StudioState, action: StudioAction): StudioState {
     }
 
     case 'updateElement':
+      if (
+        action.fromPreview &&
+        previewPatchesAllowed(state, action.blockId, [{ elementId: action.elementId, patch: action.patch }]).length === 0
+      ) {
+        return state;
+      }
       return commitMergeable(
         state,
         updateElementInBlock(config, action.blockId, action.elementId, action.patch),
         action.mergeKey,
       );
 
-    case 'updateElements':
-      return commitMergeable(
-        state,
-        applyElementPatches(config, action.blockId, action.patches),
-        action.mergeKey,
-      );
+    case 'updateElements': {
+      const patches = action.fromPreview
+        ? previewPatchesAllowed(state, action.blockId, action.patches)
+        : action.patches;
+      return commitMergeable(state, applyElementPatches(config, action.blockId, patches), action.mergeKey);
+    }
 
     case 'removeElement': {
       const sel = selectedElementsList(state);
@@ -486,8 +534,8 @@ function reduce(state: StudioState, action: StudioAction): StudioState {
         const copy: CanvasElement = {
           ...src,
           id: newId('el'),
-          x: isFree(src) ? src.x + 12 : src.x,
-          y: isFree(src) ? src.y + 12 : src.y,
+          x: isFree(src) ? clampPosition(src.x + 12) : src.x,
+          y: isFree(src) ? clampPosition(src.y + 12) : src.y,
         };
         if (nextGroupId) copy.groupId = nextGroupId;
         else delete copy.groupId;
@@ -536,7 +584,10 @@ function reduce(state: StudioState, action: StudioAction): StudioState {
       if (!sel) return state;
       const patches = sel.elements
         .filter((e) => isFree(e) && !e.locked)
-        .map((e) => ({ elementId: e.id, patch: { x: e.x + action.dx, y: e.y + action.dy } }));
+        .map((e) => ({
+          elementId: e.id,
+          patch: { x: clampPosition(e.x + action.dx), y: clampPosition(e.y + action.dy) },
+        }));
       if (patches.length === 0) return state;
       return commitConfig(state, applyElementPatches(config, sel.block.id, patches));
     }

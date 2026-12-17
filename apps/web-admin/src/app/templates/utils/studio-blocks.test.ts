@@ -433,3 +433,39 @@ test('duplicateBlock: clones non-cover block after source, remaps ids & groupIds
   assert.notStrictEqual(cloned.elements[0]!.groupId, 'grp_orig');
   assert.strictEqual(cloned.elements[0]!.groupId, cloned.elements[1]!.groupId);
 });
+
+test('review M11: a duplicated widget-kind block becomes a custom block', async () => {
+  const { duplicateBlock } = await import('./studio-blocks');
+  for (const kind of ['rsvp', 'location', 'gallery', 'countdown'] as const) {
+    const cfg = base();
+    const withKind = addBlock(cfg, kind);
+    const res = duplicateBlock(withKind.config, withKind.blockId);
+    const copy = res.config.blocks!.find((b) => b.id === res.blockId)!;
+    assert.strictEqual(copy.kind, 'custom', kind);
+  }
+  const cfg = base();
+  const greet = addBlock(cfg, 'greeting');
+  const res = duplicateBlock(greet.config, greet.blockId);
+  assert.strictEqual(res.config.blocks!.find((b) => b.id === res.blockId)!.kind, 'greeting');
+});
+
+test('review M13: validateBlocks rejects a malformed groupId in Indonesian', () => {
+  const cfg = base();
+  const bad = addElementToBlock(cfg, cfg.blocks![1]!.id, el('g1', { positionMode: 'free', groupId: 'bad id!' }));
+  const errors = validateBlocks(bad);
+  assert.ok(errors.some((e) => e.includes('grup')), errors.join(' | '));
+  const ok = addElementToBlock(cfg, cfg.blocks![1]!.id, el('g2', { positionMode: 'free', groupId: 'grp_ok-1' }));
+  assert.ok(!validateBlocks(ok).some((e) => e.includes('grup')));
+});
+
+test('review M12: normalizeGroups dissolves one-member groups and keeps the config when valid', async () => {
+  const { normalizeGroups } = await import('./studio-blocks');
+  const cfg = base();
+  let c = addElementToBlock(cfg, cfg.blocks![1]!.id, el('a', { positionMode: 'free', groupId: 'g' }));
+  c = addElementToBlock(c, cfg.blocks![1]!.id, el('b', { positionMode: 'free', groupId: 'g' }));
+  assert.strictEqual(normalizeGroups(c), c);
+  const lonely = addElementToBlock(c, cfg.blocks![1]!.id, el('z', { positionMode: 'free', groupId: 'solo' }));
+  const n = normalizeGroups(lonely);
+  assert.strictEqual(n.blocks![1]!.elements.find((e) => e.id === 'z')!.groupId, undefined);
+  assert.strictEqual(n.blocks![1]!.elements.find((e) => e.id === 'a')!.groupId, 'g');
+});
