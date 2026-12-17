@@ -116,6 +116,54 @@
   cursor: crosshair;
 }
 
+/* ---- Fase C1: snap guides, marquee selection, group highlight & OOB warning ---- */
+.gt-block__guides {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+}
+.gt-snap-guide {
+  position: absolute;
+  background: #e11d48;
+  pointer-events: none;
+}
+.gt-snap-guide--x {
+  width: 1px;
+  transform: translateX(-0.5px);
+}
+.gt-snap-guide--y {
+  height: 1px;
+  transform: translateY(-0.5px);
+}
+.gt-marquee {
+  position: absolute;
+  z-index: 45;
+  border: 1px solid #2563eb;
+  background: rgba(37, 99, 235, 0.12);
+  pointer-events: none;
+  box-sizing: border-box;
+}
+.gt-free-el--grouped {
+  outline: 1.5px solid #7c3aed;
+}
+.gt-oob-badge {
+  position: absolute;
+  top: -20px;
+  left: 0;
+  z-index: 55;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #b91c1c;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+
 /* ---- Gerak: enter animations (revision 2) ---- */
 .gt-enter--armed:not(.gt-enter--play) { opacity: 0; }
 .gt-enter--play { animation-duration: 0.8s; animation-timing-function: ease-out; animation-fill-mode: both; }

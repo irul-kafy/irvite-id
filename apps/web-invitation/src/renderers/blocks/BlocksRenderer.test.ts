@@ -733,3 +733,65 @@ describe('video element and video background', () => {
     assert.match(blockHtml(html, 'vb'), /\/api-proxy\/templates\/assets\/22222222-2222-2222-2222-222222222222\/file/);
   });
 });
+
+describe('Fase C1 preview canvas: multi-select, layoutLocked, and OOB badge', () => {
+  const twoFreeBlock = {
+    id: 'c1b',
+    kind: 'custom',
+    label: 'C1',
+    height: { mode: 'fixed', px: 500 },
+    elements: [
+      { id: 'f1', kind: 'shape', label: 'A', scope: 'page', positionMode: 'free', x: 20, y: 20, width: 100, heightPx: 60, zIndex: 1, opacity: 1 },
+      { id: 'f2', kind: 'shape', label: 'B', scope: 'page', positionMode: 'free', x: 340, y: 40, width: 100, heightPx: 60, zIndex: 1, opacity: 1 },
+    ],
+  };
+
+  it('highlights all elements in selectedLayerIds simultaneously', () => {
+    const html = render({
+      isPreview: true,
+      previewFocus: 'page',
+      selectedLayerId: 'f1',
+      selectedLayerIds: ['f1', 'f2'],
+      data: { event: baseEvent, template: { themeCode: 'GENERIC', config: blocksConfig([coverBlock, twoFreeBlock]), assets }, media: [] },
+    });
+    const section = blockHtml(html, 'c1b');
+    assert.match(section, /gt-free-el--selected[^>]*data-element-id="f1"/);
+    assert.match(section, /gt-free-el--selected[^>]*data-element-id="f2"/);
+  });
+
+  it('hides resize/rotate handles when layoutLocked is true', () => {
+    const html = render({
+      isPreview: true,
+      previewFocus: 'page',
+      selectedLayerId: 'f1',
+      selectedLayerIds: ['f1'],
+      layoutLocked: true,
+      data: { event: baseEvent, template: { themeCode: 'GENERIC', config: blocksConfig([coverBlock, twoFreeBlock]), assets }, media: [] },
+    });
+    const section = blockHtml(html, 'c1b');
+    assert.match(section, /gt-free-el--selected[^>]*data-element-id="f1"/);
+    assert.doesNotMatch(section, /gt-blk-handle/);
+  });
+
+  it('renders Keluar batas badge on selected out-of-bounds element in preview only', () => {
+    const html = render({
+      isPreview: true,
+      previewFocus: 'page',
+      selectedLayerId: 'f2',
+      selectedLayerIds: ['f2'],
+      data: { event: baseEvent, template: { themeCode: 'GENERIC', config: blocksConfig([coverBlock, twoFreeBlock]), assets }, media: [] },
+    });
+    const section = blockHtml(html, 'c1b');
+    assert.match(section, /gt-oob-badge/);
+    assert.match(section, /Keluar batas/);
+
+    const insideHtml = render({
+      isPreview: true,
+      previewFocus: 'page',
+      selectedLayerId: 'f1',
+      selectedLayerIds: ['f1'],
+      data: { event: baseEvent, template: { themeCode: 'GENERIC', config: blocksConfig([coverBlock, twoFreeBlock]), assets }, media: [] },
+    });
+    assert.doesNotMatch(blockHtml(insideHtml, 'c1b'), /gt-oob-badge/);
+  });
+});

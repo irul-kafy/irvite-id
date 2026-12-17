@@ -30,7 +30,12 @@ import { cleanInvitationEventTitle } from '../adapter-utils';
 import { resolveTemplateAssetSrc } from '../blocks/template-asset-src';
 import { formatCeremonyTime } from '../datetime-formatter';
 import { resolveBindingText as resolveBoundText } from '../blocks/bindings';
-import { BlocksRenderer, type ElementTransformPatch } from '../blocks/BlocksRenderer';
+import {
+  BlocksRenderer,
+  type ElementTransformEntry,
+  type ElementTransformPatch,
+  type SelectLayerOptions,
+} from '../blocks/BlocksRenderer';
 import { InteractiveBlockElementBox } from '../blocks/InteractiveBlockElementBox';
 import { resolvePhotoFrameSrc } from '../blocks/photo-frame';
 import { PhotoFrame } from '../blocks/PhotoFrame';
@@ -747,13 +752,17 @@ export default function GenericTheme({
   previewFocus,
   mode,
   selectedLayerId = null,
+  selectedLayerIds,
+  layoutLocked = false,
   scrollToSectionId = null,
   onSelectLayer,
+  onMultiSelect,
   onTransformLayer,
   selectedBlockId = null,
   scrollToBlockId = null,
   onSelectBlock,
   onTransformElement,
+  onTransformElements,
 }: {
   data: Partial<PublicInvitationResponse> & {
     event: PublicInvitationResponse['event'];
@@ -770,13 +779,17 @@ export default function GenericTheme({
   previewFocus?: 'cover' | 'page';
   mode?: 'PUBLIC' | 'PERSONAL' | 'PERSONALIZED';
   selectedLayerId?: string | null;
+  selectedLayerIds?: string[];
+  layoutLocked?: boolean;
   scrollToSectionId?: string | null;
-  onSelectLayer?: (layerId: string) => void;
+  onSelectLayer?: (layerId: string, opts?: SelectLayerOptions) => void;
+  onMultiSelect?: (blockId: string, elementIds: string[]) => void;
   onTransformLayer?: (layerId: string, patch: { x?: number; y?: number; width?: number }) => void;
   selectedBlockId?: string | null;
   scrollToBlockId?: string | null;
   onSelectBlock?: (blockId: string) => void;
   onTransformElement?: (blockId: string, elementId: string, patch: ElementTransformPatch) => void;
+  onTransformElements?: (blockId: string, transforms: ElementTransformEntry[]) => void;
 }) {
   const { event, guest, invitation, template, media, mediaBySlot, rsvp } = data;
   const effectiveMode = resolveEffectiveMode(mode === 'PERSONALIZED' ? 'PERSONAL' : mode);
@@ -1491,12 +1504,16 @@ export default function GenericTheme({
             themeBackground={backgroundColor}
             isPreview={isPreview}
             selectedLayerId={selectedLayerId}
+            selectedLayerIds={selectedLayerIds}
+            layoutLocked={layoutLocked}
             selectedBlockId={selectedBlockId}
             scrollToBlockId={scrollToBlockId}
             coverTransition={entranceCfg.coverTransition}
             onSelectBlock={onSelectBlock}
             onSelectLayer={onSelectLayer}
+            onMultiSelect={onMultiSelect}
             onTransformElement={onTransformElement}
+            onTransformElements={onTransformElements}
             renderFreeElement={isPreview ? (boxProps) => <InteractiveBlockElementBox {...boxProps} /> : undefined}
           />
         </div>

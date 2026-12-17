@@ -12,7 +12,11 @@ import {
   isTrustedOrigin,
 } from '../../../preview/preview-protocol';
 import { columnWidth, layoutScale } from '../../../renderers/blocks/block-layout';
-import type { ElementTransformPatch } from '../../../renderers/blocks/BlocksRenderer';
+import type {
+  ElementTransformEntry,
+  ElementTransformPatch,
+  SelectLayerOptions,
+} from '../../../renderers/blocks/BlocksRenderer';
 import type { PublicInvitationResponse } from '../../../types/public-invitation';
 import { reusePreviewAssetUrls, type PreviewAssetUrlCache } from '../../../preview/preview-asset-urls';
 import './preview.css';
@@ -60,6 +64,8 @@ export default function PreviewTemplatePage() {
   const [previewFocus, setPreviewFocus] = useState<'cover' | 'page'>('cover');
   const [replayNonce, setReplayNonce] = useState<number>(0);
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
+  const [selectedLayerIds, setSelectedLayerIds] = useState<string[]>([]);
+  const [layoutLocked, setLayoutLocked] = useState<boolean>(false);
   const [scrollToSectionId, setScrollToSectionId] = useState<string | null>(null);
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [scrollToBlockId, setScrollToBlockId] = useState<string | null>(null);
@@ -125,6 +131,14 @@ export default function PreviewTemplatePage() {
       if (msg.payload.selectedLayerId !== undefined) {
         setSelectedLayerId(msg.payload.selectedLayerId ?? null);
       }
+      if (msg.payload.selectedLayerIds !== undefined) {
+        setSelectedLayerIds(msg.payload.selectedLayerIds);
+      } else if (msg.payload.selectedLayerId !== undefined) {
+        setSelectedLayerIds(msg.payload.selectedLayerId ? [msg.payload.selectedLayerId] : []);
+      }
+      if (msg.payload.layoutLocked !== undefined) {
+        setLayoutLocked(msg.payload.layoutLocked);
+      }
       if (msg.payload.scrollToSectionId !== undefined) {
         setScrollToSectionId(msg.payload.scrollToSectionId ?? null);
       }
@@ -167,26 +181,44 @@ export default function PreviewTemplatePage() {
   // scroll/resize (rAF-throttled) and once more after enter animations settle.
   // While an element is being dragged the rect is posted as null to hide the toolbar.
   useEffect(() => {
-    const elementId = selectedLayerId;
-    if (!elementId || status !== 'ready') return;
+    const activeIds =
+      selectedLayerIds.length > 0 ? selectedLayerIds : selectedLayerId ? [selectedLayerId] : [];
+    const primaryId = activeIds[0] ?? null;
+    if (!primaryId || status !== 'ready') return;
     let frame = 0;
     let dragging = false;
     const post = () => {
       frame = 0;
       if (dragging) return;
-      const node = findElementNode(elementId);
-      const r = node?.getBoundingClientRect();
-      const rect = r && r.width > 0 && r.height > 0 ? { x: r.left, y: r.top, width: r.width, height: r.height } : null;
-      postToParent(buildPreviewElementRect(elementId, rect));
+      let minL = Infinity;
+      let minT = Infinity;
+      let maxR = -Infinity;
+      let maxB = -Infinity;
+      for (const id of activeIds) {
+        const node = findElementNode(id);
+        const r = node?.getBoundingClientRect();
+        if (r && r.width > 0 && r.height > 0) {
+          minL = Math.min(minL, r.left);
+          minT = Math.min(minT, r.top);
+          maxR = Math.max(maxR, r.right);
+          maxB = Math.max(maxB, r.bottom);
+        }
+      }
+      const rect =
+        Number.isFinite(minL) && maxR > minL && maxB > minT
+          ? { x: minL, y: minT, width: maxR - minL, height: maxB - minT }
+          : null;
+      postToParent(buildPreviewElementRect(primaryId, rect));
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(post);
     };
     const onPointerDown = (e: PointerEvent) => {
       const target = e.target instanceof Element ? e.target.closest('[data-element-id]') : null;
-      if (!target || target.getAttribute('data-element-id') !== elementId) return;
+      const hitId = target?.getAttribute('data-element-id');
+      if (!hitId || !activeIds.includes(hitId)) return;
       dragging = true;
-      postToParent(buildPreviewElementRect(elementId, null));
+      postToParent(buildPreviewElementRect(primaryId, null));
     };
     const onPointerUp = () => {
       if (!dragging) return;
@@ -209,7 +241,7 @@ export default function PreviewTemplatePage() {
       window.removeEventListener('pointerup', onPointerUp, true);
       window.removeEventListener('pointercancel', onPointerUp, true);
     };
-  }, [selectedLayerId, status, previewData, previewFocus, replayNonce]);
+  }, [selectedLayerId, selectedLayerIds, status, previewData, previewFocus, replayNonce]);
 
   if (status === 'error') {
     return (
@@ -219,18 +251,33 @@ export default function PreviewTemplatePage() {
     );
   }
 
-      const handleSelectLayer = (layerId: string | null) => {
-        setSelectedLayerId(layerId);
+      const handleSelectLayer = (layerId: string | null, opts?: SelectLayerOptions) => {
+        if (!opts?.shiftKey) {
+          setSelectedLayerId(layerId);
+        }
         if (window.parent && window.parent !== window && TRUSTED_ADMIN_ORIGIN) {
           try {
             window.parent.postMessage(
-              { type: 'PREVIEW_LAYER_SELECTED', version: 1, layerId },
+              {
+                type: 'PREVIEW_LAYER_SELECTED',
+                version: 1,
+                layerId,
+                shiftKey: Boolean(opts?.shiftKey),
+                memberOnly: Boolean(opts?.memberOnly),
+              },
               TRUSTED_ADMIN_ORIGIN,
             );
           } catch {
             // ignore
           }
         }
+      };
+
+      const handleMultiSelect = (blockId: string, elementIds: string[]) => {
+        setSelectedBlockId(blockId);
+        setSelectedLayerIds(elementIds);
+        setSelectedLayerId(elementIds[0] ?? null);
+        postToStudio({ type: 'PREVIEW_MULTI_SELECT', blockId, elementIds });
       };
 
       const handleTransformLayer = (
@@ -272,6 +319,13 @@ export default function PreviewTemplatePage() {
         postToStudio({ type: 'PREVIEW_ELEMENT_TRANSFORM', blockId, elementId, patch });
       };
 
+      const handleTransformElements = (
+        blockId: string,
+        transforms: ElementTransformEntry[],
+      ) => {
+        postToStudio({ type: 'PREVIEW_ELEMENTS_TRANSFORM', blockId, transforms });
+      };
+
       return (
         <div className="preview-host">
           {status === 'waiting' && (
@@ -294,13 +348,17 @@ export default function PreviewTemplatePage() {
               isPreview={true}
               previewFocus={previewFocus}
               selectedLayerId={selectedLayerId}
+              selectedLayerIds={selectedLayerIds}
+              layoutLocked={layoutLocked}
               scrollToSectionId={scrollToSectionId}
               onSelectLayer={handleSelectLayer}
+              onMultiSelect={handleMultiSelect}
               onTransformLayer={handleTransformLayer}
               selectedBlockId={selectedBlockId}
               scrollToBlockId={scrollToBlockId}
               onSelectBlock={handleSelectBlock}
               onTransformElement={handleTransformElement}
+              onTransformElements={handleTransformElements}
               mode="PERSONAL"
             />
           </div>
