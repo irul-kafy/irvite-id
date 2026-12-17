@@ -51,6 +51,11 @@ interface SelectionToolbarProps {
   /** Design height of block (px) for fixed/screen blocks, or null for auto blocks. */
   blockHeight?: number | null;
   layoutLocked?: boolean;
+  /**
+   * Rendered heights (design px) measured by the preview. Text has no heightPx; without a
+   * measurement align/distribute fall back to a one-line estimate (fontSize × 1.4).
+   */
+  measuredHeights?: ReadonlyMap<string, number>;
   theme: ThemeColors;
   /** Selected element's (or combined selection's) rect in iframe viewport px; null = not visible. */
   rect: FrameRect | null;
@@ -69,6 +74,7 @@ export function SelectionToolbar({
   elements,
   blockHeight = null,
   layoutLocked = false,
+  measuredHeights,
   theme,
   rect,
   scale,
@@ -77,7 +83,14 @@ export function SelectionToolbar({
   dispatch,
   onReplacePhoto,
 }: SelectionToolbarProps) {
-  const [alignOpen, setAlignOpen] = useState(false);
+  const selectionKey = (elements && elements.length > 0 ? elements : [element]).map((e) => e.id).join('|');
+  // The align popover belongs to the selection it was opened for: a new selection closes it.
+  const [alignOpenFor, setAlignOpenFor] = useState<string | null>(null);
+  const alignOpen = alignOpenFor === selectionKey;
+  const setAlignOpen = (open: boolean | ((cur: boolean) => boolean)) => {
+    const next = typeof open === 'function' ? open(alignOpen) : open;
+    setAlignOpenFor(next ? selectionKey : null);
+  };
 
   const place = toolbarPlacement(rect, {
     scale,
@@ -107,7 +120,7 @@ export function SelectionToolbar({
     dispatch({ type: 'updateElement', blockId, elementId: element.id, patch, mergeKey });
 
   const handleAlign = (kind: AlignKind) => {
-    const patches = alignElements(list, kind, { width: BLOCK_LIMITS.refWidth, height: blockHeight });
+    const patches = alignElements(list, kind, { width: BLOCK_LIMITS.refWidth, height: blockHeight }, measuredHeights);
     if (patches.length > 0) {
       dispatch({
         type: 'updateElements',
@@ -119,7 +132,7 @@ export function SelectionToolbar({
   };
 
   const handleDistribute = (axis: DistributeAxis) => {
-    const patches = distributeElements(list, axis);
+    const patches = distributeElements(list, axis, measuredHeights);
     if (patches.length > 0) {
       dispatch({
         type: 'updateElements',

@@ -4,11 +4,11 @@ import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } 
 import { useRouter } from 'next/navigation';
 import { getCanonicalInvitationOrigin } from '@/utils/url';
 import { validateEditorState, type CanvasElement, type TemplateConfigV1 } from '../../utils/template-studio-model';
-import { createStudioState, previewTransformAction, studioReducer } from '../../utils/studio-reducer';
-import { shortcutToAction, shortcutToClipboardIntent } from '../../utils/studio-shortcuts';
-import { copyElementsToSession, preparePastedElements, readElementsFromSession } from '../../utils/studio-clipboard';
+import { createStudioState, pasteResult, previewTransformAction, studioReducer } from '../../utils/studio-reducer';
+import { shortcutToAction, shortcutToClipboardIntent, type ShortcutEvent } from '../../utils/studio-shortcuts';
+import { copyElementsToSession, preparePaste, readClipboardFromSession } from '../../utils/studio-clipboard';
 import { buildStudioInitial } from '../../utils/studio-initial';
-import { BLOCK_LIMITS, designHeightOfBlock, findBlockOfElement, setBlockImageBackground } from '../../utils/studio-blocks';
+import { BLOCK_LIMITS, designHeightOfBlock, findBlockOfElement, newId, setBlockImageBackground } from '../../utils/studio-blocks';
 import { INSPECTOR_MIN_WIDTH_QUERY, useMediaQuery } from './use-media-query';
 import { createElementPreset, type ElementPresetKind } from '../../utils/element-presets';
 import type { FrameRect } from '../../utils/stage-geometry';
@@ -92,6 +92,12 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   const [scrollToBlockId, setScrollToBlockId] = useState<string | null>(null);
   const [dragKind, setDragKind] = useState<ElementPresetKind | null>(null);
   const [elementRect, setElementRect] = useState<{ elementId: string; rect: FrameRect | null } | null>(null);
+  // Rendered heights (design px) the preview measured for selected elements (auto-height text).
+  const [measuredHeights, setMeasuredHeights] = useState<ReadonlyMap<string, number>>(() => new Map());
+  // Clipboard source id: asset orders only make sense inside the template they were copied from.
+  const [clipboardScope] = useState(() => templateId ?? `baru_${newId('el')}`);
+  // Consecutive pastes step further away so they do not stack exactly on top of each other.
+  const pasteCountRef = useRef(0);
   const [assetDragging, setAssetDragging] = useState(false);
   const dropSeqRef = useRef(0);
   const addDroppedRef = useRef<(item: PendingDropItem) => void>(() => {});
@@ -185,54 +191,6 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
     ornamentOrdersRef.current = ornamentOrders;
   }, [ornamentOrders]);
 
-  // ── Keyboard shortcuts ──
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.altKey && e.key.startsWith('Arrow')) return;
-      const ev = {
-        key: e.key,
-        ctrlKey: e.ctrlKey,
-        metaKey: e.metaKey,
-        shiftKey: e.shiftKey,
-        targetIsInput: isEditableTarget(e.target),
-      };
-      const clipIntent = shortcutToClipboardIntent(ev);
-      if (clipIntent === 'copy') {
-        const sel = selectionRef.current;
-        const blk = (configRef.current.blocks ?? []).find((b) => b.id === sel.selectedBlockId);
-        const toCopy = blk
-          ? blk.elements.filter((el) => sel.selectedElementIds.includes(el.id))
-          : [];
-        if (toCopy.length > 0) {
-          e.preventDefault();
-          const n = copyElementsToSession(toCopy);
-          if (n > 0) showToast(`${n} elemen disalin.`);
-        }
-        return;
-      }
-      if (clipIntent === 'paste') {
-        const stored = readElementsFromSession();
-        if (stored.length > 0) {
-          e.preventDefault();
-          const prepared = preparePastedElements(stored, configRef.current, 16);
-          if (prepared.length > 0) {
-            dispatch({ type: 'pasteElements', elements: prepared });
-            showToast(`${prepared.length} elemen ditempel.`);
-          } else {
-            showToast('Elemen tidak bisa ditempel karena widget sudah ada.', 'error');
-          }
-        }
-        return;
-      }
-      const action = shortcutToAction(ev);
-      if (!action) return;
-      e.preventDefault();
-      dispatch(action);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showToast]);
-
   // ── Preview bridge ──
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const invitationOrigin = getCanonicalInvitationOrigin();
@@ -245,6 +203,80 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   useEffect(() => {
     selectionRef.current = { selectedBlockId, selectedElementId, selectedElementIds, focus };
   }, [selectedBlockId, selectedElementId, selectedElementIds, focus]);
+
+  // ── Keyboard shortcuts ──
+  // One handler for keys pressed in the studio and keys forwarded by the preview iframe
+  // (a canvas click moves keyboard focus into the cross-origin iframe).
+  const shortcutRef = useRef<(ev: ShortcutEvent & { altKey: boolean }, preventDefault: () => void) => void>(() => {});
+  const runShortcut = (ev: ShortcutEvent & { altKey: boolean }, preventDefault: () => void) => {
+    if (ev.altKey && ev.key.startsWith('Arrow')) return;
+    const clipIntent = shortcutToClipboardIntent(ev);
+    if (clipIntent === 'copy') {
+      const sel = selectionRef.current;
+      const blk = (configRef.current.blocks ?? []).find((b) => b.id === sel.selectedBlockId);
+      const toCopy = blk ? blk.elements.filter((el) => sel.selectedElementIds.includes(el.id)) : [];
+      if (toCopy.length > 0) {
+        preventDefault();
+        const n = copyElementsToSession(toCopy, undefined, clipboardScope);
+        pasteCountRef.current = 0;
+        if (n > 0) showToast(`${n} elemen disalin.`);
+      }
+      return;
+    }
+    if (clipIntent === 'paste') {
+      const stored = readClipboardFromSession();
+      if (stored.elements.length === 0) return;
+      preventDefault();
+      // Unknown source (older clipboard) counts as another template: never rebind assets blindly.
+      const crossTemplate = stored.sourceTemplateId !== clipboardScope;
+      pasteCountRef.current += 1;
+      const prepared = preparePaste(stored.elements, configRef.current, {
+        offsetPx: 16 * pasteCountRef.current,
+        crossTemplate,
+      });
+      const { targetId, addedIds } = pasteResult(configRef.current, selectionRef.current.selectedBlockId, prepared.elements);
+      const assetNote =
+        prepared.skippedAssets > 0
+          ? ` ${prepared.skippedAssets} foto/video/ornamen dilewati karena asetnya milik template lain.`
+          : '';
+      if (targetId && addedIds.length > 0) {
+        dispatch({ type: 'pasteElements', elements: prepared.elements, blockId: targetId });
+        showToast(`${addedIds.length} elemen ditempel.${assetNote}`);
+      } else if (prepared.elements.length > 0) {
+        showToast('Bagian sudah penuh, elemen tidak bisa ditempel.', 'error');
+      } else if (prepared.skippedAssets > 0) {
+        showToast('Foto, video, dan ornamen tidak bisa ditempel ke template lain karena asetnya milik template asal.', 'error');
+      } else {
+        showToast('Elemen tidak bisa ditempel karena widget sudah ada.', 'error');
+      }
+      return;
+    }
+    const action = shortcutToAction(ev);
+    if (!action) return;
+    preventDefault();
+    dispatch(action);
+  };
+  useEffect(() => {
+    shortcutRef.current = runShortcut;
+  });
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const ev = {
+        key: e.key,
+        ctrlKey: e.ctrlKey,
+        metaKey: e.metaKey,
+        shiftKey: e.shiftKey,
+        altKey: e.altKey,
+        targetIsInput: isEditableTarget(e.target),
+      };
+      // Text selected in a studio panel keeps the browser's own copy.
+      if (shortcutToClipboardIntent(ev) === 'copy' && (window.getSelection()?.toString() ?? '') !== '') return;
+      shortcutRef.current(ev, () => e.preventDefault());
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // ── Tambah: click adds to the selected block (or cover / first content block) ──
   const addPreset = useCallback((kind: ElementPresetKind, extra?: Partial<CanvasElement>) => {
@@ -301,7 +333,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
     onElementTransform: (blockId, elementId, patch) =>
       dispatch(previewTransformAction(blockId, elementId, patch)),
     onElementsTransform: (blockId, transforms) =>
-      dispatch({ type: 'updateElements', blockId, patches: transforms }),
+      dispatch({ type: 'updateElements', blockId, patches: transforms, fromPreview: true }),
     onMultiSelect: (blockId, elementIds) =>
       dispatch({ type: 'selectElements', blockId, elementIds }),
     onLayerSelected: (layerId, opts) => {
@@ -349,7 +381,17 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
       const element = { ...createElementPreset(preset, config.theme, at, box), ...extra };
       dispatch({ type: 'addElement', element, blockId: block.id });
     },
-    onElementRect: (elementId, rect) => setElementRect({ elementId, rect }),
+    onElementRect: (elementId, rect, heights) => {
+      setElementRect({ elementId, rect });
+      if (heights) {
+        setMeasuredHeights((prev) => {
+          const next = new Map(prev);
+          for (const [id, h] of Object.entries(heights)) next.set(id, h);
+          return next;
+        });
+      }
+    },
+    onPreviewKeyDown: (ev) => shortcutRef.current(ev, () => {}),
   });
 
   const handleDropAt = async (point: { x: number; y: number }, dataTransfer: DataTransfer) => {
@@ -720,6 +762,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
                   elements={selectedElements}
                   blockHeight={selectedBlock.height.mode === 'auto' ? null : designHeightOfBlock(selectedBlock)}
                   layoutLocked={layoutLocked}
+                  measuredHeights={measuredHeights}
                   theme={snapshot.config.theme}
                   rect={elementRect.rect}
                   scale={scale}
@@ -749,6 +792,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
             uploading={imageAssets.uploading}
             onUploadImage={imageAssets.uploadImage}
             onPhotoReplaced={() => persistence.showToast('Foto diganti.')}
+            layoutLocked={layoutLocked}
             elementExists={(blockId, elementId) =>
               Boolean(configRef.current.blocks?.find((b) => b.id === blockId)?.elements.some((e) => e.id === elementId))
             }

@@ -6,6 +6,7 @@ import {
   sanitizeHitResult,
   sanitizeLayerSelected,
   sanitizeMultiSelect,
+  sanitizePreviewKeydown,
   sanitizeTransformPatch,
 } from './use-preview-bridge';
 
@@ -113,4 +114,28 @@ test('Fase C1: sanitizeLayerSelected extracts shiftKey and memberOnly flags', ()
     sanitizeLayerSelected({ layerId: null }),
     { layerId: null, shiftKey: false, memberOnly: false },
   );
+});
+
+test('element rect keeps measured heights for align/distribute and drops bad ones (I6)', () => {
+  const res = sanitizeElementRect({
+    elementId: 'el_a',
+    rect: null,
+    heights: { el_a: 42.5, nan: Number.NaN, neg: -2, huge: 5000, ['x'.repeat(121)]: 3, str: '5' },
+  });
+  assert.deepStrictEqual(res, { elementId: 'el_a', rect: null, heights: { el_a: 42.5 } });
+  assert.deepStrictEqual(sanitizeElementRect({ elementId: 'el_a', rect: null, heights: [1, 2] }), { elementId: 'el_a', rect: null });
+});
+
+test('preview keydown accepts only the studio shortcut set with boolean modifiers (I3)', () => {
+  assert.deepStrictEqual(
+    sanitizePreviewKeydown({ key: 'g', ctrlKey: true, metaKey: false, shiftKey: true, altKey: false }),
+    { key: 'g', ctrlKey: true, metaKey: false, shiftKey: true, altKey: false, targetIsInput: false },
+  );
+  assert.strictEqual(sanitizePreviewKeydown({ key: 'Delete' })?.key, 'Delete');
+  assert.strictEqual(sanitizePreviewKeydown({ key: 'ArrowLeft', shiftKey: 1 })?.shiftKey, false);
+  assert.strictEqual(sanitizePreviewKeydown({ key: 'c' }), null);
+  assert.strictEqual(sanitizePreviewKeydown({ key: 'q', ctrlKey: true }), null);
+  assert.strictEqual(sanitizePreviewKeydown({ key: 'Enter' }), null);
+  assert.strictEqual(sanitizePreviewKeydown({ key: 42 }), null);
+  assert.strictEqual(sanitizePreviewKeydown(null), null);
 });

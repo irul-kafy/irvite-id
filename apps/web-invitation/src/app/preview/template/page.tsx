@@ -9,6 +9,8 @@ import {
   parseStudioHitTest,
   buildPreviewHitResult,
   buildPreviewElementRect,
+  buildPreviewKeydown,
+  previewKeyPreventsDefault,
   isTrustedOrigin,
 } from '../../../preview/preview-protocol';
 import { columnWidth, layoutScale } from '../../../renderers/blocks/block-layout';
@@ -48,6 +50,12 @@ function hitTestBlock(clientX: number, clientY: number): { blockId: string | nul
   const scale = layoutScale(columnWidth(window.innerWidth));
   const yPx = (clientY - blockEl.getBoundingClientRect().top) / (scale > 0 ? scale : 1);
   return { blockId, yPx: Number.isFinite(yPx) ? Math.max(0, yPx) : 0 };
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  return target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT';
 }
 
 function findElementNode(elementId: string): HTMLElement | null {
@@ -190,12 +198,16 @@ export default function PreviewTemplatePage() {
     const post = () => {
       frame = 0;
       if (dragging) return;
+      const scale = layoutScale(columnWidth(window.innerWidth));
+      const heights: Record<string, number> = {};
       let minL = Infinity;
       let minT = Infinity;
       let maxR = -Infinity;
       let maxB = -Infinity;
       for (const id of activeIds) {
         const node = findElementNode(id);
+        // Rendered height in design px (offsetHeight ignores rotation): text has no heightPx.
+        if (node && node.offsetHeight > 0 && scale > 0) heights[id] = node.offsetHeight / scale;
         const r = node?.getBoundingClientRect();
         if (r && r.width > 0 && r.height > 0) {
           minL = Math.min(minL, r.left);
@@ -208,7 +220,7 @@ export default function PreviewTemplatePage() {
         Number.isFinite(minL) && maxR > minL && maxB > minT
           ? { x: minL, y: minT, width: maxR - minL, height: maxB - minT }
           : null;
-      postToParent(buildPreviewElementRect(primaryId, rect));
+      postToParent(buildPreviewElementRect(primaryId, rect, heights));
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(post);
@@ -242,6 +254,28 @@ export default function PreviewTemplatePage() {
       window.removeEventListener('pointercancel', onPointerUp, true);
     };
   }, [selectedLayerId, selectedLayerIds, status, previewData, previewFocus, replayNonce]);
+
+  // Studio shortcuts while focus is inside this iframe (after a canvas click): forward them.
+  const hasSelection = selectedLayerIds.length > 0 || Boolean(selectedLayerId);
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const msg = buildPreviewKeydown({
+        key: e.key,
+        ctrlKey: e.ctrlKey,
+        metaKey: e.metaKey,
+        shiftKey: e.shiftKey,
+        altKey: e.altKey,
+        targetIsEditable: isEditableTarget(e.target),
+      });
+      if (!msg) return;
+      // Text the user selected in the preview keeps the browser's own copy.
+      if (msg.key === 'c' && (window.getSelection()?.toString() ?? '') !== '') return;
+      if (previewKeyPreventsDefault(msg, hasSelection)) e.preventDefault();
+      postToParent(msg);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [hasSelection]);
 
   if (status === 'error') {
     return (

@@ -97,14 +97,16 @@ export function InteractiveBlockElementBox({
   const [measuredHeight, setMeasuredHeight] = useState<number | undefined>(undefined);
 
   useEffect(() => {
-    if (!isPreview || !isSelected) return;
     const node = rootRef.current;
-    if (!node || !(scale > 0)) return;
-    const next = node.offsetHeight / scale;
-    if (next > 0 && (measuredHeight === undefined || Math.abs(next - measuredHeight) > 0.5)) {
-      setMeasuredHeight(next);
-    }
-  });
+    if (!isPreview || !isSelected || !node || !(scale > 0) || typeof ResizeObserver === 'undefined') return;
+    // Fires once on observe and again whenever the rendered box changes size.
+    const observer = new ResizeObserver(() => {
+      const next = node.offsetHeight / scale;
+      if (next > 0) setMeasuredHeight((cur) => (cur !== undefined && Math.abs(cur - next) <= 0.5 ? cur : next));
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [isPreview, isSelected, scale]);
 
   // Crop mode never outlives the selection (studio Escape / chrome clicks do not reach this iframe).
   useEffect(() => {
@@ -133,7 +135,10 @@ export function InteractiveBlockElementBox({
     const exit = (event: 'escape' | 'outside' | 'blur') =>
       setCropMode((cur) => nextCropMode(cur, cropCtx(), event));
     const onKey = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') exit('escape');
+      if (ev.key !== 'Escape') return;
+      // Escape only leaves crop mode: keep it from reaching the studio (which would clear the selection).
+      ev.stopPropagation();
+      exit('escape');
     };
     const onDown = (ev: PointerEvent) => {
       if (ev.target instanceof Node && rootRef.current?.contains(ev.target)) return;

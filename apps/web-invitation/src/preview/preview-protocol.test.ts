@@ -30,6 +30,8 @@ import {
   parsePreviewElementRect,
   buildPreviewHitResult,
   buildPreviewElementRect,
+  buildPreviewKeydown,
+  previewKeyPreventsDefault,
 } from './preview-protocol';
 import { normalizeConfig } from '../utils/config-normalizer';
 
@@ -446,6 +448,50 @@ test('PREVIEW_ELEMENT_RECT round-trips; null rect means hidden; bad numbers reje
   assert.strictEqual(bad({ x: 0, y: 0, width: 1 }), null);
   assert.strictEqual(bad('rect'), null);
   assert.strictEqual(parsePreviewElementRect({ type: 'PREVIEW_ELEMENT_RECT', version: 1, elementId: '', rect: null }), null);
+});
+
+test('PREVIEW_ELEMENT_RECT carries measured element heights; bad entries are dropped (I6)', () => {
+  const msg = buildPreviewElementRect('el_a', { x: 1, y: 2, width: 3, height: 4 }, { el_a: 42.5, el_b: 18 });
+  assert.deepStrictEqual(msg.heights, { el_a: 42.5, el_b: 18 });
+  assert.deepStrictEqual(parsePreviewElementRect(msg), msg);
+  assert.strictEqual('heights' in buildPreviewElementRect('el_a', null, {}), false);
+  const parsed = parsePreviewElementRect({
+    type: 'PREVIEW_ELEMENT_RECT',
+    version: 1,
+    elementId: 'el_a',
+    rect: null,
+    heights: { el_a: 30, bad: Number.NaN, neg: -1, huge: 99999, ['x'.repeat(121)]: 5 },
+  });
+  assert.deepStrictEqual(parsed?.heights, { el_a: 30 });
+  const notObject = parsePreviewElementRect({ type: 'PREVIEW_ELEMENT_RECT', version: 1, elementId: 'el_a', rect: null, heights: 'x' });
+  assert.strictEqual(notObject && 'heights' in notObject, false);
+});
+
+test('PREVIEW_KEYDOWN forwards only the studio shortcut set, never from editable targets (I3)', () => {
+  const base = { ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, targetIsEditable: false };
+  assert.deepStrictEqual(buildPreviewKeydown({ ...base, key: 'G', ctrlKey: true, shiftKey: true }), {
+    type: 'PREVIEW_KEYDOWN',
+    version: 1,
+    key: 'g',
+    ctrlKey: true,
+    metaKey: false,
+    shiftKey: true,
+    altKey: false,
+  });
+  assert.strictEqual(buildPreviewKeydown({ ...base, key: 'c', metaKey: true })?.key, 'c');
+  assert.strictEqual(buildPreviewKeydown({ ...base, key: 'Delete' })?.key, 'Delete');
+  assert.strictEqual(buildPreviewKeydown({ ...base, key: 'ArrowUp', shiftKey: true })?.shiftKey, true);
+  assert.strictEqual(buildPreviewKeydown({ ...base, key: 'Escape' })?.key, 'Escape');
+  // Letters need Ctrl/Cmd; other keys are never forwarded.
+  assert.strictEqual(buildPreviewKeydown({ ...base, key: 'c' }), null);
+  assert.strictEqual(buildPreviewKeydown({ ...base, key: 'a', ctrlKey: true }), null);
+  assert.strictEqual(buildPreviewKeydown({ ...base, key: 'Enter' }), null);
+  assert.strictEqual(buildPreviewKeydown({ ...base, key: 'Delete', targetIsEditable: true }), null);
+  // Browser defaults: find-next/bookmark always, page scroll only while something is selected.
+  assert.strictEqual(previewKeyPreventsDefault(buildPreviewKeydown({ ...base, key: 'g', ctrlKey: true })!, false), true);
+  assert.strictEqual(previewKeyPreventsDefault(buildPreviewKeydown({ ...base, key: 'ArrowDown' })!, false), false);
+  assert.strictEqual(previewKeyPreventsDefault(buildPreviewKeydown({ ...base, key: 'ArrowDown' })!, true), true);
+  assert.strictEqual(previewKeyPreventsDefault(buildPreviewKeydown({ ...base, key: 'c', ctrlKey: true })!, true), false);
 });
 
 // ── Video assets (Fase B3) ────────────────────────────────────────────────────

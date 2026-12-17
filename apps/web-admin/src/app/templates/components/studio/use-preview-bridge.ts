@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { buildPreviewMessage, type EditorSnapshot } from '../../utils/template-studio-model';
 import type { AnchorY } from '../../utils/studio-blocks';
 import { blobRevision } from '../../utils/preview-assets';
+import type { ShortcutEvent } from '../../utils/studio-shortcuts';
 
 export type PreviewAssetSlot = 'thumbnail' | 'background' | 'ornament' | 'image' | 'music' | 'video' | 'videoPoster';
 
@@ -50,8 +51,13 @@ export interface PreviewBridgeOptions {
   onMultiSelect?: (blockId: string, elementIds: string[]) => void;
   /** Answer to `hitTest`: the block under the point (null = none) and y in design px. */
   onHitResult?: (blockId: string | null, yPx: number) => void;
-  /** Rect (iframe viewport px) of the selected element; null when it is not visible. */
-  onElementRect?: (elementId: string, rect: PreviewElementRect | null) => void;
+  /**
+   * Rect (iframe viewport px) of the selected element; null when it is not visible.
+   * `heights`: rendered height (design px) of each selected element, when the preview measured it.
+   */
+  onElementRect?: (elementId: string, rect: PreviewElementRect | null, heights?: Record<string, number>) => void;
+  /** A studio shortcut pressed while keyboard focus was inside the preview iframe. */
+  onPreviewKeyDown?: (ev: ShortcutEvent & { altKey: boolean }) => void;
 }
 
 export interface PreviewElementRect {
@@ -103,11 +109,28 @@ export function sanitizeHitResult(raw: unknown): { blockId: string | null; yPx: 
   return { blockId: r.blockId as string | null, yPx: r.yPx };
 }
 
-export function sanitizeElementRect(raw: unknown): { elementId: string; rect: PreviewElementRect | null } | null {
+/** Measured element heights: short ids, finite 0 < h <= 2400, at most 40; null when none usable. */
+function sanitizeHeights(raw: unknown): Record<string, number> | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out: Record<string, number> = {};
+  let n = 0;
+  for (const [id, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (n >= 40) break;
+    if (!isId(id) || typeof v !== 'number' || !Number.isFinite(v) || v <= 0 || v > 2400) continue;
+    out[id] = v;
+    n += 1;
+  }
+  return n > 0 ? out : null;
+}
+
+export function sanitizeElementRect(
+  raw: unknown,
+): { elementId: string; rect: PreviewElementRect | null; heights?: Record<string, number> } | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
   if (!isId(r.elementId)) return null;
-  if (r.rect === null) return { elementId: r.elementId, rect: null };
+  const heights = sanitizeHeights(r.heights);
+  if (r.rect === null) return heights ? { elementId: r.elementId, rect: null, heights } : { elementId: r.elementId, rect: null };
   if (!r.rect || typeof r.rect !== 'object') return null;
   const rect = r.rect as Record<string, unknown>;
   const out: Partial<PreviewElementRect> = {};
@@ -117,7 +140,32 @@ export function sanitizeElementRect(raw: unknown): { elementId: string; rect: Pr
     out[key] = v;
   }
   if ((out.width as number) < 0 || (out.height as number) < 0) return null;
-  return { elementId: r.elementId, rect: out as PreviewElementRect };
+  const res: { elementId: string; rect: PreviewElementRect; heights?: Record<string, number> } = {
+    elementId: r.elementId,
+    rect: out as PreviewElementRect,
+  };
+  if (heights) res.heights = heights;
+  return res;
+}
+
+const PREVIEW_MOD_LETTERS = new Set(['c', 'v', 'd', 'g', 'z', 'y']);
+const PREVIEW_PLAIN_KEYS = new Set(['Delete', 'Backspace', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Escape']);
+
+/**
+ * PREVIEW_KEYDOWN: only the studio's shortcut keys (Ctrl/Cmd + c/v/d/g/z/y, Delete,
+ * Backspace, arrows, Escape) with strict boolean modifiers. The preview already skips
+ * keys typed into its own editable fields, so `targetIsInput` is always false.
+ */
+export function sanitizePreviewKeydown(raw: unknown): (ShortcutEvent & { altKey: boolean }) | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.key !== 'string' || r.key.length === 0 || r.key.length > 16) return null;
+  const ctrlKey = r.ctrlKey === true;
+  const metaKey = r.metaKey === true;
+  const key = r.key.length === 1 ? r.key.toLowerCase() : r.key;
+  const allowed = key.length === 1 ? (ctrlKey || metaKey) && PREVIEW_MOD_LETTERS.has(key) : PREVIEW_PLAIN_KEYS.has(key);
+  if (!allowed) return null;
+  return { key, ctrlKey, metaKey, shiftKey: r.shiftKey === true, altKey: r.altKey === true, targetIsInput: false };
 }
 
 export function sanitizeMultiSelect(raw: unknown): { blockId: string; elementIds: string[] } | null {
@@ -283,7 +331,12 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
         }
         case 'PREVIEW_ELEMENT_RECT': {
           const res = sanitizeElementRect(data);
-          if (res) h.onElementRect?.(res.elementId, res.rect);
+          if (res) h.onElementRect?.(res.elementId, res.rect, res.heights);
+          break;
+        }
+        case 'PREVIEW_KEYDOWN': {
+          const key = sanitizePreviewKeydown(data);
+          if (key) h.onPreviewKeyDown?.(key);
           break;
         }
         default:
