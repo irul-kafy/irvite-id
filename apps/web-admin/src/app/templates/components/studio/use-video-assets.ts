@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BLOCK_LIMITS } from '../../utils/studio-blocks';
 import { friendlyPackageError } from '../../utils/package-assets';
-import { AssetUploadError, stageAssets } from '../../utils/asset-upload';
+import { AssetUploadError, AssetUploadUnauthorizedError, stageAssets } from '../../utils/asset-upload';
 import {
   POSTER_FAILED_MESSAGE,
   VIDEO_BUSY_MESSAGE,
@@ -172,6 +172,10 @@ export function useVideoAssets({ mode, templateId, initialAssets, persistence, o
             });
           }
         } catch (stageErr) {
+          if (stageErr instanceof AssetUploadUnauthorizedError) {
+            onUnauthorized();
+            return null;
+          }
           if (stageErr instanceof AssetUploadError) {
             throw new VideoUploadError(stageErr.message);
           }

@@ -210,6 +210,8 @@ const API_ERROR_MESSAGES: Array<[RegExp, string]> = [
   [/requires TEMPLATE_STUDIO_V2/i,
     'Tata letak Bagian belum diaktifkan di server (TEMPLATE_STUDIO_V2). Hubungi admin teknis.'],
   [/import is in progress/i, 'Impor template lain sedang berjalan. Periksa katalog sebelum mencoba lagi.'],
+  [/uploaded file content does not match declared type/i, 'Isi file tidak sesuai jenisnya. Pilih file lain.'],
+  [/upload is temporarily unavailable/i, 'Unggahan sedang tidak tersedia. Hubungi admin.'],
   [/unrecognized asset file signature|only accepts|music slot only/i,
     'Format aset tidak didukung. Gunakan PNG, JPG, atau WebP untuk foto dan MP3 untuk musik.'],
   [/too many asset files|at most \d+ assets|too many files/i, 'Terlalu banyak aset dalam satu penyimpanan.'],

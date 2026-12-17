@@ -5,7 +5,7 @@ import { nextFreeImageOrder } from '../../utils/studio-blocks';
 import { compressImageForUpload } from '../../utils/image-compression';
 import { convertHeicToJpeg, isHeicFile } from '../../utils/heic';
 import { friendlyPackageError, packageAssetTotalError } from '../../utils/package-assets';
-import { stageAssets } from '../../utils/asset-upload';
+import { AssetUploadUnauthorizedError, stageAssets } from '../../utils/asset-upload';
 import { userFacingError } from '../../utils/user-facing-error';
 import type { LocalAssetBlob, StudioAssetItem, StudioPersistence } from './use-studio-persistence';
 
@@ -179,6 +179,10 @@ export function useImageAssets({ mode, templateId, initialAssets, persistence, o
         showToast('Foto diunggah.');
         return order;
       } catch (err) {
+        if (err instanceof AssetUploadUnauthorizedError) {
+          onUnauthorized();
+          return null;
+        }
         setErrorMessage(userFacingError(err, 'Upload foto gagal.'));
         return null;
       } finally {

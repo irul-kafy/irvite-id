@@ -11,9 +11,11 @@ import {
 } from '../utils/template-package';
 import { friendlyPackageError } from '../utils/package-assets';
 import {
+  AssetUploadUnauthorizedError,
   buildStagedPackageBody,
+  registerStaged,
+  StagedUploadCache,
   stageAssets,
-  type StagedRefJson,
 } from '../utils/asset-upload';
 import { userFacingError } from '../utils/user-facing-error';
 
@@ -25,7 +27,7 @@ export function TemplatePackageImporter() {
   const [uploadProgress, setUploadProgress] = useState<{ done: number; total: number } | null>(null);
   const [saved, setSaved] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const stagedCacheRef = useRef<Map<Blob, StagedRefJson>>(new Map());
+  const stagedCacheRef = useRef<StagedUploadCache>(new StagedUploadCache());
   const invitationOrigin = getCanonicalInvitationOrigin();
   const previewSrc = `${invitationOrigin}/preview/template`;
 
@@ -85,11 +87,13 @@ export function TemplatePackageImporter() {
       });
       const response =
         staged.mode === 'blob'
-          ? await fetch('/api/templates/package', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(buildStagedPackageBody(pkg.manifestJson, staged.refs)),
-            })
+          ? await registerStaged(stagedCacheRef.current, () =>
+              fetch('/api/templates/package', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(buildStagedPackageBody(pkg.manifestJson, staged.refs)),
+              }),
+            )
           : await fetch('/api/templates/package', {
               method: 'POST',
               body: buildTemplatePackageFormData(pkg),
@@ -100,10 +104,13 @@ export function TemplatePackageImporter() {
         return;
       }
       if (!response.ok) throw new Error(friendlyPackageError(result.message, 'Paket gagal disimpan.'));
-      stagedCacheRef.current.clear();
       setSaved(true);
       window.setTimeout(() => router.push('/templates'), 700);
     } catch (cause) {
+      if (cause instanceof AssetUploadUnauthorizedError) {
+        router.push('/login');
+        return;
+      }
       setError(userFacingError(cause, 'Paket gagal disimpan.'));
     } finally {
       setBusy(false);

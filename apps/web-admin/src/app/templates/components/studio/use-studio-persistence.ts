@@ -31,9 +31,11 @@ import {
   remapConfigAssetOrders,
 } from '../../utils/package-assets';
 import {
+  AssetUploadUnauthorizedError,
   buildStagedPackageBody,
+  registerStaged,
+  StagedUploadCache,
   stageAssets,
-  type StagedRefJson,
 } from '../../utils/asset-upload';
 
 export type StudioAssetSlot = 'thumbnail' | 'background' | 'ornament' | 'image' | 'music' | 'video' | 'videoPoster';
@@ -169,7 +171,7 @@ export function useStudioPersistence({
   const [toastMessage, setToastMessage] = useState<StudioToast | null>(null);
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const stagedCacheRef = useRef<Map<Blob, StagedRefJson>>(new Map());
+  const stagedCacheRef = useRef<StagedUploadCache>(new StagedUploadCache());
 
   const dirty = isEditorDirty(initialSnapshot, currentSnapshot) || previewAssets.some((a) => a.dirty);
 
@@ -326,11 +328,13 @@ export function useStudioPersistence({
         });
         const res =
           staged.mode === 'blob'
-            ? await fetch('/api/templates/package', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(buildStagedPackageBody(prepared.manifestJson, staged.refs)),
-              })
+            ? await registerStaged(stagedCacheRef.current, () =>
+                fetch('/api/templates/package', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(buildStagedPackageBody(prepared.manifestJson, staged.refs)),
+                }),
+              )
             : await fetch('/api/templates/package', {
                 method: 'POST',
                 body: prepared.toFormData(),
@@ -344,7 +348,6 @@ export function useStudioPersistence({
           console.error('[studio] POST /api/templates/package failed', errData.message);
           throw new Error(friendlyPackageError(errData.message, 'Gagal menyimpan draft template'));
         }
-        stagedCacheRef.current.clear();
         const created = await res.json().catch(() => null);
         const outcome = createPublishOutcome({
           publishRequested: publishAfterSave,
@@ -463,11 +466,13 @@ export function useStudioPersistence({
               cache: stagedCacheRef.current,
             });
             if (staged.mode === 'blob') {
-              const assetRes = await fetch(`/api/templates/${templateId}/assets`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ assets: JSON.stringify(staged.refs) }),
-              });
+              const assetRes = await registerStaged(stagedCacheRef.current, () =>
+                fetch(`/api/templates/${templateId}/assets`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ assets: JSON.stringify(staged.refs) }),
+                }),
+              );
               if (assetRes.status === 401) throw new UnauthorizedError();
               if (!assetRes.ok) {
                 const errAsset = await assetRes.json().catch(() => ({}));
@@ -476,7 +481,6 @@ export function useStudioPersistence({
                   `Konfigurasi tersimpan, tetapi upload aset gagal. ${friendlyPackageError(errAsset.message, '')}`.trim(),
                 );
               }
-              stagedCacheRef.current.clear();
               setPreviewAssets((prev) =>
                 prev.map((a) => (dirtyAssets.includes(a) ? { ...a, dirty: false } : a)),
               );
@@ -544,7 +548,7 @@ export function useStudioPersistence({
           : 'Draft tersimpan. Undangan yang sudah tayang tidak berubah.',
       );
     } catch (err: unknown) {
-      if (err instanceof UnauthorizedError) {
+      if (err instanceof UnauthorizedError || err instanceof AssetUploadUnauthorizedError) {
         router.push('/login');
         return;
       }
@@ -591,11 +595,13 @@ export function useStudioPersistence({
 
       let res: Response;
       if (staged.mode === 'blob') {
-        res = await fetch('/api/templates/package', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(buildStagedPackageBody(prepared.manifestJson, staged.refs)),
-        });
+        res = await registerStaged(stagedCacheRef.current, () =>
+          fetch('/api/templates/package', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(buildStagedPackageBody(prepared.manifestJson, staged.refs)),
+          }),
+        );
       } else {
         if (storedAssetsStatusRef.current === 'loading') {
           setErrorMessage('Aset template masih dimuat. Tunggu sebentar lalu duplikat lagi.');
@@ -610,12 +616,15 @@ export function useStudioPersistence({
         const directPrepared = prepareCreatePackage(payload, previewAssets, 'StudioDuplicate');
         res = await fetch('/api/templates/package', { method: 'POST', body: directPrepared.toFormData() });
       }
+      if (res.status === 401) {
+        router.push('/login');
+        return;
+      }
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         console.error('[studio] duplicate package failed', err.message);
         throw new Error(friendlyPackageError(err.message, 'Gagal menduplikat template'));
       }
-      stagedCacheRef.current.clear();
       const created = await res.json();
       showToast('Template berhasil diduplikat.');
       if (created?.id) {
@@ -624,6 +633,10 @@ export function useStudioPersistence({
         router.push('/templates');
       }
     } catch (err) {
+      if (err instanceof AssetUploadUnauthorizedError) {
+        router.push('/login');
+        return;
+      }
       setErrorMessage(userFacingError(err, 'Gagal menduplikat template'));
     } finally {
       setSaving(false);
