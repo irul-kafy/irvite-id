@@ -2,6 +2,7 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -43,6 +44,9 @@ export function blobBaseUrlFromToken(
   if (!storeId || !/^[A-Za-z0-9]+$/.test(storeId)) return undefined;
   return `https://${storeId.toLowerCase()}.public.blob.vercel-storage.com`;
 }
+
+const READ_FIRST_BYTES_TIMEOUT_MS = 15_000;
+const STORAGE_UNAVAILABLE_MESSAGE = 'Storage is temporarily unavailable';
 
 /** The stored object definitely does not exist (as opposed to storage being unreachable). */
 export class StoredObjectNotFoundError extends Error {
@@ -150,8 +154,30 @@ export class MediaStorageService {
     }
 
     const url = await this.publicUrl(key);
+    // A hanging CDN response must not hold a registration until the platform kills it.
+    const signal = AbortSignal.timeout(READ_FIRST_BYTES_TIMEOUT_MS);
+    try {
+      return await this.readBlobHeader(url, key, count, signal);
+    } catch (error) {
+      if (signal.aborted) {
+        this.logger.warn(
+          `Timed out after ${READ_FIRST_BYTES_TIMEOUT_MS} ms reading the header of ${key}`,
+        );
+        throw new ServiceUnavailableException(STORAGE_UNAVAILABLE_MESSAGE);
+      }
+      throw error;
+    }
+  }
+
+  private async readBlobHeader(
+    url: string,
+    key: string,
+    count: number,
+    signal: AbortSignal,
+  ): Promise<Buffer> {
     const resp = await fetch(url, {
       headers: { Range: `bytes=0-${Math.max(0, count - 1)}` },
+      signal,
     });
     if (resp.status === 404) {
       throw new StoredObjectNotFoundError(key);

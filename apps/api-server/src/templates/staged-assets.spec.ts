@@ -1194,7 +1194,10 @@ describe('staged-assets (Task 2)', () => {
               fieldName: 'asset_0',
               slot: 'video',
               order: 0,
-              ticket: makeTicket({ storageKey: KEY_A, templateId: TEMPLATE_ID }),
+              ticket: makeTicket({
+                storageKey: KEY_A,
+                templateId: TEMPLATE_ID,
+              }),
             },
           ]),
         ),

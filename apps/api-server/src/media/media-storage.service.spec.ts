@@ -6,7 +6,11 @@ import {
 } from './media-storage.service';
 import * as path from 'path';
 import * as fs from 'fs';
-import { InternalServerErrorException, Logger } from '@nestjs/common';
+import {
+  InternalServerErrorException,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import * as vercelBlob from '@vercel/blob';
 
 jest.mock('@vercel/blob', () => ({
@@ -212,6 +216,34 @@ describe('MediaStorageService', () => {
         expect(cancelled).toBe(true);
       } finally {
         fetchSpy.mockRestore();
+        delete process.env.BLOB_PUBLIC_BASE_URL;
+      }
+    });
+
+    it('M2: readFirstBytes gives up on a hanging Blob response with a neutral 503', async () => {
+      process.env.BLOB_PUBLIC_BASE_URL = 'https://blob.test';
+      const shortSignal = AbortSignal.timeout(20);
+      const timeoutSpy = jest
+        .spyOn(AbortSignal, 'timeout')
+        .mockReturnValue(shortSignal);
+      const fetchSpy = jest.spyOn(global, 'fetch').mockImplementation(
+        (_input, init) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () =>
+              reject(new Error('aborted')),
+            );
+          }),
+      );
+      try {
+        const attempt = blobService.readFirstBytes('media/slow.mp4', 64);
+        await expect(attempt).rejects.toBeInstanceOf(
+          ServiceUnavailableException,
+        );
+        await expect(attempt).rejects.not.toThrow('media/slow.mp4');
+        expect(timeoutSpy).toHaveBeenCalledWith(15_000);
+      } finally {
+        fetchSpy.mockRestore();
+        timeoutSpy.mockRestore();
         delete process.env.BLOB_PUBLIC_BASE_URL;
       }
     });
