@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { buildPreviewMessage, type EditorSnapshot } from '../../utils/template-studio-model';
 import type { AnchorY } from '../../utils/studio-blocks';
 import { blobRevision } from '../../utils/preview-assets';
+import type { ShortcutEvent } from '../../utils/studio-shortcuts';
 
 export type PreviewAssetSlot = 'thumbnail' | 'background' | 'ornament' | 'image' | 'music' | 'video' | 'videoPoster';
 
@@ -35,16 +36,28 @@ export interface PreviewBridgeOptions {
   replayNonce: number;
   selectedBlockId: string | null;
   selectedElementId: string | null;
+  selectedElementIds?: string[];
+  layoutLocked?: boolean;
   scrollToBlockId: string | null;
   scrollToSectionId?: string | null;
   assets: PreviewBridgeAsset[];
   onBlockSelected?: (blockId: string) => void;
   onElementTransform?: (blockId: string, elementId: string, patch: ElementTransformPatch) => void;
-  onLayerSelected?: (layerId: string | null) => void;
+  onElementsTransform?: (
+    blockId: string,
+    transforms: Array<{ elementId: string; patch: ElementTransformPatch }>,
+  ) => void;
+  onLayerSelected?: (layerId: string | null, opts?: { shiftKey: boolean; memberOnly: boolean }) => void;
+  onMultiSelect?: (blockId: string, elementIds: string[]) => void;
   /** Answer to `hitTest`: the block under the point (null = none) and y in design px. */
   onHitResult?: (blockId: string | null, yPx: number) => void;
-  /** Rect (iframe viewport px) of the selected element; null when it is not visible. */
-  onElementRect?: (elementId: string, rect: PreviewElementRect | null) => void;
+  /**
+   * Rect (iframe viewport px) of the selected element; null when it is not visible.
+   * `heights`: rendered height (design px) of each selected element, when the preview measured it.
+   */
+  onElementRect?: (elementId: string, rect: PreviewElementRect | null, heights?: Record<string, number>) => void;
+  /** A studio shortcut pressed while keyboard focus was inside the preview iframe. */
+  onPreviewKeyDown?: (ev: ShortcutEvent & { altKey: boolean }) => void;
 }
 
 export interface PreviewElementRect {
@@ -96,11 +109,28 @@ export function sanitizeHitResult(raw: unknown): { blockId: string | null; yPx: 
   return { blockId: r.blockId as string | null, yPx: r.yPx };
 }
 
-export function sanitizeElementRect(raw: unknown): { elementId: string; rect: PreviewElementRect | null } | null {
+/** Measured element heights: short ids, finite 0 < h <= 2400, at most 40; null when none usable. */
+function sanitizeHeights(raw: unknown): Record<string, number> | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out: Record<string, number> = {};
+  let n = 0;
+  for (const [id, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (n >= 40) break;
+    if (!isId(id) || typeof v !== 'number' || !Number.isFinite(v) || v <= 0 || v > 2400) continue;
+    out[id] = v;
+    n += 1;
+  }
+  return n > 0 ? out : null;
+}
+
+export function sanitizeElementRect(
+  raw: unknown,
+): { elementId: string; rect: PreviewElementRect | null; heights?: Record<string, number> } | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
   if (!isId(r.elementId)) return null;
-  if (r.rect === null) return { elementId: r.elementId, rect: null };
+  const heights = sanitizeHeights(r.heights);
+  if (r.rect === null) return heights ? { elementId: r.elementId, rect: null, heights } : { elementId: r.elementId, rect: null };
   if (!r.rect || typeof r.rect !== 'object') return null;
   const rect = r.rect as Record<string, unknown>;
   const out: Partial<PreviewElementRect> = {};
@@ -110,7 +140,78 @@ export function sanitizeElementRect(raw: unknown): { elementId: string; rect: Pr
     out[key] = v;
   }
   if ((out.width as number) < 0 || (out.height as number) < 0) return null;
-  return { elementId: r.elementId, rect: out as PreviewElementRect };
+  const res: { elementId: string; rect: PreviewElementRect; heights?: Record<string, number> } = {
+    elementId: r.elementId,
+    rect: out as PreviewElementRect,
+  };
+  if (heights) res.heights = heights;
+  return res;
+}
+
+const PREVIEW_MOD_LETTERS = new Set(['c', 'v', 'd', 'g', 'z', 'y']);
+const PREVIEW_PLAIN_KEYS = new Set(['Delete', 'Backspace', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Escape']);
+
+/**
+ * PREVIEW_KEYDOWN: only the studio's shortcut keys (Ctrl/Cmd + c/v/d/g/z/y, Delete,
+ * Backspace, arrows, Escape) with strict boolean modifiers. The preview already skips
+ * keys typed into its own editable fields, so `targetIsInput` is always false.
+ */
+export function sanitizePreviewKeydown(raw: unknown): (ShortcutEvent & { altKey: boolean }) | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.key !== 'string' || r.key.length === 0 || r.key.length > 16) return null;
+  const ctrlKey = r.ctrlKey === true;
+  const metaKey = r.metaKey === true;
+  const key = r.key.length === 1 ? r.key.toLowerCase() : r.key;
+  const allowed = key.length === 1 ? (ctrlKey || metaKey) && PREVIEW_MOD_LETTERS.has(key) : PREVIEW_PLAIN_KEYS.has(key);
+  if (!allowed) return null;
+  return { key, ctrlKey, metaKey, shiftKey: r.shiftKey === true, altKey: r.altKey === true, targetIsInput: false };
+}
+
+export function sanitizeMultiSelect(raw: unknown): { blockId: string; elementIds: string[] } | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (!isId(r.blockId) || !Array.isArray(r.elementIds)) return null;
+  const ids: string[] = [];
+  for (const item of r.elementIds) {
+    if (isId(item) && !ids.includes(item)) ids.push(item);
+    if (ids.length >= 40) break;
+  }
+  return { blockId: r.blockId, elementIds: ids };
+}
+
+export function sanitizeElementsTransform(
+  raw: unknown,
+): { blockId: string; transforms: Array<{ elementId: string; patch: ElementTransformPatch }> } | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (!isId(r.blockId) || !Array.isArray(r.transforms)) return null;
+  const transforms: Array<{ elementId: string; patch: ElementTransformPatch }> = [];
+  for (const entry of r.transforms) {
+    if (!entry || typeof entry !== 'object') continue;
+    const rec = entry as Record<string, unknown>;
+    if (!isId(rec.elementId)) continue;
+    const patch = sanitizeTransformPatch(rec.patch);
+    if (patch) transforms.push({ elementId: rec.elementId, patch });
+    if (transforms.length >= 40) break;
+  }
+  return transforms.length > 0 ? { blockId: r.blockId, transforms } : null;
+}
+
+export function sanitizeLayerSelected(
+  raw: unknown,
+): { layerId: string | null; shiftKey: boolean; memberOnly: boolean } | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const data = raw as Record<string, unknown>;
+  const payload = data.payload as Record<string, unknown> | undefined;
+  const rawId = data.layerId !== undefined ? data.layerId : payload?.layerId;
+  const shiftKey = Boolean(data.shiftKey);
+  const memberOnly = Boolean(data.memberOnly);
+  if (rawId === null || rawId === undefined) {
+    return { layerId: null, shiftKey, memberOnly };
+  }
+  if (!isId(rawId)) return null;
+  return { layerId: rawId, shiftKey, memberOnly };
 }
 
 /**
@@ -127,6 +228,8 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
     replayNonce,
     selectedBlockId,
     selectedElementId,
+    selectedElementIds = [],
+    layoutLocked = false,
     scrollToBlockId,
     scrollToSectionId = null,
     assets,
@@ -154,6 +257,8 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
             previewFocus,
             replayNonce,
             selectedLayerId: selectedElementId,
+            selectedLayerIds: selectedElementIds,
+            layoutLocked,
             scrollToSectionId,
             selectedBlockId,
             scrollToBlockId,
@@ -172,6 +277,8 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
     previewFocus,
     replayNonce,
     selectedElementId,
+    selectedElementIds,
+    layoutLocked,
     scrollToSectionId,
     selectedBlockId,
     scrollToBlockId,
@@ -200,12 +307,21 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
           if (patch) h.onElementTransform?.(data.blockId, data.elementId, patch);
           break;
         }
+        case 'PREVIEW_ELEMENTS_TRANSFORM': {
+          const res = sanitizeElementsTransform(data);
+          if (res) h.onElementsTransform?.(res.blockId, res.transforms);
+          break;
+        }
+        case 'PREVIEW_MULTI_SELECT': {
+          const res = sanitizeMultiSelect(data);
+          if (res) h.onMultiSelect?.(res.blockId, res.elementIds);
+          break;
+        }
         case 'PREVIEW_LAYER_SELECTED': {
-          // The preview posts layerId at the top level; older builds nested it in payload.
-          const payload = data.payload as Record<string, unknown> | undefined;
-          const raw = data.layerId !== undefined ? data.layerId : payload?.layerId;
-          if (raw === null || raw === undefined) h.onLayerSelected?.(null);
-          else if (isId(raw)) h.onLayerSelected?.(raw);
+          const res = sanitizeLayerSelected(data);
+          if (res) {
+            h.onLayerSelected?.(res.layerId, { shiftKey: res.shiftKey, memberOnly: res.memberOnly });
+          }
           break;
         }
         case 'PREVIEW_HIT_RESULT': {
@@ -215,7 +331,12 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
         }
         case 'PREVIEW_ELEMENT_RECT': {
           const res = sanitizeElementRect(data);
-          if (res) h.onElementRect?.(res.elementId, res.rect);
+          if (res) h.onElementRect?.(res.elementId, res.rect, res.heights);
+          break;
+        }
+        case 'PREVIEW_KEYDOWN': {
+          const key = sanitizePreviewKeydown(data);
+          if (key) h.onPreviewKeyDown?.(key);
           break;
         }
         default:

@@ -156,6 +156,7 @@ export interface NormalizedCanvasElement {
   flipY: boolean;
   hidden: boolean;
   locked: boolean;
+  groupId?: string;
   text?: string;
   bindingKey: CanvasBindingKey;
   widgetKey?: CanvasWidgetKey;
@@ -290,6 +291,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 const HEX6 = /^#[0-9a-fA-F]{6}$/;
 const HEX6_OR_8 = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;
+const GROUP_ID_PATTERN = /^[a-zA-Z0-9_-]{1,80}$/;
 
 export function isHexColorWithAlpha(v: string): boolean {
   return HEX6_OR_8.test(v);
@@ -483,6 +485,10 @@ function normalizeBlockElement(item: Record<string, unknown>, index: number): No
     flipY: Boolean(item.flipY),
     hidden: Boolean(item.hidden),
     locked: Boolean(item.locked),
+    groupId:
+      typeof item.groupId === "string" && GROUP_ID_PATTERN.test(item.groupId)
+        ? item.groupId
+        : undefined,
     text: optStr(item.text, 500),
     bindingKey: oneOf(item.bindingKey, BINDING_KEYS, "none"),
     widgetKey,

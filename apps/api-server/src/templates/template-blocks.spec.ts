@@ -865,4 +865,26 @@ describe('studio saves blocks through template versions', () => {
       data: { config },
     });
   });
+
+  describe('Fase C1: groupId validation', () => {
+    it('accepts valid groupId on block elements and preserves legacy elements without groupId', () => {
+      const cfg = blocksConfig();
+      cfg.blocks[0].elements = [
+        el('e1', { groupId: 'grp_hero_1' }),
+        el('e2', { groupId: 'grp-hero-1' }),
+        el('e3'),
+      ];
+      expect(dtoErrors(cfg)).toEqual([]);
+    });
+
+    it('rejects groupId with unsafe characters or length > 80', () => {
+      const badChars = blocksConfig();
+      badChars.blocks[0].elements = [el('e1', { groupId: 'grp<script>' })];
+      expect(dtoErrors(badChars).length).toBeGreaterThan(0);
+
+      const tooLong = blocksConfig();
+      tooLong.blocks[0].elements = [el('e1', { groupId: 'g'.repeat(81) })];
+      expect(dtoErrors(tooLong).length).toBeGreaterThan(0);
+    });
+  });
 });

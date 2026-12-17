@@ -1,0 +1,171 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import type { CanvasElement, TemplateConfigV1 } from './template-studio-model';
+import {
+  CLIPBOARD_STORAGE_KEY,
+  serializeClipboardElements,
+  parseClipboardElements,
+  copyElementsToSession,
+  readElementsFromSession,
+  preparePastedElements,
+  preparePaste,
+  readClipboardFromSession,
+} from './studio-clipboard';
+
+const mk = (id: string, over: Partial<CanvasElement> = {}): CanvasElement => ({
+  id,
+  kind: 'text',
+  label: id,
+  scope: 'page',
+  positionMode: 'free',
+  x: 40,
+  y: 80,
+  width: 120,
+  heightPx: 40,
+  zIndex: 1,
+  opacity: 1,
+  ...over,
+});
+
+function memoryStorage(): Storage {
+  const map = new Map<string, string>();
+  return {
+    get length() {
+      return map.size;
+    },
+    clear() {
+      map.clear();
+    },
+    getItem(k: string) {
+      return map.get(k) ?? null;
+    },
+    key(i: number) {
+      return Array.from(map.keys())[i] ?? null;
+    },
+    removeItem(k: string) {
+      map.delete(k);
+    },
+    setItem(k: string, v: string) {
+      map.set(k, v);
+    },
+  };
+}
+
+test('clipboard serialize/parse round-trips elements and rejects malformed JSON safely', () => {
+  const els = [mk('e1', { groupId: 'grp_1' }), mk('e2', { groupId: 'grp_1' })];
+  const raw = serializeClipboardElements(els);
+  const parsed = parseClipboardElements(raw);
+  assert.strictEqual(parsed.length, 2);
+  assert.strictEqual(parsed[0]!.groupId, 'grp_1');
+
+  assert.deepStrictEqual(parseClipboardElements(null), []);
+  assert.deepStrictEqual(parseClipboardElements('not-json'), []);
+  assert.deepStrictEqual(parseClipboardElements('{"version":1,"elements":[123]}'), []);
+});
+
+test('copyElementsToSession and readElementsFromSession persist across templates in one session', () => {
+  const store = memoryStorage();
+  const count = copyElementsToSession([mk('a'), mk('b')], store);
+  assert.strictEqual(count, 2);
+  assert.ok(store.getItem(CLIPBOARD_STORAGE_KEY));
+
+  const read = readElementsFromSession(store);
+  assert.deepStrictEqual(
+    read.map((e) => e.id),
+    ['a', 'b'],
+  );
+});
+
+test('preparePastedElements remaps ids & groupIds, offsets free elements, skips duplicate widgets', () => {
+  const existingConfig = {
+    version: 1,
+    layoutMode: 'blocks',
+    blocks: [
+      {
+        id: 'blk_1',
+        kind: 'custom',
+        label: 'Bagian',
+        height: { mode: 'auto' },
+        elements: [mk('w1', { kind: 'widget', widgetKey: 'rsvp' })],
+      },
+    ],
+  } as unknown as TemplateConfigV1;
+
+  const source = [
+    mk('e1', { groupId: 'grp_old', x: 50, y: 60 }),
+    mk('e2', { groupId: 'grp_old', x: 100, y: 120 }),
+    mk('w_dup', { kind: 'widget', widgetKey: 'rsvp' }),
+    mk('w_new', { kind: 'widget', widgetKey: 'countdown', positionMode: 'flow' }),
+  ];
+
+  const pasted = preparePastedElements(source, existingConfig, 16);
+  // Duplicate rsvp widget skipped -> 3 elements pasted
+  assert.strictEqual(pasted.length, 3);
+  assert.notStrictEqual(pasted[0]!.id, 'e1');
+  assert.notStrictEqual(pasted[1]!.id, 'e2');
+  // Group members keep shared groupId, remapped to a fresh id
+  assert.ok(pasted[0]!.groupId);
+  assert.notStrictEqual(pasted[0]!.groupId, 'grp_old');
+  assert.strictEqual(pasted[0]!.groupId, pasted[1]!.groupId);
+  // Free elements offset by 16px; flow element not offset
+  assert.strictEqual(pasted[0]!.x, 66);
+  assert.strictEqual(pasted[0]!.y, 76);
+  assert.strictEqual(pasted[2]!.widgetKey, 'countdown');
+});
+
+const emptyConfig = (): TemplateConfigV1 =>
+  ({
+    version: 1,
+    layoutMode: 'blocks',
+    blocks: [{ id: 'blk_1', kind: 'custom', label: 'Bagian', height: { mode: 'auto' }, elements: [] }],
+  }) as unknown as TemplateConfigV1;
+
+test('clipboard records the source template; old payloads read as unknown source (I5)', () => {
+  const store = memoryStorage();
+  copyElementsToSession([mk('a')], store, 'tpl_A');
+  assert.deepStrictEqual(readClipboardFromSession(store).sourceTemplateId, 'tpl_A');
+  store.setItem(CLIPBOARD_STORAGE_KEY, JSON.stringify({ version: 1, elements: [mk('b')] }));
+  const legacy = readClipboardFromSession(store);
+  assert.strictEqual(legacy.sourceTemplateId, null);
+  assert.strictEqual(legacy.elements.length, 1);
+});
+
+test('cross-template paste skips elements bound to template assets; same template keeps them (I5)', () => {
+  const source = [
+    mk('photo', { kind: 'photoFrame', imageAssetOrder: 3 }),
+    mk('video', { kind: 'video', videoAssetOrder: 0 }),
+    mk('orn', { kind: 'ornament', assetOrder: 1 }),
+    mk('txt'),
+    mk('emptyPhoto', { kind: 'photoFrame' }),
+  ];
+  const cross = preparePaste(source, emptyConfig(), { offsetPx: 16, crossTemplate: true });
+  assert.deepStrictEqual(cross.elements.map((e) => e.label), ['txt', 'emptyPhoto']);
+  assert.strictEqual(cross.skippedAssets, 3);
+  assert.strictEqual(cross.skippedWidgets, 0);
+
+  const same = preparePaste(source, emptyConfig(), { offsetPx: 16, crossTemplate: false });
+  assert.strictEqual(same.elements.length, 5);
+  assert.strictEqual(same.elements[0]!.imageAssetOrder, 3);
+  assert.strictEqual(same.skippedAssets, 0);
+});
+
+test('paste reports skipped widgets and un-hides pasted elements (M10)', () => {
+  const config = emptyConfig();
+  (config.blocks![0]!.elements as unknown[]).push(mk('w1', { kind: 'widget', widgetKey: 'rsvp' }));
+  const res = preparePaste([mk('w2', { kind: 'widget', widgetKey: 'rsvp' }), mk('h', { hidden: true })], config, {
+    offsetPx: 32,
+    crossTemplate: false,
+  });
+  assert.strictEqual(res.skippedWidgets, 1);
+  assert.strictEqual(res.elements.length, 1);
+  assert.strictEqual(res.elements[0]!.hidden, undefined);
+  assert.strictEqual(res.elements[0]!.x, 72);
+});
+
+test('clipboard parsing drops elements with unknown kinds or non-finite geometry (M9)', () => {
+  const raw = JSON.stringify({
+    version: 1,
+    elements: [mk('ok'), mk('badKind', { kind: 'script' as never }), mk('badX', { x: 'abc' as never }), mk('nanW', { width: null as never })],
+  });
+  assert.deepStrictEqual(parseClipboardElements(raw).map((e) => e.id), ['ok']);
+});

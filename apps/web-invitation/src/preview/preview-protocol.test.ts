@@ -30,7 +30,10 @@ import {
   parsePreviewElementRect,
   buildPreviewHitResult,
   buildPreviewElementRect,
+  buildPreviewKeydown,
+  previewKeyPreventsDefault,
 } from './preview-protocol';
+import { normalizeConfig } from '../utils/config-normalizer';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -447,6 +450,50 @@ test('PREVIEW_ELEMENT_RECT round-trips; null rect means hidden; bad numbers reje
   assert.strictEqual(parsePreviewElementRect({ type: 'PREVIEW_ELEMENT_RECT', version: 1, elementId: '', rect: null }), null);
 });
 
+test('PREVIEW_ELEMENT_RECT carries measured element heights; bad entries are dropped (I6)', () => {
+  const msg = buildPreviewElementRect('el_a', { x: 1, y: 2, width: 3, height: 4 }, { el_a: 42.5, el_b: 18 });
+  assert.deepStrictEqual(msg.heights, { el_a: 42.5, el_b: 18 });
+  assert.deepStrictEqual(parsePreviewElementRect(msg), msg);
+  assert.strictEqual('heights' in buildPreviewElementRect('el_a', null, {}), false);
+  const parsed = parsePreviewElementRect({
+    type: 'PREVIEW_ELEMENT_RECT',
+    version: 1,
+    elementId: 'el_a',
+    rect: null,
+    heights: { el_a: 30, bad: Number.NaN, neg: -1, huge: 99999, ['x'.repeat(121)]: 5 },
+  });
+  assert.deepStrictEqual(parsed?.heights, { el_a: 30 });
+  const notObject = parsePreviewElementRect({ type: 'PREVIEW_ELEMENT_RECT', version: 1, elementId: 'el_a', rect: null, heights: 'x' });
+  assert.strictEqual(notObject && 'heights' in notObject, false);
+});
+
+test('PREVIEW_KEYDOWN forwards only the studio shortcut set, never from editable targets (I3)', () => {
+  const base = { ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, targetIsEditable: false };
+  assert.deepStrictEqual(buildPreviewKeydown({ ...base, key: 'G', ctrlKey: true, shiftKey: true }), {
+    type: 'PREVIEW_KEYDOWN',
+    version: 1,
+    key: 'g',
+    ctrlKey: true,
+    metaKey: false,
+    shiftKey: true,
+    altKey: false,
+  });
+  assert.strictEqual(buildPreviewKeydown({ ...base, key: 'c', metaKey: true })?.key, 'c');
+  assert.strictEqual(buildPreviewKeydown({ ...base, key: 'Delete' })?.key, 'Delete');
+  assert.strictEqual(buildPreviewKeydown({ ...base, key: 'ArrowUp', shiftKey: true })?.shiftKey, true);
+  assert.strictEqual(buildPreviewKeydown({ ...base, key: 'Escape' })?.key, 'Escape');
+  // Letters need Ctrl/Cmd; other keys are never forwarded.
+  assert.strictEqual(buildPreviewKeydown({ ...base, key: 'c' }), null);
+  assert.strictEqual(buildPreviewKeydown({ ...base, key: 'a', ctrlKey: true }), null);
+  assert.strictEqual(buildPreviewKeydown({ ...base, key: 'Enter' }), null);
+  assert.strictEqual(buildPreviewKeydown({ ...base, key: 'Delete', targetIsEditable: true }), null);
+  // Browser defaults: find-next/bookmark always, page scroll only while something is selected.
+  assert.strictEqual(previewKeyPreventsDefault(buildPreviewKeydown({ ...base, key: 'g', ctrlKey: true })!, false), true);
+  assert.strictEqual(previewKeyPreventsDefault(buildPreviewKeydown({ ...base, key: 'ArrowDown' })!, false), false);
+  assert.strictEqual(previewKeyPreventsDefault(buildPreviewKeydown({ ...base, key: 'ArrowDown' })!, true), true);
+  assert.strictEqual(previewKeyPreventsDefault(buildPreviewKeydown({ ...base, key: 'c', ctrlKey: true })!, true), false);
+});
+
 // ── Video assets (Fase B3) ────────────────────────────────────────────────────
 
 const MB = 1024 * 1024;
@@ -529,4 +576,90 @@ test('asset rev: a short string passes through, anything else rejects the messag
   assert.ok(withAssets([{ slot: 'video', order: 0, blob: sizedBlob('video/mp4', 10) }]));
   assert.equal(withAssets([asset(12)]), null);
   assert.equal(withAssets([asset('x'.repeat(65))]), null);
+});
+
+test('Fase C1: parsePreviewMessage validates selectedLayerIds and layoutLocked', () => {
+  const base = validMessage();
+  const parsed = parsePreviewMessage({
+    ...base,
+    payload: {
+      ...base.payload,
+      selectedLayerIds: ['el_1', 'el_2'],
+      layoutLocked: true,
+    },
+  });
+  assert.ok(parsed);
+  assert.deepEqual(parsed.payload.selectedLayerIds, ['el_1', 'el_2']);
+  assert.equal(parsed.payload.layoutLocked, true);
+
+  const sanitized = parsePreviewMessage({
+    ...base,
+    payload: {
+      ...base.payload,
+      selectedLayerIds: ['el_1', 123, '', 'x'.repeat(121), 'el_2'],
+      layoutLocked: 'yes',
+    },
+  });
+  assert.ok(sanitized);
+  assert.deepEqual(sanitized.payload.selectedLayerIds, ['el_1', 'el_2']);
+  assert.equal(sanitized.payload.layoutLocked, undefined);
+});
+
+test('Fase C1: normalizeConfig preserves valid groupId, drops invalid groupId, and keeps legacy elements without groupId', () => {
+  const normalized = normalizeConfig({
+    ...validConfig(),
+    layoutMode: 'blocks',
+    blocks: [
+      {
+        id: 'b_cover',
+        kind: 'cover',
+        label: 'Sampul',
+        height: { mode: 'screen' },
+        elements: [
+          {
+            id: 'e1',
+            kind: 'text',
+            label: 'Judul',
+            scope: 'page',
+            positionMode: 'free',
+            x: 10,
+            y: 20,
+            width: 200,
+            zIndex: 1,
+            opacity: 1,
+            groupId: 'grp_01',
+          },
+          {
+            id: 'e2',
+            kind: 'text',
+            label: 'Bad Group',
+            scope: 'page',
+            positionMode: 'free',
+            x: 10,
+            y: 60,
+            width: 200,
+            zIndex: 1,
+            opacity: 1,
+            groupId: 'bad<script>',
+          },
+          {
+            id: 'e3',
+            kind: 'text',
+            label: 'Legacy No Group',
+            scope: 'page',
+            positionMode: 'free',
+            x: 10,
+            y: 100,
+            width: 200,
+            zIndex: 1,
+            opacity: 1,
+          },
+        ],
+      },
+    ],
+  });
+  const els = normalized.blocks?.[0]?.elements ?? [];
+  assert.equal(els[0].groupId, 'grp_01');
+  assert.equal(els[1].groupId, undefined);
+  assert.equal(els[2].groupId, undefined);
 });

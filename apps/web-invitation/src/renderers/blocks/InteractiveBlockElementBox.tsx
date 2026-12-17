@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BLOCK_LIMITS } from '../../utils/config-normalizer';
 import { autoDesignHeightPx } from './block-layout';
-import type { ElementTransformPatch, FreeElementBoxProps } from './BlocksRenderer';
+import type { ElementTransformEntry, ElementTransformPatch, FreeElementBoxProps } from './BlocksRenderer';
 import { FocalOverrideContext, type FocalOverride } from './PhotoFrame';
 import { focalAfterDrag, focalSettled, nextCropMode, panAxes, pointerActionFor, roundFocal } from './photo-focal';
 import {
@@ -19,9 +19,14 @@ import {
   type HandleId,
   type Rect,
 } from './drag-math';
-
-/** Height assumed when an element has no `heightPx` and cannot be measured; same value `block-layout` uses. */
-const ESTIMATED_ELEMENT_HEIGHT_PX = 60;
+import { isOutOfBounds, snapMoveRect, snapResizeRect, type BoxRect } from './snap-math';
+import {
+  clampGroupDelta,
+  elementHeightPx,
+  groupDropTransforms,
+  measureElementHeights,
+  resolveMovingElements,
+} from './group-drag';
 /** Frame width in design px (see `BLOCK_LIMITS.refWidth`). */
 const FRAME_WIDTH_PX = BLOCK_LIMITS.refWidth;
 const MIN_FONT_SIZE_PX = 10;
@@ -54,7 +59,7 @@ function designHeightOf(block: FreeElementBoxProps['block']): number {
 
 /**
  * Preview-only free element box: px based, scale aware. Emits `onTransformElement`
- * once, on pointer-up, with a patch in design px.
+ * (or `onTransformElements` for multi-selection) once, on pointer-up, with design-px patches.
  */
 export function InteractiveBlockElementBox({
   block,
@@ -63,8 +68,14 @@ export function InteractiveBlockElementBox({
   scale,
   isPreview,
   isSelected,
+  selectedIds,
+  layoutLocked,
+  multiDragDelta,
   onSelect,
+  onGuidesChange,
+  onMultiDragDelta,
   onTransformElement,
+  onTransformElements,
   children,
 }: FreeElementBoxProps) {
   const [live, setLive] = useState<LiveRect | null>(null);
@@ -72,22 +83,36 @@ export function InteractiveBlockElementBox({
   const [liveFocal, setLiveFocal] = useState<FocalOverride | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
-  const canEdit = isPreview && element.positionMode === 'free' && !element.locked;
-  const cropActive = cropMode && canEdit && isSelected;
+  const canEdit = isPreview && element.positionMode === 'free' && !element.locked && !layoutLocked;
+  const cropActive = cropMode && canEdit && isSelected && selectedIds.length <= 1;
   const cropCtx = (canPan = true) => ({
     canEdit,
-    isSelected,
+    isSelected: isSelected && selectedIds.length <= 1,
     isPhoto: element.kind === 'photoFrame',
     hasImage: Boolean(rootRef.current?.querySelector('img')),
     canPan,
   });
   const [settling, setSettling] = useState(false);
+  // Rendered height (design px) of an auto-height element, for the out-of-bounds badge.
+  const [measuredHeight, setMeasuredHeight] = useState<number | undefined>(undefined);
+
+  useEffect(() => {
+    const node = rootRef.current;
+    if (!isPreview || !isSelected || !node || !(scale > 0) || typeof ResizeObserver === 'undefined') return;
+    // Fires once on observe and again whenever the rendered box changes size.
+    const observer = new ResizeObserver(() => {
+      const next = node.offsetHeight / scale;
+      if (next > 0) setMeasuredHeight((cur) => (cur !== undefined && Math.abs(cur - next) <= 0.5 ? cur : next));
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [isPreview, isSelected, scale]);
 
   // Crop mode never outlives the selection (studio Escape / chrome clicks do not reach this iframe).
   useEffect(() => {
     setCropMode((cur) => nextCropMode(cur, cropCtx(), 'sync'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canEdit, isSelected]);
+  }, [canEdit, isSelected, selectedIds.length]);
 
   // Keep the live focal after pointer-up until the committed value round-trips back (or 1 s).
   useEffect(() => {
@@ -110,7 +135,10 @@ export function InteractiveBlockElementBox({
     const exit = (event: 'escape' | 'outside' | 'blur') =>
       setCropMode((cur) => nextCropMode(cur, cropCtx(), event));
     const onKey = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') exit('escape');
+      if (ev.key !== 'Escape') return;
+      // Escape only leaves crop mode: keep it from reaching the studio (which would clear the selection).
+      ev.stopPropagation();
+      exit('escape');
     };
     const onDown = (ev: PointerEvent) => {
       if (ev.target instanceof Node && rootRef.current?.contains(ev.target)) return;
@@ -129,7 +157,7 @@ export function InteractiveBlockElementBox({
 
   const startPan = (e: React.PointerEvent<HTMLElement>) => {
     e.stopPropagation();
-    onSelect?.(element.id);
+    onSelect?.(element.id, { shiftKey: e.shiftKey });
     if (e.button > 0) return;
     e.preventDefault();
     setSettling(false);
@@ -183,7 +211,13 @@ export function InteractiveBlockElementBox({
     window.addEventListener('pointercancel', handleUp);
   };
 
-  const onDoubleClick = () => {
+  const onDoubleClick = (e: React.MouseEvent<HTMLElement>) => {
+    e.stopPropagation();
+    // Fase C1.4: double-clicking a grouped element while the whole group is selected enters the group.
+    if (element.groupId && selectedIds.length > 1) {
+      onSelect?.(element.id, { memberOnly: true });
+      return;
+    }
     const img = rootRef.current?.querySelector('img');
     const axes = panAxes({
       boxW: element.width,
@@ -198,20 +232,20 @@ export function InteractiveBlockElementBox({
   const startDrag = (e: React.PointerEvent<HTMLElement>, mode: DragMode) => {
     if (!isPreview) return;
     e.stopPropagation();
-    onSelect?.(element.id);
+    const keepMultiOnDown = mode === 'move' && !e.shiftKey && isSelected && selectedIds.length > 1;
+    if (!keepMultiOnDown) {
+      onSelect?.(element.id, { shiftKey: e.shiftKey });
+    }
     if (!canEdit || e.button > 0) return;
     e.preventDefault();
 
     const start = { clientX: e.clientX, clientY: e.clientY };
     const resizeMode = resizeModeOf(element.kind);
     const isText = resizeMode === 'text';
-    const measured = rootRef.current && scale > 0 ? rootRef.current.offsetHeight / scale : 0;
-    const baseHeight =
-      element.heightPx !== undefined && element.heightPx > 0
-        ? element.heightPx
-        : measured > 0
-          ? measured
-          : ESTIMATED_ELEMENT_HEIGHT_PX;
+    // Rendered heights (design px): text and other auto-height elements have no heightPx.
+    const measuredHeights = measureElementHeights(rootRef.current?.closest('[data-block-id]'), scale);
+    const ownMeasured = rootRef.current && scale > 0 ? rootRef.current.offsetHeight / scale : 0;
+    const baseHeight = elementHeightPx(element, ownMeasured);
     const base: Rect = {
       x: element.x,
       y: element.y,
@@ -223,6 +257,31 @@ export function InteractiveBlockElementBox({
     const designHeight = designHeightOf(block);
     // Auto blocks grow with content: no block-derived upper bound for y.
     const clampHeight = block.height.mode === 'auto' ? null : designHeight;
+    const frame = { width: FRAME_WIDTH_PX, height: clampHeight };
+
+    const movingElements =
+      mode === 'move'
+        ? resolveMovingElements(block.elements, element, selectedIds, { shiftKey: e.shiftKey, isSelected })
+        : [element];
+    const movingIdSet = new Set(movingElements.map((el) => el.id));
+    const movingIds = movingElements.map((el) => el.id);
+    const movingRects = movingElements.map((el) => ({
+      x: el.x,
+      y: el.y,
+      width: el.width,
+      height: el.id === element.id ? baseHeight : elementHeightPx(el, measuredHeights.get(el.id)),
+    }));
+
+    const siblings: BoxRect[] = block.elements
+      .filter((el) => el.positionMode === 'free' && !el.hidden && !movingIdSet.has(el.id))
+      .map((el) => ({
+        x: el.x,
+        y: el.y,
+        width: el.width,
+        height: elementHeightPx(el, measuredHeights.get(el.id)),
+        rotation: el.rotation ?? 0,
+      }));
+
     const rect = rootRef.current?.getBoundingClientRect();
     const center = rect
       ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
@@ -235,10 +294,24 @@ export function InteractiveBlockElementBox({
       const dyC = ev.clientY - start.clientY;
       if (mode === 'move') {
         const p = applyMove({ x: base.x, y: base.y }, { dx: dxC, dy: dyC }, scale);
-        const c = clampIntoFrame({ ...p, width: base.width, height: base.height }, FRAME_WIDTH_PX, clampHeight);
+        const snapped = snapMoveRect(
+          { x: p.x, y: p.y, width: base.width, height: base.height, rotation: base.rotation },
+          siblings,
+          frame,
+          { disabled: ev.altKey },
+        );
+        onGuidesChange?.(snapped.guides);
+        if (movingElements.length > 1) {
+          // One delta for the whole set, clamped on the combined box, so the shape never distorts.
+          const d = clampGroupDelta(movingRects, snapped.x - base.x, snapped.y - base.y, FRAME_WIDTH_PX, clampHeight);
+          onMultiDragDelta?.({ dx: d.dx, dy: d.dy, ids: movingIds });
+          return { ...base, x: base.x + d.dx, y: base.y + d.dy };
+        }
+        const c = clampIntoFrame({ x: snapped.x, y: snapped.y, width: base.width, height: base.height }, FRAME_WIDTH_PX, clampHeight);
         return { ...base, x: c.x, y: c.y };
       }
       if (mode === 'rotate') {
+        onGuidesChange?.([]);
         return { ...base, rotation: applyRotate(center, { x: ev.clientX, y: ev.clientY }) };
       }
       // The box is mirrored on screen when flipped; resolve the side that was really grabbed.
@@ -252,10 +325,23 @@ export function InteractiveBlockElementBox({
         const fontSize = Math.min(MAX_FONT_SIZE_PX, Math.max(MIN_FONT_SIZE_PX, Math.round(baseFont * raw)));
         textFactor = fontSize / baseFont;
         if (Math.abs(textFactor - raw) > 1e-6) {
-          // Clamped: the box follows the clamped factor instead of the pointer.
           const w = Math.max(1, Math.round(base.width * textFactor));
           next = applyResizeBox(base, handle, { dx: dxC, dy: dyC }, scale, { keepRatio, minW: w, maxW: w });
         }
+        onGuidesChange?.([]);
+      } else {
+        const snapped = snapResizeRect(base, next, handle, siblings, frame, {
+          disabled: ev.altKey,
+          keepRatio: resizeMode === 'box' && keepRatio,
+        });
+        next = {
+          x: snapped.rect.x,
+          y: snapped.rect.y,
+          width: snapped.rect.width,
+          height: snapped.rect.height,
+          rotation: base.rotation,
+        };
+        onGuidesChange?.(snapped.guides);
       }
       const c = clampIntoFrame(next, FRAME_WIDTH_PX, clampHeight);
       return { x: c.x, y: c.y, width: next.width, height: next.height, rotation: base.rotation, textFactor };
@@ -273,7 +359,30 @@ export function InteractiveBlockElementBox({
       window.removeEventListener('pointerup', handleUp);
       window.removeEventListener('pointercancel', handleUp);
       setLive(null);
-      if (!moved || !latest || !onTransformElement) return;
+      onGuidesChange?.([]);
+      onMultiDragDelta?.(null);
+      if (!moved) {
+        if (keepMultiOnDown) {
+          onSelect?.(element.id, { shiftKey: false });
+        }
+        return;
+      }
+      if (!latest) return;
+
+      if (mode === 'move' && movingElements.length > 1 && onTransformElements) {
+        const heights = new Map(movingElements.map((el, i) => [el.id, movingRects[i]!.height]));
+        const transforms: ElementTransformEntry[] = groupDropTransforms(
+          movingElements,
+          heights,
+          latest.x - base.x,
+          latest.y - base.y,
+          designHeight,
+        );
+        onTransformElements(block.id, transforms);
+        return;
+      }
+
+      if (!onTransformElement) return;
       const patch: ElementTransformPatch = {};
       if (mode === 'move') {
         patch.x = latest.x;
@@ -298,12 +407,21 @@ export function InteractiveBlockElementBox({
     window.addEventListener('pointercancel', handleUp);
   };
 
-  const x = live?.x ?? element.x;
-  const y = live?.y ?? element.y;
+  const followerDx = !live && multiDragDelta ? multiDragDelta.dx : 0;
+  const followerDy = !live && multiDragDelta ? multiDragDelta.dy : 0;
+  const x = (live?.x ?? element.x) + followerDx;
+  const y = (live?.y ?? element.y) + followerDy;
   const width = live?.width ?? element.width;
   const liveHeight = live && resizeModeOf(element.kind) === 'box' ? live.height : undefined;
   const textFactor = live?.textFactor;
   const rotation = live?.rotation ?? element.rotation ?? 0;
+
+  const effectiveHeight = liveHeight ?? elementHeightPx(element, measuredHeight);
+  const blockHForOob = block.height.mode === 'auto' ? null : designHeightOf(block);
+  const showOobBadge =
+    isPreview &&
+    isSelected &&
+    isOutOfBounds({ x, y, width, height: effectiveHeight, rotation }, FRAME_WIDTH_PX, blockHForOob);
 
   const transforms: string[] = [];
   if (rotation) transforms.push(`rotate(${rotation}deg)`);
@@ -313,9 +431,10 @@ export function InteractiveBlockElementBox({
   return (
     <div
       ref={rootRef}
-      className={`gt-free-el gt-free-el--interactive${isSelected ? ' gt-free-el--selected' : ''}${cropActive ? ' gt-free-el--crop' : ''}`}
+      className={`gt-free-el gt-free-el--interactive${isSelected ? ' gt-free-el--selected' : ''}${cropActive ? ' gt-free-el--crop' : ''}${element.groupId && isSelected ? ' gt-free-el--grouped' : ''}`}
       data-element-id={element.id}
       data-locked={element.locked ? 'true' : undefined}
+      data-group-id={element.groupId ?? undefined}
       style={{
         position: 'absolute',
         left: `${box.left + (x - element.x) * scale}px`,
@@ -350,7 +469,12 @@ export function InteractiveBlockElementBox({
       >
         <FocalOverrideContext.Provider value={liveFocal}>{children}</FocalOverrideContext.Provider>
       </div>
-      {isPreview && isSelected && canEdit && !cropActive && (
+      {showOobBadge && (
+        <span className="gt-oob-badge" role="status">
+          Keluar batas
+        </span>
+      )}
+      {isPreview && isSelected && canEdit && !cropActive && selectedIds.length <= 1 && (
         <>
           {handlesFor(resizeModeOf(element.kind)).map((h) => (
             <span

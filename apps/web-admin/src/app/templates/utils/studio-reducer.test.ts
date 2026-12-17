@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { studioReducer, createStudioState, previewTransformAction, type StudioState, type StudioAction } from './studio-reducer';
+import { studioReducer, createStudioState, pasteResult, previewTransformAction, type StudioState, type StudioAction } from './studio-reducer';
 import { createBlock, type StudioBlock } from './studio-blocks';
 import type { CanvasElement, TemplateConfigV1 } from './template-studio-model';
 
@@ -260,4 +260,171 @@ test('each preview drag (one transform on pointer-up) is its own undo step', () 
   assert.strictEqual(s.past.length, 2);
   s = run(s, { type: 'undo' });
   assert.strictEqual(find(s, 'b1').elements[0].x, 50);
+});
+
+test('Fase C1: multi-select, group/ungroup, click selects group, double-click selects member', () => {
+  const c = {
+    version: 1,
+    layoutMode: 'blocks',
+    blocks: [
+      blk('cover', 'cover'),
+      blk('b1', 'custom', [
+        el('e1', { x: 20, y: 20 }),
+        el('e2', { x: 100, y: 20 }),
+        el('f1', { positionMode: 'flow', x: 0, y: 0 }),
+      ]),
+    ],
+  } as unknown as TemplateConfigV1;
+  let s = createStudioState({ name: 'T', config: c });
+
+  s = run(
+    s,
+    { type: 'selectElement', blockId: 'b1', elementId: 'e1' },
+    { type: 'toggleSelectElement', blockId: 'b1', elementId: 'e2' },
+  );
+  assert.deepStrictEqual(s.selectedElementIds, ['e1', 'e2']);
+
+  s = run(s, { type: 'groupSelection' });
+  const g1 = find(s, 'b1').elements.find((e) => e.id === 'e1')!.groupId;
+  const g2 = find(s, 'b1').elements.find((e) => e.id === 'e2')!.groupId;
+  assert.ok(g1 && g1 === g2);
+
+  s = run(s, { type: 'clearSelection' }, { type: 'selectElement', blockId: 'b1', elementId: 'e2' });
+  assert.deepStrictEqual(s.selectedElementIds, ['e2', 'e1']);
+
+  s = run(s, { type: 'selectElement', blockId: 'b1', elementId: 'e2', memberOnly: true });
+  assert.deepStrictEqual(s.selectedElementIds, ['e2']);
+
+  s = run(s, { type: 'ungroupSelection' });
+  assert.strictEqual(find(s, 'b1').elements.find((e) => e.id === 'e1')!.groupId, undefined);
+  assert.strictEqual(find(s, 'b1').elements.find((e) => e.id === 'e2')!.groupId, undefined);
+});
+
+test('Fase C1: batch updateElements, multi-delete, multi-duplicate, pasteElements, duplicateBlock, layoutLocked', () => {
+  const c = {
+    version: 1,
+    layoutMode: 'blocks',
+    blocks: [
+      blk('cover', 'cover'),
+      blk('b1', 'custom', [el('e1', { x: 20, y: 20 }), el('e2', { x: 80, y: 40 })]),
+    ],
+  } as unknown as TemplateConfigV1;
+  let s = createStudioState({ name: 'T', config: c });
+
+  s = run(
+    s,
+    { type: 'selectElements', blockId: 'b1', elementIds: ['e1', 'e2'] },
+    {
+      type: 'updateElements',
+      blockId: 'b1',
+      patches: [
+        { elementId: 'e1', patch: { color: '#ff0000' } },
+        { elementId: 'e2', patch: { color: '#ff0000' } },
+      ],
+    },
+  );
+  assert.strictEqual(s.past.length, 1);
+  assert.strictEqual(find(s, 'b1').elements[0]!.color, '#ff0000');
+  assert.strictEqual(find(s, 'b1').elements[1]!.color, '#ff0000');
+
+  s = run(s, { type: 'toggleLayoutLock' });
+  assert.strictEqual(s.layoutLocked, true);
+  s = run(s, { type: 'nudge', dx: 10, dy: 0 });
+  assert.strictEqual(find(s, 'b1').elements[0]!.x, 20);
+
+  s = run(s, { type: 'toggleLayoutLock', locked: false }, { type: 'nudge', dx: 10, dy: 5 });
+  assert.strictEqual(find(s, 'b1').elements[0]!.x, 30);
+  assert.strictEqual(find(s, 'b1').elements[1]!.x, 90);
+
+  s = run(s, { type: 'duplicateElement' });
+  assert.strictEqual(find(s, 'b1').elements.length, 4);
+  assert.strictEqual(s.selectedElementIds.length, 2);
+
+  s = run(s, { type: 'removeElement' });
+  assert.strictEqual(find(s, 'b1').elements.length, 2);
+  assert.deepStrictEqual(s.selectedElementIds, []);
+
+  s = run(s, { type: 'duplicateBlock', blockId: 'b1' });
+  assert.strictEqual(s.snapshot.config.blocks!.length, 3);
+  assert.ok(s.selectedBlockId && s.selectedBlockId !== 'b1');
+
+  s = run(s, { type: 'pasteElements', elements: [el('p1', { x: 50, y: 50 })], blockId: 'b1' });
+  assert.strictEqual(find(s, 'b1').elements.length, 3);
+  assert.deepStrictEqual(s.selectedElementIds, ['p1']);
+});
+
+function c1State(elements: CanvasElement[]): StudioState {
+  const config = {
+    version: 1,
+    layoutMode: 'blocks',
+    blocks: [blk('cover', 'cover'), blk('b1', 'custom', elements)],
+  } as unknown as TemplateConfigV1;
+  return createStudioState({ name: 'T', config });
+}
+const elOf = (s: StudioState, id: string) => find(s, 'b1').elements.find((e) => e.id === id);
+
+test('review M5: preview transforms skip locked and flow elements and everything while the layout is locked', () => {
+  let s = c1State([el('e1'), el('lk', { locked: true }), el('fl', { positionMode: 'flow' })]);
+  s = run(s, previewTransformAction('b1', 'lk', { x: 99 }), previewTransformAction('b1', 'fl', { x: 99 }));
+  assert.strictEqual(elOf(s, 'lk')!.x, 10);
+  assert.strictEqual(elOf(s, 'fl')!.x, 10);
+  assert.strictEqual(s.past.length, 0);
+  s = run(s, {
+    type: 'updateElements',
+    blockId: 'b1',
+    fromPreview: true,
+    patches: [
+      { elementId: 'e1', patch: { x: 40 } },
+      { elementId: 'lk', patch: { x: 40 } },
+    ],
+  });
+  assert.strictEqual(elOf(s, 'e1')!.x, 40);
+  assert.strictEqual(elOf(s, 'lk')!.x, 10);
+  s = run(s, { type: 'toggleLayoutLock', locked: true }, previewTransformAction('b1', 'e1', { x: 70 }));
+  assert.strictEqual(elOf(s, 'e1')!.x, 40);
+  // Studio-side edits (inspector) are not filtered.
+  s = run(s, { type: 'updateElement', blockId: 'b1', elementId: 'lk', patch: { color: '#000000' } });
+  assert.strictEqual(elOf(s, 'lk')!.color, '#000000');
+});
+
+test('review M8: pasteResult reports the elements that actually fit', () => {
+  const full = Array.from({ length: 39 }, (_, i) => el(`x${i}`));
+  const s = c1State(full);
+  const res = pasteResult(s.snapshot.config, 'b1', [el('p1'), el('p2'), el('p3')]);
+  assert.strictEqual(res.targetId, 'b1');
+  assert.deepStrictEqual(res.addedIds, ['p1']);
+  const after = run(s, { type: 'pasteElements', elements: [el('p1'), el('p2')], blockId: 'b1' });
+  assert.deepStrictEqual(after.selectedElementIds, ['p1']);
+});
+
+test('review M12: groups left with fewer than 2 free members are dissolved', () => {
+  let s = c1State([el('a', { groupId: 'g' }), el('b', { groupId: 'g' }), el('c', { groupId: 'h' }), el('d', { groupId: 'h' })]);
+  // Deleting one member of a pair.
+  s = run(s, { type: 'selectElement', blockId: 'b1', elementId: 'a', memberOnly: true }, { type: 'removeElement' });
+  assert.strictEqual(elOf(s, 'b')!.groupId, undefined);
+  // setPositionMode moving one member to flow.
+  s = run(s, { type: 'selectElement', blockId: 'b1', elementId: 'c', memberOnly: true }, { type: 'setPositionMode', mode: 'flow' });
+  assert.strictEqual(elOf(s, 'd')!.groupId, undefined);
+  // A single-element duplicate does not join the source's group.
+  let t = c1State([el('a', { groupId: 'g' }), el('b', { groupId: 'g' })]);
+  t = run(t, { type: 'selectElement', blockId: 'b1', elementId: 'a', memberOnly: true }, { type: 'duplicateElement' });
+  const copy = find(t, 'b1').elements[2]!;
+  assert.strictEqual(copy.groupId, undefined);
+  assert.strictEqual(elOf(t, 'a')!.groupId, 'g');
+  // groupSelection stealing a member from a pair dissolves the leftover.
+  let u = c1State([el('a', { groupId: 'g' }), el('b', { groupId: 'g' }), el('c')]);
+  u = run(u, { type: 'selectElements', blockId: 'b1', elementIds: ['b', 'c'] });
+  u = run(u, { type: 'groupSelection' });
+  assert.strictEqual(elOf(u, 'a')!.groupId, undefined);
+  assert.ok(elOf(u, 'b')!.groupId && elOf(u, 'b')!.groupId === elOf(u, 'c')!.groupId);
+});
+
+test('review M14: nudge and multi-duplicate keep x/y inside the API range', () => {
+  let s = c1State([el('a', { x: 2595, y: -198 }), el('b', { x: 2595, y: -198 })]);
+  s = run(s, { type: 'selectElements', blockId: 'b1', elementIds: ['a', 'b'] }, { type: 'nudge', dx: 10, dy: -10 });
+  assert.strictEqual(elOf(s, 'a')!.x, 2600);
+  assert.strictEqual(elOf(s, 'a')!.y, -200);
+  s = run(s, { type: 'duplicateElement' });
+  const copies = find(s, 'b1').elements.slice(2);
+  assert.ok(copies.every((e) => e.x === 2600));
 });

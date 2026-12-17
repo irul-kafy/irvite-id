@@ -218,3 +218,112 @@ test('resize: the photo frame follows the live box height during a corner drag',
   const r1 = during.frame / during.box;
   expect(Math.abs(r1 - r0), 'frame height follows the box').toBeLessThanOrEqual(0.02);
 });
+
+// 4. Fase C1: snap guides & marquee multi-select -------------------------------------------
+test('Fase C1: snap guide shows on 6px center snap and Alt disables snap', async ({ page }) => {
+  const c1Config = {
+    version: 1,
+    layoutMode: 'blocks',
+    renderRevision: 2,
+    theme: { primaryColor: '#7a1f3d', secondaryColor: '#555555', backgroundColor: '#fff8f0', textColor: '#222222' },
+    typography: { headingFont: 'PLAYFAIR_DISPLAY', bodyFont: 'LORA' },
+    sections: [{ id: 'hero', enabled: true, order: 1, variant: 'default' }],
+    blocks: [
+      { id: 'blk_cov', kind: 'cover', label: 'Sampul', height: { mode: 'screen' }, elements: [] },
+      {
+        id: 'blk_c1',
+        kind: 'custom',
+        label: 'C1',
+        height: { mode: 'fixed', px: 500 },
+        elements: [
+          { id: 'el_box', kind: 'shape', label: 'Box', scope: 'page', positionMode: 'free', x: 100, y: 120, width: 100, heightPx: 60, zIndex: 2, opacity: 1, fillColor: '#7a1f3d' },
+        ],
+      },
+    ],
+  };
+
+  await open(page, '/dev/render', { config: c1Config, opened: true, interactive: true });
+  const box = page.locator('[data-element-id="el_box"]');
+  const bb = (await box.boundingBox())!;
+  const viewportWidth = page.viewportSize()!.width;
+  const scale = Math.min(viewportWidth, 480) / 390;
+
+  // Frame center is x=195 -> 100px box centered at x=145 (dx = +45 design px).
+  // Drag +42 design px (3px away from center -> within 6px snap threshold!).
+  const cx = bb.x + bb.width / 2;
+  const cy = bb.y + bb.height / 2;
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  await page.mouse.move(cx + 42 * scale, cy, { steps: 6 });
+  await expect(page.locator('.gt-snap-guide--x').first()).toBeVisible();
+  await page.mouse.up();
+
+  const snapped = await page.evaluate(
+    () => (window as unknown as { __IRVITE_LAST_TRANSFORM__?: { x?: number } }).__IRVITE_LAST_TRANSFORM__,
+  );
+  expect(snapped?.x).toBe(145);
+
+  // Now hold Alt and drag +42 design px from start (reload to reset position): no snap guide, x stays ~142.
+  await open(page, '/dev/render', { config: c1Config, opened: true, interactive: true });
+  const bb2 = (await page.locator('[data-element-id="el_box"]').boundingBox())!;
+  const cx2 = bb2.x + bb2.width / 2;
+  const cy2 = bb2.y + bb2.height / 2;
+  await page.keyboard.down('Alt');
+  await page.mouse.move(cx2, cy2);
+  await page.mouse.down();
+  await page.mouse.move(cx2 + 42 * scale, cy2, { steps: 6 });
+  await expect(page.locator('.gt-snap-guide--x')).toHaveCount(0);
+  await page.mouse.up();
+  await page.keyboard.up('Alt');
+
+  const unsnapped = await page.evaluate(
+    () => (window as unknown as { __IRVITE_LAST_TRANSFORM__?: { x?: number } }).__IRVITE_LAST_TRANSFORM__,
+  );
+  expect(unsnapped?.x).toBe(142);
+});
+
+test('Fase C1: marquee drag selects free elements and ignores flow elements', async ({ page }) => {
+  const c1Config = {
+    version: 1,
+    layoutMode: 'blocks',
+    renderRevision: 2,
+    theme: { primaryColor: '#7a1f3d', secondaryColor: '#555555', backgroundColor: '#fff8f0', textColor: '#222222' },
+    typography: { headingFont: 'PLAYFAIR_DISPLAY', bodyFont: 'LORA' },
+    sections: [{ id: 'hero', enabled: true, order: 1, variant: 'default' }],
+    blocks: [
+      { id: 'blk_cov', kind: 'cover', label: 'Sampul', height: { mode: 'screen' }, elements: [] },
+      {
+        id: 'blk_m',
+        kind: 'custom',
+        label: 'Marquee',
+        height: { mode: 'fixed', px: 500 },
+        elements: [
+          { id: 'el_flow', kind: 'text', label: 'Flow', scope: 'page', positionMode: 'flow', x: 0, y: 0, width: 300, zIndex: 1, opacity: 1, text: 'Ikut alur' },
+          { id: 'el_f1', kind: 'shape', label: 'F1', scope: 'page', positionMode: 'free', x: 40, y: 100, width: 80, heightPx: 50, zIndex: 2, opacity: 1, fillColor: '#7a1f3d' },
+          { id: 'el_f2', kind: 'shape', label: 'F2', scope: 'page', positionMode: 'free', x: 160, y: 120, width: 80, heightPx: 50, zIndex: 2, opacity: 1, fillColor: '#2563eb' },
+        ],
+      },
+    ],
+  };
+
+  await open(page, '/dev/render', { config: c1Config, opened: true, interactive: true });
+  const section = page.locator('[data-block-id="blk_m"]');
+  const sb = (await section.boundingBox())!;
+  const viewportWidth = page.viewportSize()!.width;
+  const scale = Math.min(viewportWidth, 480) / 390;
+
+  // Drag marquee from empty area (10, 80) to (260, 200) covering both free elements (and overlapping flow area).
+  await page.mouse.move(sb.x + 10 * scale, sb.y + 80 * scale);
+  await page.mouse.down();
+  await page.mouse.move(sb.x + 260 * scale, sb.y + 200 * scale, { steps: 6 });
+  await expect(page.locator('.gt-marquee')).toBeVisible();
+  await page.mouse.up();
+
+  const picked = await page.evaluate(
+    () => (window as unknown as { __IRVITE_LAST_MULTI_SELECT__?: { blockId: string; elementIds: string[] } }).__IRVITE_LAST_MULTI_SELECT__,
+  );
+  expect(picked).toEqual({ blockId: 'blk_m', elementIds: ['el_f1', 'el_f2'] });
+  await expect(page.locator('[data-element-id="el_f1"]')).toHaveClass(/gt-free-el--selected/);
+  await expect(page.locator('[data-element-id="el_f2"]')).toHaveClass(/gt-free-el--selected/);
+  await expect(page.locator('[data-element-id="el_flow"]')).not.toHaveClass(/gt-free-el--selected/);
+});

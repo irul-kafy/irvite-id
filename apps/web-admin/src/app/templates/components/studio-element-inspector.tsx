@@ -582,10 +582,12 @@ interface BlocksElementAturProps {
   block: StudioBlock;
   element: CanvasElement;
   dispatch: (action: StudioAction) => void;
+  /** "Kunci tampilan": position, size and rotation are read-only (content and style stay editable). */
+  layoutLocked?: boolean;
 }
 
 /** Atur tab: position mode and px geometry, edited through reducer actions. */
-export function BlocksElementAtur({ block, element, dispatch }: BlocksElementAturProps) {
+export function BlocksElementAtur({ block, element, dispatch, layoutLocked = false }: BlocksElementAturProps) {
   const mode = element.positionMode ?? 'free';
   const patch = (p: Partial<CanvasElement>, key?: string) =>
     dispatch({
@@ -611,16 +613,17 @@ export function BlocksElementAtur({ block, element, dispatch }: BlocksElementAtu
         <>
           <Field label="Letak & ukuran">
             <div className="sx-nums">
-              <NumberBox label="X" value={element.x} min={X_MIN} max={X_MAX} onCommit={(x) => patch({ x }, 'x')} />
-              <NumberBox label="Y" value={element.y} min={POS_MIN} max={POS_MAX} onCommit={(y) => patch({ y }, 'y')} />
-              <NumberBox label="Lebar" value={element.width} min={WIDTH_MIN} max={WIDTH_MAX} onCommit={(width) => patch({ width }, 'w')} />
+              <NumberBox label="X" value={element.x} min={X_MIN} max={X_MAX} disabled={layoutLocked} onCommit={(x) => patch({ x }, 'x')} />
+              <NumberBox label="Y" value={element.y} min={POS_MIN} max={POS_MAX} disabled={layoutLocked} onCommit={(y) => patch({ y }, 'y')} />
+              <NumberBox label="Lebar" value={element.width} min={WIDTH_MIN} max={WIDTH_MAX} disabled={layoutLocked} onCommit={(width) => patch({ width }, 'w')} />
               {element.heightPx !== undefined && (
-                <NumberBox label="Tinggi" value={element.heightPx} min={8} max={SPACING_MAX} onCommit={(heightPx) => patch({ heightPx }, 'h')} />
+                <NumberBox label="Tinggi" value={element.heightPx} min={8} max={SPACING_MAX} disabled={layoutLocked} onCommit={(heightPx) => patch({ heightPx }, 'h')} />
               )}
             </div>
           </Field>
-          <Slider label="Lebar" value={Math.round(element.width)} min={WIDTH_MIN} max={WIDTH_MAX} unit=" px" onChange={(width) => patch({ width }, 'w')} />
-          <Slider label="Rotasi" value={Math.round(element.rotation ?? 0)} min={-180} max={180} unit="°" onChange={(rotation) => patch({ rotation }, 'rot')} />
+          {layoutLocked && <div className="sx-hint">Tampilan terkunci. Buka kunci di bilah atas untuk menggeser, mengubah ukuran, atau memutar.</div>}
+          <Slider label="Lebar" value={Math.round(element.width)} min={WIDTH_MIN} max={WIDTH_MAX} unit=" px" disabled={layoutLocked} onChange={(width) => patch({ width }, 'w')} />
+          <Slider label="Rotasi" value={Math.round(element.rotation ?? 0)} min={-180} max={180} unit="°" disabled={layoutLocked} onChange={(rotation) => patch({ rotation }, 'rot')} />
           <Field label="Menempel ke">
             <Seg label="Menempel ke" options={ANCHORS} value={element.anchorY ?? 'top'} onChange={(anchorY) => patch({ anchorY })} />
           </Field>
@@ -691,6 +694,7 @@ interface BlocksElementInspectorProps {
   onPhotoReplaced?: () => void;
   /** Whether the element still exists in the current config (guards late upload results). */
   elementExists?: (blockId: string, elementId: string) => boolean;
+  layoutLocked?: boolean;
 }
 
 /** Natural size of the asset behind `order`, read once per blob; null while unknown or for Otomatis. */
@@ -721,7 +725,7 @@ function useAssetNaturalSize(images: readonly StudioImageAsset[], order: number 
 }
 
 /** Right inspector of the blocks studio for the selected element. */
-export function BlocksElementInspector({ block, blockLabel, element, tab, onTabChange, dispatch, images, videos, uploading, onUploadImage, onPhotoReplaced, elementExists }: BlocksElementInspectorProps) {
+export function BlocksElementInspector({ block, blockLabel, element, tab, onTabChange, dispatch, images, videos, uploading, onUploadImage, onPhotoReplaced, elementExists, layoutLocked = false }: BlocksElementInspectorProps) {
   const photoNaturalSize = useAssetNaturalSize(images, element.kind === 'photoFrame' ? element.imageAssetOrder : undefined);
   const kindLabel = ELEMENT_KIND_LABELS[element.kind] ?? element.kind;
   const bound = element.kind === 'text' && element.bindingKey && element.bindingKey !== 'none';
@@ -743,7 +747,7 @@ export function BlocksElementInspector({ block, blockLabel, element, tab, onTabC
       <InspectorTabs tabs={ELEMENT_TABS} active={tab} onChange={onTabChange} label="Pengaturan elemen" />
       <div className="sx-insp__b sx-insp__b--fields">
         {tab === 'atur' ? (
-          <BlocksElementAtur block={block} element={element} dispatch={dispatch} />
+          <BlocksElementAtur block={block} element={element} dispatch={dispatch} layoutLocked={layoutLocked} />
         ) : (
           <ElementTabBody
             element={element}

@@ -367,3 +367,105 @@ test('changing a background away from video drops videoAssetOrder', () => {
   assert.strictEqual(color.blocks![0].background?.videoAssetOrder, undefined);
   assert.strictEqual(color.blocks![0].background?.color, '#112233');
 });
+
+test('duplicateBlock: clones non-cover block after source, remaps ids & groupIds, skips duplicate widgets, rejects cover', async () => {
+  const { duplicateBlock } = await import('./studio-blocks');
+  const cfg = base();
+  const coverId = cfg.blocks![0].id;
+  // Cover cannot be duplicated
+  const coverAttempt = duplicateBlock(cfg, coverId);
+  assert.strictEqual(coverAttempt.blockId, null);
+  assert.strictEqual(coverAttempt.config, cfg);
+
+  const customBlock = cfg.blocks![1];
+  const el1: CanvasElement = {
+    id: 'el_a',
+    kind: 'text',
+    label: 'Judul',
+    scope: 'page',
+    positionMode: 'free',
+    x: 20,
+    y: 40,
+    width: 120,
+    zIndex: 1,
+    opacity: 1,
+    groupId: 'grp_orig',
+  };
+  const el2: CanvasElement = {
+    id: 'el_b',
+    kind: 'shape',
+    label: 'Kotak',
+    scope: 'page',
+    positionMode: 'free',
+    x: 20,
+    y: 90,
+    width: 120,
+    zIndex: 1,
+    opacity: 1,
+    groupId: 'grp_orig',
+  };
+  const widgetEl: CanvasElement = {
+    id: 'el_w',
+    kind: 'widget',
+    widgetKey: 'rsvp',
+    label: 'RSVP',
+    scope: 'page',
+    positionMode: 'flow',
+    x: 0,
+    y: 0,
+    width: 390,
+    zIndex: 1,
+    opacity: 1,
+  };
+  let seeded = addElementToBlock(cfg, customBlock.id, el1);
+  seeded = addElementToBlock(seeded, customBlock.id, el2);
+  seeded = addElementToBlock(seeded, customBlock.id, widgetEl);
+
+  const dup = duplicateBlock(seeded, customBlock.id);
+  assert.ok(dup.blockId);
+  assert.strictEqual(dup.config.blocks!.length, seeded.blocks!.length + 1);
+  const cloned = dup.config.blocks![2]!;
+  assert.strictEqual(cloned.id, dup.blockId);
+  // Duplicate rsvp widget skipped -> 2 elements
+  assert.strictEqual(cloned.elements.length, 2);
+  assert.notStrictEqual(cloned.elements[0]!.id, 'el_a');
+  assert.ok(cloned.elements[0]!.groupId);
+  assert.notStrictEqual(cloned.elements[0]!.groupId, 'grp_orig');
+  assert.strictEqual(cloned.elements[0]!.groupId, cloned.elements[1]!.groupId);
+});
+
+test('review M11: a duplicated widget-kind block becomes a custom block', async () => {
+  const { duplicateBlock } = await import('./studio-blocks');
+  for (const kind of ['rsvp', 'location', 'gallery', 'countdown'] as const) {
+    const cfg = base();
+    const withKind = addBlock(cfg, kind);
+    const res = duplicateBlock(withKind.config, withKind.blockId);
+    const copy = res.config.blocks!.find((b) => b.id === res.blockId)!;
+    assert.strictEqual(copy.kind, 'custom', kind);
+  }
+  const cfg = base();
+  const greet = addBlock(cfg, 'greeting');
+  const res = duplicateBlock(greet.config, greet.blockId);
+  assert.strictEqual(res.config.blocks!.find((b) => b.id === res.blockId)!.kind, 'greeting');
+});
+
+test('review M13: validateBlocks rejects a malformed groupId in Indonesian', () => {
+  const cfg = base();
+  const bad = addElementToBlock(cfg, cfg.blocks![1]!.id, el('g1', { positionMode: 'free', groupId: 'bad id!' }));
+  const errors = validateBlocks(bad);
+  assert.ok(errors.some((e) => e.includes('grup')), errors.join(' | '));
+  const ok = addElementToBlock(cfg, cfg.blocks![1]!.id, el('g2', { positionMode: 'free', groupId: 'grp_ok-1' }));
+  assert.ok(!validateBlocks(ok).some((e) => e.includes('grup')));
+});
+
+test('review M12: normalizeGroups dissolves one-member groups and keeps the config when valid', async () => {
+  const { normalizeGroups } = await import('./studio-blocks');
+  const cfg = base();
+  let c = addElementToBlock(cfg, cfg.blocks![1]!.id, el('a', { positionMode: 'free', groupId: 'g' }));
+  c = addElementToBlock(c, cfg.blocks![1]!.id, el('b', { positionMode: 'free', groupId: 'g' }));
+  assert.strictEqual(normalizeGroups(c), c);
+  const lonely = addElementToBlock(c, cfg.blocks![1]!.id, el('z', { positionMode: 'free', groupId: 'solo' }));
+  const n = normalizeGroups(lonely);
+  assert.strictEqual(n.blocks![1]!.elements.find((e) => e.id === 'z')!.groupId, undefined);
+  assert.strictEqual(n.blocks![1]!.elements.find((e) => e.id === 'a')!.groupId, 'g');
+});

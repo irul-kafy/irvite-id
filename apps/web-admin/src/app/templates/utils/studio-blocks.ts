@@ -104,7 +104,7 @@ export const WIDGET_LABELS: Record<CanvasWidgetKey, string> = {
 
 const ID_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
-export function newId(prefix: 'blk' | 'el'): string {
+export function newId(prefix: 'blk' | 'el' | 'grp'): string {
   let out = '';
   for (let i = 0; i < 8; i++) {
     out += ID_CHARS[Math.floor(Math.random() * ID_CHARS.length)];
@@ -140,6 +140,43 @@ function mapBlock(
   const blocks = blocksOf(config);
   if (!blocks.some((b) => b.id === blockId)) return config;
   return withBlocks(config, blocks.map((b) => (b.id === blockId ? fn(b) : b)));
+}
+
+/** API range for free element x/y (design px). */
+export const POSITION_MIN_PX = -200;
+export const POSITION_MAX_PX = 2600;
+export const clampPosition = (v: number): number =>
+  Math.min(POSITION_MAX_PX, Math.max(POSITION_MIN_PX, Math.round(v) + 0));
+
+/**
+ * Drops `groupId` from elements whose group has fewer than 2 free members in the block
+ * (and from non-free elements). Returns the same config when nothing changes.
+ */
+export function normalizeGroups(config: TemplateConfigV1): TemplateConfigV1 {
+  const blocks = blocksOf(config);
+  let changed = false;
+  const nextBlocks = blocks.map((b) => {
+    const freeCount = new Map<string, number>();
+    for (const e of b.elements) {
+      if (e.groupId && (e.positionMode ?? 'free') === 'free') {
+        freeCount.set(e.groupId, (freeCount.get(e.groupId) ?? 0) + 1);
+      }
+    }
+    let blockChanged = false;
+    const elements = b.elements.map((e) => {
+      if (!e.groupId) return e;
+      const isFreeEl = (e.positionMode ?? 'free') === 'free';
+      if (isFreeEl && (freeCount.get(e.groupId) ?? 0) >= 2) return e;
+      blockChanged = true;
+      const copy = { ...e };
+      delete copy.groupId;
+      return copy;
+    });
+    if (!blockChanged) return b;
+    changed = true;
+    return { ...b, elements };
+  });
+  return changed ? withBlocks(config, nextBlocks) : config;
 }
 
 function totalElements(config: TemplateConfigV1): number {
@@ -309,11 +346,103 @@ export function duplicateElementInBlock(
   if (!block || !source || source.kind === 'widget') return { config, elementId };
   if (block.elements.length >= BLOCK_LIMITS.maxElementsPerBlock) return { config, elementId };
   if (totalElements(config) >= BLOCK_LIMITS.maxElementsTotal) return { config, elementId };
-  const copy: CanvasElement = { ...source, id: newId('el'), x: source.x + 12, y: source.y + 12 };
+  // A single copy is not a member of the source's group (a group needs one intent: Ctrl+G).
+  const copy: CanvasElement = {
+    ...source,
+    id: newId('el'),
+    x: clampPosition(source.x + 12),
+    y: clampPosition(source.y + 12),
+  };
+  delete copy.groupId;
   return {
     config: mapBlock(config, blockId, (b) => ({ ...b, elements: [...b.elements, copy] })),
     elementId: copy.id,
   };
+}
+
+/**
+ * Duplicates a non-cover block directly below the source block:
+ * - remaps every element id and groupId to fresh ids;
+ * - skips singleton widgets already in use;
+ * - converts duplicated singleton block kinds (like eventDetails) to `custom`;
+ * - respects maxBlocks and maxElementsTotal.
+ */
+const SINGLETON_WIDGET_BLOCK_KINDS: ReadonlySet<StudioBlockKind> = new Set<StudioBlockKind>([
+  'eventDetails',
+  'countdown',
+  'gallery',
+  'location',
+  'rsvp',
+  'guestQr',
+  'gift',
+  'wishes',
+]);
+
+export function duplicateBlock(
+  config: TemplateConfigV1,
+  blockId: string,
+): { config: TemplateConfigV1; blockId: string | null } {
+  const blocks = blocksOf(config);
+  const idx = blocks.findIndex((b) => b.id === blockId);
+  if (idx < 0) return { config, blockId: null };
+  const source = blocks[idx]!;
+  if (source.kind === 'cover') return { config, blockId: null };
+  if (blocks.length >= BLOCK_LIMITS.maxBlocks) return { config, blockId: null };
+
+  const usedWidgets = new Set(widgetsInUse(config));
+  const groupRemap = new Map<string, string>();
+  let remainingTotal = BLOCK_LIMITS.maxElementsTotal - totalElements(config);
+
+  const clonedElements: CanvasElement[] = [];
+  for (const el of source.elements) {
+    if (clonedElements.length >= BLOCK_LIMITS.maxElementsPerBlock) break;
+    if (remainingTotal <= 0) break;
+    if (el.kind === 'widget' && el.widgetKey) {
+      const normalizedKey = el.widgetKey === 'rsvpQr' ? 'rsvp' : el.widgetKey;
+      if (usedWidgets.has(el.widgetKey) || usedWidgets.has(normalizedKey)) {
+        continue;
+      }
+      usedWidgets.add(el.widgetKey);
+      usedWidgets.add(normalizedKey);
+    }
+    let nextGroupId = el.groupId;
+    if (nextGroupId) {
+      const mapped = groupRemap.get(nextGroupId) ?? newId('grp');
+      groupRemap.set(nextGroupId, mapped);
+      nextGroupId = mapped;
+    }
+    const copy: CanvasElement = { ...el, id: newId('el') };
+    if (nextGroupId) copy.groupId = nextGroupId;
+    else delete copy.groupId;
+    clonedElements.push(copy);
+    remainingTotal -= 1;
+  }
+
+  const nextId = newId('blk');
+  const baseLabel = source.label.replace(/\s*\(Salinan\)$/, '').trim() || BLOCK_KIND_LABELS[source.kind];
+  const label = `${baseLabel} (Salinan)`.slice(0, 60);
+  // Widget kinds name "the" block of a singleton widget (scroll-rsvp / scroll-map buttons find it by kind):
+  // the copy cannot hold that widget, so it becomes a plain custom block.
+  const clonedKind: StudioBlockKind = SINGLETON_WIDGET_BLOCK_KINDS.has(source.kind) ? 'custom' : source.kind;
+  const clonedBlock: StudioBlock = {
+    ...source,
+    id: nextId,
+    kind: clonedKind,
+    label,
+    height: { ...source.height },
+    background: source.background
+      ? {
+          ...source.background,
+          gradient: source.background.gradient ? { ...source.background.gradient } : undefined,
+          overlay: source.background.overlay ? { ...source.background.overlay } : undefined,
+        }
+      : undefined,
+    elements: clonedElements,
+  };
+
+  const nextBlocks = [...blocks];
+  nextBlocks.splice(idx + 1, 0, clonedBlock);
+  return { config: withBlocks(config, nextBlocks), blockId: nextId };
 }
 
 export function moveElementBetweenBlocks(
@@ -419,6 +548,9 @@ export function fixedHeightSeedPx(block: StudioBlock): number {
 
 // ── Validation ──
 
+/** Same rule as the API DTO, config-validator and web-invitation normalizer. */
+const GROUP_ID_PATTERN = /^[a-zA-Z0-9_-]{1,80}$/;
+
 export function validateBlocks(config: TemplateConfigV1): string[] {
   if (config.layoutMode !== 'blocks' || !config.blocks) return [];
   const blocks = config.blocks;
@@ -437,12 +569,16 @@ export function validateBlocks(config: TemplateConfigV1): string[] {
   const counts = new Map<CanvasWidgetKey, number>();
   let badFixed = false;
   let badMin = false;
+  let badGroup = false;
   for (const block of blocks) {
     total += block.elements.length;
     if (block.elements.length > BLOCK_LIMITS.maxElementsPerBlock) {
       errors.push(`Bagian "${block.label}" melebihi ${BLOCK_LIMITS.maxElementsPerBlock} elemen`);
     }
     for (const e of block.elements) {
+      if (e.groupId !== undefined && (typeof e.groupId !== 'string' || !GROUP_ID_PATTERN.test(e.groupId))) {
+        badGroup = true;
+      }
       if (e.kind === 'widget' && e.widgetKey) {
         // Legacy rsvpQr renders as rsvp: count them as one widget.
         const key: CanvasWidgetKey = e.widgetKey === 'rsvpQr' ? 'rsvp' : e.widgetKey;
@@ -473,6 +609,9 @@ export function validateBlocks(config: TemplateConfigV1): string[] {
   }
   if (badFixed) {
     errors.push(`Tinggi tetap harus ${BLOCK_LIMITS.fixedHeightMin}–${BLOCK_LIMITS.fixedHeightMax} px`);
+  }
+  if (badGroup) {
+    errors.push('Ada elemen dengan ID grup yang tidak valid. Pisahkan grupnya lalu kelompokkan lagi.');
   }
   if (badMin) {
     errors.push(`Tinggi minimum bagian harus ${BLOCK_LIMITS.fixedHeightMin}–${BLOCK_LIMITS.fixedHeightMax} px`);

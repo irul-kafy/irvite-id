@@ -27,6 +27,7 @@ declare global {
   interface Window {
     __IRVITE_FIXTURE__?: InjectedFixture;
     __IRVITE_LAST_TRANSFORM__?: { blockId: string; elementId: string } & ElementTransformPatch;
+    __IRVITE_LAST_MULTI_SELECT__?: { blockId: string; elementIds: string[] };
   }
 }
 
@@ -41,6 +42,7 @@ export function RenderFixture() {
   const [fixture, setFixture] = useState<InjectedFixture | null>(null);
   const [missing, setMissing] = useState(false);
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
+  const [selectedLayerIds, setSelectedLayerIds] = useState<string[]>([]);
   const [imagesReady, setImagesReady] = useState(false);
 
   useEffect(() => {
@@ -107,7 +109,24 @@ export function RenderFixture() {
         isPreview={interactive || Boolean(fixture.preview)}
         previewFocus={fixture.opened === false ? 'cover' : 'page'}
         selectedLayerId={interactive ? selectedLayerId : null}
-        onSelectLayer={interactive ? setSelectedLayerId : undefined}
+        selectedLayerIds={interactive ? selectedLayerIds : undefined}
+        onSelectLayer={
+          interactive
+            ? (id) => {
+                setSelectedLayerId(id);
+                setSelectedLayerIds(id ? [id] : []);
+              }
+            : undefined
+        }
+        onMultiSelect={
+          interactive
+            ? (blockId, elementIds) => {
+                setSelectedLayerId(elementIds[0] ?? null);
+                setSelectedLayerIds(elementIds);
+                window.__IRVITE_LAST_MULTI_SELECT__ = { blockId, elementIds };
+              }
+            : undefined
+        }
         onTransformElement={
           interactive
             ? (blockId, elementId, patch) => {

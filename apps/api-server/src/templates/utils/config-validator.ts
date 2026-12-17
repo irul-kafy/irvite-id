@@ -56,6 +56,15 @@ function validateBlocks(config: TemplateConfigDto): void {
     }
     total += block.elements.length;
     for (const el of block.elements) {
+      if (
+        el.groupId !== undefined &&
+        (typeof el.groupId !== 'string' ||
+          !/^[a-zA-Z0-9_-]{1,80}$/.test(el.groupId))
+      ) {
+        throw new BadRequestException(
+          `Element ${el.id} has an invalid groupId`,
+        );
+      }
       if (el.kind === 'widget' && el.widgetKey) {
         // The renderer normalizes legacy rsvpQr to rsvp: count them as one widget.
         const key = el.widgetKey === 'rsvpQr' ? 'rsvp' : el.widgetKey;

@@ -426,6 +426,12 @@ export class CanvasElementDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(80)
+  @Matches(/^[a-zA-Z0-9_-]{1,80}$/)
+  groupId?: string;
+
+  @IsOptional()
+  @IsString()
   @MaxLength(500)
   text?: string;
 

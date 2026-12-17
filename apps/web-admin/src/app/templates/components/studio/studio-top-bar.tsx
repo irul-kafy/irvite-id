@@ -26,6 +26,8 @@ interface StudioTopBarProps {
   onFocusChange: (focus: 'cover' | 'page') => void;
   device: 'mobile' | 'desktop';
   onDeviceChange: (device: 'mobile' | 'desktop') => void;
+  layoutLocked?: boolean;
+  onToggleLayoutLock?: () => void;
   onReplay: () => void;
   onBack: () => void;
   isSuperAdmin: boolean;
@@ -130,6 +132,8 @@ export function StudioTopBar(props: StudioTopBarProps) {
     onFocusChange,
     device,
     onDeviceChange,
+    layoutLocked = false,
+    onToggleLayoutLock,
     onReplay,
     onBack,
     isSuperAdmin,
@@ -229,6 +233,25 @@ export function StudioTopBar(props: StudioTopBarProps) {
             <path d="M8 5v14l11-7z" />
           </Svg>
         </button>
+        {onToggleLayoutLock && (
+          <button
+            type="button"
+            className={`sx-lock-btn${layoutLocked ? ' on' : ''}`}
+            aria-pressed={layoutLocked}
+            title={
+              layoutLocked
+                ? 'Tampilan terkunci — klik untuk mengizinkan geser & ubah ukuran'
+                : 'Kunci tampilan — cegah geser & ubah ukuran elemen (isi & gaya tetap bisa diubah)'
+            }
+            onClick={onToggleLayoutLock}
+          >
+            <Svg size={14}>
+              <rect x="5" y="11" width="14" height="10" rx="2" />
+              <path d={layoutLocked ? 'M8 11V7a4 4 0 018 0v4' : 'M8 11V7a4 4 0 017.5-2'} />
+            </Svg>
+            <span>{layoutLocked ? 'Tampilan terkunci' : 'Kunci tampilan'}</span>
+          </button>
+        )}
       </div>
 
       <div className="sx-top__right">

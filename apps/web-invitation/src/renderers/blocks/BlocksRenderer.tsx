@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   BLOCK_LIMITS,
   type NormalizedBlock,
@@ -10,6 +10,8 @@ import type { AnchorY } from '../../preview/preview-types';
 import { autoDesignHeightPx, blockHeightPx, columnWidth, freeElementBox, layoutScale } from './block-layout';
 import { BlockBackground, type ResolvedVideoAsset } from './BlockBackground';
 import { ElementMotion } from './ElementMotion';
+import { rotatedBounds, type SnapGuide } from './snap-math';
+import { elementHeightPx, measureElementHeights } from './group-drag';
 import './blocks.css';
 
 /** Pixel transform reported by the studio preview (Task 7). */
@@ -26,6 +28,29 @@ export type ElementTransformPatch = {
   focalY?: number;
 };
 
+export interface SelectLayerOptions {
+  shiftKey?: boolean;
+  memberOnly?: boolean;
+}
+
+/** Live offset of the elements a multi/group drag is moving (design px). */
+export interface MultiDragDelta {
+  dx: number;
+  dy: number;
+  /** Ids actually being moved; locked or hidden selected elements are not in it. */
+  ids: readonly string[];
+}
+
+/** Followers of a multi/group drag get the live delta; everything else stays put. */
+export function multiDragDeltaFor(delta: MultiDragDelta | null, elementId: string): MultiDragDelta | null {
+  return delta && delta.ids.includes(elementId) ? delta : null;
+}
+
+export interface ElementTransformEntry {
+  elementId: string;
+  patch: ElementTransformPatch;
+}
+
 export interface FreeElementBoxProps {
   block: NormalizedBlock;
   element: NormalizedBlockElement;
@@ -34,8 +59,14 @@ export interface FreeElementBoxProps {
   scale: number;
   isPreview: boolean;
   isSelected: boolean;
-  onSelect?: (id: string) => void;
+  selectedIds: readonly string[];
+  layoutLocked: boolean;
+  multiDragDelta?: MultiDragDelta | null;
+  onSelect?: (id: string, opts?: SelectLayerOptions) => void;
+  onGuidesChange?: (guides: SnapGuide[]) => void;
+  onMultiDragDelta?: (delta: MultiDragDelta | null) => void;
   onTransformElement?: (blockId: string, elementId: string, patch: ElementTransformPatch) => void;
+  onTransformElements?: (blockId: string, transforms: ElementTransformEntry[]) => void;
   children: React.ReactNode;
 }
 
@@ -67,7 +98,7 @@ export function FreeElementBox({ element, box, scale, isPreview, isSelected, onS
         isPreview && onSelect
           ? (e) => {
             e.stopPropagation();
-            onSelect(element.id);
+            onSelect(element.id, { shiftKey: e.shiftKey });
           }
           : undefined
       }
@@ -121,12 +152,16 @@ export interface BlocksRendererProps {
   themeBackground: string;
   isPreview: boolean;
   selectedLayerId: string | null;
+  selectedLayerIds?: string[];
+  layoutLocked?: boolean;
   selectedBlockId: string | null;
   scrollToBlockId: string | null;
   coverTransition?: 'slide-up' | 'fade-zoom' | 'split-curtain';
   onSelectBlock?(id: string): void;
-  onSelectLayer?(id: string): void;
+  onSelectLayer?(id: string, opts?: SelectLayerOptions): void;
+  onMultiSelect?(blockId: string, elementIds: string[]): void;
   onTransformElement?(blockId: string, elementId: string, patch: ElementTransformPatch): void;
+  onTransformElements?(blockId: string, transforms: ElementTransformEntry[]): void;
   /** Override for free elements (Task 7 interactive box). Defaults to `FreeElementBox`. */
   renderFreeElement?(props: FreeElementBoxProps): React.ReactNode;
 }
@@ -137,6 +172,13 @@ interface BlockViewProps extends BlocksRendererProps {
   eagerBackground: boolean;
   hasCover: boolean;
   openCover: () => void;
+}
+
+interface MarqueeBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 function BlockView({
@@ -154,12 +196,22 @@ function BlockView({
   fallbackCoverImage,
   isPreview,
   selectedLayerId,
+  selectedLayerIds,
+  layoutLocked = false,
   selectedBlockId,
   onSelectBlock,
   onSelectLayer,
+  onMultiSelect,
   onTransformElement,
+  onTransformElements,
   renderFreeElement,
 }: BlockViewProps) {
+  const sectionRef = useRef<HTMLElement>(null);
+  const suppressClickRef = useRef(false);
+  const [guides, setGuides] = useState<SnapGuide[]>([]);
+  const [multiDragDelta, setMultiDragDelta] = useState<MultiDragDelta | null>(null);
+  const [marquee, setMarquee] = useState<MarqueeBox | null>(null);
+
   const colWidth = columnWidth(viewport.width);
   const scale = layoutScale(colWidth);
   const heightPx = blockHeightPx(block, {
@@ -174,6 +226,73 @@ function BlockView({
         ? (block.height.px ?? BLOCK_LIMITS.fixedHeightMin)
         : autoDesignHeightPx(block);
   const exact = block.height.mode !== 'auto';
+
+  const activeSelectedIds =
+    selectedLayerIds && selectedLayerIds.length > 0
+      ? selectedLayerIds
+      : selectedLayerId
+        ? [selectedLayerId]
+        : [];
+
+  const handleSectionPointerDown = (e: React.PointerEvent<HTMLElement>) => {
+    if (!isPreview || !onMultiSelect || e.button !== 0) return;
+    // A marquee that ended outside the section leaves no click to consume the flag.
+    suppressClickRef.current = false;
+    if (e.target instanceof Element && e.target.closest('[data-element-id]')) return;
+    const section = sectionRef.current;
+    if (!section || scale <= 0) return;
+    const bounds = section.getBoundingClientRect();
+    const startX = (e.clientX - bounds.left) / scale;
+    const startY = (e.clientY - bounds.top) / scale;
+    let dragged = false;
+    let latest: MarqueeBox | null = null;
+
+    const onMove = (ev: PointerEvent) => {
+      const curX = (ev.clientX - bounds.left) / scale;
+      const curY = (ev.clientY - bounds.top) / scale;
+      if (!dragged && Math.hypot((curX - startX) * scale, (curY - startY) * scale) < 4) return;
+      dragged = true;
+      latest = {
+        x: Math.min(startX, curX),
+        y: Math.min(startY, curY),
+        width: Math.abs(curX - startX),
+        height: Math.abs(curY - startY),
+      };
+      setMarquee(latest);
+    };
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      setMarquee(null);
+      if (!dragged || !latest) return;
+      suppressClickRef.current = true;
+      const mLeft = latest.x;
+      const mRight = latest.x + latest.width;
+      const mTop = latest.y;
+      const mBottom = latest.y + latest.height;
+      // A drag that ends off the section never fires its click; drop the flag after this event.
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 0);
+      const measured = measureElementHeights(section, scale);
+      const picked: string[] = [];
+      for (const el of block.elements) {
+        if (el.hidden || el.positionMode !== 'free') continue;
+        const h = elementHeightPx(el, measured.get(el.id));
+        const aabb = rotatedBounds({ x: el.x, y: el.y, width: el.width, height: h, rotation: el.rotation ?? 0 });
+        if (aabb.right >= mLeft && aabb.left <= mRight && aabb.bottom >= mTop && aabb.top <= mBottom) {
+          picked.push(el.id);
+        }
+      }
+      onMultiSelect(block.id, picked);
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
 
   const flow: React.ReactNode[] = [];
   const free: React.ReactNode[] = [];
@@ -192,7 +311,7 @@ function BlockView({
         {rawContent}
       </ElementMotion>
     );
-    const isSelected = Boolean(isPreview && selectedLayerId === el.id);
+    const isSelected = Boolean(isPreview && activeSelectedIds.includes(el.id));
 
     if (el.positionMode === 'free') {
       const props: FreeElementBoxProps = {
@@ -202,8 +321,14 @@ function BlockView({
         scale,
         isPreview,
         isSelected,
+        selectedIds: activeSelectedIds,
+        layoutLocked,
+        multiDragDelta: multiDragDeltaFor(multiDragDelta, el.id),
         onSelect: onSelectLayer,
+        onGuidesChange: setGuides,
+        onMultiDragDelta: setMultiDragDelta,
         onTransformElement,
+        onTransformElements,
         children: content,
       };
       free.push(
@@ -250,11 +375,23 @@ function BlockView({
 
   return (
     <section
+      ref={sectionRef}
       data-block-id={block.id}
       id={`blk-${block.id}`}
       className={classes.join(' ')}
       style={exact ? { height: `${heightPx}px` } : { minHeight: `${heightPx}px` }}
-      onClick={isPreview && onSelectBlock ? () => onSelectBlock(block.id) : undefined}
+      onPointerDown={handleSectionPointerDown}
+      onClick={
+        isPreview && onSelectBlock
+          ? () => {
+              if (suppressClickRef.current) {
+                suppressClickRef.current = false;
+                return;
+              }
+              onSelectBlock(block.id);
+            }
+          : undefined
+      }
     >
       <BlockBackground
         background={block.background}
@@ -267,6 +404,45 @@ function BlockView({
       {block.hidden && isPreview && <span className="gt-block__hidden-label">Disembunyikan</span>}
       {flow.length > 0 && <div className="gt-block__flow">{flow}</div>}
       {free.length > 0 && <div className="gt-block__free">{free}</div>}
+      {isPreview && guides.length > 0 && (
+        <div className="gt-block__guides" aria-hidden="true">
+          {guides.map((g, idx) =>
+            g.axis === 'x' ? (
+              <span
+                key={`gx-${idx}`}
+                className="gt-snap-guide gt-snap-guide--x"
+                style={{
+                  left: `${g.pos * scale}px`,
+                  top: `${Math.max(0, g.start) * scale}px`,
+                  height: `${Math.max(12, g.end - Math.max(0, g.start)) * scale}px`,
+                }}
+              />
+            ) : (
+              <span
+                key={`gy-${idx}`}
+                className="gt-snap-guide gt-snap-guide--y"
+                style={{
+                  top: `${g.pos * scale}px`,
+                  left: `${Math.max(0, g.start) * scale}px`,
+                  width: `${Math.max(12, g.end - Math.max(0, g.start)) * scale}px`,
+                }}
+              />
+            ),
+          )}
+        </div>
+      )}
+      {isPreview && marquee && (
+        <div
+          className="gt-marquee"
+          aria-hidden="true"
+          style={{
+            left: `${marquee.x * scale}px`,
+            top: `${marquee.y * scale}px`,
+            width: `${marquee.width * scale}px`,
+            height: `${marquee.height * scale}px`,
+          }}
+        />
+      )}
     </section>
   );
 }

@@ -1177,6 +1177,95 @@
   padding: 0;
 }
 
+/* Fase C1: multi-select count, align/distribute popover & layout lock button */
+.sx-seltb__count {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--sx-ink-2, #4b5563);
+  padding: 0 8px 0 6px;
+}
+
+.sx-seltb__popwrap {
+  position: relative;
+}
+
+.sx-seltb__pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 224px;
+  background: #fff;
+  border: 1px solid var(--sx-line);
+  border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
+  padding: 8px;
+  z-index: 20;
+}
+
+.sx-seltb__poptitle {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--sx-ink-3, #6b7280);
+  margin: 4px 2px 6px;
+}
+
+.sx-seltb__poptitle:first-child {
+  margin-top: 0;
+}
+
+.sx-seltb__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.sx-seltb__grid--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.sx-studio .sx-seltb__grid button {
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid var(--sx-line);
+  background: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--sx-ink);
+  cursor: pointer;
+}
+
+.sx-studio .sx-seltb__grid button:hover {
+  background: var(--sx-line-2);
+}
+
+.sx-studio .sx-lock-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--sx-line);
+  background: #fff;
+  color: var(--sx-ink);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sx-studio .sx-lock-btn:hover {
+  background: var(--sx-line-2);
+}
+
+.sx-studio .sx-lock-btn.on {
+  background: var(--sx-gold-soft);
+  border-color: var(--sx-gold-dark);
+  color: var(--sx-gold-dark);
+}
+
 /* ── Inspector tabs and controls (Task 11) ── */
 .sx-tabs {
   display: flex;
