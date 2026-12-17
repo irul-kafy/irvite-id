@@ -1,0 +1,212 @@
+[
+  {
+    "key": "bunga-kelopak",
+    "label": "Kelopak Mekar",
+    "category": "bunga",
+    "width": 100,
+    "height": 100
+  },
+  {
+    "key": "bunga-mawar",
+    "label": "Mawar",
+    "category": "bunga",
+    "width": 100,
+    "height": 100
+  },
+  {
+    "key": "bunga-mekar",
+    "label": "Bunga Mekar",
+    "category": "bunga",
+    "width": 100,
+    "height": 100
+  },
+  {
+    "key": "bunga-melati",
+    "label": "Melati",
+    "category": "bunga",
+    "width": 120,
+    "height": 104
+  },
+  {
+    "key": "bunga-ranting",
+    "label": "Ranting Bunga",
+    "category": "bunga",
+    "width": 80,
+    "height": 140
+  },
+  {
+    "key": "bunga-sudut",
+    "label": "Rangkaian Sudut",
+    "category": "bunga",
+    "width": 140,
+    "height": 140
+  },
+  {
+    "key": "bunga-teratai",
+    "label": "Teratai",
+    "category": "bunga",
+    "width": 120,
+    "height": 82
+  },
+  {
+    "key": "bunga-untaian",
+    "label": "Untaian Bunga",
+    "category": "bunga",
+    "width": 200,
+    "height": 78
+  },
+  {
+    "key": "daun-laurel",
+    "label": "Setengah Karangan Laurel",
+    "category": "daun",
+    "width": 150,
+    "height": 110
+  },
+  {
+    "key": "daun-pakis",
+    "label": "Daun Pakis",
+    "category": "daun",
+    "width": 76,
+    "height": 150
+  },
+  {
+    "key": "daun-ranting",
+    "label": "Ranting Daun",
+    "category": "daun",
+    "width": 80,
+    "height": 160
+  },
+  {
+    "key": "daun-sepasang",
+    "label": "Sepasang Daun",
+    "category": "daun",
+    "width": 100,
+    "height": 90
+  },
+  {
+    "key": "daun-tunggal",
+    "label": "Daun Tunggal",
+    "category": "daun",
+    "width": 60,
+    "height": 104
+  },
+  {
+    "key": "daun-zaitun",
+    "label": "Ranting Zaitun",
+    "category": "daun",
+    "width": 80,
+    "height": 150
+  },
+  {
+    "key": "garis-berlian",
+    "label": "Garis Berlian",
+    "category": "garis",
+    "width": 240,
+    "height": 40
+  },
+  {
+    "key": "garis-gelombang",
+    "label": "Garis Gelombang",
+    "category": "garis",
+    "width": 240,
+    "height": 30
+  },
+  {
+    "key": "garis-gulungan",
+    "label": "Garis Gulungan",
+    "category": "garis",
+    "width": 240,
+    "height": 44
+  },
+  {
+    "key": "garis-lengkung",
+    "label": "Garis Lengkung",
+    "category": "garis",
+    "width": 240,
+    "height": 40
+  },
+  {
+    "key": "garis-simpul",
+    "label": "Garis Simpul",
+    "category": "garis",
+    "width": 240,
+    "height": 40
+  },
+  {
+    "key": "garis-titik",
+    "label": "Garis Titik",
+    "category": "garis",
+    "width": 240,
+    "height": 30
+  },
+  {
+    "key": "bingkai-ganda",
+    "label": "Bingkai Ganda",
+    "category": "bingkai",
+    "width": 200,
+    "height": 140
+  },
+  {
+    "key": "bingkai-karangan",
+    "label": "Karangan Bulat",
+    "category": "bingkai",
+    "width": 200,
+    "height": 200
+  },
+  {
+    "key": "bingkai-lengkung",
+    "label": "Bingkai Lengkung",
+    "category": "bingkai",
+    "width": 160,
+    "height": 220
+  },
+  {
+    "key": "bingkai-oval",
+    "label": "Bingkai Oval Bunga",
+    "category": "bingkai",
+    "width": 200,
+    "height": 250
+  },
+  {
+    "key": "bingkai-sudut",
+    "label": "Sudut Ornamen",
+    "category": "bingkai",
+    "width": 140,
+    "height": 140
+  },
+  {
+    "key": "ikon-amplop",
+    "label": "Amplop",
+    "category": "ikon",
+    "width": 120,
+    "height": 88
+  },
+  {
+    "key": "ikon-cincin",
+    "label": "Cincin",
+    "category": "ikon",
+    "width": 108,
+    "height": 78
+  },
+  {
+    "key": "ikon-hati",
+    "label": "Hati",
+    "category": "ikon",
+    "width": 100,
+    "height": 90
+  },
+  {
+    "key": "ikon-kalender",
+    "label": "Kalender",
+    "category": "ikon",
+    "width": 100,
+    "height": 100
+  },
+  {
+    "key": "ikon-lokasi",
+    "label": "Lokasi",
+    "category": "ikon",
+    "width": 80,
+    "height": 110
+  }
+]
