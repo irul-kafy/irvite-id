@@ -149,3 +149,22 @@ test('isOutOfBounds: detects 0deg and 45deg rotated overflow, handles auto-heigh
     true,
   );
 });
+
+test('snap-geometry: a corner snap with keepRatio keeps the aspect ratio (I4)', () => {
+  const base: BoxRect = { x: 50, y: 50, width: 240, height: 300, rotation: 0 };
+  const next: BoxRect = { x: 50, y: 50, width: 244, height: 305, rotation: 0 };
+  const sibling: BoxRect = { x: 297, y: 900, width: 50, height: 50 };
+  const frame = { width: 390, height: null };
+  const free = snapResizeRect(base, next, 'se', [sibling], frame);
+  assert.strictEqual(free.rect.width, 247);
+  assert.strictEqual(free.rect.height, 305);
+  const kept = snapResizeRect(base, next, 'se', [sibling], frame, { keepRatio: true });
+  assert.strictEqual(kept.rect.width, 247);
+  assert.strictEqual(kept.rect.height, 309);
+  assert.strictEqual(kept.rect.x, 50);
+  assert.strictEqual(kept.rect.y, 50);
+  assert.ok(kept.guides.some((g) => g.axis === 'x' && g.pos === 297));
+  // Edge handles are unaffected by keepRatio.
+  const edge = snapResizeRect(base, { ...next, height: 300 }, 'e', [sibling], frame, { keepRatio: true });
+  assert.strictEqual(edge.rect.height, 300);
+});

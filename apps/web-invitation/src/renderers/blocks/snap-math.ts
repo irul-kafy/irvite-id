@@ -51,6 +51,8 @@ export interface SnapOptions {
   minH?: number;
   maxW?: number;
   maxH?: number;
+  /** Corner resize of a box element without Shift: keep base width/height ratio after snapping. */
+  keepRatio?: boolean;
 }
 
 interface AxisTarget {
@@ -271,7 +273,7 @@ export function snapResizeRect(
   const bestEdgeSnap = (
     edges: ReadonlyArray<{ val: number; sign: 1 | -1 }>,
     targets: readonly AxisTarget[],
-  ): { delta: number; sign: 1 | -1; targetPos: number } | null => {
+  ): { delta: number; sign: 1 | -1; targetPos: number; dist: number } | null => {
     let best: { delta: number; sign: 1 | -1; targetPos: number; dist: number } | null = null;
     for (const e of edges) {
       for (const t of targets) {
@@ -282,11 +284,18 @@ export function snapResizeRect(
         }
       }
     }
-    return best ? { delta: best.delta, sign: best.sign, targetPos: best.targetPos } : null;
+    return best;
   };
 
-  const snapX = bestEdgeSnap(movingXEdges, xTargets);
-  const snapY = bestEdgeSnap(movingYEdges, yTargets);
+  let snapX = bestEdgeSnap(movingXEdges, xTargets);
+  let snapY = bestEdgeSnap(movingYEdges, yTargets);
+  const isCorner = sx !== 0 && sy !== 0;
+  const keepRatio = Boolean(opts?.keepRatio) && isCorner && base.width > 0 && base.height > 0;
+  // With a locked ratio only one axis can snap: the closer one wins, the other follows the ratio.
+  if (keepRatio && snapX && snapY) {
+    if (snapX.dist <= snapY.dist) snapY = null;
+    else snapX = null;
+  }
   if (!snapX && !snapY) {
     return { rect: next, guides: [] };
   }
@@ -314,6 +323,13 @@ export function snapResizeRect(
       if (snapY && absSin >= 0.25) w += (snapY.delta * snapY.sign) / absSin;
       if (snapX && absSin >= 0.25) h += (snapX.delta * snapX.sign) / absSin;
     }
+  }
+
+  if (keepRatio) {
+    const ratio = base.width / base.height;
+    const widthDriven = absCos >= absSin ? Boolean(snapX) : Boolean(snapY);
+    if (widthDriven) h = w / ratio;
+    else w = h * ratio;
   }
 
   w = r1(clamp(w, minW, maxW));
