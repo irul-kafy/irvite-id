@@ -393,6 +393,49 @@ describe('TemplatesController.getAssetFile range support', () => {
     await controller.getAssetFile(ID, 'items=0-1', response);
     expect(response.statusCode).toBe(416);
   });
+
+  it('sets immutable cache-control on direct stream responses', async () => {
+    const { controller } = makeController();
+    const response = makeResponse();
+    await controller.getAssetFile(ID, undefined, response);
+    expect(response.headers['cache-control']).toBe(
+      'public, max-age=31536000, immutable',
+    );
+  });
+
+  it('redirects with 302 and max-age=86400 (no immutable) in blob mode without calling getFileStat or createStream', async () => {
+    const blobUrl =
+      'https://abc.public.blob.vercel-storage.com/media/11111111-1111-4111-8111-111111111111.mp4';
+    const prisma: any = {
+      templateAsset: {
+        findUnique: jest.fn().mockResolvedValue({
+          storageKey: 'media/11111111-1111-4111-8111-111111111111.mp4',
+          mimeType: 'video/mp4',
+        }),
+      },
+    };
+    const storage: any = {
+      blobEnabled: true,
+      publicUrl: jest.fn().mockResolvedValue(blobUrl),
+      getFileStat: jest.fn(),
+      createReadStream: jest.fn(),
+    };
+    const service = new TemplatesService(prisma, storage);
+    const controller = new TemplatesController(service);
+    const response = makeResponse();
+
+    await controller.getAssetFile(ID, 'bytes=0-100', response);
+
+    expect(storage.publicUrl).toHaveBeenCalledWith(
+      'media/11111111-1111-4111-8111-111111111111.mp4',
+    );
+    expect(storage.getFileStat).not.toHaveBeenCalled();
+    expect(storage.createReadStream).not.toHaveBeenCalled();
+    expect(response.statusCode).toBe(302);
+    expect(response.headers['location']).toBe(blobUrl);
+    expect(response.headers['cache-control']).toBe('public, max-age=86400');
+    expect(response.ended).toBe(true);
+  });
 });
 
 describe('template package import with videos', () => {

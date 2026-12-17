@@ -531,6 +531,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
           }}
           onUploadVideo={(file) => void handleUploadAndPlaceVideo(file)}
           videoUploading={videoAssets.uploading}
+          videoUploadPercent={videoAssets.uploadPercent}
         />
       );
       break;
@@ -549,6 +550,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
           onDragStateChange={setAssetDragging}
           videos={videoAssets.videos}
           videoUploading={videoAssets.uploading}
+          videoUploadPercent={videoAssets.uploadPercent}
           onUploadVideo={(file) => void videoAssets.uploadVideo(file)}
           videoLimitReached={videoAssets.full}
           onPickVideo={handlePickVideo}

@@ -2,11 +2,13 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as crypto from 'crypto';
-import { put, del, head, BlobNotFoundError } from '@vercel/blob';
+import { put, del, head, copy, BlobNotFoundError } from '@vercel/blob';
+import { generateClientTokenFromReadWriteToken } from '@vercel/blob/client';
 
 export function warnIfVercelBlobMissingOnStartup(
   logger: Pick<Logger, 'warn'>,
@@ -29,6 +31,23 @@ export function warnIfVercelBlobMissingOnStartup(
   return false;
 }
 
+/**
+ * Public Blob base URL for a read-write token shaped
+ * `vercel_blob_rw_<storeId>_<secret>`, parsed the way @vercel/blob does
+ * (`token.split('_')[3]`). Undefined when the token has another shape.
+ */
+export function blobBaseUrlFromToken(
+  token: string | undefined,
+): string | undefined {
+  if (!token?.startsWith('vercel_blob_rw_')) return undefined;
+  const storeId = token.split('_')[3];
+  if (!storeId || !/^[A-Za-z0-9]+$/.test(storeId)) return undefined;
+  return `https://${storeId.toLowerCase()}.public.blob.vercel-storage.com`;
+}
+
+const READ_FIRST_BYTES_TIMEOUT_MS = 15_000;
+const STORAGE_UNAVAILABLE_MESSAGE = 'Storage is temporarily unavailable';
+
 /** The stored object definitely does not exist (as opposed to storage being unreachable). */
 export class StoredObjectNotFoundError extends Error {
   constructor(key: string) {
@@ -43,10 +62,15 @@ export class MediaStorageService {
   private readonly storageRoot: string;
   private readonly isBlobConfigured: boolean;
   private readonly blobToken?: string;
+  private readonly publicBaseUrl?: string;
 
   constructor() {
     this.blobToken = process.env.BLOB_READ_WRITE_TOKEN?.trim() || undefined;
     this.isBlobConfigured = Boolean(this.blobToken);
+    const rawBaseUrl = process.env.BLOB_PUBLIC_BASE_URL?.trim();
+    this.publicBaseUrl = rawBaseUrl
+      ? rawBaseUrl.replace(/\/+$/, '')
+      : blobBaseUrlFromToken(this.blobToken);
 
     warnIfVercelBlobMissingOnStartup(this.logger, process.env);
 
@@ -79,6 +103,158 @@ export class MediaStorageService {
 
   isBlob(): boolean {
     return this.isBlobConfigured;
+  }
+
+  get blobEnabled(): boolean {
+    return this.isBlobConfigured;
+  }
+
+  async publicUrl(key: string): Promise<string> {
+    this.resolvePath(key);
+    const baseUrl =
+      process.env.BLOB_PUBLIC_BASE_URL?.trim().replace(/\/+$/, '') ||
+      this.publicBaseUrl;
+    if (baseUrl) {
+      return `${baseUrl}/${key.replace(/^\/+/, '')}`;
+    }
+
+    // No cache: a key deleted elsewhere must not keep resolving here.
+    let blobMeta: Awaited<ReturnType<typeof head>>;
+    try {
+      blobMeta = await head(key, { token: this.blobToken });
+    } catch (error) {
+      if (error instanceof BlobNotFoundError) {
+        throw new StoredObjectNotFoundError(key);
+      }
+      throw error;
+    }
+    if (!blobMeta?.url) {
+      throw new StoredObjectNotFoundError(key);
+    }
+    return blobMeta.url;
+  }
+
+  async readFirstBytes(key: string, count: number): Promise<Buffer> {
+    const target = this.resolvePath(key);
+    if (!this.isBlobConfigured) {
+      let handle: fs.promises.FileHandle | undefined;
+      try {
+        handle = await fs.promises.open(target, 'r');
+        const buf = Buffer.alloc(count);
+        const { bytesRead } = await handle.read(buf, 0, count, 0);
+        return buf.subarray(0, bytesRead);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') {
+          throw new StoredObjectNotFoundError(key);
+        }
+        throw error;
+      } finally {
+        await handle?.close();
+      }
+    }
+
+    const url = await this.publicUrl(key);
+    // A hanging CDN response must not hold a registration until the platform kills it.
+    const signal = AbortSignal.timeout(READ_FIRST_BYTES_TIMEOUT_MS);
+    try {
+      return await this.readBlobHeader(url, key, count, signal);
+    } catch (error) {
+      if (signal.aborted) {
+        this.logger.warn(
+          `Timed out after ${READ_FIRST_BYTES_TIMEOUT_MS} ms reading the header of ${key}`,
+        );
+        throw new ServiceUnavailableException(STORAGE_UNAVAILABLE_MESSAGE);
+      }
+      throw error;
+    }
+  }
+
+  private async readBlobHeader(
+    url: string,
+    key: string,
+    count: number,
+    signal: AbortSignal,
+  ): Promise<Buffer> {
+    const resp = await fetch(url, {
+      headers: { Range: `bytes=0-${Math.max(0, count - 1)}` },
+      signal,
+    });
+    if (resp.status === 404) {
+      throw new StoredObjectNotFoundError(key);
+    }
+    if (!resp.ok) {
+      throw new Error(
+        `Failed to read object header for ${key}: HTTP ${resp.status}`,
+      );
+    }
+    if (!resp.body) {
+      return Buffer.from(await resp.arrayBuffer()).subarray(0, count);
+    }
+    // Read only what is needed: a server that ignores Range would otherwise send the
+    // whole object (up to 30 MB) into memory.
+    const reader = resp.body.getReader();
+    const chunks: Buffer[] = [];
+    let total = 0;
+    try {
+      while (total < count) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(Buffer.from(value));
+        total += value.byteLength;
+      }
+    } finally {
+      await reader.cancel().catch(() => undefined);
+    }
+    return Buffer.concat(chunks).subarray(0, count);
+  }
+
+  async copyObject(fromKey: string, toKey: string): Promise<void> {
+    const fromTarget = this.resolvePath(fromKey);
+    const toTarget = this.resolvePath(toKey);
+    if (this.isBlobConfigured) {
+      try {
+        await copy(fromKey, toKey, {
+          access: 'public',
+          addRandomSuffix: false,
+          token: this.blobToken,
+        });
+        return;
+      } catch (error) {
+        if (error instanceof BlobNotFoundError) {
+          throw new StoredObjectNotFoundError(fromKey);
+        }
+        throw error;
+      }
+    }
+
+    try {
+      const dir = path.dirname(toTarget);
+      if (!fs.existsSync(dir)) {
+        await fs.promises.mkdir(dir, { recursive: true });
+      }
+      await fs.promises.copyFile(fromTarget, toTarget);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') {
+        throw new StoredObjectNotFoundError(fromKey);
+      }
+      throw error;
+    }
+  }
+
+  async createClientUploadToken(
+    key: string,
+    contentType: string,
+    maxBytes: number,
+  ): Promise<string> {
+    this.resolvePath(key);
+    return generateClientTokenFromReadWriteToken({
+      token: this.blobToken,
+      pathname: key,
+      allowedContentTypes: [contentType],
+      maximumSizeInBytes: maxBytes,
+      addRandomSuffix: false,
+      validUntil: Date.now() + 60 * 60 * 1000,
+    });
   }
 
   async getPublicBlobUrl(key: string): Promise<string | null> {

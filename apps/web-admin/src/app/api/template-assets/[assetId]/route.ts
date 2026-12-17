@@ -30,11 +30,24 @@ export async function GET(
     try {
       upstream = await fetch(`${internalUrl}/templates/assets/${assetId}/file`, {
         cache: 'no-store',
+        redirect: 'manual',
         signal: controller.signal,
         ...(range ? { headers: { Range: range } } : {}),
       });
     } finally {
       clearTimeout(timer);
+    }
+    if (upstream.status >= 300 && upstream.status < 400) {
+      await upstream.body?.cancel();
+      const location = upstream.headers.get('location');
+      if (!location) return failure('Invalid redirect response', 502);
+      return new Response(null, {
+        status: 302,
+        headers: {
+          Location: location,
+          'Cache-Control': upstream.headers.get('cache-control') || 'public, max-age=86400',
+        },
+      });
     }
     if (upstream.status === 416) {
       await upstream.body?.cancel();

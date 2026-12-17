@@ -30,6 +30,14 @@ import {
   planAssetUploads,
   remapConfigAssetOrders,
 } from '../../utils/package-assets';
+import {
+  AssetUploadUnauthorizedError,
+  buildStagedPackageBody,
+  registerStaged,
+  stagedCacheFrom,
+  StagedUploadCache,
+  stageAssets,
+} from '../../utils/asset-upload';
 
 export type StudioAssetSlot = 'thumbnail' | 'background' | 'ornament' | 'image' | 'music' | 'video' | 'videoPoster';
 
@@ -106,10 +114,10 @@ export async function compressImageIfNeeded(file: File): Promise<Blob> {
 }
 
 /**
- * Package create body: the manifest declares the local assets (the API checks the uploaded files
- * against it) and the config references follow any renumbered image/ornament orders.
+ * Package create manifest & ordered assets: the manifest declares the local assets (the API checks
+ * the uploaded files against it) and the config references follow any renumbered image/ornament orders.
  */
-function buildCreatePackage(
+function prepareCreatePackage(
   payload: { name: string; themeCode?: string; config: EditorSnapshot['config'] },
   assets: LocalAssetBlob[],
   sourceName: string,
@@ -124,12 +132,17 @@ function buildCreatePackage(
     renderer: 'GENERIC',
     ...(manifestAssets ? { assets: manifestAssets } : {}),
   });
-  return buildTemplatePackageFormData({
-    manifest: parsePackageManifest(manifestJson),
+  return {
     manifestJson,
-    assets: orderedAssets,
-    sourceName,
-  });
+    orderedAssets,
+    toFormData: () =>
+      buildTemplatePackageFormData({
+        manifest: parsePackageManifest(manifestJson),
+        manifestJson,
+        assets: orderedAssets,
+        sourceName,
+      }),
+  };
 }
 
 /**
@@ -159,6 +172,7 @@ export function useStudioPersistence({
   const [toastMessage, setToastMessage] = useState<StudioToast | null>(null);
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stagedCacheRef = useRef<StagedUploadCache | null>(null);
 
   const dirty = isEditorDirty(initialSnapshot, currentSnapshot) || previewAssets.some((a) => a.dirty);
 
@@ -309,8 +323,23 @@ export function useStudioPersistence({
     try {
 
       if (mode === 'create') {
-        const formData = buildCreatePackage(payload, previewAssets, 'Studio');
-        const res = await fetch('/api/templates/package', { method: 'POST', body: formData });
+        const prepared = prepareCreatePackage(payload, previewAssets, 'Studio');
+        const staged = await stageAssets(prepared.orderedAssets, {
+          cache: stagedCacheFrom(stagedCacheRef),
+        });
+        const res =
+          staged.mode === 'blob'
+            ? await registerStaged(stagedCacheFrom(stagedCacheRef), () =>
+                fetch('/api/templates/package', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(buildStagedPackageBody(prepared.manifestJson, staged.refs)),
+                }),
+              )
+            : await fetch('/api/templates/package', {
+                method: 'POST',
+                body: prepared.toFormData(),
+              });
         if (res.status === 401) {
           router.push('/login');
           return;
@@ -426,7 +455,39 @@ export function useStudioPersistence({
             break;
           }
           case 'uploadAssets': {
-            // One video (with its poster) per request, so each request fits the 36 MB asset route.
+            const items = dirtyAssets.map((a, idx) => ({
+              fieldName: `asset_${idx}`,
+              slot: a.slot,
+              order: a.order,
+              blob: a.blob,
+              name: a.name || `${a.slot}_${a.order}`,
+            }));
+            const staged = await stageAssets(items, {
+              templateId,
+              cache: stagedCacheFrom(stagedCacheRef),
+            });
+            if (staged.mode === 'blob') {
+              const assetRes = await registerStaged(stagedCacheFrom(stagedCacheRef), () =>
+                fetch(`/api/templates/${templateId}/assets`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ assets: JSON.stringify(staged.refs) }),
+                }),
+              );
+              if (assetRes.status === 401) throw new UnauthorizedError();
+              if (!assetRes.ok) {
+                const errAsset = await assetRes.json().catch(() => ({}));
+                console.error('[studio] asset upload failed', errAsset.message);
+                throw new Error(
+                  `Konfigurasi tersimpan, tetapi upload aset gagal. ${friendlyPackageError(errAsset.message, '')}`.trim(),
+                );
+              }
+              setPreviewAssets((prev) =>
+                prev.map((a) => (dirtyAssets.includes(a) ? { ...a, dirty: false } : a)),
+              );
+              break;
+            }
+            // Mode direct: one video (with its poster) per request, so each request fits the 36 MB asset route.
             for (const batch of planAssetUploads(dirtyAssets)) {
               const assetForm = new FormData();
               const meta = batch.map((a, idx) => {
@@ -488,7 +549,7 @@ export function useStudioPersistence({
           : 'Draft tersimpan. Undangan yang sudah tayang tidak berubah.',
       );
     } catch (err: unknown) {
-      if (err instanceof UnauthorizedError) {
+      if (err instanceof UnauthorizedError || err instanceof AssetUploadUnauthorizedError) {
         router.push('/login');
         return;
       }
@@ -500,14 +561,6 @@ export function useStudioPersistence({
 
   const handleDuplicate = async () => {
     if (mode !== 'edit' || !initialThemeCode) return;
-    if (storedAssetsStatusRef.current === 'loading') {
-      setErrorMessage('Aset template masih dimuat. Tunggu sebentar lalu duplikat lagi.');
-      return;
-    }
-    if (storedAssetsStatusRef.current === 'failed') {
-      setErrorMessage('Ada aset yang gagal dimuat, jadi salinannya tidak lengkap. Muat ulang halaman lalu duplikat lagi.');
-      return;
-    }
     setSaving(true);
     setErrorMessage(null);
     try {
@@ -517,10 +570,57 @@ export function useStudioPersistence({
         config: currentSnapshot.config,
       };
       const payload = buildTemplatePayload(dupSnapshot, 'create', dupCode);
-      const sizeError = configSizeError(payload.config) ?? packageAssetTotalError(previewAssets);
-      if (sizeError) throw new Error(sizeError);
-      const formData = buildCreatePackage(payload, previewAssets, 'StudioDuplicate');
-      const res = await fetch('/api/templates/package', { method: 'POST', body: formData });
+      const cfgError = configSizeError(payload.config);
+      if (cfgError) throw new Error(cfgError);
+
+      // Include stored initialAssets that have not finished loading yet as sourceAssetId entries
+      // so blob-mode duplicate can copy them server-side without waiting for client download.
+      const loadedKeys = new Set(previewAssets.map((a) => assetKey(a.slot, a.order)));
+      const duplicateAssets: LocalAssetBlob[] = [
+        ...previewAssets,
+        ...(initialAssets ?? [])
+          .filter((a) => !loadedKeys.has(assetKey(a.slot, a.order)) && !removedWhileLoadingRef.current.has(assetKey(a.slot, a.order)))
+          .map((a) => ({
+            id: a.id,
+            slot: a.slot,
+            order: a.order,
+            blob: new Blob([], { type: a.mimeType }),
+            dirty: false,
+          })),
+      ];
+
+      const prepared = prepareCreatePackage(payload, duplicateAssets, 'StudioDuplicate');
+      const staged = await stageAssets(prepared.orderedAssets, {
+        cache: stagedCacheFrom(stagedCacheRef),
+      });
+
+      let res: Response;
+      if (staged.mode === 'blob') {
+        res = await registerStaged(stagedCacheFrom(stagedCacheRef), () =>
+          fetch('/api/templates/package', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(buildStagedPackageBody(prepared.manifestJson, staged.refs)),
+          }),
+        );
+      } else {
+        if (storedAssetsStatusRef.current === 'loading') {
+          setErrorMessage('Aset template masih dimuat. Tunggu sebentar lalu duplikat lagi.');
+          return;
+        }
+        if (storedAssetsStatusRef.current === 'failed') {
+          setErrorMessage('Ada aset yang gagal dimuat, jadi salinannya tidak lengkap. Muat ulang halaman lalu duplikat lagi.');
+          return;
+        }
+        const totalErr = packageAssetTotalError(previewAssets);
+        if (totalErr) throw new Error(totalErr);
+        const directPrepared = prepareCreatePackage(payload, previewAssets, 'StudioDuplicate');
+        res = await fetch('/api/templates/package', { method: 'POST', body: directPrepared.toFormData() });
+      }
+      if (res.status === 401) {
+        router.push('/login');
+        return;
+      }
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         console.error('[studio] duplicate package failed', err.message);
@@ -534,6 +634,10 @@ export function useStudioPersistence({
         router.push('/templates');
       }
     } catch (err) {
+      if (err instanceof AssetUploadUnauthorizedError) {
+        router.push('/login');
+        return;
+      }
       setErrorMessage(userFacingError(err, 'Gagal menduplikat template'));
     } finally {
       setSaving(false);

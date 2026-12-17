@@ -55,6 +55,17 @@ test('buildPackageAssetDeclarations', async (t) => {
     const parsed = parsePackageManifest(JSON.stringify({ ...TEMPLATE_PACKAGE_EXAMPLE, assets: manifestAssets }));
     assert.equal(parsed.assets?.images?.length, 2);
   });
+
+  await t.test('carries sourceAssetId for non-dirty assets with id and omits it for dirty assets', () => {
+    const { orderedAssets } = buildPackageAssetDeclarations([
+      { slot: 'image', order: 0, blob: blob(), id: 'stored-img-0', dirty: false },
+      { slot: 'image', order: 1, blob: blob(), id: 'stored-img-1', dirty: true },
+      { slot: 'video', order: 0, blob: blob('video/mp4'), id: 'stored-vid-0' },
+    ]);
+    assert.equal(orderedAssets[0].sourceAssetId, 'stored-img-0');
+    assert.equal(orderedAssets[1].sourceAssetId, undefined);
+    assert.equal(orderedAssets[2].sourceAssetId, 'stored-vid-0');
+  });
 });
 
 test('parsePackageManifest images', async (t) => {
@@ -141,6 +152,7 @@ test('friendlyPackageError', async (t) => {
       ['Field value too long', /Desain terlalu besar/],
       ['Block layout requires TEMPLATE_STUDIO_V2', /TEMPLATE_STUDIO_V2/],
       ['Another template import is in progress. Check the catalog before retrying.', /Impor template lain/],
+      ['Another asset update for this template is in progress. Reload before retrying.', /Perubahan aset lain/],
       ['Unsupported or unrecognized asset file signature', /Format aset tidak didukung/],
       ['image only accepts PNG, JPEG, or WebP images', /Format aset tidak didukung/],
       ['Widget rsvp can be used only once', /lebih dari sekali/],
@@ -328,6 +340,9 @@ test('friendlyPackageError maps the video and total-size server messages', () =>
     ['video only accepts MP4 or WebM videos', 'Format video harus MP4 atau WebM.'],
     ['template assets exceed 150 MB in total', 'Total aset template maksimal 150 MB.'],
     ['upload exceeds 150 MB in total', 'Total aset template maksimal 150 MB.'],
+    // The API builds these from its limits, so any number must still map.
+    ['upload exceeds 200 MB in total', 'Total aset template maksimal 150 MB.'],
+    ['video order must be between 0 and 4', 'Maksimal 3 video per template.'],
     ['could not verify stored asset sizes', 'Ukuran aset tersimpan belum dapat diperiksa. Coba lagi sebentar lagi.'],
     ['videoPoster asset exceeds its size limit', 'Ukuran salah satu aset melebihi batas (foto 5 MB, video 30 MB, musik 10 MB).'],
   ];
@@ -338,4 +353,16 @@ test('friendlyPackageError maps the upload guard and timeout texts', () => {
   assert.match(friendlyPackageError('Content-Length is required for uploads', 'x'), /Ukuran unggahan tidak diketahui/);
   assert.match(friendlyPackageError('Package upload timed out', 'x'), /mungkin sudah tersimpan/);
   assert.match(friendlyPackageError('Asset upload timed out', 'x'), /mungkin sudah tersimpan/);
+});
+
+test('friendlyPackageError maps the BFF metadata limit and the storage timeout to Indonesian', () => {
+  const cases: Array<[string, RegExp]> = [
+    ['Package metadata exceeds its size limit', /Data paket terlalu besar/],
+    ['Storage is temporarily unavailable', /Penyimpanan sedang tidak dapat dihubungi/],
+  ];
+  for (const [raw, expected] of cases) {
+    const out = friendlyPackageError(raw, 'fallback');
+    assert.match(out, expected, raw);
+    assert.ok(!out.includes(raw), `raw text leaked: ${raw}`);
+  }
 });

@@ -3,16 +3,22 @@ import type { CanvasElement, TemplateConfigV1 } from './template-studio-model';
 import { BLOCK_LIMITS, type StudioBlock } from './studio-blocks';
 
 export interface PackageSourceAsset {
+  id?: string;
   slot: PackageAssetSlot;
   order: number;
   blob: Blob;
   name?: string;
+  dirty?: boolean;
+}
+
+export interface OrderedPackageAsset extends ParsedPackageAsset {
+  sourceAssetId?: string;
 }
 
 export interface PackageAssetDeclarations {
   manifestAssets: PackageManifest['assets'];
   /** Files in the exact sequence the API derives from the manifest (asset_<index>). */
-  orderedAssets: ParsedPackageAsset[];
+  orderedAssets: OrderedPackageAsset[];
   /** Old order -> contiguous order (0..n-1). */
   imageOrderMap: Map<number, number>;
   ornamentOrderMap: Map<number, number>;
@@ -68,12 +74,13 @@ export function buildPackageAssetDeclarations(assets: readonly PackageSourceAsse
   videos.forEach((asset, order) => entries.push({ asset, order, path: pathFor(asset, `video-${order}`) }));
   videoPosters.forEach(({ asset, order }) => entries.push({ asset, order, path: pathFor(asset, `video-poster-${order}`) }));
 
-  const orderedAssets: ParsedPackageAsset[] = entries.map(({ asset, order, path }, index) => ({
+  const orderedAssets: OrderedPackageAsset[] = entries.map(({ asset, order, path }, index) => ({
     fieldName: `asset_${index}`,
     slot: asset.slot,
     order,
     path,
     blob: asset.blob,
+    ...(asset.id && !asset.dirty ? { sourceAssetId: asset.id } : {}),
   }));
 
   const pathsOf = (slot: PackageAssetSlot) => orderedAssets.filter((a) => a.slot === slot).map((a) => a.path);
@@ -203,6 +210,13 @@ const API_ERROR_MESSAGES: Array<[RegExp, string]> = [
   [/requires TEMPLATE_STUDIO_V2/i,
     'Tata letak Bagian belum diaktifkan di server (TEMPLATE_STUDIO_V2). Hubungi admin teknis.'],
   [/import is in progress/i, 'Impor template lain sedang berjalan. Periksa katalog sebelum mencoba lagi.'],
+  [/asset update for this template is in progress/i,
+    'Perubahan aset lain pada template ini sedang berjalan. Muat ulang halaman sebelum mencoba lagi.'],
+  [/uploaded file content does not match declared type/i, 'Isi file tidak sesuai jenisnya. Pilih file lain.'],
+  [/upload is temporarily unavailable/i, 'Unggahan sedang tidak tersedia. Hubungi admin.'],
+  [/storage is temporarily unavailable/i, 'Penyimpanan sedang tidak dapat dihubungi. Coba simpan lagi sebentar lagi.'],
+  [/package metadata exceeds its size limit/i,
+    'Data paket terlalu besar untuk disimpan. Kurangi elemen, bagian, atau jumlah aset.'],
   [/unrecognized asset file signature|only accepts|music slot only/i,
     'Format aset tidak didukung. Gunakan PNG, JPG, atau WebP untuk foto dan MP3 untuk musik.'],
   [/too many asset files|at most \d+ assets|too many files/i, 'Terlalu banyak aset dalam satu penyimpanan.'],
@@ -210,6 +224,9 @@ const API_ERROR_MESSAGES: Array<[RegExp, string]> = [
   [/upload timed out/i,
     'Unggahan terlalu lama. Template mungkin sudah tersimpan: periksa daftar template sebelum mencoba lagi.'],
   [/can be used only once/i, 'Ada widget yang dipakai lebih dari sekali. Setiap widget hanya boleh dipakai satu kali.'],
+  [/upload ticket is invalid or expired/i, 'Sesi unggah kedaluwarsa. Simpan lagi.'],
+  [/uploaded file was not found in storage/i, 'File belum sampai ke penyimpanan. Simpan lagi.'],
+  [/source asset not found/i, 'Aset template asal sudah tidak ada. Muat ulang lalu duplikat lagi.'],
 ];
 
 /**

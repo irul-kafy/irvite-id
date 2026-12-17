@@ -23,6 +23,7 @@ import { TemplatesService } from './templates.service';
 import { TEMPLATE_PACKAGE_LIMITS } from './template-package';
 import { CreateTemplateDto } from './dto/create-template.dto';
 import { UpdateTemplateDto } from './dto/update-template.dto';
+import { UploadTicketsDto } from './dto/upload-tickets.dto';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -32,7 +33,7 @@ import {
   parseSingleByteRange,
   RangeNotSatisfiableError,
 } from '../media/media-stream-range';
-import { UploadSizeGuard } from './guards/upload-size.guard';
+import { isJsonMediaType, UploadSizeGuard } from './guards/upload-size.guard';
 
 // Multer counts files and fields together as parts.
 export const PACKAGE_UPLOAD_LIMITS = {
@@ -75,13 +76,22 @@ export class TemplatesController {
     @Body('manifest') manifest: string,
     @Body('assets') assets: string,
     @UploadedFiles() files: Express.Multer.File[] = [],
+    @Headers('content-type') contentType?: string,
   ) {
+    if (isJsonMediaType(contentType)) {
+      return this.templatesService.importPackageStaged(manifest, assets);
+    }
     return this.templatesService.importPackage(manifest, assets, files);
+  }
+
+  @Roles(Role.SUPER_ADMIN, Role.TEMPLATE_EDITOR)
+  @Post('uploads/tickets')
+  issueUploadTickets(@Body() dto: UploadTicketsDto) {
+    return this.templatesService.issueUploadTickets(dto);
   }
 
   @Public()
   @Get('assets/:assetId/file')
-  @Header('Cache-Control', 'public, max-age=31536000, immutable')
   @Header('X-Content-Type-Options', 'nosniff')
   async getAssetFile(
     @Param('assetId', ParseUUIDPipe) assetId: string,
@@ -96,6 +106,15 @@ export class TemplatesController {
       response.setHeader('Cache-Control', 'no-store');
       throw error;
     }
+
+    if ('redirectUrl' in asset) {
+      response.setHeader('Cache-Control', 'public, max-age=86400');
+      response.setHeader('Location', asset.redirectUrl);
+      response.status(HttpStatus.FOUND);
+      return response.end();
+    }
+
+    response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     response.setHeader('Accept-Ranges', 'bytes');
 
     let range: { start: number; end: number } | null;
@@ -195,7 +214,11 @@ export class TemplatesController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body('assets') assets: string,
     @UploadedFiles() files: Express.Multer.File[] = [],
+    @Headers('content-type') contentType?: string,
   ) {
+    if (isJsonMediaType(contentType)) {
+      return this.templatesService.replaceAssetsStaged(id, assets);
+    }
     return this.templatesService.replaceAssets(id, assets, files);
   }
 

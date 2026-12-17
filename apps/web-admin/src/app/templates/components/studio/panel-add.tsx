@@ -119,6 +119,7 @@ interface PanelAddProps {
   onAddVideo?: () => void;
   onUploadVideo?: (file: File) => void;
   videoUploading?: boolean;
+  videoUploadPercent?: number | null;
 }
 
 export const NO_ORNAMENT_TITLE = 'Unggah hiasan dulu di Aset';
@@ -146,6 +147,7 @@ export function PanelAdd({
   onAddVideo,
   onUploadVideo,
   videoUploading = false,
+  videoUploadPercent = null,
 }: PanelAddProps) {
   const owners = widgetOwners(blocks);
 
@@ -176,7 +178,11 @@ export function PanelAdd({
           }}
         />
         {icon}
-        {videoUploading ? 'Mengunggah video…' : label}
+        {videoUploading
+          ? typeof videoUploadPercent === 'number'
+            ? `Mengunggah video… ${videoUploadPercent}%`
+            : 'Mengunggah video…'
+          : label}
       </label>
     );
   };
