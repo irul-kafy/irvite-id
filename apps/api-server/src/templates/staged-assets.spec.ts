@@ -938,15 +938,54 @@ describe('staged-assets (Task 2)', () => {
       );
     }
 
-    /** The winner commits while this request waits inside its transaction. */
-    function winnerCommitsDuringTransaction(
+    const OTHER_KEY = 'media/ffffffff-0000-4000-8000-0000000000ff.mp4';
+
+    /** Two staged videos: RACE_KEY (also claimed by a winner) and OTHER_KEY. */
+    function twoVideoRefs(templateId: string | null) {
+      return JSON.stringify([
+        {
+          fieldName: 'asset_0',
+          slot: 'video',
+          order: 0,
+          ticket: makeTicket({ templateId, storageKey: RACE_KEY }),
+        },
+        {
+          fieldName: 'asset_1',
+          slot: 'video',
+          order: 1,
+          ticket: makeTicket({ templateId, order: 1, storageKey: OTHER_KEY }),
+        },
+      ]);
+    }
+
+    function storageKeyUniqueViolation() {
+      return new Prisma.PrismaClientKnownRequestError(
+        'Unique constraint failed on the constraint: `template_assets_storage_key_key`',
+        {
+          code: 'P2002',
+          clientVersion: 'test',
+          meta: { target: 'template_assets_storage_key_key' },
+        },
+      );
+    }
+
+    /**
+     * The winner registers RACE_KEY and commits first, so this request's insert
+     * fails on the unique storage_key index. From then on RACE_KEY reads as registered.
+     */
+    function winnerCommitsBeforeInsert(
       harness: ReturnType<typeof makeHarness>,
     ) {
       let committed = false;
-      harness.tx.templateAsset.findMany.mockImplementation(() => {
+      const fail = () => {
         committed = true;
-        return Promise.resolve([{ storageKey: RACE_KEY }]);
-      });
+        return Promise.reject(storageKeyUniqueViolation());
+      };
+      harness.tx.templateAsset.createMany.mockImplementation(fail);
+      harness.tx.templateAsset.create.mockImplementation(
+        (args: { data: { storageKey: string } }) =>
+          args.data.storageKey === RACE_KEY ? fail() : Promise.resolve({}),
+      );
       harness.prisma.templateAsset.findMany.mockImplementation(
         (args: { where?: { storageKey?: { in?: string[] } } }) =>
           Promise.resolve(
@@ -957,55 +996,74 @@ describe('staged-assets (Task 2)', () => {
       );
     }
 
-    it('import: the in-transaction re-check refuses a key registered meanwhile and keeps it', async () => {
+    it('import: a unique storage_key violation is the 400 replay error, keeps the winner key and deletes the other staged key', async () => {
       const harness = makeHarness();
-      winnerCommitsDuringTransaction(harness);
+      winnerCommitsBeforeInsert(harness);
 
-      await expect(
-        harness.service.importPackageStaged(
-          makeManifest({ videos: ['assets/video-0.mp4'] }),
-          videoRefs(null),
-        ),
-      ).rejects.toThrow('upload ticket is invalid or expired');
-
-      expect(harness.tx.templateAsset.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { storageKey: { in: [RACE_KEY] } },
+      const attempt = harness.service.importPackageStaged(
+        makeManifest({
+          videos: ['assets/video-0.mp4', 'assets/video-1.mp4'],
         }),
+        twoVideoRefs(null),
       );
-      expect(harness.tx.template.create).not.toHaveBeenCalled();
-      expect(harness.tx.templateAsset.createMany).not.toHaveBeenCalled();
+      await expect(attempt).rejects.toBeInstanceOf(BadRequestException);
+      await expect(attempt).rejects.toThrow(
+        'upload ticket is invalid or expired',
+      );
+
+      expect(harness.tx.templateAsset.findMany).not.toHaveBeenCalled();
       expect(harness.storage.deleteFile).not.toHaveBeenCalledWith(RACE_KEY);
+      expect(harness.storage.deleteFile).toHaveBeenCalledWith(OTHER_KEY);
     });
 
-    it('edit: the in-transaction re-check refuses a key registered meanwhile and keeps it', async () => {
+    it('edit: a unique storage_key violation is the 400 replay error, keeps the winner key and deletes the other staged key', async () => {
       const harness = makeHarness();
-      winnerCommitsDuringTransaction(harness);
+      winnerCommitsBeforeInsert(harness);
+
+      const attempt = harness.service.replaceAssetsStaged(
+        TEMPLATE_ID,
+        twoVideoRefs(TEMPLATE_ID),
+      );
+      await expect(attempt).rejects.toBeInstanceOf(BadRequestException);
+      await expect(attempt).rejects.toThrow(
+        'upload ticket is invalid or expired',
+      );
+
+      expect(harness.tx.templateAsset.findMany).not.toHaveBeenCalled();
+      expect(harness.storage.deleteFile).not.toHaveBeenCalledWith(RACE_KEY);
+      expect(harness.storage.deleteFile).toHaveBeenCalledWith(OTHER_KEY);
+    });
+
+    it('edit: a unique violation on another constraint is not turned into the replay error', async () => {
+      const harness = makeHarness();
+      harness.tx.templateAsset.create.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+          code: 'P2002',
+          clientVersion: 'test',
+          meta: { target: 'template_assets_template_id_slot_order_key' },
+        }),
+      );
 
       await expect(
         harness.service.replaceAssetsStaged(
           TEMPLATE_ID,
           videoRefs(TEMPLATE_ID),
         ),
-      ).rejects.toThrow('upload ticket is invalid or expired');
-
-      expect(harness.tx.templateAsset.create).not.toHaveBeenCalled();
-      expect(harness.tx.templateAsset.delete).not.toHaveBeenCalled();
-      expect(harness.storage.deleteFile).not.toHaveBeenCalledWith(RACE_KEY);
+      ).rejects.toBeInstanceOf(Prisma.PrismaClientKnownRequestError);
     });
 
-    it('edit: runs the asset swap in a Serializable transaction', async () => {
+    it('edit: the asset swap no longer asks for Serializable isolation', async () => {
       const harness = makeHarness();
       await harness.service.replaceAssetsStaged(
         TEMPLATE_ID,
         videoRefs(TEMPLATE_ID),
       );
-      expect(harness.prisma.$transaction).toHaveBeenCalledWith(
-        expect.any(Function),
-        expect.objectContaining({
-          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-        }),
-      );
+      expect(harness.prisma.$transaction).toHaveBeenCalledTimes(1);
+      const options = harness.prisma.$transaction.mock.calls[0][1] as
+        | { isolationLevel?: unknown }
+        | undefined;
+      expect(options?.isolationLevel).toBeUndefined();
+      expect(harness.tx.templateAsset.findMany).not.toHaveBeenCalled();
     });
 
     it('import: a serialization failure is a 409 and never deletes the staged key (winner may not have committed yet)', async () => {

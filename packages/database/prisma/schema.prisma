@@ -113,7 +113,7 @@ model TemplateAsset {
   id         String   @id @default(uuid())
   templateId String   @map("template_id")
   slot       String   @db.VarChar(50)
-  storageKey String   @map("storage_key")
+  storageKey String   @unique @map("storage_key")
   mimeType   String   @map("mime_type") @db.VarChar(100)
   order      Int      @default(0)
   createdAt  DateTime @default(now()) @map("created_at")

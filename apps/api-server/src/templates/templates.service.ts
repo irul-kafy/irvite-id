@@ -79,6 +79,23 @@ function isTransactionConflict(error: unknown): boolean {
   return TRANSACTION_CONFLICT_DB_CODES.has(String(dbCode));
 }
 
+/**
+ * The insert hit the unique index on template_assets.storage_key: another request
+ * registered the same staged key first. InnoDB makes a duplicate insert wait for the
+ * other transaction, so the winner has committed by the time this error is raised.
+ */
+function isStorageKeyUniqueViolation(error: unknown): boolean {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError)) return false;
+  if (error.code !== 'P2002') return false;
+  const target = (error.meta as { target?: unknown } | undefined)?.target;
+  const targets = Array.isArray(target) ? target : [target];
+  return targets.some(
+    (entry) =>
+      typeof entry === 'string' &&
+      (entry.includes('storage_key') || entry === 'storageKey'),
+  );
+}
+
 function isObjectNotFoundError(error: unknown): boolean {
   if (
     error instanceof StoredObjectNotFoundError ||
@@ -361,29 +378,6 @@ export class TemplatesService implements OnModuleInit {
   }
 
   /**
-   * Inside the registering transaction: refuse if another request registered one of
-   * this request's keys after the upfront check. Serializable isolation makes the read
-   * and the later insert conflict with a concurrent registration of the same key.
-   */
-  private async assertKeysStillUnregistered(
-    tx: Prisma.TransactionClient,
-    prepared: PreparedAsset[],
-  ): Promise<void> {
-    // Only ticket keys can be shared: direct uploads and copies use fresh keys.
-    const keys = prepared
-      .filter((asset) => asset.fromTicket)
-      .map((asset) => asset.storageKey);
-    if (keys.length === 0) return;
-    const rows = await tx.templateAsset.findMany({
-      where: { storageKey: { in: keys } },
-      select: { storageKey: true },
-    });
-    if (rows.length > 0) {
-      throw new BadRequestException(UPLOAD_TICKET_ERROR);
-    }
-  }
-
-  /**
    * Cleanup after a failed registration. On a transaction conflict the winner may not
    * have committed yet, so a ticket key cannot be proven unused: keep it (an orphan is
    * cheaper than a broken live asset). Keys this request created itself are removed.
@@ -601,7 +595,6 @@ export class TemplatesService implements OnModuleInit {
               'themeCode is already used by another template',
             );
           }
-          await this.assertKeysStillUnregistered(tx, prepared);
           const template = await tx.template.create({
             data: {
               name: manifest.name,
@@ -645,6 +638,9 @@ export class TemplatesService implements OnModuleInit {
         throw new ConflictException(
           'Another template import is in progress. Check the catalog before retrying.',
         );
+      }
+      if (isStorageKeyUniqueViolation(error)) {
+        throw new BadRequestException(UPLOAD_TICKET_ERROR);
       }
       throw error;
     }
@@ -996,56 +992,52 @@ export class TemplatesService implements OnModuleInit {
         }
       }
 
-      const updated = await this.prisma.$transaction(
-        async (tx) => {
-          await this.assertKeysStillUnregistered(tx, prepared);
-          for (const asset of prepared) {
-            const existing = await tx.templateAsset.findUnique({
-              where: {
-                templateId_slot_order: {
-                  templateId,
-                  slot: asset.slot,
-                  order: asset.order,
-                },
-              },
-              select: { id: true, storageKey: true },
-            });
-            if (existing) {
-              // A replaced row never takes a key that one of the new rows uses.
-              if (!newKeys.has(existing.storageKey)) {
-                oldKeysToDelete.push(existing.storageKey);
-              }
-              await tx.templateAsset.delete({ where: { id: existing.id } });
-            }
-            await tx.templateAsset.create({
-              data: {
-                id: asset.id,
+      const updated = await this.prisma.$transaction(async (tx) => {
+        for (const asset of prepared) {
+          const existing = await tx.templateAsset.findUnique({
+            where: {
+              templateId_slot_order: {
                 templateId,
                 slot: asset.slot,
                 order: asset.order,
-                mimeType: asset.mimeType,
-                storageKey: asset.storageKey,
-              },
-            });
-          }
-          const newThumb = prepared.find((a) => a.slot === 'thumbnail');
-          return tx.template.update({
-            where: { id: templateId },
-            data: newThumb
-              ? {
-                  previewImageUrl: `/api/v1/templates/assets/${newThumb.id}/file`,
-                }
-              : {},
-            include: {
-              assets: {
-                select: { id: true, slot: true, order: true, mimeType: true },
-                orderBy: { order: 'asc' },
               },
             },
+            select: { id: true, storageKey: true },
           });
-        },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-      );
+          if (existing) {
+            // A replaced row never takes a key that one of the new rows uses.
+            if (!newKeys.has(existing.storageKey)) {
+              oldKeysToDelete.push(existing.storageKey);
+            }
+            await tx.templateAsset.delete({ where: { id: existing.id } });
+          }
+          await tx.templateAsset.create({
+            data: {
+              id: asset.id,
+              templateId,
+              slot: asset.slot,
+              order: asset.order,
+              mimeType: asset.mimeType,
+              storageKey: asset.storageKey,
+            },
+          });
+        }
+        const newThumb = prepared.find((a) => a.slot === 'thumbnail');
+        return tx.template.update({
+          where: { id: templateId },
+          data: newThumb
+            ? {
+                previewImageUrl: `/api/v1/templates/assets/${newThumb.id}/file`,
+              }
+            : {},
+          include: {
+            assets: {
+              select: { id: true, slot: true, order: true, mimeType: true },
+              orderBy: { order: 'asc' },
+            },
+          },
+        });
+      });
 
       await Promise.allSettled(
         oldKeysToDelete.map((key) => this.storage.deleteFile(key)),
@@ -1064,6 +1056,9 @@ export class TemplatesService implements OnModuleInit {
         throw new ConflictException(
           'Another asset update for this template is in progress. Reload before retrying.',
         );
+      }
+      if (isStorageKeyUniqueViolation(error)) {
+        throw new BadRequestException(UPLOAD_TICKET_ERROR);
       }
       throw error;
     }
