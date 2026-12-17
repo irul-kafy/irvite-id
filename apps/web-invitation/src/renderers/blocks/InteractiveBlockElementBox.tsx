@@ -20,9 +20,13 @@ import {
   type Rect,
 } from './drag-math';
 import { isOutOfBounds, snapMoveRect, snapResizeRect, type BoxRect } from './snap-math';
-
-/** Height assumed when an element has no `heightPx` and cannot be measured; same value `block-layout` uses. */
-const ESTIMATED_ELEMENT_HEIGHT_PX = 60;
+import {
+  clampGroupDelta,
+  elementHeightPx,
+  groupDropTransforms,
+  measureElementHeights,
+  resolveMovingElements,
+} from './group-drag';
 /** Frame width in design px (see `BLOCK_LIMITS.refWidth`). */
 const FRAME_WIDTH_PX = BLOCK_LIMITS.refWidth;
 const MIN_FONT_SIZE_PX = 10;
@@ -89,6 +93,18 @@ export function InteractiveBlockElementBox({
     canPan,
   });
   const [settling, setSettling] = useState(false);
+  // Rendered height (design px) of an auto-height element, for the out-of-bounds badge.
+  const [measuredHeight, setMeasuredHeight] = useState<number | undefined>(undefined);
+
+  useEffect(() => {
+    if (!isPreview || !isSelected) return;
+    const node = rootRef.current;
+    if (!node || !(scale > 0)) return;
+    const next = node.offsetHeight / scale;
+    if (next > 0 && (measuredHeight === undefined || Math.abs(next - measuredHeight) > 0.5)) {
+      setMeasuredHeight(next);
+    }
+  });
 
   // Crop mode never outlives the selection (studio Escape / chrome clicks do not reach this iframe).
   useEffect(() => {
@@ -221,13 +237,10 @@ export function InteractiveBlockElementBox({
     const start = { clientX: e.clientX, clientY: e.clientY };
     const resizeMode = resizeModeOf(element.kind);
     const isText = resizeMode === 'text';
-    const measured = rootRef.current && scale > 0 ? rootRef.current.offsetHeight / scale : 0;
-    const baseHeight =
-      element.heightPx !== undefined && element.heightPx > 0
-        ? element.heightPx
-        : measured > 0
-          ? measured
-          : ESTIMATED_ELEMENT_HEIGHT_PX;
+    // Rendered heights (design px): text and other auto-height elements have no heightPx.
+    const measuredHeights = measureElementHeights(rootRef.current?.closest('[data-block-id]'), scale);
+    const ownMeasured = rootRef.current && scale > 0 ? rootRef.current.offsetHeight / scale : 0;
+    const baseHeight = elementHeightPx(element, ownMeasured);
     const base: Rect = {
       x: element.x,
       y: element.y,
@@ -242,12 +255,17 @@ export function InteractiveBlockElementBox({
     const frame = { width: FRAME_WIDTH_PX, height: clampHeight };
 
     const movingElements =
-      mode === 'move' && keepMultiOnDown
-        ? block.elements.filter(
-            (el) => el.positionMode === 'free' && !el.locked && !el.hidden && selectedIds.includes(el.id),
-          )
+      mode === 'move'
+        ? resolveMovingElements(block.elements, element, selectedIds, { shiftKey: e.shiftKey, isSelected })
         : [element];
     const movingIdSet = new Set(movingElements.map((el) => el.id));
+    const movingIds = movingElements.map((el) => el.id);
+    const movingRects = movingElements.map((el) => ({
+      x: el.x,
+      y: el.y,
+      width: el.width,
+      height: el.id === element.id ? baseHeight : elementHeightPx(el, measuredHeights.get(el.id)),
+    }));
 
     const siblings: BoxRect[] = block.elements
       .filter((el) => el.positionMode === 'free' && !el.hidden && !movingIdSet.has(el.id))
@@ -255,7 +273,7 @@ export function InteractiveBlockElementBox({
         x: el.x,
         y: el.y,
         width: el.width,
-        height: el.heightPx !== undefined && el.heightPx > 0 ? el.heightPx : ESTIMATED_ELEMENT_HEIGHT_PX,
+        height: elementHeightPx(el, measuredHeights.get(el.id)),
         rotation: el.rotation ?? 0,
       }));
 
@@ -278,10 +296,13 @@ export function InteractiveBlockElementBox({
           { disabled: ev.altKey },
         );
         onGuidesChange?.(snapped.guides);
-        const c = clampIntoFrame({ x: snapped.x, y: snapped.y, width: base.width, height: base.height }, FRAME_WIDTH_PX, clampHeight);
         if (movingElements.length > 1) {
-          onMultiDragDelta?.({ dx: c.x - base.x, dy: c.y - base.y });
+          // One delta for the whole set, clamped on the combined box, so the shape never distorts.
+          const d = clampGroupDelta(movingRects, snapped.x - base.x, snapped.y - base.y, FRAME_WIDTH_PX, clampHeight);
+          onMultiDragDelta?.({ dx: d.dx, dy: d.dy, ids: movingIds });
+          return { ...base, x: base.x + d.dx, y: base.y + d.dy };
         }
+        const c = clampIntoFrame({ x: snapped.x, y: snapped.y, width: base.width, height: base.height }, FRAME_WIDTH_PX, clampHeight);
         return { ...base, x: c.x, y: c.y };
       }
       if (mode === 'rotate') {
@@ -304,7 +325,10 @@ export function InteractiveBlockElementBox({
         }
         onGuidesChange?.([]);
       } else {
-        const snapped = snapResizeRect(base, next, handle, siblings, frame, { disabled: ev.altKey });
+        const snapped = snapResizeRect(base, next, handle, siblings, frame, {
+          disabled: ev.altKey,
+          keepRatio: resizeMode === 'box' && keepRatio,
+        });
         next = {
           x: snapped.rect.x,
           y: snapped.rect.y,
@@ -341,20 +365,14 @@ export function InteractiveBlockElementBox({
       if (!latest) return;
 
       if (mode === 'move' && movingElements.length > 1 && onTransformElements) {
-        const dx = latest.x - base.x;
-        const dy = latest.y - base.y;
-        const transforms: ElementTransformEntry[] = movingElements.map((el) => {
-          const elH = el.heightPx !== undefined && el.heightPx > 0 ? el.heightPx : ESTIMATED_ELEMENT_HEIGHT_PX;
-          const clamped = clampIntoFrame({ x: el.x + dx, y: el.y + dy, width: el.width, height: elH }, FRAME_WIDTH_PX, clampHeight);
-          return {
-            elementId: el.id,
-            patch: {
-              x: clamped.x,
-              y: clamped.y,
-              anchorY: anchorAfterDrop(clamped.y + elH / 2, designHeight),
-            },
-          };
-        });
+        const heights = new Map(movingElements.map((el, i) => [el.id, movingRects[i]!.height]));
+        const transforms: ElementTransformEntry[] = groupDropTransforms(
+          movingElements,
+          heights,
+          latest.x - base.x,
+          latest.y - base.y,
+          designHeight,
+        );
         onTransformElements(block.id, transforms);
         return;
       }
@@ -393,9 +411,7 @@ export function InteractiveBlockElementBox({
   const textFactor = live?.textFactor;
   const rotation = live?.rotation ?? element.rotation ?? 0;
 
-  const effectiveHeight =
-    liveHeight ??
-    (element.heightPx !== undefined && element.heightPx > 0 ? element.heightPx : ESTIMATED_ELEMENT_HEIGHT_PX);
+  const effectiveHeight = liveHeight ?? elementHeightPx(element, measuredHeight);
   const blockHForOob = block.height.mode === 'auto' ? null : designHeightOf(block);
   const showOobBadge =
     isPreview &&

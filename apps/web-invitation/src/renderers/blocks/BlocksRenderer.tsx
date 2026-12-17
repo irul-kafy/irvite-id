@@ -11,6 +11,7 @@ import { autoDesignHeightPx, blockHeightPx, columnWidth, freeElementBox, layoutS
 import { BlockBackground, type ResolvedVideoAsset } from './BlockBackground';
 import { ElementMotion } from './ElementMotion';
 import { rotatedBounds, type SnapGuide } from './snap-math';
+import { elementHeightPx, measureElementHeights } from './group-drag';
 import './blocks.css';
 
 /** Pixel transform reported by the studio preview (Task 7). */
@@ -32,6 +33,19 @@ export interface SelectLayerOptions {
   memberOnly?: boolean;
 }
 
+/** Live offset of the elements a multi/group drag is moving (design px). */
+export interface MultiDragDelta {
+  dx: number;
+  dy: number;
+  /** Ids actually being moved; locked or hidden selected elements are not in it. */
+  ids: readonly string[];
+}
+
+/** Followers of a multi/group drag get the live delta; everything else stays put. */
+export function multiDragDeltaFor(delta: MultiDragDelta | null, elementId: string): MultiDragDelta | null {
+  return delta && delta.ids.includes(elementId) ? delta : null;
+}
+
 export interface ElementTransformEntry {
   elementId: string;
   patch: ElementTransformPatch;
@@ -47,10 +61,10 @@ export interface FreeElementBoxProps {
   isSelected: boolean;
   selectedIds: readonly string[];
   layoutLocked: boolean;
-  multiDragDelta?: { dx: number; dy: number } | null;
+  multiDragDelta?: MultiDragDelta | null;
   onSelect?: (id: string, opts?: SelectLayerOptions) => void;
   onGuidesChange?: (guides: SnapGuide[]) => void;
-  onMultiDragDelta?: (delta: { dx: number; dy: number } | null) => void;
+  onMultiDragDelta?: (delta: MultiDragDelta | null) => void;
   onTransformElement?: (blockId: string, elementId: string, patch: ElementTransformPatch) => void;
   onTransformElements?: (blockId: string, transforms: ElementTransformEntry[]) => void;
   children: React.ReactNode;
@@ -195,7 +209,7 @@ function BlockView({
   const sectionRef = useRef<HTMLElement>(null);
   const suppressClickRef = useRef(false);
   const [guides, setGuides] = useState<SnapGuide[]>([]);
-  const [multiDragDelta, setMultiDragDelta] = useState<{ dx: number; dy: number } | null>(null);
+  const [multiDragDelta, setMultiDragDelta] = useState<MultiDragDelta | null>(null);
   const [marquee, setMarquee] = useState<MarqueeBox | null>(null);
 
   const colWidth = columnWidth(viewport.width);
@@ -222,6 +236,8 @@ function BlockView({
 
   const handleSectionPointerDown = (e: React.PointerEvent<HTMLElement>) => {
     if (!isPreview || !onMultiSelect || e.button !== 0) return;
+    // A marquee that ended outside the section leaves no click to consume the flag.
+    suppressClickRef.current = false;
     if (e.target instanceof Element && e.target.closest('[data-element-id]')) return;
     const section = sectionRef.current;
     if (!section || scale <= 0) return;
@@ -256,10 +272,15 @@ function BlockView({
       const mRight = latest.x + latest.width;
       const mTop = latest.y;
       const mBottom = latest.y + latest.height;
+      // A drag that ends off the section never fires its click; drop the flag after this event.
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 0);
+      const measured = measureElementHeights(section, scale);
       const picked: string[] = [];
       for (const el of block.elements) {
         if (el.hidden || el.positionMode !== 'free') continue;
-        const h = el.heightPx && el.heightPx > 0 ? el.heightPx : 60;
+        const h = elementHeightPx(el, measured.get(el.id));
         const aabb = rotatedBounds({ x: el.x, y: el.y, width: el.width, height: h, rotation: el.rotation ?? 0 });
         if (aabb.right >= mLeft && aabb.left <= mRight && aabb.bottom >= mTop && aabb.top <= mBottom) {
           picked.push(el.id);
@@ -302,7 +323,7 @@ function BlockView({
         isSelected,
         selectedIds: activeSelectedIds,
         layoutLocked,
-        multiDragDelta: isSelected ? multiDragDelta : null,
+        multiDragDelta: multiDragDeltaFor(multiDragDelta, el.id),
         onSelect: onSelectLayer,
         onGuidesChange: setGuides,
         onMultiDragDelta: setMultiDragDelta,

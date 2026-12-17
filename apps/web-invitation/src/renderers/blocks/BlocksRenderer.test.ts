@@ -795,3 +795,13 @@ describe('Fase C1 preview canvas: multi-select, layoutLocked, and OOB badge', ()
     assert.doesNotMatch(blockHtml(insideHtml, 'c1b'), /gt-oob-badge/);
   });
 });
+
+describe('Fase C1 review fixes: multi-drag followers', () => {
+  it('gives the live drag delta only to the ids being moved, not to locked selected ones (M2)', async () => {
+    const { multiDragDeltaFor } = await import('./BlocksRenderer');
+    const delta = { dx: 5, dy: 6, ids: ['a', 'b'] };
+    assert.equal(multiDragDeltaFor(delta, 'a'), delta);
+    assert.equal(multiDragDeltaFor(delta, 'locked'), null);
+    assert.equal(multiDragDeltaFor(null, 'a'), null);
+  });
+});
