@@ -31,6 +31,7 @@ import {
   buildPreviewHitResult,
   buildPreviewElementRect,
 } from './preview-protocol';
+import { normalizeConfig } from '../utils/config-normalizer';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -529,4 +530,90 @@ test('asset rev: a short string passes through, anything else rejects the messag
   assert.ok(withAssets([{ slot: 'video', order: 0, blob: sizedBlob('video/mp4', 10) }]));
   assert.equal(withAssets([asset(12)]), null);
   assert.equal(withAssets([asset('x'.repeat(65))]), null);
+});
+
+test('Fase C1: parsePreviewMessage validates selectedLayerIds and layoutLocked', () => {
+  const base = validMessage();
+  const parsed = parsePreviewMessage({
+    ...base,
+    payload: {
+      ...base.payload,
+      selectedLayerIds: ['el_1', 'el_2'],
+      layoutLocked: true,
+    },
+  });
+  assert.ok(parsed);
+  assert.deepEqual(parsed.payload.selectedLayerIds, ['el_1', 'el_2']);
+  assert.equal(parsed.payload.layoutLocked, true);
+
+  const sanitized = parsePreviewMessage({
+    ...base,
+    payload: {
+      ...base.payload,
+      selectedLayerIds: ['el_1', 123, '', 'x'.repeat(121), 'el_2'],
+      layoutLocked: 'yes',
+    },
+  });
+  assert.ok(sanitized);
+  assert.deepEqual(sanitized.payload.selectedLayerIds, ['el_1', 'el_2']);
+  assert.equal(sanitized.payload.layoutLocked, undefined);
+});
+
+test('Fase C1: normalizeConfig preserves valid groupId, drops invalid groupId, and keeps legacy elements without groupId', () => {
+  const normalized = normalizeConfig({
+    ...validConfig(),
+    layoutMode: 'blocks',
+    blocks: [
+      {
+        id: 'b_cover',
+        kind: 'cover',
+        label: 'Sampul',
+        height: { mode: 'screen' },
+        elements: [
+          {
+            id: 'e1',
+            kind: 'text',
+            label: 'Judul',
+            scope: 'page',
+            positionMode: 'free',
+            x: 10,
+            y: 20,
+            width: 200,
+            zIndex: 1,
+            opacity: 1,
+            groupId: 'grp_01',
+          },
+          {
+            id: 'e2',
+            kind: 'text',
+            label: 'Bad Group',
+            scope: 'page',
+            positionMode: 'free',
+            x: 10,
+            y: 60,
+            width: 200,
+            zIndex: 1,
+            opacity: 1,
+            groupId: 'bad<script>',
+          },
+          {
+            id: 'e3',
+            kind: 'text',
+            label: 'Legacy No Group',
+            scope: 'page',
+            positionMode: 'free',
+            x: 10,
+            y: 100,
+            width: 200,
+            zIndex: 1,
+            opacity: 1,
+          },
+        ],
+      },
+    ],
+  });
+  const els = normalized.blocks?.[0]?.elements ?? [];
+  assert.equal(els[0].groupId, 'grp_01');
+  assert.equal(els[1].groupId, undefined);
+  assert.equal(els[2].groupId, undefined);
 });

@@ -30,6 +30,8 @@ export interface PreviewMessagePayload {
   previewFocus?: 'cover' | 'page';
   replayNonce?: number;
   selectedLayerId?: string | null;
+  selectedLayerIds?: string[];
+  layoutLocked?: boolean;
   scrollToSectionId?: string | null;
   selectedBlockId?: string | null;
   scrollToBlockId?: string | null;
@@ -182,6 +184,19 @@ export function parsePreviewMessage(data: unknown): PreviewMessage | null {
   }
   const selectedLayerId = parseOptionalId(p.selectedLayerId);
   if (selectedLayerId !== undefined) payloadOut.selectedLayerId = selectedLayerId;
+  if (Array.isArray(p.selectedLayerIds)) {
+    const ids: string[] = [];
+    for (const rawId of p.selectedLayerIds) {
+      if (typeof rawId === 'string' && rawId.length > 0 && rawId.length <= 120 && !ids.includes(rawId)) {
+        ids.push(rawId);
+      }
+      if (ids.length >= 40) break;
+    }
+    payloadOut.selectedLayerIds = ids;
+  }
+  if (typeof p.layoutLocked === 'boolean') {
+    payloadOut.layoutLocked = p.layoutLocked;
+  }
   const scrollToSectionId = parseOptionalId(p.scrollToSectionId);
   if (scrollToSectionId !== undefined) payloadOut.scrollToSectionId = scrollToSectionId;
   const selectedBlockId = parseOptionalId(p.selectedBlockId);

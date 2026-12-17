@@ -158,6 +158,8 @@ export interface CanvasElement {
   flipY?: boolean;
   hidden?: boolean;
   locked?: boolean;
+  /** Single-level group membership id (Fase C1.4); omitted when ungrouped. */
+  groupId?: string;
   text?: string;
   bindingKey?: CanvasBindingKey;
   widgetKey?: CanvasWidgetKey;
