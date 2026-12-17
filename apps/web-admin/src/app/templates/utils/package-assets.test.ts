@@ -354,3 +354,15 @@ test('friendlyPackageError maps the upload guard and timeout texts', () => {
   assert.match(friendlyPackageError('Package upload timed out', 'x'), /mungkin sudah tersimpan/);
   assert.match(friendlyPackageError('Asset upload timed out', 'x'), /mungkin sudah tersimpan/);
 });
+
+test('friendlyPackageError maps the BFF metadata limit and the storage timeout to Indonesian', () => {
+  const cases: Array<[string, RegExp]> = [
+    ['Package metadata exceeds its size limit', /Data paket terlalu besar/],
+    ['Storage is temporarily unavailable', /Penyimpanan sedang tidak dapat dihubungi/],
+  ];
+  for (const [raw, expected] of cases) {
+    const out = friendlyPackageError(raw, 'fallback');
+    assert.match(out, expected, raw);
+    assert.ok(!out.includes(raw), `raw text leaked: ${raw}`);
+  }
+});

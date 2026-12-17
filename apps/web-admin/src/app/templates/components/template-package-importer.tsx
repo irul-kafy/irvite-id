@@ -16,6 +16,7 @@ import {
   registerStaged,
   StagedUploadCache,
   stageAssets,
+  stagedCacheFrom,
 } from '../utils/asset-upload';
 import { userFacingError } from '../utils/user-facing-error';
 
@@ -27,7 +28,7 @@ export function TemplatePackageImporter() {
   const [uploadProgress, setUploadProgress] = useState<{ done: number; total: number } | null>(null);
   const [saved, setSaved] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const stagedCacheRef = useRef<StagedUploadCache>(new StagedUploadCache());
+  const stagedCacheRef = useRef<StagedUploadCache | null>(null);
   const invitationOrigin = getCanonicalInvitationOrigin();
   const previewSrc = `${invitationOrigin}/preview/template`;
 
@@ -64,7 +65,7 @@ export function TemplatePackageImporter() {
     setBusy(true);
     setError(null);
     setSaved(false);
-    stagedCacheRef.current.clear();
+    stagedCacheRef.current?.clear();
     try {
       setPackage(await readTemplatePackage(file));
     } catch (cause) {
@@ -82,12 +83,12 @@ export function TemplatePackageImporter() {
     setUploadProgress(null);
     try {
       const staged = await stageAssets(pkg.assets, {
-        cache: stagedCacheRef.current,
+        cache: stagedCacheFrom(stagedCacheRef),
         onProgress: (done, total) => setUploadProgress({ done, total }),
       });
       const response =
         staged.mode === 'blob'
-          ? await registerStaged(stagedCacheRef.current, () =>
+          ? await registerStaged(stagedCacheFrom(stagedCacheRef), () =>
               fetch('/api/templates/package', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
