@@ -3,6 +3,7 @@ import {
   BadRequestException,
   ConflictException,
   ExecutionContext,
+  NotFoundException,
   PayloadTooLargeException,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -1107,6 +1108,110 @@ describe('staged-assets (Task 2)', () => {
         ),
       ).rejects.toBeInstanceOf(ConflictException);
       expect(harness.storage.deleteFile).not.toHaveBeenCalledWith(RACE_KEY);
+    });
+  });
+
+  describe('independent review I1: rejected registration cleans up staged keys', () => {
+    const KEY_A = 'media/a1a1a1a1-0000-4000-8000-0000000000a1.mp4';
+    const KEY_B = 'media/b2b2b2b2-0000-4000-8000-0000000000b2.png';
+
+    function packageRefs() {
+      return JSON.stringify([
+        {
+          fieldName: 'asset_0',
+          slot: 'video',
+          order: 0,
+          ticket: makeTicket({ storageKey: KEY_A }),
+        },
+        {
+          fieldName: 'asset_1',
+          slot: 'videoPoster',
+          order: 0,
+          ticket: makeTicket({
+            storageKey: KEY_B,
+            slot: 'videoPoster',
+            order: 0,
+            contentType: 'image/png',
+          }),
+        },
+      ]);
+    }
+
+    it('import: a manifest that does not parse deletes every valid ticket key', async () => {
+      const { storage, service } = makeHarness();
+
+      await expect(
+        service.importPackageStaged('{not json', packageRefs()),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(storage.deleteFile).toHaveBeenCalledWith(KEY_A);
+      expect(storage.deleteFile).toHaveBeenCalledWith(KEY_B);
+    });
+
+    it('import: a manifest that fails schema validation deletes every valid ticket key', async () => {
+      const { storage, service } = makeHarness();
+      const invalid = JSON.stringify({
+        ...JSON.parse(makeManifest()),
+        themeCode: '',
+      });
+
+      await expect(
+        service.importPackageStaged(invalid, packageRefs()),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(storage.deleteFile).toHaveBeenCalledWith(KEY_A);
+      expect(storage.deleteFile).toHaveBeenCalledWith(KEY_B);
+    });
+
+    it('import: never deletes a ticket key that is already registered when the manifest fails', async () => {
+      const { prisma, storage, service } = makeHarness();
+      prisma.templateAsset.findMany.mockImplementation(
+        (args: { where?: { storageKey?: { in?: string[] } } }) =>
+          Promise.resolve(
+            (args?.where?.storageKey?.in ?? [])
+              .filter((key) => key === KEY_A)
+              .map((storageKey) => ({ storageKey })),
+          ),
+      );
+
+      await expect(
+        service.importPackageStaged('{not json', packageRefs()),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(storage.deleteFile).not.toHaveBeenCalledWith(KEY_A);
+      expect(storage.deleteFile).toHaveBeenCalledWith(KEY_B);
+    });
+
+    it('edit: a missing template deletes every valid ticket key and stays a 404', async () => {
+      const { prisma, storage, service } = makeHarness();
+      prisma.template.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.replaceAssetsStaged(
+          TEMPLATE_ID,
+          JSON.stringify([
+            {
+              fieldName: 'asset_0',
+              slot: 'video',
+              order: 0,
+              ticket: makeTicket({ storageKey: KEY_A, templateId: TEMPLATE_ID }),
+            },
+          ]),
+        ),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(storage.deleteFile).toHaveBeenCalledWith(KEY_A);
+      expect(storage.getStoredSize).not.toHaveBeenCalled();
+    });
+
+    it('edit: empty refs is still a 400 and deletes nothing', async () => {
+      const { storage, service } = makeHarness();
+
+      await expect(
+        service.replaceAssetsStaged(TEMPLATE_ID, '[]'),
+      ).rejects.toThrow('No asset files uploaded');
+
+      expect(storage.deleteFile).not.toHaveBeenCalled();
     });
   });
 });

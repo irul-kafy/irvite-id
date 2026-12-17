@@ -285,16 +285,23 @@ export class TemplatesService implements OnModuleInit {
   }
 
   async importPackageStaged(manifestJson: string, refsJson: string) {
-    const manifest = parseTemplatePackageManifest(manifestJson);
-    assertBlocksAllowed(manifest.config);
+    // Refs first: the tickets say which staged keys belong to this request, so a
+    // rejected manifest below can still delete them (refs that do not parse cannot).
     const refs = parseStagedAssetRefs(refsJson);
 
+    let parsedManifest: TemplatePackageManifest | undefined;
     const { prepared, cleanupKeys } = await this.prepareStagedAssets(
       refs,
       null,
       true,
-      () => assertManifestAssetDeclarationsMatch(manifest, refs),
+      () => {
+        const candidate = parseTemplatePackageManifest(manifestJson);
+        assertBlocksAllowed(candidate.config);
+        assertManifestAssetDeclarationsMatch(candidate, refs);
+        parsedManifest = candidate;
+      },
     );
+    const manifest = parsedManifest!;
     try {
       const videoCount = prepared.filter((a) => a.slot === 'video').length;
       if (videoCount > TEMPLATE_PACKAGE_LIMITS.maxVideos) {
@@ -405,7 +412,7 @@ export class TemplatesService implements OnModuleInit {
     refs: StagedAssetRef[],
     expectedTemplateId: string | null,
     allowSourceCopy: boolean,
-    validate?: () => void,
+    validate?: () => void | Promise<void>,
   ): Promise<{ prepared: PreparedAsset[]; cleanupKeys: string[] }> {
     const hasTickets = refs.some((ref) => 'ticket' in ref);
     const secret = hasTickets ? this.requireUploadTicketSecret() : '';
@@ -452,7 +459,7 @@ export class TemplatesService implements OnModuleInit {
     let prepared: PreparedAsset[];
     try {
       if (firstError !== undefined) throw firstError;
-      validate?.();
+      await validate?.();
 
       prepared = await mapWithConcurrency(
         refs,
@@ -956,24 +963,28 @@ export class TemplatesService implements OnModuleInit {
   }
 
   async replaceAssetsStaged(id: string, refsJson: string) {
-    const template = await this.findOne(id);
     const refs = parseStagedAssetRefs(refsJson ?? '[]');
     if (refs.length === 0) {
       throw new BadRequestException('No asset files uploaded');
     }
 
+    // The template lookup runs inside the cleanup scope, so a template deleted in
+    // another tab (404) still removes this request's staged uploads.
     const { prepared, cleanupKeys } = await this.prepareStagedAssets(
       refs,
-      template.id,
+      id,
       false,
+      async () => {
+        await this.findOne(id);
+      },
     );
     try {
-      await this.assertAssetBudget(template.id, prepared);
+      await this.assertAssetBudget(id, prepared);
     } catch (error) {
       await this.deleteUnregisteredKeys(cleanupKeys);
       throw error;
     }
-    return this.persistReplacedAssets(template.id, prepared, cleanupKeys);
+    return this.persistReplacedAssets(id, prepared, cleanupKeys);
   }
 
   private async persistReplacedAssets(
