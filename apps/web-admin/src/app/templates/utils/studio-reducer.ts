@@ -82,7 +82,10 @@ export type StudioAction =
       mergeKey?: string;
       fromPreview?: boolean;
     }
-  | { type: 'removeElement' }
+  | { type: 'setElementsOrder'; blockId: string; elements: CanvasElement[] }
+  | { type: 'toggleHidden'; elementId: string; blockId?: string }
+  | { type: 'toggleLocked'; elementId: string; blockId?: string }
+  | { type: 'removeElement'; blockId?: string; elementId?: string }
   | { type: 'duplicateElement' }
   | { type: 'groupSelection' }
   | { type: 'ungroupSelection' }
@@ -493,7 +496,56 @@ function reduce(state: StudioState, action: StudioAction): StudioState {
       return commitMergeable(state, applyElementPatches(config, action.blockId, patches), action.mergeKey);
     }
 
+    case 'setElementsOrder': {
+      const block = blocksOf(config).find((b) => b.id === action.blockId);
+      if (!block || action.elements.length !== block.elements.length) return state;
+      const existingIds = new Set(block.elements.map((e) => e.id));
+      const seen = new Set<string>();
+      for (const item of action.elements) {
+        if (!existingIds.has(item.id) || seen.has(item.id)) return state;
+        seen.add(item.id);
+      }
+      const unchanged = action.elements.every((el, idx) => el === block.elements[idx]);
+      if (unchanged) return state;
+      const nextBlocks = blocksOf(config).map((b) =>
+        b.id === block.id ? { ...b, elements: [...action.elements] } : b,
+      );
+      return commitConfig(state, { ...config, blocks: nextBlocks });
+    }
+
+    case 'toggleHidden': {
+      const owner = action.blockId
+        ? blocksOf(config).find((b) => b.id === action.blockId)
+        : findBlockOfElement(config, action.elementId);
+      const target = owner?.elements.find((e) => e.id === action.elementId);
+      if (!owner || !target) return state;
+      return commitConfig(
+        state,
+        updateElementInBlock(config, owner.id, target.id, { hidden: !target.hidden }),
+      );
+    }
+
+    case 'toggleLocked': {
+      const owner = action.blockId
+        ? blocksOf(config).find((b) => b.id === action.blockId)
+        : findBlockOfElement(config, action.elementId);
+      const target = owner?.elements.find((e) => e.id === action.elementId);
+      if (!owner || !target) return state;
+      return commitConfig(
+        state,
+        updateElementInBlock(config, owner.id, target.id, { locked: !target.locked }),
+      );
+    }
+
     case 'removeElement': {
+      if (action.elementId) {
+        const owner = action.blockId
+          ? blocksOf(config).find((b) => b.id === action.blockId)
+          : findBlockOfElement(config, action.elementId);
+        const target = owner?.elements.find((e) => e.id === action.elementId);
+        if (!owner || !target || !canRemoveElement(target)) return state;
+        return commitConfig(state, removeElementFromBlock(config, owner.id, target.id));
+      }
       const sel = selectedElementsList(state);
       if (!sel) return state;
       const removable = sel.elements.filter((el) => canRemoveElement(el));
