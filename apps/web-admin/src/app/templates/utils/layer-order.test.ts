@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { CanvasElement } from './template-studio-model';
 import type { StudioBlock } from './studio-blocks';
-import { layerRows, reorderFree, reorderFlow } from './layer-order';
+import { layerRows, reorderFree, reorderFlow, sameLayerBucket } from './layer-order';
 
 function mkEl(id: string, over: Partial<CanvasElement> = {}): CanvasElement {
   return {
@@ -32,7 +32,7 @@ function mkBlock(elements: CanvasElement[], over: Partial<StudioBlock> = {}): St
   };
 }
 
-test('layerRows: orders free/sticky from highest zIndex down, then flow in array order', () => {
+test('layerRows: orders free from highest zIndex down, then flow and sticky in array order', () => {
   const block = mkBlock([
     mkEl('flow_1', { positionMode: 'flow', zIndex: 99, label: 'Alur Pertama' }),
     mkEl('free_low', { positionMode: 'free', zIndex: 2, label: 'Bebas Bawah' }),
@@ -46,9 +46,9 @@ test('layerRows: orders free/sticky from highest zIndex down, then flow in array
     rows.map((r) => [r.id, r.mode]),
     [
       ['free_top', 'free'],
-      ['sticky_mid', 'sticky'],
       ['free_low', 'free'],
       ['flow_1', 'flow'],
+      ['sticky_mid', 'sticky'],
       ['flow_2', 'flow'],
     ],
   );
@@ -90,44 +90,128 @@ test('layerRows: marks outOfBounds accurately for 45-degree rotated element cros
   assert.strictEqual(byId.get('flow_el')!.outOfBounds, false);
 });
 
-test('reorderFree: normalizes sequential zIndex without duplicates and does not touch flow array order', () => {
+test('reorderFree: normalizes sequential zIndex, rewrites only free slots, never touches flow or sticky', () => {
   const block = mkBlock([
     mkEl('flow_1', { positionMode: 'flow', zIndex: 1 }),
-    mkEl('free_a', { positionMode: 'free', zIndex: 10 }), // currently bottom of free
-    mkEl('sticky_b', { positionMode: 'sticky', zIndex: 10 }), // tie -> above free_a
+    mkEl('free_a', { positionMode: 'free', zIndex: 10 }), // bottom of free (tie, lower index)
+    mkEl('sticky_b', { positionMode: 'sticky', zIndex: 30 }),
+    mkEl('free_d', { positionMode: 'free', zIndex: 10 }), // tie with free_a, later index -> above it
     mkEl('flow_2', { positionMode: 'flow', zIndex: 1 }),
-    mkEl('free_c', { positionMode: 'free', zIndex: 25 }), // currently top of free
+    mkEl('free_c', { positionMode: 'free', zIndex: 25 }), // top of free
   ]);
 
-  // Visual free/sticky order before: [free_c (25), sticky_b (10, idx 2), free_a (10, idx 1)]
-  // Drag free_a (bottom) onto free_c (top) -> new top-to-bottom: [free_a, free_c, sticky_b]
+  // Free order before (top -> bottom): [free_c, free_d, free_a]
+  // Drag free_a (bottom) onto free_c (top) -> [free_a, free_c, free_d]
   const next = reorderFree(block, 'free_a', 'free_c');
 
-  // Array order of elements (especially flow_1, flow_2) is completely preserved!
+  // Flow and sticky keep their exact slots and references; free slots (1, 3, 5) hold bottom -> top.
   assert.deepStrictEqual(
     next.map((e) => e.id),
-    ['flow_1', 'free_a', 'sticky_b', 'flow_2', 'free_c'],
+    ['flow_1', 'free_d', 'sticky_b', 'free_c', 'flow_2', 'free_a'],
   );
-
-  // Flow elements are untouched references with unchanged zIndex
   assert.strictEqual(next[0], block.elements[0]);
-  assert.strictEqual(next[3], block.elements[3]);
+  assert.strictEqual(next[2], block.elements[2]);
+  assert.strictEqual(next[4], block.elements[4]);
 
-  // Free/sticky zIndexes are sequential 1..3 without duplicates: free_a=3, free_c=2, sticky_b=1
   const byId = new Map(next.map((e) => [e.id, e]));
   assert.strictEqual(byId.get('free_a')!.zIndex, 3);
   assert.strictEqual(byId.get('free_c')!.zIndex, 2);
-  assert.strictEqual(byId.get('sticky_b')!.zIndex, 1);
+  assert.strictEqual(byId.get('free_d')!.zIndex, 1);
+  assert.strictEqual(byId.get('sticky_b')!.zIndex, 30);
 
-  const rowsAfter = layerRows({ ...block, elements: next });
   assert.deepStrictEqual(
-    rowsAfter.map((r) => r.id),
-    ['free_a', 'free_c', 'sticky_b', 'flow_1', 'flow_2'],
+    layerRows({ ...block, elements: next }).map((r) => r.id),
+    ['free_a', 'free_c', 'free_d', 'flow_1', 'sticky_b', 'flow_2'],
   );
 
-  // Cross-mode reorder (free <-> flow) is rejected (returns original array)
+  // Cross-bucket reorders are rejected (free <-> flow, free <-> sticky)
   assert.strictEqual(reorderFree(block, 'free_a', 'flow_1'), block.elements);
   assert.strictEqual(reorderFree(block, 'flow_1', 'free_a'), block.elements);
+  assert.strictEqual(reorderFree(block, 'free_a', 'sticky_b'), block.elements);
+  assert.strictEqual(reorderFree(block, 'sticky_b', 'free_a'), block.elements);
+});
+
+test('review I1: sticky is listed and reordered with the flow bucket (renderer draws it in the flow column)', () => {
+  const block = mkBlock([
+    mkEl('free_p', { positionMode: 'free', zIndex: 5 }),
+    mkEl('flow_a', { positionMode: 'flow', zIndex: 1 }),
+    mkEl('sticky_s', { positionMode: 'sticky', zIndex: 20 }),
+    mkEl('flow_b', { positionMode: 'flow', zIndex: 1 }),
+  ]);
+  const rows = layerRows(block);
+  assert.deepStrictEqual(
+    rows.map((r) => [r.id, r.mode]),
+    [
+      ['free_p', 'free'],
+      ['flow_a', 'flow'],
+      ['sticky_s', 'sticky'],
+      ['flow_b', 'flow'],
+    ],
+  );
+
+  // Move the sticky element to the top of the flow column; the free element keeps slot 0.
+  const up = reorderFlow(block, 'sticky_s', 'flow_a');
+  assert.deepStrictEqual(up.map((e) => e.id), ['free_p', 'sticky_s', 'flow_a', 'flow_b']);
+  assert.strictEqual(up[0], block.elements[0]);
+  for (const el of up) {
+    assert.strictEqual(el.zIndex, block.elements.find((e) => e.id === el.id)!.zIndex);
+  }
+  // And a flow element can move below the sticky one.
+  const down = reorderFlow(block, 'flow_a', 'sticky_s');
+  assert.deepStrictEqual(down.map((e) => e.id), ['free_p', 'sticky_s', 'flow_a', 'flow_b']);
+  // Mixing with the free bucket is refused.
+  assert.strictEqual(reorderFlow(block, 'sticky_s', 'free_p'), block.elements);
+});
+
+function zTieBlock(count: number): StudioBlock {
+  // Mimic a block that has already been normalised once: ranks 0..(count-30) all sit at zIndex 30.
+  const els: CanvasElement[] = [];
+  for (let i = 0; i < count; i++) {
+    els.push(mkEl(`e${String(i).padStart(2, '0')}`, { zIndex: Math.min(30, i + 1) }));
+  }
+  return mkBlock(els);
+}
+
+test('review I2: more than 30 free elements: reordering inside the zIndex-30 band changes the order and survives a JSON round trip', () => {
+  const block = zTieBlock(35);
+  const before = layerRows(block).map((r) => r.id);
+  // Top 6 rows all have zIndex 30 and resolve by array order (later = on top).
+  assert.deepStrictEqual(before.slice(0, 3), ['e34', 'e33', 'e32']);
+
+  // Move the second row onto the first.
+  const next = reorderFree(block, 'e33', 'e34');
+  assert.notStrictEqual(next, block.elements);
+  const after = layerRows({ ...block, elements: next }).map((r) => r.id);
+  assert.deepStrictEqual(after.slice(0, 3), ['e33', 'e34', 'e32']);
+  assert.deepStrictEqual(after.slice(3), before.slice(3));
+
+  // zIndex stays inside the DTO range 1..30.
+  for (const el of next) {
+    assert.ok(el.zIndex >= 1 && el.zIndex <= 30, `${el.id} z=${el.zIndex}`);
+  }
+  // Renderer paints free elements in array order with zIndex: equal-z ties must follow the panel.
+  const top = next.filter((e) => e.zIndex === 30).map((e) => e.id);
+  assert.deepStrictEqual(top.slice(-2), ['e34', 'e33']);
+
+  // Save/load (JSON) keeps the same projection.
+  const roundTrip = JSON.parse(JSON.stringify({ ...block, elements: next })) as StudioBlock;
+  assert.deepStrictEqual(layerRows(roundTrip).map((r) => r.id), after);
+
+  // The ↓ button on the new top row moves it back.
+  const back = reorderFree(roundTrip, 'e33', 'e34');
+  assert.deepStrictEqual(layerRows({ ...block, elements: back }).map((r) => r.id), before);
+});
+
+test('review I2: a reorder that lands on the current order returns the same array (no empty undo step)', () => {
+  const block = zTieBlock(3);
+  assert.strictEqual(reorderFree(block, 'e01', 'e01'), block.elements);
+  // Already normalised (z 1..3 in array order): moving e02 onto e01 and back yields identical content.
+  const once = reorderFree(block, 'e02', 'e01');
+  const twice = reorderFree({ ...block, elements: once }, 'e02', 'e01');
+  assert.notStrictEqual(once, block.elements);
+  assert.deepStrictEqual(twice.map((e) => [e.id, e.zIndex]), block.elements.map((e) => [e.id, e.zIndex]));
+  // Unknown ids are refused without a new array.
+  assert.strictEqual(reorderFree(block, 'zz', 'e01'), block.elements);
 });
 
 test('reorderFlow: reorders flow elements in array without changing any zIndex or free element positions', () => {
@@ -159,4 +243,14 @@ test('reorderFlow: reorders flow elements in array without changing any zIndex o
   // Cross-mode reorder (flow <-> free) is rejected
   assert.strictEqual(reorderFlow(block, 'flow_a', 'free_1'), block.elements);
   assert.strictEqual(reorderFlow(block, 'free_1', 'flow_a'), block.elements);
+});
+
+test('review I1/M9: sameLayerBucket lets sticky and flow share a bucket and keeps free apart (panel drop rule)', () => {
+  assert.strictEqual(sameLayerBucket('free', 'free'), true);
+  assert.strictEqual(sameLayerBucket('flow', 'flow'), true);
+  assert.strictEqual(sameLayerBucket('flow', 'sticky'), true);
+  assert.strictEqual(sameLayerBucket('sticky', 'flow'), true);
+  assert.strictEqual(sameLayerBucket('free', 'sticky'), false);
+  assert.strictEqual(sameLayerBucket('sticky', 'free'), false);
+  assert.strictEqual(sameLayerBucket('free', 'flow'), false);
 });

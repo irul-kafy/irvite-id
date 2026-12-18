@@ -101,9 +101,9 @@ Task 1 boleh dikerjakan sebelum C1 masuk.
 **Interfaces:**
 - Consumes (C1): `selectedLayerIds`, aksi pilih-banyak reducer, `groupId`, dan `isOutOfBounds`.
 - Produces (fungsi murni di `layer-order.ts`):
-  - `layerRows(block): LayerRow[]`, dengan `type LayerRow = { id; label; kind; mode: 'free' | 'flow' | 'sticky'; hidden; locked; groupId?; outOfBounds }`. Urutannya: elemen Bebas/sticky dari `zIndex` tertinggi, lalu elemen Ikut alur sesuai urutan array.
-  - `reorderFree(block, draggedId, targetId): CanvasElement[]`, yang menormalkan `zIndex` jadi berurutan tanpa duplikat dan hanya mengubah elemen Bebas/sticky.
-  - `reorderFlow(block, draggedId, targetId): CanvasElement[]`, yang hanya memindahkan posisi array antar elemen Ikut alur. Elemen Bebas tidak berpindah relatif.
+  - `layerRows(block): LayerRow[]`, dengan `type LayerRow = { id; label; kind; mode: 'free' | 'flow' | 'sticky'; hidden; locked; groupId?; outOfBounds }`. Urutannya: elemen Bebas dari `zIndex` tertinggi (seri `zIndex` diurutkan menurut posisi array, yang lebih belakang di atas), lalu elemen Ikut alur dan Lengket (sticky) sesuai urutan array. Elemen Lengket digambar di wadah alur oleh `BlocksRenderer`, bukan di tumpukan bebas, jadi ia ikut bagian Ikut alur dan memakai tanda "Lengket".
+  - `reorderFree(block, draggedId, targetId): CanvasElement[]`, yang menormalkan `zIndex` elemen Bebas ke 1..30 (batas DTO) dan menulis ulang posisi slot Bebas di `block.elements` dari bawah ke atas sesuai urutan baru, supaya seri `zIndex` (lebih dari 30 elemen) tetap berurutan menurut urutan DOM. Slot Ikut alur/Lengket tidak berubah.
+  - `reorderFlow(block, draggedId, targetId): CanvasElement[]`, yang hanya memindahkan posisi array antar elemen Ikut alur dan Lengket. Elemen Bebas tidak berpindah relatif.
 - Reducer mendapat aksi `setElementsOrder` (array elemen baru untuk satu bagian) dan `toggleHidden` / `toggleLocked` (id).
 
 - [ ] **Step 1:** Tes yang gagal:

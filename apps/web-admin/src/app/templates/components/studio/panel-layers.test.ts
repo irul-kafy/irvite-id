@@ -95,12 +95,15 @@ test('PanelLayers: renders mode badges, OOB badge, group marker, selection state
     }),
   );
 
-  // Order: el_oob (z=8) -> el_grp1 (z=5) -> el_sticky (z=2) -> el_flow (flow)
+  // Order: free el_oob (z=8) -> el_grp1 (z=5), then the flow list in array order: el_flow, el_sticky
   const idxOob = html.indexOf('Kotak Miring');
   const idxGrp1 = html.indexOf('Sifa &amp; Satya');
   const idxSticky = html.indexOf('Pembatas');
   const idxFlow = html.indexOf('Detail Acara');
-  assert.ok(idxOob >= 0 && idxOob < idxGrp1 && idxGrp1 < idxSticky && idxSticky < idxFlow);
+  assert.ok(idxOob >= 0 && idxOob < idxGrp1 && idxGrp1 < idxFlow && idxFlow < idxSticky);
+  // The sticky row sits in the flow list, not in the free stack (review I1).
+  const flowListStart = html.indexOf('aria-label="Daftar lapisan ikut alur"');
+  assert.ok(flowListStart >= 0 && flowListStart < idxFlow && flowListStart < idxSticky);
 
   // Badges: Bebas, Lengket, Ikut alur, Keluar batas, Grup
   assert.match(html, /Bebas/);

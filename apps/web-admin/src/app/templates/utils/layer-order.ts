@@ -1,9 +1,16 @@
 /**
  * Pure layer-panel ordering & row projection utilities (Fase C2 Task 3).
- * - Free & sticky elements stack by `zIndex` (highest first).
- * - Flow elements follow their array order in `block.elements` after free/sticky rows.
- * - `reorderFree` only modifies `zIndex` on free/sticky elements (never changes array order).
- * - `reorderFlow` only swaps array slots among flow elements (never changes `zIndex`).
+ *
+ * Two buckets, matching how `BlocksRenderer` paints a block:
+ * - Free elements live in `.gt-block__free` and stack by `zIndex` (highest first); equal
+ *   `zIndex` resolves by array order (a later DOM sibling paints on top).
+ * - Flow and sticky elements live in `.gt-block__flow` (a separate stacking context that is
+ *   always below the free layer) and follow their array order in `block.elements`.
+ *
+ * - `reorderFree` writes clamped `zIndex` values (1..30, the API DTO range) AND rewrites the
+ *   free slots of `block.elements` bottom -> top in the new order, so blocks with more than
+ *   30 free elements (ties at 30) still keep the exact order. Flow/sticky slots never move.
+ * - `reorderFlow` only swaps array slots among flow/sticky elements (never changes `zIndex`).
  */
 
 import type { CanvasElement, CanvasElementKind } from './template-studio-model';
@@ -39,12 +46,18 @@ const KIND_FALLBACK_LABELS: Record<CanvasElementKind, string> = {
   video: 'Video',
 };
 
+/** Rows can only be dragged onto rows of the same bucket: free vs. flow/sticky. */
+export function sameLayerBucket(a: LayerPositionMode, b: LayerPositionMode): boolean {
+  return (a === 'free') === (b === 'free');
+}
+
 function modeOf(el: CanvasElement): LayerPositionMode {
   return el.positionMode ?? 'free';
 }
 
-function isStackable(el: CanvasElement): boolean {
-  return modeOf(el) !== 'flow';
+/** Free elements stack by zIndex; flow and sticky elements follow array order in the flow column. */
+function isFreeBucket(el: CanvasElement): boolean {
+  return modeOf(el) === 'free';
 }
 
 function resolveRowLabel(el: CanvasElement): string {
@@ -67,15 +80,15 @@ function resolveRowLabel(el: CanvasElement): string {
 }
 
 /**
- * Stackable (`free` | `sticky`) elements sorted visually from top-most (`zIndex` descending)
- * to bottom-most (`zIndex` ascending). Ties break by descending array index because later
- * siblings in `.gt-block__free` paint above earlier ones at equal `zIndex`.
+ * Free elements sorted visually from top-most (`zIndex` descending) to bottom-most
+ * (`zIndex` ascending). Ties break by descending array index because later siblings in
+ * `.gt-block__free` paint above earlier ones at equal `zIndex`.
  */
 function sortedStackable(elements: readonly CanvasElement[]): Array<{ el: CanvasElement; index: number }> {
   const items: Array<{ el: CanvasElement; index: number }> = [];
   for (let i = 0; i < elements.length; i++) {
     const el = elements[i]!;
-    if (isStackable(el)) items.push({ el, index: i });
+    if (isFreeBucket(el)) items.push({ el, index: i });
   }
   items.sort((a, b) => (b.el.zIndex ?? 1) - (a.el.zIndex ?? 1) || b.index - a.index);
   return items;
@@ -83,8 +96,8 @@ function sortedStackable(elements: readonly CanvasElement[]): Array<{ el: Canvas
 
 /**
  * Projects `block.elements` into ordered rows for the Layers panel:
- * 1. `free` / `sticky` elements from highest `zIndex` down;
- * 2. `flow` elements in their `block.elements` array order.
+ * 1. `free` elements from highest `zIndex` down (ties: later array index first);
+ * 2. `flow` and `sticky` elements in their `block.elements` array order.
  * Hidden elements remain in the list so authors can unhide or select them.
  */
 export function layerRows(
@@ -93,7 +106,7 @@ export function layerRows(
 ): LayerRow[] {
   const blockH = block.height.mode === 'auto' ? null : designHeightOfBlock(block);
   const stackable = sortedStackable(block.elements);
-  const flows = block.elements.filter((el) => modeOf(el) === 'flow');
+  const flows = block.elements.filter((el) => !isFreeBucket(el));
 
   const toRow = (el: CanvasElement): LayerRow => {
     const mode = modeOf(el);
@@ -118,10 +131,13 @@ export function layerRows(
 }
 
 /**
- * Moves `draggedId` to `targetId`'s stacking rank among `free` / `sticky` elements
- * and normalizes all stackable `zIndex` values sequentially without duplicates
- * (`1 .. count`, clamped to API DTO `Z_INDEX_MIN .. Z_INDEX_MAX`).
- * Preserves the exact array order of `block.elements` (flow elements untouched).
+ * Moves `draggedId` to `targetId`'s stacking rank among `free` elements.
+ * Order is encoded twice so it survives the API's 1..30 `zIndex` clamp:
+ * - `zIndex` = rank from the bottom (1, 2, 3 …), clamped to `Z_INDEX_MIN .. Z_INDEX_MAX`;
+ * - the free slots of `block.elements` are refilled bottom -> top in the new order, so
+ *   elements that share the clamped `zIndex` paint in the panel order (DOM order wins ties).
+ * Flow and sticky elements keep their exact slots and references.
+ * Returns `block.elements` itself when nothing changes.
  */
 export function reorderFree(
   block: StudioBlock,
@@ -131,7 +147,7 @@ export function reorderFree(
   if (draggedId === targetId) return block.elements;
   const dragged = block.elements.find((e) => e.id === draggedId);
   const target = block.elements.find((e) => e.id === targetId);
-  if (!dragged || !target || !isStackable(dragged) || !isStackable(target)) {
+  if (!dragged || !target || !isFreeBucket(dragged) || !isFreeBucket(target)) {
     return block.elements;
   }
 
@@ -143,28 +159,30 @@ export function reorderFree(
   const [moved] = ordered.splice(fromIdx, 1);
   ordered.splice(toIdx, 0, moved!);
 
+  // Bottom -> top, each with its normalised zIndex.
   const count = ordered.length;
-  const nextZById = new Map<string, number>();
-  for (let rank = 0; rank < count; rank++) {
-    // rank 0 is top-most (highest zIndex = count), rank (count - 1) is bottom-most (zIndex = 1).
-    const rawZ = count - rank;
-    const clampedZ = Math.min(Z_INDEX_MAX, Math.max(Z_INDEX_MIN, rawZ));
-    nextZById.set(ordered[rank]!.id, clampedZ);
+  const bottomUp: CanvasElement[] = [];
+  for (let rank = count - 1; rank >= 0; rank--) {
+    const el = ordered[rank]!;
+    const z = Math.min(Z_INDEX_MAX, Math.max(Z_INDEX_MIN, count - rank));
+    bottomUp.push(el.zIndex === z ? el : { ...el, zIndex: z });
   }
 
+  let cursor = 0;
   let changed = false;
   const next = block.elements.map((el) => {
-    const nextZ = nextZById.get(el.id);
-    if (nextZ === undefined || nextZ === el.zIndex) return el;
-    changed = true;
-    return { ...el, zIndex: nextZ };
+    if (!isFreeBucket(el)) return el;
+    const replacement = bottomUp[cursor++]!;
+    if (replacement !== el) changed = true;
+    return replacement;
   });
   return changed ? next : block.elements;
 }
 
 /**
- * Moves `draggedId` to `targetId`'s position among `flow` elements in `block.elements`.
- * `free` / `sticky` elements remain at their exact array indices, and no `zIndex` is modified.
+ * Moves `draggedId` to `targetId`'s position among `flow` and `sticky` elements in
+ * `block.elements` (both are painted in the flow column in array order).
+ * `free` elements remain at their exact array indices, and no `zIndex` is modified.
  */
 export function reorderFlow(
   block: StudioBlock,
@@ -174,11 +192,11 @@ export function reorderFlow(
   if (draggedId === targetId) return block.elements;
   const dragged = block.elements.find((e) => e.id === draggedId);
   const target = block.elements.find((e) => e.id === targetId);
-  if (!dragged || !target || modeOf(dragged) !== 'flow' || modeOf(target) !== 'flow') {
+  if (!dragged || !target || isFreeBucket(dragged) || isFreeBucket(target)) {
     return block.elements;
   }
 
-  const flows = block.elements.filter((e) => modeOf(e) === 'flow');
+  const flows = block.elements.filter((e) => !isFreeBucket(e));
   const fromIdx = flows.findIndex((e) => e.id === draggedId);
   const toIdx = flows.findIndex((e) => e.id === targetId);
   if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return block.elements;
@@ -189,7 +207,7 @@ export function reorderFlow(
   let flowCursor = 0;
   let changed = false;
   const next = block.elements.map((el) => {
-    if (modeOf(el) !== 'flow') return el;
+    if (isFreeBucket(el)) return el;
     const replacement = flows[flowCursor++]!;
     if (replacement !== el) changed = true;
     return replacement;

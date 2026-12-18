@@ -2,7 +2,14 @@
 
 import React, { useMemo, useState } from 'react';
 import { ELEMENT_KIND_ICON_PATHS } from '../../utils/element-geometry';
-import { layerRows, reorderFlow, reorderFree, type LayerPositionMode, type LayerRow } from '../../utils/layer-order';
+import {
+  layerRows,
+  reorderFlow,
+  reorderFree,
+  sameLayerBucket,
+  type LayerPositionMode,
+  type LayerRow,
+} from '../../utils/layer-order';
 import { blockLabel, type StudioBlock } from '../../utils/studio-blocks';
 import { canRemoveElement, type StudioAction } from '../../utils/studio-reducer';
 import type { CanvasElement } from '../../utils/template-studio-model';
@@ -37,11 +44,6 @@ export interface PanelLayersProps {
   measuredHeights?: ReadonlyMap<string, number>;
   invitationOrigin?: string;
   dispatch: (action: StudioAction) => void;
-}
-
-function sameBucket(a: LayerPositionMode, b: LayerPositionMode): boolean {
-  if (a === 'flow' || b === 'flow') return a === b;
-  return true; // 'free' and 'sticky' share the zIndex stack
 }
 
 function LayerThumbnail({
@@ -155,14 +157,15 @@ export function PanelLayers({
     );
   }
 
-  const stackableRows = rows.filter((r) => r.mode !== 'flow');
-  const flowRows = rows.filter((r) => r.mode === 'flow');
+  // Sticky elements are drawn in the flow column (array order), so they belong to the flow list.
+  const stackableRows = rows.filter((r) => r.mode === 'free');
+  const flowRows = rows.filter((r) => r.mode !== 'free');
   const hasBothSections = stackableRows.length > 0 && flowRows.length > 0;
   const selectedSet = new Set(selectedElementIds);
 
   const applyReorder = (mode: LayerPositionMode, fromId: string, toId: string) => {
     const next =
-      mode === 'flow' ? reorderFlow(block, fromId, toId) : reorderFree(block, fromId, toId);
+      mode === 'free' ? reorderFree(block, fromId, toId) : reorderFlow(block, fromId, toId);
     if (next !== block.elements) {
       dispatch({ type: 'setElementsOrder', blockId: block.id, elements: next });
     }
@@ -178,7 +181,7 @@ export function PanelLayers({
     const removable = fullEl ? canRemoveElement(fullEl) : true;
     const grpAccent = row.groupId !== undefined ? groupIndexById.get(row.groupId) : undefined;
     const dropCompatible =
-      dragState !== null && dragState.id !== row.id && sameBucket(dragState.mode, row.mode);
+      dragState !== null && dragState.id !== row.id && sameLayerBucket(dragState.mode, row.mode);
 
     const classes = ['sx-layer'];
     if (isSelected) classes.push('is-selected');
@@ -202,7 +205,7 @@ export function PanelLayers({
           setDragState({ id: row.id, mode: row.mode });
         }}
         onDragOver={(e) => {
-          if (!dragState || !sameBucket(dragState.mode, row.mode) || dragState.id === row.id) {
+          if (!dragState || !sameLayerBucket(dragState.mode, row.mode) || dragState.id === row.id) {
             return;
           }
           e.preventDefault();
@@ -212,7 +215,7 @@ export function PanelLayers({
         onDrop={(e) => {
           e.preventDefault();
           const draggedId = e.dataTransfer.getData(LAYER_DRAG_TYPE) || dragState?.id;
-          if (draggedId && draggedId !== row.id && (!dragState || sameBucket(dragState.mode, row.mode))) {
+          if (draggedId && draggedId !== row.id && (!dragState || sameLayerBucket(dragState.mode, row.mode))) {
             applyReorder(row.mode, draggedId, row.id);
           }
           endDrag();
@@ -224,8 +227,8 @@ export function PanelLayers({
           aria-hidden="true"
           title={
             canDrag
-              ? row.mode === 'flow'
-                ? 'Seret untuk mengubah urutan elemen Ikut alur'
+              ? row.mode !== 'free'
+                ? 'Seret untuk mengubah urutan elemen Ikut alur dan Lengket'
                 : 'Seret untuk mengubah urutan tumpukan'
               : 'Hanya ada satu elemen pada kelompok urutan ini'
           }
