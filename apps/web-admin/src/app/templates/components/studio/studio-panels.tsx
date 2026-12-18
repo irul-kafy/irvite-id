@@ -202,6 +202,60 @@ export function DataPanel({ config, dispatch, hasThumbnail, onThumbnailUpload, o
   );
 }
 
+/* ── Right panel switcher: Pengaturan (Bagian/Elemen) vs Lapisan (Fase C2) ── */
+
+export type StudioRightTab = 'inspector' | 'lapisan';
+
+export interface StudioRightPanelProps {
+  activeTab: StudioRightTab;
+  onTabChange: (tab: StudioRightTab) => void;
+  hasSelectedElement: boolean;
+  layerCount: number;
+  layersView: React.ReactNode;
+  children?: React.ReactNode;
+}
+
+export function StudioRightPanel({
+  activeTab,
+  onTabChange,
+  hasSelectedElement,
+  layerCount,
+  layersView,
+  children,
+}: StudioRightPanelProps) {
+  const inspectorLabel = hasSelectedElement ? 'Elemen' : 'Bagian';
+  return (
+    <div className="sx-insp sx-right-shell">
+      <div className="sx-right-shell__switch" role="tablist" aria-label="Mode panel kanan">
+        <button
+          type="button"
+          role="tab"
+          data-right-tab="inspector"
+          aria-selected={activeTab === 'inspector'}
+          className={activeTab === 'inspector' ? 'on' : ''}
+          onClick={() => onTabChange('inspector')}
+        >
+          {inspectorLabel}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          data-right-tab="lapisan"
+          aria-selected={activeTab === 'lapisan'}
+          className={activeTab === 'lapisan' ? 'on' : ''}
+          onClick={() => onTabChange('lapisan')}
+        >
+          <span>Lapisan</span>
+          <small className="sx-right-shell__count">{layerCount}</small>
+        </button>
+      </div>
+      <div className="sx-right-shell__body">
+        {activeTab === 'lapisan' ? layersView : children}
+      </div>
+    </div>
+  );
+}
+
 /* ── Shared labels ── */
 
 // Lives in studio-blocks (no font imports) so the block inspector stays unit-testable; re-exported here.
