@@ -17,7 +17,8 @@ import { StudioRiwayatPanel } from '../studio-riwayat-panel';
 import { StudioTopBar, type StudioSaveStatus } from './studio-top-bar';
 import { DEFAULT_RAIL_TAB, StudioPanel, StudioRail, type StudioRailTab } from './studio-rail';
 import { StudioStage } from './studio-stage';
-import { DataPanel, GayaPanel, blockLabel } from './studio-panels';
+import { DataPanel, GayaPanel, StudioRightPanel, blockLabel, type StudioRightTab } from './studio-panels';
+import { PanelLayers } from './panel-layers';
 import { BlocksElementInspector, type ElementInspectorTab } from '../studio-element-inspector';
 import { BlockInspector, type BlockInspectorTab } from './block-inspector';
 import { PanelAssets } from './panel-assets';
@@ -107,6 +108,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   );
   const [blockTab, setBlockTab] = useState<BlockInspectorTab>('latar');
   const [elementTab, setElementTab] = useState<ElementInspectorTab>('isi');
+  const [rightTab, setRightTab] = useState<StudioRightTab>('inspector');
 
   const revealThemeCode = useCallback(() => {
     setMenuOpen(true);
@@ -185,6 +187,10 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   const selectedElement = selectedBlock?.elements.find((e) => e.id === selectedElementId) ?? null;
   // With nothing selected the inspector shows the cover block.
   const inspectorBlock = selectedBlock ?? blocks.find((b) => b.kind === 'cover') ?? null;
+  const activeLayersBlock =
+    selectedBlock ??
+    (focus === 'cover' ? blocks.find((b) => b.kind === 'cover') : blocks.find((b) => b.kind !== 'cover')) ??
+    inspectorBlock;
   const ornamentOrders = useMemo(() => imageAssets.ornaments.map((a) => a.order), [imageAssets.ornaments]);
   const ornamentOrdersRef = useRef(ornamentOrders);
   useEffect(() => {
@@ -533,7 +539,8 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   const ornamentCount = assets.filter((a) => a.slot === 'ornament').length;
   const inspectorVisible = useMediaQuery(INSPECTOR_MIN_WIDTH_QUERY);
   // Only an explicitly selected block, with its inspector visible on Latar, takes a photo as background.
-  const pickForBackground = inspectorVisible && selectedBlock !== null && !selectedElement && blockTab === 'latar';
+  const pickForBackground =
+    inspectorVisible && rightTab === 'inspector' && selectedBlock !== null && !selectedElement && blockTab === 'latar';
 
   // Only the explicit "Ganti foto" arms replace mode; otherwise Aset clicks add photos.
   useEffect(() => {
@@ -779,44 +786,62 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
           />
         </div>
 
-        {selectedBlock && selectedElement ? (
-          <BlocksElementInspector
-            block={selectedBlock}
-            blockLabel={blockLabel(selectedBlock)}
-            element={selectedElement}
-            tab={elementTab}
-            onTabChange={setElementTab}
-            dispatch={dispatch}
-            images={imageAssets.images}
-            videos={videoAssets.videos}
-            uploading={imageAssets.uploading}
-            onUploadImage={imageAssets.uploadImage}
-            onPhotoReplaced={() => persistence.showToast('Foto diganti.')}
-            layoutLocked={layoutLocked}
-            elementExists={(blockId, elementId) =>
-              Boolean(configRef.current.blocks?.find((b) => b.id === blockId)?.elements.some((e) => e.id === elementId))
-            }
-          />
-        ) : inspectorBlock ? (
-          <BlockInspector
-            block={inspectorBlock}
-            config={snapshot.config}
-            tab={blockTab}
-            onTabChange={setBlockTab}
-            dispatch={dispatch}
-            images={imageAssets.images}
-            videos={videoAssets.videos}
-            uploading={imageAssets.uploading}
-            onUploadImage={imageAssets.uploadImage}
-            onOpenAssets={() => setRailTab('aset')}
-          />
-        ) : (
-          <aside className="sx-insp" aria-label="Pengaturan">
-            <div className="sx-insp__b">
-              <div className="sx-hint">Klik bagian atau elemen di HP untuk mengaturnya.</div>
-            </div>
-          </aside>
-        )}
+        <StudioRightPanel
+          activeTab={rightTab}
+          onTabChange={setRightTab}
+          hasSelectedElement={Boolean(selectedBlock && selectedElement)}
+          layerCount={activeLayersBlock?.elements.length ?? 0}
+          layersView={
+            <PanelLayers
+              block={activeLayersBlock}
+              selectedElementIds={selectedElementIds}
+              images={imageAssets.images}
+              ornaments={imageAssets.ornaments}
+              measuredHeights={measuredHeights}
+              invitationOrigin={invitationOrigin}
+              dispatch={dispatch}
+            />
+          }
+        >
+          {selectedBlock && selectedElement ? (
+            <BlocksElementInspector
+              block={selectedBlock}
+              blockLabel={blockLabel(selectedBlock)}
+              element={selectedElement}
+              tab={elementTab}
+              onTabChange={setElementTab}
+              dispatch={dispatch}
+              images={imageAssets.images}
+              videos={videoAssets.videos}
+              uploading={imageAssets.uploading}
+              onUploadImage={imageAssets.uploadImage}
+              onPhotoReplaced={() => persistence.showToast('Foto diganti.')}
+              layoutLocked={layoutLocked}
+              elementExists={(blockId, elementId) =>
+                Boolean(configRef.current.blocks?.find((b) => b.id === blockId)?.elements.some((e) => e.id === elementId))
+              }
+            />
+          ) : inspectorBlock ? (
+            <BlockInspector
+              block={inspectorBlock}
+              config={snapshot.config}
+              tab={blockTab}
+              onTabChange={setBlockTab}
+              dispatch={dispatch}
+              images={imageAssets.images}
+              videos={videoAssets.videos}
+              uploading={imageAssets.uploading}
+              onUploadImage={imageAssets.uploadImage}
+              onOpenAssets={() => setRailTab('aset')}
+            />
+          ) : (
+            <aside className="sx-insp" aria-label="Pengaturan">
+              <div className="sx-insp__b">
+                <div className="sx-hint">Klik bagian atau elemen di HP untuk mengaturnya.</div>
+              </div>
+            </aside>
+          )}
+        </StudioRightPanel>
       </div>
 
       {persistence.toastMessage && (
