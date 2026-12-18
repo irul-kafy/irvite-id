@@ -1872,3 +1872,24 @@
 .sx-orn-picker > .sx-label {
   margin-top: 12px;
 }
+
+/* Simpan otomatis (Fase C2) */
+.sx-doc__status-text {
+  max-width: 260px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sx-doc__status--pending i,
+.sx-doc__status--blocked i {
+  background: var(--sx-gold);
+}
+
+.sx-doc__status--error i {
+  background: #c0392b;
+}
+
+.sx-doc__status--error .sx-doc__status-text {
+  color: #b03a2e;
+}

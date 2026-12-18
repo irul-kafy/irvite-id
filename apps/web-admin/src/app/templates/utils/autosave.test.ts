@@ -469,3 +469,15 @@ test('Review Focus 1: manual save during an autosave waits for it and uses the f
   assert.equal(server.calls[1].body.expectedUpdatedAt, 't100');
   assert.equal(server.maxInFlight(), 1);
 });
+
+test('topBarStatus: manual save wins, then the autosave label, then the save status', async () => {
+  const { topBarStatus } = await import('../components/studio/studio-top-bar');
+  assert.deepEqual(topBarStatus('saving', { status: 'blocked', message: 'x' }), { label: 'Menyimpan…', modifier: 'saving' });
+  assert.deepEqual(topBarStatus('dirty', { status: 'saved' }), { label: 'Tersimpan otomatis', modifier: 'saved' });
+  assert.deepEqual(topBarStatus('dirty', { status: 'blocked', message: AUTOSAVE_DIRTY_ASSETS_REASON }), {
+    label: `Belum tersimpan: ${AUTOSAVE_DIRTY_ASSETS_REASON}`,
+    modifier: 'blocked',
+  });
+  assert.deepEqual(topBarStatus('dirty', { status: 'pending' }), { label: 'Ada perubahan', modifier: 'dirty' });
+  assert.deepEqual(topBarStatus('saved', undefined), { label: 'Tersimpan · baru saja', modifier: 'saved' });
+});

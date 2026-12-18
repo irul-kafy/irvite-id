@@ -713,6 +713,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
         name={snapshot.name}
         onRename={(name) => dispatch({ type: 'rename', name })}
         saveStatus={saveStatus}
+        autosave={persistence.autosave}
         versionLabel={persistence.versionLabel}
         canUndo={past.length > 0}
         canRedo={future.length > 0}

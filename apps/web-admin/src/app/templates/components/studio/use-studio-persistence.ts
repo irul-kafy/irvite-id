@@ -38,6 +38,16 @@ import {
   StagedUploadCache,
   stageAssets,
 } from '../../utils/asset-upload';
+import {
+  AUTOSAVE_DELAY_MS,
+  createAutosaveScheduler,
+  decideAutosave,
+  displayAutosaveStatus,
+  runAutosaveDraft,
+  type AutosaveScheduler,
+  type AutosaveState,
+} from '../../utils/autosave';
+import type { TemplateConfigV1 } from '../../utils/template-studio-model';
 
 export type StudioAssetSlot = 'thumbnail' | 'background' | 'ornament' | 'image' | 'music' | 'video' | 'videoPoster';
 
@@ -162,9 +172,20 @@ export function useStudioPersistence({
   initialVersions,
   initialStatus,
 }: StudioPersistenceOptions) {
-  const [versionSource, setVersionSource] = useState<EditingSource>(initialVersions ?? NO_VERSIONS);
+  const [versionSource, setVersionSourceState] = useState<EditingSource>(initialVersions ?? NO_VERSIONS);
   const [templateStatus, setTemplateStatus] = useState<string | undefined>(initialStatus);
-  const [initialSnapshot, setInitialSnapshot] = useState<EditorSnapshot>(initialSnapshotArg);
+  const [initialSnapshot, setInitialSnapshotState] = useState<EditorSnapshot>(initialSnapshotArg);
+  // Mirrors read after an await (a manual save that waited for autosave must see its draft.updatedAt).
+  const versionSourceRef = useRef<EditingSource>(versionSource);
+  const initialSnapshotRef = useRef<EditorSnapshot>(initialSnapshot);
+  const setVersionSource = useCallback((next: EditingSource) => {
+    versionSourceRef.current = next;
+    setVersionSourceState(next);
+  }, []);
+  const setInitialSnapshot = useCallback((next: EditorSnapshot) => {
+    initialSnapshotRef.current = next;
+    setInitialSnapshotState(next);
+  }, []);
   const [saving, setSaving] = useState(false);
   const [previewAssets, setPreviewAssets] = useState<LocalAssetBlob[]>([]);
   const [newThemeCode, setNewThemeCode] = useState('');
@@ -174,7 +195,8 @@ export function useStudioPersistence({
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stagedCacheRef = useRef<StagedUploadCache | null>(null);
 
-  const dirty = isEditorDirty(initialSnapshot, currentSnapshot) || previewAssets.some((a) => a.dirty);
+  const snapshotDirty = isEditorDirty(initialSnapshot, currentSnapshot);
+  const dirty = snapshotDirty || previewAssets.some((a) => a.dirty);
 
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -290,6 +312,112 @@ export function useStudioPersistence({
     showToast('Foto latar disalin menjadi thumbnail katalog.');
   }, [previewAssets, upsertLocalAsset, showToast]);
 
+  // ── Autosave (edit mode, draft config only; never uploads assets or publishes) ──
+  const [autosaveState, setAutosaveState] = useState<AutosaveState>({ status: 'idle' });
+  const savingRef = useRef(false);
+  const conflictRef = useRef(false);
+  const latestRef = useRef({ snapshot: currentSnapshot, previewAssets });
+  useEffect(() => {
+    latestRef.current = { snapshot: currentSnapshot, previewAssets };
+  }, [currentSnapshot, previewAssets]);
+
+  const runAutosave = async () => {
+    if (mode !== 'edit' || !templateId) return;
+    const { snapshot, previewAssets: assets } = latestRef.current;
+    const base = initialSnapshotRef.current;
+    const snapshotChanged = isEditorDirty(base, snapshot);
+    const hasDirtyAssets = assets.some((a) => a.dirty);
+    const cheapSkip = savingRef.current || conflictRef.current || !snapshotChanged;
+    let config: TemplateConfigV1 | null = null;
+    let validationError: string | null = null;
+    let sizeError: string | null = null;
+    if (!cheapSkip && !hasDirtyAssets) {
+      const validation = validateEditorState(snapshot);
+      if (!validation.valid) {
+        validationError = validation.errors[0]?.message || 'Validasi gagal';
+      } else {
+        config = buildTemplatePayload(snapshot, 'edit', initialThemeCode || 'GENERIC').config;
+        sizeError = configSizeError(config);
+      }
+    }
+    const decision = decideAutosave({
+      mode,
+      saving: savingRef.current,
+      conflict: conflictRef.current,
+      snapshotChanged,
+      validationError,
+      sizeError,
+      hasDirtyAssets,
+    });
+    if (decision.action === 'blocked') {
+      setAutosaveState({ status: 'blocked', message: decision.reason });
+      return;
+    }
+    if (decision.action === 'skip' || !config) return;
+
+    setAutosaveState({ status: 'saving' });
+    try {
+      const result = await runAutosaveDraft({
+        templateId,
+        config,
+        name: snapshot.name,
+        nameChanged: snapshot.name !== base.name,
+        draft: versionSourceRef.current.draft,
+        api: callApi,
+        onDraft: (draft) => setVersionSource({ ...versionSourceRef.current, draft }),
+      });
+      if (result.ok) {
+        // Only what this run sent counts as saved; asset dirty flags stay untouched.
+        setInitialSnapshot(snapshot);
+        setLastSavedAt(Date.now());
+        setAutosaveState({ status: 'saved' });
+        return;
+      }
+      if (result.conflict) {
+        // Same handling as the manual save: stop, never retry or overwrite the other tab's draft.
+        conflictRef.current = true;
+        setErrorMessage(result.message);
+        setAutosaveState({ status: 'error', message: result.message });
+        return;
+      }
+      console.error('[studio] autosave failed', result.message);
+      setAutosaveState({ status: 'error' });
+    } catch (err) {
+      if (err instanceof UnauthorizedError) {
+        // Do not navigate away from unsaved work: the manual save handles the login redirect.
+        setAutosaveState({ status: 'error', message: 'Sesi berakhir. Simpan manual untuk masuk lagi.' });
+        return;
+      }
+      console.error('[studio] autosave failed', err);
+      setAutosaveState({ status: 'error' });
+    }
+  };
+  const runAutosaveRef = useRef(runAutosave);
+  useEffect(() => {
+    runAutosaveRef.current = runAutosave;
+  });
+
+  const schedulerRef = useRef<AutosaveScheduler | null>(null);
+  const getScheduler = useCallback(() => {
+    if (!schedulerRef.current) {
+      schedulerRef.current = createAutosaveScheduler({
+        delayMs: AUTOSAVE_DELAY_MS,
+        run: () => runAutosaveRef.current(),
+      });
+    }
+    return schedulerRef.current;
+  }, []);
+  useEffect(() => () => schedulerRef.current?.cancel(), []);
+
+  // Edit stopped for 2 s → save the draft. Re-armed when a manual save ends with newer edits.
+  // Opening the studio is not an edit: a legacy template converted on load is not saved until changed.
+  const openedSnapshotRef = useRef(currentSnapshot);
+  useEffect(() => {
+    if (mode !== 'edit' || saving || !snapshotDirty || conflictRef.current) return;
+    if (currentSnapshot === openedSnapshotRef.current) return;
+    getScheduler().touch();
+  }, [mode, saving, snapshotDirty, currentSnapshot, getScheduler]);
+
   const handleSave = async (publishAfterSave = false) => {
     setErrorMessage(null);
     const validation = validateEditorState(currentSnapshot);
@@ -319,8 +447,13 @@ export function useStudioPersistence({
       return;
     }
 
+    savingRef.current = true;
     setSaving(true);
+    setAutosaveState({ status: 'idle' });
     try {
+      // Never two PATCHes in flight: drop a pending autosave and wait for a running one, then read
+      // the draft (and its updatedAt) it may have just written from the refs below.
+      await getScheduler().settle();
 
       if (mode === 'create') {
         const prepared = prepareCreatePackage(payload, previewAssets, 'Studio');
@@ -394,13 +527,13 @@ export function useStudioPersistence({
         mode: 'edit',
         isSuperAdmin,
         publish: publishAfterSave,
-        hasDraft: versionSource.draft !== null,
-        fieldsChanged: currentSnapshot.name !== initialSnapshot.name,
+        hasDraft: versionSourceRef.current.draft !== null,
+        fieldsChanged: currentSnapshot.name !== initialSnapshotRef.current.name,
         hasDirtyAssets: dirtyAssets.length > 0,
         isAvailable: templateStatus === TEMPLATE_PUBLISH_STATUS,
       });
-      let draft = versionSource.draft;
-      let published = versionSource.published;
+      let draft = versionSourceRef.current.draft;
+      let published = versionSourceRef.current.published;
       let publishedNow = false;
       const commitVersions = () => setVersionSource({ draft, published });
       const markSaved = () => {
@@ -555,7 +688,9 @@ export function useStudioPersistence({
       }
       setErrorMessage(userFacingError(err, 'Terjadi kesalahan saat menyimpan.'));
     } finally {
+      savingRef.current = false;
       setSaving(false);
+      setAutosaveState({ status: 'idle' });
     }
   };
 
@@ -663,6 +798,7 @@ export function useStudioPersistence({
     handleSave,
     handleDuplicate,
     versionSource,
+    autosave: mode === 'edit' ? displayAutosaveStatus(autosaveState, snapshotDirty) : ({ status: 'idle' } as AutosaveState),
     versionLabel: mode === 'edit' ? describeVersionStatus(versionSource) : null,
   };
 }

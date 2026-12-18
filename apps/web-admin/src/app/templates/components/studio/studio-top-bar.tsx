@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { autosaveLabel, type AutosaveState } from '../../utils/autosave';
 
 export type StudioSaveStatus = 'saved' | 'dirty' | 'saving';
 
@@ -16,6 +17,8 @@ interface StudioTopBarProps {
   name: string;
   onRename: (name: string) => void;
   saveStatus: StudioSaveStatus;
+  /** Edit mode: draft autosave state; its label replaces the save status while it has one. */
+  autosave?: AutosaveState;
   /** Edit mode: which template version is being edited (e.g. "Draft v3 · belum ditayangkan"). */
   versionLabel?: string | null;
   canUndo: boolean;
@@ -42,6 +45,13 @@ interface StudioTopBarProps {
   onMenuOpenChange: (open: boolean) => void;
   /** Validation messages (Indonesian); saving is disabled while any exist. */
   validationErrors?: readonly string[];
+}
+
+/** Status text + CSS modifier: a manual save wins, then the autosave label, then the save status. */
+export function topBarStatus(saveStatus: StudioSaveStatus, autosave?: AutosaveState): { label: string; modifier: string } {
+  const label = saveStatus === 'saving' || !autosave ? null : autosaveLabel(autosave);
+  if (!label || !autosave) return { label: SAVE_STATUS_LABELS[saveStatus], modifier: saveStatus };
+  return { label, modifier: autosave.status };
 }
 
 export const SAVE_BLOCKED_TITLE = 'Perbaiki dulu sebelum menyimpan';
@@ -123,6 +133,7 @@ export function StudioTopBar(props: StudioTopBarProps) {
     name,
     onRename,
     saveStatus,
+    autosave,
     versionLabel,
     canUndo,
     canRedo,
@@ -149,6 +160,7 @@ export function StudioTopBar(props: StudioTopBarProps) {
     validationErrors = [],
   } = props;
 
+  const status = topBarStatus(saveStatus, autosave);
   const blocked = validationErrors.length > 0;
   const saveDisabled = saving || blocked;
   const blockedTitle = blocked ? `${SAVE_BLOCKED_TITLE}: ${validationErrors.join('; ')}` : undefined;
@@ -186,9 +198,9 @@ export function StudioTopBar(props: StudioTopBarProps) {
       </div>
       <div className="sx-doc">
         <NameField name={name} onRename={onRename} />
-        <span className={`sx-doc__status sx-doc__status--${saveStatus}`} role="status">
+        <span className={`sx-doc__status sx-doc__status--${status.modifier}`} role="status" title={status.label}>
           <i />
-          {SAVE_STATUS_LABELS[saveStatus]}
+          <span className="sx-doc__status-text">{status.label}</span>
           {versionLabel && <span className="sx-doc__version">· {versionLabel}</span>}
         </span>
       </div>
