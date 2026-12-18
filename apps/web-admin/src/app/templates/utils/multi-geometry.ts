@@ -92,7 +92,7 @@ export function alignElements(
   heights?: ReadonlyMap<string, number>,
 ): ElementPositionPatch[] {
   const items = elements
-    .filter((el) => isFreeElement(el) && !el.locked)
+    .filter((el) => isFreeElement(el) && !el.locked && !el.hidden)
     .map((el) => ({ el, aabb: rotatedBounds(elementBoxRect(el, heights)) }));
 
   if (items.length === 0) return [];
@@ -159,7 +159,7 @@ export function distributeElements(
   heights?: ReadonlyMap<string, number>,
 ): ElementPositionPatch[] {
   const items: Array<{ el: CanvasElement; aabb: Aabb }> = elements
-    .filter((el) => isFreeElement(el) && !el.locked)
+    .filter((el) => isFreeElement(el) && !el.locked && !el.hidden)
     .map((el) => ({ el, aabb: rotatedBounds(elementBoxRect(el, heights)) }));
 
   if (items.length < 3) return [];

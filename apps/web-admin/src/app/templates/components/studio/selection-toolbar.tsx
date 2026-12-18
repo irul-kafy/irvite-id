@@ -105,7 +105,7 @@ export function SelectionToolbar({
 
   const list = elements && elements.length > 0 ? elements : [element];
   const isMulti = list.length > 1;
-  const freeUnlocked = list.filter((e) => (e.positionMode ?? 'free') === 'free' && !e.locked);
+  const freeUnlocked = list.filter((e) => (e.positionMode ?? 'free') === 'free' && !e.locked && !e.hidden);
   const canPositionAlign = !layoutLocked && freeUnlocked.length > 0;
   const canDistribute = !layoutLocked && freeUnlocked.length >= 3;
 

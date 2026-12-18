@@ -563,6 +563,8 @@ function reduce(state: StudioState, action: StudioAction): StudioState {
         : findBlockOfElement(config, action.elementId);
       const target = owner?.elements.find((e) => e.id === action.elementId);
       if (!owner || !target) return state;
+      // Hiding required content (eventDetails) would drop it for guests just like deleting it.
+      if (!target.hidden && !canRemoveElement(target)) return state;
       return commitConfig(
         state,
         updateElementInBlock(config, owner.id, target.id, { hidden: !target.hidden }),

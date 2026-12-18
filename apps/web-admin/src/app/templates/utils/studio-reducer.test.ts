@@ -531,3 +531,38 @@ test('review I3: updateElement/updateElements drop geometry patches for a locked
   s = run(s, { type: 'updateElement', blockId: 'b1', elementId: 'lk', patch: { locked: false, x: 33 } });
   assert.strictEqual(elOf(s, 'lk')!.x, 33);
 });
+
+test('review M2: the required eventDetails widget cannot be hidden, but an already hidden one can be shown', () => {
+  const ev = el('w', { kind: 'widget', widgetKey: 'eventDetails', positionMode: 'flow' });
+  let s = c1State([ev, el('t')]);
+  s = run(s, { type: 'toggleHidden', blockId: 'b1', elementId: 'w' });
+  assert.strictEqual(Boolean(elOf(s, 'w')!.hidden), false);
+  assert.strictEqual(s.past.length, 0);
+  let h = c1State([{ ...ev, hidden: true }]);
+  h = run(h, { type: 'toggleHidden', blockId: 'b1', elementId: 'w' });
+  assert.strictEqual(elOf(h, 'w')!.hidden, false);
+  assert.strictEqual(h.past.length, 1);
+});
+
+test('review M9: targeted removeElement refuses eventDetails, dissolves a 1-member group, trims the selection, ignores unknown ids, deletes hidden', () => {
+  const ev = el('w', { kind: 'widget', widgetKey: 'eventDetails', positionMode: 'flow' });
+  let s = c1State([ev, el('a', { groupId: 'g' }), el('b', { groupId: 'g' }), el('c'), el('hid', { hidden: true })]);
+
+  s = run(s, { type: 'removeElement', blockId: 'b1', elementId: 'w' });
+  assert.ok(elOf(s, 'w'));
+  assert.strictEqual(s.past.length, 0);
+
+  s = run(s, { type: 'removeElement', blockId: 'nope', elementId: 'a' }, { type: 'removeElement', blockId: 'b1', elementId: 'nope' });
+  assert.strictEqual(s.past.length, 0);
+
+  s = run(s, { type: 'selectElements', blockId: 'b1', elementIds: ['a', 'c'] });
+  s = run(s, { type: 'removeElement', blockId: 'b1', elementId: 'a' });
+  assert.ok(!elOf(s, 'a'));
+  assert.strictEqual(elOf(s, 'b')!.groupId, undefined);
+  assert.deepStrictEqual(s.selectedElementIds, ['c']);
+  assert.strictEqual(s.past.length, 1);
+
+  s = run(s, { type: 'removeElement', blockId: 'b1', elementId: 'hid' });
+  assert.ok(!elOf(s, 'hid'));
+  assert.strictEqual(s.past.length, 2);
+});
