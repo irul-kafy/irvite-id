@@ -663,3 +663,53 @@ test('Fase C1: normalizeConfig preserves valid groupId, drops invalid groupId, a
   assert.equal(els[1].groupId, undefined);
   assert.equal(els[2].groupId, undefined);
 });
+
+test('Fase C2: libraryKey travels through the preview message and normalizeConfig keeps only well-formed keys on ornaments', () => {
+  const orn = (id: string, extra: Record<string, unknown>) => ({
+    id,
+    kind: 'ornament',
+    label: 'Hiasan',
+    scope: 'page',
+    positionMode: 'free',
+    x: 10,
+    y: 20,
+    width: 120,
+    zIndex: 1,
+    opacity: 1,
+    ...extra,
+  });
+  const config = {
+    ...validConfig(),
+    layoutMode: 'blocks',
+    blocks: [
+      {
+        id: 'b_cover',
+        kind: 'cover',
+        label: 'Sampul',
+        height: { mode: 'screen' },
+        elements: [
+          orn('e1', { libraryKey: 'bunga-melati', color: '#8a6d3b' }),
+          orn('e2', { libraryKey: 'Bad Key!' }),
+          orn('e3', { libraryKey: 'x'.repeat(61) }),
+          orn('e4', { assetOrder: 2 }),
+          { ...orn('e5', { libraryKey: 'bunga-melati' }), kind: 'text' },
+          orn('e6', { libraryKey: 'kunci-tak-dikenal' }),
+        ],
+      },
+    ],
+  };
+  const parsed = parsePreviewMessage(validMessage({ payload: { name: 'C2', config } }));
+  assert.ok(parsed);
+  const normalized = normalizeConfig(parsed.payload.config);
+  const els = normalized.blocks?.[0]?.elements ?? [];
+  assert.equal(els[0].libraryKey, 'bunga-melati');
+  assert.equal(els[0].color, '#8a6d3b');
+  assert.equal(els[1].libraryKey, undefined);
+  assert.equal(els[2].libraryKey, undefined);
+  assert.equal(els[3].libraryKey, undefined);
+  assert.equal(els[3].assetOrder, 2);
+  assert.equal(els[4].libraryKey, undefined, 'libraryKey is only for ornaments');
+  // Well-formed but unknown: kept so the renderer draws nothing instead of the asset fallback.
+  assert.equal(els[5].libraryKey, 'kunci-tak-dikenal');
+  assert.ok(!('libraryKey' in els[3]), 'no libraryKey property on asset ornaments');
+});

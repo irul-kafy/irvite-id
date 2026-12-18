@@ -10,6 +10,7 @@ import type {
   GalleryLayout,
   StudioBlockKind,
 } from "../preview/preview-types";
+import { isOrnamentLibraryKey } from "../renderers/blocks/ornament-library";
 
 export const BLOCK_LIMITS = {
   maxBlocks: 16,
@@ -161,6 +162,8 @@ export interface NormalizedCanvasElement {
   bindingKey: CanvasBindingKey;
   widgetKey?: CanvasWidgetKey;
   assetOrder?: number;
+  /** Blocks mode, ornament only: built-in library key (well-formed; may be unknown, then nothing renders). */
+  libraryKey?: string;
   /** Blocks mode: photoFrame shows the template `image` asset with this order (0..23). */
   imageAssetOrder?: number;
   /** Video element: template `video` asset order (0..2). */
@@ -500,6 +503,7 @@ function normalizeBlockElement(item: Record<string, unknown>, index: number): No
       typeof item.imageAssetOrder === "number" && Number.isFinite(item.imageAssetOrder)
         ? Math.round(clampNum(item.imageAssetOrder, 0, BLOCK_LIMITS.maxImageAssets - 1, 0))
         : undefined,
+    ...(kind === "ornament" && isOrnamentLibraryKey(item.libraryKey) ? { libraryKey: item.libraryKey } : {}),
     videoAssetOrder: videoOrderOrUndef(item.videoAssetOrder),
     videoMode: optOneOf(item.videoMode, ["autoplay", "tap"] as const),
     videoFit: optOneOf(item.videoFit, ["cover", "contain"] as const),

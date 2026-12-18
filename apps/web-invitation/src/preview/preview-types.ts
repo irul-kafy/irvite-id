@@ -148,6 +148,8 @@ export interface CanvasElement {
   bindingKey?: CanvasBindingKey;
   widgetKey?: CanvasWidgetKey;
   assetOrder?: number;
+  /** Ornament only: built-in library ornament key (`^[a-z0-9-]{1,60}$`, from the manifest); replaces assetOrder. */
+  libraryKey?: string;
   /** Blocks mode: photoFrame shows the template `image` asset with this order (0..23). */
   imageAssetOrder?: number;
   /** Video element: template `video` asset order (0..2). */

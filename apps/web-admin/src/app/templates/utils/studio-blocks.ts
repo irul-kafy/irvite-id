@@ -8,6 +8,7 @@ import type {
   CanvasWidgetKey,
   TemplateConfigV1,
 } from './template-studio-model';
+import { isKnownOrnamentLibraryKey } from './ornament-library';
 
 export type AnchorY = 'top' | 'center' | 'bottom';
 
@@ -570,6 +571,7 @@ export function validateBlocks(config: TemplateConfigV1): string[] {
   let badFixed = false;
   let badMin = false;
   let badGroup = false;
+  let badLibrary = false;
   for (const block of blocks) {
     total += block.elements.length;
     if (block.elements.length > BLOCK_LIMITS.maxElementsPerBlock) {
@@ -578,6 +580,9 @@ export function validateBlocks(config: TemplateConfigV1): string[] {
     for (const e of block.elements) {
       if (e.groupId !== undefined && (typeof e.groupId !== 'string' || !GROUP_ID_PATTERN.test(e.groupId))) {
         badGroup = true;
+      }
+      if (e.libraryKey !== undefined && (e.kind !== 'ornament' || !isKnownOrnamentLibraryKey(e.libraryKey))) {
+        badLibrary = true;
       }
       if (e.kind === 'widget' && e.widgetKey) {
         // Legacy rsvpQr renders as rsvp: count them as one widget.
@@ -612,6 +617,9 @@ export function validateBlocks(config: TemplateConfigV1): string[] {
   }
   if (badGroup) {
     errors.push('Ada elemen dengan ID grup yang tidak valid. Pisahkan grupnya lalu kelompokkan lagi.');
+  }
+  if (badLibrary) {
+    errors.push('Ada hiasan pustaka yang tidak dikenal. Hapus hiasan itu lalu tambahkan lagi dari panel Tambah.');
   }
   if (badMin) {
     errors.push(`Tinggi minimum bagian harus ${BLOCK_LIMITS.fixedHeightMin}–${BLOCK_LIMITS.fixedHeightMax} px`);

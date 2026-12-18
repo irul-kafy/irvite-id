@@ -888,3 +888,74 @@ describe('studio saves blocks through template versions', () => {
     });
   });
 });
+
+describe('Fase C2: ornament libraryKey validation', () => {
+  const ornament = (id: string, extra: Record<string, unknown> = {}) =>
+    el(id, {
+      kind: 'ornament',
+      label: 'Hiasan',
+      text: undefined,
+      width: 120,
+      heightPx: 104,
+      ...extra,
+    });
+  const withElements = (elements: unknown[]) => {
+    const cfg = blocksConfig();
+    cfg.blocks[1].elements = elements;
+    return cfg;
+  };
+
+  it('accepts a known libraryKey on an ornament, and ornaments without it', () => {
+    const cfg = withElements([
+      ornament('o1', { libraryKey: 'bunga-melati', color: '#8a6d3b' }),
+      ornament('o2', { assetOrder: 0 }),
+    ]);
+    expect(dtoErrors(cfg)).toEqual([]);
+    expect(() => validateTemplateConfig(toDto(cfg))).not.toThrow();
+  });
+
+  it('rejects a malformed libraryKey in the DTO', () => {
+    for (const bad of ['Bunga', 'a/b', 'x'.repeat(61), '', 12]) {
+      const cfg = withElements([ornament('o1', { libraryKey: bad })]);
+      expect(dtoErrors(cfg).length).toBeGreaterThan(0);
+    }
+  });
+
+  it('rejects libraryKey on a text element with 400', () => {
+    const cfg = withElements([el('t1', { libraryKey: 'bunga-melati' })]);
+    expect(() => validateTemplateConfig(toDto(cfg))).toThrow(
+      BadRequestException,
+    );
+  });
+
+  it('rejects a well-formed key that is not in the library with 400', () => {
+    const cfg = withElements([ornament('o1', { libraryKey: 'bunga-tidak-ada' })]);
+    expect(dtoErrors(cfg)).toEqual([]);
+    expect(() => validateTemplateConfig(toDto(cfg))).toThrow(
+      BadRequestException,
+    );
+  });
+
+  it('rejects libraryKey on legacy canvas elements', () => {
+    const cfg = blocksConfig();
+    delete cfg.layoutMode;
+    delete cfg.blocks;
+    cfg.canvasElements = [
+      {
+        id: 'c1',
+        kind: 'ornament',
+        label: 'Orn',
+        scope: 'page',
+        x: 10,
+        y: 10,
+        width: 20,
+        zIndex: 1,
+        opacity: 1,
+        libraryKey: 'bunga-melati',
+      },
+    ];
+    expect(() => validateTemplateConfig(toDto(cfg))).toThrow(
+      BadRequestException,
+    );
+  });
+});
