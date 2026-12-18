@@ -173,7 +173,7 @@ export function PanelAdd({
         className={`sx-tile${pickerOpen ? ' on' : ''}`}
         title={pickerOpen ? 'Tutup pilihan hiasan' : 'Pilih hiasan'}
         aria-expanded={pickerOpen}
-        aria-controls={ORNAMENT_PICKER_ID}
+        aria-controls={pickerOpen ? ORNAMENT_PICKER_ID : undefined}
         onClick={() => setPickerOpen((open) => !open)}
       >
         <svg {...ICON_PROPS}>{TILE_ICONS.ornament}</svg>

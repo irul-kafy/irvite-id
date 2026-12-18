@@ -101,3 +101,31 @@ export function ornamentMaskStyle(item: OrnamentLibraryItem, color: string, invi
     WebkitMaskRepeat: 'no-repeat',
   };
 }
+
+/** Studio ink (--sx-ink): picker thumbnails use it when the theme colour would vanish on the white tile. */
+export const ORNAMENT_THUMB_INK = '#1c2420';
+/** Below this WCAG contrast ratio against white, a thumbnail is drawn in ink instead. */
+const MIN_THUMB_CONTRAST = 1.5;
+
+function hexToRgb(value: string): [number, number, number] | null {
+  const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(value);
+  const long = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(value);
+  const parts = long ? [long[1], long[2], long[3]] : short ? [short[1] + short[1], short[2] + short[2], short[3] + short[3]] : null;
+  return parts ? [parseInt(parts[0], 16), parseInt(parts[1], 16), parseInt(parts[2], 16)] : null;
+}
+
+function relativeLuminance([r, g, b]: [number, number, number]): number {
+  const lin = (c: number) => {
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+/** Thumbnail colour for the picker: the theme colour, or ink when it is too light (or not a hex colour). */
+export function ornamentThumbColor(color: string): string {
+  const rgb = hexToRgb(color.trim());
+  if (!rgb) return ORNAMENT_THUMB_INK;
+  const contrastOnWhite = 1.05 / (relativeLuminance(rgb) + 0.05);
+  return contrastOnWhite < MIN_THUMB_CONTRAST ? ORNAMENT_THUMB_INK : color;
+}

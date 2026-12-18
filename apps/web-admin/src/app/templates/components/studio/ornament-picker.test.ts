@@ -9,11 +9,11 @@ import { ornamentsInCategory } from '../../utils/ornament-library';
 
 const ORIGIN = 'http://localhost:3002';
 
-function renderPicker(templateOrnaments: { slot: 'ornament'; order: number; blob: Blob }[] = []) {
+function renderPicker(templateOrnaments: { slot: 'ornament'; order: number; blob: Blob }[] = [], color = '#C5A365') {
   return renderToStaticMarkup(
     React.createElement(OrnamentPicker, {
       invitationOrigin: ORIGIN,
-      color: '#C5A365',
+      color,
       templateOrnaments,
       onPickLibrary: () => {},
       onPickTemplate: () => {},
@@ -21,12 +21,21 @@ function renderPicker(templateOrnaments: { slot: 'ornament'; order: number; blob
   );
 }
 
-test('OrnamentPicker shows category tabs Bunga, Daun, Garis, Bingkai, Ikon with Bunga selected', () => {
+test('OrnamentPicker shows category toggle buttons Bunga, Daun, Garis, Bingkai, Ikon with Bunga pressed', () => {
   const html = renderPicker();
-  assert.match(html, /role="tablist"[^>]*aria-label="Kategori hiasan"/);
-  const tabs = [...html.matchAll(/role="tab"[^>]*>([^<]+)</g)].map((m) => m[1]);
+  assert.match(html, /role="group"[^>]*aria-label="Kategori hiasan"/);
+  const tabs = [...html.matchAll(/aria-pressed="(?:true|false)"[^>]*>([^<]+)</g)].map((m) => m[1]);
   assert.deepEqual(tabs, ['Bunga', 'Daun', 'Garis', 'Bingkai', 'Ikon']);
-  assert.match(html, /role="tab" aria-selected="true"[^>]*>Bunga</);
+  assert.match(html, /aria-pressed="true"[^>]*>Bunga</);
+  assert.equal([...html.matchAll(/aria-pressed="true"/g)].length, 1);
+  // No half-implemented tab pattern: no tablist/tab/tabpanel roles without arrow keys.
+  assert.doesNotMatch(html, /role="tab(list|panel)?"/);
+});
+
+test('OrnamentPicker thumbnails fall back to ink when the theme colour is too light on the white tile', () => {
+  const html = renderPicker([], '#FFFFF0');
+  assert.match(html, /background-color:#1c2420/);
+  assert.doesNotMatch(html, /background-color:#FFFFF0/);
 });
 
 test('OrnamentPicker grid lists the selected category with labelled buttons and mask thumbnails from the invitation origin', () => {
@@ -65,9 +74,9 @@ test('PanelAdd: the Hiasan tile is enabled without template ornament assets and 
       onAddTemplateOrnament: () => {},
     }),
   );
-  const tile = html.match(/<button[^>]*aria-controls="sx-ornament-picker"[^>]*>/)?.[0];
+  const tile = html.match(/<button[^>]*aria-expanded="false"[^>]*>/)?.[0];
   assert.ok(tile, 'Hiasan tile rendered');
   assert.doesNotMatch(tile, /disabled/);
-  assert.match(tile, /aria-expanded="false"/);
+  assert.doesNotMatch(tile, /aria-controls/, 'aria-controls only while the picker (its target) exists');
   assert.doesNotMatch(html, /Unggah hiasan dulu di Aset/);
 });

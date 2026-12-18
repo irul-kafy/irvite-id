@@ -180,10 +180,11 @@ const LIBRARY_ORNAMENT_WIDTH_PX = 120;
 
 /**
  * New built-in library ornament for `block`: a free element 120 px wide with the manifest's
- * ratio, centred in the block, coloured with the theme's secondary colour and stacked on top.
+ * ratio, centred in the block and stacked on top. No colour is pinned: the renderer then uses the
+ * theme's secondary colour, so a later palette change recolours it (like a divider without colour).
  * Throws for a key that is not in the library.
  */
-export function createLibraryOrnamentElement(key: string, block: StudioBlock, theme: ThemeColors): CanvasElement {
+export function createLibraryOrnamentElement(key: string, block: StudioBlock): CanvasElement {
   const item = ornamentLibraryItem(key);
   if (!item) throw new Error(`Unknown library ornament: ${key}`);
   const width = LIBRARY_ORNAMENT_WIDTH_PX;
@@ -203,7 +204,6 @@ export function createLibraryOrnamentElement(key: string, block: StudioBlock, th
     heightPx,
     zIndex: Math.min(Z_INDEX_MAX, Math.max(Z_INDEX_MIN, Math.round(topZ) + 1)),
     opacity: 1,
-    color: theme.secondaryColor,
     enterTrigger: 'off',
     animation: 'none',
   };

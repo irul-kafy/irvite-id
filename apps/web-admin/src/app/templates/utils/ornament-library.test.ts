@@ -3,6 +3,8 @@ import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
+  ORNAMENT_THUMB_INK,
+  ornamentThumbColor,
   ORNAMENT_CATEGORIES,
   ORNAMENT_LIBRARY,
   ornamentLibraryItem,
@@ -51,4 +53,15 @@ test('ornamentLibraryItem / url / mask style', () => {
   assert.strictEqual(style.backgroundColor, '#C5A365');
   assert.strictEqual(style.aspectRatio, '100 / 90');
   assert.strictEqual(style.maskSize, 'contain');
+});
+
+test('ornamentThumbColor: keeps a readable theme colour, falls back to ink when it is too light on white', () => {
+  assert.strictEqual(ORNAMENT_THUMB_INK, '#1c2420');
+  assert.strictEqual(ornamentThumbColor('#C5A365'), '#C5A365');
+  assert.strictEqual(ornamentThumbColor('#19382C'), '#19382C');
+  assert.strictEqual(ornamentThumbColor('#FFFFF0'), ORNAMENT_THUMB_INK, 'ivory');
+  assert.strictEqual(ornamentThumbColor('#F5F0E6'), ORNAMENT_THUMB_INK, 'cream');
+  assert.strictEqual(ornamentThumbColor('#fff'), ORNAMENT_THUMB_INK, 'short hex');
+  assert.strictEqual(ornamentThumbColor(''), ORNAMENT_THUMB_INK, 'missing');
+  assert.strictEqual(ornamentThumbColor('rgb(1,2,3)'), ORNAMENT_THUMB_INK, 'unparsable');
 });

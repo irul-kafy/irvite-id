@@ -301,7 +301,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   const addLibraryOrnament = useCallback((key: string) => {
     const target = addTargetBlock();
     if (!target) return;
-    const element = createLibraryOrnamentElement(key, target, configRef.current.theme);
+    const element = createLibraryOrnamentElement(key, target);
     dispatch({ type: 'addElement', element, blockId: target.id });
   }, [addTargetBlock]);
 

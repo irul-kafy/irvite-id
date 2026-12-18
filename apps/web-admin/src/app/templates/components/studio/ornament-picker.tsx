@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import {
   ORNAMENT_CATEGORIES,
   ornamentMaskStyle,
+  ornamentThumbColor,
   ornamentsInCategory,
   type OrnamentLibraryCategory,
 } from '../../utils/ornament-library';
@@ -14,7 +15,7 @@ interface OrnamentPickerProps {
   id?: string;
   /** Origin of web-invitation (the preview iframe's origin): the library SVGs are served there. */
   invitationOrigin: string;
-  /** Thumbnail colour: the colour a new library ornament gets (theme secondary). */
+  /** Colour a new library ornament renders in (theme secondary); too light → ink for the thumbnails. */
   color: string;
   /** Ornament files uploaded to this template. */
   templateOrnaments: readonly Pick<StudioImageAsset, 'slot' | 'order' | 'blob'>[];
@@ -33,18 +34,20 @@ export function OrnamentPicker({
 }: OrnamentPickerProps) {
   const [category, setCategory] = useState<OrnamentLibraryCategory>('bunga');
   const items = ornamentsInCategory(category);
-  const panelId = `${id ?? 'sx-ornament-picker'}-grid`;
+  const thumbColor = ornamentThumbColor(color);
+  const gridId = `${id ?? 'sx-ornament-picker'}-grid`;
+  const categoryLabel = ORNAMENT_CATEGORIES.find((c) => c.key === category)?.label ?? '';
 
   return (
     <div className="sx-orn-picker" id={id}>
-      <div className="sx-orn-tabs" role="tablist" aria-label="Kategori hiasan">
+      {/* Plain toggle buttons (one pressed): simpler and honest compared with a tablist without arrow keys. */}
+      <div className="sx-orn-tabs" role="group" aria-label="Kategori hiasan">
         {ORNAMENT_CATEGORIES.map((c) => (
           <button
             key={c.key}
             type="button"
-            role="tab"
-            aria-selected={c.key === category}
-            aria-controls={panelId}
+            aria-pressed={c.key === category}
+            aria-controls={gridId}
             className={c.key === category ? 'on' : undefined}
             onClick={() => setCategory(c.key)}
           >
@@ -52,7 +55,7 @@ export function OrnamentPicker({
           </button>
         ))}
       </div>
-      <div className="sx-orn-grid" id={panelId} role="tabpanel">
+      <div className="sx-orn-grid" id={gridId} role="group" aria-label={`Hiasan ${categoryLabel}`}>
         {items.map((item) => (
           <button
             key={item.key}
@@ -66,7 +69,7 @@ export function OrnamentPicker({
               className="sx-orn-thumb"
               aria-hidden="true"
               // Fill the square tile; `contain` keeps the artwork's ratio.
-              style={{ ...ornamentMaskStyle(item, color, invitationOrigin), aspectRatio: 'auto', height: '100%' }}
+              style={{ ...ornamentMaskStyle(item, thumbColor, invitationOrigin), aspectRatio: 'auto', height: '100%' }}
             />
           </button>
         ))}

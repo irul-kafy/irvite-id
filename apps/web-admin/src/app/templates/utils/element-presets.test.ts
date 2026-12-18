@@ -175,7 +175,7 @@ test('video preset: free autoplay cover video of the first video asset, 16:9 by 
   assert.ok(BASIC_PRESET_KINDS.includes('video'));
 });
 
-test('createLibraryOrnamentElement: free ornament from the library, centred, theme colour, on top', () => {
+test('createLibraryOrnamentElement: free ornament from the library, centred, follows the theme colour, on top', () => {
   const block = {
     ...createBlock('custom'),
     height: { mode: 'fixed' as const, px: 600 },
@@ -184,7 +184,7 @@ test('createLibraryOrnamentElement: free ornament from the library, centred, the
       { id: 'b', kind: 'shape' as const, label: 'b', scope: 'page' as const, x: 0, y: 0, width: 100, zIndex: 12, opacity: 1 },
     ],
   };
-  const el = createLibraryOrnamentElement('garis-gelombang', block, THEME);
+  const el = createLibraryOrnamentElement('garis-gelombang', block);
   assert.strictEqual(el.kind, 'ornament');
   assert.strictEqual(el.libraryKey, 'garis-gelombang');
   assert.strictEqual(el.assetOrder, undefined, 'library ornaments use no template asset');
@@ -193,7 +193,8 @@ test('createLibraryOrnamentElement: free ornament from the library, centred, the
   assert.strictEqual(el.heightPx, 15); // 240 x 30 manifest ratio
   assert.strictEqual(el.x, (BLOCK_LIMITS.refWidth - 120) / 2);
   assert.strictEqual(el.y, Math.round((600 - 15) / 2));
-  assert.strictEqual(el.color, THEME.secondaryColor);
+  assert.strictEqual(el.color, undefined, 'no pinned colour: it follows the theme secondary colour');
+  assert.ok(!('color' in el), 'color key left out so a palette change recolours it');
   assert.strictEqual(el.zIndex, 13);
   assert.strictEqual(el.label, 'Garis Gelombang');
   assert.strictEqual(el.scope, 'page');
@@ -204,13 +205,13 @@ test('createLibraryOrnamentElement: free ornament from the library, centred, the
 
 test('createLibraryOrnamentElement: tall artwork, empty auto block, zIndex capped at 30, unknown key throws', () => {
   const empty = createBlock('custom');
-  const tall = createLibraryOrnamentElement('daun-pakis', empty, THEME);
+  const tall = createLibraryOrnamentElement('daun-pakis', empty);
   assert.strictEqual(tall.heightPx, Math.round((120 * 150) / 76));
   assert.strictEqual(tall.zIndex, 1);
   assert.strictEqual(tall.y, Math.max(0, Math.round((fixedHeightSeedPx(empty) - tall.heightPx!) / 2)));
   const top = { ...empty, elements: [{ ...tall, id: 'x', zIndex: Z_INDEX_MAX }] };
-  assert.strictEqual(createLibraryOrnamentElement('ikon-hati', top, THEME).zIndex, Z_INDEX_MAX);
-  assert.throws(() => createLibraryOrnamentElement('garis-swash', empty, THEME));
+  assert.strictEqual(createLibraryOrnamentElement('ikon-hati', top).zIndex, Z_INDEX_MAX);
+  assert.throws(() => createLibraryOrnamentElement('garis-swash', empty));
 });
 
 test('colorFieldOfElement: library ornaments are recoloured through color, asset ornaments have no colour', () => {
