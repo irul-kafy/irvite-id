@@ -805,3 +805,68 @@ describe('Fase C1 review fixes: multi-drag followers', () => {
     assert.equal(multiDragDeltaFor(null, 'a'), null);
   });
 });
+
+describe('Fase C2: library ornaments', () => {
+  const ornamentEl = (extra: Record<string, unknown> = {}) => ({
+    ...textEl('orn'),
+    kind: 'ornament',
+    positionMode: 'free',
+    x: 135,
+    y: 40,
+    width: 120,
+    ...extra,
+  });
+  const renderOrnament = (el: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
+    blockHtml(
+      render({
+        data: {
+          event: baseEvent,
+          template: { themeCode: 'GENERIC', config: blocksConfig([coverBlock, { id: 'ob', kind: 'custom', label: 'O', elements: [el] }]), assets },
+          media: [],
+        },
+        ...extra,
+      }),
+      'ob',
+    );
+
+  it('a known libraryKey renders a recolourable mask div, not an <img>', () => {
+    const html = renderOrnament(ornamentEl({ libraryKey: 'bunga-melati', color: '#8a6d3b' }));
+    assert.match(html, /data-ornament-key="bunga-melati"/);
+    assert.match(html, /mask-image:url\(\/ornaments\/library\/bunga-melati\.svg\)/);
+    assert.match(html, /-webkit-mask-image:url\(\/ornaments\/library\/bunga-melati\.svg\)/);
+    assert.match(html, /background-color:#8a6d3b/);
+    assert.match(html, /aspect-ratio:120 \/ 104/);
+    assert.doesNotMatch(html, /<img/);
+  });
+
+  it('a library ornament without colour uses the theme secondary colour', () => {
+    const html = renderOrnament(ornamentEl({ libraryKey: 'ikon-hati' }));
+    assert.match(html, /background-color:#555555/);
+  });
+
+  it('a library ornament with heightPx fills its box (mask contain keeps the ratio)', () => {
+    const html = renderOrnament(ornamentEl({ libraryKey: 'garis-gelombang', heightPx: 80 }));
+    assert.match(html, /height:80px/);
+    assert.match(html, /mask-size:contain/);
+  });
+
+  it('an ornament without libraryKey still renders the template asset <img>', () => {
+    const html = renderOrnament(ornamentEl({ assetOrder: 0 }));
+    assert.match(html, /<img[^>]*src="\/templates\/orn0.png"/);
+    assert.doesNotMatch(html, /mask-image/);
+  });
+
+  it('a malformed libraryKey renders nothing either (not template ornament 0)', () => {
+    for (const libraryKey of ['Bad Key!', 'x'.repeat(61), 42, '']) {
+      const html = renderOrnament(ornamentEl({ libraryKey, assetOrder: 0 }));
+      assert.doesNotMatch(html, /<img/, String(libraryKey));
+      assert.doesNotMatch(html, /mask-image/, String(libraryKey));
+    }
+  });
+
+  it('an unknown libraryKey renders nothing (not the asset fallback)', () => {
+    const html = renderOrnament(ornamentEl({ libraryKey: 'bunga-tidak-ada', assetOrder: 0 }));
+    assert.doesNotMatch(html, /<img/);
+    assert.doesNotMatch(html, /mask-image/);
+  });
+});

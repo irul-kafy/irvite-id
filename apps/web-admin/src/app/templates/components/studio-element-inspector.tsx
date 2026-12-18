@@ -601,6 +601,12 @@ export function BlocksElementAtur({ block, element, dispatch, layoutLocked = fal
   // The gallery belongs in the flow: "Posisi" only shows for one that is not, so it can be set back.
   const isGallery = isWidget && element.widgetKey === 'gallery';
   const removable = canRemoveElement(element);
+  // A per-element lock (Lapisan panel or "Kunci posisi") freezes position, size and rotation here too.
+  const elementLocked = Boolean(element.locked);
+  const geomLocked = layoutLocked || elementLocked;
+  const elementLockHint = elementLocked && !layoutLocked && (
+    <div className="sx-hint">Elemen terkunci. Buka kunci di panel Lapisan.</div>
+  );
   return (
     <>
       {(!isGallery || mode !== 'flow') && (
@@ -613,17 +619,18 @@ export function BlocksElementAtur({ block, element, dispatch, layoutLocked = fal
         <>
           <Field label="Letak & ukuran">
             <div className="sx-nums">
-              <NumberBox label="X" value={element.x} min={X_MIN} max={X_MAX} disabled={layoutLocked} onCommit={(x) => patch({ x }, 'x')} />
-              <NumberBox label="Y" value={element.y} min={POS_MIN} max={POS_MAX} disabled={layoutLocked} onCommit={(y) => patch({ y }, 'y')} />
-              <NumberBox label="Lebar" value={element.width} min={WIDTH_MIN} max={WIDTH_MAX} disabled={layoutLocked} onCommit={(width) => patch({ width }, 'w')} />
+              <NumberBox label="X" value={element.x} min={X_MIN} max={X_MAX} disabled={geomLocked} onCommit={(x) => patch({ x }, 'x')} />
+              <NumberBox label="Y" value={element.y} min={POS_MIN} max={POS_MAX} disabled={geomLocked} onCommit={(y) => patch({ y }, 'y')} />
+              <NumberBox label="Lebar" value={element.width} min={WIDTH_MIN} max={WIDTH_MAX} disabled={geomLocked} onCommit={(width) => patch({ width }, 'w')} />
               {element.heightPx !== undefined && (
-                <NumberBox label="Tinggi" value={element.heightPx} min={8} max={SPACING_MAX} disabled={layoutLocked} onCommit={(heightPx) => patch({ heightPx }, 'h')} />
+                <NumberBox label="Tinggi" value={element.heightPx} min={8} max={SPACING_MAX} disabled={geomLocked} onCommit={(heightPx) => patch({ heightPx }, 'h')} />
               )}
             </div>
           </Field>
           {layoutLocked && <div className="sx-hint">Tampilan terkunci. Buka kunci di bilah atas untuk menggeser, mengubah ukuran, atau memutar.</div>}
-          <Slider label="Lebar" value={Math.round(element.width)} min={WIDTH_MIN} max={WIDTH_MAX} unit=" px" disabled={layoutLocked} onChange={(width) => patch({ width }, 'w')} />
-          <Slider label="Rotasi" value={Math.round(element.rotation ?? 0)} min={-180} max={180} unit="°" disabled={layoutLocked} onChange={(rotation) => patch({ rotation }, 'rot')} />
+          {elementLockHint}
+          <Slider label="Lebar" value={Math.round(element.width)} min={WIDTH_MIN} max={WIDTH_MAX} unit=" px" disabled={geomLocked} onChange={(width) => patch({ width }, 'w')} />
+          <Slider label="Rotasi" value={Math.round(element.rotation ?? 0)} min={-180} max={180} unit="°" disabled={geomLocked} onChange={(rotation) => patch({ rotation }, 'rot')} />
           <Field label="Menempel ke">
             <Seg label="Menempel ke" options={ANCHORS} value={element.anchorY ?? 'top'} onChange={(anchorY) => patch({ anchorY })} />
           </Field>
@@ -638,10 +645,11 @@ export function BlocksElementAtur({ block, element, dispatch, layoutLocked = fal
               <NumberBox label="Atas" value={element.marginTopPx ?? 0} min={0} max={SPACING_MAX} onCommit={(marginTopPx) => patch({ marginTopPx }, 'mt')} />
               <NumberBox label="Bawah" value={element.marginBottomPx ?? 0} min={0} max={SPACING_MAX} onCommit={(marginBottomPx) => patch({ marginBottomPx }, 'mb')} />
               {!isWidget && (
-                <NumberBox label="Lebar" value={element.width} min={WIDTH_MIN} max={WIDTH_MAX} onCommit={(width) => patch({ width }, 'w')} />
+                <NumberBox label="Lebar" value={element.width} min={WIDTH_MIN} max={WIDTH_MAX} disabled={geomLocked} onCommit={(width) => patch({ width }, 'w')} />
               )}
             </div>
           </Field>
+          {!isWidget && elementLockHint}
           <div className="sx-hint">Elemen ikut alur tersusun dari atas ke bawah di dalam bagian.</div>
         </>
       )}

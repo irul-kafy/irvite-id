@@ -118,6 +118,20 @@ export function buildSecurityHeaders(env = process.env) {
   ];
 }
 
+/**
+ * The built-in ornament library (Fase C2) is drawn with CSS mask-image, which browsers fetch
+ * with CORS. The studio (web-admin, another origin) shows picker thumbnails straight from
+ * this origin, so these public, credential-free SVGs allow any origin.
+ */
+export function buildOrnamentLibraryHeaders() {
+  return [
+    {
+      source: '/ornaments/library/:path*',
+      headers: [{ key: 'Access-Control-Allow-Origin', value: '*' }],
+    },
+  ];
+}
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   experimental: {
@@ -127,7 +141,7 @@ const nextConfig = {
     return buildApiProxyRewrites(process.env);
   },
   async headers() {
-    return buildSecurityHeaders(process.env);
+    return [...buildSecurityHeaders(process.env), ...buildOrnamentLibraryHeaders()];
   },
 };
 

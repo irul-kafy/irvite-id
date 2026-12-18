@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { bumpZIndex, colorFieldOf, toColorInputValue } from '../../utils/element-presets';
+import { bumpZIndex, colorFieldOfElement, toColorInputValue } from '../../utils/element-presets';
 import { alignElements, distributeElements, type AlignKind, type DistributeAxis } from '../../utils/multi-geometry';
 import { BLOCK_LIMITS } from '../../utils/studio-blocks';
 import { canRemoveElement, type StudioAction } from '../../utils/studio-reducer';
@@ -105,7 +105,7 @@ export function SelectionToolbar({
 
   const list = elements && elements.length > 0 ? elements : [element];
   const isMulti = list.length > 1;
-  const freeUnlocked = list.filter((e) => (e.positionMode ?? 'free') === 'free' && !e.locked);
+  const freeUnlocked = list.filter((e) => (e.positionMode ?? 'free') === 'free' && !e.locked && !e.hidden);
   const canPositionAlign = !layoutLocked && freeUnlocked.length > 0;
   const canDistribute = !layoutLocked && freeUnlocked.length >= 3;
 
@@ -143,15 +143,17 @@ export function SelectionToolbar({
     setAlignOpen(false);
   };
 
-  const colorableList = list.filter((e) => Boolean(colorFieldOf(e.kind)));
+  const colorableList = list.filter((e) => Boolean(colorFieldOfElement(e)));
   const firstColorEl = colorableList[0];
-  const firstColorField = firstColorEl ? colorFieldOf(firstColorEl.kind) : null;
+  const firstColorField = firstColorEl ? colorFieldOfElement(firstColorEl) : null;
   const firstColorFallback =
     firstColorField === 'fillColor'
       ? theme.primaryColor
       : firstColorEl?.kind === 'text'
         ? theme.textColor
-        : theme.primaryColor;
+        : firstColorEl?.kind === 'ornament'
+          ? theme.secondaryColor
+          : theme.primaryColor;
   const sharedColorValue =
     firstColorEl && firstColorField
       ? toColorInputValue(firstColorEl[firstColorField], firstColorFallback)
@@ -159,7 +161,7 @@ export function SelectionToolbar({
 
   const handleMultiColor = (hex: string) => {
     const patches = colorableList.map((el) => {
-      const f = colorFieldOf(el.kind);
+      const f = colorFieldOfElement(el);
       return {
         elementId: el.id,
         patch: f === 'fillColor' ? { fillColor: hex } : { color: hex },
@@ -171,8 +173,15 @@ export function SelectionToolbar({
   };
 
   const isText = !isMulti && element.kind === 'text';
-  const colorField = !isMulti ? colorFieldOf(element.kind) : null;
-  const colorFallback = colorField === 'fillColor' ? theme.primaryColor : isText ? theme.textColor : theme.primaryColor;
+  const colorField = !isMulti ? colorFieldOfElement(element) : null;
+  const colorFallback =
+    colorField === 'fillColor'
+      ? theme.primaryColor
+      : isText
+        ? theme.textColor
+        : element.kind === 'ornament'
+          ? theme.secondaryColor
+          : theme.primaryColor;
   const colorValue = colorField ? toColorInputValue(element[colorField], colorFallback) : '#000000';
   const align = element.textAlign ?? 'center';
   const z = element.zIndex;

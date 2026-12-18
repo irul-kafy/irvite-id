@@ -38,6 +38,7 @@ import {
 } from '../blocks/BlocksRenderer';
 import { InteractiveBlockElementBox } from '../blocks/InteractiveBlockElementBox';
 import { resolvePhotoFrameSrc } from '../blocks/photo-frame';
+import { ornamentLibraryItem, ornamentMaskStyle } from '../blocks/ornament-library';
 import { PhotoFrame } from '../blocks/PhotoFrame';
 import { scrollToBlockForAction } from '../blocks/button-actions';
 import { Gallery, type GalleryProps } from '../blocks/Gallery';
@@ -1058,6 +1059,22 @@ export default function GenericTheme({
         return <Ornament color={el.color || secondaryColor || primaryColor} />;
 
       case 'ornament': {
+        if (el.libraryKey !== undefined) {
+          // Built-in library ornament; an unknown key draws nothing (never the asset fallback).
+          const item = ornamentLibraryItem(el.libraryKey);
+          if (!item) return null;
+          return (
+            <div
+              data-ornament-key={item.key}
+              aria-hidden="true"
+              style={{
+                ...ornamentMaskStyle(item, el.color || secondaryColor || primaryColor),
+                // A box with its own height: the mask fills it, `contain` keeps the ratio.
+                ...(el.heightPx !== undefined ? { height: `${el.heightPx}px` } : {}),
+              }}
+            />
+          );
+        }
         const orn = templateOrnaments.find((o) => o.order === (el.assetOrder ?? 0));
         const src = resolveTemplateAsset(orn?.src);
         if (!src) return null;

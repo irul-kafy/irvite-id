@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { TemplateConfigDto, SectionIdEnum } from '../dto/template-config.dto';
+import { isKnownOrnamentLibraryKey } from './ornament-library-keys';
 
 export const BLOCK_LIMITS = {
   maxBlocks: 16,
@@ -14,6 +15,11 @@ const LEGACY_MAX_BYTES = 65536;
 
 function validateLegacyCanvasElements(config: TemplateConfigDto): void {
   for (const el of config.canvasElements ?? []) {
+    if (el.libraryKey !== undefined) {
+      throw new BadRequestException(
+        `Canvas element ${el.id} cannot use a library ornament`,
+      );
+    }
     if (
       el.x < -20 ||
       el.x > 120 ||
@@ -64,6 +70,21 @@ function validateBlocks(config: TemplateConfigDto): void {
         throw new BadRequestException(
           `Element ${el.id} has an invalid groupId`,
         );
+      }
+      if (el.libraryKey !== undefined) {
+        if (el.kind !== 'ornament') {
+          throw new BadRequestException(
+            `Element ${el.id} can use libraryKey only as an ornament`,
+          );
+        }
+        if (
+          typeof el.libraryKey !== 'string' ||
+          !isKnownOrnamentLibraryKey(el.libraryKey)
+        ) {
+          throw new BadRequestException(
+            `Element ${el.id} has an unknown libraryKey`,
+          );
+        }
       }
       if (el.kind === 'widget' && el.widgetKey) {
         // The renderer normalizes legacy rsvpQr to rsvp: count them as one widget.

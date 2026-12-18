@@ -2,7 +2,7 @@
 
 import React from 'react';
 import type { EditorSnapshot } from '../utils/template-studio-model';
-import { hasOpenCoverButton } from '../utils/persiapan-checks';
+import { hasOpenCoverButton, ornamentCheck } from '../utils/persiapan-checks';
 
 interface StudioPersiapanPanelProps {
   snapshot: EditorSnapshot;
@@ -54,6 +54,7 @@ export function StudioPersiapanPanel({
   ];
 
   const openButtonOk = hasOpenCoverButton(snapshot.config);
+  const ornaments = ornamentCheck(snapshot.config, ornamentCount);
 
   const visualChecks = [
     {
@@ -73,8 +74,8 @@ export function StudioPersiapanPanel({
     {
       id: 'ornament',
       title: 'Ornamen & Dekorasi',
-      done: ornamentCount > 0 || (snapshot.config.animatedLayers?.length ?? 0) > 0,
-      subtitle: `${ornamentCount} ornamen, ${snapshot.config.animatedLayers?.length ?? 0} layer`,
+      done: ornaments.done,
+      subtitle: ornaments.subtitle,
       tab: 'media' as const,
     },
     {

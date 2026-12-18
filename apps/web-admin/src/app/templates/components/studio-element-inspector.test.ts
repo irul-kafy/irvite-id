@@ -231,3 +231,22 @@ test('Atur: "Posisi" is hidden for a flow gallery, shown for one in free/sticky 
   assert.match(atur(gallery({ positionMode: 'sticky' } as Partial<CanvasElement>)), /Posisi/);
   assert.match(atur(photo({ positionMode: 'flow' })), /Posisi/);
 });
+
+test('review I3: a locked element disables X/Y/Lebar/Tinggi/Rotasi in Atur and points to the Lapisan panel', () => {
+  const block = { id: 'b-1', kind: 'custom', label: 'Bagian', height: { mode: 'fixed', px: 600 }, elements: [] } as never;
+  const atur = (element: CanvasElement) =>
+    renderToStaticMarkup(React.createElement(BlocksElementAtur, { block, element, dispatch: () => {} }));
+  const disabledCount = (html: string) => (html.match(/disabled=""/g) ?? []).length;
+
+  const free = photo({ positionMode: 'free', zIndex: 1, opacity: 1 });
+  const unlockedHtml = atur(free);
+  const lockedHtml = atur({ ...free, locked: true });
+  assert.doesNotMatch(unlockedHtml, /Elemen terkunci\. Buka kunci di panel Lapisan\./);
+  assert.match(lockedHtml, /Elemen terkunci\. Buka kunci di panel Lapisan\./);
+  // X, Y, Lebar, Tinggi number boxes + Lebar and Rotasi sliders.
+  assert.ok(disabledCount(lockedHtml) - disabledCount(unlockedHtml) >= 6, `${disabledCount(lockedHtml)} vs ${disabledCount(unlockedHtml)}`);
+
+  const flow = photo({ positionMode: 'flow', zIndex: 1, opacity: 1 });
+  assert.strictEqual(disabledCount(atur({ ...flow, locked: true })) - disabledCount(atur(flow)), 1);
+  assert.match(atur({ ...flow, locked: true }), /Elemen terkunci\. Buka kunci di panel Lapisan\./);
+});

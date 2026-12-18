@@ -115,3 +115,16 @@ test('distributeElements: evenly distributes 3+ elements horizontally and vertic
     [['b', 130]],
   );
 });
+
+test('review M8: hidden elements are left out of align and distribute', () => {
+  const els = [
+    mk({ id: 'a', x: 10, y: 0 }),
+    mk({ id: 'b', x: 200, y: 0 }),
+    mk({ id: 'hid', x: 120, y: 0, hidden: true }),
+  ];
+  const aligned = alignElements(els, 'left', { width: 390, height: 600 });
+  assert.ok(!aligned.some((p) => p.id === 'hid'));
+  assert.ok(aligned.some((p) => p.id === 'b'));
+  // Only 2 visible elements: distribute needs 3, so nothing moves (the hidden one does not count).
+  assert.deepStrictEqual(distributeElements(els, 'horizontal'), []);
+});

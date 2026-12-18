@@ -17,6 +17,7 @@ import {
   ArrayUnique,
   Equals,
 } from 'class-validator';
+import { ORNAMENT_LIBRARY_KEY_PATTERN } from '../utils/ornament-library-keys';
 
 export enum FontEnum {
   INTER = 'INTER',
@@ -490,6 +491,12 @@ export class CanvasElementDto {
   @Min(0)
   @Max(7)
   assetOrder?: number;
+
+  /** Blocks mode, ornament only: built-in library key (config-validator checks kind and the key list). */
+  @IsOptional()
+  @IsString()
+  @Matches(ORNAMENT_LIBRARY_KEY_PATTERN)
+  libraryKey?: string;
 
   /** Blocks mode: photoFrame shows the template `image` asset with this order. */
   @IsOptional()

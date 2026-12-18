@@ -428,3 +428,141 @@ test('review M14: nudge and multi-duplicate keep x/y inside the API range', () =
   const copies = find(s, 'b1').elements.slice(2);
   assert.ok(copies.every((e) => e.x === 2600));
 });
+
+test('Fase C2: setElementsOrder, toggleHidden, toggleLocked each push 1 undo step and validate permutations', () => {
+  const e1 = el('e1', { zIndex: 1, text: 'Awal' });
+  const e2 = el('e2', { zIndex: 2 });
+  const f1 = el('f1', { positionMode: 'flow' });
+  const f2 = el('f2', { positionMode: 'flow' });
+  let s = c1State([e1, f1, e2, f2]);
+
+  // No-op order pushes 0 history
+  s = run(s, { type: 'setElementsOrder', blockId: 'b1', elements: find(s, 'b1').elements });
+  assert.strictEqual(s.past.length, 0);
+
+  // Invalid permutation (missing an element) is ignored
+  s = run(s, { type: 'setElementsOrder', blockId: 'b1', elements: [e1, f1, e2] });
+  assert.strictEqual(s.past.length, 0);
+
+  // Valid reorder (e.g. reorderFlow + reorderFree output) pushes 1 undo step
+  const reordered = [{ ...e1, zIndex: 2 }, f2, { ...e2, zIndex: 1 }, f1];
+  s = run(s, { type: 'setElementsOrder', blockId: 'b1', elements: reordered });
+  assert.strictEqual(s.past.length, 1);
+  assert.deepStrictEqual(find(s, 'b1').elements.map((e) => e.id), ['e1', 'f2', 'e2', 'f1']);
+  assert.strictEqual(elOf(s, 'e1')!.zIndex, 2);
+
+  // toggleHidden works with or without blockId and pushes 1 undo step
+  s = run(s, { type: 'toggleHidden', elementId: 'e2' });
+  assert.strictEqual(s.past.length, 2);
+  assert.strictEqual(elOf(s, 'e2')!.hidden, true);
+  s = run(s, { type: 'toggleHidden', blockId: 'b1', elementId: 'e2' });
+  assert.strictEqual(s.past.length, 3);
+  assert.strictEqual(elOf(s, 'e2')!.hidden, false);
+
+  // toggleLocked blocks preview move/resize/nudge while keeping text & style editable, in 1 undo step
+  s = run(s, { type: 'toggleLocked', elementId: 'e1' });
+  assert.strictEqual(s.past.length, 4);
+  assert.strictEqual(elOf(s, 'e1')!.locked, true);
+
+  // Preview bridge move/resize rejected on locked element
+  s = run(
+    s,
+    previewTransformAction('b1', 'e1', { x: 220, y: 180, width: 260 }),
+    { type: 'selectElement', blockId: 'b1', elementId: 'e1' },
+    { type: 'nudge', dx: 15, dy: 15 },
+  );
+  assert.strictEqual(elOf(s, 'e1')!.x, 10);
+  assert.strictEqual(elOf(s, 'e1')!.width, 100);
+  assert.strictEqual(s.past.length, 4);
+
+  // Content & style edits still succeed on locked element
+  s = run(s, { type: 'updateElement', blockId: 'b1', elementId: 'e1', patch: { text: 'Diubah saat terkunci', color: '#123456' } });
+  assert.strictEqual(elOf(s, 'e1')!.text, 'Diubah saat terkunci');
+  assert.strictEqual(elOf(s, 'e1')!.color, '#123456');
+  assert.strictEqual(s.past.length, 5);
+
+  // Undo restores step-by-step cleanly (back to initial unlocked undefined)
+  s = run(s, { type: 'undo' });
+  assert.strictEqual(elOf(s, 'e1')!.text, 'Awal');
+  s = run(s, { type: 'undo' });
+  assert.strictEqual(Boolean(elOf(s, 'e1')!.locked), false);
+
+  // Toggling lock on then off explicitly sets locked=false
+  s = run(s, { type: 'toggleLocked', blockId: 'b1', elementId: 'e1' });
+  assert.strictEqual(elOf(s, 'e1')!.locked, true);
+  s = run(s, { type: 'toggleLocked', blockId: 'b1', elementId: 'e1' });
+  assert.strictEqual(elOf(s, 'e1')!.locked, false);
+
+  // Targeted removeElement by id removes unselected row and respects eventDetails protection
+  s = run(s, { type: 'removeElement', blockId: 'b1', elementId: 'f2' });
+  assert.ok(!elOf(s, 'f2'));
+  assert.strictEqual(s.selectedElementId, 'e1');
+});
+
+test('review I3: updateElement/updateElements drop geometry patches for a locked element, content still applies', () => {
+  let s = c1State([el('lk', { locked: true, rotation: 5 }), el('free')]);
+  // Pure geometry patch on a locked element: no change, no undo step.
+  s = run(s, { type: 'updateElement', blockId: 'b1', elementId: 'lk', patch: { x: 200, y: 90, width: 300, heightPx: 80, rotation: 45, flipX: true, flipY: true } });
+  assert.strictEqual(s.past.length, 0);
+  assert.strictEqual(elOf(s, 'lk')!.x, 10);
+  assert.strictEqual(elOf(s, 'lk')!.rotation, 5);
+  // Mixed patch keeps the content part.
+  s = run(s, { type: 'updateElement', blockId: 'b1', elementId: 'lk', patch: { x: 200, color: '#112233', text: 'Halo' } });
+  assert.strictEqual(s.past.length, 1);
+  assert.strictEqual(elOf(s, 'lk')!.x, 10);
+  assert.strictEqual(elOf(s, 'lk')!.color, '#112233');
+  assert.strictEqual(elOf(s, 'lk')!.text, 'Halo');
+  // Batch (align / paste style): the locked one is filtered, the unlocked one moves.
+  s = run(s, {
+    type: 'updateElements',
+    blockId: 'b1',
+    patches: [
+      { elementId: 'lk', patch: { x: 0, y: 0 } },
+      { elementId: 'free', patch: { x: 0, y: 0 } },
+    ],
+  });
+  assert.strictEqual(s.past.length, 2);
+  assert.strictEqual(elOf(s, 'lk')!.x, 10);
+  assert.strictEqual(elOf(s, 'free')!.x, 0);
+  // Batch where only locked geometry remains is a no-op.
+  s = run(s, { type: 'updateElements', blockId: 'b1', patches: [{ elementId: 'lk', patch: { width: 10 } }] });
+  assert.strictEqual(s.past.length, 2);
+  // A patch that unlocks in the same step may move it.
+  s = run(s, { type: 'updateElement', blockId: 'b1', elementId: 'lk', patch: { locked: false, x: 33 } });
+  assert.strictEqual(elOf(s, 'lk')!.x, 33);
+});
+
+test('review M2: the required eventDetails widget cannot be hidden, but an already hidden one can be shown', () => {
+  const ev = el('w', { kind: 'widget', widgetKey: 'eventDetails', positionMode: 'flow' });
+  let s = c1State([ev, el('t')]);
+  s = run(s, { type: 'toggleHidden', blockId: 'b1', elementId: 'w' });
+  assert.strictEqual(Boolean(elOf(s, 'w')!.hidden), false);
+  assert.strictEqual(s.past.length, 0);
+  let h = c1State([{ ...ev, hidden: true }]);
+  h = run(h, { type: 'toggleHidden', blockId: 'b1', elementId: 'w' });
+  assert.strictEqual(elOf(h, 'w')!.hidden, false);
+  assert.strictEqual(h.past.length, 1);
+});
+
+test('review M9: targeted removeElement refuses eventDetails, dissolves a 1-member group, trims the selection, ignores unknown ids, deletes hidden', () => {
+  const ev = el('w', { kind: 'widget', widgetKey: 'eventDetails', positionMode: 'flow' });
+  let s = c1State([ev, el('a', { groupId: 'g' }), el('b', { groupId: 'g' }), el('c'), el('hid', { hidden: true })]);
+
+  s = run(s, { type: 'removeElement', blockId: 'b1', elementId: 'w' });
+  assert.ok(elOf(s, 'w'));
+  assert.strictEqual(s.past.length, 0);
+
+  s = run(s, { type: 'removeElement', blockId: 'nope', elementId: 'a' }, { type: 'removeElement', blockId: 'b1', elementId: 'nope' });
+  assert.strictEqual(s.past.length, 0);
+
+  s = run(s, { type: 'selectElements', blockId: 'b1', elementIds: ['a', 'c'] });
+  s = run(s, { type: 'removeElement', blockId: 'b1', elementId: 'a' });
+  assert.ok(!elOf(s, 'a'));
+  assert.strictEqual(elOf(s, 'b')!.groupId, undefined);
+  assert.deepStrictEqual(s.selectedElementIds, ['c']);
+  assert.strictEqual(s.past.length, 1);
+
+  s = run(s, { type: 'removeElement', blockId: 'b1', elementId: 'hid' });
+  assert.ok(!elOf(s, 'hid'));
+  assert.strictEqual(s.past.length, 2);
+});

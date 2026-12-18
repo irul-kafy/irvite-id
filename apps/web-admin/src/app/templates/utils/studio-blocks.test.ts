@@ -469,3 +469,16 @@ test('review M12: normalizeGroups dissolves one-member groups and keeps the conf
   assert.strictEqual(n.blocks![1]!.elements.find((e) => e.id === 'z')!.groupId, undefined);
   assert.strictEqual(n.blocks![1]!.elements.find((e) => e.id === 'a')!.groupId, 'g');
 });
+
+test('validateBlocks: ornament libraryKey only on ornaments and only known keys', () => {
+  const withEls = (elements: CanvasElement[]): TemplateConfigV1 => {
+    const cfg = base();
+    return { ...cfg, blocks: [cfg.blocks![0], { ...cfg.blocks![1], elements }] };
+  };
+  const MSG = 'Ada hiasan pustaka yang tidak dikenal. Hapus hiasan itu lalu tambahkan lagi dari panel Tambah.';
+  assert.deepStrictEqual(validateBlocks(withEls([el('o1', { kind: 'ornament', libraryKey: 'bunga-melati' })])), []);
+  assert.deepStrictEqual(validateBlocks(withEls([el('o1', { kind: 'ornament', assetOrder: 0 })])), []);
+  assert.deepStrictEqual(validateBlocks(withEls([el('o1', { kind: 'ornament', libraryKey: 'bunga-tidak-ada' })])), [MSG]);
+  assert.deepStrictEqual(validateBlocks(withEls([el('o1', { kind: 'ornament', libraryKey: 'Bad Key' })])), [MSG]);
+  assert.deepStrictEqual(validateBlocks(withEls([el('t1', { libraryKey: 'bunga-melati' })])), [MSG]);
+});

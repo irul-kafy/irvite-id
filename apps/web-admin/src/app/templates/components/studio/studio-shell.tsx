@@ -10,14 +10,16 @@ import { copyElementsToSession, preparePaste, readClipboardFromSession } from '.
 import { buildStudioInitial } from '../../utils/studio-initial';
 import { BLOCK_LIMITS, designHeightOfBlock, findBlockOfElement, newId, setBlockImageBackground } from '../../utils/studio-blocks';
 import { INSPECTOR_MIN_WIDTH_QUERY, useMediaQuery } from './use-media-query';
-import { createElementPreset, type ElementPresetKind } from '../../utils/element-presets';
+import { createElementPreset, createLibraryOrnamentElement, type ElementPresetKind } from '../../utils/element-presets';
 import type { FrameRect } from '../../utils/stage-geometry';
 import { StudioPersiapanPanel } from '../studio-persiapan-panel';
 import { StudioRiwayatPanel } from '../studio-riwayat-panel';
 import { StudioTopBar, type StudioSaveStatus } from './studio-top-bar';
 import { DEFAULT_RAIL_TAB, StudioPanel, StudioRail, type StudioRailTab } from './studio-rail';
 import { StudioStage } from './studio-stage';
-import { DataPanel, GayaPanel, blockLabel } from './studio-panels';
+import { DataPanel, GayaPanel, StudioRightPanel, blockLabel, type StudioRightTab } from './studio-panels';
+import { PanelLayers } from './panel-layers';
+import { layersPanelBlock } from '../../utils/layer-order';
 import { BlocksElementInspector, type ElementInspectorTab } from '../studio-element-inspector';
 import { BlockInspector, type BlockInspectorTab } from './block-inspector';
 import { PanelAssets } from './panel-assets';
@@ -76,6 +78,12 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT';
 }
 
+/** Focus sits in the Lapisan panel: selection shortcuts must not hit a different element (review M1). */
+function isInLayersPanel(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  return Boolean(el && typeof el.closest === 'function' && el.closest('.sx-layers'));
+}
+
 export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwitchToImport, initialData }: StudioShellProps) {
   const router = useRouter();
   const isSuperAdmin = userRole === 'SUPER_ADMIN';
@@ -107,6 +115,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   );
   const [blockTab, setBlockTab] = useState<BlockInspectorTab>('latar');
   const [elementTab, setElementTab] = useState<ElementInspectorTab>('isi');
+  const [rightTab, setRightTab] = useState<StudioRightTab>('inspector');
 
   const revealThemeCode = useCallback(() => {
     setMenuOpen(true);
@@ -185,6 +194,9 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   const selectedElement = selectedBlock?.elements.find((e) => e.id === selectedElementId) ?? null;
   // With nothing selected the inspector shows the cover block.
   const inspectorBlock = selectedBlock ?? blocks.find((b) => b.kind === 'cover') ?? null;
+  // Lapisan shows the selected block; with nothing selected only the cover is unambiguous (focus on
+  // the cover). On the page it shows the "Pilih bagian …" empty state instead of guessing a block.
+  const activeLayersBlock = layersPanelBlock(blocks, selectedBlock, focus);
   const ornamentOrders = useMemo(() => imageAssets.ornaments.map((a) => a.order), [imageAssets.ornaments]);
   const ornamentOrdersRef = useRef(ornamentOrders);
   useEffect(() => {
@@ -269,6 +281,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
         shiftKey: e.shiftKey,
         altKey: e.altKey,
         targetIsInput: isEditableTarget(e.target),
+        targetInLayers: isInLayersPanel(e.target),
       };
       // Text selected in a studio panel keeps the browser's own copy.
       if (shortcutToClipboardIntent(ev) === 'copy' && (window.getSelection()?.toString() ?? '') !== '') return;
@@ -279,18 +292,31 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   }, []);
 
   // ── Tambah: click adds to the selected block (or cover / first content block) ──
-  const addPreset = useCallback((kind: ElementPresetKind, extra?: Partial<CanvasElement>) => {
-    const config = configRef.current;
-    const all = config.blocks ?? [];
+  const addTargetBlock = useCallback(() => {
+    const all = configRef.current.blocks ?? [];
     const sel = selectionRef.current;
-    const target =
+    return (
       all.find((b) => b.id === sel.selectedBlockId) ??
       (sel.focus === 'cover' ? all.find((b) => b.kind === 'cover') : all.find((b) => b.kind !== 'cover')) ??
-      all[0];
+      all[0]
+    );
+  }, []);
+
+  const addPreset = useCallback((kind: ElementPresetKind, extra?: Partial<CanvasElement>) => {
+    const config = configRef.current;
+    const target = addTargetBlock();
     if (!target) return;
     const element = { ...createElementPreset(kind, config.theme), ...withOrnamentOrder(kind, ornamentOrdersRef.current), ...extra };
     dispatch({ type: 'addElement', element, blockId: target.id });
-  }, []);
+  }, [addTargetBlock]);
+
+  /** Hiasan picker: a built-in library ornament, centred in the target block. */
+  const addLibraryOrnament = useCallback((key: string) => {
+    const target = addTargetBlock();
+    if (!target) return;
+    const element = createLibraryOrnamentElement(key, target);
+    dispatch({ type: 'addElement', element, blockId: target.id });
+  }, [addTargetBlock]);
 
   const addDropped = (item: PendingDropItem) => {
     if (item.kind === 'photo') addPreset('photo', photoElementFromAsset(item.order, item.size));
@@ -533,7 +559,8 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   const ornamentCount = assets.filter((a) => a.slot === 'ornament').length;
   const inspectorVisible = useMediaQuery(INSPECTOR_MIN_WIDTH_QUERY);
   // Only an explicitly selected block, with its inspector visible on Latar, takes a photo as background.
-  const pickForBackground = inspectorVisible && selectedBlock !== null && !selectedElement && blockTab === 'latar';
+  const pickForBackground =
+    inspectorVisible && rightTab === 'inspector' && selectedBlock !== null && !selectedElement && blockTab === 'latar';
 
   // Only the explicit "Ganti foto" arms replace mode; otherwise Aset clicks add photos.
   useEffect(() => {
@@ -620,7 +647,11 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
           blocks={blocks}
           onAdd={addPreset}
           onDragStateChange={setDragKind}
-          hasOrnament={ornamentCount > 0}
+          invitationOrigin={invitationOrigin}
+          ornamentColor={snapshot.config.theme.secondaryColor}
+          templateOrnaments={imageAssets.ornaments}
+          onAddLibraryOrnament={addLibraryOrnament}
+          onAddTemplateOrnament={(order) => addPreset('ornament', { assetOrder: order })}
           onUploadPhoto={(file) => void handleUploadPhoto(file)}
           uploading={imageAssets.uploading}
           photoLimitReached={imageAssets.images.length >= BLOCK_LIMITS.maxImageAssets}
@@ -696,6 +727,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
         name={snapshot.name}
         onRename={(name) => dispatch({ type: 'rename', name })}
         saveStatus={saveStatus}
+        autosave={persistence.autosave}
         versionLabel={persistence.versionLabel}
         canUndo={past.length > 0}
         canRedo={future.length > 0}
@@ -779,44 +811,63 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
           />
         </div>
 
-        {selectedBlock && selectedElement ? (
-          <BlocksElementInspector
-            block={selectedBlock}
-            blockLabel={blockLabel(selectedBlock)}
-            element={selectedElement}
-            tab={elementTab}
-            onTabChange={setElementTab}
-            dispatch={dispatch}
-            images={imageAssets.images}
-            videos={videoAssets.videos}
-            uploading={imageAssets.uploading}
-            onUploadImage={imageAssets.uploadImage}
-            onPhotoReplaced={() => persistence.showToast('Foto diganti.')}
-            layoutLocked={layoutLocked}
-            elementExists={(blockId, elementId) =>
-              Boolean(configRef.current.blocks?.find((b) => b.id === blockId)?.elements.some((e) => e.id === elementId))
-            }
-          />
-        ) : inspectorBlock ? (
-          <BlockInspector
-            block={inspectorBlock}
-            config={snapshot.config}
-            tab={blockTab}
-            onTabChange={setBlockTab}
-            dispatch={dispatch}
-            images={imageAssets.images}
-            videos={videoAssets.videos}
-            uploading={imageAssets.uploading}
-            onUploadImage={imageAssets.uploadImage}
-            onOpenAssets={() => setRailTab('aset')}
-          />
-        ) : (
-          <aside className="sx-insp" aria-label="Pengaturan">
-            <div className="sx-insp__b">
-              <div className="sx-hint">Klik bagian atau elemen di HP untuk mengaturnya.</div>
-            </div>
-          </aside>
-        )}
+        <StudioRightPanel
+          activeTab={rightTab}
+          onTabChange={setRightTab}
+          hasSelectedElement={Boolean(selectedBlock && selectedElement)}
+          layerCount={activeLayersBlock?.elements.length ?? 0}
+          layersView={
+            <PanelLayers
+              block={activeLayersBlock}
+              selectedElementIds={selectedElementIds}
+              images={imageAssets.images}
+              ornaments={imageAssets.ornaments}
+              measuredHeights={measuredHeights}
+              invitationOrigin={invitationOrigin}
+              ornamentColor={snapshot.config.theme.secondaryColor || snapshot.config.theme.primaryColor}
+              dispatch={dispatch}
+            />
+          }
+        >
+          {selectedBlock && selectedElement ? (
+            <BlocksElementInspector
+              block={selectedBlock}
+              blockLabel={blockLabel(selectedBlock)}
+              element={selectedElement}
+              tab={elementTab}
+              onTabChange={setElementTab}
+              dispatch={dispatch}
+              images={imageAssets.images}
+              videos={videoAssets.videos}
+              uploading={imageAssets.uploading}
+              onUploadImage={imageAssets.uploadImage}
+              onPhotoReplaced={() => persistence.showToast('Foto diganti.')}
+              layoutLocked={layoutLocked}
+              elementExists={(blockId, elementId) =>
+                Boolean(configRef.current.blocks?.find((b) => b.id === blockId)?.elements.some((e) => e.id === elementId))
+              }
+            />
+          ) : inspectorBlock ? (
+            <BlockInspector
+              block={inspectorBlock}
+              config={snapshot.config}
+              tab={blockTab}
+              onTabChange={setBlockTab}
+              dispatch={dispatch}
+              images={imageAssets.images}
+              videos={videoAssets.videos}
+              uploading={imageAssets.uploading}
+              onUploadImage={imageAssets.uploadImage}
+              onOpenAssets={() => setRailTab('aset')}
+            />
+          ) : (
+            <aside className="sx-insp" aria-label="Pengaturan">
+              <div className="sx-insp__b">
+                <div className="sx-hint">Klik bagian atau elemen di HP untuk mengaturnya.</div>
+              </div>
+            </aside>
+          )}
+        </StudioRightPanel>
       </div>
 
       {persistence.toastMessage && (

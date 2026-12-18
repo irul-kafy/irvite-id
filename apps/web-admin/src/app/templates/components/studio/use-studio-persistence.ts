@@ -38,6 +38,22 @@ import {
   StagedUploadCache,
   stageAssets,
 } from '../../utils/asset-upload';
+import {
+  AUTOSAVE_DELAY_MS,
+  autosaveConfigDirty,
+  autosaveOutcome,
+  createAutosaveScheduler,
+  decideAutosave,
+  displayAutosaveStatus,
+  runAutosaveDraft,
+  shouldArmAutosave,
+  shouldFlushOnUnmount,
+  snapshotAfterAutosave,
+  type AutosaveOutcome,
+  type AutosaveScheduler,
+  type AutosaveState,
+} from '../../utils/autosave';
+import type { TemplateConfigV1 } from '../../utils/template-studio-model';
 
 export type StudioAssetSlot = 'thumbnail' | 'background' | 'ornament' | 'image' | 'music' | 'video' | 'videoPoster';
 
@@ -162,9 +178,20 @@ export function useStudioPersistence({
   initialVersions,
   initialStatus,
 }: StudioPersistenceOptions) {
-  const [versionSource, setVersionSource] = useState<EditingSource>(initialVersions ?? NO_VERSIONS);
+  const [versionSource, setVersionSourceState] = useState<EditingSource>(initialVersions ?? NO_VERSIONS);
   const [templateStatus, setTemplateStatus] = useState<string | undefined>(initialStatus);
-  const [initialSnapshot, setInitialSnapshot] = useState<EditorSnapshot>(initialSnapshotArg);
+  const [initialSnapshot, setInitialSnapshotState] = useState<EditorSnapshot>(initialSnapshotArg);
+  // Mirrors read after an await (a manual save that waited for autosave must see its draft.updatedAt).
+  const versionSourceRef = useRef<EditingSource>(versionSource);
+  const initialSnapshotRef = useRef<EditorSnapshot>(initialSnapshot);
+  const setVersionSource = useCallback((next: EditingSource) => {
+    versionSourceRef.current = next;
+    setVersionSourceState(next);
+  }, []);
+  const setInitialSnapshot = useCallback((next: EditorSnapshot) => {
+    initialSnapshotRef.current = next;
+    setInitialSnapshotState(next);
+  }, []);
   const [saving, setSaving] = useState(false);
   const [previewAssets, setPreviewAssets] = useState<LocalAssetBlob[]>([]);
   const [newThemeCode, setNewThemeCode] = useState('');
@@ -174,7 +201,8 @@ export function useStudioPersistence({
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stagedCacheRef = useRef<StagedUploadCache | null>(null);
 
-  const dirty = isEditorDirty(initialSnapshot, currentSnapshot) || previewAssets.some((a) => a.dirty);
+  const snapshotDirty = isEditorDirty(initialSnapshot, currentSnapshot);
+  const dirty = snapshotDirty || previewAssets.some((a) => a.dirty);
 
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -290,6 +318,156 @@ export function useStudioPersistence({
     showToast('Foto latar disalin menjadi thumbnail katalog.');
   }, [previewAssets, upsertLocalAsset, showToast]);
 
+  // ── Autosave (edit mode, draft config only; never uploads assets, renames or publishes) ──
+  const [autosaveState, setAutosaveStateRaw] = useState<AutosaveState>({ status: 'idle' });
+  const autosaveStateRef = useRef<AutosaveState>(autosaveState);
+  const savingRef = useRef(false);
+  const conflictRef = useRef(false);
+  const retryUsedRef = useRef(false);
+  const schedulerRef = useRef<AutosaveScheduler | null>(null);
+  // A save flushed on unmount still runs, but must not touch React state any more.
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  const setAutosaveState = useCallback((next: AutosaveState) => {
+    autosaveStateRef.current = next;
+    if (mountedRef.current) setAutosaveStateRaw(next);
+  }, []);
+  const latestRef = useRef({ snapshot: currentSnapshot, previewAssets });
+  useEffect(() => {
+    latestRef.current = { snapshot: currentSnapshot, previewAssets };
+  }, [currentSnapshot, previewAssets]);
+
+  const runAutosave = async () => {
+    if (mode !== 'edit' || !templateId) return;
+    const { snapshot, previewAssets: assets } = latestRef.current;
+    const base = initialSnapshotRef.current;
+    // The design only: the template name waits for the manual save.
+    const snapshotChanged = autosaveConfigDirty(base, snapshot);
+    const hasDirtyAssets = assets.some((a) => a.dirty);
+    const cheapSkip = savingRef.current || conflictRef.current || !snapshotChanged;
+    let config: TemplateConfigV1 | null = null;
+    let validationError: string | null = null;
+    let sizeError: string | null = null;
+    if (!cheapSkip && !hasDirtyAssets) {
+      const validation = validateEditorState(snapshot);
+      if (!validation.valid) {
+        validationError = validation.errors[0]?.message || 'Validasi gagal';
+      } else {
+        config = buildTemplatePayload(snapshot, 'edit', initialThemeCode || 'GENERIC').config;
+        sizeError = configSizeError(config);
+      }
+    }
+    const decision = decideAutosave({
+      mode,
+      saving: savingRef.current,
+      conflict: conflictRef.current,
+      snapshotChanged,
+      validationError,
+      sizeError,
+      hasDirtyAssets,
+    });
+    if (decision.action === 'blocked') {
+      setAutosaveState({ status: 'blocked', message: decision.reason });
+      return;
+    }
+    if (decision.action === 'skip' || !config) return;
+
+    setAutosaveState({ status: 'saving' });
+    const retried = retryUsedRef.current;
+    let outcome: AutosaveOutcome;
+    try {
+      const result = await runAutosaveDraft({
+        templateId,
+        config,
+        draft: versionSourceRef.current.draft,
+        api: callApi,
+        onDraft: (draft) => {
+          if (mountedRef.current) setVersionSource({ ...versionSourceRef.current, draft });
+        },
+      });
+      if (!result.ok && !result.conflict) console.error('[studio] autosave failed', result.message);
+      outcome = autosaveOutcome(result, retried);
+      if (result.ok && mountedRef.current) {
+        // Only the config this run sent counts as saved; the name and asset dirty flags stay as they are.
+        setInitialSnapshot(snapshotAfterAutosave(base, snapshot));
+        setLastSavedAt(Date.now());
+      }
+    } catch (err) {
+      if (!(err instanceof UnauthorizedError)) console.error('[studio] autosave failed', err);
+      outcome = autosaveOutcome(err instanceof UnauthorizedError ? { unauthorized: true } : { thrown: true }, retried);
+    }
+    if (outcome.conflict) {
+      // Same handling as the manual save: stop, never retry or overwrite the other tab's draft.
+      conflictRef.current = true;
+      schedulerRef.current?.cancel();
+    }
+    if (!mountedRef.current) return;
+    if (outcome.banner) setErrorMessage(outcome.banner);
+    setAutosaveState(outcome.state);
+    if (outcome.state.status === 'saved') retryUsedRef.current = false;
+    if (outcome.retryInMs !== null) {
+      retryUsedRef.current = true;
+      schedulerRef.current?.retryLater(
+        outcome.retryInMs,
+        () =>
+          mountedRef.current &&
+          autosaveStateRef.current.status === 'error' &&
+          !conflictRef.current &&
+          !savingRef.current,
+      );
+    }
+  };
+  const runAutosaveRef = useRef(runAutosave);
+  useEffect(() => {
+    runAutosaveRef.current = runAutosave;
+  });
+
+  const getScheduler = useCallback(() => {
+    if (!schedulerRef.current) {
+      schedulerRef.current = createAutosaveScheduler({
+        delayMs: AUTOSAVE_DELAY_MS,
+        run: () => runAutosaveRef.current(),
+      });
+    }
+    return schedulerRef.current;
+  }, []);
+  // Leaving the studio in-app (no beforeunload) with an edit still waiting: send it instead of dropping
+  // it. The run re-checks everything (assets, validation, size) and no longer updates React state.
+  useEffect(
+    () => () => {
+      const scheduler = schedulerRef.current;
+      if (!scheduler) return;
+      if (shouldFlushOnUnmount({ pending: true, saving: savingRef.current, conflict: conflictRef.current })) {
+        scheduler.flushPendingNow();
+      } else {
+        scheduler.cancel();
+      }
+    },
+    [],
+  );
+
+  // Edit stopped for 2 s → save the draft. Re-armed when a manual save ends with newer edits.
+  // Opening the studio is not an edit: a legacy template converted on load is not saved until changed.
+  const openedSnapshotRef = useRef(currentSnapshot);
+  const configDirty = autosaveConfigDirty(initialSnapshot, currentSnapshot);
+  useEffect(() => {
+    const arm = shouldArmAutosave({
+      mode,
+      saving,
+      configDirty,
+      conflict: conflictRef.current,
+      isOpenedSnapshot: currentSnapshot === openedSnapshotRef.current,
+    });
+    if (!arm) return;
+    retryUsedRef.current = false;
+    getScheduler().touch();
+  }, [mode, saving, configDirty, currentSnapshot, getScheduler]);
+
   const handleSave = async (publishAfterSave = false) => {
     setErrorMessage(null);
     const validation = validateEditorState(currentSnapshot);
@@ -319,8 +497,13 @@ export function useStudioPersistence({
       return;
     }
 
+    savingRef.current = true;
     setSaving(true);
+    setAutosaveState({ status: 'idle' });
     try {
+      // Never two PATCHes in flight: drop a pending autosave and wait for a running one, then read
+      // the draft (and its updatedAt) it may have just written from the refs below.
+      await getScheduler().settle();
 
       if (mode === 'create') {
         const prepared = prepareCreatePackage(payload, previewAssets, 'Studio');
@@ -394,13 +577,13 @@ export function useStudioPersistence({
         mode: 'edit',
         isSuperAdmin,
         publish: publishAfterSave,
-        hasDraft: versionSource.draft !== null,
-        fieldsChanged: currentSnapshot.name !== initialSnapshot.name,
+        hasDraft: versionSourceRef.current.draft !== null,
+        fieldsChanged: currentSnapshot.name !== initialSnapshotRef.current.name,
         hasDirtyAssets: dirtyAssets.length > 0,
         isAvailable: templateStatus === TEMPLATE_PUBLISH_STATUS,
       });
-      let draft = versionSource.draft;
-      let published = versionSource.published;
+      let draft = versionSourceRef.current.draft;
+      let published = versionSourceRef.current.published;
       let publishedNow = false;
       const commitVersions = () => setVersionSource({ draft, published });
       const markSaved = () => {
@@ -413,6 +596,13 @@ export function useStudioPersistence({
         switch (step) {
           case 'createDraft': {
             const res = await callApi(versionsUrl(templateId, '/draft'), 'POST', {});
+            if (isVersionConflict(res.status, res.data)) {
+              // Another tab started the draft since this one opened: saving into it would overwrite
+              // that work, and a second draft would hide it. Same as a stale PATCH: reload.
+              console.error('[studio] POST versions/draft conflict', res.data);
+              conflictRef.current = true;
+              throw new Error(VERSION_CONFLICT_MESSAGE);
+            }
             if (!res.ok) {
               console.error('[studio] POST versions/draft failed', res.status, res.data.message);
               throw new Error(friendlyPackageError(res.data.message, 'Gagal membuat draft versi. Coba lagi.'));
@@ -429,6 +619,7 @@ export function useStudioPersistence({
             });
             if (isVersionConflict(res.status, res.data)) {
               console.error('[studio] PATCH version conflict', res.data);
+              conflictRef.current = true;
               throw new Error(VERSION_CONFLICT_MESSAGE);
             }
             if (!res.ok) {
@@ -555,7 +746,9 @@ export function useStudioPersistence({
       }
       setErrorMessage(userFacingError(err, 'Terjadi kesalahan saat menyimpan.'));
     } finally {
+      savingRef.current = false;
       setSaving(false);
+      setAutosaveState({ status: 'idle' });
     }
   };
 
@@ -663,6 +856,14 @@ export function useStudioPersistence({
     handleSave,
     handleDuplicate,
     versionSource,
+    autosave:
+      mode === 'edit'
+        ? displayAutosaveStatus(autosaveState, {
+            configDirty,
+            nameDirty: currentSnapshot.name !== initialSnapshot.name,
+            hasDirtyAssets: previewAssets.some((a) => a.dirty),
+          })
+        : ({ status: 'idle' } as AutosaveState),
     versionLabel: mode === 'edit' ? describeVersionStatus(versionSource) : null,
   };
 }

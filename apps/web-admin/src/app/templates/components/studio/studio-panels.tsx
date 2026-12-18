@@ -202,6 +202,82 @@ export function DataPanel({ config, dispatch, hasThumbnail, onThumbnailUpload, o
   );
 }
 
+/* ── Right panel switcher: Pengaturan (Bagian/Elemen) vs Lapisan (Fase C2) ── */
+
+export type StudioRightTab = 'inspector' | 'lapisan';
+
+export interface StudioRightPanelProps {
+  activeTab: StudioRightTab;
+  onTabChange: (tab: StudioRightTab) => void;
+  hasSelectedElement: boolean;
+  layerCount: number;
+  layersView: React.ReactNode;
+  children?: React.ReactNode;
+}
+
+const RIGHT_TABS: readonly StudioRightTab[] = ['inspector', 'lapisan'];
+const RIGHT_TABPANEL_ID = 'sx-right-tabpanel';
+const rightTabId = (tab: StudioRightTab) => `sx-right-tab-${tab}`;
+
+/** Tab reached by a key on the tablist (←/→ wrap, Home/End), or null for other keys. */
+export function nextRightTab(current: StudioRightTab, key: string): StudioRightTab | null {
+  const idx = RIGHT_TABS.indexOf(current);
+  if (key === 'ArrowRight') return RIGHT_TABS[(idx + 1) % RIGHT_TABS.length]!;
+  if (key === 'ArrowLeft') return RIGHT_TABS[(idx - 1 + RIGHT_TABS.length) % RIGHT_TABS.length]!;
+  if (key === 'Home') return RIGHT_TABS[0]!;
+  if (key === 'End') return RIGHT_TABS[RIGHT_TABS.length - 1]!;
+  return null;
+}
+
+export function StudioRightPanel({
+  activeTab,
+  onTabChange,
+  hasSelectedElement,
+  layerCount,
+  layersView,
+  children,
+}: StudioRightPanelProps) {
+  const inspectorLabel = hasSelectedElement ? 'Elemen' : 'Bagian';
+  const onTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const next = nextRightTab(activeTab, e.key);
+    if (!next) return;
+    e.preventDefault();
+    onTabChange(next);
+    const tabEl = e.currentTarget.querySelector<HTMLElement>(`#${rightTabId(next)}`);
+    tabEl?.focus();
+  };
+  const tabProps = (tab: StudioRightTab) => ({
+    type: 'button' as const,
+    role: 'tab',
+    id: rightTabId(tab),
+    'data-right-tab': tab,
+    'aria-selected': activeTab === tab,
+    'aria-controls': RIGHT_TABPANEL_ID,
+    tabIndex: activeTab === tab ? 0 : -1,
+    className: activeTab === tab ? 'on' : '',
+    onClick: () => onTabChange(tab),
+  });
+  return (
+    <div className="sx-insp sx-right-shell">
+      <div className="sx-right-shell__switch" role="tablist" aria-label="Mode panel kanan" onKeyDown={onTabKeyDown}>
+        <button {...tabProps('inspector')}>{inspectorLabel}</button>
+        <button {...tabProps('lapisan')}>
+          <span>Lapisan</span>
+          <small className="sx-right-shell__count">{layerCount}</small>
+        </button>
+      </div>
+      <div
+        className="sx-right-shell__body"
+        role="tabpanel"
+        id={RIGHT_TABPANEL_ID}
+        aria-labelledby={rightTabId(activeTab)}
+      >
+        {activeTab === 'lapisan' ? layersView : children}
+      </div>
+    </div>
+  );
+}
+
 /* ── Shared labels ── */
 
 // Lives in studio-blocks (no font imports) so the block inspector stays unit-testable; re-exported here.

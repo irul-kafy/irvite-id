@@ -25,6 +25,9 @@ import type {
   SaveDraftVersionDto,
 } from './dto/template-version.dto';
 
+/** Autosave coalescing window for the draft-save activity-log row. */
+const DRAFT_SAVE_LOG_WINDOW_MS = 10 * 60 * 1000;
+
 @Injectable()
 export class TemplateVersionsService {
   private readonly logger = new Logger(TemplateVersionsService.name);
@@ -139,6 +142,31 @@ export class TemplateVersionsService {
     );
   }
 
+  /**
+   * 409 with the same code as a stale PATCH, so the studio treats "another tab already started a
+   * draft" exactly like a version conflict (stop autosave, ask for a reload) instead of starting a
+   * second draft that would hide the first one's work.
+   */
+  private async assertNoCurrentDraft(
+    templateId: string,
+    publishedVersionNo: number,
+  ): Promise<void> {
+    const currentDrafts = await this.prisma.templateVersion.count({
+      where: {
+        templateId,
+        status: TemplateVersionStatus.DRAFT,
+        versionNo: { gt: publishedVersionNo },
+      },
+    });
+    if (currentDrafts > 0) {
+      throw new ConflictException({
+        code: 'VERSION_CONFLICT',
+        message:
+          'Draf template ini sudah dibuat dari sesi lain. Silakan muat ulang versi terbaru.',
+      });
+    }
+  }
+
   async createDraftFromPublished(
     templateId: string,
     dto: CreateDraftVersionDto,
@@ -164,6 +192,13 @@ export class TemplateVersionsService {
         _max: { versionNo: true },
       });
       const nextVersionNo = (maxVersionAgg._max.versionNo ?? 0) + 1;
+
+      // One current draft per template (the studio edits the latest DRAFT newer than the latest
+      // PUBLISHED one; an older draft is stale and ignored). Checked after reading the max version
+      // and on every retry: a draft committed by a concurrent request either is visible here, or was
+      // inserted after our max read and so took the same versionNo, which makes our insert fail
+      // with P2002; the retry then sees it and answers 409.
+      await this.assertNoCurrentDraft(templateId, latestPublished?.versionNo ?? 0);
 
       try {
         created = await this.prisma.templateVersion.create({
@@ -218,6 +253,31 @@ export class TemplateVersionsService {
     });
 
     return created;
+  }
+
+  /**
+   * Autosave PATCHes every few seconds; one TEMPLATE_VERSION_DRAFT_SAVE row per draft per user per
+   * DRAFT_SAVE_LOG_WINDOW_MS is enough for the audit trail. A failed lookup records anyway.
+   */
+  private async hasRecentDraftSaveLog(
+    versionId: string,
+    actorUserId: string,
+  ): Promise<boolean> {
+    try {
+      const recent = await this.prisma.activityLog.findFirst({
+        where: {
+          action: 'TEMPLATE_VERSION_DRAFT_SAVE',
+          entityType: 'TemplateVersion',
+          entityId: versionId,
+          actorUserId,
+          createdAt: { gte: new Date(Date.now() - DRAFT_SAVE_LOG_WINDOW_MS) },
+        },
+        select: { id: true },
+      });
+      return recent !== null;
+    } catch {
+      return false;
+    }
   }
 
   async saveDraft(
@@ -288,8 +348,17 @@ export class TemplateVersionsService {
       throw new NotFoundException(`Template version '${versionId}' not found`);
     }
 
+    const actorId = this.getActorId(actor);
+    const coalesce =
+      dto.autosave === true &&
+      actorId !== null &&
+      (await this.hasRecentDraftSaveLog(updated.id, actorId));
+    if (coalesce) {
+      return updated;
+    }
+
     await this.recordActivitySafely({
-      actorUserId: this.getActorId(actor) ?? undefined,
+      actorUserId: actorId ?? undefined,
       actorRole: actor?.role,
       action: 'TEMPLATE_VERSION_DRAFT_SAVE',
       entityType: 'TemplateVersion',

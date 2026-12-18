@@ -82,7 +82,10 @@ export type StudioAction =
       mergeKey?: string;
       fromPreview?: boolean;
     }
-  | { type: 'removeElement' }
+  | { type: 'setElementsOrder'; blockId: string; elements: CanvasElement[] }
+  | { type: 'toggleHidden'; elementId: string; blockId?: string }
+  | { type: 'toggleLocked'; elementId: string; blockId?: string }
+  | { type: 'removeElement'; blockId?: string; elementId?: string }
   | { type: 'duplicateElement' }
   | { type: 'groupSelection' }
   | { type: 'ungroupSelection' }
@@ -164,6 +167,46 @@ export function pasteResult(
 }
 
 const blocksOf = (c: TemplateConfigV1): StudioBlock[] => c.blocks ?? [];
+
+/** Position, size and transform fields that a per-element lock freezes. */
+const LOCKED_GEOMETRY_KEYS = ['x', 'y', 'width', 'heightPx', 'rotation', 'flipX', 'flipY'] as const;
+
+/**
+ * A locked element keeps its geometry whatever path the patch came from (inspector fields,
+ * align/distribute, paste style). Content and style still apply. A patch that unlocks the
+ * element in the same step is left alone. Returns null when nothing is left to apply.
+ */
+function stripLockedGeometry(
+  block: StudioBlock | undefined,
+  elementId: string,
+  patch: Partial<CanvasElement>,
+): Partial<CanvasElement> | null {
+  const target = block?.elements.find((e) => e.id === elementId);
+  if (!target?.locked || patch.locked === false) return patch;
+  let next: Partial<CanvasElement> | null = null;
+  for (const key of LOCKED_GEOMETRY_KEYS) {
+    if (key in patch) {
+      next ??= { ...patch };
+      delete next[key];
+    }
+  }
+  if (!next) return patch;
+  return Object.keys(next).length > 0 ? next : null;
+}
+
+function lockSafePatches(
+  config: TemplateConfigV1,
+  blockId: string,
+  patches: ReadonlyArray<{ elementId: string; patch: Partial<CanvasElement> }>,
+): Array<{ elementId: string; patch: Partial<CanvasElement> }> {
+  const block = blocksOf(config).find((b) => b.id === blockId);
+  const out: Array<{ elementId: string; patch: Partial<CanvasElement> }> = [];
+  for (const item of patches) {
+    const patch = stripLockedGeometry(block, item.elementId, item.patch);
+    if (patch) out.push(patch === item.patch ? item : { elementId: item.elementId, patch });
+  }
+  return out;
+}
 const isFree = (el: CanvasElement): boolean => (el.positionMode ?? 'free') === 'free';
 
 function focusOf(config: TemplateConfigV1, blockId: string | null): 'cover' | 'page' | null {
@@ -473,27 +516,82 @@ function reduce(state: StudioState, action: StudioAction): StudioState {
       });
     }
 
-    case 'updateElement':
+    case 'updateElement': {
       if (
         action.fromPreview &&
         previewPatchesAllowed(state, action.blockId, [{ elementId: action.elementId, patch: action.patch }]).length === 0
       ) {
         return state;
       }
+      const [safe] = lockSafePatches(config, action.blockId, [{ elementId: action.elementId, patch: action.patch }]);
+      if (!safe) return state;
       return commitMergeable(
         state,
-        updateElementInBlock(config, action.blockId, action.elementId, action.patch),
+        updateElementInBlock(config, action.blockId, action.elementId, safe.patch),
         action.mergeKey,
       );
+    }
 
     case 'updateElements': {
-      const patches = action.fromPreview
+      const allowed = action.fromPreview
         ? previewPatchesAllowed(state, action.blockId, action.patches)
         : action.patches;
+      const patches = lockSafePatches(config, action.blockId, allowed);
       return commitMergeable(state, applyElementPatches(config, action.blockId, patches), action.mergeKey);
     }
 
+    case 'setElementsOrder': {
+      const block = blocksOf(config).find((b) => b.id === action.blockId);
+      if (!block || action.elements.length !== block.elements.length) return state;
+      const existingIds = new Set(block.elements.map((e) => e.id));
+      const seen = new Set<string>();
+      for (const item of action.elements) {
+        if (!existingIds.has(item.id) || seen.has(item.id)) return state;
+        seen.add(item.id);
+      }
+      const unchanged = action.elements.every((el, idx) => el === block.elements[idx]);
+      if (unchanged) return state;
+      const nextBlocks = blocksOf(config).map((b) =>
+        b.id === block.id ? { ...b, elements: [...action.elements] } : b,
+      );
+      return commitConfig(state, { ...config, blocks: nextBlocks });
+    }
+
+    case 'toggleHidden': {
+      const owner = action.blockId
+        ? blocksOf(config).find((b) => b.id === action.blockId)
+        : findBlockOfElement(config, action.elementId);
+      const target = owner?.elements.find((e) => e.id === action.elementId);
+      if (!owner || !target) return state;
+      // Hiding required content (eventDetails) would drop it for guests just like deleting it.
+      if (!target.hidden && !canRemoveElement(target)) return state;
+      return commitConfig(
+        state,
+        updateElementInBlock(config, owner.id, target.id, { hidden: !target.hidden }),
+      );
+    }
+
+    case 'toggleLocked': {
+      const owner = action.blockId
+        ? blocksOf(config).find((b) => b.id === action.blockId)
+        : findBlockOfElement(config, action.elementId);
+      const target = owner?.elements.find((e) => e.id === action.elementId);
+      if (!owner || !target) return state;
+      return commitConfig(
+        state,
+        updateElementInBlock(config, owner.id, target.id, { locked: !target.locked }),
+      );
+    }
+
     case 'removeElement': {
+      if (action.elementId) {
+        const owner = action.blockId
+          ? blocksOf(config).find((b) => b.id === action.blockId)
+          : findBlockOfElement(config, action.elementId);
+        const target = owner?.elements.find((e) => e.id === action.elementId);
+        if (!owner || !target || !canRemoveElement(target)) return state;
+        return commitConfig(state, removeElementFromBlock(config, owner.id, target.id));
+      }
       const sel = selectedElementsList(state);
       if (!sel) return state;
       const removable = sel.elements.filter((el) => canRemoveElement(el));

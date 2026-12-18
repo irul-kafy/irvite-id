@@ -3,7 +3,8 @@
  * Pure: no React, no DOM.
  */
 
-import { BLOCK_LIMITS, anchorFromDropY, newId } from './studio-blocks';
+import { BLOCK_LIMITS, anchorFromDropY, fixedHeightSeedPx, newId, type StudioBlock } from './studio-blocks';
+import { ornamentLibraryItem } from './ornament-library';
 import type { CanvasElement, CanvasElementKind, CanvasWidgetKey, ThemeColors } from './template-studio-model';
 
 export type ElementPresetKind =
@@ -174,6 +175,40 @@ export function createElementPreset(
   };
 }
 
+/** Width of a library ornament when it is added. */
+const LIBRARY_ORNAMENT_WIDTH_PX = 120;
+
+/**
+ * New built-in library ornament for `block`: a free element 120 px wide with the manifest's
+ * ratio, centred in the block and stacked on top. No colour is pinned: the renderer then uses the
+ * theme's secondary colour, so a later palette change recolours it (like a divider without colour).
+ * Throws for a key that is not in the library.
+ */
+export function createLibraryOrnamentElement(key: string, block: StudioBlock): CanvasElement {
+  const item = ornamentLibraryItem(key);
+  if (!item) throw new Error(`Unknown library ornament: ${key}`);
+  const width = LIBRARY_ORNAMENT_WIDTH_PX;
+  const heightPx = Math.max(1, Math.round((width * item.height) / item.width));
+  const topZ = block.elements.reduce((max, e) => Math.max(max, Number.isFinite(e.zIndex) ? e.zIndex : 0), 0);
+  return {
+    id: newId('el'),
+    kind: 'ornament',
+    label: item.label,
+    scope: 'page',
+    positionMode: 'free',
+    libraryKey: item.key,
+    x: (BLOCK_LIMITS.refWidth - width) / 2,
+    y: Math.max(0, Math.round((fixedHeightSeedPx(block) - heightPx) / 2)),
+    anchorY: 'top',
+    width,
+    heightPx,
+    zIndex: Math.min(Z_INDEX_MAX, Math.max(Z_INDEX_MIN, Math.round(topZ) + 1)),
+    opacity: 1,
+    enterTrigger: 'off',
+    animation: 'none',
+  };
+}
+
 /** zIndex moved by `delta`, kept within 1..30. */
 export function bumpZIndex(zIndex: number, delta: number): number {
   const clamp = (n: number) => Math.min(Z_INDEX_MAX, Math.max(Z_INDEX_MIN, Math.round(n)));
@@ -194,6 +229,12 @@ export function colorFieldOf(kind: CanvasElementKind): 'color' | 'fillColor' | n
     default:
       return null;
   }
+}
+
+/** Like colorFieldOf, per element: a built-in library ornament is recoloured through `color`. */
+export function colorFieldOfElement(el: Pick<CanvasElement, 'kind' | 'libraryKey'>): 'color' | 'fillColor' | null {
+  if (el.kind === 'ornament') return el.libraryKey !== undefined ? 'color' : null;
+  return colorFieldOf(el.kind);
 }
 
 const HEX6 = /^#[0-9a-f]{6}$/i;
