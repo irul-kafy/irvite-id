@@ -498,3 +498,36 @@ test('Fase C2: setElementsOrder, toggleHidden, toggleLocked each push 1 undo ste
   assert.ok(!elOf(s, 'f2'));
   assert.strictEqual(s.selectedElementId, 'e1');
 });
+
+test('review I3: updateElement/updateElements drop geometry patches for a locked element, content still applies', () => {
+  let s = c1State([el('lk', { locked: true, rotation: 5 }), el('free')]);
+  // Pure geometry patch on a locked element: no change, no undo step.
+  s = run(s, { type: 'updateElement', blockId: 'b1', elementId: 'lk', patch: { x: 200, y: 90, width: 300, heightPx: 80, rotation: 45, flipX: true, flipY: true } });
+  assert.strictEqual(s.past.length, 0);
+  assert.strictEqual(elOf(s, 'lk')!.x, 10);
+  assert.strictEqual(elOf(s, 'lk')!.rotation, 5);
+  // Mixed patch keeps the content part.
+  s = run(s, { type: 'updateElement', blockId: 'b1', elementId: 'lk', patch: { x: 200, color: '#112233', text: 'Halo' } });
+  assert.strictEqual(s.past.length, 1);
+  assert.strictEqual(elOf(s, 'lk')!.x, 10);
+  assert.strictEqual(elOf(s, 'lk')!.color, '#112233');
+  assert.strictEqual(elOf(s, 'lk')!.text, 'Halo');
+  // Batch (align / paste style): the locked one is filtered, the unlocked one moves.
+  s = run(s, {
+    type: 'updateElements',
+    blockId: 'b1',
+    patches: [
+      { elementId: 'lk', patch: { x: 0, y: 0 } },
+      { elementId: 'free', patch: { x: 0, y: 0 } },
+    ],
+  });
+  assert.strictEqual(s.past.length, 2);
+  assert.strictEqual(elOf(s, 'lk')!.x, 10);
+  assert.strictEqual(elOf(s, 'free')!.x, 0);
+  // Batch where only locked geometry remains is a no-op.
+  s = run(s, { type: 'updateElements', blockId: 'b1', patches: [{ elementId: 'lk', patch: { width: 10 } }] });
+  assert.strictEqual(s.past.length, 2);
+  // A patch that unlocks in the same step may move it.
+  s = run(s, { type: 'updateElement', blockId: 'b1', elementId: 'lk', patch: { locked: false, x: 33 } });
+  assert.strictEqual(elOf(s, 'lk')!.x, 33);
+});
