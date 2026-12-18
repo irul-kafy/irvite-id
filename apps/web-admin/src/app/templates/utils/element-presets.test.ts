@@ -8,10 +8,12 @@ import {
   Z_INDEX_MIN,
   bumpZIndex,
   colorFieldOf,
+  colorFieldOfElement,
   createElementPreset,
+  createLibraryOrnamentElement,
   toColorInputValue,
 } from './element-presets';
-import { BLOCK_LIMITS, createBlock, validateBlocks } from './studio-blocks';
+import { BLOCK_LIMITS, createBlock, fixedHeightSeedPx, validateBlocks } from './studio-blocks';
 import type { CanvasElement, TemplateConfigV1, ThemeColors } from './template-studio-model';
 
 const THEME: ThemeColors = {
@@ -171,4 +173,49 @@ test('video preset: free autoplay cover video of the first video asset, 16:9 by 
     ['video', 'Video', 0, 'autoplay', 'cover', 240, 135, 'free'],
   );
   assert.ok(BASIC_PRESET_KINDS.includes('video'));
+});
+
+test('createLibraryOrnamentElement: free ornament from the library, centred, theme colour, on top', () => {
+  const block = {
+    ...createBlock('custom'),
+    height: { mode: 'fixed' as const, px: 600 },
+    elements: [
+      { id: 'a', kind: 'text' as const, label: 'a', scope: 'page' as const, x: 0, y: 0, width: 100, zIndex: 4, opacity: 1 },
+      { id: 'b', kind: 'shape' as const, label: 'b', scope: 'page' as const, x: 0, y: 0, width: 100, zIndex: 12, opacity: 1 },
+    ],
+  };
+  const el = createLibraryOrnamentElement('garis-gelombang', block, THEME);
+  assert.strictEqual(el.kind, 'ornament');
+  assert.strictEqual(el.libraryKey, 'garis-gelombang');
+  assert.strictEqual(el.assetOrder, undefined, 'library ornaments use no template asset');
+  assert.strictEqual(el.positionMode, 'free');
+  assert.strictEqual(el.width, 120);
+  assert.strictEqual(el.heightPx, 15); // 240 x 30 manifest ratio
+  assert.strictEqual(el.x, (BLOCK_LIMITS.refWidth - 120) / 2);
+  assert.strictEqual(el.y, Math.round((600 - 15) / 2));
+  assert.strictEqual(el.color, THEME.secondaryColor);
+  assert.strictEqual(el.zIndex, 13);
+  assert.strictEqual(el.label, 'Garis Gelombang');
+  assert.strictEqual(el.scope, 'page');
+  assert.strictEqual(el.opacity, 1);
+  assert.match(el.id, /^el_/);
+  assert.deepStrictEqual(validateBlocks(configWith(el)), []);
+});
+
+test('createLibraryOrnamentElement: tall artwork, empty auto block, zIndex capped at 30, unknown key throws', () => {
+  const empty = createBlock('custom');
+  const tall = createLibraryOrnamentElement('daun-pakis', empty, THEME);
+  assert.strictEqual(tall.heightPx, Math.round((120 * 150) / 76));
+  assert.strictEqual(tall.zIndex, 1);
+  assert.strictEqual(tall.y, Math.max(0, Math.round((fixedHeightSeedPx(empty) - tall.heightPx!) / 2)));
+  const top = { ...empty, elements: [{ ...tall, id: 'x', zIndex: Z_INDEX_MAX }] };
+  assert.strictEqual(createLibraryOrnamentElement('ikon-hati', top, THEME).zIndex, Z_INDEX_MAX);
+  assert.throws(() => createLibraryOrnamentElement('garis-swash', empty, THEME));
+});
+
+test('colorFieldOfElement: library ornaments are recoloured through color, asset ornaments have no colour', () => {
+  assert.strictEqual(colorFieldOfElement({ kind: 'ornament', libraryKey: 'ikon-hati' }), 'color');
+  assert.strictEqual(colorFieldOfElement({ kind: 'ornament' }), null);
+  assert.strictEqual(colorFieldOfElement({ kind: 'shape' }), 'fillColor');
+  assert.strictEqual(colorFieldOfElement({ kind: 'text' }), 'color');
 });

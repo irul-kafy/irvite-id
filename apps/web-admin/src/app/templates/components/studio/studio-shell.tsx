@@ -10,7 +10,7 @@ import { copyElementsToSession, preparePaste, readClipboardFromSession } from '.
 import { buildStudioInitial } from '../../utils/studio-initial';
 import { BLOCK_LIMITS, designHeightOfBlock, findBlockOfElement, newId, setBlockImageBackground } from '../../utils/studio-blocks';
 import { INSPECTOR_MIN_WIDTH_QUERY, useMediaQuery } from './use-media-query';
-import { createElementPreset, type ElementPresetKind } from '../../utils/element-presets';
+import { createElementPreset, createLibraryOrnamentElement, type ElementPresetKind } from '../../utils/element-presets';
 import type { FrameRect } from '../../utils/stage-geometry';
 import { StudioPersiapanPanel } from '../studio-persiapan-panel';
 import { StudioRiwayatPanel } from '../studio-riwayat-panel';
@@ -279,18 +279,31 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   }, []);
 
   // ── Tambah: click adds to the selected block (or cover / first content block) ──
-  const addPreset = useCallback((kind: ElementPresetKind, extra?: Partial<CanvasElement>) => {
-    const config = configRef.current;
-    const all = config.blocks ?? [];
+  const addTargetBlock = useCallback(() => {
+    const all = configRef.current.blocks ?? [];
     const sel = selectionRef.current;
-    const target =
+    return (
       all.find((b) => b.id === sel.selectedBlockId) ??
       (sel.focus === 'cover' ? all.find((b) => b.kind === 'cover') : all.find((b) => b.kind !== 'cover')) ??
-      all[0];
+      all[0]
+    );
+  }, []);
+
+  const addPreset = useCallback((kind: ElementPresetKind, extra?: Partial<CanvasElement>) => {
+    const config = configRef.current;
+    const target = addTargetBlock();
     if (!target) return;
     const element = { ...createElementPreset(kind, config.theme), ...withOrnamentOrder(kind, ornamentOrdersRef.current), ...extra };
     dispatch({ type: 'addElement', element, blockId: target.id });
-  }, []);
+  }, [addTargetBlock]);
+
+  /** Hiasan picker: a built-in library ornament, centred in the target block. */
+  const addLibraryOrnament = useCallback((key: string) => {
+    const target = addTargetBlock();
+    if (!target) return;
+    const element = createLibraryOrnamentElement(key, target, configRef.current.theme);
+    dispatch({ type: 'addElement', element, blockId: target.id });
+  }, [addTargetBlock]);
 
   const addDropped = (item: PendingDropItem) => {
     if (item.kind === 'photo') addPreset('photo', photoElementFromAsset(item.order, item.size));
@@ -620,7 +633,11 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
           blocks={blocks}
           onAdd={addPreset}
           onDragStateChange={setDragKind}
-          hasOrnament={ornamentCount > 0}
+          invitationOrigin={invitationOrigin}
+          ornamentColor={snapshot.config.theme.secondaryColor}
+          templateOrnaments={imageAssets.ornaments}
+          onAddLibraryOrnament={addLibraryOrnament}
+          onAddTemplateOrnament={(order) => addPreset('ornament', { assetOrder: order })}
           onUploadPhoto={(file) => void handleUploadPhoto(file)}
           uploading={imageAssets.uploading}
           photoLimitReached={imageAssets.images.length >= BLOCK_LIMITS.maxImageAssets}

@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   BASIC_PRESET_KINDS,
   DATA_PRESET_KINDS,
@@ -8,10 +8,11 @@ import {
   PRESET_WIDGET_KEY,
   type ElementPresetKind,
 } from '../../utils/element-presets';
-import type { StudioBlock } from '../../utils/studio-blocks';
+import { blockLabel, type StudioBlock } from '../../utils/studio-blocks';
 import type { CanvasWidgetKey } from '../../utils/template-studio-model';
-import { blockLabel } from './studio-panels';
 import { UploadPhotoButton, VIDEO_ACCEPT } from './panel-assets';
+import { OrnamentPicker } from './ornament-picker';
+import type { StudioImageAsset } from './use-image-assets';
 
 import { PRESET_DRAG_TYPE } from '../../utils/studio-drop';
 
@@ -107,8 +108,14 @@ interface PanelAddProps {
   blocks: StudioBlock[];
   onAdd: (kind: ElementPresetKind) => void;
   onDragStateChange: (kind: ElementPresetKind | null) => void;
-  /** False when the template has no ornament asset yet: the Hiasan tile is disabled. */
-  hasOrnament: boolean;
+  /** Origin of web-invitation (the preview iframe's): the built-in ornament SVGs load from there. */
+  invitationOrigin: string;
+  /** Colour of a new library ornament (theme secondary), also used for the picker thumbnails. */
+  ornamentColor: string;
+  /** Ornament files uploaded to this template ("Hiasan template"). */
+  templateOrnaments: readonly Pick<StudioImageAsset, 'slot' | 'order' | 'blob'>[];
+  onAddLibraryOrnament: (key: string) => void;
+  onAddTemplateOrnament: (order: number) => void;
   /** Upload a photo and place it on the page. */
   onUploadPhoto: (file: File) => void;
   uploading?: boolean;
@@ -122,7 +129,7 @@ interface PanelAddProps {
   videoUploadPercent?: number | null;
 }
 
-export const NO_ORNAMENT_TITLE = 'Unggah hiasan dulu di Aset';
+const ORNAMENT_PICKER_ID = 'sx-ornament-picker';
 
 /** Block label owning each widget key currently used. */
 function widgetOwners(blocks: StudioBlock[]): Map<CanvasWidgetKey, string> {
@@ -139,7 +146,11 @@ export function PanelAdd({
   blocks,
   onAdd,
   onDragStateChange,
-  hasOrnament,
+  invitationOrigin,
+  ornamentColor,
+  templateOrnaments,
+  onAddLibraryOrnament,
+  onAddTemplateOrnament,
   onUploadPhoto,
   uploading,
   photoLimitReached = false,
@@ -150,6 +161,26 @@ export function PanelAdd({
   videoUploadPercent = null,
 }: PanelAddProps) {
   const owners = widgetOwners(blocks);
+  const [pickerOpen, setPickerOpen] = useState(false);
+
+  /** Hiasan tile: opens the ornament picker (built-in library + template uploads). */
+  const ornamentTile = () => {
+    const label = ELEMENT_PRESET_LABELS.ornament;
+    return (
+      <button
+        key="ornament"
+        type="button"
+        className={`sx-tile${pickerOpen ? ' on' : ''}`}
+        title={pickerOpen ? 'Tutup pilihan hiasan' : 'Pilih hiasan'}
+        aria-expanded={pickerOpen}
+        aria-controls={ORNAMENT_PICKER_ID}
+        onClick={() => setPickerOpen((open) => !open)}
+      >
+        <svg {...ICON_PROPS}>{TILE_ICONS.ornament}</svg>
+        {label}
+      </button>
+    );
+  };
 
   /** Video tile: adds the lowest-order video, or picks a file to upload and place first. */
   const videoTile = () => {
@@ -189,16 +220,12 @@ export function PanelAdd({
 
   const tile = (kind: ElementPresetKind) => {
     if (kind === 'video') return videoTile();
+    if (kind === 'ornament') return ornamentTile();
     const widgetKey = PRESET_WIDGET_KEY[kind];
     const owner = widgetKey ? owners.get(widgetKey) : undefined;
-    const noOrnament = kind === 'ornament' && !hasOrnament;
-    const disabled = owner !== undefined || noOrnament;
+    const disabled = owner !== undefined;
     const label = ELEMENT_PRESET_LABELS[kind];
-    const title = noOrnament
-      ? NO_ORNAMENT_TITLE
-      : owner !== undefined
-        ? `Sudah dipakai di bagian ${owner}`
-        : `Tambah ${label.toLowerCase()}`;
+    const title = owner !== undefined ? `Sudah dipakai di bagian ${owner}` : `Tambah ${label.toLowerCase()}`;
     return (
       <button
         key={kind}
@@ -225,6 +252,16 @@ export function PanelAdd({
     <div className="sx-add">
       <div className="sx-label">Dasar</div>
       <div className="sx-tiles">{BASIC_PRESET_KINDS.map(tile)}</div>
+      {pickerOpen && (
+        <OrnamentPicker
+          id={ORNAMENT_PICKER_ID}
+          invitationOrigin={invitationOrigin}
+          color={ornamentColor}
+          templateOrnaments={templateOrnaments}
+          onPickLibrary={onAddLibraryOrnament}
+          onPickTemplate={onAddTemplateOrnament}
+        />
+      )}
       <UploadPhotoButton onFile={onUploadPhoto} busy={uploading} disabled={photoLimitReached} />
       <div className="sx-label">
         Isi undangan <em>● tersambung ke data</em>

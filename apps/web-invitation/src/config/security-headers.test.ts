@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   resolveStudioAdminOrigin,
   buildSecurityHeaders,
+  buildOrnamentLibraryHeaders,
 } from '../../next.config.mjs';
 
 function matchesNextRouteSource(sourcePattern: string, pathname: string): boolean {
@@ -87,5 +88,15 @@ describe('P0 web-invitation security headers (CSP frame-ancestors & X-Frame-Opti
     });
     const csp = rules[0].headers.find((h) => h.key === 'Content-Security-Policy');
     assert.equal(csp?.value, "frame-ancestors 'none'");
+  });
+});
+
+describe('Fase C2 ornament library CORS', () => {
+  it('lets the studio (another origin) load /ornaments/library SVGs as CSS masks', () => {
+    const rules = buildOrnamentLibraryHeaders();
+    assert.equal(rules.length, 1);
+    assert.equal(rules[0].source, '/ornaments/library/:path*');
+    const acao = rules[0].headers.find((h) => h.key === 'Access-Control-Allow-Origin');
+    assert.equal(acao?.value, '*');
   });
 });
