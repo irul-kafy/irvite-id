@@ -856,6 +856,14 @@ describe('Fase C2: library ornaments', () => {
     assert.doesNotMatch(html, /mask-image/);
   });
 
+  it('a malformed libraryKey renders nothing either (not template ornament 0)', () => {
+    for (const libraryKey of ['Bad Key!', 'x'.repeat(61), 42, '']) {
+      const html = renderOrnament(ornamentEl({ libraryKey, assetOrder: 0 }));
+      assert.doesNotMatch(html, /<img/, String(libraryKey));
+      assert.doesNotMatch(html, /mask-image/, String(libraryKey));
+    }
+  });
+
   it('an unknown libraryKey renders nothing (not the asset fallback)', () => {
     const html = renderOrnament(ornamentEl({ libraryKey: 'bunga-tidak-ada', assetOrder: 0 }));
     assert.doesNotMatch(html, /<img/);

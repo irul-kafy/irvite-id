@@ -12,6 +12,15 @@ import type {
 } from "../preview/preview-types";
 import { isOrnamentLibraryKey } from "../renderers/blocks/ornament-library";
 
+/**
+ * An ornament's libraryKey: well-formed keys pass through; a present but malformed one becomes the
+ * empty marker so the renderer draws nothing instead of falling back to template ornament 0.
+ */
+function ornamentLibraryKeyField(kind: string, raw: unknown): { libraryKey?: string } {
+  if (kind !== "ornament" || raw === undefined || raw === null) return {};
+  return { libraryKey: isOrnamentLibraryKey(raw) ? raw : "" };
+}
+
 export const BLOCK_LIMITS = {
   maxBlocks: 16,
   maxElementsPerBlock: 40,
@@ -162,7 +171,10 @@ export interface NormalizedCanvasElement {
   bindingKey: CanvasBindingKey;
   widgetKey?: CanvasWidgetKey;
   assetOrder?: number;
-  /** Blocks mode, ornament only: built-in library key (well-formed; may be unknown, then nothing renders). */
+  /**
+   * Blocks mode, ornament only: built-in library key (well-formed; may be unknown, then nothing
+   * renders). `""` marks a key that was present but malformed: also renders nothing.
+   */
   libraryKey?: string;
   /** Blocks mode: photoFrame shows the template `image` asset with this order (0..23). */
   imageAssetOrder?: number;
@@ -503,7 +515,7 @@ function normalizeBlockElement(item: Record<string, unknown>, index: number): No
       typeof item.imageAssetOrder === "number" && Number.isFinite(item.imageAssetOrder)
         ? Math.round(clampNum(item.imageAssetOrder, 0, BLOCK_LIMITS.maxImageAssets - 1, 0))
         : undefined,
-    ...(kind === "ornament" && isOrnamentLibraryKey(item.libraryKey) ? { libraryKey: item.libraryKey } : {}),
+    ...ornamentLibraryKeyField(kind, item.libraryKey),
     videoAssetOrder: videoOrderOrUndef(item.videoAssetOrder),
     videoMode: optOneOf(item.videoMode, ["autoplay", "tap"] as const),
     videoFit: optOneOf(item.videoFit, ["cover", "contain"] as const),

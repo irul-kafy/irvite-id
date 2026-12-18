@@ -704,8 +704,9 @@ test('Fase C2: libraryKey travels through the preview message and normalizeConfi
   const els = normalized.blocks?.[0]?.elements ?? [];
   assert.equal(els[0].libraryKey, 'bunga-melati');
   assert.equal(els[0].color, '#8a6d3b');
-  assert.equal(els[1].libraryKey, undefined);
-  assert.equal(els[2].libraryKey, undefined);
+  // Malformed: kept as the empty marker so the renderer draws nothing (never template ornament 0).
+  assert.equal(els[1].libraryKey, '');
+  assert.equal(els[2].libraryKey, '');
   assert.equal(els[3].libraryKey, undefined);
   assert.equal(els[3].assetOrder, 2);
   assert.equal(els[4].libraryKey, undefined, 'libraryKey is only for ornaments');
