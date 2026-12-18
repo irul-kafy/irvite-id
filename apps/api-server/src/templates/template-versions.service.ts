@@ -139,6 +139,31 @@ export class TemplateVersionsService {
     );
   }
 
+  /**
+   * 409 with the same code as a stale PATCH, so the studio treats "another tab already started a
+   * draft" exactly like a version conflict (stop autosave, ask for a reload) instead of starting a
+   * second draft that would hide the first one's work.
+   */
+  private async assertNoCurrentDraft(
+    templateId: string,
+    publishedVersionNo: number,
+  ): Promise<void> {
+    const currentDrafts = await this.prisma.templateVersion.count({
+      where: {
+        templateId,
+        status: TemplateVersionStatus.DRAFT,
+        versionNo: { gt: publishedVersionNo },
+      },
+    });
+    if (currentDrafts > 0) {
+      throw new ConflictException({
+        code: 'VERSION_CONFLICT',
+        message:
+          'Draf template ini sudah dibuat dari sesi lain. Silakan muat ulang versi terbaru.',
+      });
+    }
+  }
+
   async createDraftFromPublished(
     templateId: string,
     dto: CreateDraftVersionDto,
@@ -164,6 +189,13 @@ export class TemplateVersionsService {
         _max: { versionNo: true },
       });
       const nextVersionNo = (maxVersionAgg._max.versionNo ?? 0) + 1;
+
+      // One current draft per template (the studio edits the latest DRAFT newer than the latest
+      // PUBLISHED one; an older draft is stale and ignored). Checked after reading the max version
+      // and on every retry: a draft committed by a concurrent request either is visible here, or was
+      // inserted after our max read and so took the same versionNo, which makes our insert fail
+      // with P2002; the retry then sees it and answers 409.
+      await this.assertNoCurrentDraft(templateId, latestPublished?.versionNo ?? 0);
 
       try {
         created = await this.prisma.templateVersion.create({
