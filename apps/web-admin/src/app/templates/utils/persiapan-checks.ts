@@ -8,3 +8,19 @@ export function hasOpenCoverButton(config: TemplateConfigV1): boolean {
     (e) => e.kind === 'button' && e.buttonAction === 'open-cover' && !e.hidden,
   );
 }
+
+/**
+ * Checklist row "Ornamen & Dekorasi": uploaded ornament files, built-in library ornaments placed in
+ * blocks, or animated layers all count as decoration.
+ */
+export function ornamentCheck(config: TemplateConfigV1, uploadedOrnaments: number): { done: boolean; subtitle: string } {
+  const library = (config.blocks ?? []).reduce(
+    (n, block) => n + block.elements.filter((e) => e.kind === 'ornament' && e.libraryKey !== undefined).length,
+    0,
+  );
+  const layers = config.animatedLayers?.length ?? 0;
+  return {
+    done: uploadedOrnaments > 0 || library > 0 || layers > 0,
+    subtitle: `${uploadedOrnaments} ornamen unggahan, ${library} hiasan bawaan, ${layers} layer`,
+  };
+}
