@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ELEMENT_KIND_ICON_PATHS } from '../../utils/element-geometry';
 import {
   layerRows,
@@ -11,6 +11,7 @@ import {
   type LayerRow,
 } from '../../utils/layer-order';
 import { blockLabel, type StudioBlock } from '../../utils/studio-blocks';
+import { ornamentLibraryUrl } from '../../utils/ornament-library';
 import { canRemoveElement, type StudioAction } from '../../utils/studio-reducer';
 import type { CanvasElement } from '../../utils/template-studio-model';
 import { BlobImage } from './panel-assets';
@@ -43,6 +44,8 @@ export interface PanelLayersProps {
   ornaments?: readonly StudioImageAsset[];
   measuredHeights?: ReadonlyMap<string, number>;
   invitationOrigin?: string;
+  /** Theme colour a library ornament falls back to when it has no own colour (as the renderer does). */
+  ornamentColor?: string;
   dispatch: (action: StudioAction) => void;
 }
 
@@ -51,11 +54,13 @@ function LayerThumbnail({
   images,
   ornaments,
   invitationOrigin,
+  ornamentColor,
 }: {
   element: CanvasElement | undefined;
   images: readonly StudioImageAsset[];
   ornaments: readonly StudioImageAsset[];
   invitationOrigin?: string;
+  ornamentColor?: string;
 }) {
   if (element?.kind === 'photoFrame' && element.imageAssetOrder !== undefined) {
     const found = images.find((a) => a.order === element.imageAssetOrder);
@@ -68,15 +73,15 @@ function LayerThumbnail({
     }
   }
   if (element?.kind === 'ornament') {
-    const libraryKey = (element as { libraryKey?: unknown }).libraryKey;
+    const libraryKey = element.libraryKey;
     if (typeof libraryKey === 'string' && /^[a-z0-9-]{1,60}$/.test(libraryKey) && invitationOrigin) {
-      const svgUrl = `${invitationOrigin}/ornaments/library/${libraryKey}.svg`;
+      const svgUrl = ornamentLibraryUrl(invitationOrigin, libraryKey);
       return (
         <span className="sx-layer__thumb" aria-hidden="true">
           <span
             className="sx-layer__mask"
             style={{
-              backgroundColor: element.color || 'currentColor',
+              backgroundColor: element.color || ornamentColor || 'currentColor',
               maskImage: `url(${svgUrl})`,
               WebkitMaskImage: `url(${svgUrl})`,
             }}
@@ -112,10 +117,25 @@ export function PanelLayers({
   ornaments = [],
   measuredHeights,
   invitationOrigin,
+  ornamentColor,
   dispatch,
 }: PanelLayersProps) {
   const [dragState, setDragState] = useState<{ id: string; mode: LayerPositionMode } | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  // After ↑/↓ the row re-renders in its new place: keep keyboard focus on the same step button.
+  const pendingFocusRef = useRef<{ id: string; dir: 'up' | 'down' } | null>(null);
+  useEffect(() => {
+    const pending = pendingFocusRef.current;
+    if (!pending) return;
+    pendingFocusRef.current = null;
+    const rows = rootRef.current?.querySelectorAll<HTMLElement>('[data-layer-id]') ?? [];
+    for (const rowEl of Array.from(rows)) {
+      if (rowEl.dataset.layerId !== pending.id) continue;
+      rowEl.querySelector<HTMLButtonElement>(`[data-layer-step="${pending.dir}"]`)?.focus();
+      break;
+    }
+  });
 
   const rows = useMemo(
     () => (block ? layerRows(block, measuredHeights) : []),
@@ -149,7 +169,7 @@ export function PanelLayers({
 
   if (!block) {
     return (
-      <div className="sx-layers" aria-label="Panel lapisan">
+      <div className="sx-layers" aria-label="Panel lapisan" ref={rootRef}>
         <div className="sx-layers-empty" role="status">
           Pilih bagian di kanvas atau panel <b>Bagian</b> untuk melihat daftar lapisannya.
         </div>
@@ -179,6 +199,17 @@ export function PanelLayers({
     const nextNeighbor =
       indexInBucket < bucketRows.length - 1 ? bucketRows[indexInBucket + 1] : undefined;
     const removable = fullEl ? canRemoveElement(fullEl) : true;
+    // Required content (eventDetails) cannot be hidden either; an already hidden one can be shown.
+    const hideBlocked = !row.hidden && !removable;
+    const step = (dir: 'up' | 'down') => {
+      const neighbor = dir === 'up' ? prevNeighbor : nextNeighbor;
+      if (!neighbor) return;
+      pendingFocusRef.current = { id: row.id, dir };
+      applyReorder(row.mode, row.id, neighbor.id);
+    };
+    // Group members are listed one per row and every row action (select, reorder, hide, lock,
+    // delete) targets that member only, like a double-click on the canvas (review M6). A locked
+    // member stays put when the rest of its group is dragged.
     const grpAccent = row.groupId !== undefined ? groupIndexById.get(row.groupId) : undefined;
     const dropCompatible =
       dragState !== null && dragState.id !== row.id && sameLayerBucket(dragState.mode, row.mode);
@@ -264,6 +295,7 @@ export function PanelLayers({
             images={images}
             ornaments={ornaments}
             invitationOrigin={invitationOrigin}
+            ornamentColor={ornamentColor}
           />
           <span className="sx-layer__meta">
             <b className="sx-layer__name">{row.label}</b>
@@ -290,20 +322,22 @@ export function PanelLayers({
             <button
               type="button"
               className="sx-layer__ic sx-layer__ic--step"
-              disabled={!prevNeighbor}
+              data-layer-step="up"
+              aria-disabled={prevNeighbor ? undefined : true}
               title="Naikkan urutan"
               aria-label={`Naikkan urutan ${row.label}`}
-              onClick={() => prevNeighbor && applyReorder(row.mode, row.id, prevNeighbor.id)}
+              onClick={() => step('up')}
             >
               ↑
             </button>
             <button
               type="button"
               className="sx-layer__ic sx-layer__ic--step"
-              disabled={!nextNeighbor}
+              data-layer-step="down"
+              aria-disabled={nextNeighbor ? undefined : true}
               title="Turunkan urutan"
               aria-label={`Turunkan urutan ${row.label}`}
-              onClick={() => nextNeighbor && applyReorder(row.mode, row.id, nextNeighbor.id)}
+              onClick={() => step('down')}
             >
               ↓
             </button>
@@ -313,7 +347,14 @@ export function PanelLayers({
             type="button"
             className={`sx-layer__ic${row.hidden ? ' on' : ''}`}
             aria-pressed={row.hidden}
-            title={row.hidden ? 'Tampilkan elemen' : 'Sembunyikan elemen'}
+            disabled={hideBlocked}
+            title={
+              hideBlocked
+                ? 'Detail acara wajib tampil dan tidak bisa disembunyikan'
+                : row.hidden
+                  ? 'Tampilkan elemen'
+                  : 'Sembunyikan elemen'
+            }
             aria-label={row.hidden ? `Tampilkan ${row.label}` : `Sembunyikan ${row.label}`}
             onClick={() => dispatch({ type: 'toggleHidden', blockId: block.id, elementId: row.id })}
           >
@@ -361,7 +402,7 @@ export function PanelLayers({
   };
 
   return (
-    <div className="sx-layers" aria-label="Panel lapisan">
+    <div className="sx-layers" aria-label="Panel lapisan" ref={rootRef}>
       <div className="sx-insp__h sx-layers__head">
         <div className="sx-insp__ic" aria-hidden="true">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

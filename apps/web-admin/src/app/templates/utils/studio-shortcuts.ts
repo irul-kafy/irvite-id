@@ -6,12 +6,26 @@ export interface ShortcutEvent {
   metaKey: boolean;
   shiftKey: boolean;
   targetIsInput: boolean;
+  /**
+   * Focus is inside the Lapisan (layers) panel. Its rows have their own buttons (hide, lock,
+   * delete, ↑/↓) and focusing one does not change the canvas selection, so keys that act on the
+   * selection (Delete, arrows, duplicate, group, copy/paste) are ignored there to avoid editing a
+   * different element than the focused row. Undo/redo and Escape stay available.
+   */
+  targetInLayers?: boolean;
 }
 
 export function shortcutToAction(e: ShortcutEvent): StudioAction | null {
   if (e.targetIsInput) return null;
   const mod = e.ctrlKey || e.metaKey;
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+
+  if (e.targetInLayers) {
+    if (mod && key === 'z') return e.shiftKey ? { type: 'redo' } : { type: 'undo' };
+    if (mod && key === 'y' && e.ctrlKey) return { type: 'redo' };
+    if (!mod && key === 'Escape') return { type: 'clearSelection' };
+    return null;
+  }
 
   if (mod) {
     if (key === 'd') return { type: 'duplicateElement' };
@@ -42,7 +56,7 @@ export function shortcutToAction(e: ShortcutEvent): StudioAction | null {
 }
 
 export function shortcutToClipboardIntent(e: ShortcutEvent): 'copy' | 'paste' | null {
-  if (e.targetIsInput || e.shiftKey) return null;
+  if (e.targetIsInput || e.targetInLayers || e.shiftKey) return null;
   if (!e.ctrlKey && !e.metaKey) return null;
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (key === 'c') return 'copy';

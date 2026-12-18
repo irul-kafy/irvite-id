@@ -19,6 +19,7 @@ import { DEFAULT_RAIL_TAB, StudioPanel, StudioRail, type StudioRailTab } from '.
 import { StudioStage } from './studio-stage';
 import { DataPanel, GayaPanel, StudioRightPanel, blockLabel, type StudioRightTab } from './studio-panels';
 import { PanelLayers } from './panel-layers';
+import { layersPanelBlock } from '../../utils/layer-order';
 import { BlocksElementInspector, type ElementInspectorTab } from '../studio-element-inspector';
 import { BlockInspector, type BlockInspectorTab } from './block-inspector';
 import { PanelAssets } from './panel-assets';
@@ -75,6 +76,12 @@ function isEditableTarget(target: EventTarget | null): boolean {
   if (!el || typeof el.tagName !== 'string') return false;
   if (el.isContentEditable) return true;
   return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT';
+}
+
+/** Focus sits in the Lapisan panel: selection shortcuts must not hit a different element (review M1). */
+function isInLayersPanel(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  return Boolean(el && typeof el.closest === 'function' && el.closest('.sx-layers'));
 }
 
 export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwitchToImport, initialData }: StudioShellProps) {
@@ -187,10 +194,9 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   const selectedElement = selectedBlock?.elements.find((e) => e.id === selectedElementId) ?? null;
   // With nothing selected the inspector shows the cover block.
   const inspectorBlock = selectedBlock ?? blocks.find((b) => b.kind === 'cover') ?? null;
-  const activeLayersBlock =
-    selectedBlock ??
-    (focus === 'cover' ? blocks.find((b) => b.kind === 'cover') : blocks.find((b) => b.kind !== 'cover')) ??
-    inspectorBlock;
+  // Lapisan shows the selected block; with nothing selected only the cover is unambiguous (focus on
+  // the cover). On the page it shows the "Pilih bagian …" empty state instead of guessing a block.
+  const activeLayersBlock = layersPanelBlock(blocks, selectedBlock, focus);
   const ornamentOrders = useMemo(() => imageAssets.ornaments.map((a) => a.order), [imageAssets.ornaments]);
   const ornamentOrdersRef = useRef(ornamentOrders);
   useEffect(() => {
@@ -275,6 +281,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
         shiftKey: e.shiftKey,
         altKey: e.altKey,
         targetIsInput: isEditableTarget(e.target),
+        targetInLayers: isInLayersPanel(e.target),
       };
       // Text selected in a studio panel keeps the browser's own copy.
       if (shortcutToClipboardIntent(ev) === 'copy' && (window.getSelection()?.toString() ?? '') !== '') return;
@@ -817,6 +824,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
               ornaments={imageAssets.ornaments}
               measuredHeights={measuredHeights}
               invitationOrigin={invitationOrigin}
+              ornamentColor={snapshot.config.theme.secondaryColor || snapshot.config.theme.primaryColor}
               dispatch={dispatch}
             />
           }

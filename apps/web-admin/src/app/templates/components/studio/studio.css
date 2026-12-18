@@ -2201,12 +2201,13 @@
   border-radius: 4px;
 }
 
-.sx-studio .sx-layer__ic:hover:not(:disabled) {
+.sx-studio .sx-layer__ic:hover:not(:disabled):not([aria-disabled='true']) {
   background: var(--sx-line-2);
   color: var(--sx-ink);
 }
 
-.sx-studio .sx-layer__ic:disabled {
+.sx-studio .sx-layer__ic:disabled,
+.sx-studio .sx-layer__ic[aria-disabled='true'] {
   opacity: 0.3;
   cursor: not-allowed;
 }

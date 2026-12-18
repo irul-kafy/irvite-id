@@ -254,3 +254,15 @@ test('review I1/M9: sameLayerBucket lets sticky and flow share a bucket and keep
   assert.strictEqual(sameLayerBucket('sticky', 'free'), false);
   assert.strictEqual(sameLayerBucket('free', 'flow'), false);
 });
+
+test('review M3: layersPanelBlock shows the selected block, the cover when focused on it, else nothing', async () => {
+  const { layersPanelBlock } = await import('./layer-order');
+  const cover = mkBlock([], { id: 'cov', kind: 'cover' });
+  const a = mkBlock([], { id: 'a' });
+  const b = mkBlock([], { id: 'b' });
+  const blocks = [cover, a, b];
+  assert.strictEqual(layersPanelBlock(blocks, b, 'page'), b);
+  assert.strictEqual(layersPanelBlock(blocks, null, 'cover'), cover);
+  assert.strictEqual(layersPanelBlock(blocks, null, 'page'), null);
+  assert.strictEqual(layersPanelBlock([a], null, 'cover'), null);
+});

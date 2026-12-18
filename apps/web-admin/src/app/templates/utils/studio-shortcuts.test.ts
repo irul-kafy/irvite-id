@@ -43,3 +43,19 @@ test('Fase C1: Ctrl+G groups, Ctrl+Shift+G ungroups, Ctrl+C/V map to clipboard i
   assert.strictEqual(shortcutToClipboardIntent({ ...base, key: 'c', ctrlKey: true, targetIsInput: true }), null);
   assert.strictEqual(shortcutToClipboardIntent({ ...base, key: 'c', ctrlKey: true, shiftKey: true }), null);
 });
+
+test('review M1: focus inside the layers panel keeps canvas shortcuts off a different selected element', () => {
+  const inLayers = (o: Partial<typeof base>) => shortcutToAction({ ...base, ...o, targetInLayers: true });
+  assert.strictEqual(inLayers({ key: 'Delete' }), null);
+  assert.strictEqual(inLayers({ key: 'Backspace' }), null);
+  assert.strictEqual(inLayers({ key: 'ArrowUp' }), null);
+  assert.strictEqual(inLayers({ key: 'ArrowLeft', shiftKey: true }), null);
+  assert.strictEqual(inLayers({ key: 'd', ctrlKey: true }), null);
+  assert.strictEqual(inLayers({ key: 'g', ctrlKey: true }), null);
+  // Undo/redo and Escape are not tied to a target and keep working.
+  assert.deepStrictEqual(inLayers({ key: 'z', ctrlKey: true }), { type: 'undo' });
+  assert.deepStrictEqual(inLayers({ key: 'y', ctrlKey: true }), { type: 'redo' });
+  assert.deepStrictEqual(inLayers({ key: 'Escape' }), { type: 'clearSelection' });
+  assert.strictEqual(shortcutToClipboardIntent({ ...base, key: 'c', ctrlKey: true, targetInLayers: true }), null);
+  assert.strictEqual(shortcutToClipboardIntent({ ...base, key: 'v', ctrlKey: true, targetInLayers: true }), null);
+});

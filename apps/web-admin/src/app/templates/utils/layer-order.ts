@@ -214,3 +214,18 @@ export function reorderFlow(
   });
   return changed ? next : block.elements;
 }
+
+/**
+ * Block shown in the Lapisan panel: the selected block; with nothing selected only the cover
+ * (when the cover has focus). On the page it returns null so the panel asks the user to pick a
+ * block instead of guessing one (review M3).
+ */
+export function layersPanelBlock(
+  blocks: readonly StudioBlock[],
+  selectedBlock: StudioBlock | null | undefined,
+  focus: 'cover' | 'page' | null,
+): StudioBlock | null {
+  if (selectedBlock) return selectedBlock;
+  if (focus === 'cover') return blocks.find((b) => b.kind === 'cover') ?? null;
+  return null;
+}
