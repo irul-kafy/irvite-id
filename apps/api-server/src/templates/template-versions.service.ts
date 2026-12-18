@@ -25,6 +25,9 @@ import type {
   SaveDraftVersionDto,
 } from './dto/template-version.dto';
 
+/** Autosave coalescing window for the draft-save activity-log row. */
+const DRAFT_SAVE_LOG_WINDOW_MS = 10 * 60 * 1000;
+
 @Injectable()
 export class TemplateVersionsService {
   private readonly logger = new Logger(TemplateVersionsService.name);
@@ -252,6 +255,31 @@ export class TemplateVersionsService {
     return created;
   }
 
+  /**
+   * Autosave PATCHes every few seconds; one TEMPLATE_VERSION_DRAFT_SAVE row per draft per user per
+   * DRAFT_SAVE_LOG_WINDOW_MS is enough for the audit trail. A failed lookup records anyway.
+   */
+  private async hasRecentDraftSaveLog(
+    versionId: string,
+    actorUserId: string,
+  ): Promise<boolean> {
+    try {
+      const recent = await this.prisma.activityLog.findFirst({
+        where: {
+          action: 'TEMPLATE_VERSION_DRAFT_SAVE',
+          entityType: 'TemplateVersion',
+          entityId: versionId,
+          actorUserId,
+          createdAt: { gte: new Date(Date.now() - DRAFT_SAVE_LOG_WINDOW_MS) },
+        },
+        select: { id: true },
+      });
+      return recent !== null;
+    } catch {
+      return false;
+    }
+  }
+
   async saveDraft(
     templateId: string,
     versionId: string,
@@ -320,8 +348,17 @@ export class TemplateVersionsService {
       throw new NotFoundException(`Template version '${versionId}' not found`);
     }
 
+    const actorId = this.getActorId(actor);
+    const coalesce =
+      dto.autosave === true &&
+      actorId !== null &&
+      (await this.hasRecentDraftSaveLog(updated.id, actorId));
+    if (coalesce) {
+      return updated;
+    }
+
     await this.recordActivitySafely({
-      actorUserId: this.getActorId(actor) ?? undefined,
+      actorUserId: actorId ?? undefined,
       actorRole: actor?.role,
       action: 'TEMPLATE_VERSION_DRAFT_SAVE',
       entityType: 'TemplateVersion',
