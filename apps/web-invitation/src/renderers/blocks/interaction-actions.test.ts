@@ -6,8 +6,6 @@ import {
   buildWhatsappUrl,
   buildMapsUrl,
   buildIcs,
-  legacyInteraction,
-  effectiveInteraction,
   pressClassNames,
 } from './interaction-actions';
 
@@ -79,22 +77,19 @@ test('buildIcs', () => {
   assert.ok(noEnd && noEnd.includes('DTEND:'));
 });
 
-test('legacyInteraction', () => {
-  assert.deepStrictEqual(legacyInteraction('open-cover'), { action: 'openInvitation' });
-  assert.strictEqual(legacyInteraction('scroll-rsvp'), null);
-  assert.strictEqual(legacyInteraction('scroll-map'), null);
-  assert.strictEqual(legacyInteraction('none'), null);
-  assert.strictEqual(legacyInteraction(undefined), null);
-});
-
-test('effectiveInteraction', () => {
-  const el = { interaction: { action: 'maps' as const, query: 'x' }, buttonAction: 'open-cover' };
-  assert.deepStrictEqual(effectiveInteraction(el, 1), { action: 'openInvitation' });
-  assert.deepStrictEqual(effectiveInteraction({ interaction: el.interaction }, 1), null);
-  assert.deepStrictEqual(effectiveInteraction(el, 2), el.interaction);
-  assert.deepStrictEqual(effectiveInteraction({ buttonAction: 'open-cover' }, 2), { action: 'openInvitation' });
-  assert.strictEqual(effectiveInteraction({ buttonAction: 'none' }, 2), null);
-  assert.strictEqual(effectiveInteraction({ buttonAction: 'scroll-rsvp' }, 2), null);
+test('buildIcs all-day: VALUE=DATE start and the next day as end', () => {
+  const ics = buildIcs({ title: 'Nikah', startIso: '2026-12-31T00:00:00.000Z', allDay: true });
+  assert.ok(ics);
+  assert.ok(ics.includes('DTSTART;VALUE=DATE:20261231'));
+  assert.ok(ics.includes('DTEND;VALUE=DATE:20270101'));
+  assert.ok(!ics.includes('DTSTART:'));
+  const dateLines = ics.split('\r\n').filter((l) => l.startsWith('DTSTART') || l.startsWith('DTEND'));
+  assert.equal(dateLines.length, 2);
+  assert.ok(dateLines.every((l) => !l.includes('T000000Z')), 'no midnight-UTC timed event');
+  // The end hint is ignored in all-day mode.
+  const withEnd = buildIcs({ title: 'x', startIso: '2026-12-19T00:00:00.000Z', endIso: '2026-12-25T00:00:00.000Z', allDay: true });
+  assert.ok(withEnd && withEnd.includes('DTEND;VALUE=DATE:20261220'));
+  assert.strictEqual(buildIcs({ title: 'x', startIso: null, allDay: true }), null);
 });
 
 test('pressClassNames', () => {

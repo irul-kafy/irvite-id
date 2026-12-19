@@ -7,11 +7,40 @@ export interface InteractionEventInfo {
   /** ISO start, or null when the event has no usable date. */
   startIso: string | null;
   endIso?: string | null;
+  /** Date-only event (no ceremony time): the calendar file gets an all-day event. */
+  allDay?: boolean;
   /** Venue and address joined; empty when unknown. */
   location: string;
 }
 
 export type ToastTone = 'success' | 'error';
+
+/** Duration of the cover exit transition; the cover unmounts when it ends. */
+export const COVER_EXIT_MS = 680;
+/** A jump from a closed cover scrolls once the cover is gone and the page has re-rendered. */
+export const JUMP_AFTER_COVER_MS = COVER_EXIT_MS + 120;
+
+/**
+ * Calendar dates for an interaction: the ceremony start (and end) when known, else the event date as an
+ * all-day event, else none.
+ */
+export function interactionEventDates(
+  ceremonyStartEpoch: number | null,
+  ceremonyEndEpoch: number | null,
+  eventDate: string | null | undefined,
+): { startIso: string | null; endIso: string | null; allDay: boolean } {
+  if (ceremonyStartEpoch !== null) {
+    return {
+      startIso: new Date(ceremonyStartEpoch).toISOString(),
+      endIso: ceremonyEndEpoch !== null ? new Date(ceremonyEndEpoch).toISOString() : null,
+      allDay: false,
+    };
+  }
+  if (eventDate && Number.isFinite(Date.parse(eventDate))) {
+    return { startIso: eventDate, endIso: null, allDay: true };
+  }
+  return { startIso: null, endIso: null, allDay: false };
+}
 
 /** Side effects the invitation page provides; injected so the action logic stays testable. */
 export interface InteractionRuntime {
@@ -23,6 +52,10 @@ export interface InteractionRuntime {
   copyText(text: string): Promise<boolean>;
   downloadFile(name: string, content: string, mimeType: string): void;
   event: InteractionEventInfo;
+  /** The public cover is still showing: a jump opens it first. */
+  coverClosed?: boolean;
+  /** Timer used to delay the jump until the cover is gone; defaults to `setTimeout`. */
+  schedule?(fn: () => void, ms: number): void;
 }
 
 const ACTION_LABELS: Record<InteractionAction, string> = {
@@ -49,9 +82,19 @@ export async function runInteraction(interaction: NormalizedInteraction, rt: Int
     case 'openInvitation':
       rt.openCover();
       return;
-    case 'jumpToBlock':
-      if (interaction.blockId) rt.jumpToBlock(interaction.blockId);
+    case 'jumpToBlock': {
+      const blockId = interaction.blockId;
+      if (!blockId) return;
+      if (rt.coverClosed) {
+        // The target sits behind the cover: open it, then scroll once it has gone.
+        rt.openCover();
+        const schedule = rt.schedule ?? ((fn: () => void, ms: number) => void setTimeout(fn, ms));
+        schedule(() => rt.jumpToBlock(blockId), JUMP_AFTER_COVER_MS);
+        return;
+      }
+      rt.jumpToBlock(blockId);
       return;
+    }
     case 'openLink': {
       const url = interaction.url ? safeHttpsUrl(interaction.url) : null;
       if (url) rt.openUrl(url);
@@ -89,6 +132,7 @@ export async function runInteraction(interaction: NormalizedInteraction, rt: Int
         title: rt.event.title,
         startIso: rt.event.startIso,
         endIso: rt.event.endIso,
+        allDay: rt.event.allDay,
         location: rt.event.location || undefined,
       });
       if (!ics) {

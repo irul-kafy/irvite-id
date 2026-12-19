@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import {
+  COVER_EXIT_MS,
+  interactionEventDates,
   interactionLabel,
   runInteraction,
   scrollToBlock,
@@ -60,6 +62,52 @@ test('runInteraction: openInvitation, jumpToBlock, zoomPhoto', async () => {
   assert.deepEqual(calls, ['cover', 'jump:b1', 'zoom']);
 });
 
+test('runInteraction: jumpToBlock on a closed cover opens it first, then scrolls after the exit transition', async () => {
+  const scheduled: Array<{ fn: () => void; ms: number }> = [];
+  const { rt, calls } = fakeRuntime({
+    coverClosed: true,
+    schedule: (fn, ms) => {
+      scheduled.push({ fn, ms });
+    },
+  });
+  await runInteraction({ action: 'jumpToBlock', blockId: 'b2' }, rt);
+  assert.deepEqual(calls, ['cover']);
+  assert.equal(scheduled.length, 1);
+  assert.ok(scheduled[0].ms > COVER_EXIT_MS, 'scrolls only after the cover has gone');
+  scheduled[0].fn();
+  assert.deepEqual(calls, ['cover', 'jump:b2']);
+  // An open cover (or no cover) jumps right away.
+  const open = fakeRuntime({ coverClosed: false });
+  await runInteraction({ action: 'jumpToBlock', blockId: 'b2' }, open.rt);
+  assert.deepEqual(open.calls, ['jump:b2']);
+  // No blockId: nothing, not even the cover.
+  const empty = fakeRuntime({ coverClosed: true, schedule: () => assert.fail('no schedule') });
+  await runInteraction({ action: 'jumpToBlock' }, empty.rt);
+  assert.deepEqual(empty.calls, []);
+});
+
+test('interactionEventDates: ceremony time wins; a date-only event date is all-day; nothing is null', () => {
+  const start = Date.UTC(2026, 11, 19, 3, 0);
+  const end = Date.UTC(2026, 11, 19, 5, 0);
+  assert.deepEqual(interactionEventDates(start, end, '2026-12-19T00:00:00.000Z'), {
+    startIso: '2026-12-19T03:00:00.000Z',
+    endIso: '2026-12-19T05:00:00.000Z',
+    allDay: false,
+  });
+  assert.deepEqual(interactionEventDates(start, null, null), {
+    startIso: '2026-12-19T03:00:00.000Z',
+    endIso: null,
+    allDay: false,
+  });
+  assert.deepEqual(interactionEventDates(null, end, '2026-12-19T00:00:00.000Z'), {
+    startIso: '2026-12-19T00:00:00.000Z',
+    endIso: null,
+    allDay: true,
+  });
+  assert.deepEqual(interactionEventDates(null, null, 'bukan tanggal'), { startIso: null, endIso: null, allDay: false });
+  assert.deepEqual(interactionEventDates(null, null, undefined), { startIso: null, endIso: null, allDay: false });
+});
+
 test('runInteraction: openLink re-validates https at runtime', async () => {
   const { rt, calls } = fakeRuntime();
   await runInteraction({ action: 'openLink', url: 'https://example.com/a' }, rt);
@@ -110,6 +158,12 @@ test('runInteraction: addToCalendar downloads an .ics, or toasts when there is n
   const { rt, calls } = fakeRuntime();
   await runInteraction({ action: 'addToCalendar' }, rt);
   assert.deepEqual(calls, ['download:undangan.ics:true']);
+  const allDay = fakeRuntime({
+    event: { title: 'x', startIso: '2026-12-19T00:00:00.000Z', allDay: true, location: '' },
+    downloadFile: (_name, content) => allDay.calls.push(content.includes('DTSTART;VALUE=DATE:20261219') ? 'allday' : 'timed'),
+  });
+  await runInteraction({ action: 'addToCalendar' }, allDay.rt);
+  assert.deepEqual(allDay.calls, ['allday']);
   const none = fakeRuntime({ event: { title: 'x', startIso: null, location: '' } });
   await runInteraction({ action: 'addToCalendar' }, none.rt);
   assert.deepEqual(none.calls, ['toast:error:Tanggal acara belum diisi']);

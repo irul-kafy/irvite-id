@@ -11,7 +11,7 @@ import { autoDesignHeightPx, blockHeightPx, columnWidth, freeElementBox, layoutS
 import { BlockBackground, type ResolvedVideoAsset } from './BlockBackground';
 import { ElementMotion } from './ElementMotion';
 import { InteractiveElement } from './InteractiveElement';
-import { interactionLabel } from './interaction-handlers';
+import { COVER_EXIT_MS, interactionLabel } from './interaction-handlers';
 import type { NormalizedInteraction } from '../../utils/config-normalizer';
 import { rotatedBounds, type SnapGuide } from './snap-math';
 import { elementHeightPx, measureElementHeights } from './group-drag';
@@ -170,7 +170,11 @@ export interface BlocksRendererProps {
   /** Studio "Coba" mode: interactions run inside the preview. Ignored outside the preview. */
   interactionsLive?: boolean;
   /** Runs an element's click action; `openCover` plays the cover exit transition first. */
-  onInteraction?(el: NormalizedBlockElement, interaction: NormalizedInteraction, ctx: { openCover: () => void }): void;
+  onInteraction?(
+    el: NormalizedBlockElement,
+    interaction: NormalizedInteraction,
+    ctx: { openCover: () => void; coverClosed: boolean },
+  ): void;
 }
 
 /**
@@ -336,7 +340,7 @@ function BlockView({
         live={!isPreview || interactionsLive}
         label={interactionLabel(interaction, el.kind === 'text' && el.bindingKey === 'none' ? el.text : undefined)}
         nativeButton={el.kind === 'button'}
-        onTrigger={() => onInteraction?.(el, interaction, { openCover })}
+        onTrigger={() => onInteraction?.(el, interaction, { openCover, coverClosed: hasCover && !isOpened })}
       >
         {motion}
       </InteractiveElement>
@@ -491,7 +495,7 @@ export function BlocksRenderer(props: BlocksRendererProps) {
     setTimeout(() => {
       onOpenCover();
       setExiting(false);
-    }, 680);
+    }, COVER_EXIT_MS);
   }, [onOpenCover]);
 
   useEffect(() => {

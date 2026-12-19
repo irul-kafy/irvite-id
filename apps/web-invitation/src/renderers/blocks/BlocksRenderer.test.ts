@@ -1058,4 +1058,17 @@ describe('Fase D1 fix: page toast tone and live region', () => {
     // The music toast (not persistent) still renders nothing while hidden.
     assert.equal(renderToStaticMarkup(React.createElement(Toast, { message: '', visible: false })), '');
   });
+
+  it('the page toast live region is revision 2 only (revision-1 pages keep their markup)', () => {
+    const pageFor = (renderRevision: 1 | 2) =>
+      render({
+        data: {
+          event: baseEvent,
+          template: { themeCode: 'GENERIC', config: { ...blocksConfig([coverBlock]), renderRevision }, assets },
+        },
+      });
+    assert.doesNotMatch(pageFor(1), /gt-toast-live/);
+    assert.doesNotMatch(render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config: blocksConfig([coverBlock]), assets } } }), /gt-toast-live/);
+    assert.match(pageFor(2), /class="gt-toast-live" role="status" aria-live="polite"/);
+  });
 });

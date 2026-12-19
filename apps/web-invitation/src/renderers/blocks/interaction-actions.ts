@@ -68,20 +68,37 @@ function parseIso(iso: string | null | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+function icsDate(d: Date): string {
+  return d.toISOString().slice(0, 10).replace(/-/g, '');
+}
+
+/**
+ * Builds a VCALENDAR with one event. `allDay` makes a date-only event (`VALUE=DATE`, the UTC date of
+ * `startIso`, ending the next day) instead of a timed one; `endIso` is ignored then.
+ */
 export function buildIcs(ev: {
   title: string;
   startIso: string | null;
   endIso?: string | null;
+  allDay?: boolean;
   location?: string;
   description?: string;
 }): string | null {
   const start = parseIso(ev.startIso);
   if (!start) return null;
-  const parsedEnd = parseIso(ev.endIso);
-  const end = parsedEnd && parsedEnd.getTime() > start.getTime()
-    ? parsedEnd
-    : new Date(start.getTime() + 2 * 60 * 60 * 1000);
   const stamp = icsStamp(start);
+  let dateLines: string[];
+  if (ev.allDay) {
+    const day = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate()));
+    const nextDay = new Date(day.getTime() + 24 * 60 * 60 * 1000);
+    dateLines = [`DTSTART;VALUE=DATE:${icsDate(day)}`, `DTEND;VALUE=DATE:${icsDate(nextDay)}`];
+  } else {
+    const parsedEnd = parseIso(ev.endIso);
+    const end = parsedEnd && parsedEnd.getTime() > start.getTime()
+      ? parsedEnd
+      : new Date(start.getTime() + 2 * 60 * 60 * 1000);
+    dateLines = [`DTSTART:${icsStamp(start)}`, `DTEND:${icsStamp(end)}`];
+  }
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -90,27 +107,13 @@ export function buildIcs(ev: {
     'BEGIN:VEVENT',
     `UID:${stamp}-${ev.title.replace(/[^a-zA-Z0-9]/g, '').slice(0, 40) || 'event'}@irvite.id`,
     `DTSTAMP:${stamp}`,
-    `DTSTART:${icsStamp(start)}`,
-    `DTEND:${icsStamp(end)}`,
+    ...dateLines,
     `SUMMARY:${icsEscape(ev.title)}`,
   ];
   if (ev.location) lines.push(`LOCATION:${icsEscape(ev.location)}`);
   if (ev.description) lines.push(`DESCRIPTION:${icsEscape(ev.description)}`);
   lines.push('END:VEVENT', 'END:VCALENDAR');
   return lines.join('\r\n');
-}
-
-/** Old buttons: only `open-cover` maps; scroll actions keep their previous code path. */
-export function legacyInteraction(buttonAction: string | undefined): ElementInteraction | null {
-  return buttonAction === 'open-cover' ? { action: 'openInvitation' } : null;
-}
-
-export function effectiveInteraction(
-  el: { interaction?: ElementInteraction; buttonAction?: string },
-  revision: 1 | 2,
-): ElementInteraction | null {
-  if (revision === 2 && el.interaction) return el.interaction;
-  return legacyInteraction(el.buttonAction);
 }
 
 export function pressClassNames(i: ElementInteraction): string {

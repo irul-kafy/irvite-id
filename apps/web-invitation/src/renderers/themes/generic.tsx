@@ -48,6 +48,7 @@ import { GalleryLightbox } from '../blocks/GalleryLightbox';
 import {
   copyToClipboard,
   downloadTextFile,
+  interactionEventDates,
   openUrlInNewTab,
   runInteraction,
   scrollToBlock,
@@ -1053,20 +1054,14 @@ export default function GenericTheme({
   const ceremonyEndEpoch = parseTargetEpoch(ceremonyText('endDateTime') || null, interactionTimeZone);
   const interactionEvent: InteractionEventInfo = {
     title: displayCoupleTitle,
-    startIso:
-      ceremonyStartEpoch !== null
-        ? new Date(ceremonyStartEpoch).toISOString()
-        : event.eventDate && Number.isFinite(Date.parse(event.eventDate))
-          ? event.eventDate
-          : null,
-    endIso: ceremonyStartEpoch !== null && ceremonyEndEpoch !== null ? new Date(ceremonyEndEpoch).toISOString() : null,
+    ...interactionEventDates(ceremonyStartEpoch, ceremonyEndEpoch, event.eventDate),
     location: [bindingContext.locationName, bindingContext.locationAddress].filter(Boolean).join(', '),
   };
 
   const handleInteraction = (
     el: NormalizedBlockElement,
     interaction: NormalizedInteraction,
-    ctx: { openCover: () => void },
+    ctx: { openCover: () => void; coverClosed: boolean },
   ) => {
     // The studio canvas is inert unless Coba is on (BlocksRenderer also never triggers then).
     if (isPreview && !cobaMode) return;
@@ -1084,6 +1079,7 @@ export default function GenericTheme({
       copyText: copyToClipboard,
       downloadFile: downloadTextFile,
       event: interactionEvent,
+      coverClosed: ctx.coverClosed,
     });
   };
 
@@ -1611,8 +1607,10 @@ export default function GenericTheme({
             ['--gt-radius' as string]: radiusPx,
           }}
         >
-          {/* First child, so the markup after the last block stays as before. */}
-          <Toast message={pageToast.message} visible={pageToast.visible} tone={pageToast.tone} persistent />
+          {/* First child, so the markup after the last block stays as before; revision 2 only. */}
+          {config.renderRevision === 2 && (
+            <Toast message={pageToast.message} visible={pageToast.visible} tone={pageToast.tone} persistent />
+          )}
           <BlocksRenderer
             blocks={config.blocks}
             renderRevision={config.renderRevision}
