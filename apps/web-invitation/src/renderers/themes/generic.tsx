@@ -1004,6 +1004,7 @@ export default function GenericTheme({
   }
   const validPopupIds = popupBlockIds(d2Blocks);
   // A popup deleted, hidden or turned into another kind while open closes instead of lingering as stale state.
+  // Guarded derived-state reset during render (React's "adjusting state when a prop changes"): it runs once, then the guard is false.
   if (openPopup !== null && keepValidOpenPopup(openPopup, validPopupIds) === null) setOpenPopup(null);
 
   // `zoomPhoto`: one photo in the shared fullscreen viewer.

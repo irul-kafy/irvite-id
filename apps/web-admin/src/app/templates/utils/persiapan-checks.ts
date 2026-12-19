@@ -65,20 +65,40 @@ export function interactionWarnings(config: TemplateConfigV1): string[] {
 }
 
 /**
- * Non-blocking readiness warnings for popups and show/hide (Fase D2). Layer-hidden elements are never
- * rendered, so they neither open a popup, nor count as a toggle target, nor as a trigger.
- * - a popup that no visible element outside it opens;
+ * Non-blocking readiness warnings for popups and show/hide (Fase D2). Layer-hidden elements and every
+ * element of a hidden block are never rendered, so they neither open a popup, nor count as a toggle
+ * target, nor as a trigger. A popup is reachable when a rendered element in a visible flow block opens
+ * it, or a rendered element inside another reachable popup does; only reachable popups count as places
+ * where an opener or a toggle trigger can be pressed.
+ * - a popup that cannot be reached;
  * - a toggle action whose targets are empty or missing (one line per element, by name);
- * - a startHidden element that no other visible element shows (one line);
+ * - a startHidden element that no other reachable element shows (one line);
  * - an openPopup action pointing at a popup that no longer exists (one line).
  */
 export function popupWarnings(config: TemplateConfigV1): string[] {
   const blocks = config.blocks ?? [];
   const popupIds = new Set(blocks.filter((b) => b.kind === 'popup' && !b.hidden).map((b) => b.id));
   const renderedIds = new Set<string>();
-  for (const block of blocks) for (const e of block.elements) if (!e.hidden) renderedIds.add(e.id);
+  for (const block of blocks) {
+    if (block.hidden) continue;
+    for (const e of block.elements) if (!e.hidden) renderedIds.add(e.id);
+  }
 
-  const opened = new Set<string>();
+  // Reachability: flow blocks are always reachable when visible; popups once something reachable opens them.
+  const reachable = new Set(blocks.filter((b) => b.kind !== 'popup' && !b.hidden).map((b) => b.id));
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const block of blocks) {
+      if (!reachable.has(block.id)) continue;
+      for (const e of block.elements) {
+        const target = e.interaction?.action === 'openPopup' ? e.interaction.popupBlockId : undefined;
+        if (e.hidden || !target || !popupIds.has(target) || reachable.has(target)) continue;
+        reachable.add(target);
+        grew = true;
+      }
+    }
+  }
+
   const shown = new Set<string>();
   const missingTargets: string[] = [];
   let danglingPopup = false;
@@ -87,28 +107,28 @@ export function popupWarnings(config: TemplateConfigV1): string[] {
       const it = e.interaction;
       if (!it) continue;
       if (it.action === 'openPopup') {
-        if (!it.popupBlockId) continue;
-        if (!popupIds.has(it.popupBlockId)) danglingPopup = true;
-        else if (!e.hidden && it.popupBlockId !== block.id) opened.add(it.popupBlockId);
+        if (it.popupBlockId && !popupIds.has(it.popupBlockId)) danglingPopup = true;
       } else if (it.action === 'toggleElements') {
         const targets = it.targetIds ?? [];
         if (targets.length === 0 || targets.some((id) => !renderedIds.has(id))) {
           missingTargets.push(`Target tampil/sembunyi tidak ditemukan pada "${e.label?.trim() || 'Elemen'}"`);
         }
-        if (!e.hidden) for (const id of targets) if (id !== e.id) shown.add(id);
+        if (!e.hidden && reachable.has(block.id)) for (const id of targets) if (id !== e.id) shown.add(id);
       }
     }
   }
 
   const out: string[] = [];
   for (const block of blocks) {
-    if (block.kind === 'popup' && popupIds.has(block.id) && !opened.has(block.id)) {
+    if (block.kind === 'popup' && popupIds.has(block.id) && !reachable.has(block.id)) {
       out.push(`Popup "${block.label?.trim() || 'Popup'}" belum punya pembuka`);
     }
   }
   out.push(...missingTargets);
-  const orphan = blocks.some((b) => b.elements.some((e) => !e.hidden && e.startHidden && !shown.has(e.id)));
+  const orphan = blocks.some(
+    (b) => !b.hidden && b.elements.some((e) => !e.hidden && e.startHidden && !shown.has(e.id)),
+  );
   if (orphan) out.push('Elemen awal tersembunyi tanpa pemicu');
   if (danglingPopup) out.push('Ada elemen yang membuka popup yang sudah dihapus');
-  return [...new Set(out)];
+  return out;
 }

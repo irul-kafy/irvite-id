@@ -202,3 +202,44 @@ test('interactionWarnings: a jump to a popup block counts as dangling (popups ar
   const withPopup = { ...cfg, blocks: [...cfg.blocks!, { ...createBlock('popup'), id: 'blk_pop' }] };
   assert.ok(interactionWarnings(withPopup).includes('Ada elemen yang menuju bagian yang sudah dihapus'));
 });
+
+test('popupWarnings: hidden blocks render nothing, popups need a reachable opener, one line per element (Fase D2)', () => {
+  const cfg = withCoverElements([], 2);
+  const pop = (id: string, label: string, elements: CanvasElement[] = []) => ({ ...createBlock('popup'), id, label, elements });
+  const t = (id: string, extra: Partial<CanvasElement> = {}) => button({ id, kind: 'text', buttonAction: undefined, label: id, ...extra });
+  const opener = (id: string, popupBlockId: string) =>
+    button({ id, buttonAction: undefined, interaction: { action: 'openPopup', popupBlockId } });
+  const toggler = (id: string, label: string, targetIds: string[]) =>
+    button({ id, label, buttonAction: undefined, interaction: { action: 'toggleElements', targetIds } });
+
+  const config: TemplateConfigV1 = {
+    ...cfg,
+    blocks: [
+      ...cfg.blocks!,
+      { ...createBlock('custom'), id: 'blk_page', elements: [opener('o1', 'blk_a'), toggler('tg1', 'Tombol', ['inHiddenBlock']), toggler('tg2', 'Tombol', ['gone'])] },
+      // A hidden block: its opener, its toggle trigger and its elements as targets do not count.
+      {
+        ...createBlock('custom'),
+        id: 'blk_hidden',
+        hidden: true,
+        elements: [opener('o2', 'blk_c'), t('inHiddenBlock'), toggler('tg3', 'Pemicu tersembunyi', ['secret'])],
+      },
+      { ...createBlock('custom'), id: 'blk_page2', elements: [t('secret', { startHidden: true })] },
+      // blk_a is opened from the page, blk_b from inside blk_a: both reachable.
+      pop('blk_a', 'A', [opener('o3', 'blk_b')]),
+      pop('blk_b', 'B'),
+      // blk_d opens blk_e, but nothing reachable opens blk_d: both unreachable.
+      pop('blk_c', 'C'),
+      pop('blk_d', 'D', [opener('o4', 'blk_e')]),
+      pop('blk_e', 'E'),
+    ],
+  };
+  assert.deepStrictEqual(popupWarnings(config), [
+    'Popup "C" belum punya pembuka',
+    'Popup "D" belum punya pembuka',
+    'Popup "E" belum punya pembuka',
+    'Target tampil/sembunyi tidak ditemukan pada "Tombol"',
+    'Target tampil/sembunyi tidak ditemukan pada "Tombol"',
+    'Elemen awal tersembunyi tanpa pemicu',
+  ]);
+});
