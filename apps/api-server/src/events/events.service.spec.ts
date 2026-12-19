@@ -1581,4 +1581,54 @@ describe('EventsService', () => {
       );
     });
   });
+
+  describe('public draft content sanitizing (M5)', () => {
+    type Sanitizer = (
+      raw: Record<string, unknown>,
+      themeCode: string,
+    ) => Record<string, unknown>;
+    const sanitize = (raw: Record<string, unknown>) =>
+      (
+        service as unknown as { sanitizeClientDraftContent: Sanitizer }
+      ).sanitizeClientDraftContent(raw, 'ROYAL_VELVET');
+
+    it('strips HTML angle brackets and control characters from partner names', () => {
+      const out = sanitize({
+        partnerOneName: '<img src=x onerror=alert(1)>',
+        partnerTwoName: 'Juli\u0000et\n',
+      });
+      expect(out.partnerOneName).toBe('img src=x onerror=alert(1)');
+      expect(out.partnerTwoName).toBe('Juliet');
+    });
+
+    it('strips HTML angle brackets from gift account fields', () => {
+      const out = sanitize({
+        partnerOneName: 'Romeo',
+        partnerTwoName: 'Juliet',
+        giftAccounts: [
+          {
+            bankName: '<b>BCA</b>',
+            accountNumber: '123<script>',
+            accountHolder: 'Romeo <svg onload=x>',
+          },
+        ],
+      });
+      expect(out.giftAccounts).toEqual([
+        {
+          bankName: 'bBCA/b',
+          accountNumber: '123script',
+          accountHolder: 'Romeo svg onload=x',
+        },
+      ]);
+    });
+
+    it('keeps valid names unchanged', () => {
+      const out = sanitize({
+        partnerOneName: "Siti Nur'aini",
+        partnerTwoName: 'Bagas & Co.',
+      });
+      expect(out.partnerOneName).toBe("Siti Nur'aini");
+      expect(out.partnerTwoName).toBe('Bagas & Co.');
+    });
+  });
 });

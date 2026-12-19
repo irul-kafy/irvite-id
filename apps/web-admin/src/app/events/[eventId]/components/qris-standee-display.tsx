@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { fetchAllEventMedia } from './media-manager';
 import { deleteMediaItem, type MediaItem } from './media-slot-card';
+import { escapeHtml } from '../../../../utils/escape-html';
 
 export type StandeeSizeKey = 'A5' | 'A6' | '5R';
 export type StandeeThemeKey =
@@ -206,6 +207,344 @@ export function extractStandeeGiftAccounts(
     .filter((acc) => acc.bankName || acc.accountNumber);
 }
 
+export interface StandeePrintOptions {
+  sizeKey: StandeeSizeKey;
+  themeKey: StandeeThemeKey;
+  headline: string;
+  subheadline: string;
+  coupleLabel: string;
+  formattedDate: string;
+  qrisImageUrl: string | null;
+  /** Accounts to print (already filtered by the "show bank accounts" toggle). */
+  accounts: GiftAccountEntry[];
+}
+
+/**
+ * Builds the standalone print document for the QRIS standee. Every
+ * user-controlled value (names, bank data, texts) is HTML-escaped because the
+ * document is written into a popup that runs in the admin origin.
+ */
+export function buildStandeePrintHtml({
+  sizeKey,
+  themeKey,
+  headline,
+  subheadline,
+  coupleLabel,
+  formattedDate,
+  qrisImageUrl,
+  accounts: rawAccounts,
+}: StandeePrintOptions): string {
+  const palette = STANDEE_THEMES[themeKey];
+  const sizeSpec = STANDEE_SIZES[sizeKey];
+  const accounts = rawAccounts.slice(0, 2);
+  const hasAccounts = accounts.length > 0;
+  const isTwoAccounts = accounts.length >= 2;
+  const safeCoupleLabel = escapeHtml(coupleLabel);
+
+  const printQrSizeMm = isTwoAccounts
+    ? sizeKey === 'A6'
+      ? 40
+      : sizeKey === '5R'
+        ? 52
+        : 66
+    : hasAccounts
+      ? sizeKey === 'A6'
+        ? 44
+        : sizeKey === '5R'
+          ? 56
+          : 70
+      : sizeKey === 'A6'
+        ? 50
+        : sizeKey === '5R'
+          ? 62
+          : 74;
+
+  const accountsHtml =
+    hasAccounts
+      ? `<div class="accounts-wrap">
+          <div class="accounts-divider"><span>Atau Transfer Bank</span></div>
+          <div class="accounts">
+            ${accounts
+              .map(
+                (acc) => `
+              <div class="account-pill">
+                <span><strong>${escapeHtml(acc.bankName)}</strong> &bull; <span class="acc-num">${escapeHtml(acc.accountNumber)}</span></span>
+                <span class="acc-holder">a.n. ${escapeHtml(acc.accountHolder)}</span>
+              </div>`,
+              )
+              .join('')}
+          </div>
+        </div>`
+      : '';
+
+  return `<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<title>Cetak Pajangan QRIS ${sizeKey} - ${safeCoupleLabel}</title>
+<style>
+  @page {
+    size: ${sizeSpec.widthMm}mm ${sizeSpec.heightMm}mm;
+    margin: 0;
+  }
+  * {
+    box-sizing: border-box;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body {
+    margin: 0;
+    padding: 16px;
+    background: #1e293b;
+    font-family: 'Georgia', 'Times New Roman', serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+  }
+  .print-toolbar {
+    background: #ffffff;
+    color: #0f172a;
+    padding: 10px 18px;
+    border-radius: 999px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 13px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+  }
+  .print-toolbar button {
+    background: #0f172a;
+    color: #ffffff;
+    border: none;
+    padding: 7px 16px;
+    border-radius: 999px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .standee-sheet {
+    width: ${sizeSpec.widthMm}mm;
+    height: ${sizeSpec.heightMm}mm;
+    background: ${palette.bgGradient};
+    color: ${palette.textColor};
+    padding: ${sizeKey === 'A6' ? '8mm 7mm' : '11mm 9mm'};
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: ${sizeKey === 'A6' ? (isTwoAccounts ? '2.8mm' : '3.8mm') : (isTwoAccounts ? '4.2mm' : '5.5mm')};
+    align-items: center;
+    text-align: center;
+    overflow: hidden;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+  }
+  .frame-outer {
+    position: absolute;
+    inset: 4.5mm;
+    border: 1.5px solid ${palette.borderOuter};
+    border-radius: 3.5mm;
+    pointer-events: none;
+  }
+  .frame-inner {
+    position: absolute;
+    inset: 6mm;
+    border: 1px solid ${palette.borderInner};
+    border-radius: 2.5mm;
+    pointer-events: none;
+  }
+  .top-header {
+    position: relative;
+    z-index: 2;
+  }
+  .ornament {
+    font-size: ${sizeKey === 'A6' ? '14pt' : '18pt'};
+    color: ${palette.accentColor};
+    line-height: 1;
+    margin-bottom: ${sizeKey === 'A6' ? '1.2mm' : '2mm'};
+  }
+  .badge {
+    display: inline-block;
+    background: ${palette.badgeBg};
+    color: ${palette.badgeText};
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: ${sizeKey === 'A6' ? '7pt' : '8.5pt'};
+    font-weight: 800;
+    letter-spacing: 0.22em;
+    padding: ${sizeKey === 'A6' ? '1.1mm 3.8mm' : '1.4mm 4.8mm'};
+    border-radius: 999px;
+    text-transform: uppercase;
+    margin-bottom: ${sizeKey === 'A6' ? '2mm' : '3mm'};
+  }
+  .couple-name {
+    font-size: ${sizeKey === 'A6' ? (isTwoAccounts ? '17pt' : '19pt') : sizeKey === '5R' ? (isTwoAccounts ? '21pt' : '23pt') : (isTwoAccounts ? '26pt' : '29pt')};
+    font-weight: 700;
+    color: ${palette.titleColor};
+    margin: 0;
+    line-height: 1.15;
+  }
+  .event-date {
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: ${sizeKey === 'A6' ? '7.5pt' : sizeKey === '5R' ? '8.5pt' : '9.5pt'};
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: ${palette.mutedColor};
+    margin-top: ${sizeKey === 'A6' ? '1.2mm' : '2mm'};
+  }
+  .qr-box {
+    position: relative;
+    z-index: 2;
+    background: #ffffff;
+    padding: ${sizeKey === 'A6' ? '3.5mm' : '5mm'};
+    border-radius: 3.5mm;
+    border: 1.8px solid ${palette.borderOuter};
+    box-shadow: 0 10px 28px rgba(0,0,0,0.28);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .qr-box img {
+    width: ${printQrSizeMm}mm;
+    height: ${printQrSizeMm}mm;
+    object-fit: contain;
+    display: block;
+  }
+  .qris-caption {
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: ${sizeKey === 'A6' ? '6.5pt' : '7.8pt'};
+    font-weight: 800;
+    letter-spacing: 0.18em;
+    color: #0f172a;
+    margin-top: ${sizeKey === 'A6' ? '1.4mm' : '2.2mm'};
+    text-transform: uppercase;
+  }
+  .subheadline {
+    position: relative;
+    z-index: 2;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: ${sizeKey === 'A6' ? '7.8pt' : sizeKey === '5R' ? '8.8pt' : '10pt'};
+    line-height: 1.42;
+    color: ${palette.textColor};
+    opacity: 0.9;
+    max-width: 90%;
+    margin: 0 auto;
+  }
+  .accounts-wrap {
+    position: relative;
+    z-index: 2;
+    width: 92%;
+    display: flex;
+    flex-direction: column;
+    gap: ${sizeKey === 'A6' ? '1.8mm' : '2.5mm'};
+  }
+  .accounts-divider {
+    display: flex;
+    align-items: center;
+    gap: 3mm;
+    color: ${palette.accentColor};
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: ${sizeKey === 'A6' ? '6pt' : '7pt'};
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    opacity: 0.9;
+  }
+  .accounts-divider::before,
+  .accounts-divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: ${palette.borderInner};
+  }
+  .accounts {
+    display: flex;
+    flex-direction: column;
+    gap: ${sizeKey === 'A6' ? '1.4mm' : '2mm'};
+    width: 100%;
+  }
+  .account-pill {
+    background: ${palette.cardBg};
+    border: 1px solid ${palette.borderInner};
+    border-radius: 2.2mm;
+    padding: ${sizeKey === 'A6' ? '1.6mm 3mm' : '2.2mm 3.8mm'};
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: ${sizeKey === 'A6' ? '7.5pt' : sizeKey === '5R' ? '8.5pt' : '9.5pt'};
+    color: ${palette.textColor};
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+  .account-pill strong {
+    color: ${palette.accentColor};
+  }
+  .account-pill .acc-num {
+    font-weight: 700;
+    letter-spacing: 0.03em;
+  }
+  .account-pill .acc-holder {
+    color: ${palette.mutedColor};
+    font-size: ${sizeKey === 'A6' ? '6.6pt' : sizeKey === '5R' ? '7.5pt' : '8.5pt'};
+    white-space: nowrap;
+  }
+  .footer-brand {
+    position: relative;
+    z-index: 2;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: ${sizeKey === 'A6' ? '6.2pt' : '7.4pt'};
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: ${palette.mutedColor};
+    margin-top: ${sizeKey === 'A6' ? '1mm' : '1.5mm'};
+  }
+  .footer-brand strong {
+    color: ${palette.accentColor};
+  }
+  @media print {
+    body {
+      background: transparent;
+      padding: 0;
+    }
+    .print-toolbar {
+      display: none !important;
+    }
+    .standee-sheet {
+      box-shadow: none;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="print-toolbar">
+  <span>Ukuran Cetak: <strong>${sizeSpec.label}</strong></span>
+  <button onclick="window.print()">Cetak / Simpan PDF</button>
+</div>
+<div class="standee-sheet">
+  <div class="frame-outer"></div>
+  <div class="frame-inner"></div>
+  <div class="top-header">
+    <div class="ornament">${palette.ornamentSymbol}</div>
+    <div class="badge">${escapeHtml(headline)}</div>
+    <h1 class="couple-name">${safeCoupleLabel}</h1>
+    ${formattedDate ? `<div class="event-date">${escapeHtml(formattedDate)}</div>` : ''}
+  </div>
+  <div class="qr-box">
+    ${qrisImageUrl
+      ? `<img src="${escapeHtml(qrisImageUrl)}" alt="Barcode QRIS ${safeCoupleLabel}" />`
+      : `<div style="width:${printQrSizeMm}mm;height:${printQrSizeMm}mm;display:flex;align-items:center;justify-content:center;color:#64748b;font-family:sans-serif;font-size:8.5pt;">Belum ada QRIS</div>`
+    }
+    <div class="qris-caption">QRIS &bull; All Payment Supported</div>
+  </div>
+  <p class="subheadline">${escapeHtml(subheadline)}</p>
+  ${accountsHtml}
+  <div class="footer-brand">Terima Kasih Atas Doa Restu Anda &bull; <strong>IRVITE.ID</strong></div>
+</div>
+</body>
+</html>`;
+}
+
 interface QrisStandeeDisplayProps {
   eventId: string;
   eventTitle: string;
@@ -378,309 +717,16 @@ export function QrisStandeeDisplay({
       return;
     }
 
-    const printQrSizeMm = isTwoAccounts
-      ? sizeKey === 'A6'
-        ? 40
-        : sizeKey === '5R'
-          ? 52
-          : 66
-      : hasAccounts
-        ? sizeKey === 'A6'
-          ? 44
-          : sizeKey === '5R'
-            ? 56
-            : 70
-        : sizeKey === 'A6'
-          ? 50
-          : sizeKey === '5R'
-            ? 62
-            : 74;
-
-    const accountsHtml =
-      showBankAccounts && giftAccounts.length > 0
-        ? `<div class="accounts-wrap">
-            <div class="accounts-divider"><span>Atau Transfer Bank</span></div>
-            <div class="accounts">
-              ${giftAccounts
-                .slice(0, 2)
-                .map(
-                  (acc) => `
-                <div class="account-pill">
-                  <span><strong>${acc.bankName}</strong> &bull; <span class="acc-num">${acc.accountNumber}</span></span>
-                  <span class="acc-holder">a.n. ${acc.accountHolder}</span>
-                </div>`,
-                )
-                .join('')}
-            </div>
-          </div>`
-        : '';
-
-    const html = `<!DOCTYPE html>
-<html lang="id">
-<head>
-  <meta charset="utf-8" />
-  <title>Cetak Pajangan QRIS ${sizeKey} - ${coupleLabel}</title>
-  <style>
-    @page {
-      size: ${sizeSpec.widthMm}mm ${sizeSpec.heightMm}mm;
-      margin: 0;
-    }
-    * {
-      box-sizing: border-box;
-      -webkit-print-color-adjust: exact !important;
-      print-color-adjust: exact !important;
-    }
-    body {
-      margin: 0;
-      padding: 16px;
-      background: #1e293b;
-      font-family: 'Georgia', 'Times New Roman', serif;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      min-height: 100vh;
-    }
-    .print-toolbar {
-      background: #ffffff;
-      color: #0f172a;
-      padding: 10px 18px;
-      border-radius: 999px;
-      margin-bottom: 16px;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      font-family: system-ui, -apple-system, sans-serif;
-      font-size: 13px;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.3);
-    }
-    .print-toolbar button {
-      background: #0f172a;
-      color: #ffffff;
-      border: none;
-      padding: 7px 16px;
-      border-radius: 999px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .standee-sheet {
-      width: ${sizeSpec.widthMm}mm;
-      height: ${sizeSpec.heightMm}mm;
-      background: ${palette.bgGradient};
-      color: ${palette.textColor};
-      padding: ${sizeKey === 'A6' ? '8mm 7mm' : '11mm 9mm'};
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      gap: ${sizeKey === 'A6' ? (isTwoAccounts ? '2.8mm' : '3.8mm') : (isTwoAccounts ? '4.2mm' : '5.5mm')};
-      align-items: center;
-      text-align: center;
-      overflow: hidden;
-      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
-    }
-    .frame-outer {
-      position: absolute;
-      inset: 4.5mm;
-      border: 1.5px solid ${palette.borderOuter};
-      border-radius: 3.5mm;
-      pointer-events: none;
-    }
-    .frame-inner {
-      position: absolute;
-      inset: 6mm;
-      border: 1px solid ${palette.borderInner};
-      border-radius: 2.5mm;
-      pointer-events: none;
-    }
-    .top-header {
-      position: relative;
-      z-index: 2;
-    }
-    .ornament {
-      font-size: ${sizeKey === 'A6' ? '14pt' : '18pt'};
-      color: ${palette.accentColor};
-      line-height: 1;
-      margin-bottom: ${sizeKey === 'A6' ? '1.2mm' : '2mm'};
-    }
-    .badge {
-      display: inline-block;
-      background: ${palette.badgeBg};
-      color: ${palette.badgeText};
-      font-family: system-ui, -apple-system, sans-serif;
-      font-size: ${sizeKey === 'A6' ? '7pt' : '8.5pt'};
-      font-weight: 800;
-      letter-spacing: 0.22em;
-      padding: ${sizeKey === 'A6' ? '1.1mm 3.8mm' : '1.4mm 4.8mm'};
-      border-radius: 999px;
-      text-transform: uppercase;
-      margin-bottom: ${sizeKey === 'A6' ? '2mm' : '3mm'};
-    }
-    .couple-name {
-      font-size: ${sizeKey === 'A6' ? (isTwoAccounts ? '17pt' : '19pt') : sizeKey === '5R' ? (isTwoAccounts ? '21pt' : '23pt') : (isTwoAccounts ? '26pt' : '29pt')};
-      font-weight: 700;
-      color: ${palette.titleColor};
-      margin: 0;
-      line-height: 1.15;
-    }
-    .event-date {
-      font-family: system-ui, -apple-system, sans-serif;
-      font-size: ${sizeKey === 'A6' ? '7.5pt' : sizeKey === '5R' ? '8.5pt' : '9.5pt'};
-      letter-spacing: 0.16em;
-      text-transform: uppercase;
-      color: ${palette.mutedColor};
-      margin-top: ${sizeKey === 'A6' ? '1.2mm' : '2mm'};
-    }
-    .qr-box {
-      position: relative;
-      z-index: 2;
-      background: #ffffff;
-      padding: ${sizeKey === 'A6' ? '3.5mm' : '5mm'};
-      border-radius: 3.5mm;
-      border: 1.8px solid ${palette.borderOuter};
-      box-shadow: 0 10px 28px rgba(0,0,0,0.28);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }
-    .qr-box img {
-      width: ${printQrSizeMm}mm;
-      height: ${printQrSizeMm}mm;
-      object-fit: contain;
-      display: block;
-    }
-    .qris-caption {
-      font-family: system-ui, -apple-system, sans-serif;
-      font-size: ${sizeKey === 'A6' ? '6.5pt' : '7.8pt'};
-      font-weight: 800;
-      letter-spacing: 0.18em;
-      color: #0f172a;
-      margin-top: ${sizeKey === 'A6' ? '1.4mm' : '2.2mm'};
-      text-transform: uppercase;
-    }
-    .subheadline {
-      position: relative;
-      z-index: 2;
-      font-family: system-ui, -apple-system, sans-serif;
-      font-size: ${sizeKey === 'A6' ? '7.8pt' : sizeKey === '5R' ? '8.8pt' : '10pt'};
-      line-height: 1.42;
-      color: ${palette.textColor};
-      opacity: 0.9;
-      max-width: 90%;
-      margin: 0 auto;
-    }
-    .accounts-wrap {
-      position: relative;
-      z-index: 2;
-      width: 92%;
-      display: flex;
-      flex-direction: column;
-      gap: ${sizeKey === 'A6' ? '1.8mm' : '2.5mm'};
-    }
-    .accounts-divider {
-      display: flex;
-      align-items: center;
-      gap: 3mm;
-      color: ${palette.accentColor};
-      font-family: system-ui, -apple-system, sans-serif;
-      font-size: ${sizeKey === 'A6' ? '6pt' : '7pt'};
-      font-weight: 700;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      opacity: 0.9;
-    }
-    .accounts-divider::before,
-    .accounts-divider::after {
-      content: '';
-      flex: 1;
-      height: 1px;
-      background: ${palette.borderInner};
-    }
-    .accounts {
-      display: flex;
-      flex-direction: column;
-      gap: ${sizeKey === 'A6' ? '1.4mm' : '2mm'};
-      width: 100%;
-    }
-    .account-pill {
-      background: ${palette.cardBg};
-      border: 1px solid ${palette.borderInner};
-      border-radius: 2.2mm;
-      padding: ${sizeKey === 'A6' ? '1.6mm 3mm' : '2.2mm 3.8mm'};
-      font-family: system-ui, -apple-system, sans-serif;
-      font-size: ${sizeKey === 'A6' ? '7.5pt' : sizeKey === '5R' ? '8.5pt' : '9.5pt'};
-      color: ${palette.textColor};
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 6px;
-    }
-    .account-pill strong {
-      color: ${palette.accentColor};
-    }
-    .account-pill .acc-num {
-      font-weight: 700;
-      letter-spacing: 0.03em;
-    }
-    .account-pill .acc-holder {
-      color: ${palette.mutedColor};
-      font-size: ${sizeKey === 'A6' ? '6.6pt' : sizeKey === '5R' ? '7.5pt' : '8.5pt'};
-      white-space: nowrap;
-    }
-    .footer-brand {
-      position: relative;
-      z-index: 2;
-      font-family: system-ui, -apple-system, sans-serif;
-      font-size: ${sizeKey === 'A6' ? '6.2pt' : '7.4pt'};
-      letter-spacing: 0.2em;
-      text-transform: uppercase;
-      color: ${palette.mutedColor};
-      margin-top: ${sizeKey === 'A6' ? '1mm' : '1.5mm'};
-    }
-    .footer-brand strong {
-      color: ${palette.accentColor};
-    }
-    @media print {
-      body {
-        background: transparent;
-        padding: 0;
-      }
-      .print-toolbar {
-        display: none !important;
-      }
-      .standee-sheet {
-        box-shadow: none;
-      }
-    }
-  </style>
-</head>
-<body>
-  <div class="print-toolbar">
-    <span>Ukuran Cetak: <strong>${sizeSpec.label}</strong></span>
-    <button onclick="window.print()">Cetak / Simpan PDF</button>
-  </div>
-  <div class="standee-sheet">
-    <div class="frame-outer"></div>
-    <div class="frame-inner"></div>
-    <div class="top-header">
-      <div class="ornament">${palette.ornamentSymbol}</div>
-      <div class="badge">${headline}</div>
-      <h1 class="couple-name">${coupleLabel}</h1>
-      ${formattedDate ? `<div class="event-date">${formattedDate}</div>` : ''}
-    </div>
-    <div class="qr-box">
-      ${qrisImageUrl
-        ? `<img src="${qrisImageUrl}" alt="Barcode QRIS ${coupleLabel}" />`
-        : `<div style="width:${printQrSizeMm}mm;height:${printQrSizeMm}mm;display:flex;align-items:center;justify-content:center;color:#64748b;font-family:sans-serif;font-size:8.5pt;">Belum ada QRIS</div>`
-      }
-      <div class="qris-caption">QRIS &bull; All Payment Supported</div>
-    </div>
-    <p class="subheadline">${subheadline}</p>
-    ${accountsHtml}
-    <div class="footer-brand">Terima Kasih Atas Doa Restu Anda &bull; <strong>IRVITE.ID</strong></div>
-  </div>
-</body>
-</html>`;
+    const html = buildStandeePrintHtml({
+      sizeKey,
+      themeKey,
+      headline,
+      subheadline,
+      coupleLabel,
+      formattedDate,
+      qrisImageUrl,
+      accounts: displayedAccounts,
+    });
 
     printWindow.document.open();
     printWindow.document.write(html);
