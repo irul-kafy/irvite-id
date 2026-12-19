@@ -1031,6 +1031,8 @@ describe('Fase D1: element interaction validation', () => {
       '//evil.com',
       'https://a b.com',
       'https://',
+      'https:///evil.com',
+      'https://@a.com',
     ]) {
       validatorRejects(
         withInteraction({ action: 'openLink', url }),

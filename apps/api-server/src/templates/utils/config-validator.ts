@@ -146,6 +146,10 @@ function isSafeHttpsUrl(value: unknown): boolean {
   if (/[\s\u0000-\u001f\u007f]/.test(value) || !value.startsWith('https://')) {
     return false;
   }
+  // The raw authority must not start with a delimiter (https:///x, https://@x).
+  if (/^https:\/\/[/?#\\@]/.test(value)) {
+    return false;
+  }
   try {
     const parsed = new URL(value);
     return (
