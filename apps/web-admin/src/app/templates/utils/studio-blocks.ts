@@ -355,6 +355,19 @@ export function removeElementFromBlock(
   }));
 }
 
+/**
+ * Points `toggleElements` targets that were copied along (old id in `idRemap`) at their copies, in place.
+ * Targets outside the copied set keep their ids (Fase D2).
+ */
+export function remapToggleTargets(elements: CanvasElement[], idRemap: ReadonlyMap<string, string>): void {
+  for (let i = 0; i < elements.length; i++) {
+    const it = elements[i]!.interaction;
+    if (it?.action === 'toggleElements' && it.targetIds) {
+      elements[i] = { ...elements[i]!, interaction: { ...it, targetIds: it.targetIds.map((id) => idRemap.get(id) ?? id) } };
+    }
+  }
+}
+
 export function duplicateElementInBlock(
   config: TemplateConfigV1,
   blockId: string,
@@ -373,8 +386,10 @@ export function duplicateElementInBlock(
     y: clampPosition(source.y + 12),
   };
   delete copy.groupId;
+  const copies = [copy];
+  remapToggleTargets(copies, new Map([[source.id, copy.id]]));
   return {
-    config: mapBlock(config, blockId, (b) => ({ ...b, elements: [...b.elements, copy] })),
+    config: mapBlock(config, blockId, (b) => ({ ...b, elements: [...b.elements, copies[0]!] })),
     elementId: copy.id,
   };
 }
@@ -442,13 +457,7 @@ export function duplicateBlock(
     remainingTotal -= 1;
   }
 
-  // A toggle target inside the copied block points at its own copy; targets elsewhere keep their ids.
-  for (let i = 0; i < clonedElements.length; i++) {
-    const it = clonedElements[i]!.interaction;
-    if (it?.action === 'toggleElements' && it.targetIds) {
-      clonedElements[i] = { ...clonedElements[i]!, interaction: { ...it, targetIds: it.targetIds.map((id) => idRemap.get(id) ?? id) } };
-    }
-  }
+  remapToggleTargets(clonedElements, idRemap);
 
   const nextId = newId('blk');
   const baseLabel = source.label.replace(/\s*\(Salinan\)$/, '').trim() || BLOCK_KIND_LABELS[source.kind];

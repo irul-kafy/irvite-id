@@ -589,3 +589,20 @@ test('a popup block cannot be hidden (Fase D2)', () => {
   s = run(s, { type: 'updateBlock', blockId: pid, patch: { hidden: true } });
   assert.strictEqual(Boolean(find(s, pid).hidden), false);
 });
+
+test('duplicateElement remaps toggle targets inside the copied set, single and multi (Fase D2)', () => {
+  const tog = (id: string, targetIds: string[]) => el(id, { kind: 'button', interaction: { action: 'toggleElements', targetIds } });
+  // Single: a self-targeting toggler points at its own copy.
+  let s = c1State([tog('t', ['t', 'far'])]);
+  s = run(s, { type: 'selectElement', blockId: 'b1', elementId: 't' }, { type: 'duplicateElement' });
+  const single = find(s, 'b1').elements[1]!;
+  assert.deepStrictEqual(single.interaction?.targetIds, [single.id, 'far']);
+  assert.deepStrictEqual(elOf(s, 't')!.interaction?.targetIds, ['t', 'far']);
+
+  // Multi: targets inside the selection map to the copies, startHidden survives, others keep ids.
+  let m = c1State([el('msg', { startHidden: true }), tog('t2', ['msg', 'far'])]);
+  m = run(m, { type: 'selectElements', blockId: 'b1', elementIds: ['msg', 't2'] }, { type: 'duplicateElement' });
+  const [cMsg, cTog] = find(m, 'b1').elements.slice(2);
+  assert.strictEqual(cMsg!.startHidden, true);
+  assert.deepStrictEqual(cTog!.interaction?.targetIds, [cMsg!.id, 'far']);
+});

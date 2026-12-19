@@ -589,3 +589,18 @@ test('duplicate section clones a popup with fresh ids and keeps the 5 limit (Fas
   assert.strictEqual(refused.blockId, null);
   assert.strictEqual(refused.config, full);
 });
+
+test('duplicate section keeps openPopup pointing at the same popup (Fase D2)', async () => {
+  const { duplicateBlock } = await import('./studio-blocks');
+  const cfg = base();
+  const page = cfg.blocks![1]!;
+  const seeded: TemplateConfigV1 = {
+    ...cfg,
+    blocks: cfg.blocks!.map((b) =>
+      b.id === page.id ? { ...b, elements: [el('o', { kind: 'button', interaction: { action: 'openPopup', popupBlockId: 'blk_p' } })] } : b,
+    ),
+  };
+  const res = duplicateBlock(seeded, page.id);
+  const dup = res.config.blocks!.find((b) => b.id === res.blockId)!;
+  assert.deepStrictEqual(dup.elements[0]!.interaction, { action: 'openPopup', popupBlockId: 'blk_p' });
+});
