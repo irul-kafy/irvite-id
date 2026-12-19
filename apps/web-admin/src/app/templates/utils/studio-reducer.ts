@@ -11,6 +11,7 @@ import {
   clampPosition,
   designHeightOfBlock,
   duplicateBlock,
+  remapToggleTargets,
   duplicateElementInBlock,
   findBlockOfElement,
   moveBlock,
@@ -314,6 +315,7 @@ export function canRemoveElement(element: Pick<CanvasElement, 'kind' | 'widgetKe
 export function addBlockAllowed(config: TemplateConfigV1, kind: StudioBlockKind): boolean {
   const blocks = blocksOf(config);
   if (blocks.length >= BLOCK_LIMITS.maxBlocks) return false;
+  if (kind === 'popup' && blocks.filter((b) => b.kind === 'popup').length >= BLOCK_LIMITS.maxPopupBlocks) return false;
   if (kind === 'cover' || kind === 'eventDetails') {
     if (blocks.some((b) => b.kind === kind)) return false;
   }
@@ -619,8 +621,8 @@ function reduce(state: StudioState, action: StudioAction): StudioState {
       }
       // Multi-duplicate: clone all non-widget elements in one undo step, remapping groupIds.
       const groupRemap = new Map<string, string>();
-      let next = config;
-      const newIds: string[] = [];
+      const idRemap = new Map<string, string>();
+      const copies: CanvasElement[] = [];
       for (const src of sel.elements) {
         if (src.kind === 'widget') continue;
         let nextGroupId = src.groupId;
@@ -637,6 +639,14 @@ function reduce(state: StudioState, action: StudioAction): StudioState {
         };
         if (nextGroupId) copy.groupId = nextGroupId;
         else delete copy.groupId;
+        idRemap.set(src.id, copy.id);
+        copies.push(copy);
+      }
+      // A toggle target selected together with its trigger points at the copy; only copies are remapped.
+      remapToggleTargets(copies, idRemap);
+      let next = config;
+      const newIds: string[] = [];
+      for (const copy of copies) {
         const after = addElementToBlock(next, sel.block.id, copy);
         if (after !== next) {
           next = after;

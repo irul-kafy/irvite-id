@@ -728,3 +728,35 @@ test('Fase C2: libraryKey travels through the preview message and normalizeConfi
   assert.equal(els[5].libraryKey, 'kunci-tak-dikenal');
   assert.ok(!('libraryKey' in els[3]), 'no libraryKey property on asset ornaments');
 });
+
+test('Fase D2: a Coba message carries startHidden, popups and both new actions through normalizeConfig', () => {
+  const el = (id: string, extra: Record<string, unknown> = {}) => ({
+    id, kind: 'text', label: id, scope: 'page', positionMode: 'free', x: 10, y: 20, width: 120, zIndex: 1, opacity: 1, ...extra,
+  });
+  const config = {
+    ...validConfig(),
+    layoutMode: 'blocks',
+    renderRevision: 2,
+    blocks: [
+      {
+        id: 'b_cover', kind: 'cover', label: 'Sampul', height: { mode: 'screen' },
+        elements: [
+          el('open', { interaction: { action: 'openPopup', popupBlockId: 'b_pop' } }),
+          el('show', { interaction: { action: 'toggleElements', targetIds: ['secret'] } }),
+          el('secret', { startHidden: true }),
+        ],
+      },
+      { id: 'b_pop', kind: 'popup', label: 'Amplop', height: { mode: 'auto' }, elements: [el('inside')] },
+    ],
+  };
+  const base = validMessage();
+  const msg = parsePreviewMessage({ ...base, payload: { ...base.payload, config, interactionsLive: true } });
+  assert.ok(msg);
+  assert.equal(msg.payload.interactionsLive, true);
+  const safe = normalizeConfig(msg.payload.config);
+  const cover = safe.blocks?.find((b) => b.id === 'b_cover');
+  assert.deepEqual(cover?.elements.find((e) => e.id === 'open')?.interaction, { action: 'openPopup', popupBlockId: 'b_pop' });
+  assert.deepEqual(cover?.elements.find((e) => e.id === 'show')?.interaction?.targetIds, ['secret']);
+  assert.equal(cover?.elements.find((e) => e.id === 'secret')?.startHidden, true);
+  assert.equal(safe.blocks?.find((b) => b.id === 'b_pop')?.kind, 'popup');
+});

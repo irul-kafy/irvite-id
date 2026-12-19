@@ -4,8 +4,11 @@ import {
   COVER_EXIT_MS,
   interactionEventDates,
   interactionLabel,
+  openPopupState,
+  keepValidOpenPopup,
   runInteraction,
   scrollToBlock,
+  toggleElementIds,
   type InteractionRuntime,
 } from './interaction-handlers';
 
@@ -17,6 +20,8 @@ function fakeRuntime(over: Partial<InteractionRuntime> = {}) {
     zoomPhoto: () => calls.push('zoom'),
     openUrl: (u) => calls.push(`open:${u}`),
     jumpToBlock: (id) => calls.push(`jump:${id}`),
+    openPopup: (id, trigger) => calls.push(`popup:${id}:${(trigger as unknown as { id?: string } | null)?.id ?? ''}`),
+    toggleElements: (ids) => calls.push(`toggle:${ids.join(',')}`),
     copyText: async (t) => {
       calls.push(`copy:${t}`);
       return true;
@@ -178,4 +183,56 @@ test('interactionLabel is Indonesian and includes the element text when there is
 test('ICS download URL is revoked after a delay long enough for the download to start', async () => {
   const { ICS_REVOKE_DELAY_MS } = await import('./interaction-handlers');
   assert.ok(ICS_REVOKE_DELAY_MS >= 4000);
+});
+
+test('Fase D2: toggleElements flips visibility for each target and ignores unknown ids', async () => {
+  const known = new Set(['a', 'b', 'c']);
+  const next = toggleElementIds(new Set(['a']), ['a', 'b', 'zz'], known);
+  assert.deepEqual([...next].sort(), ['b']);
+  assert.deepEqual([...toggleElementIds(next, ['b'], known)], []);
+  assert.doesNotThrow(() => toggleElementIds(new Set(), [], known));
+  const { rt, calls } = fakeRuntime();
+  await runInteraction({ action: 'toggleElements', targetIds: ['a', 'b'] }, rt);
+  await runInteraction({ action: 'toggleElements', targetIds: [] }, rt);
+  await runInteraction({ action: 'toggleElements' }, rt);
+  assert.deepEqual(calls, ['toggle:a,b']);
+});
+
+test('Fase D2: openPopup with unknown id is a no-op', async () => {
+  const trigger = { id: 't' } as unknown as HTMLElement;
+  assert.equal(openPopupState(null, 'nope', trigger, ['pop']), null);
+  const open = { id: 'pop', trigger };
+  assert.equal(openPopupState(open, 'nope', null, ['pop']), open);
+  const { rt, calls } = fakeRuntime({ trigger });
+  await runInteraction({ action: 'openPopup', popupBlockId: 'pop' }, rt);
+  await runInteraction({ action: 'openPopup' }, rt);
+  assert.deepEqual(calls, ['popup:pop:t']);
+});
+
+test('Fase D2: openPopup closes the current popup first (one at a time, original trigger kept)', () => {
+  const first = { id: 't1' } as unknown as HTMLElement;
+  const second = { id: 't2' } as unknown as HTMLElement;
+  const a = openPopupState(null, 'p1', first, ['p1', 'p2']);
+  assert.deepEqual(a, { id: 'p1', trigger: first });
+  const b = openPopupState(a, 'p2', second, ['p1', 'p2']);
+  assert.deepEqual(b, { id: 'p2', trigger: first });
+});
+
+test('Fase D2: jumpToBlock ignores popup ids', () => {
+  const scrolled: unknown[] = [];
+  const popupNode = {
+    classList: { contains: (c: string) => c === 'gt-block--popup' },
+    scrollIntoView: (o: unknown) => scrolled.push(o),
+  } as unknown as HTMLElement;
+  assert.equal(scrollToBlock('pop', { getElementById: () => popupNode }), false);
+  assert.equal(scrolled.length, 0);
+});
+
+test('keepValidOpenPopup clears an open popup whose id is no longer a valid popup', () => {
+  const trigger = { id: 't' } as unknown as HTMLElement;
+  const open = { id: 'pop', trigger };
+  assert.equal(keepValidOpenPopup(open, ['pop', 'other']), open);
+  assert.equal(keepValidOpenPopup(open, ['other']), null);
+  assert.equal(keepValidOpenPopup(open, []), null);
+  assert.equal(keepValidOpenPopup(null, ['pop']), null);
 });

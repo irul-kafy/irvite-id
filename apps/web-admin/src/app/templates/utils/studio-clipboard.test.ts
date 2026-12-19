@@ -186,3 +186,35 @@ test('preparePaste: cross-template paste drops jumpToBlock links but keeps the e
   assert.strictEqual(same.skippedLinks, 0);
   assert.strictEqual(source[0]!.interaction?.action, 'jumpToBlock');
 });
+
+test('preparePaste: cross-template paste drops openPopup and toggleElements, counted in skippedLinks (Fase D2)', () => {
+  const source = [
+    mk('open', { kind: 'button', startHidden: true, interaction: { action: 'openPopup', popupBlockId: 'blk_p', press: 'shrink' } }),
+    mk('tog', { kind: 'button', interaction: { action: 'toggleElements', targetIds: ['open'] } }),
+    mk('link', { kind: 'button', interaction: { action: 'openLink', url: 'https://x.com' } }),
+  ];
+  const cross = preparePaste(source, emptyConfig(), { offsetPx: 16, crossTemplate: true });
+  assert.strictEqual(cross.elements.length, 3);
+  assert.strictEqual(cross.elements[0]!.interaction, undefined);
+  assert.strictEqual(cross.elements[1]!.interaction, undefined);
+  assert.strictEqual(cross.elements[0]!.startHidden, true);
+  assert.deepStrictEqual(cross.elements[2]!.interaction, { action: 'openLink', url: 'https://x.com' });
+  assert.strictEqual(cross.skippedLinks, 2);
+});
+
+test('preparePaste: same-template paste remaps toggle targets inside the pasted set, keeps others and startHidden (Fase D2)', () => {
+  const source = [
+    mk('msg', { startHidden: true }),
+    mk('tog', { kind: 'button', interaction: { action: 'toggleElements', targetIds: ['msg', 'elsewhere'] } }),
+    mk('open', { kind: 'button', interaction: { action: 'openPopup', popupBlockId: 'blk_p' } }),
+  ];
+  const res = preparePaste(source, emptyConfig(), { offsetPx: 16, crossTemplate: false });
+  const [msg, tog, open] = res.elements;
+  assert.strictEqual(msg!.startHidden, true);
+  assert.notStrictEqual(msg!.id, 'msg');
+  assert.deepStrictEqual(tog!.interaction?.targetIds, [msg!.id, 'elsewhere']);
+  assert.deepStrictEqual(open!.interaction, { action: 'openPopup', popupBlockId: 'blk_p' });
+  assert.strictEqual(res.skippedLinks, 0);
+  // The clipboard source is not mutated.
+  assert.deepStrictEqual(source[1]!.interaction?.targetIds, ['msg', 'elsewhere']);
+});

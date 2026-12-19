@@ -25,7 +25,8 @@ export type StudioBlockKind =
   | 'guestQr'
   | 'gift'
   | 'wishes'
-  | 'closing';
+  | 'closing'
+  | 'popup';
 
 export interface BlockHeight {
   mode: 'auto' | 'screen' | 'fixed';
@@ -64,6 +65,7 @@ export interface StudioBlock {
 
 export const BLOCK_LIMITS = {
   maxBlocks: 16,
+  maxPopupBlocks: 5,
   maxElementsPerBlock: 40,
   maxElementsTotal: 240,
   maxConfigBytesBlocks: 262144,
@@ -89,7 +91,21 @@ export const BLOCK_KIND_LABELS: Record<StudioBlockKind, string> = {
   gift: 'Hadiah',
   wishes: 'Ucapan',
   closing: 'Penutup',
+  popup: 'Popup',
 };
+
+/** Ids of the non-hidden popup blocks: the only valid targets of an openPopup action. */
+export function popupBlockIds(blocks: readonly Pick<StudioBlock, 'id' | 'kind' | 'hidden'>[]): string[] {
+  return blocks.filter((b) => b.kind === 'popup' && !b.hidden).map((b) => b.id);
+}
+
+/**
+ * Order of the block list (Bagian panel and rail): flow blocks first, then popups. Popups are not part of
+ * the page flow, so they always list after it; each group keeps its stored order.
+ */
+export function blockListOrder<T extends Pick<StudioBlock, 'kind'>>(blocks: readonly T[]): T[] {
+  return [...blocks.filter((b) => b.kind !== 'popup'), ...blocks.filter((b) => b.kind === 'popup')];
+}
 
 /** Indonesian widget names, shared with the Bagian names (same words as the Tambah panel). */
 export const WIDGET_LABELS: Record<CanvasWidgetKey, string> = {
@@ -194,8 +210,17 @@ export function addBlock(
 ): { config: TemplateConfigV1; blockId: string } {
   const block = createBlock(kind);
   const blocks = blocksOf(config);
-  const afterIndex = afterBlockId ? blocks.findIndex((b) => b.id === afterBlockId) : -1;
-  const at = afterIndex >= 0 ? afterIndex + 1 : blocks.length;
+  // Popups are not in the page flow: they always go after every other block, and a flow block is never
+  // stored after a popup (selected popup or no selection → right after the last flow block).
+  let at = blocks.length;
+  if (kind !== 'popup') {
+    let lastFlow = -1;
+    blocks.forEach((b, i) => {
+      if (b.kind !== 'popup') lastFlow = i;
+    });
+    const afterIndex = afterBlockId ? blocks.findIndex((b) => b.id === afterBlockId) : -1;
+    at = afterIndex >= 0 && blocks[afterIndex].kind !== 'popup' ? Math.min(afterIndex, lastFlow) + 1 : lastFlow + 1;
+  }
   const next = [...blocks.slice(0, at), block, ...blocks.slice(at)];
   return { config: withBlocks(config, next), blockId: block.id };
 }
@@ -263,7 +288,7 @@ export function updateBlock(
   return mapBlock(config, blockId, (b) => {
     const next = { ...b, ...patch };
     if (patch.background) next.background = clampBackground(patch.background);
-    if (b.kind === 'eventDetails' && next.hidden) next.hidden = b.hidden;
+    if ((b.kind === 'eventDetails' || b.kind === 'popup') && next.hidden) next.hidden = b.hidden;
     return next;
   });
 }
@@ -338,6 +363,19 @@ export function removeElementFromBlock(
   }));
 }
 
+/**
+ * Points `toggleElements` targets that were copied along (old id in `idRemap`) at their copies, in place.
+ * Targets outside the copied set keep their ids (Fase D2).
+ */
+export function remapToggleTargets(elements: CanvasElement[], idRemap: ReadonlyMap<string, string>): void {
+  for (let i = 0; i < elements.length; i++) {
+    const it = elements[i]!.interaction;
+    if (it?.action === 'toggleElements' && it.targetIds) {
+      elements[i] = { ...elements[i]!, interaction: { ...it, targetIds: it.targetIds.map((id) => idRemap.get(id) ?? id) } };
+    }
+  }
+}
+
 export function duplicateElementInBlock(
   config: TemplateConfigV1,
   blockId: string,
@@ -356,8 +394,10 @@ export function duplicateElementInBlock(
     y: clampPosition(source.y + 12),
   };
   delete copy.groupId;
+  const copies = [copy];
+  remapToggleTargets(copies, new Map([[source.id, copy.id]]));
   return {
-    config: mapBlock(config, blockId, (b) => ({ ...b, elements: [...b.elements, copy] })),
+    config: mapBlock(config, blockId, (b) => ({ ...b, elements: [...b.elements, copies[0]!] })),
     elementId: copy.id,
   };
 }
@@ -390,12 +430,16 @@ export function duplicateBlock(
   const source = blocks[idx]!;
   if (source.kind === 'cover') return { config, blockId: null };
   if (blocks.length >= BLOCK_LIMITS.maxBlocks) return { config, blockId: null };
+  if (source.kind === 'popup' && blocks.filter((b) => b.kind === 'popup').length >= BLOCK_LIMITS.maxPopupBlocks) {
+    return { config, blockId: null };
+  }
 
   const usedWidgets = new Set(widgetsInUse(config));
   const groupRemap = new Map<string, string>();
   let remainingTotal = BLOCK_LIMITS.maxElementsTotal - totalElements(config);
 
   const clonedElements: CanvasElement[] = [];
+  const idRemap = new Map<string, string>();
   for (const el of source.elements) {
     if (clonedElements.length >= BLOCK_LIMITS.maxElementsPerBlock) break;
     if (remainingTotal <= 0) break;
@@ -416,9 +460,12 @@ export function duplicateBlock(
     const copy: CanvasElement = { ...el, id: newId('el') };
     if (nextGroupId) copy.groupId = nextGroupId;
     else delete copy.groupId;
+    idRemap.set(el.id, copy.id);
     clonedElements.push(copy);
     remainingTotal -= 1;
   }
+
+  remapToggleTargets(clonedElements, idRemap);
 
   const nextId = newId('blk');
   const baseLabel = source.label.replace(/\s*\(Salinan\)$/, '').trim() || BLOCK_KIND_LABELS[source.kind];
@@ -567,6 +614,14 @@ export function validateBlocks(config: TemplateConfigV1): string[] {
     errors.push('Bagian Sampul harus ada dan paling atas');
   }
 
+  const popups = blocks.filter((b) => b.kind === 'popup');
+  if (popups.length > BLOCK_LIMITS.maxPopupBlocks) {
+    errors.push(`Maksimal ${BLOCK_LIMITS.maxPopupBlocks} popup`);
+  }
+  if (popups.some((b) => b.hidden === true)) {
+    errors.push('Popup tidak boleh disembunyikan');
+  }
+
   let total = 0;
   const counts = new Map<CanvasWidgetKey, number>();
   let badFixed = false;
@@ -586,6 +641,9 @@ export function validateBlocks(config: TemplateConfigV1): string[] {
         badLibrary = true;
       }
       if (e.interaction !== undefined) errors.push(...interactionErrors(e));
+      if (e.startHidden !== undefined && typeof e.startHidden !== 'boolean') {
+        errors.push(`Pengaturan awal tersembunyi pada elemen "${e.label}" tidak valid`);
+      }
       if (e.kind === 'widget' && e.widgetKey) {
         // Legacy rsvpQr renders as rsvp: count them as one widget.
         const key: CanvasWidgetKey = e.widgetKey === 'rsvpQr' ? 'rsvp' : e.widgetKey;

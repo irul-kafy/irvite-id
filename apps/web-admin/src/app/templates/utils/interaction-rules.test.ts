@@ -96,3 +96,37 @@ test('interactionErrors: rejects invalid interactions with Indonesian messages',
   assert.equal(bad({ action: 'openInvitation', press: 'spin' }).length, 1);
   assert.equal(bad({ action: 'openInvitation', pressEffect: 'wobble' }).length, 1);
 });
+
+test('interactionErrors: openPopup and toggleElements (Fase D2)', () => {
+  const bad = (interaction: unknown) =>
+    interactionErrors(el({ interaction: interaction as CanvasElement['interaction'] }));
+  // Finished values pass.
+  assert.deepEqual(bad({ action: 'openPopup', popupBlockId: 'blk_pop' }), []);
+  assert.deepEqual(bad({ action: 'toggleElements', targetIds: ['a', 'b_2', 'c-3'] }), []);
+  // Unfinished values stay non-blocking (the readiness check warns instead).
+  assert.deepEqual(bad({ action: 'openPopup' }), []);
+  assert.deepEqual(bad({ action: 'openPopup', popupBlockId: '' }), []);
+  assert.deepEqual(bad({ action: 'toggleElements' }), []);
+  assert.deepEqual(bad({ action: 'toggleElements', targetIds: [] }), []);
+  // Present but wrong values block.
+  assert.equal(bad({ action: 'openPopup', popupBlockId: 'a b' }).length, 1);
+  assert.equal(bad({ action: 'openPopup', popupBlockId: 7 }).length, 1);
+  // Id references share the element/block id cap of 64 (M-7).
+  assert.deepEqual(bad({ action: 'openPopup', popupBlockId: 'p'.repeat(64) }), []);
+  assert.equal(bad({ action: 'openPopup', popupBlockId: 'p'.repeat(65) }).length, 1);
+  assert.deepEqual(bad({ action: 'toggleElements', targetIds: ['t'.repeat(64)] }), []);
+  assert.equal(bad({ action: 'toggleElements', targetIds: ['t'.repeat(65)] }).length, 1);
+  assert.deepEqual(bad({ action: 'jumpToBlock', blockId: 'b'.repeat(64) }), []);
+  assert.equal(bad({ action: 'jumpToBlock', blockId: 'b'.repeat(65) }).length, 1);
+});
+
+test('interactionErrors flags toggleElements with an invalid target id', () => {
+  const bad = (targetIds: unknown) =>
+    interactionErrors(el({ interaction: { action: 'toggleElements', targetIds } as CanvasElement['interaction'] }));
+  assert.deepEqual(bad(['ok', 'a b']), ['Target tampil/sembunyi pada elemen "Tombol RSVP" tidak valid']);
+  assert.equal(bad(['ok', '']).length, 1);
+  assert.equal(bad(['ok', 3]).length, 1);
+  assert.equal(bad('abc').length, 1);
+  assert.equal(bad(Array.from({ length: 11 }, (_, i) => `e${i}`)).length, 1);
+  assert.deepEqual(bad(Array.from({ length: 10 }, (_, i) => `e${i}`)), []);
+});

@@ -2,16 +2,19 @@
 
 import React from 'react';
 import type { CanvasElement, PressEffect, PressStyle, TemplateConfigV1 } from '../../utils/template-studio-model';
-import { blockLabel } from '../../utils/studio-blocks';
+import { blockLabel, blockListOrder } from '../../utils/studio-blocks';
 import { isSafeHttpsUrl, isValidWhatsappPhone } from '../../utils/interaction-rules';
 import {
   ACTION_HELP,
   EFFECT_OPTIONS,
   PRESS_OPTIONS,
+  TOGGLE_TARGET_MAX,
   actionOptionsFor,
   effectiveInteraction,
   interactionAllowed,
   interactionEditPatch,
+  toggleTargetCandidates,
+  toggleTargetIds,
   type InteractionChange,
   type InteractionChoice,
 } from './interaction-model';
@@ -49,7 +52,14 @@ export function InteractionFields({ config, element, onPatch }: InteractionField
   const edit = (change: InteractionChange, mergeKey?: string) =>
     onPatch(interactionEditPatch(config, element, change), mergeKey ? `ix-${mergeKey}-${element.id}` : undefined);
   const blocks = config.blocks ?? [];
+  // Popups are not in the page flow, so "Lompat ke bagian" never offers one (Fase D2).
+  const flowBlocks = blocks.filter((b) => b.kind !== 'popup');
+  const popups = blockListOrder(blocks).filter((b) => b.kind === 'popup');
   const id = (name: string) => `sx-ix-${name}-${element.id}`;
+  const candidates = action === 'toggleElements' ? toggleTargetCandidates(config) : [];
+  const targetIds = it?.targetIds ?? [];
+  const knownTargets = new Set(candidates.map((c) => c.id));
+  const pickedCount = targetIds.filter((t) => knownTargets.has(t)).length;
 
   return (
     <div className="sx-ix">
@@ -82,11 +92,11 @@ export function InteractionFields({ config, element, onPatch }: InteractionField
           <select
             id={id('block')}
             className="studio-select"
-            value={it?.blockId && blocks.some((b) => b.id === it.blockId) ? it.blockId : ''}
+            value={it?.blockId && flowBlocks.some((b) => b.id === it.blockId) ? it.blockId : ''}
             onChange={(e) => edit({ blockId: e.target.value })}
           >
             <option value="">Pilih bagian…</option>
-            {blocks.map((b) => (
+            {flowBlocks.map((b) => (
               <option key={b.id} value={b.id}>
                 {blockLabel(b)}
                 {b.hidden ? ' (tersembunyi)' : ''}
@@ -96,9 +106,76 @@ export function InteractionFields({ config, element, onPatch }: InteractionField
           {!it?.blockId ? (
             <Help warn>Pilih bagian tujuan agar aksi ini berjalan.</Help>
           ) : (
-            !blocks.some((b) => b.id === it.blockId) && <Help warn>Bagian tujuan sudah dihapus. Pilih bagian lain.</Help>
+            !flowBlocks.some((b) => b.id === it.blockId) && <Help warn>Bagian tujuan sudah dihapus. Pilih bagian lain.</Help>
           )}
         </div>
+      )}
+
+      {action === 'openPopup' &&
+        (popups.length === 0 ? (
+          <div className="studio-field">
+            <Help warn>Belum ada popup. Tambah bagian Popup dulu.</Help>
+          </div>
+        ) : (
+          <div className="studio-field">
+            <label className="studio-label" htmlFor={id('popup')}>
+              Popup yang dibuka
+            </label>
+            <select
+              id={id('popup')}
+              className="studio-select"
+              value={it?.popupBlockId && popups.some((b) => b.id === it.popupBlockId) ? it.popupBlockId : ''}
+              onChange={(e) => edit({ popupBlockId: e.target.value })}
+            >
+              <option value="">Pilih popup…</option>
+              {popups.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {blockLabel(b)}
+                </option>
+              ))}
+            </select>
+            {!it?.popupBlockId ? (
+              <Help warn>Pilih popup agar aksi ini berjalan.</Help>
+            ) : (
+              !popups.some((b) => b.id === it.popupBlockId) && <Help warn>Popup tujuan sudah dihapus. Pilih popup lain.</Help>
+            )}
+          </div>
+        ))}
+
+      {action === 'toggleElements' && (
+        <fieldset className="studio-field sx-ix-fieldset">
+          <legend className="studio-label">Elemen yang ditampilkan/disembunyikan</legend>
+          <div className="sx-ix-targets">
+            {candidates.map((c) => {
+              const checked = targetIds.includes(c.id);
+              const boxId = `sx-ix-target-${element.id}-${c.id}`;
+              return (
+                <label key={c.id} className="sx-ix-target" htmlFor={boxId}>
+                  <input
+                    id={boxId}
+                    type="checkbox"
+                    checked={checked}
+                    disabled={!checked && targetIds.length >= TOGGLE_TARGET_MAX}
+                    onChange={() => edit({ targetIds: toggleTargetIds(targetIds, c.id) })}
+                  />
+                  <span className="sx-ix-target__name" title={c.name}>
+                    {c.name}
+                    {c.id === element.id ? ' (elemen ini)' : ''}
+                  </span>
+                  <span className="sx-ix-target__section">{c.section}</span>
+                </label>
+              );
+            })}
+          </div>
+          {targetIds.length >= TOGGLE_TARGET_MAX && <Help warn>Maksimal {TOGGLE_TARGET_MAX} elemen.</Help>}
+          <Help>
+            {Math.min(targetIds.length, TOGGLE_TARGET_MAX)}/{TOGGLE_TARGET_MAX} dipilih. Setiap klik membalik: yang tampil disembunyikan, yang tersembunyi ditampilkan.
+          </Help>
+          {pickedCount === 0 && <Help warn>Pilih minimal satu elemen agar aksi ini berjalan.</Help>}
+          {targetIds.length > pickedCount && (
+            <Help warn>Sebagian target sudah dihapus atau disembunyikan di Lapisan.</Help>
+          )}
+        </fieldset>
       )}
 
       {action === 'openLink' && (
