@@ -298,6 +298,18 @@ export class AnimatedLayerConfigDto {
   enterDelaySec?: number;
 
   @IsOptional()
+  @IsNumber()
+  @Min(0.2)
+  @Max(3)
+  enterDurationSec?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(120)
+  enterDistancePx?: number;
+
+  @IsOptional()
   @IsBoolean()
   infiniteAnimation?: boolean;
 }
@@ -758,6 +770,18 @@ export class CanvasElementDto {
   @Min(0)
   @Max(5)
   enterDelaySec?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0.2)
+  @Max(3)
+  enterDurationSec?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(120)
+  enterDistancePx?: number;
 
   @IsOptional()
   @IsIn(['none', 'float-slow', 'float-reverse', 'fly-across', 'sway-gentle', 'pulse-glow'])

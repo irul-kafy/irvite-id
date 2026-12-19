@@ -60,11 +60,16 @@ export function ElementMotion({ el, revision, isOpened, isCoverBlock, isPreview 
   if (m.enter === null) return <>{loopNode}</>;
 
   const playing = scroll ? inView : isCoverBlock || isOpened;
+  const enterStyle = {
+    animationDelay: m.style.animationDelay,
+    '--gt-enter-dur': m.style['--gt-enter-dur'],
+    '--gt-enter-dist': m.style['--gt-enter-dist'],
+  } as React.CSSProperties;
   return (
     <div
       ref={enterRef}
       className={`${m.enter}${enterStateClass({ armed, isPreview, playing })}`}
-      style={{ animationDelay: m.style.animationDelay }}
+      style={enterStyle}
     >
       {loopNode}
     </div>

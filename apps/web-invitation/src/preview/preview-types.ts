@@ -233,6 +233,8 @@ export interface CanvasElement {
   enterTrigger?: 'off' | 'open' | 'scroll';
   enterEffect?: 'none' | 'fadeIn' | 'fadeInUp' | 'fadeInDown' | 'fadeInLeft' | 'fadeInRight' | 'zoomIn' | 'rollIn' | 'backInUp';
   enterDelaySec?: number;
+  enterDurationSec?: number;
+  enterDistancePx?: number;
   animation?: 'none' | 'float-slow' | 'float-reverse' | 'fly-across' | 'sway-gentle' | 'pulse-glow';
   durationSec?: number;
   // Blocks mode: x, y, width are px in the 390-wide frame and scope is ignored.

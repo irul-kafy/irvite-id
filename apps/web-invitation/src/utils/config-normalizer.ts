@@ -138,6 +138,8 @@ export interface NormalizedAnimatedLayerConfig {
   enterTrigger: "off" | "open" | "scroll";
   enterEffect: "none" | "fadeIn" | "fadeInUp" | "fadeInDown" | "fadeInLeft" | "fadeInRight" | "zoomIn" | "rollIn" | "backInUp";
   enterDelaySec: number;
+  enterDurationSec: number;
+  enterDistancePx: number;
   infiniteAnimation: boolean;
 }
 
@@ -225,6 +227,8 @@ export interface NormalizedCanvasElement {
   enterTrigger: 'off' | 'open' | 'scroll';
   enterEffect: 'none' | 'fadeIn' | 'fadeInUp' | 'fadeInDown' | 'fadeInLeft' | 'fadeInRight' | 'zoomIn' | 'rollIn' | 'backInUp';
   enterDelaySec: number;
+  enterDurationSec: number;
+  enterDistancePx: number;
   animation: 'none' | 'float-slow' | 'float-reverse' | 'fly-across' | 'sway-gentle' | 'pulse-glow';
   durationSec: number;
   // Blocks mode only (see NormalizedBlockElement for the filled-in form).
@@ -655,6 +659,8 @@ function normalizeBlockElement(
     enterTrigger: oneOf(item.enterTrigger, ["off", "open", "scroll"] as const, "open"),
     enterEffect: oneOf(item.enterEffect, ["none", "fadeIn", "fadeInUp", "fadeInDown", "fadeInLeft", "fadeInRight", "zoomIn", "rollIn", "backInUp"] as const, "fadeIn"),
     enterDelaySec: clampNum(item.enterDelaySec, 0, 5, 0),
+    enterDurationSec: clampNum(item.enterDurationSec, 0.2, 3, 0.8),
+    enterDistancePx: clampNum(item.enterDistancePx, 0, 120, 24),
     animation: oneOf(item.animation, ["none", "float-slow", "float-reverse", "fly-across", "sway-gentle", "pulse-glow"] as const, "none"),
     durationSec: clampNum(item.durationSec, 2, 20, 6),
     anchorY: oneOf(item.anchorY, ["top", "center", "bottom"] as const, "top"),
@@ -934,6 +940,8 @@ export function normalizeConfig(rawConfig: unknown): NormalizedTemplateConfig {
         enterTrigger: oneOf(item.enterTrigger, ["off", "open", "scroll"], "open"),
         enterEffect: oneOf(item.enterEffect, ["none", "fadeIn", "fadeInUp", "fadeInDown", "fadeInLeft", "fadeInRight", "zoomIn", "rollIn", "backInUp"], "fadeIn"),
         enterDelaySec: clampNum(item.enterDelaySec, 0, 5, 0),
+        enterDurationSec: clampNum(item.enterDurationSec, 0.2, 3, 0.8),
+        enterDistancePx: clampNum(item.enterDistancePx, 0, 120, 24),
         infiniteAnimation: item.infiniteAnimation !== false,
       }));
   }
@@ -976,6 +984,8 @@ export function normalizeConfig(rawConfig: unknown): NormalizedTemplateConfig {
         enterTrigger: oneOf(item.enterTrigger, ["off", "open", "scroll"], "open"),
         enterEffect: oneOf(item.enterEffect, ["none", "fadeIn", "fadeInUp", "fadeInDown", "fadeInLeft", "fadeInRight", "zoomIn", "rollIn", "backInUp"], "fadeIn"),
         enterDelaySec: clampNum(item.enterDelaySec, 0, 5, 0),
+        enterDurationSec: clampNum(item.enterDurationSec, 0.2, 3, 0.8),
+        enterDistancePx: clampNum(item.enterDistancePx, 0, 120, 24),
         animation: oneOf(item.animation, ["none", "float-slow", "float-reverse", "fly-across", "sway-gentle", "pulse-glow"], "none"),
         durationSec: clampNum(item.durationSec, 2, 20, 6),
       }));
