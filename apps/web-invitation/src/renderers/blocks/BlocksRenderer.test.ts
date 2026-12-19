@@ -1266,3 +1266,60 @@ describe('Fase D2: popups and start-hidden elements', () => {
     assert.match(d2, /\[data-element-id\]\[hidden\]\s*\{[^}]*display:\s*none/);
   });
 });
+
+describe('text style (Fase E1)', () => {
+  const allFields = {
+    text: 'Halo Dunia',
+    fontSizePx: 120,
+    letterSpacingPx: 4,
+    lineHeight: 1.8,
+    textTransform: 'uppercase',
+    textDecoration: 'underline',
+    textShadowColor: '#00000080',
+    textShadowX: 3,
+    textShadowY: -2,
+    textShadowBlur: 12,
+  };
+  const cfg = (el: Record<string, unknown>, renderRevision: 1 | 2) => ({
+    ...blocksConfig([coverBlock, { id: 'tb', kind: 'custom', label: 'T', elements: [textEl('ts', el)] }]),
+    renderRevision,
+  });
+  const renderPage = (config: unknown) =>
+    render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config, assets }, media: [] } });
+
+  it('renders all fields on a revision 2 page', () => {
+    matchFixture('blocks-e1-text-rev2-public', renderPage(cfg(allFields, 2)));
+  });
+
+  it('line breaks survive text transform', () => {
+    const html = renderPage(cfg({ text: 'Baris satu\nBaris dua', textTransform: 'uppercase', lineHeight: 2 }, 2));
+    assert.ok(html.includes('Baris satu\nBaris dua'));
+    assert.match(html, /line-height:2;word-break:break-word;text-transform:uppercase/);
+    assert.doesNotMatch(html, /white-space/);
+  });
+
+  it('neon text has data-text-effect and no inline text-shadow', () => {
+    const html = blockHtml(renderPage(cfg({ ...allFields, textEffect: 'neon' }, 2)), 'tb');
+    assert.match(html, /data-text-effect="neon"/);
+    assert.doesNotMatch(html, /text-shadow:/);
+    const plain = blockHtml(renderPage(cfg({ ...allFields, textEffect: 'none' }, 2)), 'tb');
+    assert.match(plain, /text-shadow:3px -2px 12px #00000080/);
+  });
+
+  it('custom shadow with only a color uses 0/2/8', () => {
+    const html = renderPage(cfg({ text: 'x', textShadowColor: '#112233' }, 2));
+    assert.match(html, /text-shadow:0px 2px 8px #112233/);
+  });
+
+  it('extreme values do not throw', () => {
+    renderPage(cfg({ text: 'x', fontSizePx: 160, letterSpacingPx: 40, lineHeight: 3, textShadowColor: '#000000', textShadowX: 50, textShadowY: 50, textShadowBlur: 80 }, 2));
+    renderPage(cfg({ text: 'x', fontSizePx: 8, letterSpacingPx: -5, lineHeight: 0.8 }, 2));
+  });
+
+  it('rev 1 config with the fields renders the same HTML as without them', () => {
+    const withFields = renderPage(cfg(allFields, 1));
+    const without = renderPage(cfg({ text: 'Halo Dunia', fontSizePx: 120 }, 1));
+    assert.equal(withFields, without);
+    assert.match(withFields, /font-size:72px/);
+  });
+});

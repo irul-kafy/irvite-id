@@ -62,6 +62,7 @@ import {
 import { FOCUSABLE_SELECTOR, focusAfterToggle } from '../blocks/popup-sheet';
 import { galleryMediaPhotos, galleryPhotosFor, gallerySettings } from '../blocks/gallery-model';
 import { LazyVideo } from '../blocks/LazyVideo';
+import { textStyleCss } from '../blocks/text-style';
 import {
   INITIAL_VIDEO_SOUND,
   lazyVideoKey,
@@ -1181,6 +1182,7 @@ export default function GenericTheme({
               color: el.color || textColor,
               lineHeight: 1.35,
               wordBreak: 'break-word',
+              ...textStyleCss(el, config.renderRevision === 2 ? 2 : 1),
             }}
           >
             {resolveBindingText(el)}
