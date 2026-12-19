@@ -34,7 +34,7 @@ Animasi buka/tutup popup yang bisa diatur, popup bersarang (popup membuka popup)
 ## 6. Rancangan
 ### 6.1 Data
 - `StudioBlockKind` ditambah `popup` (empat tempat: DTO, validator, model web-admin, normalizer undangan).
-- Elemen: `startHidden?: boolean`. Interaksi: `popupBlockId?: string` (pola id yang ada) dan `targetIds?: string[]` (maksimal 10, tiap id pola yang sama).
+- Elemen: `startHidden?: boolean`. Interaksi: `popupBlockId?: string` dan `targetIds?: string[]` (maksimal 10). Semua rujukan id interaksi (`popupBlockId`, tiap `targetIds`, dan `blockId` milik `jumpToBlock`) memakai pola `^[a-zA-Z0-9_-]{1,64}$`, sama dengan batas id elemen dan bagian (64), di API, studio, dan normalizer.
 - Normalizer membuang `openPopup` bila `popupBlockId` bukan id bagian berjenis `popup`, dan `toggleElements` bila `targetIds` kosong. Id target yang tidak ada dibuang saat runtime, tidak saat simpan.
 - Batas: maksimal 5 bagian `popup` per template. Popup tidak boleh `hidden` atau `sticky`; tinggi 'auto' dipakai bila tidak diatur.
 - Elemen `widget` dan `video` tetap tidak menerima `interaction`. `startHidden` boleh di semua jenis elemen, termasuk widget (disembunyikan sebagai satu kesatuan).

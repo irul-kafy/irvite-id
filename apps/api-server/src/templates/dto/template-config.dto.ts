@@ -359,17 +359,18 @@ export class ElementInteractionDto {
   @IsIn([...INTERACTION_ACTIONS])
   action!: InteractionActionKey;
 
+  /** jumpToBlock: id of a flow block. Id references share the element/block id cap of 64. */
   @IsOptional()
   @IsString()
-  @MaxLength(80)
-  @Matches(/^[a-zA-Z0-9_-]{0,80}$/)
+  @MaxLength(64)
+  @Matches(/^[a-zA-Z0-9_-]{0,64}$/)
   blockId?: string;
 
   /** openPopup: id of a popup block (empty while unfinished). */
   @IsOptional()
   @IsString()
-  @MaxLength(80)
-  @Matches(/^[a-zA-Z0-9_-]{0,80}$/)
+  @MaxLength(64)
+  @Matches(/^[a-zA-Z0-9_-]{0,64}$/)
   popupBlockId?: string;
 
   /** toggleElements: ids of the elements to show/hide (1 to 10 once finished). */
@@ -377,7 +378,7 @@ export class ElementInteractionDto {
   @IsArray()
   @ArrayMaxSize(10)
   @IsString({ each: true })
-  @Matches(/^[a-zA-Z0-9_-]{1,80}$/, { each: true })
+  @Matches(/^[a-zA-Z0-9_-]{1,64}$/, { each: true })
   targetIds?: string[];
 
   @IsOptional()

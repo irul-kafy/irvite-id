@@ -4,7 +4,8 @@ import type { CanvasElement } from './template-studio-model';
 const ACTIONS = ['openInvitation', 'jumpToBlock', 'openLink', 'whatsapp', 'maps', 'copyText', 'zoomPhoto', 'addToCalendar', 'openPopup', 'toggleElements'] as const;
 const PRESS_STYLES = ['none', 'shrink', 'brighten', 'shadow'] as const;
 const PRESS_EFFECTS = ['none', 'shake', 'pulse', 'spin', 'bounce'] as const;
-const BLOCK_ID_PATTERN = /^[a-zA-Z0-9_-]{1,80}$/;
+/** Interaction id references (blockId, popupBlockId, targetIds): same cap as element/block ids (64). */
+const BLOCK_ID_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
 const RAW_PHONE_PATTERN = /^[0-9+()\-\s]{6,25}$/;
 const URL_MAX = 500;
 export const TARGET_IDS_MAX = 10;

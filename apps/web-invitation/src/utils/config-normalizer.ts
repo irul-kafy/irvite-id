@@ -331,6 +331,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 const HEX6 = /^#[0-9a-fA-F]{6}$/;
 const HEX6_OR_8 = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;
 const GROUP_ID_PATTERN = /^[a-zA-Z0-9_-]{1,80}$/;
+/** Interaction id references (blockId, popupBlockId, targetIds): element/block ids are cut to 64, so longer refs never match. */
+const ID_REF_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
 
 export function isHexColorWithAlpha(v: string): boolean {
   return HEX6_OR_8.test(v);
@@ -529,14 +531,14 @@ export function normalizeInteraction(raw: unknown, kind: string): NormalizedInte
 
   const out: NormalizedInteraction = { action };
   if (action === "jumpToBlock") {
-    if (typeof raw.blockId !== "string" || !GROUP_ID_PATTERN.test(raw.blockId)) return undefined;
+    if (typeof raw.blockId !== "string" || !ID_REF_PATTERN.test(raw.blockId)) return undefined;
     out.blockId = raw.blockId;
   } else if (action === "openPopup") {
-    if (typeof raw.popupBlockId !== "string" || !GROUP_ID_PATTERN.test(raw.popupBlockId)) return undefined;
+    if (typeof raw.popupBlockId !== "string" || !ID_REF_PATTERN.test(raw.popupBlockId)) return undefined;
     out.popupBlockId = raw.popupBlockId;
   } else if (action === "toggleElements") {
     const ids = Array.isArray(raw.targetIds)
-      ? raw.targetIds.filter((id): id is string => typeof id === "string" && GROUP_ID_PATTERN.test(id))
+      ? raw.targetIds.filter((id): id is string => typeof id === "string" && ID_REF_PATTERN.test(id))
       : [];
     const targetIds = [...new Set(ids)].slice(0, TOGGLE_TARGET_LIMIT);
     if (targetIds.length === 0) return undefined;

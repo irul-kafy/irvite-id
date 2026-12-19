@@ -8,6 +8,9 @@ import {
 } from '../dto/template-config.dto';
 import { isKnownOrnamentLibraryKey } from './ornament-library-keys';
 
+/** Interaction id references (blockId, popupBlockId, targetIds): same cap as element/block ids (64). */
+const INTERACTION_ID_REF = /^[a-zA-Z0-9_-]{1,64}$/;
+
 export const BLOCK_LIMITS = {
   maxBlocks: 16,
   maxPopupBlocks: 5,
@@ -123,7 +126,7 @@ function validateInteraction(
   if (
     !isBlank(interaction.blockId) &&
     (typeof interaction.blockId !== 'string' ||
-      !/^[a-zA-Z0-9_-]{1,80}$/.test(interaction.blockId))
+      !INTERACTION_ID_REF.test(interaction.blockId))
   ) {
     throw new BadRequestException(
       `Element ${el.id} interaction has an invalid blockId`,
@@ -141,7 +144,7 @@ function validateInteraction(
   if (
     !isBlank(interaction.popupBlockId) &&
     (typeof interaction.popupBlockId !== 'string' ||
-      !/^[a-zA-Z0-9_-]{1,80}$/.test(interaction.popupBlockId))
+      !INTERACTION_ID_REF.test(interaction.popupBlockId))
   ) {
     throw new BadRequestException(
       `Element ${el.id} interaction has an invalid popupBlockId`,
@@ -155,7 +158,7 @@ function validateInteraction(
       );
     }
     for (const id of ids as unknown[]) {
-      if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(id)) {
+      if (typeof id !== 'string' || !INTERACTION_ID_REF.test(id)) {
         throw new BadRequestException(
           `Element ${el.id} interaction has an invalid target id`,
         );

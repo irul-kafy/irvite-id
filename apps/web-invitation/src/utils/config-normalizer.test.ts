@@ -434,6 +434,14 @@ test('normalizeInteraction', async (t) => {
     assert.strictEqual(normalizeInteraction(undefined, 'button'), undefined);
     assert.strictEqual(normalizeInteraction('x', 'button'), undefined);
     assert.strictEqual(normalizeInteraction([], 'button'), undefined);
+    // Id references share the element/block id cap of 64 (M-7): longer ones can never match.
+    assert.deepStrictEqual(normalizeInteraction({ action: 'jumpToBlock', blockId: 'b'.repeat(64) }, 'button'), {
+      action: 'jumpToBlock',
+      blockId: 'b'.repeat(64),
+    });
+    assert.strictEqual(normalizeInteraction({ action: 'jumpToBlock', blockId: 'b'.repeat(65) }, 'button'), undefined);
+    assert.strictEqual(normalizeInteraction({ action: 'openPopup', popupBlockId: 'p'.repeat(65) }, 'button'), undefined);
+    assert.strictEqual(normalizeInteraction({ action: 'toggleElements', targetIds: ['t'.repeat(65)] }, 'button'), undefined);
     assert.strictEqual(normalizeInteraction({ action: 'hack' }, 'button'), undefined);
     assert.strictEqual(normalizeInteraction({}, 'button'), undefined);
   });

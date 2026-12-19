@@ -1083,6 +1083,15 @@ describe('Fase D1: element interaction validation', () => {
     );
   });
 
+  it('caps jumpToBlock blockId at 64 chars, the element/block id cap (M-7)', () => {
+    accepted(withInteraction({ action: 'jumpToBlock', blockId: 'b'.repeat(64) }));
+    validatorRejects(
+      withInteraction({ action: 'jumpToBlock', blockId: 'b'.repeat(65) }),
+      /Element t1 interaction has an invalid blockId/,
+    );
+    dtoRejects(withInteraction({ action: 'jumpToBlock', blockId: 'b'.repeat(65) }));
+  });
+
   it('rejects missing or bad params per action', () => {
     validatorRejects(
       withInteraction({ action: 'jumpToBlock', blockId: 'a b' }),
@@ -1272,6 +1281,14 @@ describe('Fase D2: popup, startHidden, openPopup, toggleElements validation', ()
     );
   });
 
+  it('caps popupBlockId and targetIds at 64 chars, the element/block id cap (M-7)', () => {
+    accepted(withEl({ interaction: { action: 'openPopup', popupBlockId: 'p'.repeat(64) } }));
+    accepted(withEl({ interaction: { action: 'toggleElements', targetIds: ['t'.repeat(64)] } }));
+    const cfg = withEl({ interaction: { action: 'openPopup', popupBlockId: 'p'.repeat(65) } });
+    expect(dtoErrors(cfg).length).toBeGreaterThan(0);
+    expect(() => validateTemplateConfig(toDto(cfg))).toThrow(/invalid popupBlockId/);
+  });
+
   it('rejects toggleElements with 11 targetIds', () => {
     const targetIds = Array.from({ length: 11 }, (_, i) => `e${i}`);
     const cfg = withEl({ interaction: { action: 'toggleElements', targetIds } });
@@ -1280,7 +1297,7 @@ describe('Fase D2: popup, startHidden, openPopup, toggleElements validation', ()
   });
 
   it('rejects targetIds with an invalid id', () => {
-    for (const bad of ['a b', '', 'x'.repeat(81), 7]) {
+    for (const bad of ['a b', '', 'x'.repeat(65), 7]) {
       const cfg = withEl({
         interaction: { action: 'toggleElements', targetIds: ['ok', bad] },
       });

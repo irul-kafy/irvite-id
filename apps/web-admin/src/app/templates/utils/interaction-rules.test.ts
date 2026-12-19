@@ -111,6 +111,13 @@ test('interactionErrors: openPopup and toggleElements (Fase D2)', () => {
   // Present but wrong values block.
   assert.equal(bad({ action: 'openPopup', popupBlockId: 'a b' }).length, 1);
   assert.equal(bad({ action: 'openPopup', popupBlockId: 7 }).length, 1);
+  // Id references share the element/block id cap of 64 (M-7).
+  assert.deepEqual(bad({ action: 'openPopup', popupBlockId: 'p'.repeat(64) }), []);
+  assert.equal(bad({ action: 'openPopup', popupBlockId: 'p'.repeat(65) }).length, 1);
+  assert.deepEqual(bad({ action: 'toggleElements', targetIds: ['t'.repeat(64)] }), []);
+  assert.equal(bad({ action: 'toggleElements', targetIds: ['t'.repeat(65)] }).length, 1);
+  assert.deepEqual(bad({ action: 'jumpToBlock', blockId: 'b'.repeat(64) }), []);
+  assert.equal(bad({ action: 'jumpToBlock', blockId: 'b'.repeat(65) }).length, 1);
 });
 
 test('interactionErrors flags toggleElements with an invalid target id', () => {

@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Revision 2 only. Template without popups and without `startHidden` renders byte-identical HTML to before.
-- Limits: at most 5 popup blocks per template; `targetIds` 1 to 10 ids; ids match `^[a-zA-Z0-9_-]{1,80}$`.
+- Limits: at most 5 popup blocks per template; `targetIds` 1 to 10 ids; id references (`popupBlockId`, each of `targetIds`, `jumpToBlock.blockId`) match `^[a-zA-Z0-9_-]{1,64}$`, the element/block id cap (DTO, config-validator, studio rules and normalizer agree).
 - `startHidden` + `hidden` (layer hide): `hidden` wins, element never rendered.
 - `widget` and `video` elements still accept no `interaction`; `startHidden` is allowed on every element kind.
 - Popup: `role="dialog"`, `aria-modal="true"`, always a close button, Esc and backdrop click close, focus returns to the trigger, body scroll locked while open, one popup at a time, no fade when `prefers-reduced-motion`.
