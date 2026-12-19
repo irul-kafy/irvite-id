@@ -1,5 +1,11 @@
 import { BadRequestException } from '@nestjs/common';
-import { TemplateConfigDto, SectionIdEnum } from '../dto/template-config.dto';
+import {
+  CanvasElementDto,
+  ElementInteractionDto,
+  INTERACTION_ACTIONS,
+  TemplateConfigDto,
+  SectionIdEnum,
+} from '../dto/template-config.dto';
 import { isKnownOrnamentLibraryKey } from './ornament-library-keys';
 
 export const BLOCK_LIMITS = {
@@ -15,6 +21,11 @@ const LEGACY_MAX_BYTES = 65536;
 
 function validateLegacyCanvasElements(config: TemplateConfigDto): void {
   for (const el of config.canvasElements ?? []) {
+    if (el.interaction !== undefined) {
+      throw new BadRequestException(
+        `Canvas element ${el.id} cannot use interaction`,
+      );
+    }
     if (el.libraryKey !== undefined) {
       throw new BadRequestException(
         `Canvas element ${el.id} cannot use a library ornament`,
@@ -33,6 +44,94 @@ function validateLegacyCanvasElements(config: TemplateConfigDto): void {
         `Canvas element ${el.id} is outside the allowed percent ranges`,
       );
     }
+  }
+}
+
+function validateInteraction(
+  el: CanvasElementDto,
+  interaction: ElementInteractionDto,
+): void {
+  if (el.kind === 'widget') {
+    throw new BadRequestException(
+      `Element ${el.id} is a widget and cannot use interaction`,
+    );
+  }
+  if (
+    interaction === null ||
+    typeof interaction !== 'object' ||
+    !(INTERACTION_ACTIONS as readonly string[]).includes(interaction.action)
+  ) {
+    throw new BadRequestException(
+      `Element ${el.id} has an unknown interaction action`,
+    );
+  }
+  const { action } = interaction;
+  switch (action) {
+    case 'openLink': {
+      if (!isSafeHttpsUrl(interaction.url)) {
+        throw new BadRequestException(
+          `Element ${el.id} openLink needs a valid https url`,
+        );
+      }
+      break;
+    }
+    case 'copyText': {
+      if (
+        typeof interaction.text !== 'string' ||
+        interaction.text.length < 1 ||
+        interaction.text.length > 500
+      ) {
+        throw new BadRequestException(
+          `Element ${el.id} copyText needs text of 1 to 500 characters`,
+        );
+      }
+      break;
+    }
+    case 'jumpToBlock': {
+      if (
+        typeof interaction.blockId !== 'string' ||
+        !/^[a-zA-Z0-9_-]{1,80}$/.test(interaction.blockId)
+      ) {
+        throw new BadRequestException(
+          `Element ${el.id} jumpToBlock needs a valid blockId`,
+        );
+      }
+      break;
+    }
+    case 'whatsapp': {
+      if (
+        typeof interaction.phone !== 'string' ||
+        !/^[0-9+()\-\s]{6,25}$/.test(interaction.phone)
+      ) {
+        throw new BadRequestException(
+          `Element ${el.id} whatsapp needs a valid phone`,
+        );
+      }
+      break;
+    }
+    case 'zoomPhoto': {
+      if (el.kind !== 'photoFrame') {
+        throw new BadRequestException(
+          `Element ${el.id} can use zoomPhoto only on a photoFrame`,
+        );
+      }
+      break;
+    }
+    default:
+      break;
+  }
+}
+
+function isSafeHttpsUrl(value: unknown): boolean {
+  if (typeof value !== 'string' || value.length === 0 || value.length > 500) {
+    return false;
+  }
+  if (/\s/.test(value) || !value.startsWith('https://')) return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' && parsed.hostname.length > 0;
+  } catch {
+    return false;
   }
 }
 
@@ -70,6 +169,9 @@ function validateBlocks(config: TemplateConfigDto): void {
         throw new BadRequestException(
           `Element ${el.id} has an invalid groupId`,
         );
+      }
+      if (el.interaction !== undefined) {
+        validateInteraction(el, el.interaction);
       }
       if (el.libraryKey !== undefined) {
         if (el.kind !== 'ornament') {

@@ -959,3 +959,148 @@ describe('Fase C2: ornament libraryKey validation', () => {
     );
   });
 });
+
+describe('Fase D1: element interaction validation', () => {
+  const withElements = (elements: unknown[]) => {
+    const cfg = blocksConfig();
+    cfg.blocks[1].elements = elements;
+    return cfg;
+  };
+  const withInteraction = (
+    interaction: Record<string, unknown>,
+    extra: Record<string, unknown> = {},
+  ) => withElements([el('t1', { interaction, ...extra })]);
+  const photo = (interaction: Record<string, unknown>) =>
+    withElements([
+      el('p1', {
+        kind: 'photoFrame',
+        label: 'Foto',
+        text: undefined,
+        imageAssetOrder: 0,
+        interaction,
+      }),
+    ]);
+  const rejected = (cfg: unknown) => {
+    const errors = dtoErrors(cfg);
+    if (errors.length > 0) return;
+    expect(() => validateTemplateConfig(toDto(cfg))).toThrow(
+      BadRequestException,
+    );
+  };
+  const accepted = (cfg: unknown) => {
+    expect(dtoErrors(cfg)).toEqual([]);
+    expect(() => validateTemplateConfig(toDto(cfg))).not.toThrow();
+  };
+
+  it('accepts a full openLink interaction on a text element', () => {
+    accepted(
+      withInteraction({
+        action: 'openLink',
+        url: 'https://example.com/a?b=1',
+        press: 'shrink',
+        pressEffect: 'bounce',
+      }),
+    );
+  });
+
+  it('accepts the params-free and optional-param actions', () => {
+    accepted(withInteraction({ action: 'openInvitation' }));
+    accepted(withInteraction({ action: 'addToCalendar' }));
+    accepted(withInteraction({ action: 'maps' }));
+    accepted(withInteraction({ action: 'maps', query: 'Gedung Serbaguna' }));
+    accepted(
+      withInteraction({ action: 'whatsapp', phone: '+62 812-3456', message: 'Halo' }),
+    );
+    accepted(withInteraction({ action: 'copyText', text: 'a\nb 🎉' }));
+    accepted(withInteraction({ action: 'jumpToBlock', blockId: 'blk_ev' }));
+  });
+
+  it('rejects unsafe or malformed openLink urls', () => {
+    for (const url of [
+      'javascript:alert(1)',
+      'data:text/html,x',
+      'http://x.com',
+      '//evil.com',
+      'https://a b.com',
+      'https://',
+    ]) {
+      rejected(withInteraction({ action: 'openLink', url }));
+    }
+  });
+
+  it('rejects openLink without url', () => {
+    rejected(withInteraction({ action: 'openLink' }));
+  });
+
+  it('rejects missing or bad params per action', () => {
+    rejected(withInteraction({ action: 'copyText', text: '' }));
+    rejected(withInteraction({ action: 'copyText' }));
+    rejected(withInteraction({ action: 'jumpToBlock' }));
+    rejected(withInteraction({ action: 'jumpToBlock', blockId: 'a b' }));
+    rejected(withInteraction({ action: 'whatsapp', phone: 'abc' }));
+    rejected(withInteraction({ action: 'whatsapp' }));
+    rejected(withInteraction({ action: 'toggleElements' }));
+    rejected(withInteraction({ press: 'shrink' }));
+    rejected(withInteraction({ action: 'openInvitation', press: 'glow' }));
+    rejected(withInteraction({ action: 'openInvitation', pressEffect: 'wobble' }));
+  });
+
+  it('rejects over-long text and url', () => {
+    rejected(withInteraction({ action: 'copyText', text: 'x'.repeat(501) }));
+    rejected(
+      withInteraction({
+        action: 'openLink',
+        url: 'https://example.com/' + 'a'.repeat(481),
+      }),
+    );
+    accepted(withInteraction({ action: 'copyText', text: 'x'.repeat(500) }));
+  });
+
+  it('allows zoomPhoto only on photoFrame', () => {
+    rejected(withInteraction({ action: 'zoomPhoto' }));
+    accepted(photo({ action: 'zoomPhoto' }));
+  });
+
+  it('rejects interaction on a widget element', () => {
+    const cfg = withElements([
+      el('w1', {
+        kind: 'widget',
+        label: 'RSVP',
+        text: undefined,
+        widgetKey: 'rsvp',
+        interaction: { action: 'openInvitation' },
+      }),
+    ]);
+    expect(() => validateTemplateConfig(toDto(cfg))).toThrow(
+      /cannot use interaction/,
+    );
+  });
+
+  it('rejects interaction on legacy canvas elements', () => {
+    const cfg = blocksConfig();
+    delete cfg.layoutMode;
+    delete cfg.blocks;
+    cfg.canvasElements = [
+      {
+        id: 'c1',
+        kind: 'text',
+        label: 'Teks',
+        scope: 'page',
+        x: 10,
+        y: 10,
+        width: 20,
+        zIndex: 1,
+        opacity: 1,
+        interaction: { action: 'openInvitation' },
+      },
+    ];
+    expect(() => validateTemplateConfig(toDto(cfg))).toThrow(
+      /cannot use interaction/,
+    );
+  });
+
+  it('names the element in the error message', () => {
+    const cfg = withInteraction({ action: 'zoomPhoto' });
+    expect(() => validateTemplateConfig(toDto(cfg))).toThrow(/Element t1 /);
+  });
+});
