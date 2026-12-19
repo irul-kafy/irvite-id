@@ -38,6 +38,8 @@ export interface PreviewBridgeOptions {
   selectedElementId: string | null;
   selectedElementIds?: string[];
   layoutLocked?: boolean;
+  /** Coba mode (Fase D1): the preview runs click actions and nothing is selectable or draggable. */
+  interactionsLive?: boolean;
   scrollToBlockId: string | null;
   scrollToSectionId?: string | null;
   assets: PreviewBridgeAsset[];
@@ -214,6 +216,44 @@ export function sanitizeLayerSelected(
   return { layerId: rawId, shiftKey, memberOnly };
 }
 
+export interface BridgeMessageInput {
+  snapshot: EditorSnapshot;
+  previewFocus: 'cover' | 'page';
+  replayNonce: number;
+  selectedBlockId: string | null;
+  selectedElementId: string | null;
+  selectedElementIds: string[];
+  layoutLocked: boolean;
+  interactionsLive: boolean;
+  scrollToBlockId: string | null;
+  scrollToSectionId: string | null;
+  assets: PreviewBridgeAsset[];
+}
+
+/**
+ * The TEMPLATE_PREVIEW_UPDATE message posted to the preview. `interactionsLive` is always sent
+ * as a boolean: the preview keeps its last value when the field is missing.
+ */
+export function buildBridgeMessage(input: BridgeMessageInput) {
+  const base = buildPreviewMessage(input.snapshot);
+  return {
+    ...base,
+    payload: {
+      ...base.payload,
+      previewFocus: input.previewFocus,
+      replayNonce: input.replayNonce,
+      selectedLayerId: input.selectedElementId,
+      selectedLayerIds: input.selectedElementIds,
+      layoutLocked: input.layoutLocked,
+      interactionsLive: input.interactionsLive,
+      scrollToSectionId: input.scrollToSectionId,
+      selectedBlockId: input.selectedBlockId,
+      scrollToBlockId: input.scrollToBlockId,
+      assets: input.assets.map(({ slot, order, blob }) => ({ slot, order, blob, rev: blobRevision(blob) })),
+    },
+  };
+}
+
 /**
  * Studio ↔ preview iframe bridge.
  * The iframe counts as 'ready' only after it posts PREVIEW_READY; every READY bumps a
@@ -230,6 +270,7 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
     selectedElementId,
     selectedElementIds = [],
     layoutLocked = false,
+    interactionsLive = false,
     scrollToBlockId,
     scrollToSectionId = null,
     assets,
@@ -248,23 +289,20 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
     const win = iframeRef.current?.contentWindow;
     if (!win || !origin) return;
     try {
-      const base = buildPreviewMessage(snapshot);
       win.postMessage(
-        {
-          ...base,
-          payload: {
-            ...base.payload,
-            previewFocus,
-            replayNonce,
-            selectedLayerId: selectedElementId,
-            selectedLayerIds: selectedElementIds,
-            layoutLocked,
-            scrollToSectionId,
-            selectedBlockId,
-            scrollToBlockId,
-            assets: assets.map(({ slot, order, blob }) => ({ slot, order, blob, rev: blobRevision(blob) })),
-          },
-        },
+        buildBridgeMessage({
+          snapshot,
+          previewFocus,
+          replayNonce,
+          selectedBlockId,
+          selectedElementId,
+          selectedElementIds,
+          layoutLocked,
+          interactionsLive,
+          scrollToBlockId,
+          scrollToSectionId,
+          assets,
+        }),
         origin,
       );
     } catch {
@@ -279,6 +317,7 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
     selectedElementId,
     selectedElementIds,
     layoutLocked,
+    interactionsLive,
     scrollToSectionId,
     selectedBlockId,
     scrollToBlockId,

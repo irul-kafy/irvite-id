@@ -97,6 +97,8 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   const [replaceTargetId, setReplaceTargetId] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [replayNonce, setReplayNonce] = useState(0);
+  // Coba (Fase D1): the preview runs click actions; nothing is selectable and nothing is saved.
+  const [tryMode, setTryMode] = useState(false);
   const [scrollToBlockId, setScrollToBlockId] = useState<string | null>(null);
   const [dragKind, setDragKind] = useState<ElementPresetKind | null>(null);
   const [elementRect, setElementRect] = useState<{ elementId: string; rect: FrameRect | null } | null>(null);
@@ -357,6 +359,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
     selectedElementId,
     selectedElementIds,
     layoutLocked,
+    interactionsLive: tryMode,
     scrollToBlockId,
     assets: previewSelection.assets,
     onBlockSelected: (blockId) => dispatch({ type: 'selectBlock', blockId }),
@@ -421,7 +424,11 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
         });
       }
     },
-    onPreviewKeyDown: (ev) => shortcutRef.current(ev, () => {}),
+    onPreviewKeyDown: (ev) => {
+      // In Coba the guest-like clicks must not edit the template through studio shortcuts.
+      if (tryMode) return;
+      shortcutRef.current(ev, () => {});
+    },
   });
 
   const handleDropAt = async (point: { x: number; y: number }, dataTransfer: DataTransfer) => {
@@ -744,6 +751,8 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
         layoutLocked={layoutLocked}
         onToggleLayoutLock={() => dispatch({ type: 'toggleLayoutLock' })}
         onReplay={() => setReplayNonce((n) => n + 1)}
+        tryMode={tryMode}
+        onToggleTryMode={() => setTryMode((on) => !on)}
         onBack={handleBack}
         isSuperAdmin={isSuperAdmin}
         saving={persistence.saving}
@@ -766,6 +775,11 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
           {showLegacyBanner && (
             <div className="sx-banner" role="note">
               {LEGACY_CONVERTED_BANNER}
+            </div>
+          )}
+          {tryMode && (
+            <div className="sx-banner sx-banner--try" role="status">
+              Mode coba: klik elemen untuk menjalankan aksinya.
             </div>
           )}
           {persistence.errorMessage && (
@@ -791,7 +805,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
             dropActive={dragKind !== null || assetDragging}
             onDropAt={handleDropAt}
             renderFrameOverlay={({ scale, offset, frame }) =>
-              selectedBlock && selectedElement && !dragKind && !assetDragging && elementRect?.elementId === selectedElement.id ? (
+              !tryMode && selectedBlock && selectedElement && !dragKind && !assetDragging && elementRect?.elementId === selectedElement.id ? (
                 <SelectionToolbar
                   blockId={selectedBlock.id}
                   element={selectedElement}
@@ -847,6 +861,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
               onUploadImage={imageAssets.uploadImage}
               onPhotoReplaced={() => persistence.showToast('Foto diganti.')}
               layoutLocked={layoutLocked}
+              config={snapshot.config}
               elementExists={(blockId, elementId) =>
                 Boolean(configRef.current.blocks?.find((b) => b.id === blockId)?.elements.some((e) => e.id === elementId))
               }
