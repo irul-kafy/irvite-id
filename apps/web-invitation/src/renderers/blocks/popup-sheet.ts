@@ -45,9 +45,35 @@ export function trapTabTarget<T>(focusables: readonly T[], active: T | null, shi
 export const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-/** The element to give focus back to: the trigger itself, or the first focusable inside it (native buttons). */
+/**
+ * The element to give focus back to: the trigger itself, or the first focusable inside it (native
+ * buttons). A trigger that is detached or now inside `[hidden]` (a toggle hid it) cannot take focus, so
+ * it returns null and the caller falls back (another target, else focus stays on the document body).
+ */
 export function focusReturnTarget(el: HTMLElement | null): HTMLElement | null {
-  if (!el || !el.isConnected) return null;
+  if (!el || !el.isConnected || el.closest('[hidden]')) return null;
   if (el.matches(FOCUSABLE_SELECTOR)) return el;
-  return el.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+  return Array.from(el.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).find((n) => !n.closest('[hidden]')) ?? null;
+}
+
+/**
+ * Where focus goes after `toggleElements` ran (Fase D2). When the element that had focus is now hidden
+ * (a self-toggle, or another trigger hid it), focus moves to the first shown target that can take
+ * focus, else to the nearest visible ancestor container; null means leave focus alone.
+ */
+export function focusAfterToggle<T>(opts: {
+  focused: T | null;
+  targets: readonly T[];
+  isHidden(node: T): boolean;
+  focusableIn(node: T): T | null;
+  visibleAncestor(node: T): T | null;
+}): T | null {
+  const { focused, targets, isHidden, focusableIn, visibleAncestor } = opts;
+  if (focused === null || !isHidden(focused)) return null;
+  for (const t of targets) {
+    if (isHidden(t)) continue;
+    const f = focusableIn(t);
+    if (f !== null && !isHidden(f)) return f;
+  }
+  return visibleAncestor(focused);
 }
