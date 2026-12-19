@@ -46,8 +46,11 @@ function stabilize(html: string): string {
 function matchFixture(name: string, html: string) {
   const file = path.join(FIXTURE_DIR, `${name}.html`);
   const stable = stabilize(html).replace(/\r\n/g, '\n');
-  if (process.env.UPDATE_FIXTURES === '1' || !existsSync(file)) {
+  if (process.env.UPDATE_FIXTURES === '1') {
     writeFileSync(file, stable, 'utf8');
+  } else if (!existsSync(file)) {
+    // A deleted fixture must fail, not silently regenerate. Create or refresh with UPDATE_FIXTURES=1.
+    assert.fail(`Fixture ${name}.html is missing; run the tests with UPDATE_FIXTURES=1 to create it`);
   }
   assert.equal(stable, readFileSync(file, 'utf8').replace(/\r\n/g, '\n'));
 }
