@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TEXT_SHADOW_DEFAULT, fontSizeLimits, textStyleCss } from './text-style';
+import { TEXT_SHADOW_DEFAULT, clampFontSize, fontSizeLimits, textStyleCss } from './text-style';
 import type { NormalizedCanvasElement } from '../../utils/config-normalizer';
 
 const el = (extra: Record<string, unknown> = {}) =>
@@ -10,6 +10,14 @@ test('text style css', async (t) => {
   await t.test('fontSizeLimits per revision', () => {
     assert.deepEqual(fontSizeLimits(1), { min: 10, max: 72 });
     assert.deepEqual(fontSizeLimits(2), { min: 8, max: 160 });
+  });
+
+  await t.test('text resize clamps to the revision range', () => {
+    assert.equal(clampFontSize(300, 2), 160);
+    assert.equal(clampFontSize(300, 1), 72);
+    assert.equal(clampFontSize(2, 2), 8);
+    assert.equal(clampFontSize(2, 1), 10);
+    assert.equal(clampFontSize(120.4, 2), 120);
   });
 
   await t.test('empty element gives {}', () => {

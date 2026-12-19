@@ -92,7 +92,7 @@ export function sanitizeTransformPatch(raw: unknown): ElementTransformPatch | nu
     if (typeof v === 'number' && Number.isFinite(v)) out[key] = Math.min(2600, Math.max(-200, v));
   }
   if (typeof r.heightPx === 'number' && Number.isFinite(r.heightPx)) out.heightPx = Math.min(2400, Math.max(8, r.heightPx));
-  if (typeof r.fontSizePx === 'number' && Number.isFinite(r.fontSizePx)) out.fontSizePx = Math.min(72, Math.max(10, r.fontSizePx));
+  if (typeof r.fontSizePx === 'number' && Number.isFinite(r.fontSizePx)) out.fontSizePx = Math.min(160, Math.max(8, r.fontSizePx));
   for (const key of ['focalX', 'focalY'] as const) {
     const v = r[key];
     if (typeof v === 'number' && Number.isFinite(v)) out[key] = Math.min(100, Math.max(0, v));

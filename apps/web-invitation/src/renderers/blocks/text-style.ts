@@ -36,6 +36,12 @@ export function fontSizeLimits(revision: 1 | 2): { min: number; max: number } {
   return revision === 2 ? { min: 8, max: 160 } : { min: 10, max: 72 };
 }
 
+/** Whole-px font size clamped to the revision range. */
+export function clampFontSize(px: number, revision: 1 | 2): number {
+  const { min, max } = fontSizeLimits(revision);
+  return Math.min(max, Math.max(min, Math.round(px)));
+}
+
 const HEX_COLOR = /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/;
 
 /**

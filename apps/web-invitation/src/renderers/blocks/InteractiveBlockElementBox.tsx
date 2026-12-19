@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { BLOCK_LIMITS } from '../../utils/config-normalizer';
 import { autoDesignHeightPx } from './block-layout';
 import { StartHiddenBadge } from './BlocksRenderer';
+import { clampFontSize } from './text-style';
 import type { ElementTransformEntry, ElementTransformPatch, FreeElementBoxProps } from './BlocksRenderer';
 import { FocalOverrideContext, type FocalOverride } from './PhotoFrame';
 import { focalAfterDrag, focalSettled, nextCropMode, panAxes, pointerActionFor, roundFocal } from './photo-focal';
@@ -30,8 +31,6 @@ import {
 } from './group-drag';
 /** Frame width in design px (see `BLOCK_LIMITS.refWidth`). */
 const FRAME_WIDTH_PX = BLOCK_LIMITS.refWidth;
-const MIN_FONT_SIZE_PX = 10;
-const MAX_FONT_SIZE_PX = 72;
 /** Pointer travel (client px) below which a press counts as a click, not a drag. */
 const DRAG_THRESHOLD_PX = 2;
 
@@ -78,6 +77,7 @@ export function InteractiveBlockElementBox({
   onTransformElement,
   onTransformElements,
   startHiddenBadge = false,
+  revision = 1,
   children,
 }: FreeElementBoxProps) {
   const [live, setLive] = useState<LiveRect | null>(null);
@@ -324,7 +324,7 @@ export function InteractiveBlockElementBox({
       let textFactor: number | undefined;
       if (isText && isCorner) {
         const raw = textScaleFactor(base, next);
-        const fontSize = Math.min(MAX_FONT_SIZE_PX, Math.max(MIN_FONT_SIZE_PX, Math.round(baseFont * raw)));
+        const fontSize = clampFontSize(baseFont * raw, revision);
         textFactor = fontSize / baseFont;
         if (Math.abs(textFactor - raw) > 1e-6) {
           const w = Math.max(1, Math.round(base.width * textFactor));
@@ -398,7 +398,7 @@ export function InteractiveBlockElementBox({
         if (latest.y !== base.y) patch.y = latest.y;
         if (resizeMode === 'box' && latest.height !== base.height) patch.heightPx = latest.height;
         if (latest.textFactor !== undefined) {
-          patch.fontSizePx = Math.min(MAX_FONT_SIZE_PX, Math.max(MIN_FONT_SIZE_PX, Math.round(baseFont * latest.textFactor)));
+          patch.fontSizePx = clampFontSize(baseFont * latest.textFactor, revision);
         }
       }
       onTransformElement(block.id, element.id, patch);

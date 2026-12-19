@@ -37,7 +37,7 @@ export function elementBoxRect(
   const width = typeof el.width === 'number' && el.width > 0 ? el.width : 120;
   const fallbackHeight =
     el.kind === 'text'
-      ? Math.max(24, Math.round((el.fontSizePx ?? 16) * 1.4))
+      ? Math.max(24, Math.round((el.fontSizePx ?? 16) * (el.lineHeight ?? 1.4)))
       : el.kind === 'divider'
         ? Math.max(4, el.borderWidthPx ?? 2)
         : 48;

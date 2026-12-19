@@ -218,3 +218,23 @@ test('preparePaste: same-template paste remaps toggle targets inside the pasted 
   // The clipboard source is not mutated.
   assert.deepStrictEqual(source[1]!.interaction?.targetIds, ['msg', 'elsewhere']);
 });
+
+const STYLE_FIELDS: Partial<CanvasElement> = {
+  letterSpacingPx: 2.5,
+  lineHeight: 1.8,
+  textTransform: 'uppercase',
+  textDecoration: 'underline',
+  textShadowColor: '#00000080',
+  textShadowX: 3,
+  textShadowY: -4,
+  textShadowBlur: 12,
+};
+
+test('copy/paste keeps text style fields (Fase E1)', () => {
+  const parsed = parseClipboardElements(serializeClipboardElements([mk('t1', STYLE_FIELDS)]));
+  assert.ok(parsed);
+  const elements = preparePastedElements(parsed!, { version: 1, layoutMode: 'blocks', blocks: [] } as unknown as TemplateConfigV1);
+  for (const [k, v] of Object.entries(STYLE_FIELDS)) {
+    assert.strictEqual((elements[0] as unknown as Record<string, unknown>)[k], v, k);
+  }
+});
