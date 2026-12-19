@@ -1119,6 +1119,8 @@ describe('Fase D2: popups and start-hidden elements', () => {
     assert.doesNotMatch(unselected, /data-block-id="pop"/);
     const selected = renderPage(cfg([...d1Blocks, popupBlock], 2), { isPreview: true, previewFocus: 'page', selectedBlockId: 'pop' });
     assert.match(selected, /class="gt-popup-edit"/);
+    // Shown as the real card: centred, with the (decorative) close button where the sheet puts it.
+    assert.match(selected, /class="gt-popup-edit"><div class="gt-popup-edit__card"><span class="gt-popup__close gt-popup__close--mock" aria-hidden="true">/);
     assert.match(blockHtml(selected, 'pop'), /IsiPopup/);
     assert.doesNotMatch(selected, /aria-modal="true"[^>]*aria-label="Amplop digital"/);
     const layerSelected = renderPage(cfg([...d1Blocks, popupBlock], 2), { isPreview: true, previewFocus: 'page', selectedLayerId: 'pt' });
@@ -1188,6 +1190,9 @@ describe('Fase D2: popups and start-hidden elements', () => {
     const card = /\.gt-popup__card\s*\{([^}]*)\}/.exec(d2)?.[1] ?? '';
     assert.match(card, /width:\s*calc\(100% - 24px\)/);
     assert.match(card, /max-width:\s*480px/);
+    const edit = /\.gt-popup-edit__card\s*\{([^}]*)\}/.exec(d2)?.[1] ?? '';
+    assert.match(edit, /width:\s*calc\(100% - 24px\)/);
+    assert.match(edit, /max-width:\s*480px/);
   });
 
   it('popup content plays its enter animation even while the cover is still closed', () => {

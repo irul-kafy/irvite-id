@@ -7,6 +7,7 @@ import {
   columnWidth,
   freeElementBox,
   layoutScale,
+  popupViewport,
 } from './block-layout';
 
 function el(over: Partial<NormalizedBlockElement>): NormalizedBlockElement {
@@ -107,4 +108,10 @@ test('auto block with minPx: height and anchor use the minimum when content is s
   assert.strictEqual(blockHeightPx(b, { columnWidthPx: 390, viewportHeightPx: 844, flowHeightPx: 500 }), 500);
   const taller = block({ mode: 'auto', minPx: 380 }, [el({ y: 400, heightPx: 100 })]);
   assert.strictEqual(autoDesignHeightPx(taller), 500);
+});
+
+test('popupViewport: popup content lays out at the card width (12px margin each side, at most 480)', () => {
+  assert.deepStrictEqual(popupViewport({ width: 390, height: 844 }), { width: 366, height: 844 });
+  assert.deepStrictEqual(popupViewport({ width: 1280, height: 800 }), { width: 480, height: 800 });
+  assert.strictEqual(popupViewport({ width: 10, height: 600 }).width, 1);
 });

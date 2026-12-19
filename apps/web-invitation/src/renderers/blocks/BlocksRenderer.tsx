@@ -7,7 +7,7 @@ import {
   type NormalizedBlockElement,
 } from '../../utils/config-normalizer';
 import type { AnchorY } from '../../preview/preview-types';
-import { autoDesignHeightPx, blockHeightPx, columnWidth, freeElementBox, layoutScale } from './block-layout';
+import { autoDesignHeightPx, blockHeightPx, columnWidth, freeElementBox, layoutScale, popupViewport } from './block-layout';
 import { BlockBackground, type ResolvedVideoAsset } from './BlockBackground';
 import { ElementMotion } from './ElementMotion';
 import { InteractiveElement } from './InteractiveElement';
@@ -598,14 +598,21 @@ export function BlocksRenderer(props: BlocksRendererProps) {
         ))}
         {editedPopup && (
           <div className="gt-popup-edit">
-            <BlockView
-              {...props}
-              block={editedPopup}
-              viewport={viewport}
-              eagerBackground
-              hasCover={Boolean(cover)}
-              openCover={openCover}
-            />
+            <div className="gt-popup-edit__card">
+              <span className="gt-popup__close gt-popup__close--mock" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </span>
+              <BlockView
+                {...props}
+                block={editedPopup}
+                viewport={popupViewport(viewport)}
+                eagerBackground
+                hasCover={Boolean(cover)}
+                openCover={openCover}
+              />
+            </div>
           </div>
         )}
       </main>
@@ -619,7 +626,7 @@ export function BlocksRenderer(props: BlocksRendererProps) {
             <BlockView
               {...props}
               block={b}
-              viewport={viewport}
+              viewport={popupViewport(viewport)}
               eagerBackground
               hasCover={Boolean(cover)}
               openCover={openCover}
