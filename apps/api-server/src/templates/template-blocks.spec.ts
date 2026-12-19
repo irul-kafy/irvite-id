@@ -1326,3 +1326,97 @@ describe('Fase D2: popup, startHidden, openPopup, toggleElements validation', ()
     accepted(cfg);
   });
 });
+
+describe('text style fields (Fase E1)', () => {
+  const withEl = (extra: Record<string, unknown>) => {
+    const cfg = blocksConfig();
+    cfg.blocks[1].elements = [el('t1', extra)];
+    return cfg;
+  };
+  const accepted = (cfg: unknown) => {
+    expect(dtoErrors(cfg)).toEqual([]);
+    expect(() => validateTemplateConfig(toDto(cfg))).not.toThrow();
+  };
+
+  it('accepts every text style field at its bounds', () => {
+    accepted(
+      withEl({
+        letterSpacingPx: -5,
+        lineHeight: 0.8,
+        textTransform: 'capitalize',
+        textDecoration: 'line-through',
+        textShadowColor: '#00000080',
+        textShadowX: -50,
+        textShadowY: -50,
+        textShadowBlur: 0,
+        fontSizePx: 8,
+      }),
+    );
+    accepted(
+      withEl({
+        letterSpacingPx: 40,
+        lineHeight: 3,
+        textTransform: 'capitalize',
+        textDecoration: 'line-through',
+        textShadowColor: '#00000080',
+        textShadowX: 50,
+        textShadowY: 50,
+        textShadowBlur: 80,
+        fontSizePx: 160,
+      }),
+    );
+  });
+
+  it.each([
+    ['letterSpacingPx', -5.5],
+    ['letterSpacingPx', 40.5],
+    ['lineHeight', 0.79],
+    ['lineHeight', 3.01],
+    ['textShadowX', 51],
+    ['textShadowY', -51],
+    ['textShadowBlur', -1],
+    ['textShadowBlur', 81],
+    ['fontSizePx', 7],
+    ['fontSizePx', 161],
+  ])('rejects out-of-range text style number %s = %s', (key, value) => {
+    expect(dtoErrors(withEl({ [key]: value })).length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ['textTransform', 'small-caps'],
+    ['textDecoration', 'overline'],
+    ['textShadowColor', '#000'],
+    ['textShadowColor', 'rgba(0,0,0,.5)'],
+    ['textShadowColor', '#0000008'],
+  ])('rejects bad enum or color %s = %s', (key, value) => {
+    expect(dtoErrors(withEl({ [key]: value })).length).toBeGreaterThan(0);
+  });
+
+  it('rejects text style fields on non-text elements', () => {
+    const cfg = withEl({ kind: 'button', letterSpacingPx: 1 });
+    expect(() => validateTemplateConfig(toDto(cfg))).toThrow(
+      'Element t1 can use letterSpacingPx only as text',
+    );
+  });
+
+  it('legacy canvas elements reject text style fields and keep the 10-72 size', () => {
+    const legacy = (extra: Record<string, unknown>) => {
+      const cfg = blocksConfig({ layoutMode: 'legacy', blocks: undefined });
+      cfg.canvasElements = [el('c1', { x: 50, y: 50, width: 80, ...extra })];
+      return cfg;
+    };
+    expect(() =>
+      validateTemplateConfig(toDto(legacy({ lineHeight: 1.5 }))),
+    ).toThrow('Canvas element c1 cannot use lineHeight');
+    expect(() =>
+      validateTemplateConfig(toDto(legacy({ fontSizePx: 100 }))),
+    ).toThrow('Canvas element c1 font size must be 10–72 px');
+    expect(() =>
+      validateTemplateConfig(toDto(legacy({ fontSizePx: 72 }))),
+    ).not.toThrow();
+  });
+
+  it('config without the new fields validates exactly as before', () => {
+    accepted(blocksConfig());
+  });
+});
