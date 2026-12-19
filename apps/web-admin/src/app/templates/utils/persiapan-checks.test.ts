@@ -243,3 +243,41 @@ test('popupWarnings: hidden blocks render nothing, popups need a reachable opene
     'Elemen awal tersembunyi tanpa pemicu',
   ]);
 });
+
+test('popupWarnings: layer-hidden and hidden-block openers/togglers never warn; hidden popup has its own wording (Fase D2)', () => {
+  const cfg = withCoverElements([], 2);
+  const opener = (id: string, popupBlockId: string, extra: Partial<CanvasElement> = {}) =>
+    button({ id, buttonAction: undefined, interaction: { action: 'openPopup', popupBlockId }, ...extra });
+  const toggler = (id: string, targetIds: string[], extra: Partial<CanvasElement> = {}) =>
+    button({ id, label: id, buttonAction: undefined, interaction: { action: 'toggleElements', targetIds }, ...extra });
+  const skipped: TemplateConfigV1 = {
+    ...cfg,
+    blocks: [
+      ...cfg.blocks!,
+      {
+        ...createBlock('custom'),
+        id: 'blk_page',
+        elements: [opener('o1', 'blk_gone', { hidden: true }), toggler('t1', ['gone'], { hidden: true })],
+      },
+      {
+        ...createBlock('custom'),
+        id: 'blk_hid',
+        hidden: true,
+        elements: [opener('o2', 'blk_gone'), toggler('t2', ['gone'])],
+      },
+    ],
+  };
+  assert.deepStrictEqual(popupWarnings(skipped), []);
+
+  const hiddenPopup: TemplateConfigV1 = {
+    ...cfg,
+    blocks: [
+      ...cfg.blocks!,
+      { ...createBlock('custom'), id: 'blk_page', elements: [opener('o1', 'blk_p')] },
+      { ...createBlock('popup'), id: 'blk_p', hidden: true },
+    ],
+  };
+  const out = popupWarnings(hiddenPopup);
+  assert.ok(out.includes('Ada elemen yang membuka popup yang disembunyikan'));
+  assert.ok(!out.includes('Ada elemen yang membuka popup yang sudah dihapus'));
+});

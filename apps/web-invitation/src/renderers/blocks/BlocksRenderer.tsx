@@ -86,12 +86,12 @@ function elementTransform(el: NormalizedBlockElement): string | undefined {
   return parts.length ? parts.join(' ') : undefined;
 }
 
-/** Static absolutely-positioned box for a free element. Task 7 swaps in an interactive one. */
-/** Studio-only badge on a `startHidden` element, so it does not look like a normal one (Fase D2). */
+/** Studio-only badge on a `startHidden` element (Fase D2). */
 export function StartHiddenBadge() {
   return <span className="gt-start-hidden-badge">Awal tersembunyi</span>;
 }
 
+/** Static absolutely-positioned box for a free element. Task 7 swaps in an interactive one. */
 export function FreeElementBox({ element, box, scale, isPreview, isSelected, runtimeHidden = false, startHiddenBadge = false, onSelect, children }: FreeElementBoxProps) {
   return (
     <div

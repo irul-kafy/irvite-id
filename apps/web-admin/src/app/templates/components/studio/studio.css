@@ -2279,6 +2279,15 @@
 }
 
 /* Fase D2: "Tampilkan/sembunyikan elemen" target picker. */
+.sx-ix-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.sx-ix-fieldset > legend {
+  padding: 0;
+}
 .sx-ix-targets {
   display: flex;
   flex-direction: column;

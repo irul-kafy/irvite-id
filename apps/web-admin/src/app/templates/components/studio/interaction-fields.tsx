@@ -143,11 +143,9 @@ export function InteractionFields({ config, element, onPatch }: InteractionField
         ))}
 
       {action === 'toggleElements' && (
-        <div className="studio-field">
-          <span className="studio-label" id={id('targets-label')}>
-            Elemen yang ditampilkan/disembunyikan
-          </span>
-          <div className="sx-ix-targets" role="group" aria-labelledby={id('targets-label')}>
+        <fieldset className="studio-field sx-ix-fieldset">
+          <legend className="studio-label">Elemen yang ditampilkan/disembunyikan</legend>
+          <div className="sx-ix-targets">
             {candidates.map((c) => {
               const checked = targetIds.includes(c.id);
               const boxId = `sx-ix-target-${element.id}-${c.id}`;
@@ -160,7 +158,7 @@ export function InteractionFields({ config, element, onPatch }: InteractionField
                     disabled={!checked && pickedCount >= TOGGLE_TARGET_MAX}
                     onChange={() => edit({ targetIds: toggleTargetIds(targetIds, c.id, knownTargets) })}
                   />
-                  <span className="sx-ix-target__name">
+                  <span className="sx-ix-target__name" title={c.name}>
                     {c.name}
                     {c.id === element.id ? ' (elemen ini)' : ''}
                   </span>
@@ -169,6 +167,7 @@ export function InteractionFields({ config, element, onPatch }: InteractionField
               );
             })}
           </div>
+          {pickedCount >= TOGGLE_TARGET_MAX && <Help warn>Maksimal {TOGGLE_TARGET_MAX} elemen.</Help>}
           <Help>
             {pickedCount}/{TOGGLE_TARGET_MAX} dipilih. Setiap klik membalik: yang tampil disembunyikan, yang tersembunyi ditampilkan.
           </Help>
@@ -176,7 +175,7 @@ export function InteractionFields({ config, element, onPatch }: InteractionField
           {targetIds.length > pickedCount && (
             <Help warn>Sebagian target sudah dihapus atau disembunyikan di Lapisan.</Help>
           )}
-        </div>
+        </fieldset>
       )}
 
       {action === 'openLink' && (

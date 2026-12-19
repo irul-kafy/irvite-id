@@ -102,18 +102,25 @@ export function popupWarnings(config: TemplateConfigV1): string[] {
   const shown = new Set<string>();
   const missingTargets: string[] = [];
   let danglingPopup = false;
+  let hiddenPopup = false;
+  const existingPopupIds = new Set(blocks.filter((b) => b.kind === 'popup').map((b) => b.id));
   for (const block of blocks) {
+    if (block.hidden) continue;
     for (const e of block.elements) {
+      if (e.hidden) continue;
       const it = e.interaction;
       if (!it) continue;
       if (it.action === 'openPopup') {
-        if (it.popupBlockId && !popupIds.has(it.popupBlockId)) danglingPopup = true;
+        if (it.popupBlockId && !popupIds.has(it.popupBlockId)) {
+          if (existingPopupIds.has(it.popupBlockId)) hiddenPopup = true;
+          else danglingPopup = true;
+        }
       } else if (it.action === 'toggleElements') {
         const targets = it.targetIds ?? [];
         if (targets.length === 0 || targets.some((id) => !renderedIds.has(id))) {
           missingTargets.push(`Target tampil/sembunyi tidak ditemukan pada "${e.label?.trim() || 'Elemen'}"`);
         }
-        if (!e.hidden && reachable.has(block.id)) for (const id of targets) if (id !== e.id) shown.add(id);
+        if (reachable.has(block.id)) for (const id of targets) if (id !== e.id) shown.add(id);
       }
     }
   }
@@ -130,5 +137,6 @@ export function popupWarnings(config: TemplateConfigV1): string[] {
   );
   if (orphan) out.push('Elemen awal tersembunyi tanpa pemicu');
   if (danglingPopup) out.push('Ada elemen yang membuka popup yang sudah dihapus');
+  if (hiddenPopup) out.push('Ada elemen yang membuka popup yang disembunyikan');
   return out;
 }

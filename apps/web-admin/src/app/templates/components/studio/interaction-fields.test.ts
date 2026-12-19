@@ -356,6 +356,26 @@ test('InteractionFields: toggleElements shows element and section names, checked
   assert.deepStrictEqual(calls, [{ interaction: { action: 'toggleElements', targetIds: ['w', 'x'] } }]);
 });
 
+test('InteractionFields: target picker is a fieldset, names carry a title, limit note appears at 10 (Fase D2)', () => {
+  const many = Array.from({ length: 11 }, (_, i) => el({ id: `e${i}`, label: `Elemen ${i}` }));
+  const config = cfg([block('a', 'custom', { label: 'Bagian', elements: many })]);
+  const render = (targetIds: string[]) =>
+    renderToStaticMarkup(
+      React.createElement(InteractionFields, {
+        config,
+        element: el({ id: 'e10', interaction: { action: 'toggleElements', targetIds } }),
+        onPatch: () => {},
+      }),
+    );
+  const few = render(['e0']);
+  assert.match(few, /<fieldset[^>]*>\s*<legend[^>]*>Elemen yang ditampilkan\/disembunyikan<\/legend>/);
+  assert.doesNotMatch(few, /role="group"/);
+  assert.match(few, /class="sx-ix-target__name" title="Elemen 0"/);
+  assert.doesNotMatch(few, /Maksimal 10 elemen/);
+  const full = render(Array.from({ length: 10 }, (_, i) => `e${i}`));
+  assert.match(full, /Maksimal 10 elemen\./);
+});
+
 function findById(node: unknown, id: string, type = 'select'): React.ReactElement<Record<string, unknown>> | null {
   if (Array.isArray(node)) {
     for (const n of node) {

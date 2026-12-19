@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BLOCK_LIMITS } from '../../utils/config-normalizer';
 import { autoDesignHeightPx } from './block-layout';
+import { StartHiddenBadge } from './BlocksRenderer';
 import type { ElementTransformEntry, ElementTransformPatch, FreeElementBoxProps } from './BlocksRenderer';
 import { FocalOverrideContext, type FocalOverride } from './PhotoFrame';
 import { focalAfterDrag, focalSettled, nextCropMode, panAxes, pointerActionFor, roundFocal } from './photo-focal';
@@ -475,7 +476,7 @@ export function InteractiveBlockElementBox({
           Keluar batas
         </span>
       )}
-      {startHiddenBadge && <span className="gt-start-hidden-badge">Awal tersembunyi</span>}
+      {startHiddenBadge && <StartHiddenBadge />}
       {isPreview && isSelected && canEdit && !cropActive && selectedIds.length <= 1 && (
         <>
           {handlesFor(resizeModeOf(element.kind)).map((h) => (
