@@ -32,6 +32,8 @@ export interface PreviewMessagePayload {
   selectedLayerId?: string | null;
   selectedLayerIds?: string[];
   layoutLocked?: boolean;
+  /** Studio "Coba" mode: element interactions run in the preview. Boolean only. */
+  interactionsLive?: boolean;
   scrollToSectionId?: string | null;
   selectedBlockId?: string | null;
   scrollToBlockId?: string | null;
@@ -196,6 +198,9 @@ export function parsePreviewMessage(data: unknown): PreviewMessage | null {
   }
   if (typeof p.layoutLocked === 'boolean') {
     payloadOut.layoutLocked = p.layoutLocked;
+  }
+  if (typeof p.interactionsLive === 'boolean') {
+    payloadOut.interactionsLive = p.interactionsLive;
   }
   const scrollToSectionId = parseOptionalId(p.scrollToSectionId);
   if (scrollToSectionId !== undefined) payloadOut.scrollToSectionId = scrollToSectionId;

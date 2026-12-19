@@ -482,3 +482,36 @@ test('validateBlocks: ornament libraryKey only on ornaments and only known keys'
   assert.deepStrictEqual(validateBlocks(withEls([el('o1', { kind: 'ornament', libraryKey: 'Bad Key' })])), [MSG]);
   assert.deepStrictEqual(validateBlocks(withEls([el('t1', { libraryKey: 'bunga-melati' })])), [MSG]);
 });
+
+test('validateBlocks: element interactions are validated', () => {
+  const withEls = (elements: CanvasElement[]): TemplateConfigV1 => {
+    const cfg = base();
+    return { ...cfg, blocks: [cfg.blocks![0], { ...cfg.blocks![1], elements }] };
+  };
+  const btn = (interaction: unknown, over: Partial<CanvasElement> = {}) =>
+    el('b1', { kind: 'button', label: 'Tombol', ...over, interaction: interaction as CanvasElement['interaction'] });
+  assert.deepStrictEqual(validateBlocks(withEls([btn({ action: 'openLink', url: 'https://x.com' })])), []);
+  assert.deepStrictEqual(validateBlocks(withEls([btn({ action: 'openLink', url: 'javascript:alert(1)' })])), [
+    'Tautan "javascript:alert(1)" tidak valid pada elemen "Tombol"',
+  ]);
+  assert.strictEqual(validateBlocks(withEls([btn({ action: 'openLink', url: 'http://x.com' })])).length, 1);
+  assert.strictEqual(validateBlocks(withEls([btn({ action: 'zoomPhoto' }, { kind: 'text' })])).length, 1);
+  assert.strictEqual(validateBlocks(withEls([btn({ action: 'openInvitation' }, { kind: 'widget', widgetKey: 'rsvp' })])).length, 1);
+  assert.strictEqual(validateBlocks(withEls([btn({ action: 'copyText', text: 'a'.repeat(501) })])).length, 1);
+  assert.deepStrictEqual(validateBlocks(withEls([btn({ action: 'copyText', text: '' })])), []);
+  assert.deepStrictEqual(validateBlocks(withEls([btn({ action: 'copyText' })])), []);
+  assert.deepStrictEqual(validateBlocks(withEls([btn({ action: 'openInvitation' }, { kind: 'video' })])), [
+    'Elemen "Tombol" tidak mendukung aksi klik',
+  ]);
+});
+
+test('duplicateBlock keeps jumpToBlock pointing at the original block id', async () => {
+  const { duplicateBlock } = await import('./studio-blocks');
+  const cfg = base();
+  const target = cfg.blocks![1]!;
+  const source = { ...createBlock('custom'), elements: [el('j', { kind: 'button', interaction: { action: 'jumpToBlock', blockId: target.id } })] };
+  const seeded: TemplateConfigV1 = { ...cfg, blocks: [...cfg.blocks!, source] };
+  const res = duplicateBlock(seeded, source.id);
+  const dup = res.config.blocks!.find((b) => b.id === res.blockId)!;
+  assert.strictEqual(dup.elements[0]!.interaction?.blockId, target.id);
+});

@@ -8,7 +8,9 @@ import {
   sanitizeMultiSelect,
   sanitizePreviewKeydown,
   sanitizeTransformPatch,
+  buildBridgeMessage,
 } from './use-preview-bridge';
+import { createEditorSnapshot, createPresetConfig, getPresetIds } from '../../utils/template-studio-model';
 
 test('transform patch keeps finite numbers and known anchors only', () => {
   assert.deepStrictEqual(sanitizeTransformPatch({ x: 10, y: 20.5, width: 120, rotation: -15, anchorY: 'bottom' }), {
@@ -138,4 +140,27 @@ test('preview keydown accepts only the studio shortcut set with boolean modifier
   assert.strictEqual(sanitizePreviewKeydown({ key: 'Enter' }), null);
   assert.strictEqual(sanitizePreviewKeydown({ key: 42 }), null);
   assert.strictEqual(sanitizePreviewKeydown(null), null);
+});
+
+test('Fase D1: bridge message carries interactionsLive (true only while Coba is on)', () => {
+  const snapshot = createEditorSnapshot('Uji', createPresetConfig(getPresetIds()[0]));
+  const base = {
+    snapshot,
+    previewFocus: 'page' as const,
+    replayNonce: 0,
+    selectedBlockId: null,
+    selectedElementId: null,
+    selectedElementIds: [],
+    layoutLocked: false,
+    scrollToBlockId: null,
+    scrollToSectionId: null,
+    assets: [],
+  };
+  const on = buildBridgeMessage({ ...base, interactionsLive: true });
+  assert.strictEqual(on.type, 'TEMPLATE_PREVIEW_UPDATE');
+  assert.strictEqual(on.payload.interactionsLive, true);
+  // Off is sent explicitly so the preview leaves Coba mode (it keeps the last value otherwise).
+  assert.strictEqual(buildBridgeMessage({ ...base, interactionsLive: false }).payload.interactionsLive, false);
+  assert.strictEqual(on.payload.layoutLocked, false);
+  assert.strictEqual(on.payload.previewFocus, 'page');
 });

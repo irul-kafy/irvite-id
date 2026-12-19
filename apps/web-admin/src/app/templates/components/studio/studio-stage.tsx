@@ -121,7 +121,8 @@ export function StudioStage({
                   style={{ width: frame.w, height: frame.h }}
                   onLoad={onIframeLoad}
                   onError={onIframeError}
-                  sandbox="allow-scripts allow-same-origin"
+                  sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads"
+                  allow="clipboard-write"
                 />
               </div>
             </div>

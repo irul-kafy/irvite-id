@@ -142,6 +142,31 @@ export type CanvasWidgetKey =
   | 'gift'
   | 'wishes';
 
+export type InteractionAction =
+  | 'openInvitation'
+  | 'jumpToBlock'
+  | 'openLink'
+  | 'whatsapp'
+  | 'maps'
+  | 'copyText'
+  | 'zoomPhoto'
+  | 'addToCalendar';
+export type PressStyle = 'none' | 'shrink' | 'brighten' | 'shadow';
+export type PressEffect = 'none' | 'shake' | 'pulse' | 'spin' | 'bounce';
+
+/** One click action plus press style on an element (Fase D1); blocks mode only, never on widgets. */
+export interface ElementInteraction {
+  action: InteractionAction;
+  blockId?: string;
+  url?: string;
+  phone?: string;
+  message?: string;
+  query?: string;
+  text?: string;
+  press?: PressStyle;
+  pressEffect?: PressEffect;
+}
+
 export interface CanvasElement {
   id: string;
   kind: CanvasElementKind;
@@ -175,6 +200,8 @@ export interface CanvasElement {
   /** Default `cover`. */
   videoFit?: 'cover' | 'contain';
   buttonAction?: 'open-cover' | 'scroll-rsvp' | 'scroll-map' | 'none';
+  /** Click action + press style (Fase D1). When set it wins over `buttonAction`. */
+  interaction?: ElementInteraction;
   fontFamily?: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
   fontSizePx?: number;
   fontWeight?: 'normal' | 'medium' | 'semibold' | 'bold';

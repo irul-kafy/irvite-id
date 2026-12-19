@@ -32,6 +32,9 @@ interface StudioTopBarProps {
   layoutLocked?: boolean;
   onToggleLayoutLock?: () => void;
   onReplay: () => void;
+  /** Coba mode (Fase D1): the preview runs click actions instead of selecting. */
+  tryMode?: boolean;
+  onToggleTryMode?: () => void;
   onBack: () => void;
   isSuperAdmin: boolean;
   saving: boolean;
@@ -146,6 +149,8 @@ export function StudioTopBar(props: StudioTopBarProps) {
     layoutLocked = false,
     onToggleLayoutLock,
     onReplay,
+    tryMode = false,
+    onToggleTryMode,
     onBack,
     isSuperAdmin,
     saving,
@@ -245,6 +250,25 @@ export function StudioTopBar(props: StudioTopBarProps) {
             <path d="M8 5v14l11-7z" />
           </Svg>
         </button>
+        {onToggleTryMode && (
+          <button
+            type="button"
+            className={`sx-lock-btn sx-try-btn${tryMode ? ' on' : ''}`}
+            aria-pressed={tryMode}
+            title={
+              tryMode
+                ? 'Mode coba aktif. Klik untuk kembali memilih elemen'
+                : 'Coba aksi klik di pratinjau (tidak ada yang tersimpan)'
+            }
+            onClick={onToggleTryMode}
+          >
+            <Svg size={14}>
+              <path d="M9 11V5a2 2 0 014 0v6" />
+              <path d="M13 10a2 2 0 014 0v3a7 7 0 01-7 7h-.5a6 6 0 01-5.2-3L3 14.5a1.6 1.6 0 012.6-1.8L9 15" />
+            </Svg>
+            <span>{tryMode ? 'Selesai coba' : 'Coba'}</span>
+          </button>
+        )}
         {onToggleLayoutLock && (
           <button
             type="button"

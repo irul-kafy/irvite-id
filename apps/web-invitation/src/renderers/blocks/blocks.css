@@ -539,3 +539,56 @@
   .gt-enter { opacity: 1 !important; animation: none !important; }
   .gt-blk-loop { animation: none !important; }
 }
+
+/* ── Element interactions (Fase D1) ──────────────────────────────────────────
+   `.gt-interact` is the inert studio wrapper (Coba off). `.gt-press` is live. */
+.gt-interact,
+.gt-press { display: block; }
+.gt-press {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.12s ease, filter 0.12s ease, box-shadow 0.12s ease;
+}
+.gt-press:focus { outline: none; }
+.gt-press:focus-visible { outline: 2px solid var(--gt-primary, #2563eb); outline-offset: 3px; }
+.gt-press--shrink:active { transform: scale(0.95); }
+.gt-press--brighten:active { filter: brightness(1.15); }
+.gt-press--shadow:active { box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28); }
+
+/* `pressEffect` plays once: the wrapper adds `.gt-pressfx-run` and drops it on animationend. */
+.gt-pressfx--shake.gt-pressfx-run { animation: gt-pressfx-shake 0.45s ease; }
+.gt-pressfx--pulse.gt-pressfx-run { animation: gt-pressfx-pulse 0.45s ease; }
+.gt-pressfx--spin.gt-pressfx-run { animation: gt-pressfx-spin 0.6s ease; }
+.gt-pressfx--bounce.gt-pressfx-run { animation: gt-pressfx-bounce 0.55s ease; }
+
+@keyframes gt-pressfx-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+@keyframes gt-pressfx-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+@keyframes gt-pressfx-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes gt-pressfx-bounce {
+  0%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-10px); }
+  55% { transform: translateY(0); }
+  75% { transform: translateY(-4px); }
+}
+
+/* Reduced motion: no movement (shrink and the four effects); brighten and shadow stay. */
+@media (prefers-reduced-motion: reduce) {
+  .gt-press { transition: filter 0.12s ease, box-shadow 0.12s ease; }
+  .gt-press--shrink:active { transform: none; }
+  .gt-pressfx--shake.gt-pressfx-run,
+  .gt-pressfx--pulse.gt-pressfx-run,
+  .gt-pressfx--spin.gt-pressfx-run,
+  .gt-pressfx--bounce.gt-pressfx-run { animation: none; }
+}

@@ -97,6 +97,8 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   const [replaceTargetId, setReplaceTargetId] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [replayNonce, setReplayNonce] = useState(0);
+  // Coba (Fase D1): the preview runs click actions; nothing is selectable and nothing is saved.
+  const [tryMode, setTryMode] = useState(false);
   const [scrollToBlockId, setScrollToBlockId] = useState<string | null>(null);
   const [dragKind, setDragKind] = useState<ElementPresetKind | null>(null);
   const [elementRect, setElementRect] = useState<{ elementId: string; rect: FrameRect | null } | null>(null);
@@ -221,6 +223,8 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   // (a canvas click moves keyboard focus into the cross-origin iframe).
   const shortcutRef = useRef<(ev: ShortcutEvent & { altKey: boolean }, preventDefault: () => void) => void>(() => {});
   const runShortcut = (ev: ShortcutEvent & { altKey: boolean }, preventDefault: () => void) => {
+    // Coba hides the selection: no shortcut may edit, move or delete an element the user cannot see.
+    if (tryMode) return;
     if (ev.altKey && ev.key.startsWith('Arrow')) return;
     const clipIntent = shortcutToClipboardIntent(ev);
     if (clipIntent === 'copy') {
@@ -251,9 +255,13 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
         prepared.skippedAssets > 0
           ? ` ${prepared.skippedAssets} foto/video/ornamen dilewati karena asetnya milik template lain.`
           : '';
+      const linkNote =
+        prepared.skippedLinks > 0
+          ? ` ${prepared.skippedLinks} tautan lompat ke bagian dihapus karena bagian itu milik template lain.`
+          : '';
       if (targetId && addedIds.length > 0) {
         dispatch({ type: 'pasteElements', elements: prepared.elements, blockId: targetId });
-        showToast(`${addedIds.length} elemen ditempel.${assetNote}`);
+        showToast(`${addedIds.length} elemen ditempel.${assetNote}${linkNote}`);
       } else if (prepared.elements.length > 0) {
         showToast('Bagian sudah penuh, elemen tidak bisa ditempel.', 'error');
       } else if (prepared.skippedAssets > 0) {
@@ -353,6 +361,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
     selectedElementId,
     selectedElementIds,
     layoutLocked,
+    interactionsLive: tryMode,
     scrollToBlockId,
     assets: previewSelection.assets,
     onBlockSelected: (blockId) => dispatch({ type: 'selectBlock', blockId }),
@@ -740,6 +749,9 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
         layoutLocked={layoutLocked}
         onToggleLayoutLock={() => dispatch({ type: 'toggleLayoutLock' })}
         onReplay={() => setReplayNonce((n) => n + 1)}
+        tryMode={tryMode}
+        // Revision 1 never runs click actions, so there is nothing to try.
+        onToggleTryMode={snapshot.config.renderRevision === 2 ? () => setTryMode((on) => !on) : undefined}
         onBack={handleBack}
         isSuperAdmin={isSuperAdmin}
         saving={persistence.saving}
@@ -762,6 +774,11 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
           {showLegacyBanner && (
             <div className="sx-banner" role="note">
               {LEGACY_CONVERTED_BANNER}
+            </div>
+          )}
+          {tryMode && (
+            <div className="sx-banner sx-banner--try" role="status">
+              Mode coba: klik elemen untuk menjalankan aksinya.
             </div>
           )}
           {persistence.errorMessage && (
@@ -787,7 +804,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
             dropActive={dragKind !== null || assetDragging}
             onDropAt={handleDropAt}
             renderFrameOverlay={({ scale, offset, frame }) =>
-              selectedBlock && selectedElement && !dragKind && !assetDragging && elementRect?.elementId === selectedElement.id ? (
+              !tryMode && selectedBlock && selectedElement && !dragKind && !assetDragging && elementRect?.elementId === selectedElement.id ? (
                 <SelectionToolbar
                   blockId={selectedBlock.id}
                   element={selectedElement}
@@ -843,6 +860,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
               onUploadImage={imageAssets.uploadImage}
               onPhotoReplaced={() => persistence.showToast('Foto diganti.')}
               layoutLocked={layoutLocked}
+              config={snapshot.config}
               elementExists={(blockId, elementId) =>
                 Boolean(configRef.current.blocks?.find((b) => b.id === blockId)?.elements.some((e) => e.id === elementId))
               }

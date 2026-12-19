@@ -605,6 +605,20 @@ test('Fase C1: parsePreviewMessage validates selectedLayerIds and layoutLocked',
   assert.equal(sanitized.payload.layoutLocked, undefined);
 });
 
+test('Fase D1: parsePreviewMessage keeps a boolean interactionsLive and strips anything else', () => {
+  const base = validMessage();
+  const live = parsePreviewMessage({ ...base, payload: { ...base.payload, interactionsLive: true } });
+  assert.ok(live);
+  assert.equal(live.payload.interactionsLive, true);
+  const off = parsePreviewMessage({ ...base, payload: { ...base.payload, interactionsLive: false } });
+  assert.ok(off);
+  assert.equal(off.payload.interactionsLive, false);
+  const junk = parsePreviewMessage({ ...base, payload: { ...base.payload, interactionsLive: 'yes' } });
+  assert.ok(junk);
+  assert.equal(junk.payload.interactionsLive, undefined);
+  assert.equal('interactionsLive' in junk.payload, false);
+});
+
 test('Fase C1: normalizeConfig preserves valid groupId, drops invalid groupId, and keeps legacy elements without groupId', () => {
   const normalized = normalizeConfig({
     ...validConfig(),

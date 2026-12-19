@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import test from 'node:test';
 import assert from 'node:assert';
-import { normalizeConfig, isHexColorWithAlpha } from './config-normalizer';
+import { normalizeConfig, isHexColorWithAlpha, normalizeInteraction } from './config-normalizer';
 import type { StudioBlock } from '../preview/preview-types';
 
 test('normalizeConfig', async (t) => {
@@ -427,4 +427,82 @@ test('auto block height keeps a clamped minPx and omits it when absent', () => {
   assert.deepStrictEqual(mk({ mode: 'auto', minPx: 99999 }), { mode: 'auto', minPx: 2400 });
   assert.deepStrictEqual(mk({ mode: 'auto' }), { mode: 'auto' });
   assert.deepStrictEqual(mk({ mode: 'fixed', px: 500, minPx: 300 }), { mode: 'fixed', px: 500 });
+});
+
+test('normalizeInteraction', async (t) => {
+  await t.test('non-objects and unknown actions are dropped', () => {
+    assert.strictEqual(normalizeInteraction(undefined, 'button'), undefined);
+    assert.strictEqual(normalizeInteraction('x', 'button'), undefined);
+    assert.strictEqual(normalizeInteraction([], 'button'), undefined);
+    assert.strictEqual(normalizeInteraction({ action: 'hack' }, 'button'), undefined);
+    assert.strictEqual(normalizeInteraction({}, 'button'), undefined);
+  });
+  await t.test('zoomPhoto only on photoFrame, nothing on widget', () => {
+    assert.strictEqual(normalizeInteraction({ action: 'zoomPhoto' }, 'text'), undefined);
+    assert.deepStrictEqual(normalizeInteraction({ action: 'zoomPhoto' }, 'photoFrame'), { action: 'zoomPhoto' });
+    assert.strictEqual(normalizeInteraction({ action: 'openInvitation' }, 'widget'), undefined);
+  });
+  await t.test('never on video (its play button would nest inside the wrapper)', () => {
+    assert.strictEqual(normalizeInteraction({ action: 'openInvitation' }, 'video'), undefined);
+    assert.strictEqual(normalizeInteraction({ action: 'openLink', url: 'https://a.com' }, 'video'), undefined);
+  });
+  await t.test('openLink needs a safe https url', () => {
+    assert.strictEqual(normalizeInteraction({ action: 'openLink', url: 'javascript:alert(1)' }, 'button'), undefined);
+    assert.strictEqual(normalizeInteraction({ action: 'openLink', url: 'http://a.com' }, 'button'), undefined);
+    assert.strictEqual(normalizeInteraction({ action: 'openLink', url: '//a.com' }, 'button'), undefined);
+    assert.strictEqual(normalizeInteraction({ action: 'openLink' }, 'button'), undefined);
+    assert.deepStrictEqual(
+      normalizeInteraction({ action: 'openLink', url: 'https://a.com/x' }, 'button'),
+      { action: 'openLink', url: 'https://a.com/x' },
+    );
+  });
+  await t.test('param validation per action', () => {
+    assert.strictEqual(normalizeInteraction({ action: 'jumpToBlock', blockId: 'bad id!' }, 'button'), undefined);
+    assert.deepStrictEqual(normalizeInteraction({ action: 'jumpToBlock', blockId: 'blk_1' }, 'button'), { action: 'jumpToBlock', blockId: 'blk_1' });
+    assert.strictEqual(normalizeInteraction({ action: 'whatsapp', phone: 'abc' }, 'button'), undefined);
+    assert.deepStrictEqual(
+      normalizeInteraction({ action: 'whatsapp', phone: '+62 812-3456', message: 'Hai' }, 'button'),
+      { action: 'whatsapp', phone: '+62 812-3456', message: 'Hai' },
+    );
+    assert.strictEqual(normalizeInteraction({ action: 'copyText', text: '' }, 'button'), undefined);
+    assert.deepStrictEqual(normalizeInteraction({ action: 'copyText', text: 'a\nb 🎉' }, 'button'), { action: 'copyText', text: 'a\nb 🎉' });
+    assert.deepStrictEqual(normalizeInteraction({ action: 'maps' }, 'button'), { action: 'maps' });
+    assert.deepStrictEqual(normalizeInteraction({ action: 'addToCalendar' }, 'button'), { action: 'addToCalendar' });
+  });
+  await t.test('surrogate-safe truncation, whitespace-only and phone rules', () => {
+    const emoji = 'x'.repeat(199) + '😀';
+    assert.strictEqual(normalizeInteraction({ action: 'maps', query: emoji }, 'button')?.query, 'x'.repeat(199));
+    const m = normalizeInteraction({ action: 'whatsapp', phone: '0812345678', message: 'x'.repeat(499) + '😀' }, 'button');
+    assert.strictEqual(m?.message, 'x'.repeat(499));
+    assert.strictEqual(normalizeInteraction({ action: 'copyText', text: '  \t\n' }, 'button'), undefined);
+    assert.strictEqual(normalizeInteraction({ action: 'maps', query: '   ' }, 'button')?.query, undefined);
+    assert.strictEqual(normalizeInteraction({ action: 'whatsapp', phone: '(((12)))' }, 'button'), undefined);
+    assert.strictEqual(normalizeInteraction(null, 'button'), undefined);
+    assert.strictEqual(normalizeInteraction(5, 'button'), undefined);
+    assert.strictEqual(normalizeInteraction([], 'button'), undefined);
+    assert.strictEqual(normalizeInteraction({ action: 'openLink', url: 'https://a.com/\tx' }, 'button'), undefined);
+  });
+  await t.test('truncates long strings and keeps valid press fields', () => {
+    const r = normalizeInteraction({ action: 'copyText', text: 'x'.repeat(900), press: 'shrink', pressEffect: 'pulse' }, 'button');
+    assert.strictEqual(r?.text?.length, 500);
+    assert.strictEqual(r?.press, 'shrink');
+    assert.strictEqual(r?.pressEffect, 'pulse');
+    const q = normalizeInteraction({ action: 'maps', query: 'q'.repeat(300), press: 'bogus', pressEffect: 'bogus' }, 'button');
+    assert.strictEqual(q?.query?.length, 200);
+    assert.strictEqual(q?.press, undefined);
+    assert.strictEqual(q?.pressEffect, undefined);
+  });
+  await t.test('block elements carry the normalized interaction, widgets never', () => {
+    const config = normalizeConfig({
+      version: 1,
+      layoutMode: 'blocks',
+      blocks: [{ id: 'b1', kind: 'custom', label: 'b', height: { mode: 'auto' }, elements: [
+        { id: 'e1', kind: 'button', interaction: { action: 'maps', query: 'Bandung' } },
+        { id: 'e2', kind: 'widget', widgetKey: 'rsvp', interaction: { action: 'maps' } },
+      ] }],
+    });
+    const els = (config.blocks as any)?.find((b: any) => b.id === 'b1')?.elements ?? [];
+    assert.deepStrictEqual(els.find((e: any) => e.id === 'e1')?.interaction, { action: 'maps', query: 'Bandung' });
+    assert.strictEqual(els.find((e: any) => e.id === 'e2')?.interaction, undefined);
+  });
 });

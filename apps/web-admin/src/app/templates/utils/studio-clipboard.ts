@@ -154,6 +154,8 @@ export interface PreparedPaste {
   skippedWidgets: number;
   /** Photos/videos/ornaments that point at the source template's files. */
   skippedAssets: number;
+  /** `jumpToBlock` links removed on a cross-template paste (their target block is not in this template). */
+  skippedLinks: number;
 }
 
 /**
@@ -187,6 +189,7 @@ export function preparePaste(
   const out: CanvasElement[] = [];
   let skippedWidgets = 0;
   let skippedAssets = 0;
+  let skippedLinks = 0;
 
   for (const el of source) {
     if (crossTemplate && usesTemplateAsset(el)) {
@@ -224,7 +227,11 @@ export function preparePaste(
     if (nextGroupId) cloned.groupId = nextGroupId;
     else delete cloned.groupId;
     delete cloned.hidden;
+    if (crossTemplate && cloned.interaction?.action === 'jumpToBlock') {
+      delete cloned.interaction;
+      skippedLinks += 1;
+    }
     out.push(cloned);
   }
-  return { elements: out, skippedWidgets, skippedAssets };
+  return { elements: out, skippedWidgets, skippedAssets, skippedLinks };
 }

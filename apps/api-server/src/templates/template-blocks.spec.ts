@@ -959,3 +959,250 @@ describe('Fase C2: ornament libraryKey validation', () => {
     );
   });
 });
+
+describe('Fase D1: element interaction validation', () => {
+  const withElements = (elements: unknown[]) => {
+    const cfg = blocksConfig();
+    cfg.blocks[1].elements = elements;
+    return cfg;
+  };
+  const withInteraction = (
+    interaction: Record<string, unknown>,
+    extra: Record<string, unknown> = {},
+  ) => withElements([el('t1', { interaction, ...extra })]);
+  const photo = (interaction: Record<string, unknown>) =>
+    withElements([
+      el('p1', {
+        kind: 'photoFrame',
+        label: 'Foto',
+        text: undefined,
+        imageAssetOrder: 0,
+        interaction,
+      }),
+    ]);
+  /** Rejected by the DTO, or (if the DTO passes) by the validator with the given message. */
+  const rejected = (cfg: unknown, message?: RegExp) => {
+    if (dtoErrors(cfg).length > 0) return;
+    expect(message).toBeDefined();
+    expect(() => validateTemplateConfig(toDto(cfg))).toThrow(message);
+  };
+  const dtoRejects = (cfg: unknown) =>
+    expect(dtoErrors(cfg).length).toBeGreaterThan(0);
+  /** Rejected by the validator even when the DTO is bypassed (stored configs). */
+  const validatorRejects = (cfg: unknown, message: RegExp) => {
+    expect(() => validateTemplateConfig(toDto(cfg))).toThrow(
+      BadRequestException,
+    );
+    expect(() => validateTemplateConfig(toDto(cfg))).toThrow(message);
+  };
+  const accepted = (cfg: unknown) => {
+    expect(dtoErrors(cfg)).toEqual([]);
+    expect(() => validateTemplateConfig(toDto(cfg))).not.toThrow();
+  };
+
+  it('accepts a full openLink interaction on a text element', () => {
+    accepted(
+      withInteraction({
+        action: 'openLink',
+        url: 'https://example.com/a?b=1',
+        press: 'shrink',
+        pressEffect: 'bounce',
+      }),
+    );
+  });
+
+  it('accepts the params-free and optional-param actions', () => {
+    accepted(withInteraction({ action: 'openInvitation' }));
+    accepted(withInteraction({ action: 'addToCalendar' }));
+    accepted(withInteraction({ action: 'maps' }));
+    accepted(withInteraction({ action: 'maps', query: 'Gedung Serbaguna' }));
+    accepted(
+      withInteraction({ action: 'whatsapp', phone: '+62 812-3456', message: 'Halo' }),
+    );
+    accepted(withInteraction({ action: 'copyText', text: 'a\nb 🎉' }));
+    accepted(withInteraction({ action: 'jumpToBlock', blockId: 'blk_ev' }));
+  });
+
+  it('rejects unsafe or malformed openLink urls', () => {
+    for (const url of [
+      'javascript:alert(1)',
+      'data:text/html,x',
+      'http://x.com',
+      '//evil.com',
+      'https://a b.com',
+      'https://',
+      'https:///evil.com',
+      'https://@a.com',
+    ]) {
+      validatorRejects(
+        withInteraction({ action: 'openLink', url }),
+        /Element t1 interaction needs a valid https url/,
+      );
+    }
+  });
+
+  it('rejects credentials, uppercase scheme, leading space and control chars in url', () => {
+    for (const url of [
+      'https://user:pw@example.com',
+      'https://user@example.com',
+      'HTTPS://example.com',
+      ' https://example.com',
+      'https://exa\u0007mple.com',
+      'https://example.com/a\nb',
+    ]) {
+      validatorRejects(
+        withInteraction({ action: 'openLink', url }),
+        /Element t1 interaction needs a valid https url/,
+      );
+    }
+  });
+
+  it('accepts unfinished interactions: absent or empty url/phone/blockId/text', () => {
+    for (const action of [
+      'openLink',
+      'whatsapp',
+      'jumpToBlock',
+      'copyText',
+    ]) {
+      accepted(withInteraction({ action }));
+    }
+    accepted(withInteraction({ action: 'openLink', url: '' }));
+    accepted(withInteraction({ action: 'whatsapp', phone: '' }));
+    accepted(withInteraction({ action: 'jumpToBlock', blockId: '' }));
+    accepted(withInteraction({ action: 'copyText', text: '' }));
+    accepted(
+      withInteraction({
+        action: 'maps',
+        query: '',
+        message: '',
+        url: '',
+        phone: '',
+        blockId: '',
+        text: '',
+      }),
+    );
+  });
+
+  it('rejects missing or bad params per action', () => {
+    validatorRejects(
+      withInteraction({ action: 'jumpToBlock', blockId: 'a b' }),
+      /Element t1 interaction has an invalid blockId/,
+    );
+    validatorRejects(
+      withInteraction({ action: 'whatsapp', phone: 'abc' }),
+      /Element t1 interaction has an invalid phone/,
+    );
+    dtoRejects(withInteraction({ action: 'whatsapp', phone: 'abc' }));
+    dtoRejects(withInteraction({ action: 'jumpToBlock', blockId: 'a b' }));
+    dtoRejects(withInteraction({ action: 'toggleElements' }));
+    dtoRejects(withInteraction({ press: 'shrink' }));
+    dtoRejects(withInteraction({ action: 'openInvitation', press: 'glow' }));
+    dtoRejects(withInteraction({ action: 'openInvitation', pressEffect: 'wobble' }));
+  });
+
+  it('rejects over-long text and url', () => {
+    dtoRejects(withInteraction({ action: 'copyText', text: 'x'.repeat(501) }));
+    dtoRejects(
+      withInteraction({
+        action: 'openLink',
+        url: 'https://example.com/' + 'a'.repeat(481),
+      }),
+    );
+    accepted(withInteraction({ action: 'copyText', text: 'x'.repeat(500) }));
+  });
+
+  it('allows zoomPhoto only on photoFrame', () => {
+    rejected(
+      withInteraction({ action: 'zoomPhoto' }),
+      /Element t1 can use zoomPhoto only on a photoFrame/,
+    );
+    accepted(photo({ action: 'zoomPhoto' }));
+  });
+
+  it('rejects interaction on a widget element', () => {
+    const cfg = withElements([
+      el('w1', {
+        kind: 'widget',
+        label: 'RSVP',
+        text: undefined,
+        widgetKey: 'rsvp',
+        interaction: { action: 'openInvitation' },
+      }),
+    ]);
+    expect(() => validateTemplateConfig(toDto(cfg))).toThrow(
+      /cannot use interaction/,
+    );
+  });
+
+  it('rejects interaction on a video element', () => {
+    const cfg = withElements([
+      el('v1', {
+        kind: 'video',
+        label: 'Video',
+        text: undefined,
+        videoAssetOrder: 0,
+        interaction: { action: 'openInvitation' },
+      }),
+    ]);
+    validatorRejects(cfg, /Element v1 is a video and cannot use interaction/);
+  });
+
+  it('validator alone rejects unknown action and bad press/pressEffect', () => {
+    validatorRejects(
+      withInteraction({ action: 'toggleElements' }),
+      /Element t1 has an unknown interaction action/,
+    );
+    validatorRejects(
+      withInteraction({ action: 'openInvitation', press: 'glow' }),
+      /Element t1 has an invalid interaction press$/,
+    );
+    validatorRejects(
+      withInteraction({ action: 'openInvitation', pressEffect: 'wobble' }),
+      /Element t1 has an invalid interaction pressEffect/,
+    );
+    validatorRejects(
+      withInteraction({ action: 'copyText', text: 'x'.repeat(501) }),
+      /Element t1 interaction text must be a string of at most 500/,
+    );
+    validatorRejects(
+      withInteraction({ action: 'maps', query: 'q'.repeat(201) }),
+      /Element t1 interaction query must be a string of at most 200/,
+    );
+    validatorRejects(
+      withInteraction({ action: 'whatsapp', message: 'm'.repeat(501) }),
+      /Element t1 interaction message must be a string of at most 500/,
+    );
+    validatorRejects(
+      withInteraction({ action: 'openLink', url: 12 }),
+      /Element t1 interaction url must be a string/,
+    );
+  });
+
+  it('rejects interaction on legacy canvas elements', () => {
+    const cfg = blocksConfig();
+    delete cfg.layoutMode;
+    delete cfg.blocks;
+    cfg.canvasElements = [
+      {
+        id: 'c1',
+        kind: 'text',
+        label: 'Teks',
+        scope: 'page',
+        x: 10,
+        y: 10,
+        width: 20,
+        zIndex: 1,
+        opacity: 1,
+        interaction: { action: 'openInvitation' },
+      },
+    ];
+    expect(() => validateTemplateConfig(toDto(cfg))).toThrow(
+      /cannot use interaction/,
+    );
+  });
+
+  it('names the element in the error message', () => {
+    const cfg = withInteraction({ action: 'zoomPhoto' });
+    expect(() => validateTemplateConfig(toDto(cfg))).toThrow(/Element t1 /);
+  });
+});

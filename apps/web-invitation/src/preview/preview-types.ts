@@ -126,6 +126,30 @@ export type CanvasWidgetKey =
   | 'wishes';
 
 /** Mirrors CanvasElement in web-admin template-studio-model.ts, field for field. */
+export type InteractionAction =
+  | 'openInvitation'
+  | 'jumpToBlock'
+  | 'openLink'
+  | 'whatsapp'
+  | 'maps'
+  | 'copyText'
+  | 'zoomPhoto'
+  | 'addToCalendar';
+export type PressStyle = 'none' | 'shrink' | 'brighten' | 'shadow';
+export type PressEffect = 'none' | 'shake' | 'pulse' | 'spin' | 'bounce';
+
+export interface ElementInteraction {
+  action: InteractionAction;
+  blockId?: string;
+  url?: string;
+  phone?: string;
+  message?: string;
+  query?: string;
+  text?: string;
+  press?: PressStyle;
+  pressEffect?: PressEffect;
+}
+
 export interface CanvasElement {
   id: string;
   kind: CanvasElementKind;
@@ -157,6 +181,8 @@ export interface CanvasElement {
   videoMode?: 'autoplay' | 'tap';
   videoFit?: 'cover' | 'contain';
   buttonAction?: 'open-cover' | 'scroll-rsvp' | 'scroll-map' | 'none';
+  /** Blocks mode, non-widget only: one click action and press style. Wins over `buttonAction`. */
+  interaction?: ElementInteraction;
   fontFamily?: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
   fontSizePx?: number;
   fontWeight?: 'normal' | 'medium' | 'semibold' | 'bold';

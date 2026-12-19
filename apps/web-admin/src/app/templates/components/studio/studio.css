@@ -2221,3 +2221,46 @@
   color: #c0392b;
   background: #fdecea;
 }
+
+/* ── Interaksi section and Coba mode (Fase D1) ── */
+.sx-banner--try {
+  background: var(--sx-green-soft);
+  border-color: #c4d6cb;
+  color: var(--sx-green);
+  font-weight: 600;
+}
+
+.sx-ix {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px solid var(--sx-line);
+}
+
+.sx-ix__title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sx-ink);
+}
+
+.sx-ix .studio-field {
+  margin: 0;
+}
+
+.sx-ix textarea.studio-input {
+  resize: vertical;
+  min-height: 64px;
+}
+
+.sx-ix-help {
+  margin: 6px 0 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--sx-muted);
+}
+
+.sx-ix-help--warn {
+  color: var(--sx-gold-dark);
+}

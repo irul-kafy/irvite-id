@@ -870,3 +870,205 @@ describe('Fase C2: library ornaments', () => {
     assert.doesNotMatch(html, /mask-image/);
   });
 });
+
+describe('Fase D1: element interactions', () => {
+  const shapeEl = (extra: Record<string, unknown> = {}) => ({
+    id: 'sh',
+    kind: 'shape',
+    label: 'Bentuk',
+    scope: 'page',
+    positionMode: 'free',
+    x: 20,
+    y: 20,
+    width: 100,
+    heightPx: 60,
+    zIndex: 1,
+    opacity: 1,
+    ...extra,
+  });
+  const linkInteraction = { action: 'openLink', url: 'https://example.com', press: 'shrink', pressEffect: 'pulse' };
+  const renderInteractive = (el: Record<string, unknown>, revision: 1 | 2, extra: Record<string, unknown> = {}) =>
+    blockHtml(
+      render({
+        data: {
+          event: baseEvent,
+          template: {
+            themeCode: 'GENERIC',
+            config: { ...blocksConfig([coverBlock, { id: 'ib', kind: 'custom', label: 'I', elements: [el] }]), renderRevision: revision },
+            assets,
+          },
+          media: [],
+        },
+        ...extra,
+      }),
+      'ib',
+    );
+
+  it('revision 2 wraps an element with interaction in an accessible press wrapper', () => {
+    const html = renderInteractive(shapeEl({ interaction: linkInteraction }), 2);
+    const tag = html.match(/<div[^>]*class="gt-press[^"]*"[^>]*>/)?.[0] ?? '';
+    assert.ok(tag, 'wrapper rendered');
+    assert.match(tag, /class="gt-press gt-press--shrink gt-pressfx--pulse"/);
+    assert.match(tag, /role="button"/);
+    assert.match(tag, /tabindex="0"/);
+    assert.match(tag, /aria-label="Buka tautan"/);
+  });
+
+  it('an element without interaction renders the same markup as before (no wrapper)', () => {
+    const withNone = renderInteractive(shapeEl(), 2);
+    assert.doesNotMatch(withNone, /gt-press|gt-interact|role="button"/);
+  });
+
+  it('revision 1 ignores interaction: markup is identical to the element without one', () => {
+    const withInteraction = renderInteractive(shapeEl({ interaction: linkInteraction }), 1);
+    const without = renderInteractive(shapeEl(), 1);
+    assert.equal(withInteraction, without);
+    assert.doesNotMatch(withInteraction, /gt-press|role="button"/);
+  });
+
+  it('a button element with interaction gets press classes but no nested role="button"', () => {
+    const btn = shapeEl({ kind: 'button', text: 'Lihat', interaction: linkInteraction });
+    const html = renderInteractive(btn, 2);
+    assert.match(html, /class="gt-press gt-press--shrink gt-pressfx--pulse"/);
+    assert.doesNotMatch(html, /role="button"/);
+    assert.doesNotMatch(html, /tabindex="0"/);
+    assert.match(html, /<button type="button" class="gt-cover__cta"/);
+  });
+
+  it('a legacy buttonAction button keeps its old markup (no wrapper)', () => {
+    const legacy = shapeEl({ kind: 'button', text: 'Buka', buttonAction: 'open-cover' });
+    const html = renderInteractive(legacy, 2);
+    assert.doesNotMatch(html, /gt-press|gt-interact|role="button"/);
+    // The <button> sits straight inside the motion wrapper, exactly as before.
+    assert.match(html, /<div class="gt-enter[^"]*"[^>]*><button type="button" class="gt-cover__cta"/);
+  });
+
+  it('studio preview with Coba off: wrapper is inert (no role, no tabindex, no press class)', () => {
+    const html = renderInteractive(shapeEl({ interaction: linkInteraction }), 2, { isPreview: true, previewFocus: 'page' });
+    assert.match(html, /class="gt-interact"/);
+    assert.doesNotMatch(html, /role="button"|tabindex="0"|gt-press/);
+  });
+
+  it('studio preview with Coba on: wrapper is live and nothing is selectable', () => {
+    const html = renderInteractive(shapeEl({ interaction: linkInteraction }), 2, {
+      isPreview: true,
+      previewFocus: 'page',
+      interactionsLive: true,
+      selectedLayerId: 'sh',
+      selectedLayerIds: ['sh'],
+      onSelectLayer: () => undefined,
+    });
+    assert.match(html, /role="button"/);
+    assert.match(html, /gt-press--shrink/);
+    assert.doesNotMatch(html, /gt-free-el--selected|gt-blk-handle/);
+  });
+
+  it('a widget never gets a wrapper even if interaction slipped through', () => {
+    const blocks = normalizeConfig({
+      version: 1,
+      layoutMode: 'blocks',
+      renderRevision: 2,
+      blocks: [{ id: 'w', kind: 'custom', label: 'W', elements: [shapeEl({ interaction: linkInteraction })] }],
+    }).blocks!;
+    const target = blocks.find((b) => b.id === 'w')!.elements[0];
+    assert.ok(target.interaction, 'shape keeps its interaction');
+    (target as any).kind = 'widget';
+    const html = renderToStaticMarkup(
+      React.createElement(BlocksRenderer, {
+        blocks,
+        renderRevision: 2,
+        isOpened: true,
+        onOpenCover: () => undefined,
+        renderElement: (el: any) => React.createElement('span', null, `EL:${el.id}`),
+        renderWidget: () => null,
+        resolveImageAsset: () => undefined,
+        themeBackground: '#fff',
+        isPreview: false,
+        selectedLayerId: null,
+        selectedBlockId: null,
+        scrollToBlockId: null,
+      } as any),
+    );
+    assert.doesNotMatch(html, /gt-press|role="button"/);
+  });
+
+  it('a video element never gets a wrapper even if interaction slipped through', async () => {
+    const { wrappedInteraction } = await import('./BlocksRenderer');
+    const blocks = normalizeConfig({
+      version: 1,
+      layoutMode: 'blocks',
+      renderRevision: 2,
+      blocks: [{ id: 'v', kind: 'custom', label: 'V', elements: [shapeEl({ interaction: linkInteraction })] }],
+    }).blocks!;
+    const target = blocks.find((b) => b.id === 'v')!.elements[0];
+    assert.ok(wrappedInteraction(target, 2), 'a shape is wrapped');
+    (target as any).kind = 'video';
+    assert.equal(wrappedInteraction(target, 2), null);
+    const html = renderToStaticMarkup(
+      React.createElement(BlocksRenderer, {
+        blocks,
+        renderRevision: 2,
+        isOpened: true,
+        onOpenCover: () => undefined,
+        renderElement: (el: any) => React.createElement('button', { type: 'button', className: 'gt-video__play' }, `EL:${el.id}`),
+        renderWidget: () => null,
+        resolveImageAsset: () => undefined,
+        themeBackground: '#fff',
+        isPreview: false,
+        selectedLayerId: null,
+        selectedBlockId: null,
+        scrollToBlockId: null,
+      } as any),
+    );
+    assert.doesNotMatch(html, /gt-press|role="button"/);
+  });
+
+  it('blocks.css honours reduced motion for shake/pulse/spin/bounce/shrink only', () => {
+    const css = readFileSync(path.join(__dirname, 'blocks.css'), 'utf8');
+    const reduced = css.slice(css.lastIndexOf('@media (prefers-reduced-motion: reduce)'));
+    for (const name of ['gt-press--shrink', 'gt-pressfx--shake', 'gt-pressfx--pulse', 'gt-pressfx--spin', 'gt-pressfx--bounce']) {
+      assert.ok(reduced.includes(name), name);
+    }
+    assert.ok(!reduced.slice(0, reduced.indexOf('}\n}') + 3).includes('gt-press--brighten'));
+    assert.match(css, /\.gt-press--brighten:active/);
+    assert.match(css, /\.gt-press--shadow:active/);
+  });
+});
+
+describe('Fase D1 fix: page toast tone and live region', () => {
+  it('an error toast has no success checkmark; success keeps it', async () => {
+    const { Toast } = await import('../themes/generic');
+    const err = renderToStaticMarkup(React.createElement(Toast, { message: 'Tidak dapat menyalin', visible: true, tone: 'error' }));
+    assert.match(err, /gt-toast--error/);
+    assert.doesNotMatch(err, /M5 8l2 2 4-4/);
+    assert.match(err, /Tidak dapat menyalin/);
+    const ok = renderToStaticMarkup(React.createElement(Toast, { message: 'Tersalin', visible: true }));
+    assert.match(ok, /M5 8l2 2 4-4/);
+    assert.doesNotMatch(ok, /gt-toast--error/);
+  });
+
+  it('a persistent toast keeps its role="status" live region mounted while hidden', async () => {
+    const { Toast } = await import('../themes/generic');
+    const hidden = renderToStaticMarkup(React.createElement(Toast, { message: '', visible: false, persistent: true }));
+    assert.match(hidden, /role="status"/);
+    assert.match(hidden, /aria-live="polite"/);
+    assert.doesNotMatch(hidden, /class="gt-toast[ "]/);
+    const shown = renderToStaticMarkup(React.createElement(Toast, { message: 'Tersalin', visible: true, persistent: true }));
+    assert.equal((shown.match(/role="status"/g) ?? []).length, 1);
+    // The music toast (not persistent) still renders nothing while hidden.
+    assert.equal(renderToStaticMarkup(React.createElement(Toast, { message: '', visible: false })), '');
+  });
+
+  it('the page toast live region is revision 2 only (revision-1 pages keep their markup)', () => {
+    const pageFor = (renderRevision: 1 | 2) =>
+      render({
+        data: {
+          event: baseEvent,
+          template: { themeCode: 'GENERIC', config: { ...blocksConfig([coverBlock]), renderRevision }, assets },
+        },
+      });
+    assert.doesNotMatch(pageFor(1), /gt-toast-live/);
+    assert.doesNotMatch(render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config: blocksConfig([coverBlock]), assets } } }), /gt-toast-live/);
+    assert.match(pageFor(2), /class="gt-toast-live" role="status" aria-live="polite"/);
+  });
+});

@@ -1,5 +1,11 @@
 import { BadRequestException } from '@nestjs/common';
-import { TemplateConfigDto, SectionIdEnum } from '../dto/template-config.dto';
+import {
+  CanvasElementDto,
+  ElementInteractionDto,
+  INTERACTION_ACTIONS,
+  TemplateConfigDto,
+  SectionIdEnum,
+} from '../dto/template-config.dto';
 import { isKnownOrnamentLibraryKey } from './ornament-library-keys';
 
 export const BLOCK_LIMITS = {
@@ -15,6 +21,11 @@ const LEGACY_MAX_BYTES = 65536;
 
 function validateLegacyCanvasElements(config: TemplateConfigDto): void {
   for (const el of config.canvasElements ?? []) {
+    if (el.interaction !== undefined) {
+      throw new BadRequestException(
+        `Canvas element ${el.id} cannot use interaction`,
+      );
+    }
     if (el.libraryKey !== undefined) {
       throw new BadRequestException(
         `Canvas element ${el.id} cannot use a library ornament`,
@@ -33,6 +44,122 @@ function validateLegacyCanvasElements(config: TemplateConfigDto): void {
         `Canvas element ${el.id} is outside the allowed percent ranges`,
       );
     }
+  }
+}
+
+const PRESS_STYLES = ['none', 'shrink', 'brighten', 'shadow'];
+const PRESS_EFFECTS = ['none', 'shake', 'pulse', 'spin', 'bounce'];
+
+/** Absent or empty means "still being filled in": savable, the runtime no-ops it. */
+const isBlank = (value: unknown): boolean =>
+  value === undefined || value === null || value === '';
+
+function validateInteraction(
+  el: CanvasElementDto,
+  interaction: ElementInteractionDto,
+): void {
+  if (el.kind === 'widget' || el.kind === 'video') {
+    throw new BadRequestException(
+      `Element ${el.id} is a ${el.kind} and cannot use interaction`,
+    );
+  }
+  if (
+    interaction === null ||
+    typeof interaction !== 'object' ||
+    !(INTERACTION_ACTIONS as readonly string[]).includes(interaction.action)
+  ) {
+    throw new BadRequestException(
+      `Element ${el.id} has an unknown interaction action`,
+    );
+  }
+  if (
+    interaction.press !== undefined &&
+    !PRESS_STYLES.includes(interaction.press)
+  ) {
+    throw new BadRequestException(
+      `Element ${el.id} has an invalid interaction press`,
+    );
+  }
+  if (
+    interaction.pressEffect !== undefined &&
+    !PRESS_EFFECTS.includes(interaction.pressEffect)
+  ) {
+    throw new BadRequestException(
+      `Element ${el.id} has an invalid interaction pressEffect`,
+    );
+  }
+  const limits: Array<[string, unknown, number]> = [
+    ['message', interaction.message, 500],
+    ['query', interaction.query, 200],
+    ['text', interaction.text, 500],
+  ];
+  for (const [name, value, max] of limits) {
+    if (
+      value !== undefined &&
+      (typeof value !== 'string' || value.length > max)
+    ) {
+      throw new BadRequestException(
+        `Element ${el.id} interaction ${name} must be a string of at most ${max} characters`,
+      );
+    }
+  }
+  if (interaction.url !== undefined && typeof interaction.url !== 'string') {
+    throw new BadRequestException(
+      `Element ${el.id} interaction url must be a string`,
+    );
+  }
+  if (!isBlank(interaction.url) && !isSafeHttpsUrl(interaction.url)) {
+    throw new BadRequestException(
+      `Element ${el.id} interaction needs a valid https url`,
+    );
+  }
+  if (
+    !isBlank(interaction.blockId) &&
+    (typeof interaction.blockId !== 'string' ||
+      !/^[a-zA-Z0-9_-]{1,80}$/.test(interaction.blockId))
+  ) {
+    throw new BadRequestException(
+      `Element ${el.id} interaction has an invalid blockId`,
+    );
+  }
+  if (
+    !isBlank(interaction.phone) &&
+    (typeof interaction.phone !== 'string' ||
+      !/^[0-9+()\-\s]{6,25}$/.test(interaction.phone))
+  ) {
+    throw new BadRequestException(
+      `Element ${el.id} interaction has an invalid phone`,
+    );
+  }
+  if (interaction.action === 'zoomPhoto' && el.kind !== 'photoFrame') {
+    throw new BadRequestException(
+      `Element ${el.id} can use zoomPhoto only on a photoFrame`,
+    );
+  }
+}
+
+function isSafeHttpsUrl(value: unknown): boolean {
+  if (typeof value !== 'string' || value.length === 0 || value.length > 500) {
+    return false;
+  }
+  // eslint-disable-next-line no-control-regex
+  if (/[\s\u0000-\u001f\u007f]/.test(value) || !value.startsWith('https://')) {
+    return false;
+  }
+  // The raw authority must not start with a delimiter (https:///x, https://@x).
+  if (/^https:\/\/[/?#\\@]/.test(value)) {
+    return false;
+  }
+  try {
+    const parsed = new URL(value);
+    return (
+      parsed.protocol === 'https:' &&
+      parsed.hostname.length > 0 &&
+      parsed.username === '' &&
+      parsed.password === ''
+    );
+  } catch {
+    return false;
   }
 }
 
@@ -70,6 +197,9 @@ function validateBlocks(config: TemplateConfigDto): void {
         throw new BadRequestException(
           `Element ${el.id} has an invalid groupId`,
         );
+      }
+      if (el.interaction !== undefined) {
+        validateInteraction(el, el.interaction);
       }
       if (el.libraryKey !== undefined) {
         if (el.kind !== 'ornament') {

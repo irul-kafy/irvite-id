@@ -9,6 +9,7 @@ import type {
   TemplateConfigV1,
 } from './template-studio-model';
 import { isKnownOrnamentLibraryKey } from './ornament-library';
+import { interactionErrors } from './interaction-rules';
 
 export type AnchorY = 'top' | 'center' | 'bottom';
 
@@ -584,6 +585,7 @@ export function validateBlocks(config: TemplateConfigV1): string[] {
       if (e.libraryKey !== undefined && (e.kind !== 'ornament' || !isKnownOrnamentLibraryKey(e.libraryKey))) {
         badLibrary = true;
       }
+      if (e.interaction !== undefined) errors.push(...interactionErrors(e));
       if (e.kind === 'widget' && e.widgetKey) {
         // Legacy rsvpQr renders as rsvp: count them as one widget.
         const key: CanvasWidgetKey = e.widgetKey === 'rsvpQr' ? 'rsvp' : e.widgetKey;

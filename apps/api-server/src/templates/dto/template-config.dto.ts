@@ -339,6 +339,65 @@ export class TemplateSampleDataDto {
   musicLabel?: string;
 }
 
+export const INTERACTION_ACTIONS = [
+  'openInvitation',
+  'jumpToBlock',
+  'openLink',
+  'whatsapp',
+  'maps',
+  'copyText',
+  'zoomPhoto',
+  'addToCalendar',
+] as const;
+
+export type InteractionActionKey = (typeof INTERACTION_ACTIONS)[number];
+
+/** Blocks mode: one click action + press style per element (config-validator checks per-action params). */
+export class ElementInteractionDto {
+  @IsIn([...INTERACTION_ACTIONS])
+  action!: InteractionActionKey;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  @Matches(/^[a-zA-Z0-9_-]{0,80}$/)
+  blockId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  url?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(25)
+  @Matches(/^(?:[0-9+()\-\s]{6,25})?$/)
+  phone?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  message?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  query?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  text?: string;
+
+  @IsOptional()
+  @IsIn(['none', 'shrink', 'brighten', 'shadow'])
+  press?: 'none' | 'shrink' | 'brighten' | 'shadow';
+
+  @IsOptional()
+  @IsIn(['none', 'shake', 'pulse', 'spin', 'bounce'])
+  pressEffect?: 'none' | 'shake' | 'pulse' | 'spin' | 'bounce';
+}
+
 export class CanvasElementDto {
   @IsString()
   @MaxLength(64)
@@ -497,6 +556,12 @@ export class CanvasElementDto {
   @IsString()
   @Matches(ORNAMENT_LIBRARY_KEY_PATTERN)
   libraryKey?: string;
+
+  /** Blocks mode, non-widget elements: click action and press style. */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ElementInteractionDto)
+  interaction?: ElementInteractionDto;
 
   /** Blocks mode: photoFrame shows the template `image` asset with this order. */
   @IsOptional()

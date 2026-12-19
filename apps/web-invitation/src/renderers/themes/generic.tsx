@@ -5,7 +5,9 @@ import type { PublicInvitationResponse } from '../../types/public-invitation';
 import {
   normalizeConfig,
   type NormalizedAnimatedLayerConfig,
+  type NormalizedBlockElement,
   type NormalizedCanvasElement,
+  type NormalizedInteraction,
 } from '../../utils/config-normalizer';
 import { InteractiveLayerBox } from './InteractiveLayerBox';
 import { InteractiveCanvasElementBox } from './InteractiveCanvasElementBox';
@@ -28,7 +30,7 @@ import { QrisGiftCard } from '../../components/qris';
 import { WishesSection } from '../../components/wishes/WishesSection';
 import { cleanInvitationEventTitle } from '../adapter-utils';
 import { resolveTemplateAssetSrc } from '../blocks/template-asset-src';
-import { formatCeremonyTime } from '../datetime-formatter';
+import { formatCeremonyTime, parseTargetEpoch } from '../datetime-formatter';
 import { resolveBindingText as resolveBoundText } from '../blocks/bindings';
 import {
   BlocksRenderer,
@@ -43,6 +45,15 @@ import { PhotoFrame } from '../blocks/PhotoFrame';
 import { scrollToBlockForAction } from '../blocks/button-actions';
 import { Gallery, type GalleryProps } from '../blocks/Gallery';
 import { GalleryLightbox } from '../blocks/GalleryLightbox';
+import {
+  copyToClipboard,
+  downloadTextFile,
+  interactionEventDates,
+  openUrlInNewTab,
+  runInteraction,
+  scrollToBlock,
+  type InteractionEventInfo,
+} from '../blocks/interaction-handlers';
 import { galleryMediaPhotos, galleryPhotosFor, gallerySettings } from '../blocks/gallery-model';
 import { LazyVideo } from '../blocks/LazyVideo';
 import {
@@ -277,7 +288,16 @@ function Reveal({ children, index }: { children: React.ReactNode; index: number 
 
 // ── Toast ──────────────────────────────────────────────────────────────────────
 
-function Toast({ message, visible }: { message: string; visible: boolean }) {
+export interface ToastProps {
+  message: string;
+  visible: boolean;
+  /** `error` drops the success checkmark (e.g. "Tidak dapat menyalin"). */
+  tone?: 'success' | 'error';
+  /** Keep the `role="status"` live region mounted while hidden, so screen readers catch each message. */
+  persistent?: boolean;
+}
+
+export function Toast({ message, visible, tone = 'success', persistent = false }: ToastProps) {
   const [prevVisible, setPrevVisible] = useState(visible);
   const [isExiting, setIsExiting] = useState(false);
 
@@ -295,15 +315,30 @@ function Toast({ message, visible }: { message: string; visible: boolean }) {
     }
   }, [isExiting]);
 
-  if (!visible && !isExiting) return null;
+  const shown = visible || isExiting;
+  if (!shown && !persistent) return null;
 
-  return (
-    <div className={`gt-toast${isExiting ? ' gt-toast--out' : ''}`} role="status" aria-live="polite">
-      <svg className="gt-toast__icon" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+  const toast = shown ? (
+    <div
+      className={`gt-toast${tone === 'error' ? ' gt-toast--error' : ''}${isExiting ? ' gt-toast--out' : ''}`}
+      {...(persistent ? {} : { role: 'status', 'aria-live': 'polite' as const })}
+    >
+      <svg className="gt-toast__icon" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
         <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.5" />
-        <path d="M5 8l2 2 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        {tone === 'error' ? (
+          <path d="M8 4.5v4.5M8 11.25v.25" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        ) : (
+          <path d="M5 8l2 2 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        )}
       </svg>
       {message}
+    </div>
+  ) : null;
+
+  if (!persistent) return toast;
+  return (
+    <div className="gt-toast-live" role="status" aria-live="polite">
+      {toast}
     </div>
   );
 }
@@ -764,6 +799,7 @@ export default function GenericTheme({
   onSelectBlock,
   onTransformElement,
   onTransformElements,
+  interactionsLive = false,
 }: {
   data: Partial<PublicInvitationResponse> & {
     event: PublicInvitationResponse['event'];
@@ -791,6 +827,8 @@ export default function GenericTheme({
   onSelectBlock?: (blockId: string) => void;
   onTransformElement?: (blockId: string, elementId: string, patch: ElementTransformPatch) => void;
   onTransformElements?: (blockId: string, transforms: ElementTransformEntry[]) => void;
+  /** Studio "Coba" mode: element interactions run and nothing is selectable or draggable. */
+  interactionsLive?: boolean;
 }) {
   const { event, guest, invitation, template, media, mediaBySlot, rsvp } = data;
   const effectiveMode = resolveEffectiveMode(mode === 'PERSONALIZED' ? 'PERSONAL' : mode);
@@ -799,7 +837,13 @@ export default function GenericTheme({
   const [isOpened, setIsOpened] = useState(
     previewFocus === 'cover' ? false : previewFocus === 'page' ? true : isPreview,
   );
-  const effectiveIsOpened = isPreview
+  const cobaMode = isPreview && interactionsLive;
+  // "Buka undangan" tried in Coba opens the cover for real; leaving Coba restores the studio view.
+  const [cobaOpened, setCobaOpened] = useState(false);
+  if (!cobaMode && cobaOpened) setCobaOpened(false);
+  const effectiveIsOpened = cobaOpened
+    ? true
+    : isPreview
     ? scrollToSectionId
       ? scrollToSectionId !== 'cover'
       : previewFocus
@@ -911,12 +955,33 @@ export default function GenericTheme({
   const resolveVideoPoster = (order: number) =>
     resolveTemplateAsset(templateAssets.find((a) => a.slot === 'videoPoster' && a.order === order)?.src);
   // The studio is editing when it can select layers: a `tap` video never plays then.
-  const editing = isPreview && Boolean(onSelectLayer);
+  // Coba mode is not editing: the canvas behaves like the published page.
+  const editing = isPreview && Boolean(onSelectLayer) && !cobaMode;
 
   // Handle cover open — also unlocks audio via user gesture
   const handleOpen = useCallback(() => {
     setIsOpened(true);
+    if (cobaMode) setCobaOpened(true);
+  }, [cobaMode]);
+
+  // Page-wide toast for element interactions (the music button keeps its own).
+  const [pageToast, setPageToast] = useState<{ message: string; visible: boolean; tone: 'success' | 'error' }>({
+    message: '',
+    visible: false,
+    tone: 'success',
+  });
+  const pageToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showPageToast = useCallback((message: string, tone: 'success' | 'error') => {
+    if (pageToastTimer.current) clearTimeout(pageToastTimer.current);
+    setPageToast({ message, visible: true, tone });
+    pageToastTimer.current = setTimeout(() => setPageToast((t) => ({ ...t, visible: false })), 2200);
   }, []);
+  useEffect(() => () => {
+    if (pageToastTimer.current) clearTimeout(pageToastTimer.current);
+  }, []);
+  // `zoomPhoto`: one photo in the shared fullscreen viewer.
+  const [zoomSrc, setZoomSrc] = useState<string | null>(null);
+  if (isPreview && !cobaMode && zoomSrc !== null) setZoomSrc(null);
 
   // `tap` videos with sound pause the music; the last one to stop resumes it, only if a video
   // paused it and the user has not toggled the music since (see videoSoundReducer).
@@ -976,6 +1041,48 @@ export default function GenericTheme({
   };
   const resolveBindingText = (el: NormalizedCanvasElement): string => resolveBoundText(el, bindingContext);
 
+  const resolveFramePhoto = (el: NormalizedCanvasElement) =>
+    resolvePhotoFrameSrc(el, {
+      resolveImageAsset,
+      resolveOrnament: (order) =>
+        resolveTemplateAsset(templateOrnaments.find((o) => o.order === order)?.src),
+      fallback: () => resolveMediaSrc(heroSlotPhoto?.src) || resolveTemplateAsset(templateBackground?.src),
+    });
+
+  const interactionTimeZone = typeof rawContent.timeZone === 'string' ? rawContent.timeZone : null;
+  const ceremonyStartEpoch = parseTargetEpoch(ceremonyText('startDateTime') || null, interactionTimeZone);
+  const ceremonyEndEpoch = parseTargetEpoch(ceremonyText('endDateTime') || null, interactionTimeZone);
+  const interactionEvent: InteractionEventInfo = {
+    title: displayCoupleTitle,
+    ...interactionEventDates(ceremonyStartEpoch, ceremonyEndEpoch, event.eventDate),
+    location: [bindingContext.locationName, bindingContext.locationAddress].filter(Boolean).join(', '),
+  };
+
+  const handleInteraction = (
+    el: NormalizedBlockElement,
+    interaction: NormalizedInteraction,
+    ctx: { openCover: () => void; coverClosed: boolean },
+  ) => {
+    // The studio canvas is inert unless Coba is on (BlocksRenderer also never triggers then).
+    if (isPreview && !cobaMode) return;
+    void runInteraction(interaction, {
+      openCover: ctx.openCover,
+      toast: showPageToast,
+      zoomPhoto: () => {
+        const src = el.kind === 'photoFrame' ? resolveFramePhoto(el) : undefined;
+        if (src) setZoomSrc(src);
+      },
+      openUrl: openUrlInNewTab,
+      jumpToBlock: (blockId) => {
+        scrollToBlock(blockId);
+      },
+      copyText: copyToClipboard,
+      downloadFile: downloadTextFile,
+      event: interactionEvent,
+      coverClosed: ctx.coverClosed,
+    });
+  };
+
   const renderCanvasNode = (el: NormalizedCanvasElement, onOpenCover: () => void) => {
     const fontClass =
       el.fontFamily === 'heading'
@@ -1012,12 +1119,7 @@ export default function GenericTheme({
         );
 
       case 'photoFrame': {
-        const frameImgSrc = resolvePhotoFrameSrc(el, {
-          resolveImageAsset,
-          resolveOrnament: (order) =>
-            resolveTemplateAsset(templateOrnaments.find((o) => o.order === order)?.src),
-          fallback: () => resolveMediaSrc(heroSlotPhoto?.src) || resolveTemplateAsset(templateBackground?.src),
-        });
+        const frameImgSrc = resolveFramePhoto(el);
         if (config.renderRevision === 2) {
           return <PhotoFrame src={frameImgSrc} element={el} primaryColor={el.color || primaryColor} />;
         }
@@ -1042,6 +1144,8 @@ export default function GenericTheme({
               fontSize: `${el.fontSizePx}px`,
             }}
             onClick={() => {
+              // A revision 2 `interaction` is run by the BlocksRenderer wrapper, never twice.
+              if (config.renderRevision === 2 && (el as { interaction?: NormalizedInteraction }).interaction) return;
               if (el.buttonAction === 'open-cover') onOpenCover();
               else if (
                 !isPreview &&
@@ -1503,11 +1607,15 @@ export default function GenericTheme({
             ['--gt-radius' as string]: radiusPx,
           }}
         >
+          {/* First child, so the markup after the last block stays as before; revision 2 only. */}
+          {config.renderRevision === 2 && (
+            <Toast message={pageToast.message} visible={pageToast.visible} tone={pageToast.tone} persistent />
+          )}
           <BlocksRenderer
             blocks={config.blocks}
             renderRevision={config.renderRevision}
             isOpened={
-              isPreview && scrollToBlockId && config.blocks[0]?.id === scrollToBlockId
+              !cobaOpened && isPreview && scrollToBlockId && config.blocks[0]?.id === scrollToBlockId
                 ? false
                 : effectiveIsOpened
             }
@@ -1520,20 +1628,28 @@ export default function GenericTheme({
             fallbackCoverImage={bgIsVideo ? undefined : bgResolvedSrc}
             themeBackground={backgroundColor}
             isPreview={isPreview}
-            selectedLayerId={selectedLayerId}
-            selectedLayerIds={selectedLayerIds}
+            selectedLayerId={cobaMode ? null : selectedLayerId}
+            selectedLayerIds={cobaMode ? undefined : selectedLayerIds}
             layoutLocked={layoutLocked}
-            selectedBlockId={selectedBlockId}
+            selectedBlockId={cobaMode ? null : selectedBlockId}
             scrollToBlockId={scrollToBlockId}
             coverTransition={entranceCfg.coverTransition}
-            onSelectBlock={onSelectBlock}
-            onSelectLayer={onSelectLayer}
-            onMultiSelect={onMultiSelect}
-            onTransformElement={onTransformElement}
-            onTransformElements={onTransformElements}
-            renderFreeElement={isPreview ? (boxProps) => <InteractiveBlockElementBox {...boxProps} /> : undefined}
+            onSelectBlock={cobaMode ? undefined : onSelectBlock}
+            onSelectLayer={cobaMode ? undefined : onSelectLayer}
+            onMultiSelect={cobaMode ? undefined : onMultiSelect}
+            onTransformElement={cobaMode ? undefined : onTransformElement}
+            onTransformElements={cobaMode ? undefined : onTransformElements}
+            renderFreeElement={
+              isPreview && !cobaMode ? (boxProps) => <InteractiveBlockElementBox {...boxProps} /> : undefined
+            }
+            interactionsLive={cobaMode}
+            onInteraction={handleInteraction}
           />
         </div>
+
+        {zoomSrc && (
+          <GalleryLightbox photos={[{ src: zoomSrc, alt: 'Foto' }]} startIndex={0} onClose={() => setZoomSrc(null)} />
+        )}
 
         {(audioMedia || templateMusic) && isOpened && (
           <MusicFab

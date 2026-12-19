@@ -169,3 +169,20 @@ test('clipboard parsing drops elements with unknown kinds or non-finite geometry
   });
   assert.deepStrictEqual(parseClipboardElements(raw).map((e) => e.id), ['ok']);
 });
+
+test('preparePaste: cross-template paste drops jumpToBlock links but keeps the element', () => {
+  const source = [
+    mk('jump', { kind: 'button', interaction: { action: 'jumpToBlock', blockId: 'blk_x', press: 'shrink' } }),
+    mk('link', { kind: 'button', interaction: { action: 'openLink', url: 'https://x.com' } }),
+  ];
+  const cross = preparePaste(source, emptyConfig(), { offsetPx: 16, crossTemplate: true });
+  assert.strictEqual(cross.elements.length, 2);
+  assert.strictEqual(cross.elements[0]!.interaction, undefined);
+  assert.deepStrictEqual(cross.elements[1]!.interaction, { action: 'openLink', url: 'https://x.com' });
+  assert.strictEqual(cross.skippedLinks, 1);
+
+  const same = preparePaste(source, emptyConfig(), { offsetPx: 16, crossTemplate: false });
+  assert.deepStrictEqual(same.elements[0]!.interaction, { action: 'jumpToBlock', blockId: 'blk_x', press: 'shrink' });
+  assert.strictEqual(same.skippedLinks, 0);
+  assert.strictEqual(source[0]!.interaction?.action, 'jumpToBlock');
+});
