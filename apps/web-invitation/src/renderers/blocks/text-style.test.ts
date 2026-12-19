@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TEXT_SHADOW_DEFAULT, clampFontSize, fontSizeLimits, textStyleCss } from './text-style';
+import { TEXT_SHADOW_DEFAULT, clampFontSize, fontSizeLimits, fontWeightCss, textStyleCss } from './text-style';
 import type { NormalizedCanvasElement } from '../../utils/config-normalizer';
 
 const el = (extra: Record<string, unknown> = {}) =>
@@ -18,6 +18,15 @@ test('text style css', async (t) => {
     assert.equal(clampFontSize(2, 2), 8);
     assert.equal(clampFontSize(2, 1), 10);
     assert.equal(clampFontSize(120.4, 2), 120);
+  });
+
+  await t.test('fontWeightCss maps names to numbers on revision 2 only', () => {
+    assert.equal(fontWeightCss('normal', 2), 'normal');
+    assert.equal(fontWeightCss('medium', 2), 500);
+    assert.equal(fontWeightCss('semibold', 2), 600);
+    assert.equal(fontWeightCss('bold', 2), 'bold');
+    assert.equal(fontWeightCss('semibold', 1), 'semibold');
+    assert.equal(fontWeightCss('bold', 1), 'bold');
   });
 
   await t.test('empty element gives {}', () => {

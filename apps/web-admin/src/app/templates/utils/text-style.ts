@@ -35,6 +35,11 @@ export function fontSizeRange(revision: 1 | 2): { min: number; max: number } {
   return revision === 2 ? { min: 8, max: 160 } : { min: 10, max: 72 };
 }
 
+/** True when a preset text effect (anything but none) is set; it silences the custom shadow. */
+export function hasActiveTextEffect(el: Pick<CanvasElement, 'textEffect'>): boolean {
+  return el.textEffect !== undefined && el.textEffect !== 'none';
+}
+
 const inRange = (v: unknown, min: number, max: number): boolean =>
   typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
 
@@ -47,6 +52,9 @@ export function textStyleErrors(el: CanvasElement, revision: 1 | 2): string[] {
       errors.push(`Elemen "${label}" memakai pengaturan teks padahal bukan teks`);
     }
   } else {
+    if (revision !== 2 && TEXT_STYLE_FIELDS.some((k) => el[k] !== undefined)) {
+      errors.push(`Pengaturan teks lanjutan pada "${el.label}" hanya untuk template revisi 2`);
+    }
     const { letterSpacing, lineHeight, shadowOffset, shadowBlur } = TEXT_STYLE_LIMITS;
     if (el.letterSpacingPx !== undefined && !inRange(el.letterSpacingPx, letterSpacing.min, letterSpacing.max)) {
       errors.push(`Jarak huruf pada "${label}" harus -5–40 px`);

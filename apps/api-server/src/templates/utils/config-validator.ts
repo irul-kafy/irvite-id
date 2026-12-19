@@ -273,6 +273,23 @@ function validateBlocks(config: TemplateConfigDto): void {
           `Element ${el.id} startHidden must be a boolean`,
         );
       }
+      if (config.renderRevision !== 2) {
+        for (const field of TEXT_STYLE_FIELDS) {
+          if (el[field] !== undefined) {
+            throw new BadRequestException(
+              `Element ${el.id} can use ${field} only on revision 2`,
+            );
+          }
+        }
+        if (
+          el.fontSizePx !== undefined &&
+          (el.fontSizePx < 10 || el.fontSizePx > 72)
+        ) {
+          throw new BadRequestException(
+            `Element ${el.id} font size must be 10–72 px on revision 1`,
+          );
+        }
+      }
       if (el.kind !== 'text') {
         for (const field of TEXT_STYLE_FIELDS) {
           if (el[field] !== undefined) {

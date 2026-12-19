@@ -233,8 +233,27 @@ const STYLE_FIELDS: Partial<CanvasElement> = {
 test('copy/paste keeps text style fields (Fase E1)', () => {
   const parsed = parseClipboardElements(serializeClipboardElements([mk('t1', STYLE_FIELDS)]));
   assert.ok(parsed);
-  const elements = preparePastedElements(parsed!, { version: 1, layoutMode: 'blocks', blocks: [] } as unknown as TemplateConfigV1);
+  const elements = preparePastedElements(parsed!, { version: 1, renderRevision: 2, layoutMode: 'blocks', blocks: [] } as unknown as TemplateConfigV1);
   for (const [k, v] of Object.entries(STYLE_FIELDS)) {
     assert.strictEqual((elements[0] as unknown as Record<string, unknown>)[k], v, k);
   }
+});
+
+test('preparePaste into a revision 1 template drops text style fields and clamps font size', () => {
+  const src = [
+    mk('a', { fontSizePx: 140, letterSpacingPx: 3, lineHeight: 2, textTransform: 'uppercase', textDecoration: 'underline', textShadowColor: '#00000080', textShadowX: 1, textShadowY: 2, textShadowBlur: 3 }),
+    mk('b', { fontSizePx: 4 }),
+  ];
+  const rev1 = { ...emptyConfig(), renderRevision: 1 as const };
+  const out = preparePaste(src, rev1, { offsetPx: 16, crossTemplate: true }).elements;
+  assert.strictEqual(out[0].fontSizePx, 72);
+  assert.strictEqual(out[1].fontSizePx, 10);
+  for (const k of ['letterSpacingPx', 'lineHeight', 'textTransform', 'textDecoration', 'textShadowColor', 'textShadowX', 'textShadowY', 'textShadowBlur'] as const) {
+    assert.strictEqual(out[0][k], undefined, k);
+  }
+  const rev2 = { ...emptyConfig(), renderRevision: 2 as const };
+  const kept = preparePaste(src, rev2, { offsetPx: 16, crossTemplate: true }).elements;
+  assert.strictEqual(kept[0].fontSizePx, 140);
+  assert.strictEqual(kept[0].letterSpacingPx, 3);
+  assert.strictEqual(kept[1].fontSizePx, 4);
 });

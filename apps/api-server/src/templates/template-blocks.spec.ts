@@ -1328,8 +1328,8 @@ describe('Fase D2: popup, startHidden, openPopup, toggleElements validation', ()
 });
 
 describe('text style fields (Fase E1)', () => {
-  const withEl = (extra: Record<string, unknown>) => {
-    const cfg = blocksConfig();
+  const withEl = (extra: Record<string, unknown>, revision: 1 | 2 = 2) => {
+    const cfg = blocksConfig({ renderRevision: revision });
     cfg.blocks[1].elements = [el('t1', extra)];
     return cfg;
   };
@@ -1390,6 +1390,39 @@ describe('text style fields (Fase E1)', () => {
     ['textShadowColor', '#0000008'],
   ])('rejects bad enum or color %s = %s', (key, value) => {
     expect(dtoErrors(withEl({ [key]: value })).length).toBeGreaterThan(0);
+  });
+
+  it('revision 1 blocks reject the new text fields and sizes outside 10-72', () => {
+    for (const extra of [
+      { letterSpacingPx: 1 },
+      { lineHeight: 1.5 },
+      { textTransform: 'uppercase' },
+      { textDecoration: 'underline' },
+      { textShadowColor: '#000000' },
+      { textShadowX: 1 },
+      { textShadowY: 1 },
+      { textShadowBlur: 1 },
+    ]) {
+      expect(() =>
+        validateTemplateConfig(toDto(withEl(extra, 1))),
+      ).toThrow(/revision 2/);
+    }
+    expect(() =>
+      validateTemplateConfig(toDto(withEl({ fontSizePx: 100 }, 1))),
+    ).toThrow(/font size must be 10/);
+    expect(() =>
+      validateTemplateConfig(toDto(withEl({ fontSizePx: 9 }, 1))),
+    ).toThrow(/font size must be 10/);
+    expect(() =>
+      validateTemplateConfig(toDto(withEl({ fontSizePx: 72 }, 1))),
+    ).not.toThrow();
+    expect(() =>
+      validateTemplateConfig(toDto(withEl({ fontSizePx: 10 }, 1))),
+    ).not.toThrow();
+  });
+
+  it('revision 2 keeps accepting 8-160', () => {
+    accepted(withEl({ fontSizePx: 160, letterSpacingPx: 2 }, 2));
   });
 
   it('rejects text style fields on non-text elements', () => {

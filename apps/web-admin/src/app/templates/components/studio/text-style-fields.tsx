@@ -1,6 +1,6 @@
 import React from 'react';
 import type { CanvasElement } from '../../utils/template-studio-model';
-import { joinHexAlpha, splitHexAlpha, TEXT_SHADOW_DEFAULT, TEXT_STYLE_LIMITS } from '../../utils/text-style';
+import { hasActiveTextEffect, joinHexAlpha, splitHexAlpha, TEXT_SHADOW_DEFAULT, TEXT_STYLE_LIMITS } from '../../utils/text-style';
 import { ChipRow, ColorBox, Slider, Toggle, hexOr } from './inspector-controls';
 
 type PatchFn = (patch: Partial<CanvasElement>, mergeKey?: string) => void;
@@ -56,6 +56,11 @@ export function TextStyleFields({ element, onPatch }: { element: CanvasElement; 
         value={element.textDecoration ?? 'none'}
         onChange={(v) => onPatch({ textDecoration: v === 'none' ? undefined : v })}
       />
+      {hasActiveTextEffect(element) ? (
+        <p className="studio-field__hint" data-testid="shadow-silenced-hint">
+          Efek teks bawaan sedang aktif, jadi bayangan khusus tidak dipakai. Matikan efeknya untuk mengatur bayangan.
+        </p>
+      ) : (
       <Toggle
         label="Bayangan"
         checked={shadowOn}
@@ -67,7 +72,8 @@ export function TextStyleFields({ element, onPatch }: { element: CanvasElement; 
           )
         }
       />
-      {shadowOn && (
+      )}
+      {shadowOn && !hasActiveTextEffect(element) && (
         <>
           <ColorBox
             label="Warna bayangan"

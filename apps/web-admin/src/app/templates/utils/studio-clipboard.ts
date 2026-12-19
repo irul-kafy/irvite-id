@@ -5,6 +5,7 @@
  */
 
 import type { CanvasElement, CanvasElementKind, TemplateConfigV1 } from './template-studio-model';
+import { fontSizeRange, TEXT_STYLE_FIELDS } from './text-style';
 import { newId, remapToggleTargets, widgetsInUse } from './studio-blocks';
 
 export const CLIPBOARD_STORAGE_KEY = 'irvite_studio_clipboard_v1';
@@ -184,6 +185,7 @@ export function preparePaste(
   opts: PreparePasteOptions,
 ): PreparedPaste {
   const { offsetPx, crossTemplate } = opts;
+  const revision1Target = existingConfig.renderRevision !== 2;
   const usedWidgets = new Set(widgetsInUse(existingConfig));
   const groupRemap = new Map<string, string>();
   const out: CanvasElement[] = [];
@@ -225,6 +227,13 @@ export function preparePaste(
       x: isFree ? clampPos((el.x ?? 0) + offsetPx) : el.x,
       y: isFree ? clampPos((el.y ?? 0) + offsetPx) : el.y,
     };
+    if (revision1Target) {
+      for (const field of TEXT_STYLE_FIELDS) delete cloned[field];
+      if (cloned.fontSizePx !== undefined) {
+        const { min, max } = fontSizeRange(1);
+        cloned.fontSizePx = Math.min(max, Math.max(min, cloned.fontSizePx));
+      }
+    }
     if (nextGroupId) cloned.groupId = nextGroupId;
     else delete cloned.groupId;
     delete cloned.hidden;

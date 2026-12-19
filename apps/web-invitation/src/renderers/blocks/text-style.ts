@@ -42,6 +42,18 @@ export function clampFontSize(px: number, revision: 1 | 2): number {
   return Math.min(max, Math.max(min, Math.round(px)));
 }
 
+const WEIGHT_NUMBERS: Record<string, number> = { medium: 500, semibold: 600 };
+
+/**
+ * font-weight value for a text element. Revision 2 maps "medium" and "semibold" to numbers
+ * because they are not valid CSS keywords; "normal" and "bold" are valid and stay as stored,
+ * so existing output is unchanged. Revision 1 stays as stored.
+ */
+export function fontWeightCss(weight: string | undefined, revision: 1 | 2): string | number | undefined {
+  if (revision !== 2) return weight;
+  return weight === undefined ? undefined : (WEIGHT_NUMBERS[weight] ?? weight);
+}
+
 const HEX_COLOR = /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/;
 
 /**

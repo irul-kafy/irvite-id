@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import type { CanvasElement } from './template-studio-model';
-import { fontSizeRange, joinHexAlpha, splitHexAlpha, textStyleErrors } from './text-style';
+import { fontSizeRange, hasActiveTextEffect, joinHexAlpha, splitHexAlpha, textStyleErrors } from './text-style';
 
 const t = (over: Partial<CanvasElement> = {}): CanvasElement =>
   ({ id: 't1', kind: 'text', label: 'Judul', x: 0, y: 0, width: 100, ...over }) as CanvasElement;
@@ -44,4 +44,18 @@ test('splitHexAlpha / joinHexAlpha', () => {
   assert.deepStrictEqual(splitHexAlpha('#112233'), { rgb: '#112233', alphaPct: 100 });
   assert.strictEqual(joinHexAlpha('#112233', 100), '#112233');
   assert.strictEqual(joinHexAlpha('#112233', 35), '#11223359');
+});
+
+test('textStyleErrors on revision 1 rejects the new text fields', () => {
+  assert.deepStrictEqual(textStyleErrors(t({ fontSizePx: 40 }), 1), []);
+  const errs = textStyleErrors(t({ letterSpacingPx: 2 }), 1);
+  assert.strictEqual(errs.length, 1);
+  assert.match(errs[0], /revisi 2/);
+  assert.deepStrictEqual(textStyleErrors(t({ letterSpacingPx: 2 }), 2), []);
+});
+
+test('hasActiveTextEffect is true only for a preset other than none', () => {
+  assert.strictEqual(hasActiveTextEffect(t()), false);
+  assert.strictEqual(hasActiveTextEffect(t({ textEffect: 'none' })), false);
+  assert.strictEqual(hasActiveTextEffect(t({ textEffect: 'neon' })), true);
 });
