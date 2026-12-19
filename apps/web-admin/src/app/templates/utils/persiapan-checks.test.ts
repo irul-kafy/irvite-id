@@ -87,11 +87,14 @@ test('interactionWarnings: dangling jump, empty phone and empty url, one line pe
     button({ id: 'd', interaction: { action: 'whatsapp', phone: '12' } }),
     button({ id: 'e', interaction: { action: 'openLink', url: '' } }),
     button({ id: 'f', interaction: { action: 'openLink' } }),
+    button({ id: 'g', interaction: { action: 'copyText', text: '' } }),
+    button({ id: 'h', interaction: { action: 'copyText' } }),
   ]);
   assert.deepStrictEqual(interactionWarnings(cfg), [
     'Ada elemen yang menuju bagian yang sudah dihapus',
     'Ada tautan WhatsApp tanpa nomor',
     'Ada tautan tanpa alamat',
+    'Ada tombol salin tanpa teks',
   ]);
 });
 

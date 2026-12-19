@@ -61,6 +61,8 @@ test('interactionErrors: valid interactions pass', () => {
 test('interactionErrors: unfinished url/phone are left to the readiness warnings', () => {
   assert.deepEqual(interactionErrors(el({ interaction: { action: 'openLink', url: '' } })), []);
   assert.deepEqual(interactionErrors(el({ interaction: { action: 'whatsapp', phone: '' } })), []);
+  assert.deepEqual(interactionErrors(el({ interaction: { action: 'copyText' } })), []);
+  assert.deepEqual(interactionErrors(el({ interaction: { action: 'copyText', text: '' } })), []);
 });
 
 test('interactionErrors: rejects invalid interactions with Indonesian messages', () => {
@@ -79,7 +81,6 @@ test('interactionErrors: rejects invalid interactions with Indonesian messages',
   assert.equal(bad({ action: 'openInvitation' }, { kind: 'widget' })[0], 'Elemen "Tombol RSVP" tidak mendukung aksi klik');
   assert.equal(bad({ action: 'openInvitation' }, { kind: 'video' }).length, 1);
   assert.equal(bad({ action: 'copyText', text: 'a'.repeat(501) }).length, 1);
-  assert.equal(bad({ action: 'copyText', text: '' }).length, 1);
   assert.equal(bad({ action: 'hack' }).length, 1);
   assert.equal(bad({}).length, 1);
   assert.equal(bad('x').length, 1);

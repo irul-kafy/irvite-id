@@ -498,6 +498,11 @@ test('validateBlocks: element interactions are validated', () => {
   assert.strictEqual(validateBlocks(withEls([btn({ action: 'zoomPhoto' }, { kind: 'text' })])).length, 1);
   assert.strictEqual(validateBlocks(withEls([btn({ action: 'openInvitation' }, { kind: 'widget', widgetKey: 'rsvp' })])).length, 1);
   assert.strictEqual(validateBlocks(withEls([btn({ action: 'copyText', text: 'a'.repeat(501) })])).length, 1);
+  assert.deepStrictEqual(validateBlocks(withEls([btn({ action: 'copyText', text: '' })])), []);
+  assert.deepStrictEqual(validateBlocks(withEls([btn({ action: 'copyText' })])), []);
+  assert.deepStrictEqual(validateBlocks(withEls([btn({ action: 'openInvitation' }, { kind: 'video' })])), [
+    'Elemen "Tombol" tidak mendukung aksi klik',
+  ]);
 });
 
 test('duplicateBlock keeps jumpToBlock pointing at the original block id', async () => {

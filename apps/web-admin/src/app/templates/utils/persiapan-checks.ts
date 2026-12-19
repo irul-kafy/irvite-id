@@ -36,6 +36,7 @@ export function interactionWarnings(config: TemplateConfigV1): string[] {
   let danglingJump = false;
   let noPhone = false;
   let noUrl = false;
+  let noCopyText = false;
   for (const block of blocks) {
     for (const e of block.elements) {
       const it = e.interaction;
@@ -43,11 +44,13 @@ export function interactionWarnings(config: TemplateConfigV1): string[] {
       if (it.action === 'jumpToBlock' && (!it.blockId || !blockIds.has(it.blockId))) danglingJump = true;
       else if (it.action === 'whatsapp' && !isValidWhatsappPhone(it.phone)) noPhone = true;
       else if (it.action === 'openLink' && !isSafeHttpsUrl(it.url)) noUrl = true;
+      else if (it.action === 'copyText' && !it.text) noCopyText = true;
     }
   }
   const out: string[] = [];
   if (danglingJump) out.push('Ada elemen yang menuju bagian yang sudah dihapus');
   if (noPhone) out.push('Ada tautan WhatsApp tanpa nomor');
   if (noUrl) out.push('Ada tautan tanpa alamat');
+  if (noCopyText) out.push('Ada tombol salin tanpa teks');
   return out;
 }

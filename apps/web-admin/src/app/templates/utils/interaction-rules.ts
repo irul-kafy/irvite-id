@@ -92,8 +92,8 @@ export function interactionErrors(e: CanvasElement): string[] {
     }
     case 'copyText': {
       const text = i.text;
-      if (typeof text !== 'string' || text.length < 1 || text.length > TEXT_MAX) {
-        errors.push(`Teks salin pada elemen "${label}" harus 1–${TEXT_MAX} karakter`);
+      if (text !== undefined && text !== '' && (typeof text !== 'string' || text.length > TEXT_MAX)) {
+        errors.push(`Teks salin pada elemen "${label}" maksimal ${TEXT_MAX} karakter`);
       }
       break;
     }
