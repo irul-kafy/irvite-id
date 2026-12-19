@@ -1,0 +1,484 @@
+import test from 'node:test';
+import assert from 'node:assert';
+import {
+  BLOCK_LIMITS,
+  BLOCK_KIND_LABELS,
+  newId,
+  createBlock,
+  addBlock,
+  removeBlock,
+  moveBlock,
+  updateBlock,
+  addElementToBlock,
+  updateElementInBlock,
+  removeElementFromBlock,
+  duplicateElementInBlock,
+  moveElementBetweenBlocks,
+  anchorFromDropY,
+  setElementPositionMode,
+  widgetsInUse,
+  findBlockOfElement,
+  validateBlocks,
+  nextFreeImageOrder,
+  clampBackground,
+  setBlockImageBackground,
+} from './studio-blocks';
+import { createPresetConfig, getPresetIds } from './template-studio-model';
+import type { CanvasElement, TemplateConfigV1 } from './template-studio-model';
+
+function el(id: string, over: Partial<CanvasElement> = {}): CanvasElement {
+  return { id, kind: 'text', label: id, scope: 'page', x: 10, y: 20, width: 200, zIndex: 1, opacity: 1, ...over };
+}
+
+function base(): TemplateConfigV1 {
+  const cfg = createPresetConfig(getPresetIds()[0]) as TemplateConfigV1;
+  const cover = createBlock('cover');
+  const details = createBlock('eventDetails');
+  return { ...cfg, layoutMode: 'blocks', blocks: [cover, details] };
+}
+
+const ids = (c: TemplateConfigV1) => (c.blocks ?? []).map((b) => b.id);
+
+test('limits and labels', () => {
+  assert.strictEqual(BLOCK_LIMITS.maxBlocks, 16);
+  assert.strictEqual(BLOCK_LIMITS.maxElementsPerBlock, 40);
+  assert.strictEqual(BLOCK_LIMITS.maxElementsTotal, 240);
+  assert.strictEqual(BLOCK_LIMITS.maxConfigBytesBlocks, 262144);
+  assert.strictEqual(BLOCK_LIMITS.refWidth, 390);
+  assert.strictEqual(BLOCK_LIMITS.refHeight, 844);
+  assert.strictEqual(BLOCK_KIND_LABELS.cover, 'Sampul');
+  assert.strictEqual(BLOCK_KIND_LABELS.eventDetails, 'Detail Acara');
+});
+
+test('newId and createBlock', () => {
+  assert.match(newId('blk'), /^blk_[a-z0-9]{8}$/);
+  assert.match(newId('el'), /^el_[a-z0-9]{8}$/);
+  assert.strictEqual(createBlock('cover').height.mode, 'screen');
+  assert.strictEqual(createBlock('greeting').height.mode, 'auto');
+  assert.deepStrictEqual(createBlock('greeting').elements, []);
+  assert.match(createBlock('greeting').id, /^blk_[a-z0-9]{8}$/);
+});
+
+test('addBlock inserts after id or appends, without mutating', () => {
+  const cfg = base();
+  const [coverId] = ids(cfg);
+  const r1 = addBlock(cfg, 'greeting', coverId);
+  assert.strictEqual(ids(r1.config)[1], r1.blockId);
+  assert.strictEqual(ids(cfg).length, 2);
+  const r2 = addBlock(cfg, 'closing');
+  assert.strictEqual(ids(r2.config)[2], r2.blockId);
+});
+
+test('moveBlock keeps cover first and clamps index', () => {
+  let cfg = addBlock(base(), 'greeting').config;
+  cfg = addBlock(cfg, 'closing').config;
+  const [coverId, , , x] = ids(cfg);
+  assert.deepStrictEqual(ids(moveBlock(cfg, coverId, 3)), ids(cfg));
+  assert.strictEqual(ids(moveBlock(cfg, x, 0))[1], x);
+  assert.strictEqual(ids(moveBlock(cfg, x, 0))[0], coverId);
+});
+
+test('removeBlock protects cover and eventDetails', () => {
+  const cfg = addBlock(base(), 'greeting').config;
+  const [coverId, , detailsId] = [cfg.blocks![0].id, 0, cfg.blocks!.find((b) => b.kind === 'eventDetails')!.id];
+  assert.deepStrictEqual(ids(removeBlock(cfg, coverId)), ids(cfg));
+  assert.deepStrictEqual(ids(removeBlock(cfg, detailsId)), ids(cfg));
+  const g = cfg.blocks!.find((b) => b.kind === 'greeting')!.id;
+  assert.strictEqual(removeBlock(cfg, g).blocks!.length, 2);
+});
+
+test('updateBlock cannot hide eventDetails', () => {
+  const cfg = base();
+  const d = cfg.blocks!.find((b) => b.kind === 'eventDetails')!.id;
+  const out = updateBlock(cfg, d, { hidden: true });
+  assert.ok(!out.blocks!.find((b) => b.id === d)!.hidden);
+  const out2 = updateBlock(cfg, d, { label: 'X' });
+  assert.strictEqual(out2.blocks!.find((b) => b.id === d)!.label, 'X');
+  const c = cfg.blocks![0].id;
+  assert.strictEqual(updateBlock(cfg, c, { hidden: true }).blocks![0].hidden, true);
+});
+
+test('addElementToBlock enforces limits and widget uniqueness', () => {
+  let cfg = base();
+  const c = cfg.blocks![0].id;
+  for (let i = 0; i < 40; i++) cfg = addElementToBlock(cfg, c, el(`e${i}`));
+  assert.strictEqual(cfg.blocks![0].elements.length, 40);
+  cfg = addElementToBlock(cfg, c, el('e41'));
+  assert.strictEqual(cfg.blocks![0].elements.length, 40);
+
+  let cfg2 = addBlock(base(), 'rsvp').config;
+  const [, , r] = ids(cfg2);
+  const w = el('w1', { kind: 'widget', widgetKey: 'rsvp' });
+  cfg2 = addElementToBlock(cfg2, r, w);
+  assert.strictEqual(widgetsInUse(cfg2).has('rsvp'), true);
+  const d = cfg2.blocks!.find((b) => b.kind === 'eventDetails')!.id;
+  const again = addElementToBlock(cfg2, d, el('w2', { kind: 'widget', widgetKey: 'rsvp' }));
+  assert.strictEqual(findBlockOfElement(again, 'w2'), undefined);
+});
+
+test('addElementToBlock refuses past total of 240', () => {
+  let cfg = base();
+  for (let i = 0; i < 5; i++) cfg = addBlock(cfg, 'custom').config;
+  // 6 blocks x 40 = 240
+  const bs = cfg.blocks!.slice(0, 6);
+  for (const b of bs) for (let i = 0; i < 40; i++) cfg = addElementToBlock(cfg, b.id, el(`${b.id}-${i}`));
+  assert.strictEqual(cfg.blocks!.reduce((n, b) => n + b.elements.length, 0), 240);
+  const extra = addBlock(cfg, 'custom');
+  const out = addElementToBlock(extra.config, extra.blockId, el('more'));
+  assert.strictEqual(findBlockOfElement(out, 'more'), undefined);
+});
+
+test('update, remove, duplicate element', () => {
+  let cfg = base();
+  const c = cfg.blocks![0].id;
+  cfg = addElementToBlock(cfg, c, el('a'));
+  cfg = updateElementInBlock(cfg, c, 'a', { x: 99 });
+  assert.strictEqual(cfg.blocks![0].elements[0].x, 99);
+  const d = duplicateElementInBlock(cfg, c, 'a');
+  assert.notStrictEqual(d.elementId, 'a');
+  const copy = d.config.blocks![0].elements.find((e) => e.id === d.elementId)!;
+  assert.strictEqual(copy.x, 111);
+  assert.strictEqual(copy.y, 32);
+  assert.strictEqual(cfg.blocks![0].elements.length, 1);
+  const rm = removeElementFromBlock(d.config, c, 'a');
+  assert.strictEqual(rm.blocks![0].elements.length, 1);
+});
+
+test('duplicate does not duplicate widgets', () => {
+  let cfg = addBlock(base(), 'rsvp').config;
+  const r = cfg.blocks![2].id;
+  cfg = addElementToBlock(cfg, r, el('w', { kind: 'widget', widgetKey: 'rsvp' }));
+  const d = duplicateElementInBlock(cfg, r, 'w');
+  assert.strictEqual(d.config.blocks![2].elements.length, 1);
+});
+
+test('moveElementBetweenBlocks', () => {
+  let cfg = base();
+  const [c, d] = ids(cfg);
+  cfg = addElementToBlock(cfg, c, el('a'));
+  const out = moveElementBetweenBlocks(cfg, c, d, 'a', 300);
+  assert.strictEqual(out.blocks![0].elements.length, 0);
+  assert.strictEqual(out.blocks![1].elements[0].y, 300);
+  assert.strictEqual(cfg.blocks![0].elements.length, 1);
+});
+
+test('anchorFromDropY', () => {
+  assert.strictEqual(anchorFromDropY(100, 844), 'top');
+  assert.strictEqual(anchorFromDropY(420, 844), 'center');
+  assert.strictEqual(anchorFromDropY(800, 844), 'bottom');
+});
+
+test('setElementPositionMode', () => {
+  const e = el('a', { x: 5, y: 700, width: 100 });
+  const free = setElementPositionMode(e, 'free', 844);
+  assert.strictEqual(free.positionMode, 'free');
+  assert.strictEqual(free.anchorY, 'bottom');
+  assert.strictEqual(free.x, 5);
+  const noX = setElementPositionMode({ ...e, x: undefined as unknown as number }, 'free', 844);
+  assert.strictEqual(noX.x, 145);
+  const sticky = setElementPositionMode(e, 'sticky', 844);
+  assert.strictEqual(sticky.positionMode, 'sticky');
+  assert.strictEqual(sticky.stickyTopPx, 16);
+  assert.strictEqual(setElementPositionMode(e, 'flow', 844).positionMode, 'flow');
+  assert.strictEqual(e.positionMode, undefined);
+});
+
+test('validateBlocks', () => {
+  assert.deepStrictEqual(validateBlocks(base()), []);
+  assert.deepStrictEqual(validateBlocks({ ...base(), layoutMode: 'legacy' }), []);
+
+  let many = base();
+  for (let i = 0; i < 15; i++) many = addBlock(many, 'custom').config;
+  assert.deepStrictEqual(validateBlocks(many), ['Maksimal 16 bagian']);
+
+  const cfg = base();
+  const noCover = { ...cfg, blocks: cfg.blocks!.slice(1) };
+  assert.ok(validateBlocks(noCover).includes('Bagian Sampul harus ada dan paling atas'));
+  const swapped = { ...cfg, blocks: [cfg.blocks![1], cfg.blocks![0]] };
+  assert.ok(validateBlocks(swapped).includes('Bagian Sampul harus ada dan paling atas'));
+
+  const hidden = { ...cfg, blocks: [cfg.blocks![0], { ...cfg.blocks![1], hidden: true }] };
+  assert.deepStrictEqual(validateBlocks(hidden), []);
+  const noDetails = { ...cfg, blocks: [cfg.blocks![0]] };
+  assert.deepStrictEqual(validateBlocks(noDetails), []);
+  const coverCustom = { ...cfg, blocks: [cfg.blocks![0], createBlock('custom')] };
+  assert.deepStrictEqual(validateBlocks(coverCustom), []);
+  const customCover = { ...cfg, blocks: [createBlock('custom'), cfg.blocks![0]] };
+  assert.ok(validateBlocks(customCover).includes('Bagian Sampul harus ada dan paling atas'));
+
+  const over = { ...cfg, blocks: [{ ...cfg.blocks![0], label: 'Sampul', elements: Array.from({ length: 41 }, (_, i) => el(`o${i}`)) }, cfg.blocks![1]] };
+  assert.deepStrictEqual(validateBlocks(over), ['Bagian "Sampul" melebihi 40 elemen']);
+
+  const dup = {
+    ...cfg,
+    blocks: [
+      { ...cfg.blocks![0], elements: [el('w1', { kind: 'widget', widgetKey: 'gift' })] },
+      { ...cfg.blocks![1], elements: [el('w2', { kind: 'widget', widgetKey: 'gift' })] },
+    ],
+  };
+  assert.deepStrictEqual(validateBlocks(dup), ['Widget Hadiah dipakai lebih dari sekali']);
+  const dupMap = {
+    ...cfg,
+    blocks: [
+      { ...cfg.blocks![0], elements: [el('m1', { kind: 'widget', widgetKey: 'map' })] },
+      { ...cfg.blocks![1], elements: [el('m2', { kind: 'widget', widgetKey: 'map' })] },
+    ],
+  };
+  assert.deepStrictEqual(validateBlocks(dupMap), ['Widget Peta Lokasi dipakai lebih dari sekali']);
+  // Legacy rsvpQr is the same widget as rsvp (the renderer normalizes it).
+  const dupRsvp = {
+    ...cfg,
+    blocks: [
+      { ...cfg.blocks![0], elements: [el('r1', { kind: 'widget', widgetKey: 'rsvp' })] },
+      { ...cfg.blocks![1], elements: [el('r2', { kind: 'widget', widgetKey: 'rsvpQr' })] },
+    ],
+  };
+  assert.deepStrictEqual(validateBlocks(dupRsvp), ['Widget RSVP dipakai lebih dari sekali']);
+
+  const fixed = { ...cfg, blocks: [{ ...cfg.blocks![0], height: { mode: 'fixed' as const, px: 50 } }, cfg.blocks![1]] };
+  assert.deepStrictEqual(validateBlocks(fixed), ['Tinggi tetap harus 120–2400 px']);
+  const badMin = { ...cfg, blocks: [{ ...cfg.blocks![0], height: { mode: 'auto' as const, minPx: 50 } }, cfg.blocks![1]] };
+  assert.deepStrictEqual(validateBlocks(badMin), ['Tinggi minimum bagian harus 120–2400 px']);
+  const fixedOk = { ...cfg, blocks: [{ ...cfg.blocks![0], height: { mode: 'fixed' as const, px: 600 } }, cfg.blocks![1]] };
+  assert.deepStrictEqual(validateBlocks(fixedOk), []);
+});
+
+test('validateBlocks total element limit', () => {
+  const cfg = base();
+  const blocks = [cfg.blocks![0], cfg.blocks![1]];
+  const filled = Array.from({ length: 7 }, (_, b) => ({
+    ...createBlock('custom'),
+    elements: Array.from({ length: 40 }, (_, i) => el(`t${b}-${i}`)),
+  }));
+  const out = validateBlocks({ ...cfg, blocks: [...blocks, ...filled] });
+  assert.ok(out.includes('Maksimal 240 elemen'));
+});
+
+test('designHeightOfBlock: screen, fixed, auto', async () => {
+  const { designHeightOfBlock, createBlock } = await import('./studio-blocks');
+  const el = (y: number, heightPx?: number) =>
+    ({ id: 'e', kind: 'text', label: 't', scope: 'page', positionMode: 'free', x: 0, y, width: 100, zIndex: 1, opacity: 1, heightPx }) as never;
+  const screen = { ...createBlock('custom'), height: { mode: 'screen' as const } };
+  assert.strictEqual(designHeightOfBlock(screen), 844);
+  const fixed = { ...createBlock('custom'), height: { mode: 'fixed' as const, px: 500 } };
+  assert.strictEqual(designHeightOfBlock(fixed), 500);
+  const auto = createBlock('custom');
+  assert.strictEqual(designHeightOfBlock(auto), 120);
+  assert.strictEqual(designHeightOfBlock({ ...auto, elements: [el(100, 40), el(300)] }), 360);
+  assert.strictEqual(designHeightOfBlock({ ...auto, elements: [el(10)] }), 120);
+});
+
+test('moveBlock ignores non-finite index', async () => {
+  const { addBlock, moveBlock } = await import('./studio-blocks');
+  const cfg = { version: 1, blocks: [{ id: 'c', kind: 'cover', label: 'c', height: { mode: 'screen' }, elements: [] }, { id: 'a', kind: 'custom', label: 'a', height: { mode: 'auto' }, elements: [] }] } as never;
+  void addBlock;
+  assert.strictEqual(moveBlock(cfg, 'a', Number.NaN), cfg);
+});
+
+test('nextFreeImageOrder returns the lowest free order, null when all 24 are used', () => {
+  assert.strictEqual(nextFreeImageOrder([0, 1, 3]), 2);
+  assert.strictEqual(nextFreeImageOrder([]), 0);
+  assert.strictEqual(nextFreeImageOrder(Array.from({ length: 24 }, (_, i) => i)), null);
+  assert.strictEqual(nextFreeImageOrder(Array.from({ length: 24 }, (_, i) => 23 - i)), null);
+});
+
+test('clampBackground clamps overlay, gradient angle and image order', () => {
+  const bg = clampBackground({
+    type: 'image',
+    imageAssetOrder: 30.4,
+    fit: 'cover',
+    gradient: { from: '#000000', to: '#ffffff', angle: 400 },
+    overlay: { direction: 'bottom', color: '#000000', opacity: 1.7, reach: 4 },
+  });
+  assert.strictEqual(bg.overlay?.opacity, 1);
+  assert.strictEqual(bg.overlay?.reach, 10);
+  assert.strictEqual(bg.gradient?.angle, 360);
+  assert.strictEqual(bg.imageAssetOrder, 23);
+  const low = clampBackground({
+    type: 'gradient',
+    gradient: { from: '#000000', to: '#ffffff', angle: -20 },
+    overlay: { direction: 'top', color: '#000000', opacity: -1, reach: 400 },
+  });
+  assert.deepStrictEqual([low.gradient?.angle, low.overlay?.opacity, low.overlay?.reach], [0, 0, 100]);
+  const nan = clampBackground({ type: 'none', overlay: { direction: 'even', color: '#000000', opacity: Number.NaN, reach: Number.NaN } });
+  assert.deepStrictEqual([nan.overlay?.opacity, nan.overlay?.reach], [0.5, 60]);
+});
+
+test('updateBlock clamps a background patch', () => {
+  const cfg = base();
+  const coverId = cfg.blocks![0].id;
+  const next = updateBlock(cfg, coverId, {
+    background: { type: 'color', color: '#ffffff', overlay: { direction: 'bottom', color: '#000000', opacity: 5, reach: 0 } },
+  });
+  assert.deepStrictEqual(next.blocks![0].background?.overlay, { direction: 'bottom', color: '#000000', opacity: 1, reach: 10 });
+});
+
+test('setBlockImageBackground keeps the current overlay, fit and color', () => {
+  const cfg = base();
+  const coverId = cfg.blocks![0].id;
+  const withBg = updateBlock(cfg, coverId, {
+    background: { type: 'color', color: '#123456', fit: 'contain', overlay: { direction: 'top', color: '#000000', opacity: 0.3, reach: 40 } },
+  });
+  const next = setBlockImageBackground(withBg, coverId, 4);
+  assert.deepStrictEqual(next.blocks![0].background, {
+    type: 'image',
+    color: '#123456',
+    fit: 'contain',
+    imageAssetOrder: 4,
+    overlay: { direction: 'top', color: '#000000', opacity: 0.3, reach: 40 },
+  });
+  const fresh = setBlockImageBackground(cfg, coverId, 0);
+  assert.deepStrictEqual(fresh.blocks![0].background, { type: 'image', imageAssetOrder: 0, fit: 'cover' });
+  assert.strictEqual(setBlockImageBackground(cfg, 'missing', 0), cfg);
+});
+
+test('fixedHeightSeedPx: switching to Atur keeps the block at its current height', async () => {
+  const { fixedHeightSeedPx, createBlock } = await import('./studio-blocks');
+  const free = (y: number, heightPx?: number) =>
+    ({ id: `f${y}`, kind: 'text', label: 't', scope: 'page', positionMode: 'free', x: 0, y, width: 100, zIndex: 1, opacity: 1, heightPx }) as CanvasElement;
+  const flow = (over: Partial<CanvasElement>) =>
+    ({ id: 'w', kind: 'widget', label: 'w', scope: 'page', positionMode: 'flow', x: 0, y: 0, width: 390, zIndex: 1, opacity: 1, ...over }) as CanvasElement;
+  const auto = createBlock('custom');
+  // 1 layar → one reference screen.
+  assert.strictEqual(fixedHeightSeedPx({ ...auto, height: { mode: 'screen' } }), 844);
+  // Already fixed: keep the stored px, clamped.
+  assert.strictEqual(fixedHeightSeedPx({ ...auto, height: { mode: 'fixed', px: 500 } }), 500);
+  assert.strictEqual(fixedHeightSeedPx({ ...auto, height: { mode: 'fixed', px: 9000 } }), 2400);
+  // Ikut isi: the design height of free elements, never below 120.
+  assert.strictEqual(fixedHeightSeedPx(auto), 120);
+  assert.strictEqual(fixedHeightSeedPx({ ...auto, elements: [free(100, 40), free(300)] }), 360);
+  assert.strictEqual(fixedHeightSeedPx({ ...auto, elements: [free(3000)] }), 2400);
+  // Ikut isi with flow content (widgets, flow text) must not start at 120 and clip it.
+  const withWidget = fixedHeightSeedPx({ ...createBlock('eventDetails'), elements: [flow({ widgetKey: 'eventDetails' })] });
+  assert.ok(withWidget > 120, `flow widget block seeds above the minimum (got ${withWidget})`);
+  const stacked = fixedHeightSeedPx({
+    ...auto,
+    elements: [flow({ kind: 'text', widgetKey: undefined, heightPx: 200, marginTopPx: 10, marginBottomPx: 20 }), flow({ kind: 'divider', widgetKey: undefined, heightPx: 100 })],
+  });
+  assert.strictEqual(stacked, 330);
+});
+
+test('changing a background away from video drops videoAssetOrder', () => {
+  const cfg = base();
+  const id = cfg.blocks![0].id;
+  const withVideo = updateBlock(cfg, id, { background: { type: 'video', videoAssetOrder: 1 } });
+  assert.strictEqual(withVideo.blocks![0].background?.videoAssetOrder, 1);
+  const color = updateBlock(withVideo, id, { background: { ...withVideo.blocks![0].background!, type: 'color', color: '#112233' } });
+  assert.strictEqual(color.blocks![0].background?.videoAssetOrder, undefined);
+  assert.strictEqual(color.blocks![0].background?.color, '#112233');
+});
+
+test('duplicateBlock: clones non-cover block after source, remaps ids & groupIds, skips duplicate widgets, rejects cover', async () => {
+  const { duplicateBlock } = await import('./studio-blocks');
+  const cfg = base();
+  const coverId = cfg.blocks![0].id;
+  // Cover cannot be duplicated
+  const coverAttempt = duplicateBlock(cfg, coverId);
+  assert.strictEqual(coverAttempt.blockId, null);
+  assert.strictEqual(coverAttempt.config, cfg);
+
+  const customBlock = cfg.blocks![1];
+  const el1: CanvasElement = {
+    id: 'el_a',
+    kind: 'text',
+    label: 'Judul',
+    scope: 'page',
+    positionMode: 'free',
+    x: 20,
+    y: 40,
+    width: 120,
+    zIndex: 1,
+    opacity: 1,
+    groupId: 'grp_orig',
+  };
+  const el2: CanvasElement = {
+    id: 'el_b',
+    kind: 'shape',
+    label: 'Kotak',
+    scope: 'page',
+    positionMode: 'free',
+    x: 20,
+    y: 90,
+    width: 120,
+    zIndex: 1,
+    opacity: 1,
+    groupId: 'grp_orig',
+  };
+  const widgetEl: CanvasElement = {
+    id: 'el_w',
+    kind: 'widget',
+    widgetKey: 'rsvp',
+    label: 'RSVP',
+    scope: 'page',
+    positionMode: 'flow',
+    x: 0,
+    y: 0,
+    width: 390,
+    zIndex: 1,
+    opacity: 1,
+  };
+  let seeded = addElementToBlock(cfg, customBlock.id, el1);
+  seeded = addElementToBlock(seeded, customBlock.id, el2);
+  seeded = addElementToBlock(seeded, customBlock.id, widgetEl);
+
+  const dup = duplicateBlock(seeded, customBlock.id);
+  assert.ok(dup.blockId);
+  assert.strictEqual(dup.config.blocks!.length, seeded.blocks!.length + 1);
+  const cloned = dup.config.blocks![2]!;
+  assert.strictEqual(cloned.id, dup.blockId);
+  // Duplicate rsvp widget skipped -> 2 elements
+  assert.strictEqual(cloned.elements.length, 2);
+  assert.notStrictEqual(cloned.elements[0]!.id, 'el_a');
+  assert.ok(cloned.elements[0]!.groupId);
+  assert.notStrictEqual(cloned.elements[0]!.groupId, 'grp_orig');
+  assert.strictEqual(cloned.elements[0]!.groupId, cloned.elements[1]!.groupId);
+});
+
+test('review M11: a duplicated widget-kind block becomes a custom block', async () => {
+  const { duplicateBlock } = await import('./studio-blocks');
+  for (const kind of ['rsvp', 'location', 'gallery', 'countdown'] as const) {
+    const cfg = base();
+    const withKind = addBlock(cfg, kind);
+    const res = duplicateBlock(withKind.config, withKind.blockId);
+    const copy = res.config.blocks!.find((b) => b.id === res.blockId)!;
+    assert.strictEqual(copy.kind, 'custom', kind);
+  }
+  const cfg = base();
+  const greet = addBlock(cfg, 'greeting');
+  const res = duplicateBlock(greet.config, greet.blockId);
+  assert.strictEqual(res.config.blocks!.find((b) => b.id === res.blockId)!.kind, 'greeting');
+});
+
+test('review M13: validateBlocks rejects a malformed groupId in Indonesian', () => {
+  const cfg = base();
+  const bad = addElementToBlock(cfg, cfg.blocks![1]!.id, el('g1', { positionMode: 'free', groupId: 'bad id!' }));
+  const errors = validateBlocks(bad);
+  assert.ok(errors.some((e) => e.includes('grup')), errors.join(' | '));
+  const ok = addElementToBlock(cfg, cfg.blocks![1]!.id, el('g2', { positionMode: 'free', groupId: 'grp_ok-1' }));
+  assert.ok(!validateBlocks(ok).some((e) => e.includes('grup')));
+});
+
+test('review M12: normalizeGroups dissolves one-member groups and keeps the config when valid', async () => {
+  const { normalizeGroups } = await import('./studio-blocks');
+  const cfg = base();
+  let c = addElementToBlock(cfg, cfg.blocks![1]!.id, el('a', { positionMode: 'free', groupId: 'g' }));
+  c = addElementToBlock(c, cfg.blocks![1]!.id, el('b', { positionMode: 'free', groupId: 'g' }));
+  assert.strictEqual(normalizeGroups(c), c);
+  const lonely = addElementToBlock(c, cfg.blocks![1]!.id, el('z', { positionMode: 'free', groupId: 'solo' }));
+  const n = normalizeGroups(lonely);
+  assert.strictEqual(n.blocks![1]!.elements.find((e) => e.id === 'z')!.groupId, undefined);
+  assert.strictEqual(n.blocks![1]!.elements.find((e) => e.id === 'a')!.groupId, 'g');
+});
+
+test('validateBlocks: ornament libraryKey only on ornaments and only known keys', () => {
+  const withEls = (elements: CanvasElement[]): TemplateConfigV1 => {
+    const cfg = base();
+    return { ...cfg, blocks: [cfg.blocks![0], { ...cfg.blocks![1], elements }] };
+  };
+  const MSG = 'Ada hiasan pustaka yang tidak dikenal. Hapus hiasan itu lalu tambahkan lagi dari panel Tambah.';
+  assert.deepStrictEqual(validateBlocks(withEls([el('o1', { kind: 'ornament', libraryKey: 'bunga-melati' })])), []);
+  assert.deepStrictEqual(validateBlocks(withEls([el('o1', { kind: 'ornament', assetOrder: 0 })])), []);
+  assert.deepStrictEqual(validateBlocks(withEls([el('o1', { kind: 'ornament', libraryKey: 'bunga-tidak-ada' })])), [MSG]);
+  assert.deepStrictEqual(validateBlocks(withEls([el('o1', { kind: 'ornament', libraryKey: 'Bad Key' })])), [MSG]);
+  assert.deepStrictEqual(validateBlocks(withEls([el('t1', { libraryKey: 'bunga-melati' })])), [MSG]);
+});

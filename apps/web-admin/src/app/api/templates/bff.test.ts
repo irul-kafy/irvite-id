@@ -18,6 +18,10 @@ const origRequire = (Module.prototype as any).require;
 
 const { GET: TemplatesGet, POST: TemplatesPost } = require('./route');
 const { GET: TemplateDetailGet, PATCH: TemplateDetailPatch } = require('./[templateId]/route');
+const { POST: TicketsPost } = require('./uploads/tickets/route');
+const { POST: PackagePost } = require('./package/route');
+const { POST: AssetsPost } = require('./[templateId]/assets/route');
+const { GET: AssetGet } = require('../template-assets/[assetId]/route');
 
 test('BFF Templates Collection & Detail Endpoints', async (t) => {
   await t.test('GET /api/templates returns 401 if unauthenticated', async () => {
@@ -181,6 +185,120 @@ test('BFF Templates Collection & Detail Endpoints', async (t) => {
     assert.strictEqual(res.status, 200);
     const data = await res.json();
     assert.deepStrictEqual(data, updated);
+    mock.reset();
+  });
+
+  await t.test('POST /api/templates/uploads/tickets forwards JSON with Bearer token', async () => {
+    let capturedUrl = '';
+    let capturedAuth = '';
+    let capturedBody = '';
+    mock.method(global, 'fetch', async (url: string, init?: RequestInit) => {
+      capturedUrl = url;
+      const headers = new Headers(init?.headers);
+      capturedAuth = headers.get('authorization') || '';
+      capturedBody = String(init?.body ?? '');
+      return new Response(JSON.stringify({ mode: 'blob', files: [] }), { status: 201 });
+    });
+
+    const payload = JSON.stringify({ files: [] });
+    const req = new Request('http://localhost:3001/api/templates/uploads/tickets', {
+      method: 'POST',
+      headers: {
+        origin: 'http://localhost:3001',
+        'content-type': 'application/json',
+      },
+      body: payload,
+    });
+    const res = await TicketsPost(req);
+    assert.strictEqual(res.status, 201);
+    assert.ok(capturedUrl.endsWith('/templates/uploads/tickets'));
+    assert.strictEqual(capturedAuth, 'Bearer mock-token');
+    assert.strictEqual(capturedBody, payload);
+    assert.deepStrictEqual(await res.json(), { mode: 'blob', files: [] });
+    mock.reset();
+  });
+
+  await t.test('POST /api/templates/package forwards application/json body verbatim without formData parsing', async () => {
+    let capturedBody = '';
+    let capturedContentType = '';
+    mock.method(global, 'fetch', async (_url: string, init?: RequestInit) => {
+      const headers = new Headers(init?.headers);
+      capturedContentType = headers.get('content-type') || '';
+      capturedBody = String(init?.body ?? '');
+      return new Response(JSON.stringify({ id: 'tpl-staged-1' }), { status: 201 });
+    });
+
+    const body = JSON.stringify({ manifest: '{"name":"Demo"}', assets: '[]' });
+    const req = new Request('http://localhost:3001/api/templates/package', {
+      method: 'POST',
+      headers: {
+        origin: 'http://localhost:3001',
+        'content-type': 'application/json',
+      },
+      body,
+    });
+    const res = await PackagePost(req);
+    assert.strictEqual(res.status, 201);
+    assert.strictEqual(capturedContentType, 'application/json');
+    assert.strictEqual(capturedBody, body);
+    mock.reset();
+  });
+
+  await t.test('POST /api/templates/package and /[templateId]/assets reject JSON larger than 512 KB with 413', async () => {
+    const oversized = JSON.stringify({ manifest: 'x'.repeat(513 * 1024), assets: '[]' });
+
+    const pkgReq = new Request('http://localhost:3001/api/templates/package', {
+      method: 'POST',
+      headers: {
+        origin: 'http://localhost:3001',
+        'content-type': 'application/json',
+      },
+      body: oversized,
+    });
+    const pkgRes = await PackagePost(pkgReq);
+    assert.strictEqual(pkgRes.status, 413);
+
+    const assetsReq = new Request(
+      'http://localhost:3001/api/templates/11111111-2222-4333-8444-555555555555/assets',
+      {
+        method: 'POST',
+        headers: {
+          origin: 'http://localhost:3001',
+          'content-type': 'application/json',
+        },
+        body: oversized,
+      },
+    );
+    const assetsRes = await AssetsPost(assetsReq, {
+      params: Promise.resolve({ templateId: '11111111-2222-4333-8444-555555555555' }),
+    });
+    assert.strictEqual(assetsRes.status, 413);
+  });
+
+  await t.test('GET /api/template-assets/[assetId] forwards 302 redirect Location with redirect: manual without reading body', async () => {
+    const blobUrl = 'https://store.public.blob.vercel-storage.com/media/11111111-2222-4333-8444-555555555555.mp4';
+    let capturedRedirect: RequestRedirect | undefined;
+    mock.method(global, 'fetch', async (_url: string, init?: RequestInit) => {
+      capturedRedirect = init?.redirect;
+      return new Response(null, {
+        status: 302,
+        headers: {
+          location: blobUrl,
+          'cache-control': 'public, max-age=86400',
+        },
+      });
+    });
+
+    const req = new Request(
+      'http://localhost:3001/api/template-assets/11111111-2222-4333-8444-555555555555',
+      { method: 'GET' },
+    );
+    const res = await AssetGet(req, {
+      params: Promise.resolve({ assetId: '11111111-2222-4333-8444-555555555555' }),
+    });
+    assert.strictEqual(capturedRedirect, 'manual');
+    assert.strictEqual(res.status, 302);
+    assert.strictEqual(res.headers.get('location'), blobUrl);
     mock.reset();
   });
 });

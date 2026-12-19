@@ -2,6 +2,7 @@
 
 import React from 'react';
 import type { EditorSnapshot } from '../utils/template-studio-model';
+import { hasOpenCoverButton, ornamentCheck } from '../utils/persiapan-checks';
 
 interface StudioPersiapanPanelProps {
   snapshot: EditorSnapshot;
@@ -52,6 +53,9 @@ export function StudioPersiapanPanel({
     },
   ];
 
+  const openButtonOk = hasOpenCoverButton(snapshot.config);
+  const ornaments = ornamentCheck(snapshot.config, ornamentCount);
+
   const visualChecks = [
     {
       id: 'style',
@@ -70,9 +74,18 @@ export function StudioPersiapanPanel({
     {
       id: 'ornament',
       title: 'Ornamen & Dekorasi',
-      done: ornamentCount > 0 || (snapshot.config.animatedLayers?.length ?? 0) > 0,
-      subtitle: `${ornamentCount} ornamen, ${snapshot.config.animatedLayers?.length ?? 0} layer`,
+      done: ornaments.done,
+      subtitle: ornaments.subtitle,
       tab: 'media' as const,
+    },
+    {
+      id: 'open-button',
+      title: 'Tombol Buka Undangan',
+      done: openButtonOk,
+      subtitle: openButtonOk
+        ? 'Tombol buka undangan sudah ada'
+        : 'Belum ada tombol untuk membuka undangan. Tamu tidak bisa masuk dari sampul.',
+      tab: 'tambah' as const,
     },
     {
       id: 'music',

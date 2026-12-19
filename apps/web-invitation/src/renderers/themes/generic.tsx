@@ -27,6 +27,32 @@ import QRDisplay from '../../components/QRDisplay';
 import { QrisGiftCard } from '../../components/qris';
 import { WishesSection } from '../../components/wishes/WishesSection';
 import { cleanInvitationEventTitle } from '../adapter-utils';
+import { resolveTemplateAssetSrc } from '../blocks/template-asset-src';
+import { formatCeremonyTime } from '../datetime-formatter';
+import { resolveBindingText as resolveBoundText } from '../blocks/bindings';
+import {
+  BlocksRenderer,
+  type ElementTransformEntry,
+  type ElementTransformPatch,
+  type SelectLayerOptions,
+} from '../blocks/BlocksRenderer';
+import { InteractiveBlockElementBox } from '../blocks/InteractiveBlockElementBox';
+import { resolvePhotoFrameSrc } from '../blocks/photo-frame';
+import { ornamentLibraryItem, ornamentMaskStyle } from '../blocks/ornament-library';
+import { PhotoFrame } from '../blocks/PhotoFrame';
+import { scrollToBlockForAction } from '../blocks/button-actions';
+import { Gallery, type GalleryProps } from '../blocks/Gallery';
+import { GalleryLightbox } from '../blocks/GalleryLightbox';
+import { galleryMediaPhotos, galleryPhotosFor, gallerySettings } from '../blocks/gallery-model';
+import { LazyVideo } from '../blocks/LazyVideo';
+import {
+  INITIAL_VIDEO_SOUND,
+  lazyVideoKey,
+  shouldReportMusicPlayFailure,
+  videoBoxStyle,
+  videoSoundReducer,
+  type VideoSoundEvent,
+} from '../blocks/video-model';
 import './generic-theme.css';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -99,6 +125,24 @@ export function QrPlaceholder() {
       <p className="gt-qr-placeholder__label">Guest QR Code</p>
       <p className="gt-qr-placeholder__sub">Your unique QR will appear here</p>
     </div>
+  );
+}
+
+// ── Layout Gallery (with fullscreen viewer) ────────────────────────────────────
+
+/** One gallery and its own fullscreen viewer state. Never opens while the studio is editing. */
+function LayoutGallery(props: Omit<GalleryProps, 'onOpenPhoto'>) {
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const canOpen = !props.editing && !props.isPlaceholder;
+  // Forget a photo opened before the gate closed, so the viewer can't reappear on its own.
+  if (!canOpen && openIndex !== null) setOpenIndex(null);
+  return (
+    <>
+      <Gallery {...props} onOpenPhoto={setOpenIndex} />
+      {openIndex !== null && canOpen && (
+        <GalleryLightbox photos={props.photos} startIndex={openIndex} onClose={() => setOpenIndex(null)} />
+      )}
+    </>
   );
 }
 
@@ -566,9 +610,51 @@ function CoverScreen({
 
 // ── Floating Music FAB ─────────────────────────────────────────────────────────
 
-function MusicFab({ audioSrc }: { audioSrc?: string }) {
+/** Lets a `tap` video with sound pause the background music and resume it afterwards. */
+interface MusicControl {
+  isPlaying(): boolean;
+  pause(): void;
+  resume(): void;
+}
+
+function MusicFab({
+  audioSrc,
+  controlRef,
+  onUserToggle,
+}: {
+  audioSrc?: string;
+  controlRef?: React.MutableRefObject<MusicControl | null>;
+  /** The user pressed the button: their choice wins over a resume after a video. */
+  onUserToggle?: () => void;
+}) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
+  // Bumped on every play or pause request; a play that resolves after a newer request is stale.
+  const requestRef = useRef(0);
+
+  useEffect(() => {
+    if (!controlRef) return;
+    controlRef.current = {
+      isPlaying: () => Boolean(audioRef.current && !audioRef.current.paused),
+      pause: () => {
+        requestRef.current += 1;
+        audioRef.current?.pause();
+        setPlaying(false);
+      },
+      resume: () => {
+        const request = ++requestRef.current;
+        audioRef.current
+          ?.play()
+          .then(() => {
+            if (request === requestRef.current) setPlaying(true);
+          })
+          .catch(() => undefined);
+      },
+    };
+    return () => {
+      controlRef.current = null;
+    };
+  }, [controlRef]);
   const [toastMsg, setToastMsg] = useState('');
   const [toastVisible, setToastVisible] = useState(false);
 
@@ -580,19 +666,22 @@ function MusicFab({ audioSrc }: { audioSrc?: string }) {
 
   const toggle = useCallback(() => {
     if (!audioRef.current) return;
+    onUserToggle?.();
+    const request = ++requestRef.current;
     if (playing) {
       audioRef.current.pause();
       setPlaying(false);
       showToast('Musik dijeda');
     } else {
       audioRef.current.play().then(() => {
+        if (request !== requestRef.current) return;
         setPlaying(true);
         showToast('Memutar musik...');
-      }).catch(() => {
-        showToast('Tidak dapat memutar musik');
+      }).catch((error: unknown) => {
+        if (shouldReportMusicPlayFailure(request, requestRef.current, error)) showToast('Tidak dapat memutar musik');
       });
     }
-  }, [playing, showToast]);
+  }, [playing, showToast, onUserToggle]);
 
   if (!audioSrc) return null;
 
@@ -664,9 +753,17 @@ export default function GenericTheme({
   previewFocus,
   mode,
   selectedLayerId = null,
+  selectedLayerIds,
+  layoutLocked = false,
   scrollToSectionId = null,
   onSelectLayer,
+  onMultiSelect,
   onTransformLayer,
+  selectedBlockId = null,
+  scrollToBlockId = null,
+  onSelectBlock,
+  onTransformElement,
+  onTransformElements,
 }: {
   data: Partial<PublicInvitationResponse> & {
     event: PublicInvitationResponse['event'];
@@ -683,9 +780,17 @@ export default function GenericTheme({
   previewFocus?: 'cover' | 'page';
   mode?: 'PUBLIC' | 'PERSONAL' | 'PERSONALIZED';
   selectedLayerId?: string | null;
+  selectedLayerIds?: string[];
+  layoutLocked?: boolean;
   scrollToSectionId?: string | null;
-  onSelectLayer?: (layerId: string) => void;
+  onSelectLayer?: (layerId: string, opts?: SelectLayerOptions) => void;
+  onMultiSelect?: (blockId: string, elementIds: string[]) => void;
   onTransformLayer?: (layerId: string, patch: { x?: number; y?: number; width?: number }) => void;
+  selectedBlockId?: string | null;
+  scrollToBlockId?: string | null;
+  onSelectBlock?: (blockId: string) => void;
+  onTransformElement?: (blockId: string, elementId: string, patch: ElementTransformPatch) => void;
+  onTransformElements?: (blockId: string, transforms: ElementTransformEntry[]) => void;
 }) {
   const { event, guest, invitation, template, media, mediaBySlot, rsvp } = data;
   const effectiveMode = resolveEffectiveMode(mode === 'PERSONALIZED' ? 'PERSONAL' : mode);
@@ -794,16 +899,36 @@ export default function GenericTheme({
   const templateBackground = templateAssets.find((asset) => asset.slot === 'background');
   const templateMusic = templateAssets.find((asset) => asset.slot === 'music');
   const templateOrnaments = templateAssets.filter((asset) => asset.slot === 'ornament');
-  const resolveTemplateAsset = (src?: string) => {
-    if (!src) return undefined;
-    if (src.startsWith('blob:') || src.startsWith('data:') || src.startsWith('/templates/')) return src;
-    return /^\/templates\/assets\/[0-9a-f-]{36}\/file$/i.test(src) ? `/api-proxy${src}` : undefined;
+  const templateImages = templateAssets.filter((asset) => asset.slot === 'image');
+  const resolveTemplateAsset = resolveTemplateAssetSrc;
+  const resolveImageAsset = (order: number) =>
+    resolveTemplateAsset(templateImages.find((asset) => asset.order === order)?.src);
+  const resolveVideoAsset = (order: number) => {
+    const asset = templateAssets.find((a) => a.slot === 'video' && a.order === order);
+    const src = resolveTemplateAsset(asset?.src);
+    return src ? { src, mimeType: asset?.mimeType } : undefined;
   };
+  const resolveVideoPoster = (order: number) =>
+    resolveTemplateAsset(templateAssets.find((a) => a.slot === 'videoPoster' && a.order === order)?.src);
+  // The studio is editing when it can select layers: a `tap` video never plays then.
+  const editing = isPreview && Boolean(onSelectLayer);
 
   // Handle cover open — also unlocks audio via user gesture
   const handleOpen = useCallback(() => {
     setIsOpened(true);
   }, []);
+
+  // `tap` videos with sound pause the music; the last one to stop resumes it, only if a video
+  // paused it and the user has not toggled the music since (see videoSoundReducer).
+  const musicControlRef = useRef<MusicControl | null>(null);
+  const videoSoundRef = useRef(INITIAL_VIDEO_SOUND);
+  const dispatchVideoSound = useCallback((event: VideoSoundEvent) => {
+    const out = videoSoundReducer(videoSoundRef.current, event);
+    videoSoundRef.current = out.state;
+    if (out.music === 'pause') musicControlRef.current?.pause();
+    else if (out.music === 'resume') musicControlRef.current?.resume();
+  }, []);
+  const handleMusicUserToggle = useCallback(() => dispatchVideoSound({ type: 'musicToggledByUser' }), [dispatchVideoSound]);
 
   const resolvedQrUrl =
     canonicalUrl ||
@@ -826,22 +951,30 @@ export default function GenericTheme({
   const coverGuestName =
     resolveCoverGuestName(effectiveMode, guest?.name) || effectiveDisplayGuest?.name;
 
-  const resolveBindingText = (el: NormalizedCanvasElement): string => {
-    switch (el.bindingKey) {
-      case 'coupleTitle':
-        return displayCoupleTitle;
-      case 'eventDate':
-        return dateString;
-      case 'guestName':
-        return coverGuestName ? `Kepada Yth. ${coverGuestName}` : 'Kepada Yth. Tamu Undangan';
-      case 'introText':
-        return customIntro || 'Dengan memohon rahmat dan ridho-Nya, kami mengundang Anda.';
-      case 'closingText':
-        return customClosingText || 'Terima kasih atas doa restu Anda.';
-      default:
-        return el.text || '';
-    }
+  const isBlocksLayout = config.layoutMode === 'blocks';
+  const firstCeremony = (
+    Array.isArray(rawContent.ceremonies) && rawContent.ceremonies[0] && typeof rawContent.ceremonies[0] === 'object'
+      ? rawContent.ceremonies[0]
+      : {}
+  ) as Record<string, unknown>;
+  const ceremonyText = (key: string) =>
+    typeof firstCeremony[key] === 'string' ? (firstCeremony[key] as string).trim() : '';
+  const bindingContext = {
+    coupleTitle: displayCoupleTitle,
+    partnerOneName: partnerOneName || sampleData?.partnerOneName || '',
+    partnerTwoName: partnerTwoName || sampleData?.partnerTwoName || '',
+    eventDate: dateString,
+    eventTime: formatCeremonyTime(
+      ceremonyText('startDateTime') || null,
+      typeof rawContent.timeZone === 'string' ? rawContent.timeZone : null,
+    ),
+    locationName: ceremonyText('venue') || sampleData?.locationLabel || '',
+    locationAddress: ceremonyText('address') || event.locationDetails || '',
+    guestName: coverGuestName,
+    introText: customIntro,
+    closingText: customClosingText,
   };
+  const resolveBindingText = (el: NormalizedCanvasElement): string => resolveBoundText(el, bindingContext);
 
   const renderCanvasNode = (el: NormalizedCanvasElement, onOpenCover: () => void) => {
     const fontClass =
@@ -853,12 +986,18 @@ export default function GenericTheme({
             ? FONT_MAP[el.fontFamily]
             : bodyFontClass;
 
+    const textEffect = config.renderRevision === 2 && el.textEffect !== 'none' ? el.textEffect : undefined;
+
     switch (el.kind) {
       case 'text':
         return (
           <div
             className={fontClass}
+            data-text-effect={textEffect}
             style={{
+              ...(textEffect
+                ? { ['--gt-te-color' as string]: el.color || textColor, ['--gt-te-bg' as string]: el.bgColor || undefined }
+                : {}),
               fontSize: `${el.fontSizePx}px`,
               fontWeight: el.fontWeight,
               fontStyle: el.fontStyle,
@@ -873,10 +1012,15 @@ export default function GenericTheme({
         );
 
       case 'photoFrame': {
-        const frameImgSrc =
-          el.assetOrder !== undefined
-            ? resolveTemplateAsset(templateOrnaments.find((o) => o.order === el.assetOrder)?.src)
-            : resolveMediaSrc(heroSlotPhoto?.src) || resolveTemplateAsset(templateBackground?.src);
+        const frameImgSrc = resolvePhotoFrameSrc(el, {
+          resolveImageAsset,
+          resolveOrnament: (order) =>
+            resolveTemplateAsset(templateOrnaments.find((o) => o.order === order)?.src),
+          fallback: () => resolveMediaSrc(heroSlotPhoto?.src) || resolveTemplateAsset(templateBackground?.src),
+        });
+        if (config.renderRevision === 2) {
+          return <PhotoFrame src={frameImgSrc} element={el} primaryColor={el.color || primaryColor} />;
+        }
         return (
           <HeroArch
             heroImageSrc={frameImgSrc}
@@ -899,6 +1043,12 @@ export default function GenericTheme({
             }}
             onClick={() => {
               if (el.buttonAction === 'open-cover') onOpenCover();
+              else if (
+                !isPreview &&
+                (el.buttonAction === 'scroll-rsvp' || el.buttonAction === 'scroll-map')
+              ) {
+                scrollToBlockForAction(config.blocks ?? [], el.buttonAction);
+              }
             }}
           >
             {el.text || 'Buka Undangan'}
@@ -909,6 +1059,22 @@ export default function GenericTheme({
         return <Ornament color={el.color || secondaryColor || primaryColor} />;
 
       case 'ornament': {
+        if (el.libraryKey !== undefined) {
+          // Built-in library ornament; an unknown key draws nothing (never the asset fallback).
+          const item = ornamentLibraryItem(el.libraryKey);
+          if (!item) return null;
+          return (
+            <div
+              data-ornament-key={item.key}
+              aria-hidden="true"
+              style={{
+                ...ornamentMaskStyle(item, el.color || secondaryColor || primaryColor),
+                // A box with its own height: the mask fills it, `contain` keeps the ratio.
+                ...(el.heightPx !== undefined ? { height: `${el.heightPx}px` } : {}),
+              }}
+            />
+          );
+        }
         const orn = templateOrnaments.find((o) => o.order === (el.assetOrder ?? 0));
         const src = resolveTemplateAsset(orn?.src);
         if (!src) return null;
@@ -923,6 +1089,231 @@ export default function GenericTheme({
         );
       }
 
+      case 'shape': {
+        const size = el.heightPx ?? el.width;
+        return (
+          <div
+            style={{
+              width: '100%',
+              height: `${size}px`,
+              backgroundColor: el.fillColor || primaryColor,
+              borderRadius:
+                el.shapeKind === 'circle' ? '50%' : el.shapeKind === 'arch' ? '9999px 9999px 0 0' : undefined,
+            }}
+          />
+        );
+      }
+
+      case 'gradientOverlay': {
+        const g = el.gradient ?? { from: primaryColor, to: backgroundColor, angle: 180 };
+        return (
+          <div
+            style={{
+              width: '100%',
+              height: `${el.heightPx ?? el.width}px`,
+              background: `linear-gradient(${g.angle}deg, ${g.from}, ${g.to})`,
+            }}
+          />
+        );
+      }
+
+      case 'video': {
+        // Blocks layout only: legacy canvas layouts never rendered a video element.
+        if (!isBlocksLayout) return null;
+        const order = el.videoAssetOrder;
+        const video = order !== undefined ? resolveVideoAsset(order) : undefined;
+        if (!video || order === undefined) {
+          // The studio keeps an empty, selectable box; the public page shows nothing.
+          return isPreview ? <div className="gt-video gt-video--empty" style={videoBoxStyle(el)} /> : null;
+        }
+        return (
+          <div style={videoBoxStyle(el)} data-video-frame="">
+            <LazyVideo
+              key={lazyVideoKey(video.src, el.videoMode ?? 'autoplay')}
+              src={video.src}
+              mimeType={video.mimeType}
+              poster={resolveVideoPoster(order)}
+              mode={el.videoMode ?? 'autoplay'}
+              fit={el.videoFit ?? 'cover'}
+              editing={editing}
+              onSoundStart={() =>
+                dispatchVideoSound({ type: 'start', id: el.id, musicPlaying: Boolean(musicControlRef.current?.isPlaying()) })
+              }
+              onSoundStop={() => dispatchVideoSound({ type: 'stop', id: el.id })}
+            />
+          </div>
+        );
+      }
+
+      case 'widget':
+        // Legacy canvas widgets never rendered; keep that output unchanged.
+        return isBlocksLayout && el.widgetKey ? renderWidget(el) : null;
+
+      default:
+        return null;
+    }
+  };
+
+  // ── Section / widget pieces (shared by legacy sections and block widgets) ──
+
+  const renderEventDetails = () => (
+    <section className="gt-event-details">
+      <h2 className={`gt-section-title ${headingFontClass}`} style={{ color: primaryColor }}>
+        Tanggal Pelaksanaan
+      </h2>
+      <p className="gt-event-details__date" style={{ color: primaryColor }}>
+        {dateString}
+      </p>
+      {customIntro && (
+        <p className="gt-event-details__desc" style={{ color: secondaryColor }}>
+          {customIntro}
+        </p>
+      )}
+    </section>
+  );
+
+  const renderLocation = () =>
+    event.locationDetails ? (
+      <section className="gt-location">
+        <h2 className={`gt-section-title ${headingFontClass}`} style={{ color: primaryColor }}>
+          Lokasi Acara
+        </h2>
+        <div className="gt-location__card" style={{ borderColor: `${primaryColor}22` }}>
+          <div className="gt-location__icon" style={{ color: primaryColor }} aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <path d="M12 21c-4.418-4.418-7-8.582-7-12a7 7 0 0 1 14 0c0 3.418-2.582 7.582-7 12z" />
+              <circle cx="12" cy="9" r="2.5" />
+            </svg>
+          </div>
+          <p className="gt-location__text" style={{ color: textColor }}>
+            {event.locationDetails}
+          </p>
+        </div>
+      </section>
+    ) : null;
+
+  const renderGallery = () => {
+    const galleryItems =
+      media?.filter((m) => m.type === 'PHOTO' || m.type === 'VIDEO') ?? [];
+    if (galleryItems.length === 0 && !isPreview) return null;
+    return (
+      <section className="gt-gallery-wrapper">
+        <h2 className={`gt-section-title ${headingFontClass}`} style={{ color: primaryColor }}>
+          Galeri
+        </h2>
+        {galleryItems.length > 0 ? <MediaGallery media={galleryItems} /> : <GalleryPlaceholder />}
+      </section>
+    );
+  };
+
+  /** Gallery widget with a chosen `galleryLayout` (blocks only). */
+  const renderLayoutGallery = (el: NormalizedCanvasElement) => {
+    const photos = galleryPhotosFor({
+      isPreview,
+      mediaPhotos: galleryMediaPhotos(media, mediaBySlot),
+      sampleImageOrders: el.sampleImageOrders,
+      resolveImageAsset,
+    });
+    if (photos.length === 0 && !isPreview) return null;
+    const settings = gallerySettings(el);
+    return (
+      <section className="gt-gallery-wrapper">
+        {settings.showTitle && (
+          <h2 className={`gt-section-title ${headingFontClass}`} style={{ color: primaryColor }}>
+            {settings.title}
+          </h2>
+        )}
+        <LayoutGallery
+          settings={settings}
+          photos={photos}
+          isPlaceholder={photos.length === 0}
+          editing={editing}
+        />
+      </section>
+    );
+  };
+
+  const renderCountdown = () => (
+    <section className="gt-countdown-wrapper">
+      <h2 className={`gt-section-title ${headingFontClass}`} style={{ color: primaryColor }}>
+        Hitung Mundur
+      </h2>
+      <CountdownPlaceholder eventDate={event.eventDate} />
+    </section>
+  );
+
+  const showGift = customGiftAccounts.length > 0 || Boolean(qrisGiftUrl) || shouldRenderGiftSection();
+  const renderGift = () => (
+    <GiftSection
+      primaryColor={primaryColor}
+      headingFontClass={headingFontClass}
+      accounts={customGiftAccounts}
+      qrisUrl={qrisGiftUrl}
+      coupleName={displayCoupleTitle}
+    />
+  );
+
+  const renderRsvpForm = () => (
+    <RsvpForm
+      uniqueCode={uniqueCode || 'preview-tamu'}
+      maxPax={guest?.maxPax ?? 2}
+      initialRsvp={
+        rsvp ?? {
+          response: 'PENDING',
+          pax: null,
+          canRespond: false,
+        }
+      }
+      variant={themeVariant}
+    />
+  );
+
+  const renderGuestQr = () => (
+    <QRDisplay
+      canonicalUrl={resolvedQrUrl}
+      guestName={guest?.name || 'Tamu Undangan'}
+      maxPax={guest?.maxPax ?? 2}
+      tableNumber={data.guest?.tableNumber}
+      eventTitle={event?.title || data.event?.title}
+      variant={themeVariant}
+    />
+  );
+
+  const renderWishes = () => (
+    <WishesSection
+      uniqueCode={uniqueCode}
+      eventSlug={data.event?.slug}
+      defaultName={effectiveDisplayGuest?.name || ''}
+      initialWishes={data.wishes?.items}
+      title={data.wishes?.title}
+      description={data.wishes?.description}
+      variant={themeVariant}
+    />
+  );
+
+  /** Block widgets; null when the widget has nothing to show (same gates as legacy). */
+  const renderWidget = (el: NormalizedCanvasElement): React.ReactNode | null => {
+    switch (el.widgetKey) {
+      case 'eventDetails':
+        return renderEventDetails();
+      case 'countdown':
+        return renderCountdown();
+      case 'gallery':
+        // No galleryLayout: today's markup, unchanged (published invitations stay as they are).
+        return el.galleryLayout ? renderLayoutGallery(el) : renderGallery();
+      case 'map':
+        return renderLocation();
+      case 'rsvp':
+      case 'rsvpQr':
+        return showUnifiedRsvpAndQr ? <div className="gt-rsvp-qr-col">{renderRsvpForm()}</div> : null;
+      case 'guestQr':
+        return showUnifiedRsvpAndQr && showCheckInQr ? (
+          <div className="gt-rsvp-qr-col">{renderGuestQr()}</div>
+        ) : null;
+      case 'gift':
+        return showGift ? renderGift() : null;
+      case 'wishes':
+        return renderWishes();
       default:
         return null;
     }
@@ -987,43 +1378,18 @@ export default function GenericTheme({
       case 'eventDetails':
         return (
           <Reveal key={section.id} index={idx}>
-            <section className="gt-event-details">
-              <h2 className={`gt-section-title ${headingFontClass}`} style={{ color: primaryColor }}>
-                Tanggal Pelaksanaan
-              </h2>
-              <p className="gt-event-details__date" style={{ color: primaryColor }}>
-                {dateString}
-              </p>
-              {customIntro && (
-                <p className="gt-event-details__desc" style={{ color: secondaryColor }}>
-                  {customIntro}
-                </p>
-              )}
-            </section>
+            {renderEventDetails()}
           </Reveal>
         );
 
-      case 'location':
-        return event.locationDetails ? (
+      case 'location': {
+        const location = renderLocation();
+        return location ? (
           <Reveal key={section.id} index={idx}>
-            <section className="gt-location">
-              <h2 className={`gt-section-title ${headingFontClass}`} style={{ color: primaryColor }}>
-                Lokasi Acara
-              </h2>
-              <div className="gt-location__card" style={{ borderColor: `${primaryColor}22` }}>
-                <div className="gt-location__icon" style={{ color: primaryColor }} aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                    <path d="M12 21c-4.418-4.418-7-8.582-7-12a7 7 0 0 1 14 0c0 3.418-2.582 7.582-7 12z" />
-                    <circle cx="12" cy="9" r="2.5" />
-                  </svg>
-                </div>
-                <p className="gt-location__text" style={{ color: textColor }}>
-                  {event.locationDetails}
-                </p>
-              </div>
-            </section>
+            {location}
           </Reveal>
         ) : null;
+      }
 
       case 'greeting':
         return shouldRenderGuestPersonalization(effectiveMode, !!guest) && guest ? (
@@ -1059,25 +1425,10 @@ export default function GenericTheme({
         ) : null;
 
       case 'gallery': {
-        const galleryItems =
-          media?.filter((m) => m.type === 'PHOTO' || m.type === 'VIDEO') ?? [];
-        return galleryItems.length > 0 ? (
+        const gallery = renderGallery();
+        return gallery ? (
           <Reveal key={section.id} index={idx}>
-            <section className="gt-gallery-wrapper">
-              <h2 className={`gt-section-title ${headingFontClass}`} style={{ color: primaryColor }}>
-                Galeri
-              </h2>
-              <MediaGallery media={galleryItems} />
-            </section>
-          </Reveal>
-        ) : isPreview ? (
-          <Reveal key={section.id} index={idx}>
-            <section className="gt-gallery-wrapper">
-              <h2 className={`gt-section-title ${headingFontClass}`} style={{ color: primaryColor }}>
-                Galeri
-              </h2>
-              <GalleryPlaceholder />
-            </section>
+            {gallery}
           </Reveal>
         ) : null;
       }
@@ -1085,12 +1436,7 @@ export default function GenericTheme({
       case 'countdown':
         return (
           <Reveal key={section.id} index={idx}>
-            <section className="gt-countdown-wrapper">
-              <h2 className={`gt-section-title ${headingFontClass}`} style={{ color: primaryColor }}>
-                Hitung Mundur
-              </h2>
-              <CountdownPlaceholder eventDate={event.eventDate} />
-            </section>
+            {renderCountdown()}
           </Reveal>
         );
 
@@ -1141,6 +1487,64 @@ export default function GenericTheme({
     .filter((s) => s.enabled && s.id !== 'closing')
     .sort((a, b) => a.order - b.order)
     .slice(0, 5);
+
+  if (isBlocksLayout && config.blocks) {
+    return (
+      <>
+        <div
+          className={`gt-blocks-page ${bodyFontClass} ${themeClass}`}
+          style={{
+            backgroundColor,
+            color: textColor,
+            ['--gt-primary' as string]: primaryColor,
+            ['--gt-secondary' as string]: secondaryColor,
+            ['--gt-bg' as string]: backgroundColor,
+            ['--gt-text' as string]: textColor,
+            ['--gt-radius' as string]: radiusPx,
+          }}
+        >
+          <BlocksRenderer
+            blocks={config.blocks}
+            renderRevision={config.renderRevision}
+            isOpened={
+              isPreview && scrollToBlockId && config.blocks[0]?.id === scrollToBlockId
+                ? false
+                : effectiveIsOpened
+            }
+            onOpenCover={handleOpen}
+            renderElement={(el, openCover) => renderCanvasNode(el, openCover)}
+            renderWidget={renderWidget}
+            resolveImageAsset={resolveImageAsset}
+            resolveVideoAsset={resolveVideoAsset}
+            resolveVideoPoster={resolveVideoPoster}
+            fallbackCoverImage={bgIsVideo ? undefined : bgResolvedSrc}
+            themeBackground={backgroundColor}
+            isPreview={isPreview}
+            selectedLayerId={selectedLayerId}
+            selectedLayerIds={selectedLayerIds}
+            layoutLocked={layoutLocked}
+            selectedBlockId={selectedBlockId}
+            scrollToBlockId={scrollToBlockId}
+            coverTransition={entranceCfg.coverTransition}
+            onSelectBlock={onSelectBlock}
+            onSelectLayer={onSelectLayer}
+            onMultiSelect={onMultiSelect}
+            onTransformElement={onTransformElement}
+            onTransformElements={onTransformElements}
+            renderFreeElement={isPreview ? (boxProps) => <InteractiveBlockElementBox {...boxProps} /> : undefined}
+          />
+        </div>
+
+        {(audioMedia || templateMusic) && isOpened && (
+          <MusicFab
+            audioSrc={resolveMediaSrc(audioMedia?.src) || resolveTemplateAsset(templateMusic?.src) || ''}
+            controlRef={musicControlRef}
+            onUserToggle={handleMusicUserToggle}
+          />
+        )}
+      </>
+    );
+  }
 
   return (
     <>
@@ -1255,15 +1659,7 @@ export default function GenericTheme({
             })}
 
           {/* Digital Gift Section */}
-          {(customGiftAccounts.length > 0 || Boolean(qrisGiftUrl) || shouldRenderGiftSection()) && (
-            <GiftSection
-              primaryColor={primaryColor}
-              headingFontClass={headingFontClass}
-              accounts={customGiftAccounts}
-              qrisUrl={qrisGiftUrl}
-              coupleName={displayCoupleTitle}
-            />
-          )}
+          {showGift && renderGift()}
 
           {/* Unified RSVP & Guest Check-in QR Pass right above the Closing Slide */}
           {showUnifiedRsvpAndQr && (
@@ -1280,29 +1676,11 @@ export default function GenericTheme({
                 </p>
                 <div className="gt-rsvp-qr-grid">
                   <div className="gt-rsvp-qr-col">
-                    <RsvpForm
-                      uniqueCode={uniqueCode || 'preview-tamu'}
-                      maxPax={guest?.maxPax ?? 2}
-                      initialRsvp={
-                        rsvp ?? {
-                          response: 'PENDING',
-                          pax: null,
-                          canRespond: false,
-                        }
-                      }
-                      variant={themeVariant}
-                    />
+                    {renderRsvpForm()}
                   </div>
                   {showCheckInQr && (
                     <div className="gt-rsvp-qr-col">
-                      <QRDisplay
-                        canonicalUrl={resolvedQrUrl}
-                        guestName={guest?.name || 'Tamu Undangan'}
-                        maxPax={guest?.maxPax ?? 2}
-                        tableNumber={data.guest?.tableNumber}
-                        eventTitle={event?.title || data.event?.title}
-                        variant={themeVariant}
-                      />
+                      {renderGuestQr()}
                     </div>
                   )}
                 </div>
@@ -1312,15 +1690,7 @@ export default function GenericTheme({
 
           {/* Section: Doa & Ucapan Tamu */}
           <Reveal index={sectionIndex++}>
-            <WishesSection
-              uniqueCode={uniqueCode}
-              eventSlug={data.event?.slug}
-              defaultName={effectiveDisplayGuest?.name || ''}
-              initialWishes={data.wishes?.items}
-              title={data.wishes?.title}
-              description={data.wishes?.description}
-              variant={themeVariant}
-            />
+            {renderWishes()}
           </Reveal>
 
           {/* Final Slide: Closing Section */}

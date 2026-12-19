@@ -1,11 +1,132 @@
 import { BadRequestException } from '@nestjs/common';
 import { TemplateConfigDto, SectionIdEnum } from '../dto/template-config.dto';
+import { isKnownOrnamentLibraryKey } from './ornament-library-keys';
+
+export const BLOCK_LIMITS = {
+  maxBlocks: 16,
+  maxElementsPerBlock: 40,
+  maxElementsTotal: 240,
+  maxConfigBytesBlocks: 262144,
+  fixedHeightMin: 120,
+  fixedHeightMax: 2400,
+} as const;
+
+const LEGACY_MAX_BYTES = 65536;
+
+function validateLegacyCanvasElements(config: TemplateConfigDto): void {
+  for (const el of config.canvasElements ?? []) {
+    if (el.libraryKey !== undefined) {
+      throw new BadRequestException(
+        `Canvas element ${el.id} cannot use a library ornament`,
+      );
+    }
+    if (
+      el.x < -20 ||
+      el.x > 120 ||
+      el.y < -20 ||
+      el.y > 120 ||
+      el.width < 5 ||
+      el.width > 100 ||
+      el.opacity < 0.1
+    ) {
+      throw new BadRequestException(
+        `Canvas element ${el.id} is outside the allowed percent ranges`,
+      );
+    }
+  }
+}
+
+function validateBlocks(config: TemplateConfigDto): void {
+  const blocks = config.blocks;
+  if (!Array.isArray(blocks)) {
+    throw new BadRequestException('Blocks must be an array');
+  }
+  if (blocks.length > BLOCK_LIMITS.maxBlocks) {
+    throw new BadRequestException(
+      `Maximum ${BLOCK_LIMITS.maxBlocks} blocks allowed`,
+    );
+  }
+  const coverCount = blocks.filter((b) => b.kind === 'cover').length;
+  if (coverCount !== 1 || blocks[0]?.kind !== 'cover') {
+    throw new BadRequestException(
+      'Exactly one cover block is required and it must be first',
+    );
+  }
+  let total = 0;
+  const widgetCounts = new Map<string, number>();
+  for (const block of blocks) {
+    if (block.elements.length > BLOCK_LIMITS.maxElementsPerBlock) {
+      throw new BadRequestException(
+        `Maximum ${BLOCK_LIMITS.maxElementsPerBlock} elements per block allowed`,
+      );
+    }
+    total += block.elements.length;
+    for (const el of block.elements) {
+      if (
+        el.groupId !== undefined &&
+        (typeof el.groupId !== 'string' ||
+          !/^[a-zA-Z0-9_-]{1,80}$/.test(el.groupId))
+      ) {
+        throw new BadRequestException(
+          `Element ${el.id} has an invalid groupId`,
+        );
+      }
+      if (el.libraryKey !== undefined) {
+        if (el.kind !== 'ornament') {
+          throw new BadRequestException(
+            `Element ${el.id} can use libraryKey only as an ornament`,
+          );
+        }
+        if (
+          typeof el.libraryKey !== 'string' ||
+          !isKnownOrnamentLibraryKey(el.libraryKey)
+        ) {
+          throw new BadRequestException(
+            `Element ${el.id} has an unknown libraryKey`,
+          );
+        }
+      }
+      if (el.kind === 'widget' && el.widgetKey) {
+        // The renderer normalizes legacy rsvpQr to rsvp: count them as one widget.
+        const key = el.widgetKey === 'rsvpQr' ? 'rsvp' : el.widgetKey;
+        widgetCounts.set(key, (widgetCounts.get(key) ?? 0) + 1);
+      }
+    }
+    if (block.height.mode === 'fixed') {
+      const px = block.height.px;
+      if (
+        typeof px !== 'number' ||
+        px < BLOCK_LIMITS.fixedHeightMin ||
+        px > BLOCK_LIMITS.fixedHeightMax
+      ) {
+        throw new BadRequestException(
+          `Fixed block height must be between ${BLOCK_LIMITS.fixedHeightMin} and ${BLOCK_LIMITS.fixedHeightMax} px`,
+        );
+      }
+    }
+  }
+  if (total > BLOCK_LIMITS.maxElementsTotal) {
+    throw new BadRequestException(
+      `Maximum ${BLOCK_LIMITS.maxElementsTotal} elements allowed`,
+    );
+  }
+  for (const [key, count] of widgetCounts) {
+    if (count > 1) {
+      throw new BadRequestException(`Widget ${key} can be used only once`);
+    }
+  }
+}
 
 export function validateTemplateConfig(config: TemplateConfigDto): void {
-  // 1. Serialize and check size (<= 65536 bytes / 64KB)
+  const isBlocks = config.layoutMode === 'blocks';
+
+  // 1. Serialize and check size (64KB legacy, 256KB for blocks)
   const serialized = JSON.stringify(config);
-  if (Buffer.byteLength(serialized, 'utf8') > 65536) {
-    throw new BadRequestException('Template configuration exceeds 64KB limit');
+  const maxBytes = isBlocks ? BLOCK_LIMITS.maxConfigBytesBlocks : LEGACY_MAX_BYTES;
+  if (Buffer.byteLength(serialized, 'utf8') > maxBytes) {
+    throw new BadRequestException(
+      `Template configuration exceeds ${maxBytes / 1024}KB limit`,
+    );
   }
 
   // 2. Validate sections array
@@ -53,5 +174,11 @@ export function validateTemplateConfig(config: TemplateConfigDto): void {
 
   if (!isEventDetailsEnabled) {
     throw new BadRequestException('The eventDetails section must be enabled');
+  }
+
+  if (isBlocks) {
+    validateBlocks(config);
+  } else {
+    validateLegacyCanvasElements(config);
   }
 }

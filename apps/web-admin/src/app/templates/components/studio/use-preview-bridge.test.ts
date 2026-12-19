@@ -1,0 +1,141 @@
+import test from 'node:test';
+import assert from 'node:assert';
+import {
+  sanitizeElementRect,
+  sanitizeElementsTransform,
+  sanitizeHitResult,
+  sanitizeLayerSelected,
+  sanitizeMultiSelect,
+  sanitizePreviewKeydown,
+  sanitizeTransformPatch,
+} from './use-preview-bridge';
+
+test('transform patch keeps finite numbers and known anchors only', () => {
+  assert.deepStrictEqual(sanitizeTransformPatch({ x: 10, y: 20.5, width: 120, rotation: -15, anchorY: 'bottom' }), {
+    x: 10,
+    y: 20.5,
+    width: 120,
+    rotation: -15,
+    anchorY: 'bottom',
+  });
+  assert.deepStrictEqual(sanitizeTransformPatch({ x: Number.NaN, y: '5', width: Infinity, anchorY: 'middle', z: 3 }), null);
+  assert.deepStrictEqual(sanitizeTransformPatch({ y: 4, anchorY: 'javascript:' }), { y: 4 });
+});
+
+test('transform patch clamps focal point to 0..100', () => {
+  assert.deepStrictEqual(sanitizeTransformPatch({ focalX: 140, focalY: 'a' }), { focalX: 100 });
+  assert.deepStrictEqual(sanitizeTransformPatch({ focalX: -3, focalY: 42 }), { focalX: 0, focalY: 42 });
+  assert.strictEqual(sanitizeTransformPatch({ focalX: Number.NaN }), null);
+});
+
+test('transform patch rejects non-objects', () => {
+  for (const raw of [null, undefined, 3, 'x', []]) assert.strictEqual(sanitizeTransformPatch(raw), null);
+});
+
+
+test('hit result keeps a block id (or null) and a finite yPx', () => {
+  assert.deepStrictEqual(sanitizeHitResult({ blockId: 'blk_a', yPx: 120.5 }), { blockId: 'blk_a', yPx: 120.5 });
+  assert.deepStrictEqual(sanitizeHitResult({ blockId: null, yPx: 0 }), { blockId: null, yPx: 0 });
+  assert.strictEqual(sanitizeHitResult({ blockId: 'blk_a', yPx: Number.NaN }), null);
+  assert.strictEqual(sanitizeHitResult({ blockId: 'blk_a', yPx: Infinity }), null);
+  assert.strictEqual(sanitizeHitResult({ blockId: 5, yPx: 1 }), null);
+  assert.strictEqual(sanitizeHitResult({ blockId: 'x'.repeat(200), yPx: 1 }), null);
+  assert.strictEqual(sanitizeHitResult(null), null);
+});
+
+test('element rect keeps finite numbers only; null rect means hidden', () => {
+  assert.deepStrictEqual(sanitizeElementRect({ elementId: 'el_a', rect: { x: 1, y: 2, width: 3, height: 4 } }), {
+    elementId: 'el_a',
+    rect: { x: 1, y: 2, width: 3, height: 4 },
+  });
+  assert.deepStrictEqual(sanitizeElementRect({ elementId: 'el_a', rect: null }), { elementId: 'el_a', rect: null });
+  assert.strictEqual(sanitizeElementRect({ elementId: 'el_a', rect: { x: 1, y: 2, width: Number.NaN, height: 4 } }), null);
+  assert.strictEqual(sanitizeElementRect({ elementId: 'el_a', rect: { x: 1, y: 2, width: -3, height: 4 } }), null);
+  assert.strictEqual(sanitizeElementRect({ elementId: '', rect: null }), null);
+  assert.strictEqual(sanitizeElementRect({ elementId: 'el_a', rect: 'x' }), null);
+});
+
+test('transform patch keeps heightPx (0..2400) and fontSizePx (10..72) clamped', () => {
+  assert.deepStrictEqual(sanitizeTransformPatch({ heightPx: 120, fontSizePx: 200, width: 'x' }), { heightPx: 120, fontSizePx: 72 });
+  assert.deepStrictEqual(sanitizeTransformPatch({ heightPx: 99999, fontSizePx: 2 }), { heightPx: 2400, fontSizePx: 10 });
+  assert.deepStrictEqual(sanitizeTransformPatch({ heightPx: -5 }), { heightPx: 8 });
+  assert.strictEqual(sanitizeTransformPatch({ heightPx: Number.NaN, fontSizePx: Infinity }), null);
+});
+
+test('transform patch clamps x/y into the API range -200..2600', () => {
+  assert.deepStrictEqual(sanitizeTransformPatch({ x: -9999, y: 99999 }), { x: -200, y: 2600 });
+  assert.deepStrictEqual(sanitizeTransformPatch({ x: 366, y: -200 }), { x: 366, y: -200 });
+});
+
+test('Fase C1: sanitizeMultiSelect validates blockId and dedupes elementIds', () => {
+  assert.deepStrictEqual(
+    sanitizeMultiSelect({ blockId: 'blk_1', elementIds: ['el_a', 'el_b', 'el_a', 123, ''] }),
+    { blockId: 'blk_1', elementIds: ['el_a', 'el_b'] },
+  );
+  assert.strictEqual(sanitizeMultiSelect({ blockId: '', elementIds: ['el_a'] }), null);
+  assert.strictEqual(sanitizeMultiSelect({ blockId: 'blk_1', elementIds: 'bad' }), null);
+});
+
+test('Fase C1: sanitizeElementsTransform sanitizes batch transforms', () => {
+  assert.deepStrictEqual(
+    sanitizeElementsTransform({
+      blockId: 'blk_1',
+      transforms: [
+        { elementId: 'el_a', patch: { x: 50, y: 60 } },
+        { elementId: 'el_b', patch: { x: 99999, y: -500 } },
+        { elementId: 'el_bad', patch: { x: Number.NaN } },
+      ],
+    }),
+    {
+      blockId: 'blk_1',
+      transforms: [
+        { elementId: 'el_a', patch: { x: 50, y: 60 } },
+        { elementId: 'el_b', patch: { x: 2600, y: -200 } },
+      ],
+    },
+  );
+  assert.strictEqual(sanitizeElementsTransform({ blockId: 'blk_1', transforms: [] }), null);
+});
+
+test('Fase C1: sanitizeLayerSelected extracts shiftKey and memberOnly flags', () => {
+  assert.deepStrictEqual(
+    sanitizeLayerSelected({ layerId: 'el_a', shiftKey: true, memberOnly: false }),
+    { layerId: 'el_a', shiftKey: true, memberOnly: false },
+  );
+  assert.deepStrictEqual(
+    sanitizeLayerSelected({ layerId: 'el_a', memberOnly: true }),
+    { layerId: 'el_a', shiftKey: false, memberOnly: true },
+  );
+  assert.deepStrictEqual(
+    sanitizeLayerSelected({ payload: { layerId: 'el_legacy' } }),
+    { layerId: 'el_legacy', shiftKey: false, memberOnly: false },
+  );
+  assert.deepStrictEqual(
+    sanitizeLayerSelected({ layerId: null }),
+    { layerId: null, shiftKey: false, memberOnly: false },
+  );
+});
+
+test('element rect keeps measured heights for align/distribute and drops bad ones (I6)', () => {
+  const res = sanitizeElementRect({
+    elementId: 'el_a',
+    rect: null,
+    heights: { el_a: 42.5, nan: Number.NaN, neg: -2, huge: 5000, ['x'.repeat(121)]: 3, str: '5' },
+  });
+  assert.deepStrictEqual(res, { elementId: 'el_a', rect: null, heights: { el_a: 42.5 } });
+  assert.deepStrictEqual(sanitizeElementRect({ elementId: 'el_a', rect: null, heights: [1, 2] }), { elementId: 'el_a', rect: null });
+});
+
+test('preview keydown accepts only the studio shortcut set with boolean modifiers (I3)', () => {
+  assert.deepStrictEqual(
+    sanitizePreviewKeydown({ key: 'g', ctrlKey: true, metaKey: false, shiftKey: true, altKey: false }),
+    { key: 'g', ctrlKey: true, metaKey: false, shiftKey: true, altKey: false, targetIsInput: false },
+  );
+  assert.strictEqual(sanitizePreviewKeydown({ key: 'Delete' })?.key, 'Delete');
+  assert.strictEqual(sanitizePreviewKeydown({ key: 'ArrowLeft', shiftKey: 1 })?.shiftKey, false);
+  assert.strictEqual(sanitizePreviewKeydown({ key: 'c' }), null);
+  assert.strictEqual(sanitizePreviewKeydown({ key: 'q', ctrlKey: true }), null);
+  assert.strictEqual(sanitizePreviewKeydown({ key: 'Enter' }), null);
+  assert.strictEqual(sanitizePreviewKeydown({ key: 42 }), null);
+  assert.strictEqual(sanitizePreviewKeydown(null), null);
+});

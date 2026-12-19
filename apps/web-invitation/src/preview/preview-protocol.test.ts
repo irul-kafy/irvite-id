@@ -20,7 +20,20 @@
 
 import test from 'node:test';
 import assert from 'node:assert';
-import { parsePreviewMessage, isTrustedOrigin, PREVIEW_MESSAGE_TYPE, PREVIEW_PROTOCOL_VERSION } from './preview-protocol';
+import {
+  parsePreviewMessage,
+  isTrustedOrigin,
+  PREVIEW_MESSAGE_TYPE,
+  PREVIEW_PROTOCOL_VERSION,
+  parseStudioHitTest,
+  parsePreviewHitResult,
+  parsePreviewElementRect,
+  buildPreviewHitResult,
+  buildPreviewElementRect,
+  buildPreviewKeydown,
+  previewKeyPreventsDefault,
+} from './preview-protocol';
+import { normalizeConfig } from '../utils/config-normalizer';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -298,4 +311,406 @@ test('Preview Protocol', async (t) => {
     // localhost vs 127.0.0.1 — rejected (not same string)
     assert.strictEqual(isTrustedOrigin('http://127.0.0.1:3001', trusted), false);
   });
+});
+
+test('preview UI state (focus, replay, selection, section jump) survives parsing', () => {
+  const base = {
+    type: PREVIEW_MESSAGE_TYPE,
+    version: PREVIEW_PROTOCOL_VERSION,
+  };
+  const msg = parsePreviewMessage({
+    ...base,
+    payload: {
+      name: 'T',
+      config: validConfig(),
+      previewFocus: 'page',
+      replayNonce: 3,
+      selectedLayerId: 'el_cover_names',
+      scrollToSectionId: 'gallery',
+    },
+  });
+  assert.ok(msg);
+  assert.strictEqual(msg.payload.previewFocus, 'page');
+  assert.strictEqual(msg.payload.replayNonce, 3);
+  assert.strictEqual(msg.payload.selectedLayerId, 'el_cover_names');
+  assert.strictEqual(msg.payload.scrollToSectionId, 'gallery');
+
+  const cleared = parsePreviewMessage({
+    ...base,
+    payload: { name: 'T', config: validConfig(), selectedLayerId: null, scrollToSectionId: null },
+  });
+  assert.ok(cleared);
+  assert.strictEqual(cleared.payload.selectedLayerId, null);
+  assert.strictEqual(cleared.payload.scrollToSectionId, null);
+
+  // Invalid values are dropped instead of trusted.
+  const bad = parsePreviewMessage({
+    ...base,
+    payload: {
+      name: 'T',
+      config: validConfig(),
+      previewFocus: 'everything',
+      replayNonce: 'x',
+      selectedLayerId: 42,
+      scrollToSectionId: 'a'.repeat(500),
+    },
+  });
+  assert.ok(bad);
+  assert.strictEqual(bad.payload.previewFocus, undefined);
+  assert.strictEqual(bad.payload.replayNonce, undefined);
+  assert.strictEqual(bad.payload.selectedLayerId, undefined);
+  assert.strictEqual(bad.payload.scrollToSectionId, undefined);
+});
+
+test('parsePreviewMessage keeps block ids and rejects overlong ones', () => {
+  const base = { type: PREVIEW_MESSAGE_TYPE, version: PREVIEW_PROTOCOL_VERSION };
+  const ok = parsePreviewMessage({
+    ...base,
+    payload: { name: 'T', config: validConfig(), selectedBlockId: 'blk_1', scrollToBlockId: null },
+  });
+  assert.ok(ok);
+  assert.strictEqual(ok.payload.selectedBlockId, 'blk_1');
+  assert.strictEqual(ok.payload.scrollToBlockId, null);
+
+  const bad = parsePreviewMessage({
+    ...base,
+    payload: { name: 'T', config: validConfig(), selectedBlockId: 'a'.repeat(200), scrollToBlockId: 7 },
+  });
+  assert.ok(bad);
+  assert.strictEqual(bad.payload.selectedBlockId, undefined);
+  assert.strictEqual(bad.payload.scrollToBlockId, undefined);
+});
+
+test('parsePreviewMessage accepts image asset orders 0-23 only', () => {
+  const base = { type: PREVIEW_MESSAGE_TYPE, version: PREVIEW_PROTOCOL_VERSION };
+  const blob = (order: number) => ({ slot: 'image', order, blob: new Blob(['x'], { type: 'image/png' }) });
+  assert.ok(parsePreviewMessage({ ...base, payload: { name: 'T', config: validConfig(), assets: [blob(23)] } }));
+  assert.strictEqual(
+    parsePreviewMessage({ ...base, payload: { name: 'T', config: validConfig(), assets: [blob(24)] } }),
+    null,
+  );
+  const many = Array.from({ length: 24 }, (_, i) => blob(i));
+  assert.ok(parsePreviewMessage({ ...base, payload: { name: 'T', config: validConfig(), assets: many } }));
+});
+
+test('STUDIO_HIT_TEST parses finite client coordinates only', () => {
+  assert.deepStrictEqual(parseStudioHitTest({ type: 'STUDIO_HIT_TEST', version: 1, clientX: 120, clientY: 300.5 }), {
+    type: 'STUDIO_HIT_TEST',
+    version: 1,
+    clientX: 120,
+    clientY: 300.5,
+  });
+  assert.strictEqual(parseStudioHitTest({ type: 'STUDIO_HIT_TEST', version: 1, clientX: Number.NaN, clientY: 1 }), null);
+  assert.strictEqual(parseStudioHitTest({ type: 'STUDIO_HIT_TEST', version: 1, clientX: 1, clientY: Infinity }), null);
+  assert.strictEqual(parseStudioHitTest({ type: 'STUDIO_HIT_TEST', version: 1, clientX: '1', clientY: 1 }), null);
+  assert.strictEqual(parseStudioHitTest({ type: 'STUDIO_HIT_TEST', version: 2, clientX: 1, clientY: 1 }), null);
+  assert.strictEqual(parseStudioHitTest({ type: 'TEMPLATE_PREVIEW_UPDATE', version: 1, clientX: 1, clientY: 1 }), null);
+  assert.strictEqual(parseStudioHitTest(null), null);
+  // A hit test is never mistaken for a preview update.
+  assert.strictEqual(parsePreviewMessage({ type: 'STUDIO_HIT_TEST', version: 1, clientX: 1, clientY: 1 }), null);
+});
+
+test('PREVIEW_HIT_RESULT round-trips and rejects non-finite yPx', () => {
+  const msg = buildPreviewHitResult('blk_a', 412.25);
+  assert.deepStrictEqual(msg, { type: 'PREVIEW_HIT_RESULT', version: 1, blockId: 'blk_a', yPx: 412.25 });
+  assert.deepStrictEqual(parsePreviewHitResult(msg), msg);
+  assert.deepStrictEqual(parsePreviewHitResult(buildPreviewHitResult(null, 0)), {
+    type: 'PREVIEW_HIT_RESULT',
+    version: 1,
+    blockId: null,
+    yPx: 0,
+  });
+  assert.strictEqual(parsePreviewHitResult({ type: 'PREVIEW_HIT_RESULT', version: 1, blockId: 'b', yPx: Number.NaN }), null);
+  assert.strictEqual(parsePreviewHitResult({ type: 'PREVIEW_HIT_RESULT', version: 1, blockId: 'b', yPx: -Infinity }), null);
+  assert.strictEqual(parsePreviewHitResult({ type: 'PREVIEW_HIT_RESULT', version: 1, blockId: 7, yPx: 1 }), null);
+  assert.strictEqual(parsePreviewHitResult({ type: 'PREVIEW_HIT_RESULT', version: 1, blockId: 'x'.repeat(121), yPx: 1 }), null);
+});
+
+test('PREVIEW_ELEMENT_RECT round-trips; null rect means hidden; bad numbers rejected', () => {
+  const msg = buildPreviewElementRect('el_a', { x: 10, y: 20, width: 100, height: 40 });
+  assert.deepStrictEqual(msg, {
+    type: 'PREVIEW_ELEMENT_RECT',
+    version: 1,
+    elementId: 'el_a',
+    rect: { x: 10, y: 20, width: 100, height: 40 },
+  });
+  assert.deepStrictEqual(parsePreviewElementRect(msg), msg);
+  assert.deepStrictEqual(parsePreviewElementRect(buildPreviewElementRect('el_a', null)), {
+    type: 'PREVIEW_ELEMENT_RECT',
+    version: 1,
+    elementId: 'el_a',
+    rect: null,
+  });
+  const bad = (rect: unknown) => parsePreviewElementRect({ type: 'PREVIEW_ELEMENT_RECT', version: 1, elementId: 'el_a', rect });
+  assert.strictEqual(bad({ x: Number.NaN, y: 0, width: 1, height: 1 }), null);
+  assert.strictEqual(bad({ x: 0, y: Infinity, width: 1, height: 1 }), null);
+  assert.strictEqual(bad({ x: 0, y: 0, width: -1, height: 1 }), null);
+  assert.strictEqual(bad({ x: 0, y: 0, width: 1 }), null);
+  assert.strictEqual(bad('rect'), null);
+  assert.strictEqual(parsePreviewElementRect({ type: 'PREVIEW_ELEMENT_RECT', version: 1, elementId: '', rect: null }), null);
+});
+
+test('PREVIEW_ELEMENT_RECT carries measured element heights; bad entries are dropped (I6)', () => {
+  const msg = buildPreviewElementRect('el_a', { x: 1, y: 2, width: 3, height: 4 }, { el_a: 42.5, el_b: 18 });
+  assert.deepStrictEqual(msg.heights, { el_a: 42.5, el_b: 18 });
+  assert.deepStrictEqual(parsePreviewElementRect(msg), msg);
+  assert.strictEqual('heights' in buildPreviewElementRect('el_a', null, {}), false);
+  const parsed = parsePreviewElementRect({
+    type: 'PREVIEW_ELEMENT_RECT',
+    version: 1,
+    elementId: 'el_a',
+    rect: null,
+    heights: { el_a: 30, bad: Number.NaN, neg: -1, huge: 99999, ['x'.repeat(121)]: 5 },
+  });
+  assert.deepStrictEqual(parsed?.heights, { el_a: 30 });
+  const notObject = parsePreviewElementRect({ type: 'PREVIEW_ELEMENT_RECT', version: 1, elementId: 'el_a', rect: null, heights: 'x' });
+  assert.strictEqual(notObject && 'heights' in notObject, false);
+});
+
+test('PREVIEW_KEYDOWN forwards only the studio shortcut set, never from editable targets (I3)', () => {
+  const base = { ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, targetIsEditable: false };
+  assert.deepStrictEqual(buildPreviewKeydown({ ...base, key: 'G', ctrlKey: true, shiftKey: true }), {
+    type: 'PREVIEW_KEYDOWN',
+    version: 1,
+    key: 'g',
+    ctrlKey: true,
+    metaKey: false,
+    shiftKey: true,
+    altKey: false,
+  });
+  assert.strictEqual(buildPreviewKeydown({ ...base, key: 'c', metaKey: true })?.key, 'c');
+  assert.strictEqual(buildPreviewKeydown({ ...base, key: 'Delete' })?.key, 'Delete');
+  assert.strictEqual(buildPreviewKeydown({ ...base, key: 'ArrowUp', shiftKey: true })?.shiftKey, true);
+  assert.strictEqual(buildPreviewKeydown({ ...base, key: 'Escape' })?.key, 'Escape');
+  // Letters need Ctrl/Cmd; other keys are never forwarded.
+  assert.strictEqual(buildPreviewKeydown({ ...base, key: 'c' }), null);
+  assert.strictEqual(buildPreviewKeydown({ ...base, key: 'a', ctrlKey: true }), null);
+  assert.strictEqual(buildPreviewKeydown({ ...base, key: 'Enter' }), null);
+  assert.strictEqual(buildPreviewKeydown({ ...base, key: 'Delete', targetIsEditable: true }), null);
+  // Browser defaults: find-next/bookmark always, page scroll only while something is selected.
+  assert.strictEqual(previewKeyPreventsDefault(buildPreviewKeydown({ ...base, key: 'g', ctrlKey: true })!, false), true);
+  assert.strictEqual(previewKeyPreventsDefault(buildPreviewKeydown({ ...base, key: 'ArrowDown' })!, false), false);
+  assert.strictEqual(previewKeyPreventsDefault(buildPreviewKeydown({ ...base, key: 'ArrowDown' })!, true), true);
+  assert.strictEqual(previewKeyPreventsDefault(buildPreviewKeydown({ ...base, key: 'c', ctrlKey: true })!, true), false);
+});
+
+// ── Video assets (Fase B3) ────────────────────────────────────────────────────
+
+const MB = 1024 * 1024;
+
+/** A Blob that reports a given size without allocating it. */
+function sizedBlob(type: string, size: number): Blob {
+  const blob = new Blob(['x'], { type });
+  Object.defineProperty(blob, 'size', { value: size });
+  return blob;
+}
+
+function withAssets(assets: unknown[]) {
+  return parsePreviewMessage({
+    type: PREVIEW_MESSAGE_TYPE,
+    version: PREVIEW_PROTOCOL_VERSION,
+    payload: { name: 'T', config: validConfig(), assets },
+  });
+}
+
+test('parsePreviewMessage accepts video (mp4/webm, up to 30 MB, orders 0-2) and videoPoster images', () => {
+  const ok = withAssets([
+    { slot: 'video', order: 0, blob: sizedBlob('video/mp4', 30 * MB) },
+    { slot: 'video', order: 1, blob: sizedBlob('video/webm', 1 * MB) },
+    { slot: 'video', order: 2, blob: sizedBlob('video/mp4', 1 * MB) },
+    { slot: 'videoPoster', order: 0, blob: sizedBlob('image/jpeg', 200_000) },
+    { slot: 'videoPoster', order: 2, blob: sizedBlob('image/webp', 5 * MB) },
+  ]);
+  assert.ok(ok);
+  assert.equal(ok.payload.assets?.length, 5);
+});
+
+test('parsePreviewMessage refuses bad video assets', () => {
+  assert.equal(withAssets([{ slot: 'video', order: 0, blob: sizedBlob('video/mp4', 30 * MB + 1) }]), null);
+  assert.equal(withAssets([{ slot: 'video', order: 3, blob: sizedBlob('video/mp4', MB) }]), null);
+  assert.equal(withAssets([{ slot: 'video', order: 0, blob: sizedBlob('video/quicktime', MB) }]), null);
+  assert.equal(withAssets([{ slot: 'video', order: 0, blob: sizedBlob('image/png', MB) }]), null);
+  assert.equal(withAssets([{ slot: 'videoPoster', order: 3, blob: sizedBlob('image/png', MB) }]), null);
+  assert.equal(withAssets([{ slot: 'videoPoster', order: 0, blob: sizedBlob('video/mp4', MB) }]), null);
+  assert.equal(withAssets([{ slot: 'videoPoster', order: 0, blob: sizedBlob('image/png', 5 * MB + 1) }]), null);
+});
+
+test('parsePreviewMessage allows 150 MB in total, not more', () => {
+  const images = Array.from({ length: 12 }, (_, order) => ({ slot: 'image', order, blob: sizedBlob('image/jpeg', 5 * MB) }));
+  const videos = [0, 1, 2].map((order) => ({ slot: 'video', order, blob: sizedBlob('video/mp4', 30 * MB) }));
+  // 3 × 30 + 12 × 5 = 150 MB
+  assert.ok(withAssets([...videos, ...images]));
+  assert.equal(
+    withAssets([...videos, ...images, { slot: 'videoPoster', order: 0, blob: sizedBlob('image/jpeg', 1) }]),
+    null,
+  );
+});
+
+test('parsePreviewMessage allows every slot filled (41 assets)', () => {
+  const all = [
+    { slot: 'thumbnail', order: 0, blob: sizedBlob('image/png', 10) },
+    { slot: 'background', order: 0, blob: sizedBlob('image/png', 10) },
+    { slot: 'music', order: 0, blob: sizedBlob('audio/mpeg', 10) },
+    ...Array.from({ length: 8 }, (_, order) => ({ slot: 'ornament', order, blob: sizedBlob('image/png', 10) })),
+    ...Array.from({ length: 24 }, (_, order) => ({ slot: 'image', order, blob: sizedBlob('image/png', 10) })),
+    ...[0, 1, 2].map((order) => ({ slot: 'video', order, blob: sizedBlob('video/mp4', 10) })),
+    ...[0, 1, 2].map((order) => ({ slot: 'videoPoster', order, blob: sizedBlob('image/jpeg', 10) })),
+  ];
+  assert.equal(all.length, 41);
+  assert.ok(withAssets(all));
+  assert.equal(withAssets([...all, { slot: 'image', order: 0, blob: sizedBlob('image/png', 10) }]), null);
+});
+
+test('the legacy background slot keeps its rules: video up to 8 MB, order 0 only', () => {
+  assert.ok(withAssets([{ slot: 'background', order: 0, blob: sizedBlob('video/mp4', 8 * MB) }]));
+  assert.equal(withAssets([{ slot: 'background', order: 0, blob: sizedBlob('video/mp4', 8 * MB + 1) }]), null);
+  assert.equal(withAssets([{ slot: 'background', order: 1, blob: sizedBlob('image/png', MB) }]), null);
+  assert.equal(withAssets([{ slot: 'background', order: 0, blob: sizedBlob('image/png', 5 * MB + 1) }]), null);
+});
+
+test('asset rev: a short string passes through, anything else rejects the message', () => {
+  const asset = (rev: unknown) => ({ slot: 'video', order: 0, blob: sizedBlob('video/mp4', 10), rev });
+  const ok = withAssets([asset('r12')]);
+  assert.ok(ok);
+  assert.equal((ok.payload.assets ?? [])[0].rev, 'r12');
+  assert.ok(withAssets([{ slot: 'video', order: 0, blob: sizedBlob('video/mp4', 10) }]));
+  assert.equal(withAssets([asset(12)]), null);
+  assert.equal(withAssets([asset('x'.repeat(65))]), null);
+});
+
+test('Fase C1: parsePreviewMessage validates selectedLayerIds and layoutLocked', () => {
+  const base = validMessage();
+  const parsed = parsePreviewMessage({
+    ...base,
+    payload: {
+      ...base.payload,
+      selectedLayerIds: ['el_1', 'el_2'],
+      layoutLocked: true,
+    },
+  });
+  assert.ok(parsed);
+  assert.deepEqual(parsed.payload.selectedLayerIds, ['el_1', 'el_2']);
+  assert.equal(parsed.payload.layoutLocked, true);
+
+  const sanitized = parsePreviewMessage({
+    ...base,
+    payload: {
+      ...base.payload,
+      selectedLayerIds: ['el_1', 123, '', 'x'.repeat(121), 'el_2'],
+      layoutLocked: 'yes',
+    },
+  });
+  assert.ok(sanitized);
+  assert.deepEqual(sanitized.payload.selectedLayerIds, ['el_1', 'el_2']);
+  assert.equal(sanitized.payload.layoutLocked, undefined);
+});
+
+test('Fase C1: normalizeConfig preserves valid groupId, drops invalid groupId, and keeps legacy elements without groupId', () => {
+  const normalized = normalizeConfig({
+    ...validConfig(),
+    layoutMode: 'blocks',
+    blocks: [
+      {
+        id: 'b_cover',
+        kind: 'cover',
+        label: 'Sampul',
+        height: { mode: 'screen' },
+        elements: [
+          {
+            id: 'e1',
+            kind: 'text',
+            label: 'Judul',
+            scope: 'page',
+            positionMode: 'free',
+            x: 10,
+            y: 20,
+            width: 200,
+            zIndex: 1,
+            opacity: 1,
+            groupId: 'grp_01',
+          },
+          {
+            id: 'e2',
+            kind: 'text',
+            label: 'Bad Group',
+            scope: 'page',
+            positionMode: 'free',
+            x: 10,
+            y: 60,
+            width: 200,
+            zIndex: 1,
+            opacity: 1,
+            groupId: 'bad<script>',
+          },
+          {
+            id: 'e3',
+            kind: 'text',
+            label: 'Legacy No Group',
+            scope: 'page',
+            positionMode: 'free',
+            x: 10,
+            y: 100,
+            width: 200,
+            zIndex: 1,
+            opacity: 1,
+          },
+        ],
+      },
+    ],
+  });
+  const els = normalized.blocks?.[0]?.elements ?? [];
+  assert.equal(els[0].groupId, 'grp_01');
+  assert.equal(els[1].groupId, undefined);
+  assert.equal(els[2].groupId, undefined);
+});
+
+test('Fase C2: libraryKey travels through the preview message and normalizeConfig keeps only well-formed keys on ornaments', () => {
+  const orn = (id: string, extra: Record<string, unknown>) => ({
+    id,
+    kind: 'ornament',
+    label: 'Hiasan',
+    scope: 'page',
+    positionMode: 'free',
+    x: 10,
+    y: 20,
+    width: 120,
+    zIndex: 1,
+    opacity: 1,
+    ...extra,
+  });
+  const config = {
+    ...validConfig(),
+    layoutMode: 'blocks',
+    blocks: [
+      {
+        id: 'b_cover',
+        kind: 'cover',
+        label: 'Sampul',
+        height: { mode: 'screen' },
+        elements: [
+          orn('e1', { libraryKey: 'bunga-melati', color: '#8a6d3b' }),
+          orn('e2', { libraryKey: 'Bad Key!' }),
+          orn('e3', { libraryKey: 'x'.repeat(61) }),
+          orn('e4', { assetOrder: 2 }),
+          { ...orn('e5', { libraryKey: 'bunga-melati' }), kind: 'text' },
+          orn('e6', { libraryKey: 'kunci-tak-dikenal' }),
+        ],
+      },
+    ],
+  };
+  const parsed = parsePreviewMessage(validMessage({ payload: { name: 'C2', config } }));
+  assert.ok(parsed);
+  const normalized = normalizeConfig(parsed.payload.config);
+  const els = normalized.blocks?.[0]?.elements ?? [];
+  assert.equal(els[0].libraryKey, 'bunga-melati');
+  assert.equal(els[0].color, '#8a6d3b');
+  // Malformed: kept as the empty marker so the renderer draws nothing (never template ornament 0).
+  assert.equal(els[1].libraryKey, '');
+  assert.equal(els[2].libraryKey, '');
+  assert.equal(els[3].libraryKey, undefined);
+  assert.equal(els[3].assetOrder, 2);
+  assert.equal(els[4].libraryKey, undefined, 'libraryKey is only for ornaments');
+  // Well-formed but unknown: kept so the renderer draws nothing instead of the asset fallback.
+  assert.equal(els[5].libraryKey, 'kunci-tak-dikenal');
+  assert.ok(!('libraryKey' in els[3]), 'no libraryKey property on asset ornaments');
 });

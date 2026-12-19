@@ -24,7 +24,7 @@ import { CreateWishDto } from './dto/create-wish.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
 import { EventListQueryDto } from './dto/event-list-query.dto';
 import { WishListQueryDto } from './dto/wish-list-query.dto';
-import { Role, MediaType, Prisma } from 'database';
+import { Role, MediaType, Prisma, TemplateVersionStatus } from 'database';
 import {
   getTemplateDefinition,
   validateEventContent,
@@ -55,6 +55,7 @@ export class EventsService {
       id: true,
       userId: true,
       templateId: true,
+      templateVersionId: true,
       title: true,
       slug: true,
       description: true,
@@ -96,12 +97,27 @@ export class EventsService {
     return template;
   }
 
+  private async resolveLatestPublishedTemplateVersionId(
+    templateId: string,
+  ): Promise<string | null> {
+    const latestVersion = await this.prisma.templateVersion.findFirst({
+      where: {
+        templateId,
+        status: TemplateVersionStatus.PUBLISHED,
+      },
+      orderBy: { versionNo: 'desc' },
+      select: { id: true },
+    });
+    return latestVersion?.id ?? null;
+  }
+
   async create(
     userId: string,
     createEventDto: CreateEventDto,
     actorRole: Role = Role.ADMIN,
   ) {
     let themeCode: string | null = null;
+    let pinnedTemplateVersionId: string | null = null;
     if (createEventDto.templateId) {
       const template = await this.verifyTemplateExists(
         createEventDto.templateId,
@@ -112,6 +128,9 @@ export class EventsService {
         );
       }
       themeCode = template.themeCode;
+      pinnedTemplateVersionId = await this.resolveLatestPublishedTemplateVersionId(
+        createEventDto.templateId,
+      );
     }
 
     const { content, assignedUserId, ...eventData } = createEventDto;
@@ -159,6 +178,9 @@ export class EventsService {
       const newEvent = await this.prisma.event.create({
         data: {
           ...eventData,
+          ...(createEventDto.templateId
+            ? { templateVersionId: pinnedTemplateVersionId }
+            : {}),
           eventDate: eventDateParsed,
           activeUntil: activeUntilParsed,
           content: contentWithClientKey as Prisma.InputJsonValue,
@@ -515,6 +537,7 @@ export class EventsService {
     }
 
     let activeThemeCode = existingEvent.template?.themeCode ?? null;
+    let nextTemplateVersionId: string | null | undefined = undefined;
 
     // Template change rule
     if (
@@ -560,8 +583,12 @@ export class EventsService {
           );
         }
         activeThemeCode = newTemplate.themeCode;
+        nextTemplateVersionId = await this.resolveLatestPublishedTemplateVersionId(
+          updateEventDto.templateId,
+        );
       } else {
         activeThemeCode = null;
+        nextTemplateVersionId = null;
       }
     }
 
@@ -571,8 +598,11 @@ export class EventsService {
       regenerateClientKey,
       ...safeUpdateData
     } = updateEventDto;
-    const dataToUpdate: Prisma.EventUpdateInput = {
+    const dataToUpdate: Prisma.EventUncheckedUpdateInput = {
       ...safeUpdateData,
+      ...(nextTemplateVersionId !== undefined
+        ? { templateVersionId: nextTemplateVersionId }
+        : {}),
     };
     if (safeUpdateData.activeUntil) {
       dataToUpdate.activeUntil = new Date(safeUpdateData.activeUntil);
@@ -726,6 +756,14 @@ export class EventsService {
         content: true,
         status: true,
         slug: true,
+        templateVersionId: true,
+        templateVersion: {
+          select: {
+            id: true,
+            versionNo: true,
+            config: true,
+          },
+        },
         template: {
           select: {
             themeCode: true,
@@ -821,7 +859,11 @@ export class EventsService {
       template: event.template
         ? {
             themeCode: event.template.themeCode,
-            config: event.template.config,
+            config:
+              event.templateVersionId !== null &&
+              event.templateVersionId !== undefined
+                ? (event.templateVersion?.config ?? null)
+                : event.template.config,
             ...(event.template.assets?.length
               ? {
                   assets: event.template.assets.map((asset) => ({
@@ -1468,6 +1510,9 @@ export class EventsService {
       );
     }
 
+    const pinnedTemplateVersionId =
+      await this.resolveLatestPublishedTemplateVersionId(template.id);
+
     const adminUser =
       (await this.prisma.user.findFirst({
         where: { role: Role.SUPER_ADMIN },
@@ -1600,6 +1645,7 @@ export class EventsService {
           data: {
             userId: adminUser.id,
             templateId: template.id,
+            templateVersionId: pinnedTemplateVersionId,
             title: `Pernikahan ${p1} & ${p2} (Draf Klien #${referenceCode})`,
             slug,
             description: descriptionLines.join('\n'),

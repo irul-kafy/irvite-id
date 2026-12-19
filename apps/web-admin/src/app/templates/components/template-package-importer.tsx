@@ -9,14 +9,26 @@ import {
   readTemplatePackage,
   TEMPLATE_PACKAGE_EXAMPLE,
 } from '../utils/template-package';
+import { friendlyPackageError } from '../utils/package-assets';
+import {
+  AssetUploadUnauthorizedError,
+  buildStagedPackageBody,
+  registerStaged,
+  StagedUploadCache,
+  stageAssets,
+  stagedCacheFrom,
+} from '../utils/asset-upload';
+import { userFacingError } from '../utils/user-facing-error';
 
 export function TemplatePackageImporter() {
   const router = useRouter();
   const [pkg, setPackage] = useState<ParsedTemplatePackage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{ done: number; total: number } | null>(null);
   const [saved, setSaved] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const stagedCacheRef = useRef<StagedUploadCache | null>(null);
   const invitationOrigin = getCanonicalInvitationOrigin();
   const previewSrc = `${invitationOrigin}/preview/template`;
 
@@ -53,11 +65,12 @@ export function TemplatePackageImporter() {
     setBusy(true);
     setError(null);
     setSaved(false);
+    stagedCacheRef.current?.clear();
     try {
       setPackage(await readTemplatePackage(file));
     } catch (cause) {
       setPackage(null);
-      setError(cause instanceof Error ? cause.message : 'Paket tidak dapat dibaca.');
+      setError(userFacingError(cause, 'Paket tidak dapat dibaca.'));
     } finally {
       setBusy(false);
     }
@@ -67,23 +80,42 @@ export function TemplatePackageImporter() {
     if (!pkg) return;
     setBusy(true);
     setError(null);
+    setUploadProgress(null);
     try {
-      const response = await fetch('/api/templates/package', {
-        method: 'POST',
-        body: buildTemplatePackageFormData(pkg),
+      const staged = await stageAssets(pkg.assets, {
+        cache: stagedCacheFrom(stagedCacheRef),
+        onProgress: (done, total) => setUploadProgress({ done, total }),
       });
+      const response =
+        staged.mode === 'blob'
+          ? await registerStaged(stagedCacheFrom(stagedCacheRef), () =>
+              fetch('/api/templates/package', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(buildStagedPackageBody(pkg.manifestJson, staged.refs)),
+              }),
+            )
+          : await fetch('/api/templates/package', {
+              method: 'POST',
+              body: buildTemplatePackageFormData(pkg),
+            });
       const result = await response.json().catch(() => ({}));
       if (response.status === 401) {
         router.push('/login');
         return;
       }
-      if (!response.ok) throw new Error(result.message || 'Paket gagal disimpan.');
+      if (!response.ok) throw new Error(friendlyPackageError(result.message, 'Paket gagal disimpan.'));
       setSaved(true);
       window.setTimeout(() => router.push('/templates'), 700);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Paket gagal disimpan.');
+      if (cause instanceof AssetUploadUnauthorizedError) {
+        router.push('/login');
+        return;
+      }
+      setError(userFacingError(cause, 'Paket gagal disimpan.'));
     } finally {
       setBusy(false);
+      setUploadProgress(null);
     }
   };
 
@@ -108,7 +140,7 @@ export function TemplatePackageImporter() {
             <h2 id="package-import-title">Impor paket template</h2>
             <p>JSON untuk konfigurasi tanpa aset, atau ZIP berisi manifest dan aset visual.</p>
             <p>Paket memakai layout bawaan yang bisa diatur warna, font, urutan bagian, background, ornamen, dan musiknya. Desain HTML/React lama perlu diadaptasi dahulu agar layout dan animasinya tetap sama.</p>
-            <details><summary>Cara menyiapkan ZIP</summary><p>Letakkan <code>manifest.json</code> langsung di dalam ZIP bersama folder <code>assets/</code>. Tambahkan properti <code>assets</code> ke contoh JSON: thumbnail, background, ornaments (maks. 8 path gambar), dan music (path MP3). Contoh: <code>{'{"background":"assets/background.png","music":"assets/music.mp3"}'}</code>. Gambar maks. 5 MB, musik maks. 10 MB; total maks. 30 MB. Jangan masukkan HTML, JS, CSS, atau folder project.</p></details>
+            <details><summary>Cara menyiapkan ZIP</summary><p>Letakkan <code>manifest.json</code> langsung di dalam ZIP bersama folder <code>assets/</code>. Tambahkan properti <code>assets</code> ke contoh JSON: thumbnail, background, ornaments (maks. 8 path gambar), images (maks. 24 foto), music (path MP3), videos (maks. 3 path MP4/WebM) dan videoPosters (sampul tiap video, urutannya sama). Contoh: <code>{'{"background":"assets/background.png","music":"assets/music.mp3"}'}</code>. Gambar maks. 5 MB, musik maks. 10 MB, video maks. 30 MB; total aset maks. 150 MB. Jangan masukkan HTML, JS, CSS, atau folder project.</p></details>
           </div>
           <button type="button" className="studio-btn studio-btn--secondary" onClick={downloadExample}>
             Unduh contoh JSON
@@ -124,7 +156,7 @@ export function TemplatePackageImporter() {
           />
           <span className="package-dropzone__icon" aria-hidden="true">⇧</span>
           <strong>{busy ? 'Memeriksa paket…' : 'Pilih JSON atau ZIP'}</strong>
-          <span>Maksimum 30 MB · aset PNG, JPEG, WebP, atau MP3</span>
+          <span>Maksimum 150 MB · aset PNG, JPEG, WebP, MP3, MP4 atau WebM</span>
         </label>
 
         {error && <div className="studio-banner studio-banner--error" role="alert">{error}</div>}
@@ -158,7 +190,13 @@ export function TemplatePackageImporter() {
               </ul>
             )}
             <button type="button" className="studio-btn studio-btn--primary package-save" onClick={handleSave} disabled={busy || saved}>
-              {busy ? 'Menyimpan…' : saved ? 'Tersimpan' : 'Simpan sebagai Draft'}
+              {busy
+                ? uploadProgress
+                  ? `Mengunggah aset (${uploadProgress.done}/${uploadProgress.total})…`
+                  : 'Menyimpan…'
+                : saved
+                  ? 'Tersimpan'
+                  : 'Simpan sebagai Draft'}
             </button>
           </div>
         )}

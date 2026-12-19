@@ -157,7 +157,7 @@ const SCHEMA_STATEMENTS = [
     sql: `CREATE TABLE IF NOT EXISTS \`activity_logs\` (
       \`id\` VARCHAR(191) NOT NULL,
       \`actor_user_id\` VARCHAR(191) NULL,
-      \`actor_role\` ENUM('SUPER_ADMIN', 'ADMIN', 'STAFF') NULL,
+      \`actor_role\` ENUM('SUPER_ADMIN', 'ADMIN', 'STAFF', 'TEMPLATE_EDITOR') NULL,
       \`action\` VARCHAR(100) NOT NULL,
       \`entity_type\` VARCHAR(60) NOT NULL,
       \`entity_id\` VARCHAR(191) NOT NULL,
@@ -312,6 +312,53 @@ const SCHEMA_STATEMENTS = [
       PRIMARY KEY (\`id\`)
     ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
   },
+  {
+    id: 'template_versions_table',
+    name: 'template_versions table',
+    table: 'template_versions',
+    sql: `CREATE TABLE IF NOT EXISTS \`template_versions\` (
+      \`id\` VARCHAR(191) NOT NULL,
+      \`template_id\` VARCHAR(191) NOT NULL,
+      \`version_no\` INT NOT NULL,
+      \`status\` ENUM('DRAFT', 'IN_REVIEW', 'PUBLISHED', 'ARCHIVED') NOT NULL DEFAULT 'DRAFT',
+      \`config\` JSON NOT NULL,
+      \`created_by\` VARCHAR(191) NULL,
+      \`created_at\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+      \`updated_at\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+      \`published_at\` DATETIME(3) NULL,
+      \`changelog\` TEXT NULL,
+      UNIQUE INDEX \`template_versions_template_id_version_no_key\`(\`template_id\`, \`version_no\`),
+      INDEX \`template_versions_template_id_status_idx\`(\`template_id\`, \`status\`),
+      PRIMARY KEY (\`id\`)
+    ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
+  },
+  {
+    id: 'events_template_version_id',
+    name: 'events.template_version_id column',
+    table: 'events',
+    column: 'template_version_id',
+    sql: 'ALTER TABLE `events` ADD COLUMN `template_version_id` VARCHAR(191) NULL',
+  },
+  {
+    id: 'users_role_template_editor',
+    name: 'users.role enum includes TEMPLATE_EDITOR',
+    table: 'users',
+    column: 'role',
+    checkEnumValue: 'TEMPLATE_EDITOR',
+    baseEnumValues: ['SUPER_ADMIN', 'ADMIN', 'STAFF', 'TEMPLATE_EDITOR'],
+    defaultNullable: false,
+    sql: "ALTER TABLE `users` MODIFY COLUMN `role` ENUM('SUPER_ADMIN', 'ADMIN', 'STAFF', 'TEMPLATE_EDITOR') NOT NULL",
+  },
+  {
+    id: 'activity_logs_actor_role_template_editor',
+    name: 'activity_logs.actor_role enum includes TEMPLATE_EDITOR',
+    table: 'activity_logs',
+    column: 'actor_role',
+    checkEnumValue: 'TEMPLATE_EDITOR',
+    baseEnumValues: ['SUPER_ADMIN', 'ADMIN', 'STAFF', 'TEMPLATE_EDITOR'],
+    defaultNullable: true,
+    sql: "ALTER TABLE `activity_logs` MODIFY COLUMN `actor_role` ENUM('SUPER_ADMIN', 'ADMIN', 'STAFF', 'TEMPLATE_EDITOR') NULL",
+  },
 ];
 
 const ORPHAN_CLEANUP_STEPS = [
@@ -401,10 +448,60 @@ function isAlreadyAppliedError(err) {
   );
 }
 
+function parseMysqlEnumValues(columnType) {
+  if (!columnType || typeof columnType !== 'string') return [];
+  const trimmed = columnType.trim();
+  if (!/^enum\s*\(/i.test(trimmed)) return [];
+  const values = [];
+  const regex = /'((?:[^'\\]|\\.|'')*)'/g;
+  let match;
+  while ((match = regex.exec(trimmed)) !== null) {
+    values.push(match[1].replace(/''/g, "'"));
+  }
+  return values;
+}
+
+function buildModifyEnumSql(step, columnMeta) {
+  if (!columnMeta || !Array.isArray(step.baseEnumValues)) {
+    return step.sql;
+  }
+  const existingValues = parseMysqlEnumValues(columnMeta.columnType);
+  const mergedValues = [];
+  for (const val of [...existingValues, ...step.baseEnumValues]) {
+    if (val && !mergedValues.includes(val)) {
+      mergedValues.push(val);
+    }
+  }
+  const enumSql = mergedValues
+    .map((v) => `'${String(v).replace(/'/g, "''")}'`)
+    .join(', ');
+  const isNullable =
+    typeof columnMeta.isNullable === 'boolean'
+      ? columnMeta.isNullable
+      : Boolean(step.defaultNullable);
+  const nullClause = isNullable ? 'NULL' : 'NOT NULL';
+
+  let defaultClause = '';
+  const rawDefault = columnMeta.columnDefault;
+  if (
+    rawDefault !== undefined &&
+    rawDefault !== null &&
+    String(rawDefault).toUpperCase() !== 'NULL'
+  ) {
+    const cleanDefault = String(rawDefault).replace(/^'|'$/g, '').replace(/'/g, "''");
+    if (mergedValues.includes(cleanDefault)) {
+      defaultClause = ` DEFAULT '${cleanDefault}'`;
+    }
+  }
+
+  return `ALTER TABLE \`${step.table}\` MODIFY COLUMN \`${step.column}\` ENUM(${enumSql}) ${nullClause}${defaultClause}`;
+}
+
 async function inspectSchemaState(prisma, logger = console) {
   const existingTables = new Set();
   const existingColumns = new Set();
   const columnNullability = new Map();
+  const columnMetadata = new Map();
 
   try {
     const tableRows = await prisma.$queryRawUnsafe(
@@ -418,17 +515,25 @@ async function inspectSchemaState(prisma, logger = console) {
     }
 
     const columnRows = await prisma.$queryRawUnsafe(
-      'SELECT TABLE_NAME, COLUMN_NAME, IS_NULLABLE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()'
+      'SELECT TABLE_NAME, COLUMN_NAME, IS_NULLABLE, COLUMN_TYPE, COLUMN_DEFAULT FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()'
     );
     if (Array.isArray(columnRows)) {
       for (const r of columnRows) {
         const t = r.TABLE_NAME || r.table_name;
         const c = r.COLUMN_NAME || r.column_name;
         const isNull = (r.IS_NULLABLE || r.is_nullable) === 'YES';
+        const colType = r.COLUMN_TYPE ?? r.column_type ?? null;
+        const colDefault =
+          r.COLUMN_DEFAULT !== undefined ? r.COLUMN_DEFAULT : r.column_default;
         if (t && c) {
           const key = `${String(t).toLowerCase()}.${String(c).toLowerCase()}`;
           existingColumns.add(key);
           columnNullability.set(key, isNull);
+          columnMetadata.set(key, {
+            isNullable: isNull,
+            columnType: colType !== null ? String(colType) : null,
+            columnDefault: colDefault !== undefined ? colDefault : null,
+          });
         }
       }
     }
@@ -438,7 +543,7 @@ async function inspectSchemaState(prisma, logger = console) {
     }
   }
 
-  return { existingTables, existingColumns, columnNullability };
+  return { existingTables, existingColumns, columnNullability, columnMetadata };
 }
 
 async function syncOrdersForeignKey({ prisma, apply, logger = console }) {
@@ -905,6 +1010,93 @@ async function cleanOrphansWithSafety({ prisma, apply, force, logger = console }
   };
 }
 
+async function backfillTemplateVersions({ prisma, apply, logger = console }) {
+  let unversionedTemplates = [];
+  let unmappedEventsCount = 0;
+
+  try {
+    const rows = await prisma.$queryRawUnsafe(
+      'SELECT t.`id`, t.`config`, t.`created_at`, t.`updated_at` FROM `templates` t LEFT JOIN `template_versions` tv ON tv.`template_id` = t.`id` AND tv.`version_no` = 1 WHERE tv.`id` IS NULL',
+    );
+    if (Array.isArray(rows)) {
+      unversionedTemplates = rows.filter((r) => r && typeof r.id === 'string');
+    }
+  } catch {
+    // Table may not exist yet in dry-run before DDL
+  }
+
+  try {
+    const countRows = await prisma.$queryRawUnsafe(
+      'SELECT COUNT(*) AS unmapped_events_cnt FROM `events` e WHERE e.`template_id` IS NOT NULL AND e.`template_version_id` IS NULL',
+    );
+    const rawCnt =
+      Array.isArray(countRows) && countRows[0]
+        ? countRows[0].unmapped_events_cnt
+        : 0;
+    unmappedEventsCount = Number(rawCnt || 0);
+  } catch {
+    // Column may not exist yet in dry-run before DDL
+  }
+
+  if (unversionedTemplates.length === 0 && unmappedEventsCount === 0) {
+    logger.log('  [BACKFILL SKIPPED] All templates have version 1 and all events are mapped.');
+    return { status: 'SKIPPED', templatesBackfilled: 0, eventsMapped: 0 };
+  }
+
+  if (!apply) {
+    logger.log(
+      `  [DRY-RUN: WOULD BACKFILL] Would create version 1 PUBLISHED for ${unversionedTemplates.length} template(s) and map ${unmappedEventsCount} event(s).`,
+    );
+    return {
+      status: 'WOULD_BACKFILL',
+      templatesBackfilled: unversionedTemplates.length,
+      eventsMapped: unmappedEventsCount,
+    };
+  }
+
+  let insertedCount = 0;
+  for (const tpl of unversionedTemplates) {
+    const versionId = crypto.randomUUID ? crypto.randomUUID() : `tv_${Date.now()}_${insertedCount}`;
+    const configJson =
+      tpl.config === null || tpl.config === undefined
+        ? JSON.stringify({ version: 1 })
+        : typeof tpl.config === 'string'
+          ? tpl.config
+          : JSON.stringify(tpl.config);
+    const createdAt = tpl.created_at || new Date();
+    const publishedAt = tpl.updated_at || createdAt;
+
+    await prisma.$executeRawUnsafe(
+      'INSERT IGNORE INTO `template_versions` (`id`, `template_id`, `version_no`, `status`, `config`, `created_by`, `created_at`, `updated_at`, `published_at`, `changelog`) VALUES (?, ?, 1, ?, ?, NULL, ?, CURRENT_TIMESTAMP(3), ?, ?)',
+      versionId,
+      tpl.id,
+      'PUBLISHED',
+      configJson,
+      createdAt,
+      publishedAt,
+      'Initial backfill from templates.config',
+    );
+    insertedCount += 1;
+  }
+
+  let updatedEvents = 0;
+  if (unmappedEventsCount > 0 || insertedCount > 0) {
+    const affected = await prisma.$executeRawUnsafe(
+      'UPDATE `events` e INNER JOIN `template_versions` tv ON tv.`template_id` = e.`template_id` AND tv.`version_no` = 1 SET e.`template_version_id` = tv.`id` WHERE e.`template_id` IS NOT NULL AND e.`template_version_id` IS NULL',
+    );
+    updatedEvents = Number(affected || 0);
+  }
+
+  logger.log(
+    `  [BACKFILLED] Created ${insertedCount} PUBLISHED v1 template_versions and mapped ${updatedEvents} event(s).`,
+  );
+  return {
+    status: 'APPLIED',
+    templatesBackfilled: insertedCount,
+    eventsMapped: updatedEvents,
+  };
+}
+
 async function runSchemaSync({
   prisma,
   apply = false,
@@ -925,11 +1117,28 @@ async function runSchemaSync({
   logger.log('====================================================\n');
 
   const results = [];
-  const { existingTables, existingColumns, columnNullability } = await inspectSchemaState(prisma, logger);
+  const {
+    existingTables,
+    existingColumns,
+    columnNullability,
+    columnMetadata,
+  } = await inspectSchemaState(prisma, logger);
 
   for (const step of SCHEMA_STATEMENTS) {
     let alreadyExists = false;
-    if (step.checkNullable && step.column && step.table) {
+    let statementSql = step.sql;
+    if (step.checkEnumValue && step.column && step.table) {
+      const colKey = `${step.table.toLowerCase()}.${step.column.toLowerCase()}`;
+      const meta = columnMetadata ? columnMetadata.get(colKey) : null;
+      if (meta && meta.columnType) {
+        const values = parseMysqlEnumValues(meta.columnType);
+        if (values.includes(step.checkEnumValue)) {
+          alreadyExists = true;
+        } else {
+          statementSql = buildModifyEnumSql(step, meta);
+        }
+      }
+    } else if (step.checkNullable && step.column && step.table) {
       const isNull = columnNullability.get(`${step.table.toLowerCase()}.${step.column.toLowerCase()}`);
       if (isNull === true) {
         alreadyExists = true;
@@ -954,7 +1163,7 @@ async function runSchemaSync({
         logger.log(`  [ALREADY EXIST] ${step.name}`);
       } else {
         try {
-          await prisma.$executeRawUnsafe(step.sql);
+          await prisma.$executeRawUnsafe(statementSql);
           results.push({ name: step.name, status: 'APPLIED', message: 'Executed successfully' });
           logger.log(`  [APPLIED]       ${step.name}`);
         } catch (err) {
@@ -1029,6 +1238,25 @@ async function runSchemaSync({
     }
   }
 
+  logger.log('\n--- Checking Template Versions Backfill ---');
+  let templateVersionsBackfillResult = null;
+  try {
+    templateVersionsBackfillResult = await backfillTemplateVersions({ prisma, apply, logger });
+  } catch (err) {
+    const errMsg = err && err.message ? err.message : String(err);
+    templateVersionsBackfillResult = { status: 'FAILED', message: errMsg };
+    if (apply) {
+      logger.error(`  [FAILED] backfill_template_versions: ${errMsg}`);
+      results.push({
+        name: 'backfill_template_versions',
+        status: 'FAILED',
+        message: errMsg,
+      });
+    } else {
+      logger.warn(`  [BACKFILL WARN] ${errMsg}`);
+    }
+  }
+
   logger.log('\n====================================================');
   logger.log(` Synchronization Summary (${mode}):`);
   const appliedCount = results.filter((r) => r.status === 'APPLIED').length;
@@ -1060,6 +1288,7 @@ async function runSchemaSync({
     results,
     fkResult,
     pricingImportResult,
+    templateVersionsBackfillResult,
     orphanResult,
     success: failedCount === 0 && (apply ? blockedCount === 0 : true),
   };
@@ -1149,6 +1378,7 @@ module.exports = {
   syncGuestUniqueIndex,
   normalizePhoneForComparison,
   importLegacyMasterPricingConfig,
+  backfillTemplateVersions,
   cleanOrphansWithSafety,
   runSchemaReport,
   runSchemaSync,

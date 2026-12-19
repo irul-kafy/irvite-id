@@ -1,0 +1,390 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { buildPreviewMessage, type EditorSnapshot } from '../../utils/template-studio-model';
+import type { AnchorY } from '../../utils/studio-blocks';
+import { blobRevision } from '../../utils/preview-assets';
+import type { ShortcutEvent } from '../../utils/studio-shortcuts';
+
+export type PreviewAssetSlot = 'thumbnail' | 'background' | 'ornament' | 'image' | 'music' | 'video' | 'videoPoster';
+
+export interface PreviewBridgeAsset {
+  slot: PreviewAssetSlot;
+  order: number;
+  blob: Blob;
+}
+
+export interface ElementTransformPatch {
+  x?: number;
+  y?: number;
+  width?: number;
+  heightPx?: number;
+  fontSizePx?: number;
+  rotation?: number;
+  anchorY?: AnchorY;
+  /** Photo focal point, percent 0..100. */
+  focalX?: number;
+  focalY?: number;
+}
+
+export interface PreviewBridgeOptions {
+  iframeRef: RefObject<HTMLIFrameElement | null>;
+  /** Exact origin of the preview app; messages from any other origin are dropped. */
+  origin: string;
+  snapshot: EditorSnapshot;
+  previewFocus: 'cover' | 'page';
+  replayNonce: number;
+  selectedBlockId: string | null;
+  selectedElementId: string | null;
+  selectedElementIds?: string[];
+  layoutLocked?: boolean;
+  scrollToBlockId: string | null;
+  scrollToSectionId?: string | null;
+  assets: PreviewBridgeAsset[];
+  onBlockSelected?: (blockId: string) => void;
+  onElementTransform?: (blockId: string, elementId: string, patch: ElementTransformPatch) => void;
+  onElementsTransform?: (
+    blockId: string,
+    transforms: Array<{ elementId: string; patch: ElementTransformPatch }>,
+  ) => void;
+  onLayerSelected?: (layerId: string | null, opts?: { shiftKey: boolean; memberOnly: boolean }) => void;
+  onMultiSelect?: (blockId: string, elementIds: string[]) => void;
+  /** Answer to `hitTest`: the block under the point (null = none) and y in design px. */
+  onHitResult?: (blockId: string | null, yPx: number) => void;
+  /**
+   * Rect (iframe viewport px) of the selected element; null when it is not visible.
+   * `heights`: rendered height (design px) of each selected element, when the preview measured it.
+   */
+  onElementRect?: (elementId: string, rect: PreviewElementRect | null, heights?: Record<string, number>) => void;
+  /** A studio shortcut pressed while keyboard focus was inside the preview iframe. */
+  onPreviewKeyDown?: (ev: ShortcutEvent & { altKey: boolean }) => void;
+}
+
+export interface PreviewElementRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export type PreviewStatus = 'loading' | 'ready' | 'error';
+
+const ANCHORS: readonly AnchorY[] = ['top', 'center', 'bottom'];
+
+function isId(v: unknown): v is string {
+  return typeof v === 'string' && v.length > 0 && v.length <= 120;
+}
+
+/** Keep only finite numeric fields and a known anchor; null when nothing usable. */
+export function sanitizeTransformPatch(raw: unknown): ElementTransformPatch | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const out: ElementTransformPatch = {};
+  for (const key of ['width', 'rotation'] as const) {
+    const v = r[key];
+    if (typeof v === 'number' && Number.isFinite(v)) out[key] = v;
+  }
+  // x/y stay inside the API range (-200..2600) so a save never returns 400.
+  for (const key of ['x', 'y'] as const) {
+    const v = r[key];
+    if (typeof v === 'number' && Number.isFinite(v)) out[key] = Math.min(2600, Math.max(-200, v));
+  }
+  if (typeof r.heightPx === 'number' && Number.isFinite(r.heightPx)) out.heightPx = Math.min(2400, Math.max(8, r.heightPx));
+  if (typeof r.fontSizePx === 'number' && Number.isFinite(r.fontSizePx)) out.fontSizePx = Math.min(72, Math.max(10, r.fontSizePx));
+  for (const key of ['focalX', 'focalY'] as const) {
+    const v = r[key];
+    if (typeof v === 'number' && Number.isFinite(v)) out[key] = Math.min(100, Math.max(0, v));
+  }
+  if (typeof r.anchorY === 'string' && (ANCHORS as readonly string[]).includes(r.anchorY)) {
+    out.anchorY = r.anchorY as AnchorY;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+export function sanitizeHitResult(raw: unknown): { blockId: string | null; yPx: number } | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (r.blockId !== null && !isId(r.blockId)) return null;
+  if (typeof r.yPx !== 'number' || !Number.isFinite(r.yPx)) return null;
+  return { blockId: r.blockId as string | null, yPx: r.yPx };
+}
+
+/** Measured element heights: short ids, finite 0 < h <= 2400, at most 40; null when none usable. */
+function sanitizeHeights(raw: unknown): Record<string, number> | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out: Record<string, number> = {};
+  let n = 0;
+  for (const [id, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (n >= 40) break;
+    if (!isId(id) || typeof v !== 'number' || !Number.isFinite(v) || v <= 0 || v > 2400) continue;
+    out[id] = v;
+    n += 1;
+  }
+  return n > 0 ? out : null;
+}
+
+export function sanitizeElementRect(
+  raw: unknown,
+): { elementId: string; rect: PreviewElementRect | null; heights?: Record<string, number> } | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (!isId(r.elementId)) return null;
+  const heights = sanitizeHeights(r.heights);
+  if (r.rect === null) return heights ? { elementId: r.elementId, rect: null, heights } : { elementId: r.elementId, rect: null };
+  if (!r.rect || typeof r.rect !== 'object') return null;
+  const rect = r.rect as Record<string, unknown>;
+  const out: Partial<PreviewElementRect> = {};
+  for (const key of ['x', 'y', 'width', 'height'] as const) {
+    const v = rect[key];
+    if (typeof v !== 'number' || !Number.isFinite(v)) return null;
+    out[key] = v;
+  }
+  if ((out.width as number) < 0 || (out.height as number) < 0) return null;
+  const res: { elementId: string; rect: PreviewElementRect; heights?: Record<string, number> } = {
+    elementId: r.elementId,
+    rect: out as PreviewElementRect,
+  };
+  if (heights) res.heights = heights;
+  return res;
+}
+
+const PREVIEW_MOD_LETTERS = new Set(['c', 'v', 'd', 'g', 'z', 'y']);
+const PREVIEW_PLAIN_KEYS = new Set(['Delete', 'Backspace', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Escape']);
+
+/**
+ * PREVIEW_KEYDOWN: only the studio's shortcut keys (Ctrl/Cmd + c/v/d/g/z/y, Delete,
+ * Backspace, arrows, Escape) with strict boolean modifiers. The preview already skips
+ * keys typed into its own editable fields, so `targetIsInput` is always false.
+ */
+export function sanitizePreviewKeydown(raw: unknown): (ShortcutEvent & { altKey: boolean }) | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.key !== 'string' || r.key.length === 0 || r.key.length > 16) return null;
+  const ctrlKey = r.ctrlKey === true;
+  const metaKey = r.metaKey === true;
+  const key = r.key.length === 1 ? r.key.toLowerCase() : r.key;
+  const allowed = key.length === 1 ? (ctrlKey || metaKey) && PREVIEW_MOD_LETTERS.has(key) : PREVIEW_PLAIN_KEYS.has(key);
+  if (!allowed) return null;
+  return { key, ctrlKey, metaKey, shiftKey: r.shiftKey === true, altKey: r.altKey === true, targetIsInput: false };
+}
+
+export function sanitizeMultiSelect(raw: unknown): { blockId: string; elementIds: string[] } | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (!isId(r.blockId) || !Array.isArray(r.elementIds)) return null;
+  const ids: string[] = [];
+  for (const item of r.elementIds) {
+    if (isId(item) && !ids.includes(item)) ids.push(item);
+    if (ids.length >= 40) break;
+  }
+  return { blockId: r.blockId, elementIds: ids };
+}
+
+export function sanitizeElementsTransform(
+  raw: unknown,
+): { blockId: string; transforms: Array<{ elementId: string; patch: ElementTransformPatch }> } | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (!isId(r.blockId) || !Array.isArray(r.transforms)) return null;
+  const transforms: Array<{ elementId: string; patch: ElementTransformPatch }> = [];
+  for (const entry of r.transforms) {
+    if (!entry || typeof entry !== 'object') continue;
+    const rec = entry as Record<string, unknown>;
+    if (!isId(rec.elementId)) continue;
+    const patch = sanitizeTransformPatch(rec.patch);
+    if (patch) transforms.push({ elementId: rec.elementId, patch });
+    if (transforms.length >= 40) break;
+  }
+  return transforms.length > 0 ? { blockId: r.blockId, transforms } : null;
+}
+
+export function sanitizeLayerSelected(
+  raw: unknown,
+): { layerId: string | null; shiftKey: boolean; memberOnly: boolean } | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const data = raw as Record<string, unknown>;
+  const payload = data.payload as Record<string, unknown> | undefined;
+  const rawId = data.layerId !== undefined ? data.layerId : payload?.layerId;
+  const shiftKey = Boolean(data.shiftKey);
+  const memberOnly = Boolean(data.memberOnly);
+  if (rawId === null || rawId === undefined) {
+    return { layerId: null, shiftKey, memberOnly };
+  }
+  if (!isId(rawId)) return null;
+  return { layerId: rawId, shiftKey, memberOnly };
+}
+
+/**
+ * Studio ↔ preview iframe bridge.
+ * The iframe counts as 'ready' only after it posts PREVIEW_READY; every READY bumps a
+ * nonce so the current snapshot is re-sent (the preview may hydrate after onLoad).
+ */
+export function usePreviewBridge(opts: PreviewBridgeOptions) {
+  const {
+    iframeRef,
+    origin,
+    snapshot,
+    previewFocus,
+    replayNonce,
+    selectedBlockId,
+    selectedElementId,
+    selectedElementIds = [],
+    layoutLocked = false,
+    scrollToBlockId,
+    scrollToSectionId = null,
+    assets,
+  } = opts;
+
+  const [status, setStatus] = useState<PreviewStatus>('loading');
+  const [handshakeNonce, setHandshakeNonce] = useState(0);
+
+  // Callbacks live in a ref so the message listener is attached once.
+  const handlersRef = useRef(opts);
+  useEffect(() => {
+    handlersRef.current = opts;
+  });
+
+  const send = useCallback(() => {
+    const win = iframeRef.current?.contentWindow;
+    if (!win || !origin) return;
+    try {
+      const base = buildPreviewMessage(snapshot);
+      win.postMessage(
+        {
+          ...base,
+          payload: {
+            ...base.payload,
+            previewFocus,
+            replayNonce,
+            selectedLayerId: selectedElementId,
+            selectedLayerIds: selectedElementIds,
+            layoutLocked,
+            scrollToSectionId,
+            selectedBlockId,
+            scrollToBlockId,
+            assets: assets.map(({ slot, order, blob }) => ({ slot, order, blob, rev: blobRevision(blob) })),
+          },
+        },
+        origin,
+      );
+    } catch {
+      // Ignore cross-origin postMessage failure
+    }
+  }, [
+    iframeRef,
+    origin,
+    snapshot,
+    previewFocus,
+    replayNonce,
+    selectedElementId,
+    selectedElementIds,
+    layoutLocked,
+    scrollToSectionId,
+    selectedBlockId,
+    scrollToBlockId,
+    assets,
+  ]);
+
+  useEffect(() => {
+    const handleMessage = (event: MessageEvent) => {
+      if (event.origin !== origin) return;
+      if (event.source !== iframeRef.current?.contentWindow) return;
+      const data = event.data as Record<string, unknown> | null;
+      if (!data || typeof data !== 'object') return;
+      const h = handlersRef.current;
+
+      switch (data.type) {
+        case 'PREVIEW_READY':
+          setStatus('ready');
+          setHandshakeNonce((n) => n + 1);
+          break;
+        case 'PREVIEW_BLOCK_SELECTED':
+          if (isId(data.blockId)) h.onBlockSelected?.(data.blockId);
+          break;
+        case 'PREVIEW_ELEMENT_TRANSFORM': {
+          if (!isId(data.blockId) || !isId(data.elementId)) return;
+          const patch = sanitizeTransformPatch(data.patch);
+          if (patch) h.onElementTransform?.(data.blockId, data.elementId, patch);
+          break;
+        }
+        case 'PREVIEW_ELEMENTS_TRANSFORM': {
+          const res = sanitizeElementsTransform(data);
+          if (res) h.onElementsTransform?.(res.blockId, res.transforms);
+          break;
+        }
+        case 'PREVIEW_MULTI_SELECT': {
+          const res = sanitizeMultiSelect(data);
+          if (res) h.onMultiSelect?.(res.blockId, res.elementIds);
+          break;
+        }
+        case 'PREVIEW_LAYER_SELECTED': {
+          const res = sanitizeLayerSelected(data);
+          if (res) {
+            h.onLayerSelected?.(res.layerId, { shiftKey: res.shiftKey, memberOnly: res.memberOnly });
+          }
+          break;
+        }
+        case 'PREVIEW_HIT_RESULT': {
+          const hit = sanitizeHitResult(data);
+          if (hit) h.onHitResult?.(hit.blockId, hit.yPx);
+          break;
+        }
+        case 'PREVIEW_ELEMENT_RECT': {
+          const res = sanitizeElementRect(data);
+          if (res) h.onElementRect?.(res.elementId, res.rect, res.heights);
+          break;
+        }
+        case 'PREVIEW_KEYDOWN': {
+          const key = sanitizePreviewKeydown(data);
+          if (key) h.onPreviewKeyDown?.(key);
+          break;
+        }
+        default:
+          break;
+      }
+    };
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
+  }, [origin, iframeRef]);
+
+  // Send whenever anything relevant changes, once the preview said READY.
+  useEffect(() => {
+    if (status === 'ready') send();
+  }, [status, send, handshakeNonce]);
+
+  // Retry the initial send briefly in case the iframe hydrates after onLoad.
+  useEffect(() => {
+    if (status !== 'loading') return;
+    let attempts = 0;
+    const timer = setInterval(() => {
+      attempts += 1;
+      send();
+      if (attempts >= 8) clearInterval(timer);
+    }, 600);
+    return () => clearInterval(timer);
+  }, [status, send]);
+
+  const onIframeLoad = useCallback(() => {
+    // Do not mark ready here: wait for PREVIEW_READY from the hydrated preview.
+    send();
+  }, [send]);
+
+  const onIframeError = useCallback(() => setStatus('error'), []);
+
+  /** Ask the preview which block is under a point of its own viewport (answer: onHitResult). */
+  const hitTest = useCallback(
+    (clientX: number, clientY: number) => {
+      const win = iframeRef.current?.contentWindow;
+      if (!win || !origin || !Number.isFinite(clientX) || !Number.isFinite(clientY)) return false;
+      try {
+        win.postMessage({ type: 'STUDIO_HIT_TEST', version: 1, clientX, clientY }, origin);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [iframeRef, origin],
+  );
+
+  return { status, onIframeLoad, onIframeError, hitTest };
+}

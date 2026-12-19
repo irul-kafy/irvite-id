@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parsePackageManifest, readTemplatePackage, TEMPLATE_PACKAGE_EXAMPLE } from './template-package';
+import { CLIENT_PACKAGE_LIMITS, entryReadLimit, parsePackageManifest, readTemplatePackage, TEMPLATE_PACKAGE_EXAMPLE } from './template-package';
 import JSZip from 'jszip';
 
 test('template package manifest parser', async (t) => {
@@ -20,6 +20,20 @@ test('template package manifest parser', async (t) => {
       ...TEMPLATE_PACKAGE_EXAMPLE,
       assets: { background: '../secret.png' },
     })), /tidak aman/);
+  });
+
+  await t.test('accepts manifests above 64 KB that fit the blocks config limit', () => {
+    const raw = JSON.stringify(TEMPLATE_PACKAGE_EXAMPLE) + ' '.repeat(100 * 1024);
+    assert.equal(parsePackageManifest(raw).schemaVersion, 1);
+    assert.ok(CLIENT_PACKAGE_LIMITS.manifestBytes > 262144);
+    assert.throws(
+      () => parsePackageManifest(JSON.stringify(TEMPLATE_PACKAGE_EXAMPLE) + ' '.repeat(CLIENT_PACKAGE_LIMITS.manifestBytes)),
+      /288 KB/,
+    );
+  });
+
+  await t.test('allows as many package files as the API (41, a full template)', () => {
+    assert.equal(CLIENT_PACKAGE_LIMITS.files, 41);
   });
 
   await t.test('rejects malformed configs without throwing implementation errors', () => {
@@ -50,4 +64,20 @@ test('rejects compressed assets that exceed the image output limit', async () =>
   const bytes = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
   assert.ok(bytes.length < 100000);
   await assert.rejects(readTemplatePackage(new File([new Uint8Array(bytes)], 'compressed.zip')), /melebihi batas ukuran/);
+});
+
+test('readTemplatePackage accepts a ZIP over 30 MB (videos) and refuses one over the package limit', async () => {
+  const MB = 1024 * 1024;
+  // 40 MB of junk: past the old 30 MB cap, so only the ZIP parsing may complain now.
+  const big = new File([new Uint8Array(40 * MB)], 'video-template.zip');
+  await assert.rejects(readTemplatePackage(big), (error: Error) => !/batas/.test(error.message));
+  const tooBig = { name: 'huge.zip', size: CLIENT_PACKAGE_LIMITS.inputBytes + 1 } as File;
+  await assert.rejects(readTemplatePackage(tooBig), /File melebihi batas 150 MB\./);
+});
+
+test('entryReadLimit caps a ZIP entry by the remaining 150 MB total, with the total message', () => {
+  const MB = 1024 * 1024;
+  assert.deepEqual(entryReadLimit(30 * MB, 100 * MB, 'a.mp4'), { limit: 30 * MB, message: 'File a.mp4 setelah diekstrak melebihi batas ukuran.' });
+  assert.deepEqual(entryReadLimit(30 * MB, 10 * MB, 'a.mp4'), { limit: 10 * MB, message: 'Total aset setelah diekstrak melebihi 150 MB.' });
+  assert.equal(entryReadLimit(30 * MB, -5, 'a.mp4').limit, 0);
 });

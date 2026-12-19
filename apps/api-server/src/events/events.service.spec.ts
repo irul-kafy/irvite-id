@@ -44,6 +44,9 @@ describe('EventsService', () => {
               findUnique: jest.fn(),
               findFirst: jest.fn(),
             },
+            templateVersion: {
+              findFirst: jest.fn().mockResolvedValue(null),
+            },
             user: {
               findFirst: jest.fn(),
             },

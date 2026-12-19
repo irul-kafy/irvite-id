@@ -2,8 +2,9 @@
 
 import React, { useEffect, useState, use } from 'react';
 import { useRouter } from 'next/navigation';
-import { TemplateStudio } from '../../components/template-studio';
+import { StudioShell } from '../../components/studio/studio-shell';
 import { TemplateConfigV1 } from '../../utils/template-studio-model';
+import { pickEditingSource, type EditingSource, type VersionSummary } from '../../utils/studio-versions';
 import '../../template-studio.css';
 
 interface EditTemplatePageProps {
@@ -16,7 +17,7 @@ interface TemplateDetail {
   themeCode: string;
   status?: string;
   config?: TemplateConfigV1 | null;
-  assets?: Array<{ id: string; slot: 'thumbnail' | 'background' | 'ornament' | 'music'; order: number; mimeType: string }>;
+  assets?: Array<{ id: string; slot: 'thumbnail' | 'background' | 'ornament' | 'image' | 'music' | 'video' | 'videoPoster'; order: number; mimeType: string }>;
 }
 
 export default function EditTemplatePage({ params }: EditTemplatePageProps) {
@@ -24,7 +25,9 @@ export default function EditTemplatePage({ params }: EditTemplatePageProps) {
   const router = useRouter();
 
   const [template, setTemplate] = useState<TemplateDetail | null>(null);
+  const [versions, setVersions] = useState<EditingSource | null>(null);
   const [userRole, setUserRole] = useState<string>('SUPER_ADMIN');
+  const [studioV2Enabled, setStudioV2Enabled] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,8 +37,11 @@ export default function EditTemplatePage({ params }: EditTemplatePageProps) {
       setError(null);
 
       try {
-        // 1. Role verification
-        const meRes = await fetch('/api/auth/me');
+        // 1. Role & feature flag verification
+        const [meRes, flagRes] = await Promise.all([
+          fetch('/api/auth/me'),
+          fetch('/api/studio-config').catch(() => null),
+        ]);
         if (meRes.status === 401) {
           router.push('/login');
           return;
@@ -53,6 +59,13 @@ export default function EditTemplatePage({ params }: EditTemplatePageProps) {
           return;
         }
         setUserRole(role);
+
+        const flagData = flagRes?.ok ? await flagRes.json().catch(() => ({})) : {};
+        const v2Active = Boolean(flagData?.templateStudioV2);
+        setStudioV2Enabled(v2Active);
+        if (!v2Active) {
+          return;
+        }
 
         // 2. Fetch template detail
         const tplRes = await fetch(`/api/templates/${templateId}`);
@@ -73,7 +86,42 @@ export default function EditTemplatePage({ params }: EditTemplatePageProps) {
           throw new Error(errData.message || 'Failed to fetch template');
         }
 
-        const data = await tplRes.json();
+        const data: TemplateDetail = await tplRes.json();
+
+        // 3. Versions: the studio edits the latest DRAFT when there is one, else templates.config.
+        //    Read-only requests: opening and leaving the studio writes nothing.
+        const versionsRes = await fetch(`/api/templates/${encodeURIComponent(templateId)}/versions?limit=100`);
+        if (versionsRes.status === 401) {
+          router.push('/login');
+          return;
+        }
+        if (!versionsRes.ok) {
+          const errData = await versionsRes.json().catch(() => ({}));
+          console.error('[studio] GET versions failed', versionsRes.status, errData.message);
+          throw new Error('Riwayat versi template gagal dimuat. Muat ulang halaman.');
+        }
+        const versionList = await versionsRes.json().catch(() => ({}));
+        const source = pickEditingSource(Array.isArray(versionList?.data) ? (versionList.data as VersionSummary[]) : []);
+
+        if (source.draft) {
+          const draftRes = await fetch(
+            `/api/templates/${encodeURIComponent(templateId)}/versions/${encodeURIComponent(source.draft.id)}`,
+          );
+          if (draftRes.status === 401) {
+            router.push('/login');
+            return;
+          }
+          if (!draftRes.ok) {
+            const errData = await draftRes.json().catch(() => ({}));
+            console.error('[studio] GET draft version failed', draftRes.status, errData.message);
+            throw new Error('Draft template gagal dimuat. Muat ulang halaman.');
+          }
+          const draftVersion = await draftRes.json();
+          data.config = draftVersion.config ?? data.config;
+          source.draft = { ...source.draft, updatedAt: String(draftVersion.updatedAt ?? source.draft.updatedAt) };
+        }
+
+        setVersions(source);
         setTemplate(data);
       } catch (err: unknown) {
         setError(err instanceof Error ? err.message : 'An error occurred while loading the template');
@@ -89,6 +137,24 @@ export default function EditTemplatePage({ params }: EditTemplatePageProps) {
     return (
       <div className="studio-page studio-loading">
         Loading template editor...
+      </div>
+    );
+  }
+
+  if (!studioV2Enabled) {
+    return (
+      <div className="studio-page studio-error-page">
+        <h1 className="studio-error-page__title">Template Studio V2 Nonaktif</h1>
+        <p className="studio-error-page__text">
+          Fitur Template Studio V2 saat ini dimatikan secara default (TEMPLATE_STUDIO_V2=false).
+        </p>
+        <button
+          type="button"
+          className="studio-btn studio-btn--secondary"
+          onClick={() => router.push('/templates')}
+        >
+          ← Kembali ke Katalog Template
+        </button>
       </div>
     );
   }
@@ -110,7 +176,7 @@ export default function EditTemplatePage({ params }: EditTemplatePageProps) {
   }
 
   return (
-    <TemplateStudio
+    <StudioShell
       mode="edit"
       templateId={template.id}
       userRole={userRole}
@@ -120,6 +186,7 @@ export default function EditTemplatePage({ params }: EditTemplatePageProps) {
         status: template.status,
         config: template.config,
         assets: template.assets,
+        versions: versions ?? undefined,
       }}
     />
   );

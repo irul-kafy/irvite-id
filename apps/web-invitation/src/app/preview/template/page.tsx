@@ -6,9 +6,21 @@ import { normalizeConfig } from '../../../utils/config-normalizer';
 import { buildPreviewData, PREVIEW_UNIQUE_CODE } from '../../../preview/preview-sample-data';
 import {
   parsePreviewMessage,
+  parseStudioHitTest,
+  buildPreviewHitResult,
+  buildPreviewElementRect,
+  buildPreviewKeydown,
+  previewKeyPreventsDefault,
   isTrustedOrigin,
 } from '../../../preview/preview-protocol';
+import { columnWidth, layoutScale } from '../../../renderers/blocks/block-layout';
+import type {
+  ElementTransformEntry,
+  ElementTransformPatch,
+  SelectLayerOptions,
+} from '../../../renderers/blocks/BlocksRenderer';
 import type { PublicInvitationResponse } from '../../../types/public-invitation';
+import { reusePreviewAssetUrls, type PreviewAssetUrlCache } from '../../../preview/preview-asset-urls';
 import './preview.css';
 
 // Trusted admin origin — resolved at build time from env, with safe production fallback.
@@ -20,6 +32,37 @@ const TRUSTED_ADMIN_ORIGIN =
 
 type Status = 'waiting' | 'ready' | 'error';
 
+function postToParent(message: object) {
+  if (typeof window === 'undefined' || !window.parent || window.parent === window) return;
+  try {
+    window.parent.postMessage(message, TRUSTED_ADMIN_ORIGIN);
+  } catch {
+    // ignore
+  }
+}
+
+/** Block under a viewport point and the point's y inside it in design px. */
+function hitTestBlock(clientX: number, clientY: number): { blockId: string | null; yPx: number } {
+  const hit = document.elementFromPoint(clientX, clientY);
+  const blockEl = hit instanceof Element ? hit.closest<HTMLElement>('[data-block-id]') : null;
+  const blockId = blockEl?.dataset.blockId;
+  if (!blockEl || !blockId) return { blockId: null, yPx: 0 };
+  const scale = layoutScale(columnWidth(window.innerWidth));
+  const yPx = (clientY - blockEl.getBoundingClientRect().top) / (scale > 0 ? scale : 1);
+  return { blockId, yPx: Number.isFinite(yPx) ? Math.max(0, yPx) : 0 };
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  return target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT';
+}
+
+function findElementNode(elementId: string): HTMLElement | null {
+  const escaped = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(elementId) : elementId.replace(/["\\]/g, '');
+  return document.querySelector<HTMLElement>(`[data-element-id="${escaped}"]`);
+}
+
 export default function PreviewTemplatePage() {
   const [status, setStatus] = useState<Status>('waiting');
 
@@ -29,11 +72,15 @@ export default function PreviewTemplatePage() {
   const [previewFocus, setPreviewFocus] = useState<'cover' | 'page'>('cover');
   const [replayNonce, setReplayNonce] = useState<number>(0);
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
+  const [selectedLayerIds, setSelectedLayerIds] = useState<string[]>([]);
+  const [layoutLocked, setLayoutLocked] = useState<boolean>(false);
   const [scrollToSectionId, setScrollToSectionId] = useState<string | null>(null);
+  const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
+  const [scrollToBlockId, setScrollToBlockId] = useState<string | null>(null);
 
   // Ref for source-window verification — iframe parent is window.parent
   const expectedSourceRef = useRef<WindowProxy | null>(null);
-  const assetUrlsRef = useRef<string[]>([]);
+  const assetUrlsRef = useRef<PreviewAssetUrlCache>(new Map());
 
   const handleMessage = useCallback(
     (event: MessageEvent) => {
@@ -48,6 +95,14 @@ export default function PreviewTemplatePage() {
         return;
       }
 
+      // 3a. Studio drop hit test: answer with the block under the point.
+      const hitTest = parseStudioHitTest(event.data);
+      if (hitTest) {
+        const res = hitTestBlock(hitTest.clientX, hitTest.clientY);
+        postToParent(buildPreviewHitResult(res.blockId, res.yPx));
+        return;
+      }
+
       // 3. Parse and validate message structure
       const msg = parsePreviewMessage(event.data);
       if (!msg) {
@@ -58,15 +113,14 @@ export default function PreviewTemplatePage() {
       // 4. normalizeConfig provides the safety layer — any malformed config
       //    degrades gracefully to defaults without throwing.
       const safeConfig = normalizeConfig(msg.payload.config);
-      for (const url of assetUrlsRef.current) URL.revokeObjectURL(url);
-      const assets = (msg.payload.assets ?? []).map((asset, index) => ({
-        id: `preview-asset-${index}`,
-        slot: asset.slot,
-        order: asset.order,
-        mimeType: asset.blob.type,
-        src: URL.createObjectURL(asset.blob),
-      }));
-      assetUrlsRef.current = assets.map((asset) => asset.src);
+      // Unchanged assets keep their object URL, so a playing video isn't reloaded on every edit.
+      const { assets, cache } = reusePreviewAssetUrls(
+        assetUrlsRef.current,
+        msg.payload.assets ?? [],
+        (blob) => URL.createObjectURL(blob),
+        (url) => URL.revokeObjectURL(url),
+      );
+      assetUrlsRef.current = cache;
 
       setPreviewData({
         ...sampleData,
@@ -85,8 +139,22 @@ export default function PreviewTemplatePage() {
       if (msg.payload.selectedLayerId !== undefined) {
         setSelectedLayerId(msg.payload.selectedLayerId ?? null);
       }
+      if (msg.payload.selectedLayerIds !== undefined) {
+        setSelectedLayerIds(msg.payload.selectedLayerIds);
+      } else if (msg.payload.selectedLayerId !== undefined) {
+        setSelectedLayerIds(msg.payload.selectedLayerId ? [msg.payload.selectedLayerId] : []);
+      }
+      if (msg.payload.layoutLocked !== undefined) {
+        setLayoutLocked(msg.payload.layoutLocked);
+      }
       if (msg.payload.scrollToSectionId !== undefined) {
         setScrollToSectionId(msg.payload.scrollToSectionId ?? null);
+      }
+      if (msg.payload.selectedBlockId !== undefined) {
+        setSelectedBlockId(msg.payload.selectedBlockId ?? null);
+      }
+      if (msg.payload.scrollToBlockId !== undefined) {
+        setScrollToBlockId(msg.payload.scrollToBlockId ?? null);
       }
 
       setStatus('ready');
@@ -112,9 +180,102 @@ export default function PreviewTemplatePage() {
 
     return () => {
       window.removeEventListener('message', handleMessage);
-      for (const url of assetUrlsRef.current) URL.revokeObjectURL(url);
+      for (const url of assetUrlsRef.current.values()) URL.revokeObjectURL(url);
+      assetUrlsRef.current = new Map();
     };
   }, [handleMessage]);
+
+  // Selected element rect → studio (floating toolbar). Re-posted after renders, on
+  // scroll/resize (rAF-throttled) and once more after enter animations settle.
+  // While an element is being dragged the rect is posted as null to hide the toolbar.
+  useEffect(() => {
+    const activeIds =
+      selectedLayerIds.length > 0 ? selectedLayerIds : selectedLayerId ? [selectedLayerId] : [];
+    const primaryId = activeIds[0] ?? null;
+    if (!primaryId || status !== 'ready') return;
+    let frame = 0;
+    let dragging = false;
+    const post = () => {
+      frame = 0;
+      if (dragging) return;
+      const scale = layoutScale(columnWidth(window.innerWidth));
+      const heights: Record<string, number> = {};
+      let minL = Infinity;
+      let minT = Infinity;
+      let maxR = -Infinity;
+      let maxB = -Infinity;
+      for (const id of activeIds) {
+        const node = findElementNode(id);
+        // Rendered height in design px (offsetHeight ignores rotation): text has no heightPx.
+        if (node && node.offsetHeight > 0 && scale > 0) heights[id] = node.offsetHeight / scale;
+        const r = node?.getBoundingClientRect();
+        if (r && r.width > 0 && r.height > 0) {
+          minL = Math.min(minL, r.left);
+          minT = Math.min(minT, r.top);
+          maxR = Math.max(maxR, r.right);
+          maxB = Math.max(maxB, r.bottom);
+        }
+      }
+      const rect =
+        Number.isFinite(minL) && maxR > minL && maxB > minT
+          ? { x: minL, y: minT, width: maxR - minL, height: maxB - minT }
+          : null;
+      postToParent(buildPreviewElementRect(primaryId, rect, heights));
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(post);
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target instanceof Element ? e.target.closest('[data-element-id]') : null;
+      const hitId = target?.getAttribute('data-element-id');
+      if (!hitId || !activeIds.includes(hitId)) return;
+      dragging = true;
+      postToParent(buildPreviewElementRect(primaryId, null));
+    };
+    const onPointerUp = () => {
+      if (!dragging) return;
+      dragging = false;
+      schedule();
+    };
+    schedule();
+    const settle = window.setTimeout(schedule, 900);
+    window.addEventListener('scroll', schedule, { capture: true, passive: true });
+    window.addEventListener('resize', schedule);
+    window.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('pointerup', onPointerUp, true);
+    window.addEventListener('pointercancel', onPointerUp, true);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      window.clearTimeout(settle);
+      window.removeEventListener('scroll', schedule, { capture: true });
+      window.removeEventListener('resize', schedule);
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('pointerup', onPointerUp, true);
+      window.removeEventListener('pointercancel', onPointerUp, true);
+    };
+  }, [selectedLayerId, selectedLayerIds, status, previewData, previewFocus, replayNonce]);
+
+  // Studio shortcuts while focus is inside this iframe (after a canvas click): forward them.
+  const hasSelection = selectedLayerIds.length > 0 || Boolean(selectedLayerId);
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const msg = buildPreviewKeydown({
+        key: e.key,
+        ctrlKey: e.ctrlKey,
+        metaKey: e.metaKey,
+        shiftKey: e.shiftKey,
+        altKey: e.altKey,
+        targetIsEditable: isEditableTarget(e.target),
+      });
+      if (!msg) return;
+      // Text the user selected in the preview keeps the browser's own copy.
+      if (msg.key === 'c' && (window.getSelection()?.toString() ?? '') !== '') return;
+      if (previewKeyPreventsDefault(msg, hasSelection)) e.preventDefault();
+      postToParent(msg);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [hasSelection]);
 
   if (status === 'error') {
     return (
@@ -124,18 +285,33 @@ export default function PreviewTemplatePage() {
     );
   }
 
-      const handleSelectLayer = (layerId: string | null) => {
-        setSelectedLayerId(layerId);
+      const handleSelectLayer = (layerId: string | null, opts?: SelectLayerOptions) => {
+        if (!opts?.shiftKey) {
+          setSelectedLayerId(layerId);
+        }
         if (window.parent && window.parent !== window && TRUSTED_ADMIN_ORIGIN) {
           try {
             window.parent.postMessage(
-              { type: 'PREVIEW_LAYER_SELECTED', version: 1, layerId },
+              {
+                type: 'PREVIEW_LAYER_SELECTED',
+                version: 1,
+                layerId,
+                shiftKey: Boolean(opts?.shiftKey),
+                memberOnly: Boolean(opts?.memberOnly),
+              },
               TRUSTED_ADMIN_ORIGIN,
             );
           } catch {
             // ignore
           }
         }
+      };
+
+      const handleMultiSelect = (blockId: string, elementIds: string[]) => {
+        setSelectedBlockId(blockId);
+        setSelectedLayerIds(elementIds);
+        setSelectedLayerId(elementIds[0] ?? null);
+        postToStudio({ type: 'PREVIEW_MULTI_SELECT', blockId, elementIds });
       };
 
       const handleTransformLayer = (
@@ -154,12 +330,42 @@ export default function PreviewTemplatePage() {
         }
       };
 
+      const postToStudio = (message: Record<string, unknown>) => {
+        if (window.parent && window.parent !== window && TRUSTED_ADMIN_ORIGIN) {
+          try {
+            window.parent.postMessage({ ...message, version: 1 }, TRUSTED_ADMIN_ORIGIN);
+          } catch {
+            // ignore
+          }
+        }
+      };
+
+      const handleSelectBlock = (blockId: string) => {
+        setSelectedBlockId(blockId);
+        postToStudio({ type: 'PREVIEW_BLOCK_SELECTED', blockId });
+      };
+
+      const handleTransformElement = (
+        blockId: string,
+        elementId: string,
+        patch: ElementTransformPatch,
+      ) => {
+        postToStudio({ type: 'PREVIEW_ELEMENT_TRANSFORM', blockId, elementId, patch });
+      };
+
+      const handleTransformElements = (
+        blockId: string,
+        transforms: ElementTransformEntry[],
+      ) => {
+        postToStudio({ type: 'PREVIEW_ELEMENTS_TRANSFORM', blockId, transforms });
+      };
+
       return (
         <div className="preview-host">
           {status === 'waiting' && (
             <div className="preview-state preview-state--waiting" aria-live="polite">
               <div className="preview-state__spinner" aria-hidden="true" />
-              <p className="preview-state__text">Waiting for preview data…</p>
+              <p className="preview-state__text">Menunggu data pratinjau…</p>
             </div>
           )}
 
@@ -176,9 +382,17 @@ export default function PreviewTemplatePage() {
               isPreview={true}
               previewFocus={previewFocus}
               selectedLayerId={selectedLayerId}
+              selectedLayerIds={selectedLayerIds}
+              layoutLocked={layoutLocked}
               scrollToSectionId={scrollToSectionId}
               onSelectLayer={handleSelectLayer}
+              onMultiSelect={handleMultiSelect}
               onTransformLayer={handleTransformLayer}
+              selectedBlockId={selectedBlockId}
+              scrollToBlockId={scrollToBlockId}
+              onSelectBlock={handleSelectBlock}
+              onTransformElement={handleTransformElement}
+              onTransformElements={handleTransformElements}
               mode="PERSONAL"
             />
           </div>

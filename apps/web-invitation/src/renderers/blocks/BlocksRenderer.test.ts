@@ -1,0 +1,872 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// Node test runner: stub CSS imports and next/font (only usable inside Next).
+require.extensions['.css'] = (module: any) => {
+  module.exports = {};
+};
+const fontPath = require.resolve('next/font/google');
+const fakeFont = (name: string) => () => ({ className: `font-${name}` });
+require.cache[fontPath] = {
+  id: fontPath,
+  filename: fontPath,
+  loaded: true,
+  exports: {
+    Inter: fakeFont('inter'),
+    Playfair_Display: fakeFont('playfair'),
+    Lora: fakeFont('lora'),
+    Montserrat: fakeFont('montserrat'),
+  },
+} as any;
+
+import { before, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+let GenericTheme: typeof import('../themes/generic').default;
+let BlocksRenderer: typeof import('./BlocksRenderer').BlocksRenderer;
+let resolveBindingText: typeof import('./bindings').resolveBindingText;
+let normalizeConfig: typeof import('../../utils/config-normalizer').normalizeConfig;
+
+before(async () => {
+  GenericTheme = (await import('../themes/generic')).default;
+  BlocksRenderer = (await import('./BlocksRenderer')).BlocksRenderer;
+  resolveBindingText = (await import('./bindings')).resolveBindingText;
+  normalizeConfig = (await import('../../utils/config-normalizer')).normalizeConfig;
+});
+
+const FIXTURE_DIR = path.join(__dirname, '__fixtures__');
+
+/** Countdown values depend on "now"; everything else is deterministic. */
+function stabilize(html: string): string {
+  return html.replace(/(gt-countdown__value">)\d+/g, '$1#');
+}
+
+function matchFixture(name: string, html: string) {
+  const file = path.join(FIXTURE_DIR, `${name}.html`);
+  const stable = stabilize(html).replace(/\r\n/g, '\n');
+  if (process.env.UPDATE_FIXTURES === '1' || !existsSync(file)) {
+    writeFileSync(file, stable, 'utf8');
+  }
+  assert.equal(stable, readFileSync(file, 'utf8').replace(/\r\n/g, '\n'));
+}
+
+const baseEvent = {
+  title: 'Pernikahan Raka & Sinta',
+  description: 'Deskripsi acara',
+  eventDate: '2026-10-18T00:00:00Z',
+  locationDetails: 'Gedung Serbaguna, Jakarta',
+  slug: 'raka-sinta',
+  content: {
+    partnerOneName: 'Raka',
+    partnerTwoName: 'Sinta',
+    timeZone: 'Asia/Makassar',
+    ceremonies: [
+      { title: 'Akad', startDateTime: '2026-10-18T08:30', venue: 'Masjid Agung', address: 'Jl. Merdeka 1' },
+    ],
+    giftAccounts: [{ bankName: 'BCA', accountNumber: '123', accountName: 'Raka' }],
+  },
+};
+
+const assets = [
+  { slot: 'background', src: '/templates/bg.jpg', order: 0, mimeType: 'image/jpeg' },
+  { slot: 'ornament', src: '/templates/orn0.png', order: 0, mimeType: 'image/png' },
+  { slot: 'image', src: '/templates/img0.jpg', order: 0, mimeType: 'image/jpeg' },
+];
+
+const legacyConfig = {
+  version: 1,
+  theme: { primaryColor: '#7a1f3d', secondaryColor: '#555555', backgroundColor: '#fff8f0', textColor: '#222222' },
+  typography: { headingFont: 'PLAYFAIR_DISPLAY', bodyFont: 'LORA' },
+  sections: [
+    { id: 'hero', enabled: true, order: 1, variant: 'default' },
+    { id: 'eventDetails', enabled: true, order: 2, variant: 'default' },
+    { id: 'location', enabled: true, order: 3, variant: 'default' },
+    { id: 'greeting', enabled: true, order: 4, variant: 'default' },
+    { id: 'rsvp', enabled: true, order: 5, variant: 'default' },
+    { id: 'gallery', enabled: true, order: 6, variant: 'default' },
+    { id: 'guestQr', enabled: true, order: 7, variant: 'default' },
+    { id: 'countdown', enabled: true, order: 8, variant: 'default' },
+    { id: 'closing', enabled: true, order: 9, variant: 'default' },
+  ],
+};
+
+const legacyCanvasConfig = {
+  ...legacyConfig,
+  canvasElements: [
+    { id: 'c1', kind: 'text', label: 'Judul', scope: 'cover', x: 50, y: 30, width: 80, zIndex: 2, opacity: 1, bindingKey: 'coupleTitle' },
+    { id: 'c2', kind: 'button', label: 'Buka', scope: 'cover', x: 50, y: 80, width: 50, zIndex: 3, opacity: 1, buttonAction: 'open-cover', text: 'Buka' },
+    { id: 'p1', kind: 'photoFrame', label: 'Foto', scope: 'page', x: 50, y: 20, width: 60, zIndex: 1, opacity: 1 },
+    { id: 'p2', kind: 'text', label: 'Intro', scope: 'page', x: 50, y: 60, width: 80, zIndex: 1, opacity: 1, bindingKey: 'introText' },
+    { id: 'p3', kind: 'ornament', label: 'Orn', scope: 'page', x: 10, y: 10, width: 20, zIndex: 1, opacity: 1, assetOrder: 0 },
+  ],
+};
+
+function render(props: Record<string, unknown>) {
+  return renderToStaticMarkup(React.createElement(GenericTheme, props as any));
+}
+
+describe('GenericTheme legacy output is unchanged', () => {
+  it('default config, public mode (cover shown)', () => {
+    matchFixture(
+      'legacy-default-public',
+      render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config: null } } }),
+    );
+  });
+
+  it('full legacy config, preview, personal guest', () => {
+    matchFixture(
+      'legacy-full-preview',
+      render({
+        data: {
+          event: baseEvent,
+          template: { themeCode: 'GENERIC', config: legacyConfig, assets },
+          media: [],
+          guest: { name: 'Budi', customGreeting: 'Halo', maxPax: 2 },
+          invitation: { customMessage: 'Datang ya' },
+          rsvp: { response: 'PENDING', pax: null, canRespond: true },
+        },
+        uniqueCode: 'abc123',
+        isPreview: true,
+        mode: 'PERSONAL',
+      }),
+    );
+  });
+
+  it('legacy canvas config, cover and page', () => {
+    const data = {
+      event: baseEvent,
+      template: { themeCode: 'GENERIC', config: legacyCanvasConfig, assets },
+      media: [],
+    };
+    matchFixture('legacy-canvas-cover', render({ data, isPreview: true, previewFocus: 'cover' }));
+    matchFixture('legacy-canvas-page', render({ data, isPreview: true, previewFocus: 'page', selectedLayerId: 'p2' }));
+  });
+});
+
+// ── Blocks mode ──────────────────────────────────────────────────────────────
+
+function textEl(id: string, extra: Record<string, unknown> = {}) {
+  return { id, kind: 'text', label: id, scope: 'page', positionMode: 'flow', x: 0, y: 0, width: 390, zIndex: 1, opacity: 1, ...extra };
+}
+
+function blocksConfig(blocks: unknown[]) {
+  return { ...legacyConfig, layoutMode: 'blocks', blocks };
+}
+
+function blockHtml(html: string, id: string): string {
+  const start = html.indexOf(`data-block-id="${id}"`);
+  assert.ok(start >= 0, `block ${id} rendered`);
+  const next = html.indexOf('data-block-id="', start + 1);
+  return html.slice(start, next < 0 ? undefined : next);
+}
+
+const coverBlock = {
+  id: 'cv',
+  kind: 'cover',
+  label: 'Sampul',
+  height: { mode: 'screen' },
+  elements: [textEl('title', { bindingKey: 'coupleTitle', positionMode: 'free', x: 20, y: 300, width: 350 })],
+};
+
+describe('GenericTheme blocks branch', () => {
+  it('renders cover then greeting as data-block-id sections in order', () => {
+    const html = render({
+      data: { event: baseEvent, template: { themeCode: 'GENERIC', config: blocksConfig([coverBlock, { id: 'gr', kind: 'greeting', label: 'Salam', elements: [textEl('t1', { text: 'Halo semua' })] }]), assets } },
+    });
+    const ids = [...html.matchAll(/data-block-id="([^"]+)"/g)].map((m) => m[1]);
+    assert.deepEqual(ids, ['cv', 'gr']);
+    assert.match(html, /<section[^>]*data-block-id="cv"[^>]*id="blk-cv"|<section[^>]*id="blk-cv"[^>]*data-block-id="cv"/);
+    assert.match(html, /Halo semua/);
+    assert.doesNotMatch(html, /gt-hero|gt-rsvp-qr-section/);
+  });
+
+  it('omits hidden blocks in public mode and dims them in preview', () => {
+    const config = blocksConfig([coverBlock, { id: 'hb', kind: 'custom', label: 'X', hidden: true, elements: [textEl('t', { text: 'Rahasia' })] }]);
+    const pub = render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config, assets } } });
+    assert.doesNotMatch(pub, /data-block-id="hb"/);
+    assert.doesNotMatch(pub, /Rahasia/);
+    const prev = render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config, assets } }, isPreview: true });
+    assert.match(blockHtml(prev, 'hb'), /Disembunyikan/);
+  });
+
+  it('coupleTitle binding shows the couple of the event', () => {
+    const html = render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config: blocksConfig([coverBlock]), assets } } });
+    assert.match(blockHtml(html, 'cv'), /Raka &amp; Sinta/);
+  });
+
+  it('partnerOneName with empty content falls back to fallbackText', () => {
+    const event = { ...baseEvent, content: {} };
+    const config = blocksConfig([coverBlock, { id: 'c2', kind: 'custom', label: 'C', elements: [textEl('p1', { bindingKey: 'partnerOneName', fallbackText: 'Mempelai Pria', text: 'abaikan' })] }]);
+    const html = render({ data: { event, template: { themeCode: 'GENERIC', config, assets } } });
+    assert.match(blockHtml(html, 'c2'), /Mempelai Pria/);
+    assert.doesNotMatch(blockHtml(html, 'c2'), /abaikan/);
+  });
+
+  it('missing imageAssetOrder falls back to the block color (no broken img)', () => {
+    const config = blocksConfig([
+      coverBlock,
+      { id: 'im', kind: 'custom', label: 'Foto', elements: [textEl('t', { text: 'isi' })], background: { type: 'image', imageAssetOrder: 5, color: '#123456', fit: 'cover' } },
+    ]);
+    const html = render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config, assets } } });
+    const block = blockHtml(html, 'im');
+    assert.doesNotMatch(block, /<img/);
+    assert.match(block, /background-color:#123456/);
+  });
+
+  it('existing image asset renders an <img>; first block after cover is eager', () => {
+    const config = blocksConfig([
+      coverBlock,
+      { id: 'a', kind: 'custom', label: 'A', elements: [], background: { type: 'image', imageAssetOrder: 0, fit: 'contain' } },
+      { id: 'b', kind: 'custom', label: 'B', elements: [], background: { type: 'image', imageAssetOrder: 0, fit: 'cover', overlay: { direction: 'bottom', color: '#000000', opacity: 0.5, reach: 60 } } },
+    ]);
+    const html = render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config, assets } } });
+    assert.match(blockHtml(html, 'a'), /<img[^>]*src="\/templates\/img0.jpg"[^>]*loading="eager"|<img[^>]*loading="eager"[^>]*src="\/templates\/img0.jpg"/);
+    assert.match(blockHtml(html, 'a'), /object-fit:contain/);
+    assert.match(blockHtml(html, 'b'), /loading="lazy"/);
+    assert.match(blockHtml(html, 'b'), /linear-gradient\(to top, rgba\(0, 0, 0, 0.5\) 0%, transparent 60%\)/);
+  });
+
+  it('widget elements render the GenericTheme widget; widgets without data render nothing', () => {
+    const config = blocksConfig([
+      coverBlock,
+      { id: 'w', kind: 'eventDetails', label: 'Acara', elements: [
+        { ...textEl('wd'), kind: 'widget', widgetKey: 'eventDetails' },
+        { ...textEl('wg'), kind: 'widget', widgetKey: 'gallery' },
+      ] },
+    ]);
+    const html = render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config, assets }, media: [] } });
+    const block = blockHtml(html, 'w');
+    assert.match(block, /gt-event-details/);
+    assert.doesNotMatch(block, /gt-gallery/);
+    assert.doesNotMatch(block, /data-element-id="wg"/);
+  });
+
+  it('gallery widget without galleryLayout renders byte-identical legacy markup', () => {
+    const config = blocksConfig([
+      coverBlock,
+      { id: 'gl', kind: 'gallery', label: 'Galeri', elements: [
+        { ...textEl('g1'), kind: 'widget', widgetKey: 'gallery', sampleImageOrders: [0] },
+      ] },
+    ]);
+    const media = [
+      { type: 'PHOTO', order: 0, src: '/media/a.jpg' },
+      { type: 'VIDEO', order: 1, src: '/media/b.mp4' },
+      { type: 'PHOTO', order: 2, src: '/media/c.jpg' },
+    ];
+    const pub = render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config, assets }, media }, isOpened: true });
+    matchFixture('blocks-gallery-legacy-public', blockHtml(pub, 'gl'));
+    const prev = render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config, assets }, media: [] }, isPreview: true });
+    matchFixture('blocks-gallery-legacy-preview', blockHtml(prev, 'gl'));
+  });
+
+  describe('gallery widget with galleryLayout', () => {
+    const galleryCfg = (extra: Record<string, unknown>) =>
+      blocksConfig([
+        coverBlock,
+        { id: 'gl', kind: 'gallery', label: 'Galeri', elements: [
+          { ...textEl('g1'), kind: 'widget', widgetKey: 'gallery', ...extra },
+        ] },
+      ]);
+    const renderGl = (extra: Record<string, unknown>, opts: { isPreview?: boolean; media?: unknown[] } = {}) =>
+      blockHtml(
+        render({
+          data: { event: baseEvent, template: { themeCode: 'GENERIC', config: galleryCfg(extra), assets }, media: opts.media ?? [] },
+          isPreview: opts.isPreview ?? false,
+          isOpened: true,
+        }),
+        'gl',
+      );
+
+    it('preview grid3 shows resolvable sample photos as lazy buttons', () => {
+      const html = renderGl({ galleryLayout: 'grid3', sampleImageOrders: [0, 7] }, { isPreview: true });
+      assert.match(html, /gt-gallery__grid--grid3/);
+      const cells = html.match(/<button type="button" class="gt-gallery__cell"/g) ?? [];
+      assert.equal(cells.length, 1);
+      assert.match(html, /<img[^>]*src="\/templates\/img0.jpg"/);
+      assert.match(html, /alt="Foto galeri 1"/);
+      assert.match(html, /loading="lazy"/);
+      assert.match(html, /decoding="async"/);
+      assert.match(html, /<h2 class="gt-section-title font-playfair"[^>]*>Galeri<\/h2>/);
+      assert.doesNotMatch(html, /media-gallery|gt-gallery-placeholder/);
+    });
+
+    it('preview without resolvable samples shows placeholderCount placeholder cells', () => {
+      const html = renderGl({ galleryLayout: 'grid3', sampleImageOrders: [9] }, { isPreview: true });
+      assert.equal((html.match(/gt-gallery__cell--placeholder/g) ?? []).length, 6);
+      assert.doesNotMatch(html, /<img/);
+      assert.equal((renderGl({ galleryLayout: 'grid2' }, { isPreview: true }).match(/gt-gallery__cell--placeholder/g) ?? []).length, 4);
+    });
+
+    it('public page uses gallery-slot PHOTO media only and renders nothing without photos', () => {
+      const media = [
+        { type: 'PHOTO', slot: 'gallery', order: 0, src: '/media/a.jpg' },
+        { type: 'VIDEO', slot: 'gallery', order: 1, src: '/media/b.mp4' },
+      ];
+      const html = renderGl({ galleryLayout: 'grid2', sampleImageOrders: [0] }, { media });
+      assert.match(html, /src="\/api-proxy\/media\/a.jpg"/);
+      assert.doesNotMatch(html, /b\.mp4|<video|templates\/img0/);
+      const empty = renderGl({ galleryLayout: 'grid2' }, { media: [media[1]] });
+      assert.doesNotMatch(empty, /gt-gallery|data-element-id="g1"/);
+    });
+
+    it('public page never shows QRIS, hero or slotless photos in a layout gallery', () => {
+      const media = [
+        { type: 'PHOTO', slot: 'qris', order: 0, src: '/media/qris.png' },
+        { type: 'PHOTO', slot: 'hero', order: 1, src: '/media/hero.jpg' },
+        { type: 'PHOTO', order: 2, src: '/media/loose.jpg' },
+        { type: 'PHOTO', slot: 'gallery', order: 3, src: '/media/g1.jpg' },
+      ];
+      const html = renderGl({ galleryLayout: 'grid2' }, { media });
+      assert.match(html, /src="\/api-proxy\/media\/g1.jpg"/);
+      assert.doesNotMatch(html, /qris\.png|hero\.jpg|loose\.jpg/);
+      assert.equal((html.match(/<button type="button" class="gt-gallery__cell"/g) ?? []).length, 1);
+      const onlyOthers = renderGl({ galleryLayout: 'grid2' }, { media: media.slice(0, 3) });
+      assert.doesNotMatch(onlyOthers, /gt-gallery/);
+    });
+
+    it('a blank title renders no heading', () => {
+      const html = renderGl({ galleryLayout: 'grid2', galleryTitle: '  ', sampleImageOrders: [0] }, { isPreview: true });
+      assert.doesNotMatch(html, /<h2/);
+      assert.match(html, /gt-gallery__grid--grid2/);
+    });
+
+    it('title, gap, radius and aspect come from settings', () => {
+      const html = renderGl(
+        { galleryLayout: 'grid2', galleryAspect: '16:9', galleryGapPx: 4, galleryRadiusPx: 0, galleryTitle: 'Momen Kami', sampleImageOrders: [0] },
+        { isPreview: true },
+      );
+      assert.match(html, />Momen Kami<\/h2>/);
+      assert.match(html, /--gt-gallery-gap:4px/);
+      assert.match(html, /--gt-gallery-radius:0px/);
+      assert.match(html, /--gt-gallery-aspect:16 \/ 9/);
+      const noTitle = renderGl({ galleryLayout: 'grid2', galleryShowTitle: false, sampleImageOrders: [0] }, { isPreview: true });
+      assert.doesNotMatch(noTitle, /<h2/);
+    });
+
+    it('masonry uses original aspect', () => {
+      const masonry = renderGl({ galleryLayout: 'masonry', galleryAspect: '1:1', sampleImageOrders: [0] }, { isPreview: true });
+      assert.match(masonry, /gt-gallery__grid--masonry/);
+      assert.match(masonry, /--gt-gallery-aspect:auto/);
+    });
+
+    describe('slide layouts', () => {
+      const photoMedia = (n: number) =>
+        Array.from({ length: n }, (_, i) => ({ type: 'PHOTO', slot: 'gallery', order: i, src: `/media/p${i}.jpg` }));
+      const count = (html: string, re: RegExp) => (html.match(re) ?? []).length;
+
+      it('slide: horizontal scroll-snap track, one photo per page, dots and arrows', () => {
+        const html = renderGl({ galleryLayout: 'slide' }, { media: photoMedia(3) });
+        assert.doesNotMatch(html, /gt-gallery__grid/);
+        assert.match(html, /class="gt-gallery__track gt-gallery__track--x"/);
+        assert.equal(count(html, /class="gt-gallery__page"/g), 3);
+        assert.equal(count(html, /<button type="button" class="gt-gallery__cell"/g), 3);
+        assert.match(html, /--gt-gallery-aspect:4 \/ 5/);
+        assert.match(html, /loading="lazy"/);
+        for (const n of [1, 2, 3]) assert.match(html, new RegExp(`<button[^>]*aria-label="Ke foto ${n}"`));
+        assert.match(html, /<button[^>]*aria-label="Foto sebelumnya"/);
+        assert.match(html, /<button[^>]*aria-label="Foto berikutnya"/);
+        assert.match(html, /aria-label="Ke foto 1"[^>]*aria-current="true"|aria-current="true"[^>]*aria-label="Ke foto 1"/);
+        // The first-page arrow stays focusable: aria-disabled, never the disabled attribute.
+        assert.match(html, /aria-label="Foto sebelumnya" aria-disabled="true"/);
+        assert.doesNotMatch(html, /aria-label="Foto berikutnya" aria-disabled/);
+        assert.doesNotMatch(html, /\sdisabled=""/);
+      });
+
+      it('slide with original aspect shows the whole photo in a 4:5 frame', () => {
+        const html = renderGl({ galleryLayout: 'slide', galleryAspect: 'original' }, { media: photoMedia(2) });
+        assert.match(html, /--gt-gallery-aspect:4 \/ 5/);
+        assert.match(html, /gt-gallery__cell gt-gallery__cell--contain/);
+        const square = renderGl({ galleryLayout: 'slide', galleryAspect: '1:1' }, { media: photoMedia(2) });
+        assert.match(square, /--gt-gallery-aspect:1 \/ 1/);
+        assert.doesNotMatch(square, /gt-gallery__cell--contain/);
+      });
+
+      it('slideDown4 pages 4 photos vertically; slideLeft4 pages 4 tall photos sideways', () => {
+        const down = renderGl({ galleryLayout: 'slideDown4' }, { media: photoMedia(9) });
+        assert.match(down, /gt-gallery__track gt-gallery__track--y/);
+        assert.equal(count(down, /class="gt-gallery__page"/g), 3);
+        assert.match(down, /--gt-gallery-ratio:1\.25/);
+        // slideDown4 pages by dots (on by default) and sideways swipe; arrows stay off by default.
+        assert.equal(count(down, /aria-label="Ke foto \d+"/g), 3);
+        assert.doesNotMatch(down, /Foto sebelumnya/);
+        const left = renderGl({ galleryLayout: 'slideLeft4' }, { media: photoMedia(8) });
+        assert.match(left, /gt-gallery__track gt-gallery__track--x/);
+        assert.equal(count(left, /class="gt-gallery__page"/g), 2);
+        assert.match(left, /--gt-gallery-aspect:1 \/ 2/);
+      });
+
+      it('dots and arrows follow settings and hide with one page', () => {
+        const off = renderGl({ galleryLayout: 'slide', galleryDots: false, galleryArrows: false }, { media: photoMedia(3) });
+        assert.doesNotMatch(off, /Ke foto|Foto sebelumnya|Foto berikutnya/);
+        const one = renderGl({ galleryLayout: 'slideDown4', galleryDots: true, galleryArrows: true }, { media: photoMedia(4) });
+        assert.doesNotMatch(one, /Ke foto|Foto sebelumnya|Foto berikutnya/);
+      });
+
+      it('slidePreview adds a thumbnail strip with the active one marked', () => {
+        const html = renderGl({ galleryLayout: 'slidePreview', galleryDots: false }, { media: photoMedia(3) });
+        assert.equal(count(html, /class="gt-gallery__thumb( gt-gallery__thumb--active)?"/g), 3);
+        assert.equal(count(html, /gt-gallery__thumb--active/g), 1);
+        assert.match(html, /class="gt-gallery__thumb gt-gallery__thumb--active"[^>]*aria-label="Ke foto 1"/);
+        assert.doesNotMatch(renderGl({ galleryLayout: 'slide' }, { media: photoMedia(3) }), /gt-gallery__thumb/);
+      });
+
+      it('preview without photos shows one page of placeholders, no controls', () => {
+        const html = renderGl({ galleryLayout: 'slideDown4' }, { isPreview: true });
+        assert.equal(count(html, /gt-gallery__cell--placeholder/g), 4);
+        assert.equal(count(html, /class="gt-gallery__page"/g), 1);
+        assert.doesNotMatch(html, /Ke foto|Foto sebelumnya|gt-gallery__thumb/);
+      });
+    });
+  });
+
+  it('blocks.css: the slideDown4 track never takes page scroll', () => {
+    const css = readFileSync(path.join(__dirname, 'blocks.css'), 'utf8');
+    const rule = /\.gt-gallery__track--y\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    assert.match(rule, /overflow-y:\s*hidden/);
+    assert.match(rule, /touch-action:\s*pan-y/);
+    assert.doesNotMatch(rule, /overflow-y:\s*auto/);
+  });
+
+  it('blocks.css styles the gallery grids', () => {
+    const css = readFileSync(path.join(__dirname, 'blocks.css'), 'utf8');
+    assert.match(css, /\.gt-gallery__grid--grid3\s*\{[^}]*repeat\(3/);
+    assert.match(css, /\.gt-gallery__grid--masonry\s*\{[^}]*columns:/);
+    assert.match(css, /break-inside:\s*avoid/);
+  });
+
+  it('blocks.css: masonry has no gap after the last cell; slide tracks scroll-snap', () => {
+    const css = readFileSync(path.join(__dirname, 'blocks.css'), 'utf8');
+    assert.match(css, /\.gt-gallery__grid--masonry \.gt-gallery__cell:last-child\s*\{[^}]*margin-bottom:\s*0/);
+    assert.match(css, /\.gt-gallery__track--x\s*\{[^}]*scroll-snap-type:\s*x mandatory/);
+    assert.match(css, /\.gt-gallery__track--y\s*\{[^}]*scroll-snap-type:\s*y mandatory/);
+    assert.match(css, /\.gt-gallery__thumb\s*\{[^}]*width:\s*56px[^}]*height:\s*56px/);
+  });
+
+  it('desktop column is capped at 480px over the theme background', () => {
+    const html = render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config: blocksConfig([coverBlock]), assets } } });
+    assert.match(html, /gt-blocks-page[^>]*background-color:#fff8f0/);
+    assert.match(html, /max-width:480px/);
+  });
+});
+
+describe('BlocksRenderer', () => {
+  const baseProps = {
+    isOpened: true,
+    onOpenCover: () => undefined,
+    renderElement: (el: any) => React.createElement('span', null, `EL:${el.id}`),
+    renderWidget: () => null,
+    resolveImageAsset: () => undefined,
+    themeBackground: '#ffffff',
+    isPreview: false,
+    selectedLayerId: null,
+    selectedBlockId: null,
+    scrollToBlockId: null,
+  };
+
+  function blocksOf(blocks: unknown[]) {
+    return normalizeConfig({ version: 1, layoutMode: 'blocks', blocks }).blocks!;
+  }
+
+  it('positions a bottom-anchored free element inside a screen block (390x844 default)', () => {
+    const blocks = blocksOf([
+      { ...coverBlock, elements: [] },
+      { id: 's', kind: 'custom', label: 'S', height: { mode: 'screen' }, elements: [textEl('btn', { positionMode: 'free', anchorY: 'bottom', x: 45, y: 744, width: 300 })] },
+    ]);
+    const html = renderToStaticMarkup(React.createElement(BlocksRenderer, { ...baseProps, blocks } as any));
+    const block = blockHtml(html, 's');
+    assert.match(block, /height:844px/);
+    assert.match(block, /left:45px;top:744px;width:300px/);
+    assert.match(block, /EL:btn/);
+  });
+
+  it('shows the cover block full-screen until opened, with fallback image when background is none', () => {
+    const blocks = blocksOf([{ ...coverBlock, background: { type: 'none' } }, { id: 'g', kind: 'greeting', label: 'G', elements: [] }]);
+    const closed = renderToStaticMarkup(React.createElement(BlocksRenderer, { ...baseProps, blocks, isOpened: false, fallbackCoverImage: '/templates/bg.jpg' } as any));
+    assert.match(closed, /gt-cover/);
+    assert.match(blockHtml(closed, 'cv'), /\/templates\/bg.jpg/);
+    const opened = renderToStaticMarkup(React.createElement(BlocksRenderer, { ...baseProps, blocks } as any));
+    assert.doesNotMatch(opened, /data-block-id="cv"/);
+    assert.match(opened, /data-block-id="g"/);
+  });
+
+  it('cover with background none and no fallback image uses the dark legacy backdrop, not the theme color', () => {
+    const blocks = blocksOf([{ ...coverBlock, background: { type: 'none' } }, { id: 'g', kind: 'greeting', label: 'G', elements: [] }]);
+    const closed = renderToStaticMarkup(React.createElement(BlocksRenderer, { ...baseProps, blocks, isOpened: false } as any));
+    const coverTag = closed.match(/<div class="gt-cover[^"]*"[^>]*>/)![0];
+    assert.match(coverTag, /#1a1208/);
+    assert.doesNotMatch(coverTag, /#ffffff/);
+  });
+
+  it('cover with background none and a fallback image keeps the image and no dark override', () => {
+    const blocks = blocksOf([{ ...coverBlock, background: { type: 'none' } }, { id: 'g', kind: 'greeting', label: 'G', elements: [] }]);
+    const closed = renderToStaticMarkup(React.createElement(BlocksRenderer, { ...baseProps, blocks, isOpened: false, fallbackCoverImage: '/templates/bg.jpg' } as any));
+    assert.match(blockHtml(closed, 'cv'), /\/templates\/bg.jpg/);
+  });
+
+  it('marks the selected block in preview only', () => {
+    const blocks = blocksOf([coverBlock, { id: 'g', kind: 'greeting', label: 'G', elements: [] }]);
+    const prev = renderToStaticMarkup(React.createElement(BlocksRenderer, { ...baseProps, blocks, isPreview: true, selectedBlockId: 'g' } as any));
+    assert.match(blockHtml(prev, 'g'), /gt-block--selected/);
+    const pub = renderToStaticMarkup(React.createElement(BlocksRenderer, { ...baseProps, blocks, selectedBlockId: 'g' } as any));
+    assert.doesNotMatch(pub, /gt-block--selected/);
+  });
+});
+
+describe('resolveBindingText', () => {
+  const ctx = {
+    coupleTitle: 'Raka & Sinta',
+    partnerOneName: 'Raka',
+    partnerTwoName: '',
+    eventDate: 'Minggu, 18 Oktober 2026',
+    eventTime: '08:30 WITA',
+    locationName: 'Masjid Agung',
+    locationAddress: 'Jl. Merdeka 1',
+    guestName: undefined,
+    introText: '',
+    closingText: undefined,
+  };
+  const el = (bindingKey: string, extra: Record<string, unknown> = {}) => ({ bindingKey, text: 'teks', ...extra }) as any;
+
+  it('resolves new keys and falls back when empty', () => {
+    assert.equal(resolveBindingText(el('partnerOneName'), ctx), 'Raka');
+    assert.equal(resolveBindingText(el('partnerTwoName', { fallbackText: 'Wanita' }), ctx), 'Wanita');
+    assert.equal(resolveBindingText(el('partnerTwoName'), ctx), 'teks');
+    assert.equal(resolveBindingText(el('eventTime'), ctx), '08:30 WITA');
+    assert.equal(resolveBindingText(el('locationName'), ctx), 'Masjid Agung');
+    assert.equal(resolveBindingText(el('locationAddress'), ctx), 'Jl. Merdeka 1');
+  });
+
+  it('keeps legacy key behaviour', () => {
+    assert.equal(resolveBindingText(el('coupleTitle'), ctx), 'Raka & Sinta');
+    assert.equal(resolveBindingText(el('guestName'), ctx), 'Kepada Yth. Tamu Undangan');
+    assert.equal(resolveBindingText(el('introText'), ctx), 'Dengan memohon rahmat dan ridho-Nya, kami mengundang Anda.');
+    assert.equal(resolveBindingText(el('closingText'), ctx), 'Terima kasih atas doa restu Anda.');
+    assert.equal(resolveBindingText(el('none'), ctx), 'teks');
+  });
+});
+
+describe('blocks.css sticky support', () => {
+  const css = readFileSync(path.join(__dirname, 'blocks.css'), 'utf8');
+  const rule = (selector: string) => {
+    const m = css.match(new RegExp(`${selector.replace(/[.-]/g, '\\$&')}\\s*\\{([^}]*)\\}`));
+    assert.ok(m, `rule ${selector} exists`);
+    return m[1];
+  };
+
+  it('exact blocks clip without creating a scroll container', () => {
+    assert.match(rule('.gt-block--exact'), /overflow:\s*clip/);
+    assert.doesNotMatch(css, /overflow:\s*hidden/);
+  });
+
+  it('flow layer fills the block so sticky elements can travel', () => {
+    assert.match(rule('.gt-block__flow'), /flex:\s*1 1 auto/);
+  });
+});
+
+describe('photoFrame render revision', () => {
+  const photo = { ...textEl('ph'), kind: 'photoFrame', positionMode: 'flow', width: 200, heightPx: 260, frameShape: 'circle' };
+  const cfg = (extra: Record<string, unknown>) => ({ ...blocksConfig([coverBlock, { id: 'pb', kind: 'custom', label: 'F', elements: [photo] }]), ...extra });
+  const renderCfg = (config: unknown) => render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config, assets }, media: [] } });
+
+  it('revision 1 keeps the fixed HeroArch; revision 2 renders PhotoFrame without it', () => {
+    const r1 = blockHtml(renderCfg(cfg({})), 'pb');
+    assert.match(r1, /gt-hero__arch/);
+    const r2 = blockHtml(renderCfg(cfg({ renderRevision: 2 })), 'pb');
+    assert.doesNotMatch(r2, /gt-hero__arch/);
+    assert.match(r2, /border-radius:50%/);
+    assert.match(r2, /height:260px/);
+  });
+});
+
+describe('interactive box handles', () => {
+  it('renders 6 handles for text, 8 for photoFrame, 2 for widget (selected, preview)', async () => {
+    const { InteractiveBlockElementBox } = await import('./InteractiveBlockElementBox');
+    const mk = (id: string, kind: string) => ({ id, kind, label: id, positionMode: 'free', x: 20, y: 40, width: 200, heightPx: 100, zIndex: 1, opacity: 1, ...(kind === 'widget' ? { widgetKey: 'rsvp' } : {}) });
+    const blocks = normalizeConfig({
+      version: 1,
+      layoutMode: 'blocks',
+      blocks: [{ id: 'b', kind: 'custom', label: 'B', height: { mode: 'screen' }, elements: [mk('t', 'text'), mk('p', 'photoFrame'), mk('w', 'widget')] }],
+    }).blocks!;
+    const props = {
+      isOpened: true,
+      onOpenCover: () => undefined,
+      renderElement: (el: any) => React.createElement('span', null, `EL:${el.id}`),
+      renderWidget: () => null,
+      resolveImageAsset: () => undefined,
+      themeBackground: '#fff',
+      isPreview: true,
+      selectedBlockId: null,
+      scrollToBlockId: null,
+      blocks,
+      renderFreeElement: (p: any) => React.createElement(InteractiveBlockElementBox, p),
+    };
+    const count = (sel: string) => {
+      const html = renderToStaticMarkup(React.createElement(BlocksRenderer, { ...props, selectedLayerId: sel } as any));
+      const start = html.indexOf(`data-element-id="${sel}"`);
+      const next = html.indexOf('data-element-id=', start + 10);
+      const chunk = html.slice(start, next === -1 ? undefined : next);
+      return (chunk.match(/gt-blk-handle--(?!rotate)[a-z]+/g) ?? []).length;
+    };
+    assert.equal(count('t'), 6);
+    assert.equal(count('p'), 8);
+    assert.equal(count('w'), 2);
+  });
+});
+
+describe('motion and text effects by render revision', () => {
+  const t = textEl('mt', { text: 'Halo', textEffect: 'neon', enterTrigger: 'open', enterEffect: 'fadeInUp', animation: 'float-slow' });
+  const cfg = (extra: Record<string, unknown>) => ({ ...blocksConfig([coverBlock, { id: 'mb', kind: 'custom', label: 'M', elements: [t] }]), ...extra });
+  const renderCfg = (config: unknown) => render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config, assets }, media: [] }, isOpened: true });
+
+  it('revision 1 renders no motion classes or text effect', () => {
+    const h = blockHtml(renderCfg(cfg({})), 'mb');
+    assert.doesNotMatch(h, /gt-enter|gt-anim-layer|data-text-effect|--gt-te/);
+  });
+  it('revision 2 wraps content and sets data-text-effect', () => {
+    const h = blockHtml(renderCfg(cfg({ renderRevision: 2 })), 'mb');
+    assert.match(h, /data-text-effect="neon"/);
+    assert.match(h, /gt-enter gt-enter--fadeInUp/);
+    assert.match(h, /gt-anim-layer--float-slow/);
+  });
+  it('SSR markup of scroll and preview elements carries no hidden/armed state', () => {
+    const sc = { ...t, enterTrigger: 'scroll' };
+    const c = { ...blocksConfig([coverBlock, { id: 'mb', kind: 'custom', label: 'M', elements: [sc] }]), renderRevision: 2 };
+    const pub = blockHtml(render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config: c, assets }, media: [] }, isOpened: true }), 'mb');
+    assert.match(pub, /gt-enter gt-enter--fadeInUp"/);
+    assert.doesNotMatch(pub, /gt-enter--armed|gt-enter--play/);
+    const prev = blockHtml(render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config: c, assets }, media: [] }, isPreview: true }), 'mb');
+    assert.doesNotMatch(prev, /gt-enter--armed/);
+  });
+  it('blocks.css has reduced-motion guard', () => {
+    const css = readFileSync(path.join(__dirname, 'blocks.css'), 'utf8');
+    const block = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
+    assert.match(block, /\.gt-enter[^{]*\{[^}]*opacity:\s*1[^}]*animation:\s*none/);
+  });
+});
+
+describe('video element and video background', () => {
+  const videoAssets = [
+    ...assets,
+    { slot: 'video', src: '/templates/clip0.mp4', order: 0, mimeType: 'video/mp4' },
+    { slot: 'videoPoster', src: '/templates/poster0.jpg', order: 0, mimeType: 'image/jpeg' },
+  ];
+  const videoEl = (extra: Record<string, unknown> = {}) => ({
+    ...textEl('vd'),
+    kind: 'video',
+    positionMode: 'flow',
+    width: 300,
+    heightPx: 170,
+    cornerRadiusPx: 12,
+    videoAssetOrder: 0,
+    ...extra,
+  });
+  const renderBlocks = (blocks: unknown[], extra: Record<string, unknown> = {}) =>
+    render({
+      data: { event: baseEvent, template: { themeCode: 'GENERIC', config: { ...blocksConfig([coverBlock, ...blocks]), renderRevision: 2 }, assets: videoAssets }, media: [] },
+      ...extra,
+    });
+
+  it('a video element renders a lazy poster and a <video> without src or <source>', () => {
+    const html = blockHtml(renderBlocks([{ id: 'vb', kind: 'custom', label: 'V', elements: [videoEl()] }]), 'vb');
+    assert.match(html, /<img[^>]*src="\/templates\/poster0.jpg"[^>]*loading="lazy"|<img[^>]*loading="lazy"[^>]*src="\/templates\/poster0.jpg"/);
+    const video = html.match(/<video[^>]*>/)?.[0];
+    assert.ok(video, 'video tag rendered');
+    assert.doesNotMatch(video, /\ssrc=/);
+    assert.match(video, /preload="none"/);
+    assert.match(video, /playsInline|playsinline/i);
+    assert.doesNotMatch(html, /<source/);
+    assert.doesNotMatch(html, /clip0\.mp4/);
+    assert.match(html, /height:170px/);
+    assert.match(html, /border-radius:12px/);
+    assert.match(html, /overflow:clip/);
+    // autoplay mode has no play button
+    assert.doesNotMatch(html, /Putar video/);
+  });
+
+  it('a tap video shows the "Putar video" button', () => {
+    const html = blockHtml(renderBlocks([{ id: 'vb', kind: 'custom', label: 'V', elements: [videoEl({ videoMode: 'tap' })] }]), 'vb');
+    assert.match(html, /<button[^>]*aria-label="Putar video"/);
+    assert.doesNotMatch(html, /\ssrc="\/templates\/clip0\.mp4"/);
+  });
+
+  it('a block with a video background renders the poster as background fallback, muted, no src', () => {
+    const html = blockHtml(
+      renderBlocks([{ id: 'bg', kind: 'custom', label: 'B', elements: [], background: { type: 'video', videoAssetOrder: 0, color: '#101010', overlay: { direction: 'even', color: '#000000', opacity: 0.4, reach: 100 } } }]),
+      'bg',
+    );
+    assert.match(html, /gt-block__bg/);
+    assert.match(html, /\/templates\/poster0.jpg/);
+    const video = html.match(/<video[^>]*>/)?.[0];
+    assert.ok(video, 'background video tag rendered');
+    assert.doesNotMatch(video, /\ssrc=/);
+    assert.match(video, /muted/);
+    assert.match(video, /loop/);
+    assert.doesNotMatch(html, /clip0\.mp4/);
+    assert.match(html, /gt-block__bg-overlay/);
+  });
+
+  it('a video background whose asset is missing falls back to the block color', () => {
+    const html = blockHtml(
+      renderBlocks([{ id: 'bg', kind: 'custom', label: 'B', elements: [], background: { type: 'video', videoAssetOrder: 2, color: '#123456' } }]),
+      'bg',
+    );
+    assert.doesNotMatch(html, /<video/);
+    assert.match(html, /background-color:#123456/);
+  });
+
+  it('a video element without an asset renders nothing on the public page', () => {
+    const html = blockHtml(renderBlocks([{ id: 'vb', kind: 'custom', label: 'V', elements: [videoEl({ videoAssetOrder: 2 })] }]), 'vb');
+    assert.doesNotMatch(html, /<video/);
+    assert.doesNotMatch(html, /data-element-id="vd"/);
+  });
+
+  it('uploaded video assets resolve through the api proxy', () => {
+    const uploaded = [
+      { slot: 'video', src: '/templates/assets/11111111-1111-1111-1111-111111111111/file', order: 1, mimeType: 'video/webm' },
+      { slot: 'videoPoster', src: '/templates/assets/22222222-2222-2222-2222-222222222222/file', order: 1, mimeType: 'image/jpeg' },
+    ];
+    const html = render({
+      data: { event: baseEvent, template: { themeCode: 'GENERIC', config: { ...blocksConfig([coverBlock, { id: 'vb', kind: 'custom', label: 'V', elements: [videoEl({ videoAssetOrder: 1 })] }]), renderRevision: 2 }, assets: uploaded }, media: [] },
+    });
+    assert.match(blockHtml(html, 'vb'), /\/api-proxy\/templates\/assets\/22222222-2222-2222-2222-222222222222\/file/);
+  });
+});
+
+describe('Fase C1 preview canvas: multi-select, layoutLocked, and OOB badge', () => {
+  const twoFreeBlock = {
+    id: 'c1b',
+    kind: 'custom',
+    label: 'C1',
+    height: { mode: 'fixed', px: 500 },
+    elements: [
+      { id: 'f1', kind: 'shape', label: 'A', scope: 'page', positionMode: 'free', x: 20, y: 20, width: 100, heightPx: 60, zIndex: 1, opacity: 1 },
+      { id: 'f2', kind: 'shape', label: 'B', scope: 'page', positionMode: 'free', x: 340, y: 40, width: 100, heightPx: 60, zIndex: 1, opacity: 1 },
+    ],
+  };
+
+  it('highlights all elements in selectedLayerIds simultaneously', () => {
+    const html = render({
+      isPreview: true,
+      previewFocus: 'page',
+      selectedLayerId: 'f1',
+      selectedLayerIds: ['f1', 'f2'],
+      data: { event: baseEvent, template: { themeCode: 'GENERIC', config: blocksConfig([coverBlock, twoFreeBlock]), assets }, media: [] },
+    });
+    const section = blockHtml(html, 'c1b');
+    assert.match(section, /gt-free-el--selected[^>]*data-element-id="f1"/);
+    assert.match(section, /gt-free-el--selected[^>]*data-element-id="f2"/);
+  });
+
+  it('hides resize/rotate handles when layoutLocked is true', () => {
+    const html = render({
+      isPreview: true,
+      previewFocus: 'page',
+      selectedLayerId: 'f1',
+      selectedLayerIds: ['f1'],
+      layoutLocked: true,
+      data: { event: baseEvent, template: { themeCode: 'GENERIC', config: blocksConfig([coverBlock, twoFreeBlock]), assets }, media: [] },
+    });
+    const section = blockHtml(html, 'c1b');
+    assert.match(section, /gt-free-el--selected[^>]*data-element-id="f1"/);
+    assert.doesNotMatch(section, /gt-blk-handle/);
+  });
+
+  it('renders Keluar batas badge on selected out-of-bounds element in preview only', () => {
+    const html = render({
+      isPreview: true,
+      previewFocus: 'page',
+      selectedLayerId: 'f2',
+      selectedLayerIds: ['f2'],
+      data: { event: baseEvent, template: { themeCode: 'GENERIC', config: blocksConfig([coverBlock, twoFreeBlock]), assets }, media: [] },
+    });
+    const section = blockHtml(html, 'c1b');
+    assert.match(section, /gt-oob-badge/);
+    assert.match(section, /Keluar batas/);
+
+    const insideHtml = render({
+      isPreview: true,
+      previewFocus: 'page',
+      selectedLayerId: 'f1',
+      selectedLayerIds: ['f1'],
+      data: { event: baseEvent, template: { themeCode: 'GENERIC', config: blocksConfig([coverBlock, twoFreeBlock]), assets }, media: [] },
+    });
+    assert.doesNotMatch(blockHtml(insideHtml, 'c1b'), /gt-oob-badge/);
+  });
+});
+
+describe('Fase C1 review fixes: multi-drag followers', () => {
+  it('gives the live drag delta only to the ids being moved, not to locked selected ones (M2)', async () => {
+    const { multiDragDeltaFor } = await import('./BlocksRenderer');
+    const delta = { dx: 5, dy: 6, ids: ['a', 'b'] };
+    assert.equal(multiDragDeltaFor(delta, 'a'), delta);
+    assert.equal(multiDragDeltaFor(delta, 'locked'), null);
+    assert.equal(multiDragDeltaFor(null, 'a'), null);
+  });
+});
+
+describe('Fase C2: library ornaments', () => {
+  const ornamentEl = (extra: Record<string, unknown> = {}) => ({
+    ...textEl('orn'),
+    kind: 'ornament',
+    positionMode: 'free',
+    x: 135,
+    y: 40,
+    width: 120,
+    ...extra,
+  });
+  const renderOrnament = (el: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
+    blockHtml(
+      render({
+        data: {
+          event: baseEvent,
+          template: { themeCode: 'GENERIC', config: blocksConfig([coverBlock, { id: 'ob', kind: 'custom', label: 'O', elements: [el] }]), assets },
+          media: [],
+        },
+        ...extra,
+      }),
+      'ob',
+    );
+
+  it('a known libraryKey renders a recolourable mask div, not an <img>', () => {
+    const html = renderOrnament(ornamentEl({ libraryKey: 'bunga-melati', color: '#8a6d3b' }));
+    assert.match(html, /data-ornament-key="bunga-melati"/);
+    assert.match(html, /mask-image:url\(\/ornaments\/library\/bunga-melati\.svg\)/);
+    assert.match(html, /-webkit-mask-image:url\(\/ornaments\/library\/bunga-melati\.svg\)/);
+    assert.match(html, /background-color:#8a6d3b/);
+    assert.match(html, /aspect-ratio:120 \/ 104/);
+    assert.doesNotMatch(html, /<img/);
+  });
+
+  it('a library ornament without colour uses the theme secondary colour', () => {
+    const html = renderOrnament(ornamentEl({ libraryKey: 'ikon-hati' }));
+    assert.match(html, /background-color:#555555/);
+  });
+
+  it('a library ornament with heightPx fills its box (mask contain keeps the ratio)', () => {
+    const html = renderOrnament(ornamentEl({ libraryKey: 'garis-gelombang', heightPx: 80 }));
+    assert.match(html, /height:80px/);
+    assert.match(html, /mask-size:contain/);
+  });
+
+  it('an ornament without libraryKey still renders the template asset <img>', () => {
+    const html = renderOrnament(ornamentEl({ assetOrder: 0 }));
+    assert.match(html, /<img[^>]*src="\/templates\/orn0.png"/);
+    assert.doesNotMatch(html, /mask-image/);
+  });
+
+  it('a malformed libraryKey renders nothing either (not template ornament 0)', () => {
+    for (const libraryKey of ['Bad Key!', 'x'.repeat(61), 42, '']) {
+      const html = renderOrnament(ornamentEl({ libraryKey, assetOrder: 0 }));
+      assert.doesNotMatch(html, /<img/, String(libraryKey));
+      assert.doesNotMatch(html, /mask-image/, String(libraryKey));
+    }
+  });
+
+  it('an unknown libraryKey renders nothing (not the asset fallback)', () => {
+    const html = renderOrnament(ornamentEl({ libraryKey: 'bunga-tidak-ada', assetOrder: 0 }));
+    assert.doesNotMatch(html, /<img/);
+    assert.doesNotMatch(html, /mask-image/);
+  });
+});

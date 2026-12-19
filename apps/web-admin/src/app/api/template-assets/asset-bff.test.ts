@@ -78,4 +78,71 @@ test('template asset preview proxy', async (t) => {
     assert.equal(response.status, 502);
     assert.deepEqual(await response.json(), { message: 'Invalid asset response' });
   });
+
+  await t.test('times out only while waiting for headers: a slow body is not cut after 15 s', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    let signal: AbortSignal | undefined;
+    t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+      signal = init.signal ?? undefined;
+      return new Response(new Uint8Array([1]), { headers: { 'Content-Type': 'video/mp4' } });
+    });
+    const response = await GET(request, context);
+    assert.equal(response.status, 200);
+    t.mock.timers.tick(60_000);
+    assert.ok(signal, 'a signal was passed');
+    assert.equal(signal!.aborted, false, 'the body stream is not aborted after the headers arrived');
+    assert.deepEqual(new Uint8Array(await response.arrayBuffer()), new Uint8Array([1]));
+  });
+
+  await t.test('answers 504 when the headers do not arrive within 15 s', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    let called!: () => void;
+    const fetchCalled = new Promise<void>((resolve) => { called = resolve; });
+    t.mock.method(globalThis, 'fetch', (_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
+      init.signal!.addEventListener('abort', () => reject(init.signal!.reason));
+      called();
+    }));
+    const pending = GET(request, context);
+    await fetchCalled;
+    t.mock.timers.tick(14_999);
+    t.mock.timers.tick(1);
+    const response = await pending;
+    assert.equal(response.status, 504);
+    assert.deepEqual(await response.json(), { message: 'Asset request timed out' });
+  });
+
+  await t.test('forwards Range and passes back a 206 partial response so videos can seek', async (t) => {
+    let forwardedRange: string | null = null;
+    t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+      forwardedRange = new Headers(init.headers).get('range');
+      return new Response(new Uint8Array([1, 2]), {
+        status: 206,
+        headers: { 'Content-Type': 'video/mp4', 'Content-Length': '2', 'Content-Range': 'bytes 0-1/100', 'Accept-Ranges': 'bytes' },
+      });
+    });
+    const response = await GET(new Request(request.url, { headers: { range: 'bytes=0-1' } }), context);
+    assert.equal(forwardedRange, 'bytes=0-1');
+    assert.equal(response.status, 206);
+    assert.equal(response.headers.get('content-range'), 'bytes 0-1/100');
+    assert.equal(response.headers.get('accept-ranges'), 'bytes');
+    assert.equal(response.headers.get('content-length'), '2');
+  });
+
+  await t.test('passes an unsatisfiable range back as 416 with its Content-Range', async (t) => {
+    t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */100' } }));
+    const response = await GET(new Request(request.url, { headers: { range: 'bytes=500-600' } }), context);
+    assert.equal(response.status, 416);
+    assert.equal(response.headers.get('content-range'), 'bytes */100');
+  });
+
+  await t.test('sends no Range upstream when the browser sends none', async (t) => {
+    let init: RequestInit | undefined;
+    t.mock.method(globalThis, 'fetch', async (_url: string, i: RequestInit) => {
+      init = i;
+      return new Response(new Uint8Array([1]), { headers: { 'Content-Type': 'image/png' } });
+    });
+    const response = await GET(request, context);
+    assert.equal(response.status, 200);
+    assert.equal(new Headers(init!.headers).get('range'), null);
+  });
 });

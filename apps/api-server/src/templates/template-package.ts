@@ -2,20 +2,35 @@ import { BadRequestException } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { TemplateConfigDto } from './dto/template-config.dto';
-import { validateTemplateConfig } from './utils/config-validator';
+import { BLOCK_LIMITS, validateTemplateConfig } from './utils/config-validator';
 import { isBuiltInTemplate } from './sync-templates';
 
 export const TEMPLATE_PACKAGE_LIMITS = {
-  manifestBytes: 64 * 1024,
-  files: 12,
-  totalAssetBytes: 30 * 1024 * 1024,
+  // The manifest carries the whole config, so it must fit the largest blocks
+  // config (256 KB) plus the manifest envelope (name, themeCode, assets).
+  manifestBytes: BLOCK_LIMITS.maxConfigBytesBlocks + 32 * 1024,
+  // A full template: 24 images + 8 ornaments + thumbnail + background + music
+  // + 3 videos + 3 video posters.
+  files: 41,
+  // Every stored asset of one template together, counted on the server.
+  totalAssetBytes: 150 * 1024 * 1024,
   imageBytes: 5 * 1024 * 1024,
-  videoBytes: 8 * 1024 * 1024,
+  // The `video` slot (orders 0-2).
+  videoBytes: 30 * 1024 * 1024,
+  maxVideos: 3,
+  // The legacy template-level `background` slot keeps its old video limit.
+  legacyBackgroundVideoBytes: 8 * 1024 * 1024,
   audioBytes: 10 * 1024 * 1024,
 } as const;
 
 export type TemplateAssetSlot =
-  'thumbnail' | 'background' | 'ornament' | 'music';
+  | 'thumbnail'
+  | 'background'
+  | 'ornament'
+  | 'image'
+  | 'music'
+  | 'video'
+  | 'videoPoster';
 
 export interface TemplatePackageManifest {
   schemaVersion: 1;
@@ -27,7 +42,10 @@ export interface TemplatePackageManifest {
     thumbnail?: string;
     background?: string;
     ornaments?: string[];
+    images?: string[];
     music?: string;
+    videos?: string[];
+    videoPosters?: string[];
   };
 }
 
@@ -43,7 +61,10 @@ const VALID_SLOTS = new Set<TemplateAssetSlot>([
   'thumbnail',
   'background',
   'ornament',
+  'image',
   'music',
+  'video',
+  'videoPoster',
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -57,7 +78,7 @@ export function parseTemplatePackageManifest(
     typeof raw !== 'string' ||
     Buffer.byteLength(raw, 'utf8') > TEMPLATE_PACKAGE_LIMITS.manifestBytes
   ) {
-    throw new BadRequestException('manifest.json exceeds the 64KB limit');
+    throw new BadRequestException('manifest.json exceeds the 288KB limit');
   }
 
   let value: unknown;
@@ -132,7 +153,15 @@ export function parseTemplatePackageManifest(
       !isRecord(value.assets) ||
       Object.keys(value.assets).some(
         (key) =>
-          !['thumbnail', 'background', 'ornaments', 'music'].includes(key),
+          ![
+            'thumbnail',
+            'background',
+            'ornaments',
+            'images',
+            'music',
+            'videos',
+            'videoPosters',
+          ].includes(key),
       )
     )
       throw new BadRequestException('Invalid asset declarations');
@@ -156,6 +185,26 @@ export function parseTemplatePackageManifest(
         ornaments.some((item) => typeof item !== 'string'))
     )
       throw new BadRequestException('At most 8 ornament paths are allowed');
+    const images = value.assets.images;
+    if (
+      images !== undefined &&
+      (!Array.isArray(images) ||
+        images.length > 24 ||
+        images.some((item) => typeof item !== 'string'))
+    )
+      throw new BadRequestException('At most 24 image paths are allowed');
+    const pathList = (input: unknown, label: string): string[] | undefined => {
+      if (input === undefined) return undefined;
+      if (
+        !Array.isArray(input) ||
+        input.length > TEMPLATE_PACKAGE_LIMITS.maxVideos ||
+        input.some((item) => typeof item !== 'string')
+      )
+        throw new BadRequestException(
+          `At most ${TEMPLATE_PACKAGE_LIMITS.maxVideos} ${label} paths are allowed`,
+        );
+      return (input as string[]).map((item) => path(item)!);
+    };
     assets = {
       thumbnail: path(value.assets.thumbnail),
       background: path(value.assets.background),
@@ -163,6 +212,9 @@ export function parseTemplatePackageManifest(
       ornaments: (ornaments as string[] | undefined)?.map((item) =>
         path(item)!,
       ),
+      images: (images as string[] | undefined)?.map((item) => path(item)!),
+      videos: pathList(value.assets.videos, 'video'),
+      videoPosters: pathList(value.assets.videoPosters, 'video poster'),
     };
   }
 
@@ -189,7 +241,9 @@ export function parseTemplateAssetMetadata(
     throw new BadRequestException('Asset metadata is not valid JSON');
   }
   if (!Array.isArray(value) || value.length > TEMPLATE_PACKAGE_LIMITS.files) {
-    throw new BadRequestException('A package can contain at most 12 assets');
+    throw new BadRequestException(
+      `A package can contain at most ${TEMPLATE_PACKAGE_LIMITS.files} assets`,
+    );
   }
 
   const seenFields = new Set<string>();
@@ -214,7 +268,7 @@ export function parseTemplateAssetMetadata(
     if (
       !Number.isSafeInteger(entry.order) ||
       (entry.order as number) < 0 ||
-      (entry.order as number) > 20
+      (entry.order as number) > 23
     ) {
       throw new BadRequestException('Asset order is invalid');
     }
@@ -222,11 +276,21 @@ export function parseTemplateAssetMetadata(
     const slot = entry.slot as TemplateAssetSlot;
     const order = entry.order as number;
     if (
-      (slot === 'ornament' && order > 7) ||
-      (slot !== 'ornament' && order !== 0)
+      (slot === 'video' || slot === 'videoPoster') &&
+      order > TEMPLATE_PACKAGE_LIMITS.maxVideos - 1
     ) {
       throw new BadRequestException(
-        'Only ornaments support multiple assets (maximum 8)',
+        `${slot} order must be between 0 and ${TEMPLATE_PACKAGE_LIMITS.maxVideos - 1}`,
+      );
+    }
+    if (
+      (slot === 'ornament' && order > 7) ||
+      (slot === 'image' && order > 23) ||
+      (!['ornament', 'image', 'video', 'videoPoster'].includes(slot) &&
+        order !== 0)
+    ) {
+      throw new BadRequestException(
+        'Only ornaments (maximum 8) and images (maximum 24) support multiple assets',
       );
     }
     const position = `${slot}:${order}`;
@@ -237,4 +301,44 @@ export function parseTemplateAssetMetadata(
     seenPositions.add(position);
     return { fieldName, slot, order };
   });
+}
+
+export function assertManifestAssetDeclarationsMatch(
+  manifest: TemplatePackageManifest,
+  metadata: ReadonlyArray<TemplateAssetMetadata>,
+): void {
+  const expectedSlots: Array<{ slot: TemplateAssetSlot; order: number }> = [];
+  if (manifest.assets?.thumbnail)
+    expectedSlots.push({ slot: 'thumbnail', order: 0 });
+  if (manifest.assets?.background)
+    expectedSlots.push({ slot: 'background', order: 0 });
+  manifest.assets?.ornaments?.forEach((_, order) =>
+    expectedSlots.push({ slot: 'ornament', order }),
+  );
+  manifest.assets?.images?.forEach((_, order) =>
+    expectedSlots.push({ slot: 'image', order }),
+  );
+  if (manifest.assets?.music) expectedSlots.push({ slot: 'music', order: 0 });
+  manifest.assets?.videos?.forEach((_, order) =>
+    expectedSlots.push({ slot: 'video', order }),
+  );
+  manifest.assets?.videoPosters?.forEach((_, order) =>
+    expectedSlots.push({ slot: 'videoPoster', order }),
+  );
+  if (
+    expectedSlots.length !== metadata.length ||
+    expectedSlots.some(
+      (expected, index) =>
+        !metadata.some(
+          (item) =>
+            item.fieldName === `asset_${index}` &&
+            item.slot === expected.slot &&
+            item.order === expected.order,
+        ),
+    )
+  ) {
+    throw new BadRequestException(
+      'Uploaded assets must match the manifest declarations',
+    );
+  }
 }

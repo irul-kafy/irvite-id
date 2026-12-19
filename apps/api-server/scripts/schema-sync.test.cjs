@@ -9,6 +9,7 @@ const {
   syncOrdersForeignKey,
   syncGuestUniqueIndex,
   importLegacyMasterPricingConfig,
+  backfillTemplateVersions,
   cleanOrphansWithSafety,
   runSchemaReport,
   runSchemaSync,
@@ -762,4 +763,196 @@ test('inspectSchemaState logs warning when information_schema query fails', asyn
   assert.equal(state.existingColumns.size, 0);
   assert.equal(warnings.length, 1);
   assert.ok(warnings[0].includes('Unable to inspect information_schema'));
+});
+
+test('schema-sync includes template_versions table and events.template_version_id column', () => {
+  const tvTable = SCHEMA_STATEMENTS.find((s) => s.id === 'template_versions_table');
+  assert.ok(tvTable, 'template_versions_table step must exist');
+  assert.ok(tvTable.sql.includes('CREATE TABLE IF NOT EXISTS `template_versions`'));
+  assert.ok(tvTable.sql.includes("ENUM('DRAFT', 'IN_REVIEW', 'PUBLISHED', 'ARCHIVED')"));
+
+  const evCol = SCHEMA_STATEMENTS.find((s) => s.id === 'events_template_version_id');
+  assert.ok(evCol, 'events_template_version_id step must exist');
+  assert.ok(evCol.sql.includes('ALTER TABLE `events` ADD COLUMN `template_version_id` VARCHAR(191) NULL'));
+});
+
+test('backfillTemplateVersions executes no writes in dry-run and backfills v1 PUBLISHED + maps events on apply', async () => {
+  const executed = [];
+  const mockPrisma = {
+    $queryRawUnsafe: async (sql) => {
+      if (sql.includes('FROM `templates` t LEFT JOIN `template_versions`')) {
+        return [
+          {
+            id: 'tpl-1',
+            config: { version: 1, theme: { primaryColor: '#19382C' } },
+            created_at: new Date('2026-01-01T00:00:00Z'),
+            updated_at: new Date('2026-01-02T00:00:00Z'),
+          },
+        ];
+      }
+      if (sql.includes('unmapped_events_cnt')) {
+        return [{ unmapped_events_cnt: 3 }];
+      }
+      return [];
+    },
+    $executeRawUnsafe: async (sql, ...params) => {
+      executed.push({ sql, params });
+      return sql.startsWith('UPDATE `events`') ? 3 : 1;
+    },
+  };
+
+  const dry = await backfillTemplateVersions({
+    prisma: mockPrisma,
+    apply: false,
+    logger: silentLogger,
+  });
+  assert.equal(dry.status, 'WOULD_BACKFILL');
+  assert.equal(dry.templatesBackfilled, 1);
+  assert.equal(dry.eventsMapped, 3);
+  assert.equal(executed.length, 0);
+
+  const applied = await backfillTemplateVersions({
+    prisma: mockPrisma,
+    apply: true,
+    logger: silentLogger,
+  });
+  assert.equal(applied.status, 'APPLIED');
+  assert.equal(applied.templatesBackfilled, 1);
+  assert.equal(applied.eventsMapped, 3);
+  assert.equal(executed.length, 2);
+  assert.ok(executed[0].sql.includes('INSERT IGNORE INTO `template_versions`'));
+  assert.equal(executed[0].params[1], 'tpl-1');
+  assert.equal(executed[0].params[2], 'PUBLISHED');
+  assert.ok(executed[1].sql.includes('UPDATE `events` e INNER JOIN `template_versions` tv'));
+});
+
+test('backfillTemplateVersions is idempotent when all templates and events are already backfilled', async () => {
+  let writes = 0;
+  const mockPrisma = {
+    $queryRawUnsafe: async (sql) => {
+      if (sql.includes('unmapped_events_cnt')) return [{ unmapped_events_cnt: 0 }];
+      return [];
+    },
+    $executeRawUnsafe: async () => {
+      writes += 1;
+      return 0;
+    },
+  };
+
+  const res = await backfillTemplateVersions({
+    prisma: mockPrisma,
+    apply: true,
+    logger: silentLogger,
+  });
+  assert.equal(res.status, 'SKIPPED');
+  assert.equal(writes, 0);
+});
+
+test('schema-sync includes Role.TEMPLATE_EDITOR MODIFY COLUMN steps for users.role and activity_logs.actor_role', () => {
+  const usersRoleStep = SCHEMA_STATEMENTS.find(
+    (s) => s.id === 'users_role_template_editor',
+  );
+  assert.ok(usersRoleStep, 'users_role_template_editor step must exist');
+  assert.equal(
+    usersRoleStep.sql,
+    "ALTER TABLE `users` MODIFY COLUMN `role` ENUM('SUPER_ADMIN', 'ADMIN', 'STAFF', 'TEMPLATE_EDITOR') NOT NULL",
+  );
+
+  const activityRoleStep = SCHEMA_STATEMENTS.find(
+    (s) => s.id === 'activity_logs_actor_role_template_editor',
+  );
+  assert.ok(
+    activityRoleStep,
+    'activity_logs_actor_role_template_editor step must exist',
+  );
+  assert.equal(
+    activityRoleStep.sql,
+    "ALTER TABLE `activity_logs` MODIFY COLUMN `actor_role` ENUM('SUPER_ADMIN', 'ADMIN', 'STAFF', 'TEMPLATE_EDITOR') NULL",
+  );
+
+  const activityTableStep = SCHEMA_STATEMENTS.find(
+    (s) => s.id === 'activity_logs_table',
+  );
+  assert.ok(
+    activityTableStep.sql.includes(
+      "ENUM('SUPER_ADMIN', 'ADMIN', 'STAFF', 'TEMPLATE_EDITOR') NULL",
+    ),
+  );
+});
+
+test('runSchemaSync expands users.role ENUM with TEMPLATE_EDITOR preserving existing values/nullability/default and skips when already present', async () => {
+  const executedSql = [];
+  const mockPrismaMissingRole = {
+    $queryRawUnsafe: async (sql) => {
+      if (sql.includes('information_schema.TABLES')) {
+        return [{ TABLE_NAME: 'users' }, { TABLE_NAME: 'activity_logs' }];
+      }
+      if (sql.includes('information_schema.COLUMNS')) {
+        return [
+          {
+            TABLE_NAME: 'users',
+            COLUMN_NAME: 'role',
+            IS_NULLABLE: 'NO',
+            COLUMN_TYPE: "enum('SUPER_ADMIN','ADMIN','STAFF')",
+            COLUMN_DEFAULT: null,
+          },
+          {
+            TABLE_NAME: 'activity_logs',
+            COLUMN_NAME: 'actor_role',
+            IS_NULLABLE: 'YES',
+            COLUMN_TYPE: "enum('SUPER_ADMIN','ADMIN','STAFF','TEMPLATE_EDITOR')",
+            COLUMN_DEFAULT: 'NULL',
+          },
+        ];
+      }
+      if (sql.includes('REFERENTIAL_CONSTRAINTS')) {
+        return [
+          { CONSTRAINT_NAME: 'orders_event_id_fkey', DELETE_RULE: 'SET NULL' },
+        ];
+      }
+      if (sql.includes('master_pricing_configs')) return [{ cnt: 1 }];
+      if (sql.includes('unmapped_events_cnt')) return [{ unmapped_events_cnt: 0 }];
+      return [];
+    },
+    $executeRawUnsafe: async (sql) => {
+      executedSql.push(sql);
+      return 1;
+    },
+  };
+
+  // Dry-run executes nothing, marks users.role WOULD_APPLY and activity_logs.actor_role SKIPPED
+  const dryOutcome = await runSchemaSync({
+    prisma: mockPrismaMissingRole,
+    apply: false,
+    cleanOrphans: false,
+    logger: silentLogger,
+  });
+  assert.equal(executedSql.length, 0);
+  const dryUserRole = dryOutcome.results.find(
+    (r) => r.name === 'users.role enum includes TEMPLATE_EDITOR',
+  );
+  const dryActorRole = dryOutcome.results.find(
+    (r) => r.name === 'activity_logs.actor_role enum includes TEMPLATE_EDITOR',
+  );
+  assert.equal(dryUserRole.status, 'WOULD_APPLY');
+  assert.equal(dryActorRole.status, 'SKIPPED');
+
+  // Apply executes ALTER TABLE `users` MODIFY COLUMN `role` ENUM(...) NOT NULL, and skips activity_logs.actor_role
+  const applyOutcome = await runSchemaSync({
+    prisma: mockPrismaMissingRole,
+    apply: true,
+    cleanOrphans: false,
+    logger: silentLogger,
+  });
+  assert.equal(applyOutcome.success, true);
+  assert.ok(
+    executedSql.includes(
+      "ALTER TABLE `users` MODIFY COLUMN `role` ENUM('SUPER_ADMIN', 'ADMIN', 'STAFF', 'TEMPLATE_EDITOR') NOT NULL",
+    ),
+  );
+  assert.ok(
+    !executedSql.some((s) =>
+      s.includes('ALTER TABLE `activity_logs` MODIFY COLUMN `actor_role`'),
+    ),
+  );
 });

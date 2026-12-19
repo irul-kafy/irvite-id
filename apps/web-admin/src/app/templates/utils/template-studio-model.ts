@@ -3,6 +3,8 @@
  * No React, no DOM, no side effects. Testable with node:test.
  */
 
+import { validateBlocks, type AnchorY, type StudioBlock } from './studio-blocks';
+
 // ── Types ──
 
 export interface ThemeColors {
@@ -95,18 +97,36 @@ export interface TemplateSampleData {
   musicLabel?: string;
 }
 
+export type GalleryLayout =
+  | 'slide'
+  | 'slidePreview'
+  | 'slideDown4'
+  | 'slideLeft4'
+  | 'grid2'
+  | 'grid3'
+  | 'masonry';
+export type GalleryAspect = 'original' | '1:1' | '4:5' | '3:4' | '16:9';
+
 export type CanvasElementKind =
   | 'text'
   | 'photoFrame'
   | 'button'
   | 'divider'
   | 'ornament'
-  | 'widget';
+  | 'widget'
+  | 'shape'
+  | 'gradientOverlay'
+  | 'video';
 
 export type CanvasBindingKey =
   | 'none'
   | 'coupleTitle'
+  | 'partnerOneName'
+  | 'partnerTwoName'
   | 'eventDate'
+  | 'eventTime'
+  | 'locationName'
+  | 'locationAddress'
   | 'guestName'
   | 'introText'
   | 'closingText';
@@ -115,6 +135,9 @@ export type CanvasWidgetKey =
   | 'eventDetails'
   | 'countdown'
   | 'gallery'
+  | 'rsvp'
+  | 'guestQr'
+  | 'map'
   | 'rsvpQr'
   | 'gift'
   | 'wishes';
@@ -135,10 +158,22 @@ export interface CanvasElement {
   flipY?: boolean;
   hidden?: boolean;
   locked?: boolean;
+  /** Single-level group membership id (Fase C1.4); omitted when ungrouped. */
+  groupId?: string;
   text?: string;
   bindingKey?: CanvasBindingKey;
   widgetKey?: CanvasWidgetKey;
   assetOrder?: number;
+  /** Ornament only: built-in library ornament key (`^[a-z0-9-]{1,60}$`, from the manifest); replaces assetOrder. */
+  libraryKey?: string;
+  /** Blocks mode: photoFrame shows the template `image` asset with this order (0..23). */
+  imageAssetOrder?: number;
+  /** Video element: the template `video` asset with this order (0..2). */
+  videoAssetOrder?: number;
+  /** `autoplay` (default): muted loop. `tap`: poster with a play badge, sound after a tap. */
+  videoMode?: 'autoplay' | 'tap';
+  /** Default `cover`. */
+  videoFit?: 'cover' | 'contain';
   buttonAction?: 'open-cover' | 'scroll-rsvp' | 'scroll-map' | 'none';
   fontFamily?: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
   fontSizePx?: number;
@@ -148,13 +183,51 @@ export interface CanvasElement {
   color?: string;
   bgColor?: string;
   textEffect?: 'none' | 'shadow' | 'lift' | 'hollow' | 'outline' | 'echo' | 'neon' | 'bg';
-  frameShape?: 'none' | 'arch' | 'circle' | 'square';
-  shadow?: 'none' | 'glow' | 'drop' | 'float' | 'outline' | 'hard';
+  frameShape?: 'none' | 'arch' | 'circle' | 'square' | 'rounded';
+  /** Photo corner radius in px (0..200, default 16). */
+  cornerRadiusPx?: number;
+  /** Photo focal point in percent (0..100). default 50. */
+  focalX?: number;
+  focalY?: number;
+  /** Gallery widget settings (only meaningful on widgetKey 'gallery'). */
+  galleryLayout?: GalleryLayout;
+  galleryAspect?: GalleryAspect;
+  /** 0..24 */
+  galleryGapPx?: number;
+  /** 0..32 */
+  galleryRadiusPx?: number;
+  galleryAutoplay?: boolean;
+  /** 2..10 */
+  galleryIntervalSec?: number;
+  galleryDots?: boolean;
+  galleryArrows?: boolean;
+  galleryShowTitle?: boolean;
+  /** max 60 chars */
+  galleryTitle?: string;
+  /** Sample photo orders for the studio preview (max 24, 0..23, unique). */
+  sampleImageOrders?: number[];
+  /** Photo border width in px (0..40, default 0). */
+  borderWidthPx?: number;
+  /** `#RRGGBB` or `#RRGGBBAA`. */
+  borderColor?: string;
+  /** Photo fit inside its box (default cover). */
+  fit?: 'cover' | 'contain';
+  shadow?: 'none' | 'glow' | 'drop' | 'float' | 'outline' | 'hard' | 'soft';
   enterTrigger?: 'off' | 'open' | 'scroll';
   enterEffect?: 'none' | 'fadeIn' | 'fadeInUp' | 'fadeInDown' | 'fadeInLeft' | 'fadeInRight' | 'zoomIn' | 'rollIn' | 'backInUp';
   enterDelaySec?: number;
   animation?: 'none' | 'float-slow' | 'float-reverse' | 'fly-across' | 'sway-gentle' | 'pulse-glow';
   durationSec?: number;
+  // Blocks mode: x, y, width are px in the 390-wide frame and scope is ignored.
+  anchorY?: AnchorY;
+  heightPx?: number;
+  marginTopPx?: number;
+  marginBottomPx?: number;
+  stickyTopPx?: number;
+  fallbackText?: string;
+  shapeKind?: 'rect' | 'circle' | 'arch';
+  fillColor?: string;
+  gradient?: { from: string; to: string; angle: number };
 }
 
 export interface TemplateConfigV1 {
@@ -168,6 +241,10 @@ export interface TemplateConfigV1 {
   catalogMeta?: TemplateCatalogMeta;
   animatedLayers?: AnimatedLayerConfig[];
   canvasElements?: CanvasElement[];
+  layoutMode?: 'legacy' | 'blocks';
+  /** 1 = original rendering, 2 = fixed rendering. Missing means 1. */
+  renderRevision?: 1 | 2;
+  blocks?: StudioBlock[];
   sampleData?: TemplateSampleData;
 }
 
@@ -220,15 +297,15 @@ export const SECTION_IDS = [
 ] as const;
 
 export const SECTION_LABELS: Record<string, string> = {
-  hero: 'Hero',
-  greeting: 'Greeting',
-  eventDetails: 'Event Details',
-  countdown: 'Countdown',
-  gallery: 'Gallery',
-  location: 'Location',
-  rsvp: 'RSVP',
-  guestQr: 'Guest QR',
-  closing: 'Closing',
+  hero: 'Sampul Utama',
+  greeting: 'Salam Pembuka',
+  eventDetails: 'Detail Acara',
+  countdown: 'Hitung Mundur',
+  gallery: 'Galeri Foto',
+  location: 'Lokasi Acara',
+  rsvp: 'Konfirmasi Kehadiran (RSVP)',
+  guestQr: 'QR Tamu',
+  closing: 'Penutup',
 };
 
 export type PresetId = 'classic-elegance' | 'modern-minimal' | 'romantic-garden';
@@ -331,6 +408,13 @@ export function getPresetIds(): PresetId[] {
 
 export function isValidHexColor(value: string): boolean {
   return HEX_COLOR_REGEX.test(value);
+}
+
+const HEX_COLOR_ALPHA_REGEX = /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/;
+
+/** `#RRGGBB` or `#RRGGBBAA` (only bgColor and borderColor accept alpha). */
+export function isValidHexColorAlpha(value: string): boolean {
+  return HEX_COLOR_ALPHA_REGEX.test(value);
 }
 
 export function updateThemeColor(
@@ -441,6 +525,9 @@ export function isEditorDirty(initial: EditorSnapshot, current: EditorSnapshot):
 
 // ── Payload ──
 
+/** Render revision stamped on every blocks config saved by the studio. */
+export const CURRENT_RENDER_REVISION = 2 as const;
+
 export function buildTemplatePayload(
   snapshot: EditorSnapshot,
   mode: 'create' | 'edit',
@@ -451,6 +538,9 @@ export function buildTemplatePayload(
     sections: normalizeSectionOrder(
       [...snapshot.config.sections].sort((a, b) => a.order - b.order)
     ),
+    ...(snapshot.config.layoutMode === 'blocks'
+      ? { renderRevision: CURRENT_RENDER_REVISION }
+      : {}),
   };
 
   if (mode === 'create') {
@@ -483,45 +573,6 @@ export function buildPreviewMessage(snapshot: EditorSnapshot): PreviewMessage {
   };
 }
 
-export function updateLayoutConfig(
-  config: TemplateConfigV1,
-  patch: Partial<TemplateLayoutConfig>,
-): TemplateConfigV1 {
-  return {
-    ...config,
-    layout: {
-      ...(config.layout ?? {}),
-      ...patch,
-    },
-  };
-}
-
-export function updateEntranceConfig(
-  config: TemplateConfigV1,
-  patch: Partial<TemplateEntranceConfig>,
-): TemplateConfigV1 {
-  return {
-    ...config,
-    entrance: {
-      ...(config.entrance ?? {}),
-      ...patch,
-    },
-  };
-}
-
-export function updateBackgroundMedia(
-  config: TemplateConfigV1,
-  patch: Partial<TemplateBackgroundMedia>,
-): TemplateConfigV1 {
-  return {
-    ...config,
-    backgroundMedia: {
-      ...(config.backgroundMedia ?? {}),
-      ...patch,
-    },
-  };
-}
-
 export function updateCatalogMeta(
   config: TemplateConfigV1,
   patch: Partial<TemplateCatalogMeta>,
@@ -532,34 +583,6 @@ export function updateCatalogMeta(
       ...(config.catalogMeta ?? {}),
       ...patch,
     },
-  };
-}
-
-export function upsertAnimatedLayer(
-  config: TemplateConfigV1,
-  layer: AnimatedLayerConfig,
-): TemplateConfigV1 {
-  const existing = config.animatedLayers ?? [];
-  const idx = existing.findIndex((item) => item.id === layer.id);
-  const next =
-    idx >= 0
-      ? existing.map((item, i) => (i === idx ? layer : item))
-      : existing.length >= 8
-        ? existing
-        : [...existing, layer];
-  return {
-    ...config,
-    animatedLayers: next,
-  };
-}
-
-export function removeAnimatedLayer(
-  config: TemplateConfigV1,
-  layerId: string,
-): TemplateConfigV1 {
-  return {
-    ...config,
-    animatedLayers: (config.animatedLayers ?? []).filter((item) => item.id !== layerId),
   };
 }
 
@@ -576,36 +599,16 @@ export function updateSampleData(
   };
 }
 
-export function upsertCanvasElement(
-  config: TemplateConfigV1,
-  element: CanvasElement,
-): TemplateConfigV1 {
-  const existing = config.canvasElements ?? [];
-  const idx = existing.findIndex((el) => el.id === element.id);
-  const next =
-    idx >= 0
-      ? existing.map((el, i) => (i === idx ? element : el))
-      : [...existing.slice(0, 39), element];
-  return {
-    ...config,
-    canvasElements: next,
-  };
-}
-
-export function removeCanvasElement(
-  config: TemplateConfigV1,
-  elementId: string,
-): TemplateConfigV1 {
-  return {
-    ...config,
-    canvasElements: (config.canvasElements ?? []).filter((el) => el.id !== elementId),
-  };
-}
+export const COVER_TEXT_LIGHT = '#FDF9F4';
+export const COVER_TEXT_ACCENT = '#E8D5A0';
 
 export function createDefaultCanvasElements(config: TemplateConfigV1): CanvasElement[] {
   const primary = config.theme.primaryColor || '#19382C';
   const secondary = config.theme.secondaryColor || '#C5A365';
-  const text = config.theme.textColor || '#1E293B';
+  // The GENERIC cover always renders on a dark backdrop (or a photo/video with
+  // a scrim), so cover text uses light tones instead of the page text colours.
+  const coverText = COVER_TEXT_LIGHT;
+  const coverAccent = COVER_TEXT_ACCENT;
 
   return [
     {
@@ -625,7 +628,7 @@ export function createDefaultCanvasElements(config: TemplateConfigV1): CanvasEle
       fontSizePx: 12,
       fontWeight: 'semibold',
       textAlign: 'center',
-      color: secondary,
+      color: coverAccent,
       enterTrigger: 'open',
       enterEffect: 'fadeInDown',
     },
@@ -645,7 +648,7 @@ export function createDefaultCanvasElements(config: TemplateConfigV1): CanvasEle
       fontSizePx: 34,
       fontStyle: 'italic',
       textAlign: 'center',
-      color: primary,
+      color: coverText,
       enterTrigger: 'open',
       enterEffect: 'fadeInUp',
     },
@@ -660,7 +663,7 @@ export function createDefaultCanvasElements(config: TemplateConfigV1): CanvasEle
       width: 48,
       zIndex: 5,
       opacity: 0.85,
-      color: secondary,
+      color: coverAccent,
     },
     {
       id: 'el_cover_date',
@@ -677,7 +680,7 @@ export function createDefaultCanvasElements(config: TemplateConfigV1): CanvasEle
       fontFamily: 'body',
       fontSizePx: 14,
       textAlign: 'center',
-      color: text,
+      color: coverText,
     },
     {
       id: 'el_cover_guest',
@@ -694,7 +697,7 @@ export function createDefaultCanvasElements(config: TemplateConfigV1): CanvasEle
       fontFamily: 'body',
       fontSizePx: 13,
       textAlign: 'center',
-      color: text,
+      color: coverText,
     },
     {
       id: 'el_cover_open_btn',
@@ -797,36 +800,59 @@ export function validateEditorState(snapshot: EditorSnapshot): ValidationResult 
   const errors: ValidationError[] = [];
 
   if (!snapshot.name || snapshot.name.trim().length === 0) {
-    errors.push({ field: 'name', message: 'Template name is required' });
+    errors.push({ field: 'name', message: 'Nama template wajib diisi' });
   }
 
   const { theme } = snapshot.config;
   const colorKeys: ThemeColorKey[] = ['primaryColor', 'secondaryColor', 'backgroundColor', 'textColor'];
   for (const key of colorKeys) {
     if (!isValidHexColor(theme[key])) {
-      errors.push({ field: `theme.${key}`, message: `Invalid hex color: ${theme[key]}` });
+      errors.push({ field: `theme.${key}`, message: `Warna tidak valid: ${theme[key]}` });
     }
   }
 
   if (!isAllowedFont(snapshot.config.typography.headingFont)) {
-    errors.push({ field: 'typography.headingFont', message: 'Invalid heading font' });
+    errors.push({ field: 'typography.headingFont', message: 'Font judul tidak valid' });
   }
   if (!isAllowedFont(snapshot.config.typography.bodyFont)) {
-    errors.push({ field: 'typography.bodyFont', message: 'Invalid body font' });
+    errors.push({ field: 'typography.bodyFont', message: 'Font isi tidak valid' });
   }
 
+  // The API still requires the legacy sections list in blocks mode, so keep checking it.
   const hasEventDetails = snapshot.config.sections.some(
     (s) => s.id === 'eventDetails' && s.enabled
   );
   if (!hasEventDetails) {
-    errors.push({ field: 'sections', message: 'Event Details section must be enabled' });
+    errors.push({ field: 'sections', message: 'Bagian Detail Acara wajib aktif' });
   }
 
   const orders = snapshot.config.sections.map((s) => s.order);
   const uniqueOrders = new Set(orders);
   if (uniqueOrders.size !== orders.length) {
-    errors.push({ field: 'sections', message: 'Section orders must be unique' });
+    errors.push({ field: 'sections', message: 'Urutan bagian tidak boleh sama' });
+  }
+
+  for (const message of validateBlocks(snapshot.config)) {
+    errors.push({ field: 'blocks', message });
   }
 
   return { valid: errors.length === 0, errors };
+}
+
+/**
+ * Builds a valid template code (A-Z, 0-9, _; 3-60 chars, starting with a letter)
+ * from a human template name, e.g. "Template Baru" -> "TEMPLATE_BARU".
+ * A short suffix keeps auto-generated codes from colliding.
+ */
+export function deriveThemeCode(name: string, suffix: string): string {
+  const base = name
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .replace(/^[0-9_]+/, '');
+  const cleanSuffix = suffix.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const head = (base || 'TEMPLATE').slice(0, 60 - cleanSuffix.length - 1);
+  return cleanSuffix ? `${head}_${cleanSuffix}` : head;
 }

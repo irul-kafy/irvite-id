@@ -1,89 +1,209 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type {
   CanvasBindingKey,
   CanvasElement,
 } from '../utils/template-studio-model';
+import { BLOCK_LIMITS, designHeightOfBlock, type AnchorY, type StudioBlock } from '../utils/studio-blocks';
+import { canRemoveElement, type StudioAction } from '../utils/studio-reducer';
+import { clampElementPatch, ELEMENT_KIND_ICON_PATHS } from '../utils/element-geometry';
+import { BlobImage, UploadPhotoButton } from './studio/panel-assets';
+import type { StudioImageAsset } from './studio/use-image-assets';
+import { replacePhotoOrder } from '../utils/photo-replace';
+import { photoPanAxes, readImageSize } from '../utils/photo-placement';
+import { GalleryFields } from './studio/gallery-fields';
+import { VideoFields } from './studio/video-fields';
+import type { StudioVideoAsset } from './studio/use-video-assets';
+import { ChipRow, ColorBox, Field, InspectorTabs, NumberBox, Seg, Slider, Toggle, hexOr } from './studio/inspector-controls';
 
-interface StudioElementInspectorProps {
+const BLOCKS_BINDING_KEYS: readonly CanvasBindingKey[] = [
+  'none',
+  'coupleTitle',
+  'partnerOneName',
+  'partnerTwoName',
+  'eventDate',
+  'eventTime',
+  'locationName',
+  'locationAddress',
+  'guestName',
+  'introText',
+  'closingText',
+];
+
+const BINDING_OPTION_LABELS: Record<CanvasBindingKey, string> = {
+  none: 'Teks Manual',
+  coupleTitle: 'Nama Mempelai (Otomatis)',
+  partnerOneName: 'Nama Mempelai Wanita',
+  partnerTwoName: 'Nama Mempelai Pria',
+  eventDate: 'Tanggal Acara (Otomatis)',
+  eventTime: 'Jam Acara',
+  locationName: 'Nama Lokasi',
+  locationAddress: 'Alamat Lokasi',
+  guestName: 'Nama Tamu (Kepada Yth.)',
+  introText: 'Kalimat Pembuka',
+  closingText: 'Kalimat Penutup',
+};
+
+/** Data name used in the "Teks ini tersambung ke data …" note. */
+export const BINDING_DATA_LABELS: Record<CanvasBindingKey, string> = {
+  none: '',
+  coupleTitle: 'nama mempelai',
+  partnerOneName: 'nama mempelai wanita',
+  partnerTwoName: 'nama mempelai pria',
+  eventDate: 'tanggal acara',
+  eventTime: 'jam acara',
+  locationName: 'nama lokasi',
+  locationAddress: 'alamat lokasi',
+  guestName: 'nama tamu',
+  introText: 'kalimat pembuka',
+  closingText: 'kalimat penutup',
+};
+
+export type ElementPatchFn = (patch: Partial<CanvasElement>, mergeKey?: string) => void;
+
+interface ElementTabBodyProps {
   element: CanvasElement;
-  activeTab: 'isi' | 'gaya' | 'gerak' | 'atur';
-  onTabChange: (tab: 'isi' | 'gaya' | 'gerak' | 'atur') => void;
-  onPatch: (patch: Partial<CanvasElement>) => void;
-  onDelete: () => void;
-  onClose: () => void;
+  tab: 'isi' | 'gaya' | 'gerak';
+  onPatch: ElementPatchFn;
+  /** The template's `image` assets (photoFrame). */
+  images?: readonly StudioImageAsset[];
+  /** The template's `video` assets (video element). */
+  videos?: readonly StudioVideoAsset[];
+  uploading?: boolean;
+  /** Resolves to the new asset order, or null when the upload was refused or failed. */
+  onUploadImage?: (file: File) => Promise<number | null>;
+  /** Called after a photo swap was applied (not for a no-op). */
+  onPhotoReplaced?: () => void;
+  /** Natural size of the photo shown in the frame; null/undefined when unknown (Otomatis). */
+  photoNaturalSize?: { w: number; h: number } | null;
+  /** False once the element is gone (deleted during an upload): the result is dropped. */
+  elementStillExists?: () => boolean;
 }
 
-export function StudioElementInspector({
+const PHOTO_SHAPES: ReadonlyArray<{ id: NonNullable<CanvasElement['frameShape']>; label: string }> = [
+  { id: 'none', label: 'Asli' },
+  { id: 'rounded', label: 'Sudut membulat' },
+  { id: 'circle', label: 'Bulat' },
+  { id: 'arch', label: 'Lengkung' },
+];
+
+const PHOTO_FITS: ReadonlyArray<{ id: NonNullable<CanvasElement['fit']>; label: string }> = [
+  { id: 'cover', label: 'Penuh' },
+  { id: 'contain', label: 'Utuh' },
+];
+
+const PHOTO_SHADOWS: ReadonlyArray<{ id: NonNullable<CanvasElement['shadow']>; label: string }> = [
+  { id: 'none', label: 'Tidak ada' },
+  { id: 'soft', label: 'Lembut' },
+  { id: 'drop', label: 'Jatuh' },
+  { id: 'float', label: 'Melayang' },
+  { id: 'glow', label: 'Bersinar' },
+  { id: 'outline', label: 'Garis' },
+  { id: 'hard', label: 'Tegas' },
+];
+
+/** Photo Gaya controls of the blocks studio: shape, corner, fit, border, shadow. */
+export function PhotoStyleFields({
   element,
-  activeTab,
-  onTabChange,
   onPatch,
-  onDelete,
-  onClose,
-}: StudioElementInspectorProps) {
+  naturalSize = null,
+}: {
+  element: CanvasElement;
+  onPatch: ElementPatchFn;
+  naturalSize?: { w: number; h: number } | null;
+}) {
+  const shape = element.frameShape ?? 'none';
+  const fit = element.fit ?? 'cover';
+  const contain = fit === 'contain';
+  const axes = naturalSize
+    ? photoPanAxes({
+        boxW: element.width,
+        boxH: element.heightPx !== undefined && element.heightPx > 0 ? element.heightPx : element.width,
+        naturalW: naturalSize.w,
+        naturalH: naturalSize.h,
+        fit,
+      })
+    : null;
+  const noXPan = contain || (axes !== null && !axes.x);
+  const noYPan = contain || (axes !== null && !axes.y);
+  const fitsFrame = !contain && axes !== null && !axes.x && !axes.y;
+  const canCropByDrag = (element.positionMode === undefined || element.positionMode === 'free') && !element.locked;
   return (
     <>
-      <div className="irv-drawer-head">
-        <div>
-          <span className="irv-inspector-eyebrow">
-            {element.scope === 'cover' ? 'Sampul' : 'Isi Undangan'} • {element.kind}
-          </span>
-          <h2 className="irv-drawer-title">{element.label}</h2>
+      <ChipRow label="Bentuk" options={PHOTO_SHAPES} value={shape} onChange={(frameShape) => onPatch({ frameShape })} />
+      {shape === 'rounded' && (
+        <Slider
+          label="Sudut"
+          value={element.cornerRadiusPx ?? 16}
+          min={0}
+          max={200}
+          unit=" px"
+          onChange={(cornerRadiusPx) => onPatch({ cornerRadiusPx }, `radius-${element.id}`)}
+        />
+      )}
+      <ChipRow label="Isi foto" options={PHOTO_FITS} value={element.fit ?? 'cover'} onChange={(fit) => onPatch({ fit })} />
+      <Slider
+        label="Geser foto mendatar"
+        value={Math.round(element.focalX ?? 50)}
+        min={0}
+        max={100}
+        unit="%"
+        disabled={noXPan}
+        onChange={(focalX) => onPatch({ focalX }, `focalx-${element.id}`)}
+      />
+      <Slider
+        label="Geser foto tegak"
+        value={Math.round(element.focalY ?? 50)}
+        min={0}
+        max={100}
+        unit="%"
+        disabled={noYPan}
+        onChange={(focalY) => onPatch({ focalY }, `focaly-${element.id}`)}
+      />
+      {contain ? (
+        <div className="sx-hint">Tidak berlaku untuk Utuh (contain)</div>
+      ) : fitsFrame ? (
+        <div className="sx-hint">Foto sudah pas dengan bingkai. Ubah ukuran atau bentuk bingkai untuk memotong.</div>
+      ) : (
+        canCropByDrag && <div className="sx-hint">Dobel-klik foto di HP untuk menggeser langsung.</div>
+      )}
+      <Field label="Garis tepi">
+        <div className="sx-nums">
+          <NumberBox
+            label="Tebal"
+            value={element.borderWidthPx ?? 0}
+            min={0}
+            max={20}
+            onCommit={(borderWidthPx) => onPatch({ borderWidthPx }, `border-${element.id}`)}
+          />
+          <ColorBox
+            label="Warna garis tepi"
+            value={hexOr((element.borderColor ?? '').slice(0, 7), '#ffffff')}
+            onChange={(borderColor) => onPatch({ borderColor }, `bordercolor-${element.id}`)}
+          />
         </div>
-        <button
-          type="button"
-          className="irv-icon-pill-btn"
-          onClick={onClose}
-          aria-label="Tutup inspeksi elemen"
-        >
-          ✕
-        </button>
-      </div>
+      </Field>
+      <ChipRow label="Bayangan" options={PHOTO_SHADOWS} value={element.shadow ?? 'none'} onChange={(shadow) => onPatch({ shadow })} />
+    </>
+  );
+}
 
-      <div className="irv-inspector-tabs">
-        {(['isi', 'gaya', 'gerak', 'atur'] as const).map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            className={`irv-inspector-tab ${activeTab === tab ? 'irv-inspector-tab--active' : ''}`}
-            onClick={() => onTabChange(tab)}
-          >
-            {tab.charAt(0).toUpperCase() + tab.slice(1)}
-          </button>
-        ))}
-      </div>
-
-      <div className="irv-drawer-body">
-        {activeTab === 'isi' && (
+/** Isi / Gaya / Gerak fields of the blocks studio element inspector. */
+export function ElementTabBody({ element, tab, onPatch, images = [], videos = [], uploading = false, onUploadImage, onPhotoReplaced, photoNaturalSize = null, elementStillExists }: ElementTabBodyProps) {
+  const bound = Boolean(element.bindingKey && element.bindingKey !== 'none');
+  return (
+    <>
+        {tab === 'isi' && (
           <div className="studio-drawer-stack">
             <div className="studio-field">
               <label className="studio-label">Nama Elemen</label>
               <input
                 className="studio-input"
                 value={element.label}
-                onChange={(e) => onPatch({ label: e.target.value })}
+                maxLength={80}
+                onChange={(e) => onPatch({ label: e.target.value }, `label-${element.id}`)}
               />
-            </div>
-
-            <div className="studio-field">
-              <span className="studio-label">Area Tampil</span>
-              <div className="irv-chip-row">
-                {([
-                  { id: 'cover', label: 'Sampul' },
-                  { id: 'page', label: 'Isi Undangan' },
-                ] as const).map((sc) => (
-                  <button
-                    key={sc.id}
-                    type="button"
-                    className={`irv-chip ${element.scope === sc.id ? 'irv-chip--active' : ''}`}
-                    onClick={() => onPatch({ scope: sc.id })}
-                  >
-                    {sc.label}
-                  </button>
-                ))}
-              </div>
             </div>
 
             {(element.kind === 'text' || element.kind === 'button') && (
@@ -98,12 +218,11 @@ export function StudioElementInspector({
                         onPatch({ bindingKey: e.target.value as CanvasBindingKey })
                       }
                     >
-                      <option value="none">Teks Manual</option>
-                      <option value="coupleTitle">Nama Mempelai (Otomatis)</option>
-                      <option value="eventDate">Tanggal Acara (Otomatis)</option>
-                      <option value="guestName">Nama Tamu (Kepada Yth.)</option>
-                      <option value="introText">Kalimat Pembuka</option>
-                      <option value="closingText">Kalimat Penutup</option>
+                      {BLOCKS_BINDING_KEYS.map((key) => (
+                        <option key={key} value={key}>
+                          {BINDING_OPTION_LABELS[key]}
+                        </option>
+                      ))}
                     </select>
                   </div>
                 )}
@@ -117,11 +236,110 @@ export function StudioElementInspector({
                       className="studio-input"
                       rows={element.kind === 'button' ? 1 : 3}
                       value={element.text ?? ''}
-                      onChange={(e) => onPatch({ text: e.target.value })}
+                      maxLength={500}
+                      onChange={(e) => onPatch({ text: e.target.value }, `text-${element.id}`)}
                     />
                   </div>
                 )}
+
+                {element.kind === 'text' && bound && (
+                  <>
+                    <div className="sx-hint">
+                      <b>Teks ini tersambung ke data {BINDING_DATA_LABELS[element.bindingKey!]}.</b> Isinya otomatis
+                      mengikuti data undangan klien. Gaya dan posisinya tetap seperti yang kamu atur.
+                    </div>
+                    <div className="studio-field">
+                      <label className="studio-label" htmlFor={`fallback-${element.id}`}>
+                        Teks cadangan
+                      </label>
+                      <textarea
+                        id={`fallback-${element.id}`}
+                        className="studio-input"
+                        rows={2}
+                        maxLength={500}
+                        placeholder="Dipakai bila datanya kosong"
+                        value={element.fallbackText ?? ''}
+                        onChange={(e) => onPatch({ fallbackText: e.target.value }, `fallback-${element.id}`)}
+                      />
+                    </div>
+                  </>
+                )}
               </>
+            )}
+
+            {element.kind === 'photoFrame' && (
+              <div className="studio-field">
+                <span className="studio-label" id={`photo-${element.id}`}>
+                  Foto di bingkai
+                </span>
+                <div className="sx-assets sx-assets--mini" role="group" aria-labelledby={`photo-${element.id}`}>
+                  <button
+                    type="button"
+                    className={`sx-asset sx-asset--auto${element.imageAssetOrder === undefined ? ' on' : ''}`}
+                    aria-pressed={element.imageAssetOrder === undefined}
+                    aria-label="Foto utama undangan (otomatis)"
+                    title="Foto utama undangan (otomatis)"
+                    onClick={() => {
+                      const patch = replacePhotoOrder(element, null);
+                      if (patch) {
+                        onPatch(patch);
+                        onPhotoReplaced?.();
+                      }
+                    }}
+                  >
+                    <small>Otomatis</small>
+                  </button>
+                  {images.map((a) => (
+                    <button
+                      key={a.order}
+                      type="button"
+                      className={`sx-asset${a.order === element.imageAssetOrder ? ' on' : ''}`}
+                      aria-pressed={a.order === element.imageAssetOrder}
+                      aria-label={`Pakai foto ${a.order + 1}`}
+                      title={`Pakai foto ${a.order + 1}`}
+                      onClick={() => {
+                        const patch = replacePhotoOrder(element, a.order);
+                        if (patch) {
+                          onPatch(patch);
+                          onPhotoReplaced?.();
+                        }
+                      }}
+                    >
+                      <BlobImage blob={a.blob} alt="" />
+                    </button>
+                  ))}
+                </div>
+                {onUploadImage && (
+                  <UploadPhotoButton
+                    label="Unggah foto baru"
+                    busy={uploading}
+                    disabled={images.length >= BLOCK_LIMITS.maxImageAssets}
+                    onFile={(file) => {
+                      void onUploadImage(file).then((order) => {
+                        if (order === null) return;
+                        if (elementStillExists && !elementStillExists()) return;
+                        const patch = replacePhotoOrder(element, order);
+                        if (patch) {
+                          onPatch(patch);
+                          onPhotoReplaced?.();
+                        }
+                      });
+                    }}
+                  />
+                )}
+              </div>
+            )}
+
+            {element.kind === 'video' && <VideoFields element={element} part="isi" onPatch={onPatch} videos={videos} />}
+
+            {element.kind === 'widget' && element.widgetKey === 'gallery' ? (
+              <GalleryFields element={element} part="isi" onPatch={onPatch} images={images} />
+            ) : (
+              element.kind === 'widget' && (
+                <div className="sx-hint">
+                  <b>Isi undangan ini tersambung ke data.</b> Isinya otomatis mengikuti data acara klien.
+                </div>
+              )
             )}
 
             {element.kind === 'button' && (
@@ -146,8 +364,11 @@ export function StudioElementInspector({
           </div>
         )}
 
-        {activeTab === 'gaya' && (
+        {tab === 'gaya' && (
           <div className="studio-drawer-stack">
+            {element.kind === 'widget' && element.widgetKey === 'gallery' && (
+              <GalleryFields element={element} part="gaya" onPatch={onPatch} />
+            )}
             {(element.kind === 'text' || element.kind === 'button') && (
               <>
                 <div className="studio-field">
@@ -180,7 +401,7 @@ export function StudioElementInspector({
                     min={10}
                     max={56}
                     value={element.fontSizePx ?? 16}
-                    onChange={(e) => onPatch({ fontSizePx: Number(e.target.value) })}
+                    onChange={(e) => onPatch({ fontSizePx: Number(e.target.value) }, `size-${element.id}`)}
                     className="irv-range"
                   />
                 </div>
@@ -219,7 +440,7 @@ export function StudioElementInspector({
               <input
                 type="color"
                 value={element.color || '#19382C'}
-                onChange={(e) => onPatch({ color: e.target.value })}
+                onChange={(e) => onPatch({ color: e.target.value }, `color-${element.id}`)}
                 style={{ width: '100%', height: 36, borderRadius: 8, border: '1px solid #cbd5e1' }}
               />
             </div>
@@ -230,29 +451,15 @@ export function StudioElementInspector({
                 <input
                   type="color"
                   value={element.bgColor || '#19382C'}
-                  onChange={(e) => onPatch({ bgColor: e.target.value })}
+                  onChange={(e) => onPatch({ bgColor: e.target.value }, `bgcolor-${element.id}`)}
                   style={{ width: '100%', height: 36, borderRadius: 8, border: '1px solid #cbd5e1' }}
                 />
               </div>
             )}
 
-            {element.kind === 'photoFrame' && (
-              <div className="studio-field">
-                <span className="studio-label">Bentuk Bingkai</span>
-                <div className="irv-chip-row">
-                  {(['arch', 'circle', 'square', 'none'] as const).map((sh) => (
-                    <button
-                      key={sh}
-                      type="button"
-                      className={`irv-chip ${(element.frameShape ?? 'arch') === sh ? 'irv-chip--active' : ''}`}
-                      onClick={() => onPatch({ frameShape: sh })}
-                    >
-                      {sh === 'arch' ? 'Lengkung' : sh === 'circle' ? 'Bulat' : sh === 'square' ? 'Kotak' : 'Asli'}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
+            {element.kind === 'video' && <VideoFields element={element} part="gaya" onPatch={onPatch} />}
+
+            {element.kind === 'photoFrame' && <PhotoStyleFields element={element} onPatch={onPatch} naturalSize={photoNaturalSize} />}
 
             <div className="studio-section-block">
               <div className="studio-section-block__head">
@@ -264,7 +471,7 @@ export function StudioElementInspector({
                 min={10}
                 max={100}
                 value={Math.round(element.opacity * 100)}
-                onChange={(e) => onPatch({ opacity: Number(e.target.value) / 100 })}
+                onChange={(e) => onPatch({ opacity: Number(e.target.value) / 100 }, `opacity-${element.id}`)}
                 className="irv-range"
               />
             </div>
@@ -279,14 +486,14 @@ export function StudioElementInspector({
                 min={1}
                 max={30}
                 value={element.zIndex}
-                onChange={(e) => onPatch({ zIndex: Number(e.target.value) })}
+                onChange={(e) => onPatch({ zIndex: Number(e.target.value) }, `z-${element.id}`)}
                 className="irv-range"
               />
             </div>
           </div>
         )}
 
-        {activeTab === 'gerak' && (
+        {tab === 'gerak' && (
           <div className="studio-drawer-stack">
             <div className="studio-field">
               <label className="studio-label">Gerak Berulang</label>
@@ -316,109 +523,256 @@ export function StudioElementInspector({
                 min={2}
                 max={20}
                 value={element.durationSec ?? 6}
-                onChange={(e) => onPatch({ durationSec: Number(e.target.value) })}
+                onChange={(e) => onPatch({ durationSec: Number(e.target.value) }, `dur-${element.id}`)}
                 className="irv-range"
               />
             </div>
           </div>
         )}
 
-        {activeTab === 'atur' && (
-          <div className="studio-drawer-stack">
-            <div className="studio-field">
-              <span className="studio-label">Posisi Elemen</span>
-              <div className="irv-chip-row">
-                {([
-                  { id: 'free', label: 'Bebas' },
-                  { id: 'flow', label: 'Ikut alur' },
-                ] as const).map((pm) => (
-                  <button
-                    key={pm.id}
-                    type="button"
-                    className={`irv-chip ${(element.positionMode ?? 'free') === pm.id ? 'irv-chip--active' : ''}`}
-                    onClick={() => onPatch({ positionMode: pm.id })}
-                  >
-                    {pm.label}
-                  </button>
-                ))}
-              </div>
+
+    </>
+  );
+}
+
+/* ── Blocks studio: element inspector with Isi / Gaya / Gerak / Atur (px) ── */
+
+export type ElementInspectorTab = 'isi' | 'gaya' | 'gerak' | 'atur';
+
+const ELEMENT_TABS: ReadonlyArray<{ id: ElementInspectorTab; label: string }> = [
+  { id: 'isi', label: 'Isi' },
+  { id: 'gaya', label: 'Gaya' },
+  { id: 'gerak', label: 'Gerak' },
+  { id: 'atur', label: 'Atur' },
+];
+
+export const ELEMENT_KIND_LABELS: Record<CanvasElement['kind'], string> = {
+  text: 'Teks',
+  photoFrame: 'Foto',
+  button: 'Tombol',
+  divider: 'Garis',
+  ornament: 'Hiasan',
+  widget: 'Isi undangan',
+  shape: 'Bentuk',
+  gradientOverlay: 'Gradasi',
+  video: 'Video',
+};
+
+const POSITION_MODES: ReadonlyArray<{ id: 'free' | 'flow' | 'sticky'; label: string }> = [
+  { id: 'free', label: 'Bebas' },
+  { id: 'flow', label: 'Ikut alur' },
+  { id: 'sticky', label: 'Nempel' },
+];
+
+const ANCHORS: ReadonlyArray<{ id: AnchorY; label: string }> = [
+  { id: 'top', label: 'Atas' },
+  { id: 'center', label: 'Tengah' },
+  { id: 'bottom', label: 'Bawah' },
+];
+
+const X_MIN = -200;
+const X_MAX = 366;
+const POS_MIN = -200;
+const POS_MAX = 2600;
+const WIDTH_MIN = 8;
+const WIDTH_MAX = 600;
+const SPACING_MAX = 2400;
+
+interface BlocksElementAturProps {
+  block: StudioBlock;
+  element: CanvasElement;
+  dispatch: (action: StudioAction) => void;
+  /** "Kunci tampilan": position, size and rotation are read-only (content and style stay editable). */
+  layoutLocked?: boolean;
+}
+
+/** Atur tab: position mode and px geometry, edited through reducer actions. */
+export function BlocksElementAtur({ block, element, dispatch, layoutLocked = false }: BlocksElementAturProps) {
+  const mode = element.positionMode ?? 'free';
+  const patch = (p: Partial<CanvasElement>, key?: string) =>
+    dispatch({
+      type: 'updateElement',
+      blockId: block.id,
+      elementId: element.id,
+      patch: clampElementPatch(element, p, block.height.mode === 'auto' ? null : designHeightOfBlock(block)),
+      mergeKey: key ? `atur-${key}-${element.id}` : undefined,
+    });
+  const isWidget = element.kind === 'widget';
+  // The gallery belongs in the flow: "Posisi" only shows for one that is not, so it can be set back.
+  const isGallery = isWidget && element.widgetKey === 'gallery';
+  const removable = canRemoveElement(element);
+  // A per-element lock (Lapisan panel or "Kunci posisi") freezes position, size and rotation here too.
+  const elementLocked = Boolean(element.locked);
+  const geomLocked = layoutLocked || elementLocked;
+  const elementLockHint = elementLocked && !layoutLocked && (
+    <div className="sx-hint">Elemen terkunci. Buka kunci di panel Lapisan.</div>
+  );
+  return (
+    <>
+      {(!isGallery || mode !== 'flow') && (
+        <Field label="Posisi">
+          <Seg label="Posisi" options={POSITION_MODES} value={mode} onChange={(m) => dispatch({ type: 'setPositionMode', mode: m })} />
+        </Field>
+      )}
+
+      {mode === 'free' && (
+        <>
+          <Field label="Letak & ukuran">
+            <div className="sx-nums">
+              <NumberBox label="X" value={element.x} min={X_MIN} max={X_MAX} disabled={geomLocked} onCommit={(x) => patch({ x }, 'x')} />
+              <NumberBox label="Y" value={element.y} min={POS_MIN} max={POS_MAX} disabled={geomLocked} onCommit={(y) => patch({ y }, 'y')} />
+              <NumberBox label="Lebar" value={element.width} min={WIDTH_MIN} max={WIDTH_MAX} disabled={geomLocked} onCommit={(width) => patch({ width }, 'w')} />
+              {element.heightPx !== undefined && (
+                <NumberBox label="Tinggi" value={element.heightPx} min={8} max={SPACING_MAX} disabled={geomLocked} onCommit={(heightPx) => patch({ heightPx }, 'h')} />
+              )}
             </div>
+          </Field>
+          {layoutLocked && <div className="sx-hint">Tampilan terkunci. Buka kunci di bilah atas untuk menggeser, mengubah ukuran, atau memutar.</div>}
+          {elementLockHint}
+          <Slider label="Lebar" value={Math.round(element.width)} min={WIDTH_MIN} max={WIDTH_MAX} unit=" px" disabled={geomLocked} onChange={(width) => patch({ width }, 'w')} />
+          <Slider label="Rotasi" value={Math.round(element.rotation ?? 0)} min={-180} max={180} unit="°" disabled={geomLocked} onChange={(rotation) => patch({ rotation }, 'rot')} />
+          <Field label="Menempel ke">
+            <Seg label="Menempel ke" options={ANCHORS} value={element.anchorY ?? 'top'} onChange={(anchorY) => patch({ anchorY })} />
+          </Field>
+          <div className="sx-hint">Di HP yang lebih pendek, elemen tetap menempel ke tepi bagian yang dipilih.</div>
+        </>
+      )}
 
-            <div className="studio-section-block">
-              <div className="studio-section-block__head">
-                <span>Lebar Elemen</span>
-                <span className="studio-pill-count">{element.width}%</span>
-              </div>
-              <input
-                type="range"
-                min={8}
-                max={100}
-                value={element.width}
-                onChange={(e) => onPatch({ width: Number(e.target.value) })}
-                className="irv-range"
-              />
+      {mode === 'flow' && (
+        <>
+          <Field label="Jarak">
+            <div className="sx-nums">
+              <NumberBox label="Atas" value={element.marginTopPx ?? 0} min={0} max={SPACING_MAX} onCommit={(marginTopPx) => patch({ marginTopPx }, 'mt')} />
+              <NumberBox label="Bawah" value={element.marginBottomPx ?? 0} min={0} max={SPACING_MAX} onCommit={(marginBottomPx) => patch({ marginBottomPx }, 'mb')} />
+              {!isWidget && (
+                <NumberBox label="Lebar" value={element.width} min={WIDTH_MIN} max={WIDTH_MAX} disabled={geomLocked} onCommit={(width) => patch({ width }, 'w')} />
+              )}
             </div>
+          </Field>
+          {!isWidget && elementLockHint}
+          <div className="sx-hint">Elemen ikut alur tersusun dari atas ke bawah di dalam bagian.</div>
+        </>
+      )}
 
-            <div className="studio-section-block">
-              <div className="studio-section-block__head">
-                <span>Posisi X</span>
-                <span className="studio-pill-count">{element.x}%</span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={element.x}
-                onChange={(e) => onPatch({ x: Number(e.target.value) })}
-                className="irv-range"
-              />
-            </div>
-
-            <div className="studio-section-block">
-              <div className="studio-section-block__head">
-                <span>Posisi Y</span>
-                <span className="studio-pill-count">{element.y}%</span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={element.y}
-                onChange={(e) => onPatch({ y: Number(e.target.value) })}
-                className="irv-range"
-              />
-            </div>
-
-            <div className="studio-section-block">
-              <div className="studio-section-block__head">
-                <span>Putar (°)</span>
-                <span className="studio-pill-count">{element.rotation ?? 0}°</span>
-              </div>
-              <input
-                type="range"
-                min={-180}
-                max={180}
-                value={element.rotation ?? 0}
-                onChange={(e) => onPatch({ rotation: Number(e.target.value) })}
-                className="irv-range"
-              />
-            </div>
-
-            <label className="irv-toggle-row">
-              <span>Kunci Posisi di Kanvas</span>
-              <input
-                type="checkbox"
-                checked={Boolean(element.locked)}
-                onChange={(e) => onPatch({ locked: e.target.checked })}
-              />
-            </label>
-
-            <button type="button" className="irv-btn-danger-outline" onClick={onDelete}>
-              Hapus Elemen Ini
-            </button>
+      {mode === 'sticky' && (
+        <Field label="Jarak dari atas">
+          <div className="sx-nums">
+            <NumberBox label="Atas" value={element.stickyTopPx ?? 16} min={0} max={SPACING_MAX} onCommit={(stickyTopPx) => patch({ stickyTopPx }, 'st')} />
           </div>
-        )}
+        </Field>
+      )}
+
+      <Toggle label="Kunci posisi" checked={Boolean(element.locked)} onChange={(locked) => patch({ locked })} />
+
+      <div className="sx-field sx-row">
+        <button
+          type="button"
+          className="sx-btn sx-btn--ghost"
+          disabled={isWidget}
+          title={isWidget ? 'Isi undangan tidak bisa diduplikat' : undefined}
+          onClick={() => dispatch({ type: 'duplicateElement' })}
+        >
+          Duplikat
+        </button>
+        <button
+          type="button"
+          className="sx-btn sx-btn--ghost sx-btn--danger"
+          disabled={!removable}
+          title={removable ? undefined : 'Detail acara wajib ada dan tidak bisa dihapus'}
+          onClick={() => dispatch({ type: 'removeElement' })}
+        >
+          Hapus
+        </button>
       </div>
     </>
+  );
+}
+
+interface BlocksElementInspectorProps {
+  block: StudioBlock;
+  blockLabel: string;
+  element: CanvasElement;
+  tab: ElementInspectorTab;
+  onTabChange: (tab: ElementInspectorTab) => void;
+  dispatch: (action: StudioAction) => void;
+  images: readonly StudioImageAsset[];
+  videos?: readonly StudioVideoAsset[];
+  uploading: boolean;
+  onUploadImage: (file: File) => Promise<number | null>;
+  onPhotoReplaced?: () => void;
+  /** Whether the element still exists in the current config (guards late upload results). */
+  elementExists?: (blockId: string, elementId: string) => boolean;
+  layoutLocked?: boolean;
+}
+
+/** Natural size of the asset behind `order`, read once per blob; null while unknown or for Otomatis. */
+function useAssetNaturalSize(images: readonly StudioImageAsset[], order: number | undefined): { w: number; h: number } | null {
+  const cache = useRef(new WeakMap<Blob, { w: number; h: number } | null>());
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  const blob = order === undefined ? undefined : images.find((a) => a.order === order)?.blob;
+  useEffect(() => {
+    if (!blob) {
+      setSize(null);
+      return;
+    }
+    if (cache.current.has(blob)) {
+      setSize(cache.current.get(blob) ?? null);
+      return;
+    }
+    setSize(null);
+    let cancelled = false;
+    void readImageSize(blob).then((s) => {
+      cache.current.set(blob, s);
+      if (!cancelled) setSize(s);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [blob]);
+  return size;
+}
+
+/** Right inspector of the blocks studio for the selected element. */
+export function BlocksElementInspector({ block, blockLabel, element, tab, onTabChange, dispatch, images, videos, uploading, onUploadImage, onPhotoReplaced, elementExists, layoutLocked = false }: BlocksElementInspectorProps) {
+  const photoNaturalSize = useAssetNaturalSize(images, element.kind === 'photoFrame' ? element.imageAssetOrder : undefined);
+  const kindLabel = ELEMENT_KIND_LABELS[element.kind] ?? element.kind;
+  const bound = element.kind === 'text' && element.bindingKey && element.bindingKey !== 'none';
+  return (
+    <aside className="sx-insp" aria-label="Pengaturan elemen">
+      <div className="sx-insp__h">
+        <div className="sx-insp__ic" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d={ELEMENT_KIND_ICON_PATHS[element.kind] ?? ELEMENT_KIND_ICON_PATHS.text} />
+          </svg>
+        </div>
+        <div>
+          <b>{element.label || kindLabel}</b>
+          <div className="sx-crumb">
+            {blockLabel} › <span>{kindLabel}{bound ? ' · tersambung ke data' : ''}</span>
+          </div>
+        </div>
+      </div>
+      <InspectorTabs tabs={ELEMENT_TABS} active={tab} onChange={onTabChange} label="Pengaturan elemen" />
+      <div className="sx-insp__b sx-insp__b--fields">
+        {tab === 'atur' ? (
+          <BlocksElementAtur block={block} element={element} dispatch={dispatch} layoutLocked={layoutLocked} />
+        ) : (
+          <ElementTabBody
+            element={element}
+            tab={tab}
+            images={images}
+            videos={videos}
+            uploading={uploading}
+            onUploadImage={onUploadImage}
+            onPhotoReplaced={onPhotoReplaced}
+            photoNaturalSize={photoNaturalSize}
+            elementStillExists={elementExists ? () => elementExists(block.id, element.id) : undefined}
+            onPatch={(patch, mergeKey) =>
+              dispatch({ type: 'updateElement', blockId: block.id, elementId: element.id, patch, mergeKey })
+            }
+          />
+        )}
+      </div>
+    </aside>
   );
 }

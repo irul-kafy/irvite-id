@@ -14,9 +14,13 @@ import {
   createEditorSnapshot,
   isEditorDirty,
   buildTemplatePayload,
+  CURRENT_RENDER_REVISION,
+  isValidHexColorAlpha,
   buildPreviewMessage,
   validateEditorState,
   PRESET_META,
+  createDefaultCanvasElements,
+  type TemplateConfigV1,
 } from './template-studio-model';
 
 test('Template Studio Pure Model', async (t) => {
@@ -174,6 +178,25 @@ test('Template Studio Pure Model', async (t) => {
     assert.strictEqual(editPayload.config.version, 1);
   });
 
+  await t.test('7b. buildTemplatePayload stamps renderRevision only for blocks', () => {
+    const base = createPresetConfig('classic-elegance');
+    const blocks = buildTemplatePayload(
+      createEditorSnapshot('B', { ...base, layoutMode: 'blocks', blocks: [] }),
+      'edit',
+    );
+    assert.strictEqual(blocks.config.renderRevision, 2);
+    assert.strictEqual(CURRENT_RENDER_REVISION, 2);
+    const legacy = buildTemplatePayload(createEditorSnapshot('L', base), 'edit');
+    assert.strictEqual(legacy.config.renderRevision, undefined);
+  });
+
+  await t.test('7c. isValidHexColorAlpha accepts 6 or 8 digit hex', () => {
+    assert.strictEqual(isValidHexColorAlpha('#C9A84C'), true);
+    assert.strictEqual(isValidHexColorAlpha('#C9A84C40'), true);
+    assert.strictEqual(isValidHexColorAlpha('#C9A84'), false);
+    assert.strictEqual(isValidHexColorAlpha('C9A84C'), false);
+  });
+
   await t.test('8. validateEditorState', () => {
     const config = createPresetConfig('classic-elegance');
 
@@ -236,5 +259,92 @@ test('Template Studio Pure Model', async (t) => {
     // Section ordering is normalized 1..9
     const orders = msg.payload.config.sections.map((s) => s.order);
     assert.deepStrictEqual(orders, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  });
+});
+
+test('default cover text elements stay readable on the dark cover backdrop', async () => {
+  const { createDefaultCanvasElements, COVER_TEXT_LIGHT, COVER_TEXT_ACCENT } = await import(
+    './template-studio-model'
+  );
+  for (const presetId of getPresetIds()) {
+    const elements = createDefaultCanvasElements(createPresetConfig(presetId));
+    const coverText = elements.filter(
+      (el) => el.scope === 'cover' && (el.kind === 'text' || el.kind === 'divider'),
+    );
+    assert.ok(coverText.length > 0, `${presetId} has cover text elements`);
+    for (const el of coverText) {
+      assert.ok(
+        el.color === COVER_TEXT_LIGHT || el.color === COVER_TEXT_ACCENT,
+        `${presetId}:${el.id} uses a light cover colour (got ${el.color})`,
+      );
+    }
+  }
+});
+
+test('deriveThemeCode builds a valid unique code from the template name', async () => {
+  const { deriveThemeCode } = await import('./template-studio-model');
+  const valid = /^[A-Z][A-Z0-9_]{2,59}$/;
+  assert.strictEqual(deriveThemeCode('Template Baru', 'k3x9'), 'TEMPLATE_BARU_K3X9');
+  assert.strictEqual(deriveThemeCode('Sekar Kedaton — Jawa', 'a1'), 'SEKAR_KEDATON_JAWA_A1');
+  assert.ok(valid.test(deriveThemeCode('123 !!', 'zz')));
+  assert.ok(valid.test(deriveThemeCode('', 'zz')));
+  assert.ok(valid.test(deriveThemeCode('x'.repeat(200), 'abcd')));
+});
+
+test('Task 12: block-layout save path', async (t) => {
+  const { legacyConfigToBlocks } = await import('./legacy-to-blocks');
+  const { buildStudioInitial } = await import('./studio-initial');
+  const { createStudioState, studioReducer } = await import('./studio-reducer');
+  const { createBlock } = await import('./studio-blocks');
+  const { FIXED_CATALOG_TEMPLATES } = await import('./catalog-registry');
+
+  await t.test('payload of a converted preset carries layoutMode and its blocks unchanged', () => {
+    const converted = legacyConfigToBlocks(createPresetConfig('classic-elegance'));
+    const snap = createEditorSnapshot('Konversi', converted);
+    for (const mode of ['create', 'edit'] as const) {
+      const payload = buildTemplatePayload(snap, mode);
+      assert.strictEqual(payload.config.layoutMode, 'blocks');
+      assert.deepStrictEqual(payload.config.blocks, converted.blocks);
+    }
+  });
+
+  await t.test('converted presets (and the default catalog template) pass validateEditorState', () => {
+    const configs = [
+      ...getPresetIds().map((id) => createPresetConfig(id)),
+      FIXED_CATALOG_TEMPLATES[0].config,
+    ];
+    for (const cfg of configs) {
+      const res = validateEditorState(createEditorSnapshot('Konversi', legacyConfigToBlocks(cfg)));
+      assert.deepStrictEqual(res.errors, []);
+      assert.strictEqual(res.valid, true);
+    }
+  });
+
+  await t.test('17 blocks is invalid with "Maksimal 16 bagian"', () => {
+    const converted = legacyConfigToBlocks(createPresetConfig('classic-elegance'));
+    const blocks = [...(converted.blocks ?? [])];
+    while (blocks.length < 17) blocks.push(createBlock('custom'));
+    const res = validateEditorState(createEditorSnapshot('Banyak', { ...converted, blocks }));
+    assert.strictEqual(res.valid, false);
+    assert.ok(res.errors.some((e) => e.message === 'Maksimal 16 bagian'));
+    assert.ok(res.errors.some((e) => e.field === 'blocks'));
+  });
+
+  await t.test('Review Focus 5: loading a legacy template and not saving leaves the stored config untouched', () => {
+    // A legacy config as the old studio stored it (with canvas elements).
+    const preset = createPresetConfig('romantic-garden');
+    const stored: TemplateConfigV1 = { ...preset, canvasElements: createDefaultCanvasElements(preset) };
+    const input = JSON.parse(JSON.stringify(stored)) as TemplateConfigV1;
+    const init = buildStudioInitial('edit', 'Lama', input);
+    let state = createStudioState(init.editing);
+    const cover = state.snapshot.config.blocks?.[0];
+    assert.ok(cover);
+    state = studioReducer(state, { type: 'rename', name: 'Diubah' });
+    state = studioReducer(state, { type: 'undo' });
+    assert.deepStrictEqual(input, stored, 'input config object is not mutated');
+    // The persistence baseline is the stored config itself, not the converted one.
+    assert.deepStrictEqual(init.original.config, stored);
+    assert.strictEqual(init.original.config.blocks, undefined);
+    assert.strictEqual(state.snapshot.config.layoutMode, 'blocks');
   });
 });

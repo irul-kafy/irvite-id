@@ -10,8 +10,10 @@
     "test": "tsx --test src/**/*.test.ts"
   },
   "dependencies": {
+    "@vercel/blob": "^2.9.0",
     "@zxing/browser": "^0.2.1",
     "@zxing/library": "^0.23.0",
+    "heic-to": "^1.6.7",
     "jszip": "^3.10.2",
     "next": "^16.4.3",
     "pricing": "*",

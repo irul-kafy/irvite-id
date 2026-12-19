@@ -1,0 +1,880 @@
+'use client';
+
+import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { getCanonicalInvitationOrigin } from '@/utils/url';
+import { validateEditorState, type CanvasElement, type TemplateConfigV1 } from '../../utils/template-studio-model';
+import { createStudioState, pasteResult, previewTransformAction, studioReducer } from '../../utils/studio-reducer';
+import { shortcutToAction, shortcutToClipboardIntent, type ShortcutEvent } from '../../utils/studio-shortcuts';
+import { copyElementsToSession, preparePaste, readClipboardFromSession } from '../../utils/studio-clipboard';
+import { buildStudioInitial } from '../../utils/studio-initial';
+import { BLOCK_LIMITS, designHeightOfBlock, findBlockOfElement, newId, setBlockImageBackground } from '../../utils/studio-blocks';
+import { INSPECTOR_MIN_WIDTH_QUERY, useMediaQuery } from './use-media-query';
+import { createElementPreset, createLibraryOrnamentElement, type ElementPresetKind } from '../../utils/element-presets';
+import type { FrameRect } from '../../utils/stage-geometry';
+import { StudioPersiapanPanel } from '../studio-persiapan-panel';
+import { StudioRiwayatPanel } from '../studio-riwayat-panel';
+import { StudioTopBar, type StudioSaveStatus } from './studio-top-bar';
+import { DEFAULT_RAIL_TAB, StudioPanel, StudioRail, type StudioRailTab } from './studio-rail';
+import { StudioStage } from './studio-stage';
+import { DataPanel, GayaPanel, StudioRightPanel, blockLabel, type StudioRightTab } from './studio-panels';
+import { PanelLayers } from './panel-layers';
+import { layersPanelBlock } from '../../utils/layer-order';
+import { BlocksElementInspector, type ElementInspectorTab } from '../studio-element-inspector';
+import { BlockInspector, type BlockInspectorTab } from './block-inspector';
+import { PanelAssets } from './panel-assets';
+import { useImageAssets, type StudioImageAsset } from './use-image-assets';
+import { useVideoAssets, type StudioVideoAsset } from './use-video-assets';
+import { videoElementFromAsset } from '../../utils/video-poster';
+import { usePreviewBridge } from './use-preview-bridge';
+import { referencedVideoOrders, selectPreviewAssets } from '../../utils/preview-assets';
+import { photoElementFromAsset, readImageSize, stageCenterPoint } from '../../utils/photo-placement';
+import { isReplaceMode, keepReplaceTarget, replacePhotoOrder } from '../../utils/photo-replace';
+import { PanelAdd } from './panel-add';
+import { createPendingDrop, parseDropPayload } from '../../utils/studio-drop';
+import { PanelBlocks } from './panel-blocks';
+import { SelectionToolbar } from './selection-toolbar';
+import { useStudioPersistence, type StudioAssetItem } from './use-studio-persistence';
+import type { EditingSource } from '../../utils/studio-versions';
+import './studio.css';
+
+export interface StudioShellProps {
+  mode: 'create' | 'edit';
+  templateId?: string;
+  userRole?: string;
+  onSwitchToImport?: () => void;
+  initialData?: {
+    name: string;
+    themeCode: string;
+    status?: string;
+    config?: TemplateConfigV1 | null;
+    assets?: StudioAssetItem[];
+    /** Edit mode: `config` above is this draft's config when a draft exists. */
+    versions?: EditingSource;
+  };
+}
+
+/** A tile drop waits this long for PREVIEW_HIT_RESULT before falling back to a click add. */
+const HIT_TEST_TIMEOUT_MS = 1500;
+
+/** What a pending drop will place once the preview answers the hit-test. */
+type PendingDropItem =
+  | { kind: 'preset'; preset: ElementPresetKind }
+  | { kind: 'photo'; order: number; size: { w: number; h: number } | null }
+  | { kind: 'video'; order: number; size: { w: number; h: number } | null };
+
+/** Ornament presets use the template's first ornament asset. */
+function withOrnamentOrder(kind: ElementPresetKind, ornamentOrders: readonly number[]): Partial<CanvasElement> {
+  if (kind !== 'ornament' || ornamentOrders.length === 0) return {};
+  return { assetOrder: Math.min(...ornamentOrders) };
+}
+
+export const LEGACY_CONVERTED_BANNER = 'Template ini diubah ke format bagian bebas. Simpan untuk menerapkan.';
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  if (!el || typeof el.tagName !== 'string') return false;
+  if (el.isContentEditable) return true;
+  return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT';
+}
+
+/** Focus sits in the Lapisan panel: selection shortcuts must not hit a different element (review M1). */
+function isInLayersPanel(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  return Boolean(el && typeof el.closest === 'function' && el.closest('.sx-layers'));
+}
+
+export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwitchToImport, initialData }: StudioShellProps) {
+  const router = useRouter();
+  const isSuperAdmin = userRole === 'SUPER_ADMIN';
+
+  // Computed once: the legacy converter generates random ids.
+  const [initial] = useState(() => buildStudioInitial(mode, initialData?.name, initialData?.config));
+  const [state, dispatch] = useReducer(studioReducer, initial.editing, createStudioState);
+  const { snapshot, past, future, selectedBlockId, selectedElementId, selectedElementIds, layoutLocked, focus, device } = state;
+
+  const [railTab, setRailTab] = useState<StudioRailTab>(DEFAULT_RAIL_TAB);
+  const [replaceTargetId, setReplaceTargetId] = useState<string | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [replayNonce, setReplayNonce] = useState(0);
+  const [scrollToBlockId, setScrollToBlockId] = useState<string | null>(null);
+  const [dragKind, setDragKind] = useState<ElementPresetKind | null>(null);
+  const [elementRect, setElementRect] = useState<{ elementId: string; rect: FrameRect | null } | null>(null);
+  // Rendered heights (design px) the preview measured for selected elements (auto-height text).
+  const [measuredHeights, setMeasuredHeights] = useState<ReadonlyMap<string, number>>(() => new Map());
+  // Clipboard source id: asset orders only make sense inside the template they were copied from.
+  const [clipboardScope] = useState(() => templateId ?? `baru_${newId('el')}`);
+  // Consecutive pastes step further away so they do not stack exactly on top of each other.
+  const pasteCountRef = useRef(0);
+  const [assetDragging, setAssetDragging] = useState(false);
+  const dropSeqRef = useRef(0);
+  const addDroppedRef = useRef<(item: PendingDropItem) => void>(() => {});
+  const pendingDrop = useMemo(
+    () => createPendingDrop<PendingDropItem>({ timeoutMs: HIT_TEST_TIMEOUT_MS, onFallback: (item) => addDroppedRef.current(item) }),
+    [],
+  );
+  const [blockTab, setBlockTab] = useState<BlockInspectorTab>('latar');
+  const [elementTab, setElementTab] = useState<ElementInspectorTab>('isi');
+  const [rightTab, setRightTab] = useState<StudioRightTab>('inspector');
+
+  const revealThemeCode = useCallback(() => {
+    setMenuOpen(true);
+    window.setTimeout(() => {
+      const input = document.getElementById('template-code-input');
+      input?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      input?.focus();
+    }, 50);
+  }, []);
+
+  const persistence = useStudioPersistence({
+    mode,
+    templateId,
+    isSuperAdmin,
+    initialThemeCode: initialData?.themeCode,
+    initialAssets: initialData?.assets,
+    initialSnapshot: initial.original,
+    snapshot,
+    router,
+    onInvalidThemeCode: revealThemeCode,
+    initialVersions: initialData?.versions,
+    initialStatus: initialData?.status,
+  });
+
+  const imageAssets = useImageAssets({
+    mode,
+    templateId,
+    initialAssets: initialData?.assets,
+    persistence,
+    onUnauthorized: () => router.push('/login'),
+  });
+
+  const videoAssets = useVideoAssets({
+    mode,
+    templateId,
+    initialAssets: initialData?.assets,
+    persistence,
+    onUnauthorized: () => router.push('/login'),
+  });
+
+  // Only what the preview can show, within its 150 MB message guard (otherwise it freezes).
+  const previewSelection = useMemo(
+    () => selectPreviewAssets(snapshot.config, persistence.previewAssets),
+    [snapshot.config, persistence.previewAssets],
+  );
+  const droppedPreviewAssets = previewSelection.dropped;
+  // Whether the cut left out a video the config plays (the preview then shows its placeholder).
+  const droppedPreviewVideo = useMemo(
+    () =>
+      persistence.previewAssets.some(
+        (a) => a.slot === 'video' && !previewSelection.assets.includes(a) && referencedVideoOrders(snapshot.config).has(a.order),
+      ),
+    [persistence.previewAssets, previewSelection.assets, snapshot.config],
+  );
+  const { showToast } = persistence;
+  useEffect(() => {
+    if (droppedPreviewAssets > 0) {
+      showToast(
+        droppedPreviewVideo
+          ? 'Sebagian foto atau video tidak ditampilkan di pratinjau karena total ukurannya melebihi 150 MB.'
+          : 'Sebagian foto tidak ditampilkan di pratinjau karena total ukurannya melebihi 150 MB.',
+        'error',
+      );
+    }
+  }, [droppedPreviewAssets, droppedPreviewVideo, showToast]);
+
+  const blocks = useMemo(() => snapshot.config.blocks ?? [], [snapshot.config.blocks]);
+  const selectedBlock = blocks.find((b) => b.id === selectedBlockId) ?? null;
+  const selectedElements = useMemo(
+    () =>
+      selectedBlock
+        ? selectedBlock.elements.filter((e) => selectedElementIds.includes(e.id))
+        : [],
+    [selectedBlock, selectedElementIds],
+  );
+  const selectedElement = selectedBlock?.elements.find((e) => e.id === selectedElementId) ?? null;
+  // With nothing selected the inspector shows the cover block.
+  const inspectorBlock = selectedBlock ?? blocks.find((b) => b.kind === 'cover') ?? null;
+  // Lapisan shows the selected block; with nothing selected only the cover is unambiguous (focus on
+  // the cover). On the page it shows the "Pilih bagian …" empty state instead of guessing a block.
+  const activeLayersBlock = layersPanelBlock(blocks, selectedBlock, focus);
+  const ornamentOrders = useMemo(() => imageAssets.ornaments.map((a) => a.order), [imageAssets.ornaments]);
+  const ornamentOrdersRef = useRef(ornamentOrders);
+  useEffect(() => {
+    ornamentOrdersRef.current = ornamentOrders;
+  }, [ornamentOrders]);
+
+  // ── Preview bridge ──
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const invitationOrigin = getCanonicalInvitationOrigin();
+  const previewSrc = `${invitationOrigin}/preview/template`;
+  const configRef = useRef(snapshot.config);
+  useEffect(() => {
+    configRef.current = snapshot.config;
+  }, [snapshot.config]);
+  const selectionRef = useRef({ selectedBlockId, selectedElementId, selectedElementIds, focus });
+  useEffect(() => {
+    selectionRef.current = { selectedBlockId, selectedElementId, selectedElementIds, focus };
+  }, [selectedBlockId, selectedElementId, selectedElementIds, focus]);
+
+  // ── Keyboard shortcuts ──
+  // One handler for keys pressed in the studio and keys forwarded by the preview iframe
+  // (a canvas click moves keyboard focus into the cross-origin iframe).
+  const shortcutRef = useRef<(ev: ShortcutEvent & { altKey: boolean }, preventDefault: () => void) => void>(() => {});
+  const runShortcut = (ev: ShortcutEvent & { altKey: boolean }, preventDefault: () => void) => {
+    if (ev.altKey && ev.key.startsWith('Arrow')) return;
+    const clipIntent = shortcutToClipboardIntent(ev);
+    if (clipIntent === 'copy') {
+      const sel = selectionRef.current;
+      const blk = (configRef.current.blocks ?? []).find((b) => b.id === sel.selectedBlockId);
+      const toCopy = blk ? blk.elements.filter((el) => sel.selectedElementIds.includes(el.id)) : [];
+      if (toCopy.length > 0) {
+        preventDefault();
+        const n = copyElementsToSession(toCopy, undefined, clipboardScope);
+        pasteCountRef.current = 0;
+        if (n > 0) showToast(`${n} elemen disalin.`);
+      }
+      return;
+    }
+    if (clipIntent === 'paste') {
+      const stored = readClipboardFromSession();
+      if (stored.elements.length === 0) return;
+      preventDefault();
+      // Unknown source (older clipboard) counts as another template: never rebind assets blindly.
+      const crossTemplate = stored.sourceTemplateId !== clipboardScope;
+      pasteCountRef.current += 1;
+      const prepared = preparePaste(stored.elements, configRef.current, {
+        offsetPx: 16 * pasteCountRef.current,
+        crossTemplate,
+      });
+      const { targetId, addedIds } = pasteResult(configRef.current, selectionRef.current.selectedBlockId, prepared.elements);
+      const assetNote =
+        prepared.skippedAssets > 0
+          ? ` ${prepared.skippedAssets} foto/video/ornamen dilewati karena asetnya milik template lain.`
+          : '';
+      if (targetId && addedIds.length > 0) {
+        dispatch({ type: 'pasteElements', elements: prepared.elements, blockId: targetId });
+        showToast(`${addedIds.length} elemen ditempel.${assetNote}`);
+      } else if (prepared.elements.length > 0) {
+        showToast('Bagian sudah penuh, elemen tidak bisa ditempel.', 'error');
+      } else if (prepared.skippedAssets > 0) {
+        showToast('Foto, video, dan ornamen tidak bisa ditempel ke template lain karena asetnya milik template asal.', 'error');
+      } else {
+        showToast('Elemen tidak bisa ditempel karena widget sudah ada.', 'error');
+      }
+      return;
+    }
+    const action = shortcutToAction(ev);
+    if (!action) return;
+    preventDefault();
+    dispatch(action);
+  };
+  useEffect(() => {
+    shortcutRef.current = runShortcut;
+  });
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const ev = {
+        key: e.key,
+        ctrlKey: e.ctrlKey,
+        metaKey: e.metaKey,
+        shiftKey: e.shiftKey,
+        altKey: e.altKey,
+        targetIsInput: isEditableTarget(e.target),
+        targetInLayers: isInLayersPanel(e.target),
+      };
+      // Text selected in a studio panel keeps the browser's own copy.
+      if (shortcutToClipboardIntent(ev) === 'copy' && (window.getSelection()?.toString() ?? '') !== '') return;
+      shortcutRef.current(ev, () => e.preventDefault());
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // ── Tambah: click adds to the selected block (or cover / first content block) ──
+  const addTargetBlock = useCallback(() => {
+    const all = configRef.current.blocks ?? [];
+    const sel = selectionRef.current;
+    return (
+      all.find((b) => b.id === sel.selectedBlockId) ??
+      (sel.focus === 'cover' ? all.find((b) => b.kind === 'cover') : all.find((b) => b.kind !== 'cover')) ??
+      all[0]
+    );
+  }, []);
+
+  const addPreset = useCallback((kind: ElementPresetKind, extra?: Partial<CanvasElement>) => {
+    const config = configRef.current;
+    const target = addTargetBlock();
+    if (!target) return;
+    const element = { ...createElementPreset(kind, config.theme), ...withOrnamentOrder(kind, ornamentOrdersRef.current), ...extra };
+    dispatch({ type: 'addElement', element, blockId: target.id });
+  }, [addTargetBlock]);
+
+  /** Hiasan picker: a built-in library ornament, centred in the target block. */
+  const addLibraryOrnament = useCallback((key: string) => {
+    const target = addTargetBlock();
+    if (!target) return;
+    const element = createLibraryOrnamentElement(key, target);
+    dispatch({ type: 'addElement', element, blockId: target.id });
+  }, [addTargetBlock]);
+
+  const addDropped = (item: PendingDropItem) => {
+    if (item.kind === 'photo') addPreset('photo', photoElementFromAsset(item.order, item.size));
+    else if (item.kind === 'video') addPreset('video', videoElementFromAsset(item.order, item.size));
+    else addPreset(item.preset);
+  };
+
+  addDroppedRef.current = addDropped;
+  const takePendingDrop = pendingDrop.take;
+  useEffect(() => () => {
+    dropSeqRef.current += 1; // invalidates any drop still reading its image size
+    pendingDrop.take();
+  }, [pendingDrop]);
+
+  // A photo tile can unmount mid-drag (rail tab switch), so dragend never reaches it.
+  useEffect(() => {
+    if (!assetDragging) return;
+    const stop = () => setAssetDragging(false);
+    window.addEventListener('dragend', stop);
+    window.addEventListener('drop', stop);
+    return () => {
+      window.removeEventListener('dragend', stop);
+      window.removeEventListener('drop', stop);
+    };
+  }, [assetDragging]);
+
+  const bridge = usePreviewBridge({
+    iframeRef,
+    origin: invitationOrigin,
+    snapshot,
+    previewFocus: focus,
+    replayNonce,
+    selectedBlockId,
+    selectedElementId,
+    selectedElementIds,
+    layoutLocked,
+    scrollToBlockId,
+    assets: previewSelection.assets,
+    onBlockSelected: (blockId) => dispatch({ type: 'selectBlock', blockId }),
+    onElementTransform: (blockId, elementId, patch) =>
+      dispatch(previewTransformAction(blockId, elementId, patch)),
+    onElementsTransform: (blockId, transforms) =>
+      dispatch({ type: 'updateElements', blockId, patches: transforms, fromPreview: true }),
+    onMultiSelect: (blockId, elementIds) =>
+      dispatch({ type: 'selectElements', blockId, elementIds }),
+    onLayerSelected: (layerId, opts) => {
+      if (layerId) {
+        const owner = findBlockOfElement(configRef.current, layerId);
+        if (!owner) return;
+        if (opts?.shiftKey) {
+          dispatch({
+            type: 'toggleSelectElement',
+            blockId: owner.id,
+            elementId: layerId,
+            memberOnly: opts.memberOnly,
+          });
+        } else {
+          dispatch({
+            type: 'selectElement',
+            blockId: owner.id,
+            elementId: layerId,
+            memberOnly: opts?.memberOnly,
+          });
+        }
+        return;
+      }
+      const sel = selectionRef.current;
+      if (sel.selectedElementId) dispatch({ type: 'selectBlock', blockId: sel.selectedBlockId });
+    },
+    onHitResult: (blockId, yPx) => {
+      const item = takePendingDrop();
+      if (!item) return;
+      const config = configRef.current;
+      const block = blockId ? (config.blocks ?? []).find((b) => b.id === blockId) : undefined;
+      if (!block) {
+        addDropped(item);
+        return;
+      }
+      const preset: ElementPresetKind = item.kind === 'preset' ? item.preset : item.kind;
+      const extra =
+        item.kind === 'photo'
+          ? photoElementFromAsset(item.order, item.size)
+          : item.kind === 'video'
+            ? videoElementFromAsset(item.order, item.size)
+            : withOrnamentOrder(preset, ornamentOrdersRef.current);
+      const at = { yPx, blockHeightPx: designHeightOfBlock(block) };
+      const box = extra.width !== undefined && extra.heightPx !== undefined ? { width: extra.width, heightPx: extra.heightPx } : undefined;
+      const element = { ...createElementPreset(preset, config.theme, at, box), ...extra };
+      dispatch({ type: 'addElement', element, blockId: block.id });
+    },
+    onElementRect: (elementId, rect, heights) => {
+      setElementRect({ elementId, rect });
+      if (heights) {
+        setMeasuredHeights((prev) => {
+          const next = new Map(prev);
+          for (const [id, h] of Object.entries(heights)) next.set(id, h);
+          return next;
+        });
+      }
+    },
+    onPreviewKeyDown: (ev) => shortcutRef.current(ev, () => {}),
+  });
+
+  const handleDropAt = async (point: { x: number; y: number }, dataTransfer: DataTransfer) => {
+    const parsed = parseDropPayload(dataTransfer) ?? (dragKind ? ({ kind: 'preset', preset: dragKind } as const) : null);
+    setDragKind(null);
+    setAssetDragging(false);
+    if (!parsed) return;
+    const seq = ++dropSeqRef.current;
+    // Drop the previous pending drop now: the await below must not leave it live for a newer drop to inherit.
+    takePendingDrop();
+    let item: PendingDropItem;
+    if (parsed.kind === 'photo') {
+      const asset = imageAssets.images.find((a) => a.order === parsed.order);
+      if (!asset) return;
+      // readImageSize never rejects; an unreadable size falls back to the preset size.
+      item = { kind: 'photo', order: parsed.order, size: await readImageSize(asset.blob) };
+    } else {
+      item = { kind: 'preset', preset: parsed.preset };
+    }
+    if (seq !== dropSeqRef.current) return; // a newer drop (or unmount) took over while the size was read
+    placeAt(item, point);
+  };
+
+  /** Hit-test at `point`; the answer (or the timeout fallback) places the item. */
+  const placeAt = (item: PendingDropItem, point: { x: number; y: number }) => {
+    if (!bridge.hitTest(point.x, point.y)) {
+      addDropped(item);
+      return;
+    }
+    pendingDrop.start(item);
+  };
+
+  const imagesRef = useRef(imageAssets.images);
+  imagesRef.current = imageAssets.images;
+
+  /** Tambah > "Unggah foto": upload, then place at the centre of the visible phone (always adds). */
+  const handleUploadPhoto = async (file: File) => {
+    const seq = ++dropSeqRef.current;
+    takePendingDrop();
+    const order = await imageAssets.uploadImage(file);
+    if (order === null) return; // the hook already showed the message
+    await new Promise((resolve) => window.setTimeout(resolve, 0)); // let the new asset reach imagesRef
+    const stored = imagesRef.current.find((a) => a.order === order);
+    // Compression keeps the aspect ratio; the picked file is the fallback (HEIC cannot be decoded: preset size).
+    const size = await readImageSize(stored?.blob ?? file);
+    if (seq !== dropSeqRef.current) return;
+    const iframe = iframeRef.current;
+    const item: PendingDropItem = { kind: 'photo', order, size };
+    if (!iframe) {
+      addDropped(item);
+      return;
+    }
+    // hitTest wants the iframe's own viewport coordinates (not scaled client px).
+    placeAt(item, stageCenterPoint({ left: 0, top: 0, width: iframe.clientWidth, height: iframe.clientHeight }));
+  };
+
+  /** Place a video at the centre of the visible phone, 240 wide with its poster's aspect. */
+  const placeVideoAtCenter = async (order: number, poster: Blob | undefined, seq: number) => {
+    // readImageSize never rejects; no poster (still loading) gives a 16:9 box.
+    const size = poster ? await readImageSize(poster) : null;
+    if (seq !== dropSeqRef.current) return;
+    const item: PendingDropItem = { kind: 'video', order, size };
+    const iframe = iframeRef.current;
+    if (!iframe) {
+      addDropped(item);
+      return;
+    }
+    placeAt(item, stageCenterPoint({ left: 0, top: 0, width: iframe.clientWidth, height: iframe.clientHeight }));
+  };
+
+  /** Tambah > Video without videos: upload, then place it. */
+  const handleUploadAndPlaceVideo = async (file: File) => {
+    const seq = ++dropSeqRef.current;
+    takePendingDrop();
+    const uploaded = await videoAssets.uploadVideo(file);
+    if (uploaded === null) return; // the hook already showed the message
+    await placeVideoAtCenter(uploaded.order, uploaded.poster, seq);
+  };
+
+  /** Adds a video element for an uploaded video. */
+  const addVideo = (video: StudioVideoAsset) => {
+    const seq = ++dropSeqRef.current;
+    takePendingDrop();
+    void placeVideoAtCenter(video.order, video.poster, seq);
+  };
+
+  const handleSelectBlockFromRail = (blockId: string) => {
+    dispatch({ type: 'selectBlock', blockId });
+    setScrollToBlockId(blockId);
+  };
+
+  const handleFocusChange = (next: 'cover' | 'page') => {
+    setScrollToBlockId(null);
+    dispatch({ type: 'setFocus', focus: next });
+  };
+
+  const handleBack = () => {
+    if (persistence.dirty && !window.confirm('Ada perubahan belum disimpan. Yakin ingin keluar?')) return;
+    router.push('/templates');
+  };
+
+  // Save/publish stays disabled while the editor state would be refused (validateBlocks included).
+  const validationErrors = useMemo(
+    () => validateEditorState(snapshot).errors.map((e) => e.message),
+    [snapshot],
+  );
+
+  const saveStatus: StudioSaveStatus = persistence.saving ? 'saving' : persistence.dirty ? 'dirty' : 'saved';
+  const showLegacyBanner = mode === 'edit' && initial.converted && persistence.lastSavedAt === null;
+
+  // History list for Riwayat: oldest → current.
+  const history = useMemo(() => [...past, snapshot], [past, snapshot]);
+
+  const handleResetScopeLayout = (scope: 'cover' | 'page') => {
+    dispatch({
+      type: 'updateConfig',
+      recipe: (c) => ({
+        ...c,
+        animatedLayers: (c.animatedLayers ?? []).map((layer, idx) => {
+          if (layer.scope !== scope) return layer;
+          const positions = [
+            { x: 18, y: 18 },
+            { x: 82, y: 18 },
+            { x: 18, y: 82 },
+            { x: 82, y: 82 },
+          ];
+          const pos = positions[idx % positions.length];
+          return { ...layer, x: pos.x, y: pos.y, width: 28, rotation: 0, flipX: false, flipY: false };
+        }),
+      }),
+    });
+    persistence.showToast(`Tata letak ${scope === 'cover' ? 'sampul' : 'isi undangan'} dikembalikan.`);
+  };
+
+  const assets = persistence.previewAssets;
+  const hasBackground = assets.some((a) => a.slot === 'background' && a.order === 0);
+  const hasMusic = assets.some((a) => a.slot === 'music' && a.order === 0);
+  const hasThumbnail = assets.some((a) => a.slot === 'thumbnail' && a.order === 0);
+  const ornamentCount = assets.filter((a) => a.slot === 'ornament').length;
+  const inspectorVisible = useMediaQuery(INSPECTOR_MIN_WIDTH_QUERY);
+  // Only an explicitly selected block, with its inspector visible on Latar, takes a photo as background.
+  const pickForBackground =
+    inspectorVisible && rightTab === 'inspector' && selectedBlock !== null && !selectedElement && blockTab === 'latar';
+
+  // Only the explicit "Ganti foto" arms replace mode; otherwise Aset clicks add photos.
+  useEffect(() => {
+    setReplaceTargetId((target) => keepReplaceTarget(target, selectedElementId, railTab));
+  }, [selectedElementId, railTab]);
+
+  const pickForReplace = selectedBlock !== null && isReplaceMode(replaceTargetId, selectedElement, railTab);
+
+  // A selected video element takes the clicked video; otherwise a click adds one.
+  const pickVideoForReplace = selectedBlock !== null && selectedElement?.kind === 'video';
+
+  const handleRemoveVideo = (video: StudioVideoAsset) => {
+    const inUse = referencedVideoOrders(snapshot.config).has(video.order);
+    if (!inUse && !window.confirm(`Hapus Video ${video.order + 1}? Video dan sampulnya akan dihapus dari template.`)) return;
+    videoAssets.removeVideo(video.order, inUse);
+  };
+
+  const handlePickVideo = (video: StudioVideoAsset) => {
+    if (pickVideoForReplace && selectedBlock && selectedElement) {
+      if (selectedElement.videoAssetOrder !== video.order) {
+        dispatch({
+          type: 'updateElement',
+          blockId: selectedBlock.id,
+          elementId: selectedElement.id,
+          patch: { videoAssetOrder: video.order },
+        });
+        persistence.showToast('Video diganti.');
+      }
+      return;
+    }
+    addVideo(video);
+  };
+
+  const handlePickAsset = async (asset: StudioImageAsset) => {
+    if (asset.slot === 'image' && pickForReplace && selectedBlock && selectedElement) {
+      const patch = replacePhotoOrder(selectedElement, asset.order);
+      if (patch) {
+        dispatch({ type: 'updateElement', blockId: selectedBlock.id, elementId: selectedElement.id, patch });
+        persistence.showToast('Foto diganti.');
+        setReplaceTargetId(null);
+      }
+      return;
+    }
+    if (asset.slot === 'image' && pickForBackground && selectedBlock) {
+      const blockId = selectedBlock.id;
+      dispatch({ type: 'updateConfig', recipe: (c) => setBlockImageBackground(c, blockId, asset.order) });
+      return;
+    }
+    if (asset.slot === 'image') {
+      const size = await readImageSize(asset.blob);
+      addPreset('photo', photoElementFromAsset(asset.order, size));
+    } else addPreset('ornament', { assetOrder: asset.order });
+  };
+
+  let panelBody: React.ReactNode;
+  switch (railTab) {
+    case 'persiapan':
+      panelBody = (
+        <StudioPersiapanPanel
+          snapshot={snapshot}
+          hasBackground={hasBackground}
+          hasMusic={hasMusic}
+          ornamentCount={ornamentCount}
+          onJumpToTab={(tab) => setRailTab(tab === 'media' ? 'aset' : tab)}
+          onSave={() => void persistence.handleSave()}
+          saving={persistence.saving}
+        />
+      );
+      break;
+    case 'bagian':
+      panelBody = (
+        <PanelBlocks
+          config={snapshot.config}
+          blocks={blocks}
+          selectedBlockId={selectedBlockId}
+          dispatch={dispatch}
+          onSelectBlock={handleSelectBlockFromRail}
+        />
+      );
+      break;
+    case 'tambah':
+      panelBody = (
+        <PanelAdd
+          blocks={blocks}
+          onAdd={addPreset}
+          onDragStateChange={setDragKind}
+          invitationOrigin={invitationOrigin}
+          ornamentColor={snapshot.config.theme.secondaryColor}
+          templateOrnaments={imageAssets.ornaments}
+          onAddLibraryOrnament={addLibraryOrnament}
+          onAddTemplateOrnament={(order) => addPreset('ornament', { assetOrder: order })}
+          onUploadPhoto={(file) => void handleUploadPhoto(file)}
+          uploading={imageAssets.uploading}
+          photoLimitReached={imageAssets.images.length >= BLOCK_LIMITS.maxImageAssets}
+          hasVideo={videoAssets.videos.length > 0}
+          onAddVideo={() => {
+            const first = videoAssets.videos[0];
+            if (first) addVideo(first);
+          }}
+          onUploadVideo={(file) => void handleUploadAndPlaceVideo(file)}
+          videoUploading={videoAssets.uploading}
+          videoUploadPercent={videoAssets.uploadPercent}
+        />
+      );
+      break;
+    case 'aset':
+      panelBody = (
+        <PanelAssets
+          images={imageAssets.images}
+          ornaments={imageAssets.ornaments}
+          uploading={imageAssets.uploading}
+          pickForBackground={pickForBackground}
+          pickForReplace={pickForReplace}
+          replacingOrder={selectedElement?.imageAssetOrder}
+          backgroundBlockLabel={selectedBlock ? blockLabel(selectedBlock) : undefined}
+          onUpload={(file) => void imageAssets.uploadImage(file)}
+          onPick={(asset) => void handlePickAsset(asset)}
+          onDragStateChange={setAssetDragging}
+          videos={videoAssets.videos}
+          videoUploading={videoAssets.uploading}
+          videoUploadPercent={videoAssets.uploadPercent}
+          onUploadVideo={(file) => void videoAssets.uploadVideo(file)}
+          videoLimitReached={videoAssets.full}
+          onPickVideo={handlePickVideo}
+          pickVideoForReplace={pickVideoForReplace}
+          replacingVideoOrder={selectedElement?.videoAssetOrder}
+          onRemoveVideo={handleRemoveVideo}
+        />
+      );
+      break;
+    case 'gaya':
+      panelBody = <GayaPanel config={snapshot.config} dispatch={dispatch} disabled={persistence.saving} />;
+      break;
+    case 'data':
+      panelBody = (
+        <DataPanel
+          config={snapshot.config}
+          dispatch={dispatch}
+          hasThumbnail={hasThumbnail}
+          onThumbnailUpload={(f) => void persistence.handleThumbnailUpload(f)}
+          onUseBgAsThumbnail={persistence.handleUseBgAsThumbnail}
+        />
+      );
+      break;
+    case 'riwayat':
+      panelBody = (
+        <StudioRiwayatPanel
+          history={history}
+          historyIndex={past.length}
+          onRestoreIndex={(idx) => {
+            for (let i = idx; i < past.length; i++) dispatch({ type: 'undo' });
+          }}
+          onResetScopeLayout={handleResetScopeLayout}
+        />
+      );
+      break;
+  }
+
+  return (
+    <div className="sx-studio">
+      <StudioTopBar
+        mode={mode}
+        templateId={templateId}
+        name={snapshot.name}
+        onRename={(name) => dispatch({ type: 'rename', name })}
+        saveStatus={saveStatus}
+        autosave={persistence.autosave}
+        versionLabel={persistence.versionLabel}
+        canUndo={past.length > 0}
+        canRedo={future.length > 0}
+        onUndo={() => dispatch({ type: 'undo' })}
+        onRedo={() => dispatch({ type: 'redo' })}
+        focus={focus}
+        onFocusChange={handleFocusChange}
+        device={device}
+        onDeviceChange={(d) => dispatch({ type: 'setDevice', device: d })}
+        layoutLocked={layoutLocked}
+        onToggleLayoutLock={() => dispatch({ type: 'toggleLayoutLock' })}
+        onReplay={() => setReplayNonce((n) => n + 1)}
+        onBack={handleBack}
+        isSuperAdmin={isSuperAdmin}
+        saving={persistence.saving}
+        onPublish={() => void persistence.handleSave(true)}
+        onSaveDraft={() => void persistence.handleSave(false)}
+        onDuplicate={() => void persistence.handleDuplicate()}
+        onSwitchToImport={onSwitchToImport}
+        themeCode={persistence.newThemeCode}
+        onThemeCodeChange={persistence.setNewThemeCode}
+        menuOpen={menuOpen}
+        onMenuOpenChange={setMenuOpen}
+        validationErrors={validationErrors}
+      />
+
+      <div className="sx-body">
+        <StudioRail active={railTab} onChange={setRailTab} />
+        <StudioPanel tab={railTab}>{panelBody}</StudioPanel>
+
+        <div className="sx-stage-col">
+          {showLegacyBanner && (
+            <div className="sx-banner" role="note">
+              {LEGACY_CONVERTED_BANNER}
+            </div>
+          )}
+          {persistence.errorMessage && (
+            <div className="sx-alert" role="alert">
+              <span>{persistence.errorMessage}</span>
+              <button type="button" onClick={() => persistence.setErrorMessage(null)} aria-label="Tutup pesan error">
+                ✕
+              </button>
+            </div>
+          )}
+          <StudioStage
+            device={device}
+            iframeRef={iframeRef}
+            previewSrc={previewSrc}
+            previewStatus={bridge.status}
+            onIframeLoad={bridge.onIframeLoad}
+            onIframeError={bridge.onIframeError}
+            blocks={blocks}
+            selectedBlockId={selectedBlockId}
+            selectedBlockLabel={selectedBlock ? blockLabel(selectedBlock) : null}
+            onSelectBlock={handleSelectBlockFromRail}
+            onAddBlock={() => setRailTab('bagian')}
+            dropActive={dragKind !== null || assetDragging}
+            onDropAt={handleDropAt}
+            renderFrameOverlay={({ scale, offset, frame }) =>
+              selectedBlock && selectedElement && !dragKind && !assetDragging && elementRect?.elementId === selectedElement.id ? (
+                <SelectionToolbar
+                  blockId={selectedBlock.id}
+                  element={selectedElement}
+                  elements={selectedElements}
+                  blockHeight={selectedBlock.height.mode === 'auto' ? null : designHeightOfBlock(selectedBlock)}
+                  layoutLocked={layoutLocked}
+                  measuredHeights={measuredHeights}
+                  theme={snapshot.config.theme}
+                  rect={elementRect.rect}
+                  scale={scale}
+                  offset={offset}
+                  frame={frame}
+                  dispatch={dispatch}
+                  onReplacePhoto={() => {
+                    setReplaceTargetId(selectedElement.id);
+                    setRailTab('aset');
+                  }}
+                />
+              ) : null
+            }
+          />
+        </div>
+
+        <StudioRightPanel
+          activeTab={rightTab}
+          onTabChange={setRightTab}
+          hasSelectedElement={Boolean(selectedBlock && selectedElement)}
+          layerCount={activeLayersBlock?.elements.length ?? 0}
+          layersView={
+            <PanelLayers
+              block={activeLayersBlock}
+              selectedElementIds={selectedElementIds}
+              images={imageAssets.images}
+              ornaments={imageAssets.ornaments}
+              measuredHeights={measuredHeights}
+              invitationOrigin={invitationOrigin}
+              ornamentColor={snapshot.config.theme.secondaryColor || snapshot.config.theme.primaryColor}
+              dispatch={dispatch}
+            />
+          }
+        >
+          {selectedBlock && selectedElement ? (
+            <BlocksElementInspector
+              block={selectedBlock}
+              blockLabel={blockLabel(selectedBlock)}
+              element={selectedElement}
+              tab={elementTab}
+              onTabChange={setElementTab}
+              dispatch={dispatch}
+              images={imageAssets.images}
+              videos={videoAssets.videos}
+              uploading={imageAssets.uploading}
+              onUploadImage={imageAssets.uploadImage}
+              onPhotoReplaced={() => persistence.showToast('Foto diganti.')}
+              layoutLocked={layoutLocked}
+              elementExists={(blockId, elementId) =>
+                Boolean(configRef.current.blocks?.find((b) => b.id === blockId)?.elements.some((e) => e.id === elementId))
+              }
+            />
+          ) : inspectorBlock ? (
+            <BlockInspector
+              block={inspectorBlock}
+              config={snapshot.config}
+              tab={blockTab}
+              onTabChange={setBlockTab}
+              dispatch={dispatch}
+              images={imageAssets.images}
+              videos={videoAssets.videos}
+              uploading={imageAssets.uploading}
+              onUploadImage={imageAssets.uploadImage}
+              onOpenAssets={() => setRailTab('aset')}
+            />
+          ) : (
+            <aside className="sx-insp" aria-label="Pengaturan">
+              <div className="sx-insp__b">
+                <div className="sx-hint">Klik bagian atau elemen di HP untuk mengaturnya.</div>
+              </div>
+            </aside>
+          )}
+        </StudioRightPanel>
+      </div>
+
+      {persistence.toastMessage && (
+        <div className={`studio-toast studio-toast--${persistence.toastMessage.type}`} role="status">
+          {persistence.toastMessage.text}
+        </div>
+      )}
+    </div>
+  );
+}
