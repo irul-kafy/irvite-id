@@ -223,6 +223,8 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   // (a canvas click moves keyboard focus into the cross-origin iframe).
   const shortcutRef = useRef<(ev: ShortcutEvent & { altKey: boolean }, preventDefault: () => void) => void>(() => {});
   const runShortcut = (ev: ShortcutEvent & { altKey: boolean }, preventDefault: () => void) => {
+    // Coba hides the selection: no shortcut may edit, move or delete an element the user cannot see.
+    if (tryMode) return;
     if (ev.altKey && ev.key.startsWith('Arrow')) return;
     const clipIntent = shortcutToClipboardIntent(ev);
     if (clipIntent === 'copy') {
@@ -424,11 +426,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
         });
       }
     },
-    onPreviewKeyDown: (ev) => {
-      // In Coba the guest-like clicks must not edit the template through studio shortcuts.
-      if (tryMode) return;
-      shortcutRef.current(ev, () => {});
-    },
+    onPreviewKeyDown: (ev) => shortcutRef.current(ev, () => {}),
   });
 
   const handleDropAt = async (point: { x: number; y: number }, dataTransfer: DataTransfer) => {
@@ -752,7 +750,8 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
         onToggleLayoutLock={() => dispatch({ type: 'toggleLayoutLock' })}
         onReplay={() => setReplayNonce((n) => n + 1)}
         tryMode={tryMode}
-        onToggleTryMode={() => setTryMode((on) => !on)}
+        // Revision 1 never runs click actions, so there is nothing to try.
+        onToggleTryMode={snapshot.config.renderRevision === 2 ? () => setTryMode((on) => !on) : undefined}
         onBack={handleBack}
         isSuperAdmin={isSuperAdmin}
         saving={persistence.saving}

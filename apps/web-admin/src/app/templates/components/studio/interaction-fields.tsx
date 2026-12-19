@@ -62,7 +62,6 @@ export function InteractionFields({ config, element, onPatch }: InteractionField
         <select
           id={id('action')}
           className="studio-select"
-          aria-label="Aksi"
           value={action}
           onChange={(e) => edit({ action: e.target.value as InteractionChoice })}
         >
@@ -83,7 +82,6 @@ export function InteractionFields({ config, element, onPatch }: InteractionField
           <select
             id={id('block')}
             className="studio-select"
-            aria-label="Bagian tujuan"
             value={it?.blockId && blocks.some((b) => b.id === it.blockId) ? it.blockId : ''}
             onChange={(e) => edit({ blockId: e.target.value })}
           >
@@ -200,7 +198,6 @@ export function InteractionFields({ config, element, onPatch }: InteractionField
         <select
           id={id('press')}
           className="studio-select"
-          aria-label="Saat ditekan"
           disabled={!it}
           value={it?.press ?? 'none'}
           onChange={(e) => edit({ press: e.target.value as PressStyle })}
@@ -220,7 +217,6 @@ export function InteractionFields({ config, element, onPatch }: InteractionField
         <select
           id={id('effect')}
           className="studio-select"
-          aria-label="Efek"
           disabled={!it}
           value={it?.pressEffect ?? 'none'}
           onChange={(e) => edit({ pressEffect: e.target.value as PressEffect })}

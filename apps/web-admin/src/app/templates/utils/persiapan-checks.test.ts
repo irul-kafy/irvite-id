@@ -21,10 +21,10 @@ const button = (extra: Partial<CanvasElement> = {}): CanvasElement => ({
   ...extra,
 });
 
-const withCoverElements = (elements: CanvasElement[]): TemplateConfigV1 => {
+const withCoverElements = (elements: CanvasElement[], renderRevision?: 1 | 2): TemplateConfigV1 => {
   const cfg = createPresetConfig(getPresetIds()[0]);
   const cover = { ...createBlock('cover'), elements };
-  return { ...cfg, layoutMode: 'blocks', blocks: [cover] };
+  return { ...cfg, layoutMode: 'blocks', blocks: [cover], ...(renderRevision ? { renderRevision } : {}) };
 };
 
 test('hasOpenCoverButton is true for a visible open-cover button', () => {
@@ -35,22 +35,33 @@ test('hasOpenCoverButton is false without a button', () => {
   assert.strictEqual(hasOpenCoverButton(withCoverElements([])), false);
 });
 
-test('hasOpenCoverButton counts an openInvitation interaction (Fase D1) and lets it win over buttonAction', () => {
+test('hasOpenCoverButton (revision 2) counts an openInvitation interaction (Fase D1) and lets it win over buttonAction', () => {
   assert.strictEqual(
-    hasOpenCoverButton(withCoverElements([button({ buttonAction: 'none', interaction: { action: 'openInvitation' } })])),
+    hasOpenCoverButton(withCoverElements([button({ buttonAction: 'none', interaction: { action: 'openInvitation' } })], 2)),
     true,
   );
   assert.strictEqual(
-    hasOpenCoverButton(withCoverElements([button({ kind: 'text', buttonAction: undefined, interaction: { action: 'openInvitation' } })])),
+    hasOpenCoverButton(withCoverElements([button({ kind: 'text', buttonAction: undefined, interaction: { action: 'openInvitation' } })], 2)),
     true,
   );
   assert.strictEqual(
-    hasOpenCoverButton(withCoverElements([button({ interaction: { action: 'maps' } })])),
+    hasOpenCoverButton(withCoverElements([button({ interaction: { action: 'maps' } })], 2)),
     false,
   );
   assert.strictEqual(
-    hasOpenCoverButton(withCoverElements([button({ hidden: true, buttonAction: 'none', interaction: { action: 'openInvitation' } })])),
+    hasOpenCoverButton(withCoverElements([button({ hidden: true, buttonAction: 'none', interaction: { action: 'openInvitation' } })], 2)),
     false,
+  );
+});
+
+test('hasOpenCoverButton (revision 1) ignores interactions: only the legacy open-cover button counts', () => {
+  assert.strictEqual(
+    hasOpenCoverButton(withCoverElements([button({ buttonAction: undefined, interaction: { action: 'openInvitation' } })], 1)),
+    false,
+  );
+  assert.strictEqual(
+    hasOpenCoverButton(withCoverElements([button({ buttonAction: 'open-cover', interaction: { action: 'maps' } })], 1)),
+    true,
   );
 });
 

@@ -212,22 +212,22 @@ test('InteractionFields: editing the action patches through interactionEditPatch
     element: el({ buttonAction: 'open-cover' }),
     onPatch: (p) => calls.push(p),
   });
-  const select = findByLabel(tree, 'Aksi');
+  const select = findById(tree, 'sx-ix-action-el_1');
   assert.ok(select, 'action select present');
   (select.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'maps' } });
   assert.deepStrictEqual(calls, [{ interaction: { action: 'maps' }, buttonAction: 'none' }]);
 });
 
-function findByLabel(node: unknown, label: string): React.ReactElement<Record<string, unknown>> | null {
+function findById(node: unknown, id: string): React.ReactElement<Record<string, unknown>> | null {
   if (Array.isArray(node)) {
     for (const n of node) {
-      const hit = findByLabel(n, label);
+      const hit = findById(n, id);
       if (hit) return hit;
     }
     return null;
   }
   if (!React.isValidElement(node)) return null;
   const e = node as React.ReactElement<Record<string, unknown>>;
-  if (e.type === 'select' && e.props['aria-label'] === label) return e;
-  return findByLabel(e.props.children, label);
+  if (e.type === 'select' && e.props.id === id) return e;
+  return findById(e.props.children, id);
 }
