@@ -43,8 +43,10 @@ export class MediaService {
     currentUserId: string,
     role: Role,
   ) {
+    // Same tenant scope as events/guests: only SUPER_ADMIN crosses owners;
+    // ADMIN may touch media of events they own (event.userId).
     const where: Prisma.EventWhereInput =
-      role === Role.SUPER_ADMIN || role === Role.ADMIN
+      role === Role.SUPER_ADMIN
         ? { id: eventId }
         : { id: eventId, userId: currentUserId };
 

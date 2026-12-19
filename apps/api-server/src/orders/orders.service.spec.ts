@@ -205,6 +205,85 @@ describe('OrdersService', () => {
     });
   });
 
+  describe('createOrder actor scoping (M2)', () => {
+    const adminOwner = { id: 'admin-1', role: Role.ADMIN };
+    const otherAdmin = { id: 'admin-2', role: Role.ADMIN };
+    const superAdmin = { id: 'sa-1', role: Role.SUPER_ADMIN };
+    const baseDto = {
+      eventId: 'evt-123',
+      clientName: 'Rian Pratama',
+      clientWhatsapp: '081234567890',
+    };
+
+    beforeEach(() => {
+      prisma.event.findUnique.mockResolvedValue({
+        ...mockEvent,
+        userId: 'admin-1',
+      });
+      prisma.event.update.mockResolvedValue({ ...mockEvent });
+      prisma.order.create.mockResolvedValue({ ...mockOrder });
+    });
+
+    it('ADMIN cannot create an order on an event they do not own', async () => {
+      await expect(
+        service.createOrder(baseDto, otherAdmin),
+      ).rejects.toThrow(ForbiddenException);
+      expect(prisma.order.create).not.toHaveBeenCalled();
+      expect(prisma.event.update).not.toHaveBeenCalled();
+    });
+
+    it('ADMIN cannot supply priceAmount', async () => {
+      await expect(
+        service.createOrder({ ...baseDto, priceAmount: 0 }, adminOwner),
+      ).rejects.toThrow(ForbiddenException);
+      expect(prisma.order.create).not.toHaveBeenCalled();
+    });
+
+    it('ADMIN cannot supply packageCode', async () => {
+      await expect(
+        service.createOrder({ ...baseDto, packageCode: 'GOLD' }, adminOwner),
+      ).rejects.toThrow(ForbiddenException);
+      expect(prisma.order.create).not.toHaveBeenCalled();
+    });
+
+    it('ADMIN on own event gets the catalog default package and price', async () => {
+      await service.createOrder(baseDto, adminOwner);
+      expect(prisma.order.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            packageCode: 'UNSELECTED',
+            priceAmount: 0,
+          }),
+        }),
+      );
+    });
+
+    it('SUPER_ADMIN can still create on any event with package and price', async () => {
+      await service.createOrder(
+        { ...baseDto, packageCode: 'GOLD', priceAmount: 150000 },
+        superAdmin,
+      );
+      expect(prisma.order.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            packageCode: 'GOLD',
+            priceAmount: 150000,
+          }),
+        }),
+      );
+    });
+
+    it('controller passes the current user to the service', async () => {
+      const ordersService = { createOrder: jest.fn().mockResolvedValue({}) };
+      const controller = new OrdersController(
+        ordersService as unknown as OrdersService,
+      );
+      const user = { id: 'admin-1', role: Role.ADMIN };
+      await controller.createOrder(user as never, baseDto);
+      expect(ordersService.createOrder).toHaveBeenCalledWith(baseDto, user);
+    });
+  });
+
   describe('getOrder', () => {
     it('returns an order by id or reference code', async () => {
       prisma.order.findFirst.mockResolvedValue(mockOrder);

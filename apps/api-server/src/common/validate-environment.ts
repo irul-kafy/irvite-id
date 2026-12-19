@@ -12,6 +12,16 @@ export function validateEnvironment(config: Record<string, unknown>) {
     );
   }
   config.JWT_ACCESS_EXPIRATION = expiration;
+  // CRON_SECRET is optional (cron endpoints answer 503 without it), but a set
+  // value must be strong enough to protect the public cron routes.
+  const cronSecret = config.CRON_SECRET;
+  if (
+    cronSecret !== undefined &&
+    cronSecret !== '' &&
+    (typeof cronSecret !== 'string' || cronSecret.trim().length < 32)
+  ) {
+    throw new Error('CRON_SECRET must be at least 32 characters when set.');
+  }
   if (config.NODE_ENV === 'production') {
     if (secret.length < 32 || /replace_with|test.only|changeme/i.test(secret)) {
       throw new Error(

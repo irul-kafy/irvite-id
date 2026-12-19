@@ -4,9 +4,9 @@ import {
   Headers,
   Post,
   Query,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { Role } from 'database';
+import { assertCronRequest } from '../common/cron-secret';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -37,13 +37,10 @@ export class ActivityLogsController {
     @Headers('authorization') authHeader?: string,
     @Headers('x-cron-secret') cronSecretHeader?: string,
   ) {
-    const configuredSecret = process.env.CRON_SECRET || 'irvite-cron-default-secret';
-    const bearerSecret = authHeader?.replace(/^Bearer\s+/i, '').trim();
-    const providedSecret = cronSecretHeader?.trim() || bearerSecret;
-
-    if (!providedSecret || providedSecret !== configuredSecret) {
-      throw new UnauthorizedException('Invalid or missing cron secret');
-    }
+    assertCronRequest(process.env, {
+      authorization: authHeader,
+      'x-cron-secret': cronSecretHeader,
+    });
 
     return this.activityLogsService.cleanupOldLogs(180);
   }

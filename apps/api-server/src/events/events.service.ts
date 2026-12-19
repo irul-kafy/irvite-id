@@ -14,7 +14,10 @@ import { MediaStorageService } from '../media/media-storage.service';
 import { detectSignature } from '../media/media-signature';
 import { PrismaService } from '../database/prisma.service';
 import { CreateEventDto } from './dto/create-event.dto';
-import { CreatePublicDraftDto } from './dto/create-public-draft.dto';
+import {
+  CreatePublicDraftDto,
+  PUBLIC_DRAFT_MAX_STORED_PHOTOS,
+} from './dto/create-public-draft.dto';
 import {
   buildOrderPricingSnapshot,
   isOrderQrCheckInEnabled,
@@ -40,6 +43,16 @@ export function stripPublicDraftTag(title: string | null | undefined): string {
     .replace(/\s*\((?:Draf Klien|PENGAJUAN KLIEN)\s*#[A-Za-z0-9-]+\)/gi, '')
     .trim();
 }
+
+/**
+ * Single-line text from the unauthenticated public draft: drop HTML angle
+ * brackets and control characters (defense in depth against stored XSS in
+ * admin print views), then trim.
+ */
+// eslint-disable-next-line no-control-regex
+const UNSAFE_TEXT_CHARS = /[<>\u0000-\u001F\u007F]/g;
+const stripUnsafeTextChars = (value: string): string =>
+  value.replace(UNSAFE_TEXT_CHARS, '').trim();
 
 @Injectable()
 export class EventsService {
@@ -1307,12 +1320,14 @@ export class EventsService {
         : {};
 
     const p1 =
-      typeof raw.partnerOneName === 'string' && raw.partnerOneName.trim()
-        ? raw.partnerOneName.trim().slice(0, 60)
+      typeof raw.partnerOneName === 'string' &&
+      stripUnsafeTextChars(raw.partnerOneName)
+        ? stripUnsafeTextChars(raw.partnerOneName).slice(0, 60)
         : 'Mempelai Wanita';
     const p2 =
-      typeof raw.partnerTwoName === 'string' && raw.partnerTwoName.trim()
-        ? raw.partnerTwoName.trim().slice(0, 60)
+      typeof raw.partnerTwoName === 'string' &&
+      stripUnsafeTextChars(raw.partnerTwoName)
+        ? stripUnsafeTextChars(raw.partnerTwoName).slice(0, 60)
         : 'Mempelai Pria';
 
     const validTimeZones = new Set([
@@ -1428,17 +1443,17 @@ export class EventsService {
             .map((g) => {
               const bankName =
                 typeof g.bankName === 'string'
-                  ? g.bankName.trim().slice(0, 60)
+                  ? stripUnsafeTextChars(g.bankName).slice(0, 60)
                   : '';
               const accountNumber =
                 typeof g.accountNumber === 'string'
-                  ? g.accountNumber.trim().slice(0, 40)
+                  ? stripUnsafeTextChars(g.accountNumber).slice(0, 40)
                   : '';
               const accountHolder =
                 typeof g.accountHolder === 'string'
-                  ? g.accountHolder.trim().slice(0, 100)
+                  ? stripUnsafeTextChars(g.accountHolder).slice(0, 100)
                   : typeof g.accountHolderName === 'string'
-                    ? g.accountHolderName.trim().slice(0, 100)
+                    ? stripUnsafeTextChars(g.accountHolderName).slice(0, 100)
                     : '';
               return { bankName, accountNumber, accountHolder };
             })
@@ -1696,7 +1711,7 @@ export class EventsService {
     const slotCounts = new Map<string, number>();
     const definition = getTemplateDefinition(template.themeCode);
     if (definition && Array.isArray(dto.photos) && dto.photos.length > 0) {
-      const photosToProcess = dto.photos.slice(0, 15);
+      const photosToProcess = dto.photos.slice(0, PUBLIC_DRAFT_MAX_STORED_PHOTOS);
       for (let i = 0; i < photosToProcess.length; i++) {
         const photoInput = photosToProcess[i];
         if (

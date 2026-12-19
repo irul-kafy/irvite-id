@@ -66,9 +66,94 @@ describe('MediaService', () => {
     ).resolves.toBeDefined();
     expect(prisma.event.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'evt1' },
+        where: { id: 'evt1', userId: 'usr1' },
       }),
     );
+  });
+
+  describe('ADMIN ownership scope (H2 IDOR)', () => {
+    // Simulates the DB: evt1 belongs to "owner"; a scoped lookup by any other
+    // ADMIN finds nothing.
+    const scopedFindFirst = ({ where }: { where: { id: string; userId?: string } }) =>
+      Promise.resolve(
+        where.id === 'evt1' && (where.userId === undefined || where.userId === 'owner')
+          ? { id: 'evt1', template: null }
+          : null,
+      );
+    const file = {
+      buffer: Buffer.from('test'),
+      size: 100,
+      fieldname: 'file',
+      originalname: 'q.png',
+      encoding: '7bit',
+      mimetype: 'image/png',
+      stream: null as unknown as Readable,
+      destination: '',
+      filename: '',
+      path: '',
+    };
+
+    beforeEach(() => {
+      (prisma.event.findFirst as jest.Mock).mockImplementation(scopedFindFirst);
+      (prisma.media.findFirst as jest.Mock).mockResolvedValue({
+        id: 'med1',
+        eventId: 'evt1',
+        url: 'media/a.png',
+        type: MediaType.PHOTO,
+        slot: 'qris',
+      });
+      (prisma.media.findMany as jest.Mock).mockResolvedValue([]);
+      (prisma.media.count as jest.Mock).mockResolvedValue(0);
+    });
+
+    it('another ADMIN cannot list media of a foreign event', async () => {
+      await expect(
+        service.findAll('evt1', {}, 'intruder', Role.ADMIN),
+      ).rejects.toThrow(NotFoundException);
+      expect(prisma.media.findMany).not.toHaveBeenCalled();
+    });
+
+    it('another ADMIN cannot read a media item or its file', async () => {
+      await expect(
+        service.findOne('evt1', 'med1', 'intruder', Role.ADMIN),
+      ).rejects.toThrow(NotFoundException);
+      await expect(
+        service.previewFile('evt1', 'med1', 'intruder', Role.ADMIN),
+      ).rejects.toThrow(NotFoundException);
+      expect(prisma.media.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('another ADMIN cannot upload (replace QRIS) into a foreign event', async () => {
+      await expect(
+        service.create('evt1', { type: MediaType.PHOTO, slot: 'qris' }, file, 'intruder', Role.ADMIN),
+      ).rejects.toThrow(NotFoundException);
+      expect(storage.writeFile).not.toHaveBeenCalled();
+      expect(prisma.media.create).not.toHaveBeenCalled();
+    });
+
+    it('another ADMIN cannot update or delete foreign media', async () => {
+      await expect(
+        service.update('evt1', 'med1', { order: 1 }, 'intruder', Role.ADMIN),
+      ).rejects.toThrow(NotFoundException);
+      await expect(
+        service.remove('evt1', 'med1', 'intruder', Role.ADMIN),
+      ).rejects.toThrow(NotFoundException);
+      expect(prisma.media.update).not.toHaveBeenCalled();
+      expect(prisma.media.delete).not.toHaveBeenCalled();
+      expect(storage.deleteFile).not.toHaveBeenCalled();
+    });
+
+    it('the owning ADMIN keeps access', async () => {
+      await expect(
+        service.findAll('evt1', {}, 'owner', Role.ADMIN),
+      ).resolves.toBeDefined();
+    });
+
+    it('SUPER_ADMIN keeps access to any event', async () => {
+      await expect(
+        service.findAll('evt1', {}, 'someone-else', Role.SUPER_ADMIN),
+      ).resolves.toBeDefined();
+    });
   });
 
   it('cross ADMIN rejected', async () => {

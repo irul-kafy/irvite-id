@@ -1,10 +1,12 @@
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   IsArray,
   IsBoolean,
   IsIn,
   IsInt,
   IsNotEmpty,
+  IsObject,
   IsOptional,
   IsString,
   Max,
@@ -19,6 +21,15 @@ export interface PublicDraftPhotoInput {
   dataUrl: string;
   order?: number;
 }
+
+/** The service stores at most this many draft photos (extra ones are dropped). */
+export const PUBLIC_DRAFT_MAX_STORED_PHOTOS = 15;
+/**
+ * Hard request cap. Higher than the stored cap because the customizer may send
+ * every filled slot (singles + gallery + QRIS) and relies on the server to drop
+ * the overflow; this only rejects abusive payloads.
+ */
+export const PUBLIC_DRAFT_MAX_SUBMITTED_PHOTOS = 40;
 
 export const PUBLIC_DRAFT_PACKAGE_CODES = [
   ...SELECTABLE_PACKAGE_CODES,
@@ -102,9 +113,11 @@ export class CreatePublicDraftDto {
   options?: PublicDraftOrderOptionsDto;
 
   @IsOptional()
+  @IsObject()
   content?: Record<string, unknown>;
 
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(PUBLIC_DRAFT_MAX_SUBMITTED_PHOTOS)
   photos?: PublicDraftPhotoInput[];
 }

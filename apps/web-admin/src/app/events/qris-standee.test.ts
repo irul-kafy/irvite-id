@@ -8,7 +8,56 @@ import {
   inferStandeeThemeFromTemplateName,
   extractStandeeCoupleLabel,
   extractStandeeGiftAccounts,
+  buildStandeePrintHtml,
 } from './[eventId]/components/qris-standee-display';
+
+const XSS = '<img src=x onerror=alert(1)>';
+
+const basePrintOptions = () => ({
+  sizeKey: 'A5' as const,
+  themeKey: 'royal-gold' as const,
+  headline: 'AMPLOP DIGITAL',
+  subheadline: 'Scan kode QRIS',
+  coupleLabel: 'Raras & Bagas',
+  formattedDate: 'Sabtu, 1 Januari 2027',
+  qrisImageUrl: '/api/events/e1/media/m1/file',
+  accounts: [] as { bankName: string; accountNumber: string; accountHolder: string }[],
+});
+
+test('buildStandeePrintHtml escapes user-controlled values (stored XSS guard)', async (t) => {
+  await t.test('couple label is escaped in title, heading and img alt', () => {
+    const html = buildStandeePrintHtml({ ...basePrintOptions(), coupleLabel: XSS });
+    assert.ok(!html.includes(XSS));
+    assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;'));
+  });
+
+  await t.test('bank name, number and holder are escaped', () => {
+    const html = buildStandeePrintHtml({
+      ...basePrintOptions(),
+      accounts: [{ bankName: XSS, accountNumber: `1"><script>x</script>`, accountHolder: XSS }],
+    });
+    assert.ok(!html.includes(XSS));
+    assert.ok(!html.includes('<script>x</script>'));
+    assert.ok(html.includes('Atau Transfer Bank'));
+  });
+
+  await t.test('headline, subheadline and date are escaped', () => {
+    const html = buildStandeePrintHtml({
+      ...basePrintOptions(),
+      headline: XSS,
+      subheadline: XSS,
+      formattedDate: XSS,
+    });
+    assert.ok(!html.includes(XSS));
+  });
+
+  await t.test('plain names still render', () => {
+    const html = buildStandeePrintHtml(basePrintOptions());
+    assert.ok(html.includes('Raras &amp; Bagas'));
+    assert.ok(html.includes('src="/api/events/e1/media/m1/file"'));
+    assert.ok(!html.includes('Atau Transfer Bank'));
+  });
+});
 
 test('Admin Dashboard QRIS Standee Display Specifications', async (t) => {
   await t.test('inferStandeeThemeFromTemplateName maps all 6 template families accurately', () => {
