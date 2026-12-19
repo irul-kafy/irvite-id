@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -24,6 +25,11 @@ export interface ClientJwtPayload {
   phone?: string | null;
   email?: string | null;
 }
+
+const GOOGLE_ID_TOKEN_ISSUERS = new Set([
+  'accounts.google.com',
+  'https://accounts.google.com',
+]);
 
 export function normalizeIndonesianPhone(raw: string): string {
   const digits = raw.replace(/\D/g, '');
@@ -136,6 +142,17 @@ export class ClientAuthService {
   }
 
   async loginWithGoogle(dto: ClientGoogleDto) {
+    // Fail closed: without our own client id we cannot check the audience,
+    // and any Google ID token minted for another app would be accepted.
+    const expectedClientId = this.configService
+      .get<string>('GOOGLE_CLIENT_ID')
+      ?.trim();
+    if (!expectedClientId) {
+      throw new ServiceUnavailableException(
+        'Login Google belum dikonfigurasi. Gunakan No. HP & Kata Sandi.',
+      );
+    }
+
     const res = await fetch(
       `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(dto.idToken)}`,
     );
@@ -145,26 +162,43 @@ export class ClientAuthService {
     const info = (await res.json()) as {
       sub?: string;
       email?: string;
-      email_verified?: string;
+      email_verified?: string | boolean;
       name?: string;
       picture?: string;
       aud?: string;
+      iss?: string;
     };
 
-    const expectedClientId = this.configService.get<string>('GOOGLE_CLIENT_ID');
-    if (expectedClientId && info.aud !== expectedClientId) {
+    if (info.aud !== expectedClientId) {
       throw new UnauthorizedException('Audience token Google tidak sesuai.');
+    }
+    if (!info.iss || !GOOGLE_ID_TOKEN_ISSUERS.has(info.iss)) {
+      throw new UnauthorizedException('Penerbit token Google tidak sesuai.');
     }
     if (!info.sub || !info.email) {
       throw new UnauthorizedException('Profil Google tidak lengkap.');
     }
+    // Only a verified Google email may sign in or be linked to an existing
+    // account by email.
+    if (info.email_verified !== true && info.email_verified !== 'true') {
+      throw new UnauthorizedException('Email Google belum terverifikasi.');
+    }
 
     const normalizedEmail = info.email.trim().toLowerCase();
-    let account = await this.prisma.clientAccount.findFirst({
-      where: {
-        OR: [{ googleSub: info.sub }, { email: normalizedEmail }],
-      },
-    });
+    let account =
+      (await this.prisma.clientAccount.findFirst({
+        where: { googleSub: info.sub },
+      })) ??
+      (await this.prisma.clientAccount.findFirst({
+        where: { email: normalizedEmail },
+      }));
+
+    if (account?.googleSub && account.googleSub !== info.sub) {
+      // The email already belongs to an account bound to another Google user.
+      throw new UnauthorizedException(
+        'Email ini sudah terhubung dengan akun Google lain.',
+      );
+    }
 
     if (!account) {
       account = await this.prisma.clientAccount.create({
