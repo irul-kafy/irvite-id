@@ -17,6 +17,14 @@ import { GalleryFields } from './studio/gallery-fields';
 import { VideoFields } from './studio/video-fields';
 import type { StudioVideoAsset } from './studio/use-video-assets';
 import { InteractionFields } from './studio/interaction-fields';
+import {
+  ENTER_DELAY_RANGE,
+  ENTER_DISTANCE_RANGE,
+  ENTER_DURATION_RANGE,
+  ENTER_EFFECT_OPTIONS,
+  ENTER_TRIGGER_OPTIONS,
+  enterMotionState,
+} from './studio/enter-motion-model';
 import { ChipRow, ColorBox, Field, InspectorTabs, NumberBox, Seg, Slider, Toggle, hexOr } from './studio/inspector-controls';
 
 const BLOCKS_BINDING_KEYS: readonly CanvasBindingKey[] = [
@@ -505,8 +513,104 @@ export function ElementTabBody({ element, tab, onPatch, images = [], videos = []
           </div>
         )}
 
-        {tab === 'gerak' && (
+        {tab === 'gerak' && (() => {
+          const enter = enterMotionState(element);
+          return (
           <div className="studio-drawer-stack">
+            <div className="studio-section-block">
+              <div className="studio-section-block__head">
+                <span>Animasi masuk</span>
+              </div>
+              <div className="studio-field">
+                <label className="studio-label" htmlFor={`enter-trigger-${element.id}`}>
+                  Kapan muncul
+                </label>
+                <select
+                  id={`enter-trigger-${element.id}`}
+                  className="studio-select"
+                  value={enter.trigger}
+                  onChange={(e) => onPatch({ enterTrigger: e.target.value as CanvasElement['enterTrigger'] })}
+                >
+                  {ENTER_TRIGGER_OPTIONS.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="studio-field">
+                <label className="studio-label" htmlFor={`enter-effect-${element.id}`}>
+                  Efek
+                </label>
+                <select
+                  id={`enter-effect-${element.id}`}
+                  className="studio-select"
+                  value={enter.effect}
+                  disabled={enter.effectDisabled}
+                  onChange={(e) => onPatch({ enterEffect: e.target.value as CanvasElement['enterEffect'] })}
+                >
+                  {ENTER_EFFECT_OPTIONS.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="studio-section-block">
+                <div className="studio-section-block__head">
+                  <label htmlFor={`enter-delay-${element.id}`}>Jeda</label>
+                  <span className="studio-pill-count">{enter.delaySec.toFixed(1)} dtk</span>
+                </div>
+                <input
+                  id={`enter-delay-${element.id}`}
+                  type="range"
+                  min={ENTER_DELAY_RANGE.min}
+                  max={ENTER_DELAY_RANGE.max}
+                  step={ENTER_DELAY_RANGE.step}
+                  value={enter.delaySec}
+                  disabled={enter.controlsDisabled}
+                  onChange={(e) => onPatch({ enterDelaySec: Number(e.target.value) }, `enter-delay-${element.id}`)}
+                  className="irv-range"
+                />
+              </div>
+              <div className="studio-section-block">
+                <div className="studio-section-block__head">
+                  <label htmlFor={`enter-dur-${element.id}`}>Durasi</label>
+                  <span className="studio-pill-count">{enter.durationSec.toFixed(1)} dtk</span>
+                </div>
+                <input
+                  id={`enter-dur-${element.id}`}
+                  type="range"
+                  min={ENTER_DURATION_RANGE.min}
+                  max={ENTER_DURATION_RANGE.max}
+                  step={ENTER_DURATION_RANGE.step}
+                  value={enter.durationSec}
+                  disabled={enter.controlsDisabled}
+                  onChange={(e) => onPatch({ enterDurationSec: Number(e.target.value) }, `enter-dur-${element.id}`)}
+                  className="irv-range"
+                />
+              </div>
+              {enter.showDistance && (
+                <div className="studio-section-block">
+                  <div className="studio-section-block__head">
+                    <label htmlFor={`enter-dist-${element.id}`}>Jarak gerak</label>
+                    <span className="studio-pill-count">{Math.round(enter.distancePx)} px</span>
+                  </div>
+                  <input
+                    id={`enter-dist-${element.id}`}
+                    type="range"
+                    min={ENTER_DISTANCE_RANGE.min}
+                    max={ENTER_DISTANCE_RANGE.max}
+                    step={ENTER_DISTANCE_RANGE.step}
+                    value={enter.distancePx}
+                    disabled={enter.controlsDisabled}
+                    onChange={(e) => onPatch({ enterDistancePx: Number(e.target.value) }, `enter-dist-${element.id}`)}
+                    className="irv-range"
+                  />
+                </div>
+              )}
+              <div className="sx-hint">Dijalankan di undangan, bukan di kanvas studio.</div>
+            </div>
             <div className="studio-field">
               <label className="studio-label">Gerak Berulang</label>
               <select
@@ -541,7 +645,8 @@ export function ElementTabBody({ element, tab, onPatch, images = [], videos = []
             </div>
             {config && <InteractionFields config={config} element={element} onPatch={onPatch} />}
           </div>
-        )}
+          );
+        })()}
 
 
     </>
