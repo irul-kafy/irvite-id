@@ -197,10 +197,10 @@ test('popupWarnings lists unopened popups, missing targets and orphan startHidde
   ]);
 });
 
-test('interactionWarnings: a jump to a popup block counts as dangling (popups are not in the flow, Fase D2)', () => {
+test('interactionWarnings: a jump to a popup block warns (popups are not in the flow, Fase D2)', () => {
   const cfg = withCoverElements([button({ interaction: { action: 'jumpToBlock', blockId: 'blk_pop' } })], 2);
   const withPopup = { ...cfg, blocks: [...cfg.blocks!, { ...createBlock('popup'), id: 'blk_pop' }] };
-  assert.ok(interactionWarnings(withPopup).includes('Ada elemen yang menuju bagian yang sudah dihapus'));
+  assert.ok(interactionWarnings(withPopup).includes('Ada elemen yang menuju popup, bukan bagian halaman'));
 });
 
 test('popupWarnings: hidden blocks render nothing, popups need a reachable opener, one line per element (Fase D2)', () => {
@@ -280,4 +280,115 @@ test('popupWarnings: layer-hidden and hidden-block openers/togglers never warn; 
   const out = popupWarnings(hiddenPopup);
   assert.ok(out.includes('Ada elemen yang membuka popup yang disembunyikan'));
   assert.ok(!out.includes('Ada elemen yang membuka popup yang sudah dihapus'));
+});
+
+test('hasOpenCoverButton (revision 2): a startHidden opener needs a visible cover trigger that shows it (I-1)', () => {
+  const opener = (extra: Partial<CanvasElement> = {}) =>
+    button({ id: 'op', buttonAction: 'none', interaction: { action: 'openInvitation' }, startHidden: true, ...extra });
+  const toggler = (id: string, targetIds: string[], extra: Partial<CanvasElement> = {}) =>
+    button({ id, buttonAction: 'none', interaction: { action: 'toggleElements', targetIds }, ...extra });
+  // Only opener is startHidden, nothing shows it: guests are stuck.
+  assert.strictEqual(hasOpenCoverButton(withCoverElements([opener()], 2)), false);
+  // A visible cover trigger shows it: fine.
+  assert.strictEqual(hasOpenCoverButton(withCoverElements([opener(), toggler('tg', ['op'])], 2)), true);
+  // The trigger is itself startHidden and nothing shows it: still stuck.
+  assert.strictEqual(hasOpenCoverButton(withCoverElements([opener(), toggler('tg', ['op'], { startHidden: true })], 2)), false);
+  // A layer-hidden trigger never renders.
+  assert.strictEqual(hasOpenCoverButton(withCoverElements([opener(), toggler('tg', ['op'], { hidden: true })], 2)), false);
+  // A trigger on the page behind the cover cannot be pressed before the invitation opens.
+  const cfg = withCoverElements([opener()], 2);
+  const page = { ...createBlock('custom'), id: 'blk_page', elements: [toggler('tg', ['op'])] };
+  assert.strictEqual(hasOpenCoverButton({ ...cfg, blocks: [...cfg.blocks!, page] }), false);
+  // A trigger inside a popup opened from the cover counts.
+  const pop = { ...createBlock('popup'), id: 'blk_pop', elements: [toggler('tg', ['op'])] };
+  const viaPopup = withCoverElements(
+    [opener(), button({ id: 'po', buttonAction: 'none', interaction: { action: 'openPopup', popupBlockId: 'blk_pop' } })],
+    2,
+  );
+  assert.strictEqual(hasOpenCoverButton({ ...viaPopup, blocks: [...viaPopup.blocks!, pop] }), true);
+});
+
+test('popupWarnings: a cycle of startHidden elements that only show each other is orphaned (M-4)', () => {
+  const cfg = withCoverElements([], 2);
+  const toggler = (id: string, targetIds: string[], extra: Partial<CanvasElement> = {}) =>
+    button({ id, label: id, buttonAction: undefined, interaction: { action: 'toggleElements', targetIds }, ...extra });
+  const cycle: TemplateConfigV1 = {
+    ...cfg,
+    blocks: [
+      ...cfg.blocks!,
+      {
+        ...createBlock('custom'),
+        id: 'blk_page',
+        elements: [toggler('a', ['b'], { startHidden: true }), toggler('b', ['a'], { startHidden: true })],
+      },
+    ],
+  };
+  assert.deepStrictEqual(popupWarnings(cycle), ['Elemen awal tersembunyi tanpa pemicu']);
+
+  // A visible trigger breaks the cycle open: a chain visible -> a -> b is fine.
+  const chain: TemplateConfigV1 = {
+    ...cfg,
+    blocks: [
+      ...cfg.blocks!,
+      {
+        ...createBlock('custom'),
+        id: 'blk_page',
+        elements: [
+          toggler('v', ['a']),
+          toggler('a', ['b'], { startHidden: true }),
+          toggler('b', ['a'], { startHidden: true }),
+        ],
+      },
+    ],
+  };
+  assert.deepStrictEqual(popupWarnings(chain), []);
+});
+
+test('popupWarnings: a startHidden opener that nothing shows does not make its popup reachable (M-4)', () => {
+  const cfg = withCoverElements([], 2);
+  const opener = (extra: Partial<CanvasElement> = {}) =>
+    button({ id: 'op', label: 'op', buttonAction: undefined, interaction: { action: 'openPopup', popupBlockId: 'blk_pop' }, ...extra });
+  const pop = { ...createBlock('popup'), id: 'blk_pop', label: 'Amplop', elements: [] };
+  const stuck: TemplateConfigV1 = {
+    ...cfg,
+    blocks: [...cfg.blocks!, { ...createBlock('custom'), id: 'blk_page', elements: [opener({ startHidden: true })] }, pop],
+  };
+  assert.deepStrictEqual(popupWarnings(stuck), ['Popup "Amplop" belum punya pembuka', 'Elemen awal tersembunyi tanpa pemicu']);
+
+  const shown: TemplateConfigV1 = {
+    ...cfg,
+    blocks: [
+      ...cfg.blocks!,
+      {
+        ...createBlock('custom'),
+        id: 'blk_page',
+        elements: [
+          opener({ startHidden: true }),
+          button({ id: 'tg', buttonAction: undefined, interaction: { action: 'toggleElements', targetIds: ['op'] } }),
+        ],
+      },
+      pop,
+    ],
+  };
+  assert.deepStrictEqual(popupWarnings(shown), []);
+});
+
+test('interactionWarnings: a jump to a popup has its own wording, separate from deleted targets (M-8)', () => {
+  const cfg = withCoverElements(
+    [
+      button({ id: 'a', interaction: { action: 'jumpToBlock', blockId: 'blk_pop' } }),
+      button({ id: 'b', interaction: { action: 'jumpToBlock', blockId: 'blk_gone' } }),
+    ],
+    2,
+  );
+  const withPopup = { ...cfg, blocks: [...cfg.blocks!, { ...createBlock('popup'), id: 'blk_pop' }] };
+  assert.deepStrictEqual(interactionWarnings(withPopup), [
+    'Ada elemen yang menuju bagian yang sudah dihapus',
+    'Ada elemen yang menuju popup, bukan bagian halaman',
+  ]);
+  const onlyPopup = withCoverElements([button({ interaction: { action: 'jumpToBlock', blockId: 'blk_pop' } })], 2);
+  assert.deepStrictEqual(
+    interactionWarnings({ ...onlyPopup, blocks: [...onlyPopup.blocks!, { ...createBlock('popup'), id: 'blk_pop' }] }),
+    ['Ada elemen yang menuju popup, bukan bagian halaman'],
+  );
 });
