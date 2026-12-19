@@ -49,6 +49,35 @@ export function buildAdminPreviewRewrites(env = process.env) {
   };
 }
 
+/**
+ * Baseline browser security headers for every web-admin route.
+ * - Clickjacking: frame-ancestors 'none' + X-Frame-Options DENY (web-admin is
+ *   never framed; it only frames web-invitation, which this does not affect).
+ * - The CSP is deliberately minimal: no default-src/script-src/frame-src, so
+ *   Next.js scripts and the studio preview iframe keep working.
+ * - Permissions-Policy keeps the camera for the QR scanner on this origin.
+ */
+export function buildAdminSecurityHeaders() {
+  return [
+    {
+      source: '/:path*',
+      headers: [
+        {
+          key: 'Content-Security-Policy',
+          value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+        },
+        { key: 'X-Frame-Options', value: 'DENY' },
+        { key: 'X-Content-Type-Options', value: 'nosniff' },
+        { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+        {
+          key: 'Permissions-Policy',
+          value: 'camera=(self), microphone=(), geolocation=(), payment=(), usb=()',
+        },
+      ],
+    },
+  ];
+}
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   experimental: {
@@ -56,6 +85,9 @@ const nextConfig = {
   },
   async rewrites() {
     return buildAdminPreviewRewrites(process.env);
+  },
+  async headers() {
+    return buildAdminSecurityHeaders();
   },
   async redirects() {
     return [
