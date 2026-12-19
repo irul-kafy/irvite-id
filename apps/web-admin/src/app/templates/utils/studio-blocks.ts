@@ -210,9 +210,17 @@ export function addBlock(
 ): { config: TemplateConfigV1; blockId: string } {
   const block = createBlock(kind);
   const blocks = blocksOf(config);
-  // Popups are not in the page flow: they always go after every other block.
-  const afterIndex = afterBlockId && kind !== 'popup' ? blocks.findIndex((b) => b.id === afterBlockId) : -1;
-  const at = afterIndex >= 0 ? afterIndex + 1 : blocks.length;
+  // Popups are not in the page flow: they always go after every other block, and a flow block is never
+  // stored after a popup (selected popup or no selection → right after the last flow block).
+  let at = blocks.length;
+  if (kind !== 'popup') {
+    let lastFlow = -1;
+    blocks.forEach((b, i) => {
+      if (b.kind !== 'popup') lastFlow = i;
+    });
+    const afterIndex = afterBlockId ? blocks.findIndex((b) => b.id === afterBlockId) : -1;
+    at = afterIndex >= 0 && blocks[afterIndex].kind !== 'popup' ? Math.min(afterIndex, lastFlow) + 1 : lastFlow + 1;
+  }
   const next = [...blocks.slice(0, at), block, ...blocks.slice(at)];
   return { config: withBlocks(config, next), blockId: block.id };
 }

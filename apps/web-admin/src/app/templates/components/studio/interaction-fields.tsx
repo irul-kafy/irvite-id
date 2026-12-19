@@ -155,8 +155,8 @@ export function InteractionFields({ config, element, onPatch }: InteractionField
                     id={boxId}
                     type="checkbox"
                     checked={checked}
-                    disabled={!checked && pickedCount >= TOGGLE_TARGET_MAX}
-                    onChange={() => edit({ targetIds: toggleTargetIds(targetIds, c.id, knownTargets) })}
+                    disabled={!checked && targetIds.length >= TOGGLE_TARGET_MAX}
+                    onChange={() => edit({ targetIds: toggleTargetIds(targetIds, c.id) })}
                   />
                   <span className="sx-ix-target__name" title={c.name}>
                     {c.name}
@@ -167,9 +167,9 @@ export function InteractionFields({ config, element, onPatch }: InteractionField
               );
             })}
           </div>
-          {pickedCount >= TOGGLE_TARGET_MAX && <Help warn>Maksimal {TOGGLE_TARGET_MAX} elemen.</Help>}
+          {targetIds.length >= TOGGLE_TARGET_MAX && <Help warn>Maksimal {TOGGLE_TARGET_MAX} elemen.</Help>}
           <Help>
-            {pickedCount}/{TOGGLE_TARGET_MAX} dipilih. Setiap klik membalik: yang tampil disembunyikan, yang tersembunyi ditampilkan.
+            {Math.min(targetIds.length, TOGGLE_TARGET_MAX)}/{TOGGLE_TARGET_MAX} dipilih. Setiap klik membalik: yang tampil disembunyikan, yang tersembunyi ditampilkan.
           </Help>
           {pickedCount === 0 && <Help warn>Pilih minimal satu elemen agar aksi ini berjalan.</Help>}
           {targetIds.length > pickedCount && (

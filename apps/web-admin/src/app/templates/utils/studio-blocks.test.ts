@@ -604,3 +604,20 @@ test('duplicate section keeps openPopup pointing at the same popup (Fase D2)', a
   const dup = res.config.blocks!.find((b) => b.id === res.blockId)!;
   assert.deepStrictEqual(dup.elements[0]!.interaction, { action: 'openPopup', popupBlockId: 'blk_p' });
 });
+
+test('addBlock keeps flow blocks before popups, even when a popup is selected (Fase D2, M-5)', () => {
+  const pop = addBlock(base(), 'popup');
+  const [coverId, detailsId] = ids(pop.config);
+  // A flow block added "after" the selected popup lands after the last flow block.
+  const afterPopup = addBlock(pop.config, 'greeting', pop.blockId);
+  assert.deepStrictEqual(ids(afterPopup.config), [coverId, detailsId, afterPopup.blockId, pop.blockId]);
+  // Without a selection it does the same.
+  const appended = addBlock(pop.config, 'closing');
+  assert.deepStrictEqual(ids(appended.config), [coverId, detailsId, appended.blockId, pop.blockId]);
+  // After a flow block it still inserts right there.
+  const afterCover = addBlock(pop.config, 'closing', coverId);
+  assert.deepStrictEqual(ids(afterCover.config), [coverId, afterCover.blockId, detailsId, pop.blockId]);
+  // A second popup still goes last.
+  const pop2 = addBlock(afterPopup.config, 'popup', coverId);
+  assert.strictEqual(ids(pop2.config).at(-1), pop2.blockId);
+});

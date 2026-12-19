@@ -209,11 +209,13 @@ export function toggleTargetCandidates(config: TemplateConfigV1): ToggleTargetCa
 
 /**
  * One checkbox click in the target picker: removes `id` when picked, else adds it unless the list is
- * full. Ids no longer in `known` (deleted or hidden elements) are dropped on the way.
+ * full. Other stored ids are kept even when they are not rendered right now (layer-hidden, hidden block,
+ * deleted): only an explicit uncheck drops an id; the picker warns about the missing ones. The cap of
+ * `TOGGLE_TARGET_MAX` applies to what is stored.
  */
-export function toggleTargetIds(current: readonly string[] | undefined, id: string, known: ReadonlySet<string>): string[] {
-  const kept = (current ?? []).filter((x) => known.has(x));
-  if (kept.includes(id)) return kept.filter((x) => x !== id);
-  if (kept.length >= TOGGLE_TARGET_MAX || !known.has(id)) return kept;
+export function toggleTargetIds(current: readonly string[] | undefined, id: string): string[] {
+  const kept = current ?? [];
+  if (kept.includes(id)) return kept.filter((x) => x !== id).slice(0, TOGGLE_TARGET_MAX);
+  if (kept.length >= TOGGLE_TARGET_MAX) return kept.slice(0, TOGGLE_TARGET_MAX);
   return [...kept, id];
 }

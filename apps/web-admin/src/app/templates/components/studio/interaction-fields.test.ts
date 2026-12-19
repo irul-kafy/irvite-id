@@ -138,16 +138,21 @@ test('toggleTargetCandidates lists every rendered element with its section, popu
   ]);
 });
 
-test('toggleTargetIds adds, removes, drops unknown ids and stops at the limit (Fase D2)', () => {
-  const known = new Set(['a', 'b', 'c']);
-  assert.deepStrictEqual(toggleTargetIds(undefined, 'a', known), ['a']);
-  assert.deepStrictEqual(toggleTargetIds(['a', 'b'], 'a', known), ['b']);
-  assert.deepStrictEqual(toggleTargetIds(['gone', 'a'], 'b', known), ['a', 'b']);
+test('toggleTargetIds adds, removes, keeps not-rendered ids and stops at the limit (Fase D2, M-6)', () => {
+  assert.deepStrictEqual(toggleTargetIds(undefined, 'a'), ['a']);
+  assert.deepStrictEqual(toggleTargetIds(['a', 'b'], 'a'), ['b']);
+  // A layer-hidden or deleted target ("gone") is kept: only an explicit uncheck drops an id.
+  assert.deepStrictEqual(toggleTargetIds(['gone', 'a'], 'b'), ['gone', 'a', 'b']);
+  assert.deepStrictEqual(toggleTargetIds(['gone', 'a'], 'gone'), ['a']);
   const full = Array.from({ length: TOGGLE_TARGET_MAX }, (_, i) => `e${i}`);
-  const fullKnown = new Set([...full, 'extra']);
   assert.strictEqual(TOGGLE_TARGET_MAX, 10);
-  assert.deepStrictEqual(toggleTargetIds(full, 'extra', fullKnown), full);
-  assert.deepStrictEqual(toggleTargetIds(full, 'e0', fullKnown), full.slice(1));
+  // The cap counts what is stored, kept ids included.
+  assert.deepStrictEqual(toggleTargetIds(full, 'extra'), full);
+  assert.deepStrictEqual(toggleTargetIds(full, 'e0'), full.slice(1));
+  // An over-long stored list is cut back to the cap on the next click.
+  const over = [...full, 'x', 'y'];
+  assert.deepStrictEqual(toggleTargetIds(over, 'e0'), [...full.slice(1), 'x']);
+  assert.deepStrictEqual(toggleTargetIds(over, 'z'), full);
 });
 
 // ── legacyButtonToInteraction ──
