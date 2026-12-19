@@ -182,6 +182,11 @@ export function openPopupState(
   return { id, trigger: current ? current.trigger : trigger };
 }
 
+/** The open popup if its id is still a valid (visible) popup block, otherwise null (deleted, hidden or kind changed). */
+export function keepValidOpenPopup(current: OpenPopup | null, popupIds: readonly string[]): OpenPopup | null {
+  return current && popupIds.includes(current.id) ? current : null;
+}
+
 /** Flips membership of each known id in `ids`; unknown ids are ignored. Returns a new set. */
 export function toggleElementIds(
   current: ReadonlySet<string>,

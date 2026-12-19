@@ -2,7 +2,8 @@
 
 import React, { useEffect, useRef } from 'react';
 import type { NormalizedBlock } from '../../utils/config-normalizer';
-import { FOCUSABLE_SELECTOR, focusReturnTarget, lockBodyScroll, sheetHandlers, trapTabTarget } from './popup-sheet';
+import { lockBodyScroll } from './body-scroll-lock';
+import { FOCUSABLE_SELECTOR, focusReturnTarget, sheetHandlers, trapTabTarget } from './popup-sheet';
 
 export interface PopupSheetProps {
   block: NormalizedBlock;

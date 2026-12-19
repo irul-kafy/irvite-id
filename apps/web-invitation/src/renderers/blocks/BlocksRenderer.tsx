@@ -556,7 +556,7 @@ export function BlocksRenderer(props: BlocksRendererProps) {
           p.elements.some((el) => selectedIds.has(el.id)),
       )
     : undefined;
-  const sheetPopup = !editing ? popups.find((p) => p.id === openPopupId) : undefined;
+  const sheetPopup = !editing ? popups.find((p) => p.id === openPopupId && !p.hidden) : undefined;
   const cover = visible[0]?.kind === 'cover' ? visible[0] : undefined;
   const rest = cover ? visible.slice(1) : visible;
   const eagerBlockId = rest[0]?.id;

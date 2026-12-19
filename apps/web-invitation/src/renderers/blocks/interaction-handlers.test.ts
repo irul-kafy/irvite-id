@@ -5,6 +5,7 @@ import {
   interactionEventDates,
   interactionLabel,
   openPopupState,
+  keepValidOpenPopup,
   runInteraction,
   scrollToBlock,
   toggleElementIds,
@@ -225,4 +226,13 @@ test('Fase D2: jumpToBlock ignores popup ids', () => {
   } as unknown as HTMLElement;
   assert.equal(scrollToBlock('pop', { getElementById: () => popupNode }), false);
   assert.equal(scrolled.length, 0);
+});
+
+test('keepValidOpenPopup clears an open popup whose id is no longer a valid popup', () => {
+  const trigger = { id: 't' } as unknown as HTMLElement;
+  const open = { id: 'pop', trigger };
+  assert.equal(keepValidOpenPopup(open, ['pop', 'other']), open);
+  assert.equal(keepValidOpenPopup(open, ['other']), null);
+  assert.equal(keepValidOpenPopup(open, []), null);
+  assert.equal(keepValidOpenPopup(null, ['pop']), null);
 });

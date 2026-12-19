@@ -42,15 +42,6 @@ export function trapTabTarget<T>(focusables: readonly T[], active: T | null, shi
   return null;
 }
 
-/** Locks page scroll; the returned function restores the previous value. */
-export function lockBodyScroll(body: { style: { overflow: string } }): () => void {
-  const previous = body.style.overflow;
-  body.style.overflow = 'hidden';
-  return () => {
-    body.style.overflow = previous;
-  };
-}
-
 export const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 

@@ -1158,6 +1158,38 @@ describe('Fase D2: popups and start-hidden elements', () => {
     );
   });
 
+  it('a hidden popup never opens as a sheet', () => {
+    const blocks = normalizeConfig({ version: 1, layoutMode: 'blocks', renderRevision: 2, blocks: [...d1Blocks, popupBlock] }).blocks!;
+    const withHidden = blocks.map((b: any) => (b.id === 'pop' ? { ...b, hidden: true } : b));
+    const html = renderToStaticMarkup(
+      React.createElement(BlocksRenderer, {
+        blocks: withHidden,
+        renderRevision: 2,
+        isOpened: true,
+        onOpenCover: () => undefined,
+        renderElement: (el: any) => React.createElement('span', null, `EL:${el.id}`),
+        renderWidget: () => null,
+        resolveImageAsset: () => undefined,
+        themeBackground: '#fff',
+        isPreview: false,
+        selectedLayerId: null,
+        selectedBlockId: null,
+        scrollToBlockId: null,
+        openPopupId: 'pop',
+        onClosePopup: () => undefined,
+      } as any),
+    );
+    assert.doesNotMatch(html, /gt-popup|EL:pt/);
+  });
+
+  it('popup card keeps a margin from the screen edges on narrow phones', () => {
+    const css = readFileSync(path.join(__dirname, 'blocks.css'), 'utf8');
+    const d2 = css.slice(css.indexOf('Popup sheet (Fase D2)'));
+    const card = /\.gt-popup__card\s*\{([^}]*)\}/.exec(d2)?.[1] ?? '';
+    assert.match(card, /width:\s*calc\(100% - 24px\)/);
+    assert.match(card, /max-width:\s*480px/);
+  });
+
   it('popup content plays its enter animation even while the cover is still closed', () => {
     const animated = { ...popupBlock, elements: [textEl('pt', { text: 'IsiPopup', enterTrigger: 'open', enterEffect: 'fadeIn' })] };
     const blocks = normalizeConfig({ version: 1, layoutMode: 'blocks', renderRevision: 2, blocks: [coverBlock, animated] }).blocks!;

@@ -51,6 +51,7 @@ import {
   downloadTextFile,
   interactionEventDates,
   openPopupState,
+  keepValidOpenPopup,
   openUrlInNewTab,
   runInteraction,
   scrollToBlock,
@@ -1002,6 +1003,8 @@ export default function GenericTheme({
     }
   }
   const validPopupIds = popupBlockIds(d2Blocks);
+  // A popup deleted, hidden or turned into another kind while open closes instead of lingering as stale state.
+  if (openPopup !== null && keepValidOpenPopup(openPopup, validPopupIds) === null) setOpenPopup(null);
 
   // `zoomPhoto`: one photo in the shared fullscreen viewer.
   const [zoomSrc, setZoomSrc] = useState<string | null>(null);

@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { lockBodyScroll, sheetHandlers, trapTabTarget } from './popup-sheet';
+import { sheetHandlers, trapTabTarget } from './popup-sheet';
 
 describe('PopupSheet handlers', () => {
   it('Esc, backdrop click and close button call onClose', () => {
@@ -35,11 +35,4 @@ describe('PopupSheet handlers', () => {
     assert.equal(trapTabTarget([], a, false), null);
   });
 
-  it('locks body scroll and restores the previous value', () => {
-    const body = { style: { overflow: 'auto' } };
-    const restore = lockBodyScroll(body);
-    assert.equal(body.style.overflow, 'hidden');
-    restore();
-    assert.equal(body.style.overflow, 'auto');
-  });
 });
