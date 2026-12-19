@@ -287,7 +287,16 @@ function Reveal({ children, index }: { children: React.ReactNode; index: number 
 
 // ── Toast ──────────────────────────────────────────────────────────────────────
 
-function Toast({ message, visible }: { message: string; visible: boolean }) {
+export interface ToastProps {
+  message: string;
+  visible: boolean;
+  /** `error` drops the success checkmark (e.g. "Tidak dapat menyalin"). */
+  tone?: 'success' | 'error';
+  /** Keep the `role="status"` live region mounted while hidden, so screen readers catch each message. */
+  persistent?: boolean;
+}
+
+export function Toast({ message, visible, tone = 'success', persistent = false }: ToastProps) {
   const [prevVisible, setPrevVisible] = useState(visible);
   const [isExiting, setIsExiting] = useState(false);
 
@@ -305,15 +314,30 @@ function Toast({ message, visible }: { message: string; visible: boolean }) {
     }
   }, [isExiting]);
 
-  if (!visible && !isExiting) return null;
+  const shown = visible || isExiting;
+  if (!shown && !persistent) return null;
 
-  return (
-    <div className={`gt-toast${isExiting ? ' gt-toast--out' : ''}`} role="status" aria-live="polite">
-      <svg className="gt-toast__icon" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+  const toast = shown ? (
+    <div
+      className={`gt-toast${tone === 'error' ? ' gt-toast--error' : ''}${isExiting ? ' gt-toast--out' : ''}`}
+      {...(persistent ? {} : { role: 'status', 'aria-live': 'polite' as const })}
+    >
+      <svg className="gt-toast__icon" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
         <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.5" />
-        <path d="M5 8l2 2 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        {tone === 'error' ? (
+          <path d="M8 4.5v4.5M8 11.25v.25" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        ) : (
+          <path d="M5 8l2 2 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        )}
       </svg>
       {message}
+    </div>
+  ) : null;
+
+  if (!persistent) return toast;
+  return (
+    <div className="gt-toast-live" role="status" aria-live="polite">
+      {toast}
     </div>
   );
 }
@@ -940,11 +964,15 @@ export default function GenericTheme({
   }, [cobaMode]);
 
   // Page-wide toast for element interactions (the music button keeps its own).
-  const [pageToast, setPageToast] = useState({ message: '', visible: false });
+  const [pageToast, setPageToast] = useState<{ message: string; visible: boolean; tone: 'success' | 'error' }>({
+    message: '',
+    visible: false,
+    tone: 'success',
+  });
   const pageToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const showPageToast = useCallback((message: string) => {
+  const showPageToast = useCallback((message: string, tone: 'success' | 'error') => {
     if (pageToastTimer.current) clearTimeout(pageToastTimer.current);
-    setPageToast({ message, visible: true });
+    setPageToast({ message, visible: true, tone });
     pageToastTimer.current = setTimeout(() => setPageToast((t) => ({ ...t, visible: false })), 2200);
   }, []);
   useEffect(() => () => {
@@ -1583,6 +1611,8 @@ export default function GenericTheme({
             ['--gt-radius' as string]: radiusPx,
           }}
         >
+          {/* First child, so the markup after the last block stays as before. */}
+          <Toast message={pageToast.message} visible={pageToast.visible} tone={pageToast.tone} persistent />
           <BlocksRenderer
             blocks={config.blocks}
             renderRevision={config.renderRevision}
@@ -1619,7 +1649,6 @@ export default function GenericTheme({
           />
         </div>
 
-        <Toast message={pageToast.message} visible={pageToast.visible} />
         {zoomSrc && (
           <GalleryLightbox photos={[{ src: zoomSrc, alt: 'Foto' }]} startIndex={0} onClose={() => setZoomSrc(null)} />
         )}

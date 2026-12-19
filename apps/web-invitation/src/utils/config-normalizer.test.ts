@@ -442,6 +442,10 @@ test('normalizeInteraction', async (t) => {
     assert.deepStrictEqual(normalizeInteraction({ action: 'zoomPhoto' }, 'photoFrame'), { action: 'zoomPhoto' });
     assert.strictEqual(normalizeInteraction({ action: 'openInvitation' }, 'widget'), undefined);
   });
+  await t.test('never on video (its play button would nest inside the wrapper)', () => {
+    assert.strictEqual(normalizeInteraction({ action: 'openInvitation' }, 'video'), undefined);
+    assert.strictEqual(normalizeInteraction({ action: 'openLink', url: 'https://a.com' }, 'video'), undefined);
+  });
   await t.test('openLink needs a safe https url', () => {
     assert.strictEqual(normalizeInteraction({ action: 'openLink', url: 'javascript:alert(1)' }, 'button'), undefined);
     assert.strictEqual(normalizeInteraction({ action: 'openLink', url: 'http://a.com' }, 'button'), undefined);

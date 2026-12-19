@@ -513,7 +513,8 @@ function optStrWhole(val: unknown, max: number): string | undefined {
 
 /** Never throws: anything invalid for this element kind yields undefined (no interaction). */
 export function normalizeInteraction(raw: unknown, kind: string): NormalizedInteraction | undefined {
-  if (!isRecord(raw) || kind === "widget") return undefined;
+  // Video has its own play control: a wrapper around it would nest interactive elements.
+  if (!isRecord(raw) || kind === "widget" || kind === "video") return undefined;
   const action = optOneOf(raw.action, INTERACTION_ACTIONS);
   if (!action) return undefined;
   if (action === "zoomPhoto" && kind !== "photoFrame") return undefined;

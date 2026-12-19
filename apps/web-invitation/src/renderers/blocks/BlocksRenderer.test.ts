@@ -992,6 +992,37 @@ describe('Fase D1: element interactions', () => {
     assert.doesNotMatch(html, /gt-press|role="button"/);
   });
 
+  it('a video element never gets a wrapper even if interaction slipped through', async () => {
+    const { wrappedInteraction } = await import('./BlocksRenderer');
+    const blocks = normalizeConfig({
+      version: 1,
+      layoutMode: 'blocks',
+      renderRevision: 2,
+      blocks: [{ id: 'v', kind: 'custom', label: 'V', elements: [shapeEl({ interaction: linkInteraction })] }],
+    }).blocks!;
+    const target = blocks.find((b) => b.id === 'v')!.elements[0];
+    assert.ok(wrappedInteraction(target, 2), 'a shape is wrapped');
+    (target as any).kind = 'video';
+    assert.equal(wrappedInteraction(target, 2), null);
+    const html = renderToStaticMarkup(
+      React.createElement(BlocksRenderer, {
+        blocks,
+        renderRevision: 2,
+        isOpened: true,
+        onOpenCover: () => undefined,
+        renderElement: (el: any) => React.createElement('button', { type: 'button', className: 'gt-video__play' }, `EL:${el.id}`),
+        renderWidget: () => null,
+        resolveImageAsset: () => undefined,
+        themeBackground: '#fff',
+        isPreview: false,
+        selectedLayerId: null,
+        selectedBlockId: null,
+        scrollToBlockId: null,
+      } as any),
+    );
+    assert.doesNotMatch(html, /gt-press|role="button"/);
+  });
+
   it('blocks.css honours reduced motion for shake/pulse/spin/bounce/shrink only', () => {
     const css = readFileSync(path.join(__dirname, 'blocks.css'), 'utf8');
     const reduced = css.slice(css.lastIndexOf('@media (prefers-reduced-motion: reduce)'));
@@ -1001,5 +1032,30 @@ describe('Fase D1: element interactions', () => {
     assert.ok(!reduced.slice(0, reduced.indexOf('}\n}') + 3).includes('gt-press--brighten'));
     assert.match(css, /\.gt-press--brighten:active/);
     assert.match(css, /\.gt-press--shadow:active/);
+  });
+});
+
+describe('Fase D1 fix: page toast tone and live region', () => {
+  it('an error toast has no success checkmark; success keeps it', async () => {
+    const { Toast } = await import('../themes/generic');
+    const err = renderToStaticMarkup(React.createElement(Toast, { message: 'Tidak dapat menyalin', visible: true, tone: 'error' }));
+    assert.match(err, /gt-toast--error/);
+    assert.doesNotMatch(err, /M5 8l2 2 4-4/);
+    assert.match(err, /Tidak dapat menyalin/);
+    const ok = renderToStaticMarkup(React.createElement(Toast, { message: 'Tersalin', visible: true }));
+    assert.match(ok, /M5 8l2 2 4-4/);
+    assert.doesNotMatch(ok, /gt-toast--error/);
+  });
+
+  it('a persistent toast keeps its role="status" live region mounted while hidden', async () => {
+    const { Toast } = await import('../themes/generic');
+    const hidden = renderToStaticMarkup(React.createElement(Toast, { message: '', visible: false, persistent: true }));
+    assert.match(hidden, /role="status"/);
+    assert.match(hidden, /aria-live="polite"/);
+    assert.doesNotMatch(hidden, /class="gt-toast[ "]/);
+    const shown = renderToStaticMarkup(React.createElement(Toast, { message: 'Tersalin', visible: true, persistent: true }));
+    assert.equal((shown.match(/role="status"/g) ?? []).length, 1);
+    // The music toast (not persistent) still renders nothing while hidden.
+    assert.equal(renderToStaticMarkup(React.createElement(Toast, { message: '', visible: false })), '');
   });
 });

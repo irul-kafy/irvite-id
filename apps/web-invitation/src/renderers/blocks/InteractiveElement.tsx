@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { NormalizedInteraction } from '../../utils/config-normalizer';
 import { pressClassNames } from './interaction-actions';
 
@@ -16,20 +16,40 @@ export interface InteractiveElementProps {
   children: React.ReactNode;
 }
 
+type MatchMediaFn = (query: string) => { matches: boolean };
+
+/**
+ * Whether to mark the press effect as running. Under reduced motion the CSS plays no animation,
+ * so `animationend` would never clear the class; don't set it at all then.
+ */
+export function shouldRunPressEffect(
+  interaction: NormalizedInteraction,
+  matchMedia: MatchMediaFn | undefined = typeof window !== 'undefined' && window.matchMedia
+    ? (q) => window.matchMedia(q)
+    : undefined,
+): boolean {
+  if (!interaction.pressEffect || interaction.pressEffect === 'none') return false;
+  return !(matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
+}
+
 /**
  * Click/keyboard/press wrapper for an element with an interaction. Sits inside the positioned
  * box (so rotation and flip apply to it) and outside `ElementMotion` (so the press transform
- * never fights the motion transforms). The wrapper is always rendered, live or not, so toggling
- * Coba never remounts the element.
+ * never fights the motion transforms). The inert and live forms share one root `div`.
  */
 export function InteractiveElement({ interaction, live, label, nativeButton = false, onTrigger, children }: InteractiveElementProps) {
   const [effectRunning, setEffectRunning] = useState(false);
+  // Backstop: if `animationend` never arrives (element hidden mid-run, CSS overridden), clear it.
+  useEffect(() => {
+    if (!effectRunning) return;
+    const timer = setTimeout(() => setEffectRunning(false), 1000);
+    return () => clearTimeout(timer);
+  }, [effectRunning]);
 
   if (!live) return <div className="gt-interact">{children}</div>;
 
-  const hasEffect = Boolean(interaction.pressEffect && interaction.pressEffect !== 'none');
   const trigger = () => {
-    if (hasEffect) setEffectRunning(true);
+    if (shouldRunPressEffect(interaction)) setEffectRunning(true);
     onTrigger();
   };
   const className = `${pressClassNames(interaction)}${effectRunning ? ' gt-pressfx-run' : ''}`;

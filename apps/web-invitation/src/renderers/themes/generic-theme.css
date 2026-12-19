@@ -251,6 +251,9 @@
   max-width: 240px;
 }
 .gt-toast--out { animation: gt-toast-out 0.3s ease forwards; }
+.gt-toast--error { border-left: 3px solid #e0796b; }
+/* Persistent live region for the page toast: takes no space; the toast inside is fixed. */
+.gt-toast-live { position: absolute; width: 0; height: 0; overflow: visible; }
 .gt-toast__icon { flex-shrink: 0; width: 16px; height: 16px; }
 
 /* THEME VARIATIONS */

@@ -174,11 +174,11 @@ export interface BlocksRendererProps {
 }
 
 /**
- * The interaction the wrapper runs: revision 2 only, never on widgets. Legacy `buttonAction`
+ * The interaction the wrapper runs: revision 2 only, never on widgets or video (own controls). Legacy `buttonAction`
  * buttons are not wrapped: their own `<button>` keeps the exact old behaviour and markup.
  */
 export function wrappedInteraction(el: NormalizedBlockElement, revision: 1 | 2): NormalizedInteraction | null {
-  if (revision !== 2 || el.kind === 'widget' || !el.interaction) return null;
+  if (revision !== 2 || el.kind === 'widget' || el.kind === 'video' || !el.interaction) return null;
   return el.interaction;
 }
 

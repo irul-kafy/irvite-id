@@ -11,7 +11,7 @@ function fakeRuntime(over: Partial<InteractionRuntime> = {}) {
   const calls: string[] = [];
   const rt: InteractionRuntime = {
     openCover: () => calls.push('cover'),
-    toast: (m) => calls.push(`toast:${m}`),
+    toast: (m, tone) => calls.push(`toast:${tone}:${m}`),
     zoomPhoto: () => calls.push('zoom'),
     openUrl: (u) => calls.push(`open:${u}`),
     jumpToBlock: (id) => calls.push(`jump:${id}`),
@@ -93,17 +93,17 @@ test('runInteraction: maps uses the query, else the event location; nothing at a
 test('runInteraction: copyText toasts Tersalin or Tidak dapat menyalin', async () => {
   const ok = fakeRuntime();
   await runInteraction({ action: 'copyText', text: 'Halo 👋\nbaris dua' }, ok.rt);
-  assert.deepEqual(ok.calls, ['copy:Halo 👋\nbaris dua', 'toast:Tersalin']);
+  assert.deepEqual(ok.calls, ['copy:Halo 👋\nbaris dua', 'toast:success:Tersalin']);
   const bad = fakeRuntime({ copyText: async () => false });
   await runInteraction({ action: 'copyText', text: 'x' }, bad.rt);
-  assert.deepEqual(bad.calls, ['toast:Tidak dapat menyalin']);
+  assert.deepEqual(bad.calls, ['toast:error:Tidak dapat menyalin']);
   const thrown = fakeRuntime({
     copyText: async () => {
       throw new Error('denied');
     },
   });
   await runInteraction({ action: 'copyText', text: 'x' }, thrown.rt);
-  assert.deepEqual(thrown.calls, ['toast:Tidak dapat menyalin']);
+  assert.deepEqual(thrown.calls, ['toast:error:Tidak dapat menyalin']);
 });
 
 test('runInteraction: addToCalendar downloads an .ics, or toasts when there is no date', async () => {
@@ -112,11 +112,16 @@ test('runInteraction: addToCalendar downloads an .ics, or toasts when there is n
   assert.deepEqual(calls, ['download:undangan.ics:true']);
   const none = fakeRuntime({ event: { title: 'x', startIso: null, location: '' } });
   await runInteraction({ action: 'addToCalendar' }, none.rt);
-  assert.deepEqual(none.calls, ['toast:Tanggal acara belum diisi']);
+  assert.deepEqual(none.calls, ['toast:error:Tanggal acara belum diisi']);
 });
 
 test('interactionLabel is Indonesian and includes the element text when there is one', () => {
   assert.equal(interactionLabel({ action: 'openLink', url: 'https://x.com' }), 'Buka tautan');
   assert.equal(interactionLabel({ action: 'copyText', text: 'x' }, '  Salin rekening '), 'Salin teks: Salin rekening');
   assert.equal(interactionLabel({ action: 'zoomPhoto' }), 'Perbesar foto');
+});
+
+test('ICS download URL is revoked after a delay long enough for the download to start', async () => {
+  const { ICS_REVOKE_DELAY_MS } = await import('./interaction-handlers');
+  assert.ok(ICS_REVOKE_DELAY_MS >= 4000);
 });

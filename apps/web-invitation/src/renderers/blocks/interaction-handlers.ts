@@ -11,10 +11,12 @@ export interface InteractionEventInfo {
   location: string;
 }
 
+export type ToastTone = 'success' | 'error';
+
 /** Side effects the invitation page provides; injected so the action logic stays testable. */
 export interface InteractionRuntime {
   openCover(): void;
-  toast(message: string): void;
+  toast(message: string, tone: ToastTone): void;
   zoomPhoto(): void;
   openUrl(url: string): void;
   jumpToBlock(blockId: string): void;
@@ -75,7 +77,8 @@ export async function runInteraction(interaction: NormalizedInteraction, rt: Int
       } catch {
         ok = false;
       }
-      rt.toast(ok ? 'Tersalin' : 'Tidak dapat menyalin');
+      if (ok) rt.toast('Tersalin', 'success');
+      else rt.toast('Tidak dapat menyalin', 'error');
       return;
     }
     case 'zoomPhoto':
@@ -89,7 +92,7 @@ export async function runInteraction(interaction: NormalizedInteraction, rt: Int
         location: rt.event.location || undefined,
       });
       if (!ics) {
-        rt.toast('Tanggal acara belum diisi');
+        rt.toast('Tanggal acara belum diisi', 'error');
         return;
       }
       rt.downloadFile('undangan.ics', ics, 'text/calendar;charset=utf-8');
@@ -139,7 +142,10 @@ export async function copyToClipboard(text: string): Promise<boolean> {
   }
 }
 
-/** Downloads text as a file via a temporary object URL, revoked right after. */
+/** Some browsers start the download asynchronously; revoking at 0 ms can cancel it. */
+export const ICS_REVOKE_DELAY_MS = 4000;
+
+/** Downloads text as a file via a temporary object URL, revoked a few seconds later. */
 export function downloadTextFile(name: string, content: string, mimeType: string): void {
   const url = URL.createObjectURL(new Blob([content], { type: mimeType }));
   const link = document.createElement('a');
@@ -150,5 +156,5 @@ export function downloadTextFile(name: string, content: string, mimeType: string
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  window.setTimeout(() => URL.revokeObjectURL(url), ICS_REVOKE_DELAY_MS);
 }
