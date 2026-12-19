@@ -47,13 +47,20 @@ function validateLegacyCanvasElements(config: TemplateConfigDto): void {
   }
 }
 
+const PRESS_STYLES = ['none', 'shrink', 'brighten', 'shadow'];
+const PRESS_EFFECTS = ['none', 'shake', 'pulse', 'spin', 'bounce'];
+
+/** Absent or empty means "still being filled in": savable, the runtime no-ops it. */
+const isBlank = (value: unknown): boolean =>
+  value === undefined || value === null || value === '';
+
 function validateInteraction(
   el: CanvasElementDto,
   interaction: ElementInteractionDto,
 ): void {
-  if (el.kind === 'widget') {
+  if (el.kind === 'widget' || el.kind === 'video') {
     throw new BadRequestException(
-      `Element ${el.id} is a widget and cannot use interaction`,
+      `Element ${el.id} is a ${el.kind} and cannot use interaction`,
     );
   }
   if (
@@ -65,60 +72,69 @@ function validateInteraction(
       `Element ${el.id} has an unknown interaction action`,
     );
   }
-  const { action } = interaction;
-  switch (action) {
-    case 'openLink': {
-      if (!isSafeHttpsUrl(interaction.url)) {
-        throw new BadRequestException(
-          `Element ${el.id} openLink needs a valid https url`,
-        );
-      }
-      break;
+  if (
+    interaction.press !== undefined &&
+    !PRESS_STYLES.includes(interaction.press)
+  ) {
+    throw new BadRequestException(
+      `Element ${el.id} has an invalid interaction press`,
+    );
+  }
+  if (
+    interaction.pressEffect !== undefined &&
+    !PRESS_EFFECTS.includes(interaction.pressEffect)
+  ) {
+    throw new BadRequestException(
+      `Element ${el.id} has an invalid interaction pressEffect`,
+    );
+  }
+  const limits: Array<[string, unknown, number]> = [
+    ['message', interaction.message, 500],
+    ['query', interaction.query, 200],
+    ['text', interaction.text, 500],
+  ];
+  for (const [name, value, max] of limits) {
+    if (
+      value !== undefined &&
+      (typeof value !== 'string' || value.length > max)
+    ) {
+      throw new BadRequestException(
+        `Element ${el.id} interaction ${name} must be a string of at most ${max} characters`,
+      );
     }
-    case 'copyText': {
-      if (
-        typeof interaction.text !== 'string' ||
-        interaction.text.length < 1 ||
-        interaction.text.length > 500
-      ) {
-        throw new BadRequestException(
-          `Element ${el.id} copyText needs text of 1 to 500 characters`,
-        );
-      }
-      break;
-    }
-    case 'jumpToBlock': {
-      if (
-        typeof interaction.blockId !== 'string' ||
-        !/^[a-zA-Z0-9_-]{1,80}$/.test(interaction.blockId)
-      ) {
-        throw new BadRequestException(
-          `Element ${el.id} jumpToBlock needs a valid blockId`,
-        );
-      }
-      break;
-    }
-    case 'whatsapp': {
-      if (
-        typeof interaction.phone !== 'string' ||
-        !/^[0-9+()\-\s]{6,25}$/.test(interaction.phone)
-      ) {
-        throw new BadRequestException(
-          `Element ${el.id} whatsapp needs a valid phone`,
-        );
-      }
-      break;
-    }
-    case 'zoomPhoto': {
-      if (el.kind !== 'photoFrame') {
-        throw new BadRequestException(
-          `Element ${el.id} can use zoomPhoto only on a photoFrame`,
-        );
-      }
-      break;
-    }
-    default:
-      break;
+  }
+  if (interaction.url !== undefined && typeof interaction.url !== 'string') {
+    throw new BadRequestException(
+      `Element ${el.id} interaction url must be a string`,
+    );
+  }
+  if (!isBlank(interaction.url) && !isSafeHttpsUrl(interaction.url)) {
+    throw new BadRequestException(
+      `Element ${el.id} interaction needs a valid https url`,
+    );
+  }
+  if (
+    !isBlank(interaction.blockId) &&
+    (typeof interaction.blockId !== 'string' ||
+      !/^[a-zA-Z0-9_-]{1,80}$/.test(interaction.blockId))
+  ) {
+    throw new BadRequestException(
+      `Element ${el.id} interaction has an invalid blockId`,
+    );
+  }
+  if (
+    !isBlank(interaction.phone) &&
+    (typeof interaction.phone !== 'string' ||
+      !/^[0-9+()\-\s]{6,25}$/.test(interaction.phone))
+  ) {
+    throw new BadRequestException(
+      `Element ${el.id} interaction has an invalid phone`,
+    );
+  }
+  if (interaction.action === 'zoomPhoto' && el.kind !== 'photoFrame') {
+    throw new BadRequestException(
+      `Element ${el.id} can use zoomPhoto only on a photoFrame`,
+    );
   }
 }
 
@@ -126,10 +142,18 @@ function isSafeHttpsUrl(value: unknown): boolean {
   if (typeof value !== 'string' || value.length === 0 || value.length > 500) {
     return false;
   }
-  if (/\s/.test(value) || !value.startsWith('https://')) return false;
+  // eslint-disable-next-line no-control-regex
+  if (/[\s\u0000-\u001f\u007f]/.test(value) || !value.startsWith('https://')) {
+    return false;
+  }
   try {
     const parsed = new URL(value);
-    return parsed.protocol === 'https:' && parsed.hostname.length > 0;
+    return (
+      parsed.protocol === 'https:' &&
+      parsed.hostname.length > 0 &&
+      parsed.username === '' &&
+      parsed.password === ''
+    );
   } catch {
     return false;
   }

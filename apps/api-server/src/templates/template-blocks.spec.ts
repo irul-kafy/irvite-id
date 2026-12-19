@@ -980,12 +980,20 @@ describe('Fase D1: element interaction validation', () => {
         interaction,
       }),
     ]);
-  const rejected = (cfg: unknown) => {
-    const errors = dtoErrors(cfg);
-    if (errors.length > 0) return;
+  /** Rejected by the DTO, or (if the DTO passes) by the validator with the given message. */
+  const rejected = (cfg: unknown, message?: RegExp) => {
+    if (dtoErrors(cfg).length > 0) return;
+    expect(message).toBeDefined();
+    expect(() => validateTemplateConfig(toDto(cfg))).toThrow(message);
+  };
+  const dtoRejects = (cfg: unknown) =>
+    expect(dtoErrors(cfg).length).toBeGreaterThan(0);
+  /** Rejected by the validator even when the DTO is bypassed (stored configs). */
+  const validatorRejects = (cfg: unknown, message: RegExp) => {
     expect(() => validateTemplateConfig(toDto(cfg))).toThrow(
       BadRequestException,
     );
+    expect(() => validateTemplateConfig(toDto(cfg))).toThrow(message);
   };
   const accepted = (cfg: unknown) => {
     expect(dtoErrors(cfg)).toEqual([]);
@@ -1024,30 +1032,75 @@ describe('Fase D1: element interaction validation', () => {
       'https://a b.com',
       'https://',
     ]) {
-      rejected(withInteraction({ action: 'openLink', url }));
+      validatorRejects(
+        withInteraction({ action: 'openLink', url }),
+        /Element t1 interaction needs a valid https url/,
+      );
     }
   });
 
-  it('rejects openLink without url', () => {
-    rejected(withInteraction({ action: 'openLink' }));
+  it('rejects credentials, uppercase scheme, leading space and control chars in url', () => {
+    for (const url of [
+      'https://user:pw@example.com',
+      'https://user@example.com',
+      'HTTPS://example.com',
+      ' https://example.com',
+      'https://exa\u0007mple.com',
+      'https://example.com/a\nb',
+    ]) {
+      validatorRejects(
+        withInteraction({ action: 'openLink', url }),
+        /Element t1 interaction needs a valid https url/,
+      );
+    }
+  });
+
+  it('accepts unfinished interactions: absent or empty url/phone/blockId/text', () => {
+    for (const action of [
+      'openLink',
+      'whatsapp',
+      'jumpToBlock',
+      'copyText',
+    ]) {
+      accepted(withInteraction({ action }));
+    }
+    accepted(withInteraction({ action: 'openLink', url: '' }));
+    accepted(withInteraction({ action: 'whatsapp', phone: '' }));
+    accepted(withInteraction({ action: 'jumpToBlock', blockId: '' }));
+    accepted(withInteraction({ action: 'copyText', text: '' }));
+    accepted(
+      withInteraction({
+        action: 'maps',
+        query: '',
+        message: '',
+        url: '',
+        phone: '',
+        blockId: '',
+        text: '',
+      }),
+    );
   });
 
   it('rejects missing or bad params per action', () => {
-    rejected(withInteraction({ action: 'copyText', text: '' }));
-    rejected(withInteraction({ action: 'copyText' }));
-    rejected(withInteraction({ action: 'jumpToBlock' }));
-    rejected(withInteraction({ action: 'jumpToBlock', blockId: 'a b' }));
-    rejected(withInteraction({ action: 'whatsapp', phone: 'abc' }));
-    rejected(withInteraction({ action: 'whatsapp' }));
-    rejected(withInteraction({ action: 'toggleElements' }));
-    rejected(withInteraction({ press: 'shrink' }));
-    rejected(withInteraction({ action: 'openInvitation', press: 'glow' }));
-    rejected(withInteraction({ action: 'openInvitation', pressEffect: 'wobble' }));
+    validatorRejects(
+      withInteraction({ action: 'jumpToBlock', blockId: 'a b' }),
+      /Element t1 interaction has an invalid blockId/,
+    );
+    validatorRejects(
+      withInteraction({ action: 'whatsapp', phone: 'abc' }),
+      /Element t1 interaction has an invalid phone/,
+    );
+    dtoRejects(withInteraction({ action: 'whatsapp', phone: 'abc' }));
+    dtoRejects(withInteraction({ action: 'jumpToBlock', blockId: 'a b' }));
+    dtoRejects(withInteraction({ action: 'toggleElements' }));
+    dtoRejects(withInteraction({ press: 'shrink' }));
+    dtoRejects(withInteraction({ action: 'openInvitation', press: 'glow' }));
+    dtoRejects(withInteraction({ action: 'openInvitation', pressEffect: 'wobble' }));
   });
 
   it('rejects over-long text and url', () => {
-    rejected(withInteraction({ action: 'copyText', text: 'x'.repeat(501) }));
-    rejected(
+    dtoRejects(withInteraction({ action: 'copyText', text: 'x'.repeat(501) }));
+    dtoRejects(
       withInteraction({
         action: 'openLink',
         url: 'https://example.com/' + 'a'.repeat(481),
@@ -1057,7 +1110,10 @@ describe('Fase D1: element interaction validation', () => {
   });
 
   it('allows zoomPhoto only on photoFrame', () => {
-    rejected(withInteraction({ action: 'zoomPhoto' }));
+    rejected(
+      withInteraction({ action: 'zoomPhoto' }),
+      /Element t1 can use zoomPhoto only on a photoFrame/,
+    );
     accepted(photo({ action: 'zoomPhoto' }));
   });
 
@@ -1073,6 +1129,50 @@ describe('Fase D1: element interaction validation', () => {
     ]);
     expect(() => validateTemplateConfig(toDto(cfg))).toThrow(
       /cannot use interaction/,
+    );
+  });
+
+  it('rejects interaction on a video element', () => {
+    const cfg = withElements([
+      el('v1', {
+        kind: 'video',
+        label: 'Video',
+        text: undefined,
+        videoAssetOrder: 0,
+        interaction: { action: 'openInvitation' },
+      }),
+    ]);
+    validatorRejects(cfg, /Element v1 is a video and cannot use interaction/);
+  });
+
+  it('validator alone rejects unknown action and bad press/pressEffect', () => {
+    validatorRejects(
+      withInteraction({ action: 'toggleElements' }),
+      /Element t1 has an unknown interaction action/,
+    );
+    validatorRejects(
+      withInteraction({ action: 'openInvitation', press: 'glow' }),
+      /Element t1 has an invalid interaction press$/,
+    );
+    validatorRejects(
+      withInteraction({ action: 'openInvitation', pressEffect: 'wobble' }),
+      /Element t1 has an invalid interaction pressEffect/,
+    );
+    validatorRejects(
+      withInteraction({ action: 'copyText', text: 'x'.repeat(501) }),
+      /Element t1 interaction text must be a string of at most 500/,
+    );
+    validatorRejects(
+      withInteraction({ action: 'maps', query: 'q'.repeat(201) }),
+      /Element t1 interaction query must be a string of at most 200/,
+    );
+    validatorRejects(
+      withInteraction({ action: 'whatsapp', message: 'm'.repeat(501) }),
+      /Element t1 interaction message must be a string of at most 500/,
+    );
+    validatorRejects(
+      withInteraction({ action: 'openLink', url: 12 }),
+      /Element t1 interaction url must be a string/,
     );
   });
 

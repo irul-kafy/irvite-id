@@ -12,7 +12,6 @@ import {
   Max,
   MaxLength,
   Min,
-  MinLength,
   ValidateNested,
   ArrayMaxSize,
   ArrayUnique,
@@ -361,7 +360,7 @@ export class ElementInteractionDto {
   @IsOptional()
   @IsString()
   @MaxLength(80)
-  @Matches(/^[a-zA-Z0-9_-]{1,80}$/)
+  @Matches(/^[a-zA-Z0-9_-]{0,80}$/)
   blockId?: string;
 
   @IsOptional()
@@ -372,7 +371,7 @@ export class ElementInteractionDto {
   @IsOptional()
   @IsString()
   @MaxLength(25)
-  @Matches(/^[0-9+()\-\s]{6,25}$/)
+  @Matches(/^(?:[0-9+()\-\s]{6,25})?$/)
   phone?: string;
 
   @IsOptional()
@@ -387,7 +386,6 @@ export class ElementInteractionDto {
 
   @IsOptional()
   @IsString()
-  @MinLength(1)
   @MaxLength(500)
   text?: string;
 
