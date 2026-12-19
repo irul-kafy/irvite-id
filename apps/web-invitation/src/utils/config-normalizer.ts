@@ -11,7 +11,7 @@ import type {
   StudioBlockKind,
 } from "../preview/preview-types";
 import { isOrnamentLibraryKey } from "../renderers/blocks/ornament-library";
-import { safeHttpsUrl } from "../renderers/blocks/interaction-actions";
+import { safeHttpsUrl, normalizeWhatsappPhone } from "../renderers/blocks/interaction-actions";
 
 /**
  * An ornament's libraryKey: well-formed keys pass through; a present but malformed one becomes the
@@ -503,6 +503,14 @@ const PRESS_EFFECTS: readonly PressEffect[] = ["none", "shake", "pulse", "spin",
 const PHONE_RAW_PATTERN = /^[0-9+()\-\s]{6,25}$/;
 const INTERACTION_URL_MAX = 500;
 
+/** Cut to max chars without leaving half an emoji (a dangling high surrogate) at the end. */
+function optStrWhole(val: unknown, max: number): string | undefined {
+  const s = optStr(val, max);
+  if (s === undefined || s.length === 0) return s;
+  const last = s.charCodeAt(s.length - 1);
+  return last >= 0xd800 && last <= 0xdbff ? s.slice(0, -1) : s;
+}
+
 /** Never throws: anything invalid for this element kind yields undefined (no interaction). */
 export function normalizeInteraction(raw: unknown, kind: string): NormalizedInteraction | undefined {
   if (!isRecord(raw) || kind === "widget") return undefined;
@@ -522,15 +530,16 @@ export function normalizeInteraction(raw: unknown, kind: string): NormalizedInte
     out.url = safe;
   } else if (action === "whatsapp") {
     if (typeof raw.phone !== "string" || !PHONE_RAW_PATTERN.test(raw.phone)) return undefined;
+    if (!normalizeWhatsappPhone(raw.phone)) return undefined;
     out.phone = raw.phone;
-    const message = optStr(raw.message, 500);
-    if (message) out.message = message;
+    const message = optStrWhole(raw.message, 500);
+    if (message && message.trim()) out.message = message;
   } else if (action === "maps") {
-    const query = optStr(raw.query, 200);
-    if (query) out.query = query;
+    const query = optStrWhole(raw.query, 200);
+    if (query && query.trim()) out.query = query;
   } else if (action === "copyText") {
-    const text = optStr(raw.text, 500);
-    if (!text) return undefined;
+    const text = optStrWhole(raw.text, 500);
+    if (!text || !text.trim()) return undefined;
     out.text = text;
   }
   const press = optOneOf(raw.press, PRESS_STYLES);

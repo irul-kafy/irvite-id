@@ -465,6 +465,19 @@ test('normalizeInteraction', async (t) => {
     assert.deepStrictEqual(normalizeInteraction({ action: 'maps' }, 'button'), { action: 'maps' });
     assert.deepStrictEqual(normalizeInteraction({ action: 'addToCalendar' }, 'button'), { action: 'addToCalendar' });
   });
+  await t.test('surrogate-safe truncation, whitespace-only and phone rules', () => {
+    const emoji = 'x'.repeat(199) + '😀';
+    assert.strictEqual(normalizeInteraction({ action: 'maps', query: emoji }, 'button')?.query, 'x'.repeat(199));
+    const m = normalizeInteraction({ action: 'whatsapp', phone: '0812345678', message: 'x'.repeat(499) + '😀' }, 'button');
+    assert.strictEqual(m?.message, 'x'.repeat(499));
+    assert.strictEqual(normalizeInteraction({ action: 'copyText', text: '  \t\n' }, 'button'), undefined);
+    assert.strictEqual(normalizeInteraction({ action: 'maps', query: '   ' }, 'button')?.query, undefined);
+    assert.strictEqual(normalizeInteraction({ action: 'whatsapp', phone: '(((12)))' }, 'button'), undefined);
+    assert.strictEqual(normalizeInteraction(null, 'button'), undefined);
+    assert.strictEqual(normalizeInteraction(5, 'button'), undefined);
+    assert.strictEqual(normalizeInteraction([], 'button'), undefined);
+    assert.strictEqual(normalizeInteraction({ action: 'openLink', url: 'https://a.com/\tx' }, 'button'), undefined);
+  });
   await t.test('truncates long strings and keeps valid press fields', () => {
     const r = normalizeInteraction({ action: 'copyText', text: 'x'.repeat(900), press: 'shrink', pressEffect: 'pulse' }, 'button');
     assert.strictEqual(r?.text?.length, 500);

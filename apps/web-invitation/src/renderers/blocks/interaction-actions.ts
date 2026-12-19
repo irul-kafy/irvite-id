@@ -23,7 +23,9 @@ export function safeHttpsUrl(raw: string): string | null {
 export function normalizeWhatsappPhone(raw: string): string | null {
   if (typeof raw !== 'string') return null;
   let digits = raw.replace(/\D/g, '');
+  if (digits.startsWith('00')) digits = digits.slice(2);
   if (digits.startsWith('0')) digits = `62${digits.slice(1)}`;
+  if (digits.startsWith('620')) digits = `62${digits.slice(3)}`;
   return digits.length >= 8 && digits.length <= 15 ? digits : null;
 }
 
@@ -31,11 +33,21 @@ export function buildWhatsappUrl(phone: string, message?: string): string | null
   const normalized = normalizeWhatsappPhone(phone);
   if (!normalized) return null;
   const base = `https://wa.me/${normalized}`;
-  return message ? `${base}?text=${encodeURIComponent(message)}` : base;
+  if (!message) return base;
+  try {
+    return `${base}?text=${encodeURIComponent(message)}`;
+  } catch {
+    // encodeURIComponent throws on a lone surrogate.
+    return null;
+  }
 }
 
-export function buildMapsUrl(query: string): string {
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+export function buildMapsUrl(query: string): string | null {
+  try {
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+  } catch {
+    return null;
+  }
 }
 
 function icsEscape(text: string): string {

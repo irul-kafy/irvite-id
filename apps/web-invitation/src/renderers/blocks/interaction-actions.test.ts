@@ -28,6 +28,17 @@ test('normalizeWhatsappPhone', () => {
   assert.strictEqual(normalizeWhatsappPhone(''), null);
 });
 
+test('phone prefixes', () => {
+  assert.strictEqual(normalizeWhatsappPhone('0062 812 3456 7890'), '6281234567890');
+  assert.strictEqual(normalizeWhatsappPhone('+62 0812 3456 7890'), '6281234567890');
+});
+
+test('builders never throw on lone surrogates', () => {
+  assert.strictEqual(buildWhatsappUrl('0812345678', 'a\ud83d'), null);
+  assert.strictEqual(buildMapsUrl('a\ud83d'), null);
+  assert.ok(buildMapsUrl('x'.repeat(199) + '😀'));
+});
+
 test('buildWhatsappUrl', () => {
   assert.strictEqual(
     buildWhatsappUrl('0812345678', 'Halo & selamat'),
