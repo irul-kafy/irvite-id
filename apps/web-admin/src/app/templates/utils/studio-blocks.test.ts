@@ -515,3 +515,109 @@ test('duplicateBlock keeps jumpToBlock pointing at the original block id', async
   const dup = res.config.blocks!.find((b) => b.id === res.blockId)!;
   assert.strictEqual(dup.elements[0]!.interaction?.blockId, target.id);
 });
+
+test('popup blocks: label, limit, hidden rule, startHidden, popupBlockIds (Fase D2)', async () => {
+  const { popupBlockIds } = await import('./studio-blocks');
+  assert.strictEqual(BLOCK_KIND_LABELS.popup, 'Popup');
+  assert.strictEqual(BLOCK_LIMITS.maxPopupBlocks, 5);
+  assert.deepStrictEqual(createBlock('popup').height, { mode: 'auto' });
+
+  let cfg = base();
+  for (let i = 0; i < 5; i++) cfg = { ...cfg, blocks: [...cfg.blocks!, createBlock('popup')] };
+  assert.deepStrictEqual(validateBlocks(cfg), []);
+  const six = { ...cfg, blocks: [...cfg.blocks!, createBlock('popup')] };
+  assert.ok(validateBlocks(six).includes('Maksimal 5 popup'));
+
+  const pop = createBlock('popup');
+  const hiddenPopup = { ...base(), blocks: [...base().blocks!, { ...pop, hidden: true }] };
+  assert.ok(validateBlocks(hiddenPopup).includes('Popup tidak boleh disembunyikan'));
+  assert.deepStrictEqual(popupBlockIds([pop, { ...pop, id: 'x', hidden: true }, createBlock('custom')]), [pop.id]);
+
+  const withEl = (startHidden: unknown) => {
+    const c = base();
+    const e = { id: 'e1', kind: 'text', label: 'Teks', scope: 'page', x: 0, y: 0, width: 30, zIndex: 1, opacity: 1, startHidden } as unknown as CanvasElement;
+    return { ...c, blocks: c.blocks!.map((b, i) => (i === 1 ? { ...b, elements: [e] } : b)) };
+  };
+  assert.deepStrictEqual(validateBlocks(withEl(true)), []);
+  assert.equal(validateBlocks(withEl('yes')).length, 1);
+});
+
+test('popup rows sort after flow blocks (Fase D2)', async () => {
+  const { blockListOrder } = await import('./studio-blocks');
+  const cover = { ...createBlock('cover'), id: 'c' };
+  const p1 = { ...createBlock('popup'), id: 'p1' };
+  const a = { ...createBlock('custom'), id: 'a' };
+  const p2 = { ...createBlock('popup'), id: 'p2' };
+  const b = { ...createBlock('closing'), id: 'b' };
+  assert.deepStrictEqual(blockListOrder([cover, p1, a, p2, b]).map((x) => x.id), ['c', 'a', 'b', 'p1', 'p2']);
+  const flowOnly = [cover, a, b];
+  assert.deepStrictEqual(blockListOrder(flowOnly).map((x) => x.id), ['c', 'a', 'b']);
+});
+
+test('duplicate section clones a popup with fresh ids and keeps the 5 limit (Fase D2)', async () => {
+  const { duplicateBlock } = await import('./studio-blocks');
+  const cfg = base();
+  const outside = cfg.blocks![1]!;
+  const pop = {
+    ...createBlock('popup'),
+    label: 'Amplop',
+    elements: [
+      el('msg', { startHidden: true }),
+      el('btn', { kind: 'button', interaction: { action: 'toggleElements', targetIds: ['msg', 'far'] } }),
+    ],
+  };
+  const seeded: TemplateConfigV1 = {
+    ...cfg,
+    blocks: cfg.blocks!.map((b) => (b.id === outside.id ? { ...b, elements: [el('far')] } : b)).concat(pop),
+  };
+  const res = duplicateBlock(seeded, pop.id);
+  assert.ok(res.blockId && res.blockId !== pop.id);
+  const dup = res.config.blocks!.find((b) => b.id === res.blockId)!;
+  assert.strictEqual(dup.kind, 'popup');
+  assert.strictEqual(dup.label, 'Amplop (Salinan)');
+  const [msg, btn] = dup.elements;
+  assert.ok(msg!.id !== 'msg' && btn!.id !== 'btn');
+  assert.strictEqual(msg!.startHidden, true);
+  // A target inside the copied block now points at its own copy; one outside keeps its id.
+  assert.deepStrictEqual(btn!.interaction?.targetIds, [msg!.id, 'far']);
+  // The source keeps its own targets.
+  assert.deepStrictEqual(res.config.blocks!.find((b) => b.id === pop.id)!.elements[1]!.interaction?.targetIds, ['msg', 'far']);
+
+  let full = seeded;
+  for (let i = 0; i < 4; i++) full = { ...full, blocks: [...full.blocks!, createBlock('popup')] };
+  const refused = duplicateBlock(full, pop.id);
+  assert.strictEqual(refused.blockId, null);
+  assert.strictEqual(refused.config, full);
+});
+
+test('duplicate section keeps openPopup pointing at the same popup (Fase D2)', async () => {
+  const { duplicateBlock } = await import('./studio-blocks');
+  const cfg = base();
+  const page = cfg.blocks![1]!;
+  const seeded: TemplateConfigV1 = {
+    ...cfg,
+    blocks: cfg.blocks!.map((b) =>
+      b.id === page.id ? { ...b, elements: [el('o', { kind: 'button', interaction: { action: 'openPopup', popupBlockId: 'blk_p' } })] } : b,
+    ),
+  };
+  const res = duplicateBlock(seeded, page.id);
+  const dup = res.config.blocks!.find((b) => b.id === res.blockId)!;
+  assert.deepStrictEqual(dup.elements[0]!.interaction, { action: 'openPopup', popupBlockId: 'blk_p' });
+});
+
+test('addBlock keeps flow blocks before popups, even when a popup is selected (Fase D2, M-5)', () => {
+  const pop = addBlock(base(), 'popup');
+  const [coverId, detailsId] = ids(pop.config);
+  // A flow block added "after" the selected popup lands after the last flow block.
+  const afterPopup = addBlock(pop.config, 'greeting', pop.blockId);
+  assert.deepStrictEqual(ids(afterPopup.config), [coverId, detailsId, afterPopup.blockId, pop.blockId]);
+  // Without a selection it does the same.
+  const appended = addBlock(pop.config, 'closing');
+  assert.deepStrictEqual(ids(appended.config), [coverId, detailsId, appended.blockId, pop.blockId]);
+  // After a flow block it still inserts right there.
+  const afterCover = addBlock(pop.config, 'closing', coverId);
+  assert.deepStrictEqual(ids(afterCover.config), [coverId, afterCover.blockId, detailsId, pop.blockId]);
+  // A second popup still goes last.
+  const pop2 = addBlock(afterPopup.config, 'popup', coverId);
+  assert.strictEqual(ids(pop2.config).at(-1), pop2.blockId);
+});

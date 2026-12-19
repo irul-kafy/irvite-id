@@ -1083,6 +1083,15 @@ describe('Fase D1: element interaction validation', () => {
     );
   });
 
+  it('caps jumpToBlock blockId at 64 chars, the element/block id cap (M-7)', () => {
+    accepted(withInteraction({ action: 'jumpToBlock', blockId: 'b'.repeat(64) }));
+    validatorRejects(
+      withInteraction({ action: 'jumpToBlock', blockId: 'b'.repeat(65) }),
+      /Element t1 interaction has an invalid blockId/,
+    );
+    dtoRejects(withInteraction({ action: 'jumpToBlock', blockId: 'b'.repeat(65) }));
+  });
+
   it('rejects missing or bad params per action', () => {
     validatorRejects(
       withInteraction({ action: 'jumpToBlock', blockId: 'a b' }),
@@ -1094,7 +1103,6 @@ describe('Fase D1: element interaction validation', () => {
     );
     dtoRejects(withInteraction({ action: 'whatsapp', phone: 'abc' }));
     dtoRejects(withInteraction({ action: 'jumpToBlock', blockId: 'a b' }));
-    dtoRejects(withInteraction({ action: 'toggleElements' }));
     dtoRejects(withInteraction({ press: 'shrink' }));
     dtoRejects(withInteraction({ action: 'openInvitation', press: 'glow' }));
     dtoRejects(withInteraction({ action: 'openInvitation', pressEffect: 'wobble' }));
@@ -1149,9 +1157,10 @@ describe('Fase D1: element interaction validation', () => {
 
   it('validator alone rejects unknown action and bad press/pressEffect', () => {
     validatorRejects(
-      withInteraction({ action: 'toggleElements' }),
+      withInteraction({ action: 'teleport' }),
       /Element t1 has an unknown interaction action/,
     );
+    dtoRejects(withInteraction({ action: 'teleport' }));
     validatorRejects(
       withInteraction({ action: 'openInvitation', press: 'glow' }),
       /Element t1 has an invalid interaction press$/,
@@ -1204,5 +1213,116 @@ describe('Fase D1: element interaction validation', () => {
   it('names the element in the error message', () => {
     const cfg = withInteraction({ action: 'zoomPhoto' });
     expect(() => validateTemplateConfig(toDto(cfg))).toThrow(/Element t1 /);
+  });
+});
+
+describe('Fase D2: popup, startHidden, openPopup, toggleElements validation', () => {
+  const popupBlock = (id: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    kind: 'popup',
+    label: 'Popup',
+    height: { mode: 'auto' },
+    elements: [],
+    ...extra,
+  });
+  const withPopups = (n: number, extra: Record<string, unknown> = {}) => {
+    const cfg = blocksConfig();
+    for (let i = 0; i < n; i++) cfg.blocks.push(popupBlock(`pop_${i}`, extra));
+    return cfg;
+  };
+  const withEl = (extra: Record<string, unknown>) => {
+    const cfg = blocksConfig();
+    cfg.blocks[1].elements = [el('t1', extra)];
+    return cfg;
+  };
+  const accepted = (cfg: unknown) => {
+    expect(dtoErrors(cfg)).toEqual([]);
+    expect(() => validateTemplateConfig(toDto(cfg))).not.toThrow();
+  };
+
+  it('accepts up to 5 popup blocks', () => {
+    accepted(withPopups(5));
+  });
+
+  it('rejects a 6th popup block', () => {
+    expect(() => validateTemplateConfig(toDto(withPopups(6)))).toThrow(
+      /Maximum 5 popup blocks/,
+    );
+  });
+
+  it('rejects popup with hidden true', () => {
+    const cfg = withPopups(1, { hidden: true });
+    expect(() => validateTemplateConfig(toDto(cfg))).toThrow(
+      /popup block cannot be hidden/,
+    );
+  });
+
+  it('accepts a finished openPopup and toggleElements', () => {
+    accepted(withEl({ interaction: { action: 'openPopup', popupBlockId: 'pop_0' } }));
+    accepted(
+      withEl({
+        interaction: { action: 'toggleElements', targetIds: ['a', 'b_2', 'c-3'] },
+      }),
+    );
+  });
+
+  it('accepts openPopup with empty popupBlockId (unfinished)', () => {
+    accepted(withEl({ interaction: { action: 'openPopup' } }));
+    accepted(withEl({ interaction: { action: 'openPopup', popupBlockId: '' } }));
+    accepted(withEl({ interaction: { action: 'toggleElements' } }));
+    accepted(withEl({ interaction: { action: 'toggleElements', targetIds: [] } }));
+  });
+
+  it('rejects a malformed popupBlockId', () => {
+    const cfg = withEl({ interaction: { action: 'openPopup', popupBlockId: 'a b' } });
+    expect(dtoErrors(cfg).length).toBeGreaterThan(0);
+    expect(() => validateTemplateConfig(toDto(cfg))).toThrow(
+      /invalid popupBlockId/,
+    );
+  });
+
+  it('caps popupBlockId and targetIds at 64 chars, the element/block id cap (M-7)', () => {
+    accepted(withEl({ interaction: { action: 'openPopup', popupBlockId: 'p'.repeat(64) } }));
+    accepted(withEl({ interaction: { action: 'toggleElements', targetIds: ['t'.repeat(64)] } }));
+    const cfg = withEl({ interaction: { action: 'openPopup', popupBlockId: 'p'.repeat(65) } });
+    expect(dtoErrors(cfg).length).toBeGreaterThan(0);
+    expect(() => validateTemplateConfig(toDto(cfg))).toThrow(/invalid popupBlockId/);
+  });
+
+  it('rejects toggleElements with 11 targetIds', () => {
+    const targetIds = Array.from({ length: 11 }, (_, i) => `e${i}`);
+    const cfg = withEl({ interaction: { action: 'toggleElements', targetIds } });
+    expect(dtoErrors(cfg).length).toBeGreaterThan(0);
+    expect(() => validateTemplateConfig(toDto(cfg))).toThrow(/at most 10 ids/);
+  });
+
+  it('rejects targetIds with an invalid id', () => {
+    for (const bad of ['a b', '', 'x'.repeat(65), 7]) {
+      const cfg = withEl({
+        interaction: { action: 'toggleElements', targetIds: ['ok', bad] },
+      });
+      expect(dtoErrors(cfg).length).toBeGreaterThan(0);
+      expect(() => validateTemplateConfig(toDto(cfg))).toThrow(
+        /invalid target id/,
+      );
+    }
+  });
+
+  it('accepts startHidden boolean and rejects a string', () => {
+    accepted(withEl({ startHidden: true }));
+    accepted(withEl({ startHidden: false }));
+    const cfg = withEl({ startHidden: 'yes' });
+    expect(dtoErrors(cfg).length).toBeGreaterThan(0);
+    expect(() => validateTemplateConfig(toDto(cfg))).toThrow(
+      /startHidden must be a boolean/,
+    );
+  });
+
+  it('allows startHidden on widget and video elements', () => {
+    const cfg = blocksConfig();
+    cfg.blocks[1].elements = [
+      el('w1', { kind: 'widget', widgetKey: 'rsvp', text: undefined, startHidden: true }),
+    ];
+    accepted(cfg);
   });
 });

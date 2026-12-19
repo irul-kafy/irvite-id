@@ -7,10 +7,11 @@ import {
   type NormalizedBlockElement,
 } from '../../utils/config-normalizer';
 import type { AnchorY } from '../../preview/preview-types';
-import { autoDesignHeightPx, blockHeightPx, columnWidth, freeElementBox, layoutScale } from './block-layout';
+import { autoDesignHeightPx, blockHeightPx, columnWidth, freeElementBox, layoutScale, popupViewport } from './block-layout';
 import { BlockBackground, type ResolvedVideoAsset } from './BlockBackground';
 import { ElementMotion } from './ElementMotion';
 import { InteractiveElement } from './InteractiveElement';
+import { PopupSheet } from './PopupSheet';
 import { COVER_EXIT_MS, interactionLabel } from './interaction-handlers';
 import type { NormalizedInteraction } from '../../utils/config-normalizer';
 import { rotatedBounds, type SnapGuide } from './snap-math';
@@ -65,6 +66,10 @@ export interface FreeElementBoxProps {
   selectedIds: readonly string[];
   layoutLocked: boolean;
   multiDragDelta?: MultiDragDelta | null;
+  /** Revision 2: hidden at runtime (`startHidden` / `toggleElements`); the box keeps `hidden` + `aria-hidden`. */
+  runtimeHidden?: boolean;
+  /** Studio outside Coba: a `startHidden` element stays visible and carries the "Awal tersembunyi" badge. */
+  startHiddenBadge?: boolean;
   onSelect?: (id: string, opts?: SelectLayerOptions) => void;
   onGuidesChange?: (guides: SnapGuide[]) => void;
   onMultiDragDelta?: (delta: MultiDragDelta | null) => void;
@@ -81,12 +86,19 @@ function elementTransform(el: NormalizedBlockElement): string | undefined {
   return parts.length ? parts.join(' ') : undefined;
 }
 
+/** Studio-only badge on a `startHidden` element (Fase D2). */
+export function StartHiddenBadge() {
+  return <span className="gt-start-hidden-badge">Awal tersembunyi</span>;
+}
+
 /** Static absolutely-positioned box for a free element. Task 7 swaps in an interactive one. */
-export function FreeElementBox({ element, box, scale, isPreview, isSelected, onSelect, children }: FreeElementBoxProps) {
+export function FreeElementBox({ element, box, scale, isPreview, isSelected, runtimeHidden = false, startHiddenBadge = false, onSelect, children }: FreeElementBoxProps) {
   return (
     <div
       className={`gt-free-el${isSelected ? ' gt-free-el--selected' : ''}`}
       data-element-id={element.id}
+      hidden={runtimeHidden || undefined}
+      aria-hidden={runtimeHidden || undefined}
       style={{
         position: 'absolute',
         left: `${box.left}px`,
@@ -109,6 +121,7 @@ export function FreeElementBox({ element, box, scale, isPreview, isSelected, onS
       <div className="gt-free-el__content" style={{ width: `${element.width}px`, zoom: scale }}>
         {children}
       </div>
+      {startHiddenBadge && <StartHiddenBadge />}
     </div>
   );
 }
@@ -173,8 +186,18 @@ export interface BlocksRendererProps {
   onInteraction?(
     el: NormalizedBlockElement,
     interaction: NormalizedInteraction,
-    ctx: { openCover: () => void; coverClosed: boolean },
+    ctx: { openCover: () => void; coverClosed: boolean; trigger: HTMLElement | null },
   ): void;
+  /**
+   * Revision 2: element ids hidden right now (initially the `startHidden` ones; `toggleElements` flips them).
+   * The studio passes none outside Coba so authors can still see and edit those elements.
+   */
+  hiddenElementIds?: ReadonlySet<string>;
+  /** Revision 2: id of the popup block shown in the modal sheet, or null. */
+  openPopupId?: string | null;
+  onClosePopup?(): void;
+  /** Element that opened the popup; focus returns to it on close. */
+  popupReturnFocus?: HTMLElement | null;
 }
 
 /**
@@ -227,6 +250,7 @@ function BlockView({
   renderFreeElement,
   interactionsLive = false,
   onInteraction,
+  hiddenElementIds,
 }: BlockViewProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const suppressClickRef = useRef(false);
@@ -326,7 +350,7 @@ function BlockView({
       <ElementMotion
         el={el}
         revision={renderRevision}
-        isOpened={isOpened || !hasCover}
+        isOpened={isOpened || !hasCover || block.kind === 'popup'}
         isCoverBlock={block.kind === 'cover'}
         isPreview={isPreview}
       >
@@ -340,7 +364,9 @@ function BlockView({
         live={!isPreview || interactionsLive}
         label={interactionLabel(interaction, el.kind === 'text' && el.bindingKey === 'none' ? el.text : undefined)}
         nativeButton={el.kind === 'button'}
-        onTrigger={() => onInteraction?.(el, interaction, { openCover, coverClosed: hasCover && !isOpened })}
+        onTrigger={(trigger) =>
+          onInteraction?.(el, interaction, { openCover, coverClosed: hasCover && !isOpened, trigger })
+        }
       >
         {motion}
       </InteractiveElement>
@@ -348,6 +374,9 @@ function BlockView({
       motion
     );
     const isSelected = Boolean(isPreview && activeSelectedIds.includes(el.id));
+    // Shown again = `display` back from none, which restarts the CSS enter animation (`gt-enter--play`).
+    const runtimeHidden = renderRevision === 2 && Boolean(hiddenElementIds?.has(el.id));
+    const startHiddenBadge = renderRevision === 2 && isPreview && !interactionsLive && Boolean(el.startHidden);
 
     if (el.positionMode === 'free') {
       const props: FreeElementBoxProps = {
@@ -360,6 +389,8 @@ function BlockView({
         selectedIds: activeSelectedIds,
         layoutLocked,
         multiDragDelta: multiDragDeltaFor(multiDragDelta, el.id),
+        runtimeHidden,
+        startHiddenBadge,
         onSelect: onSelectLayer,
         onGuidesChange: setGuides,
         onMultiDragDelta: setMultiDragDelta,
@@ -379,8 +410,10 @@ function BlockView({
     flow.push(
       <div
         key={el.id}
-        className={`gt-flow-el${isSelected ? ' gt-free-el--selected' : ''}`}
+        className={`gt-flow-el${isSelected ? ' gt-free-el--selected' : ''}${startHiddenBadge ? ' gt-flow-el--start-hidden' : ''}`}
         data-element-id={el.id}
+        hidden={runtimeHidden || undefined}
+        aria-hidden={runtimeHidden || undefined}
         style={{
           alignSelf: isWidget ? 'stretch' : el.textAlign === 'left' ? 'flex-start' : el.textAlign === 'right' ? 'flex-end' : 'center',
           marginTop: `${el.marginTopPx * scale}px`,
@@ -400,6 +433,7 @@ function BlockView({
         }
       >
         {isWidget ? content : <div style={{ width: `${el.width}px`, zoom: scale }}>{content}</div>}
+        {startHiddenBadge && <StartHiddenBadge />}
       </div>,
     );
   }
@@ -486,7 +520,20 @@ function BlockView({
 const LEGACY_COVER_BACKDROP = 'linear-gradient(160deg, #1a1208 0%, #2d1e08 40%, #3d2a10 70%, #1a1208 100%)';
 
 export function BlocksRenderer(props: BlocksRendererProps) {
-  const { blocks, isOpened, onOpenCover, themeBackground, isPreview, scrollToBlockId, coverTransition = 'slide-up' } = props;
+  const {
+    blocks,
+    isOpened,
+    onOpenCover,
+    themeBackground,
+    isPreview,
+    scrollToBlockId,
+    coverTransition = 'slide-up',
+    renderRevision = 1,
+    interactionsLive = false,
+    openPopupId = null,
+    onClosePopup,
+    popupReturnFocus = null,
+  } = props;
   const viewport = useViewportSize();
   const [exiting, setExiting] = useState(false);
 
@@ -506,7 +553,21 @@ export function BlocksRenderer(props: BlocksRendererProps) {
     return () => clearTimeout(timer);
   }, [scrollToBlockId]);
 
-  const visible = blocks.filter((b) => isPreview || !b.hidden);
+  // Popup blocks never sit in the page flow (and count for nothing there); revision 1 never shows them.
+  const visible = blocks.filter((b) => b.kind !== 'popup' && (isPreview || !b.hidden));
+  const popups = renderRevision === 2 ? blocks.filter((b) => b.kind === 'popup') : [];
+  const editing = isPreview && !interactionsLive;
+  const selectedIds = new Set([...(props.selectedLayerIds ?? []), ...(props.selectedLayerId ? [props.selectedLayerId] : [])]);
+  // Studio (Coba off): the popup being edited shows in place, after the flow, as a card on a dark band.
+  const editedPopup = editing
+    ? popups.find(
+        (p) =>
+          p.id === props.selectedBlockId ||
+          p.id === scrollToBlockId ||
+          p.elements.some((el) => selectedIds.has(el.id)),
+      )
+    : undefined;
+  const sheetPopup = !editing ? popups.find((p) => p.id === openPopupId && !p.hidden) : undefined;
   const cover = visible[0]?.kind === 'cover' ? visible[0] : undefined;
   const rest = cover ? visible.slice(1) : visible;
   const eagerBlockId = rest[0]?.id;
@@ -546,7 +607,44 @@ export function BlocksRenderer(props: BlocksRendererProps) {
             openCover={openCover}
           />
         ))}
+        {editedPopup && (
+          <div className="gt-popup-edit">
+            <div className="gt-popup-edit__card">
+              <span className="gt-popup__close gt-popup__close--mock" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </span>
+              <BlockView
+                {...props}
+                block={editedPopup}
+                viewport={popupViewport(viewport)}
+                eagerBackground
+                hasCover={Boolean(cover)}
+                openCover={openCover}
+              />
+            </div>
+          </div>
+        )}
       </main>
+      {sheetPopup && (
+        <PopupSheet
+          block={sheetPopup}
+          open
+          onClose={() => onClosePopup?.()}
+          returnFocus={popupReturnFocus}
+          renderBlock={(b) => (
+            <BlockView
+              {...props}
+              block={b}
+              viewport={popupViewport(viewport)}
+              eagerBackground
+              hasCover={Boolean(cover)}
+              openCover={openCover}
+            />
+          )}
+        />
+      )}
     </>
   );
 }

@@ -5,7 +5,7 @@
  */
 
 import type { CanvasElement, CanvasElementKind, TemplateConfigV1 } from './template-studio-model';
-import { newId, widgetsInUse } from './studio-blocks';
+import { newId, remapToggleTargets, widgetsInUse } from './studio-blocks';
 
 export const CLIPBOARD_STORAGE_KEY = 'irvite_studio_clipboard_v1';
 
@@ -154,7 +154,7 @@ export interface PreparedPaste {
   skippedWidgets: number;
   /** Photos/videos/ornaments that point at the source template's files. */
   skippedAssets: number;
-  /** `jumpToBlock` links removed on a cross-template paste (their target block is not in this template). */
+  /** `jumpToBlock`, `openPopup` and `toggleElements` links removed on a cross-template paste (their targets are not in this template). */
   skippedLinks: number;
 }
 
@@ -187,6 +187,7 @@ export function preparePaste(
   const usedWidgets = new Set(widgetsInUse(existingConfig));
   const groupRemap = new Map<string, string>();
   const out: CanvasElement[] = [];
+  const idRemap = new Map<string, string>();
   let skippedWidgets = 0;
   let skippedAssets = 0;
   let skippedLinks = 0;
@@ -227,11 +228,15 @@ export function preparePaste(
     if (nextGroupId) cloned.groupId = nextGroupId;
     else delete cloned.groupId;
     delete cloned.hidden;
-    if (crossTemplate && cloned.interaction?.action === 'jumpToBlock') {
+    const action = cloned.interaction?.action;
+    if (crossTemplate && (action === 'jumpToBlock' || action === 'openPopup' || action === 'toggleElements')) {
       delete cloned.interaction;
       skippedLinks += 1;
     }
+    idRemap.set(el.id, cloned.id);
     out.push(cloned);
   }
+  // Same template: a toggle target that was copied along points at its copy; others keep their ids.
+  remapToggleTargets(out, idRemap);
   return { elements: out, skippedWidgets, skippedAssets, skippedLinks };
 }

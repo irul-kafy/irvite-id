@@ -566,3 +566,43 @@ test('review M9: targeted removeElement refuses eventDetails, dissolves a 1-memb
   assert.ok(!elOf(s, 'hid'));
   assert.strictEqual(s.past.length, 2);
 });
+
+test('addBlock(popup) is refused at 5 popups and appends popups after every other block (Fase D2)', async () => {
+  const { addBlockAllowed } = await import('./studio-reducer');
+  let s = base();
+  for (let i = 0; i < 5; i++) s = run(s, { type: 'addBlock', kind: 'popup', afterBlockId: 'cover' });
+  const popups = () => s.snapshot.config.blocks!.filter((b) => b.kind === 'popup');
+  assert.strictEqual(popups().length, 5);
+  // Every popup sits after the flow blocks, whatever block was selected.
+  assert.deepStrictEqual(ids(s).slice(0, 3), ['cover', 'ev', 'b1']);
+  assert.strictEqual(addBlockAllowed(s.snapshot.config, 'popup'), false);
+  assert.strictEqual(addBlockAllowed(s.snapshot.config, 'custom'), true);
+  const past = s.past.length;
+  s = run(s, { type: 'addBlock', kind: 'popup' });
+  assert.strictEqual(popups().length, 5);
+  assert.strictEqual(s.past.length, past);
+});
+
+test('a popup block cannot be hidden (Fase D2)', () => {
+  let s = run(base(), { type: 'addBlock', kind: 'popup' });
+  const pid = s.selectedBlockId!;
+  s = run(s, { type: 'updateBlock', blockId: pid, patch: { hidden: true } });
+  assert.strictEqual(Boolean(find(s, pid).hidden), false);
+});
+
+test('duplicateElement remaps toggle targets inside the copied set, single and multi (Fase D2)', () => {
+  const tog = (id: string, targetIds: string[]) => el(id, { kind: 'button', interaction: { action: 'toggleElements', targetIds } });
+  // Single: a self-targeting toggler points at its own copy.
+  let s = c1State([tog('t', ['t', 'far'])]);
+  s = run(s, { type: 'selectElement', blockId: 'b1', elementId: 't' }, { type: 'duplicateElement' });
+  const single = find(s, 'b1').elements[1]!;
+  assert.deepStrictEqual(single.interaction?.targetIds, [single.id, 'far']);
+  assert.deepStrictEqual(elOf(s, 't')!.interaction?.targetIds, ['t', 'far']);
+
+  // Multi: targets inside the selection map to the copies, startHidden survives, others keep ids.
+  let m = c1State([el('msg', { startHidden: true }), tog('t2', ['msg', 'far'])]);
+  m = run(m, { type: 'selectElements', blockId: 'b1', elementIds: ['msg', 't2'] }, { type: 'duplicateElement' });
+  const [cMsg, cTog] = find(m, 'b1').elements.slice(2);
+  assert.strictEqual(cMsg!.startHidden, true);
+  assert.deepStrictEqual(cTog!.interaction?.targetIds, [cMsg!.id, 'far']);
+});

@@ -8,8 +8,13 @@ import {
 } from '../dto/template-config.dto';
 import { isKnownOrnamentLibraryKey } from './ornament-library-keys';
 
+/** Interaction id references (blockId, popupBlockId, targetIds): same cap as element/block ids (64). */
+const INTERACTION_ID_REF = /^[a-zA-Z0-9_-]{1,64}$/;
+
 export const BLOCK_LIMITS = {
   maxBlocks: 16,
+  maxPopupBlocks: 5,
+  maxToggleTargets: 10,
   maxElementsPerBlock: 40,
   maxElementsTotal: 240,
   maxConfigBytesBlocks: 262144,
@@ -29,6 +34,11 @@ function validateLegacyCanvasElements(config: TemplateConfigDto): void {
     if (el.libraryKey !== undefined) {
       throw new BadRequestException(
         `Canvas element ${el.id} cannot use a library ornament`,
+      );
+    }
+    if (el.startHidden !== undefined) {
+      throw new BadRequestException(
+        `Canvas element ${el.id} cannot use startHidden`,
       );
     }
     if (
@@ -116,7 +126,7 @@ function validateInteraction(
   if (
     !isBlank(interaction.blockId) &&
     (typeof interaction.blockId !== 'string' ||
-      !/^[a-zA-Z0-9_-]{1,80}$/.test(interaction.blockId))
+      !INTERACTION_ID_REF.test(interaction.blockId))
   ) {
     throw new BadRequestException(
       `Element ${el.id} interaction has an invalid blockId`,
@@ -130,6 +140,30 @@ function validateInteraction(
     throw new BadRequestException(
       `Element ${el.id} interaction has an invalid phone`,
     );
+  }
+  if (
+    !isBlank(interaction.popupBlockId) &&
+    (typeof interaction.popupBlockId !== 'string' ||
+      !INTERACTION_ID_REF.test(interaction.popupBlockId))
+  ) {
+    throw new BadRequestException(
+      `Element ${el.id} interaction has an invalid popupBlockId`,
+    );
+  }
+  if (interaction.targetIds !== undefined) {
+    const ids: unknown = interaction.targetIds;
+    if (!Array.isArray(ids) || ids.length > BLOCK_LIMITS.maxToggleTargets) {
+      throw new BadRequestException(
+        `Element ${el.id} interaction targetIds must be a list of at most ${BLOCK_LIMITS.maxToggleTargets} ids`,
+      );
+    }
+    for (const id of ids as unknown[]) {
+      if (typeof id !== 'string' || !INTERACTION_ID_REF.test(id)) {
+        throw new BadRequestException(
+          `Element ${el.id} interaction has an invalid target id`,
+        );
+      }
+    }
   }
   if (interaction.action === 'zoomPhoto' && el.kind !== 'photoFrame') {
     throw new BadRequestException(
@@ -179,6 +213,15 @@ function validateBlocks(config: TemplateConfigDto): void {
       'Exactly one cover block is required and it must be first',
     );
   }
+  const popups = blocks.filter((b) => b.kind === 'popup');
+  if (popups.length > BLOCK_LIMITS.maxPopupBlocks) {
+    throw new BadRequestException(
+      `Maximum ${BLOCK_LIMITS.maxPopupBlocks} popup blocks allowed`,
+    );
+  }
+  if (popups.some((b) => b.hidden === true)) {
+    throw new BadRequestException('A popup block cannot be hidden');
+  }
   let total = 0;
   const widgetCounts = new Map<string, number>();
   for (const block of blocks) {
@@ -196,6 +239,11 @@ function validateBlocks(config: TemplateConfigDto): void {
       ) {
         throw new BadRequestException(
           `Element ${el.id} has an invalid groupId`,
+        );
+      }
+      if (el.startHidden !== undefined && typeof el.startHidden !== 'boolean') {
+        throw new BadRequestException(
+          `Element ${el.id} startHidden must be a boolean`,
         );
       }
       if (el.interaction !== undefined) {

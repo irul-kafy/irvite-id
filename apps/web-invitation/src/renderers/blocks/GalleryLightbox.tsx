@@ -6,6 +6,7 @@ import type { GalleryPhoto } from './gallery-model';
 import { dragDelta, isDrag } from './gallery-slider';
 import { scrollTrackTo, trackPage, usePrefersReducedMotion, type TrackGeometry } from './gallery-dom';
 import { lightboxKeyAction } from './gallery-lightbox';
+import { lockBodyScroll } from './body-scroll-lock';
 
 export interface GalleryLightboxProps {
   photos: GalleryPhoto[];
@@ -64,11 +65,10 @@ export function GalleryLightboxDialog({ photos, startIndex, onClose }: GalleryLi
   // Lock page scroll and move focus in; restore both on close.
   useEffect(() => {
     const previousFocus = document.activeElement as HTMLElement | null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const unlockScroll = lockBodyScroll(document.body);
     closeRef.current?.focus();
     return () => {
-      document.body.style.overflow = previousOverflow;
+      unlockScroll();
       previousFocus?.focus?.();
     };
   }, []);

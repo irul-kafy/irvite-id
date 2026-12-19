@@ -257,7 +257,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
           : '';
       const linkNote =
         prepared.skippedLinks > 0
-          ? ` ${prepared.skippedLinks} tautan lompat ke bagian dihapus karena bagian itu milik template lain.`
+          ? ` ${prepared.skippedLinks} aksi yang menunjuk bagian, popup, atau elemen dihapus karena targetnya milik template lain.`
           : '';
       if (targetId && addedIds.length > 0) {
         dispatch({ type: 'pasteElements', elements: prepared.elements, blockId: targetId });

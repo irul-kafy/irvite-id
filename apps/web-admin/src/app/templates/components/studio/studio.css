@@ -694,6 +694,12 @@
   opacity: 0.55;
 }
 
+/* Popups (Fase D2): listed after the flow blocks, with a square marker instead of the dot. */
+.sx-secrail button.is-popup i {
+  border-radius: 2px;
+  background: #8a7fb8;
+}
+
 .sx-studio .sx-secrail .sx-secrail__add {
   border-style: dashed;
   color: var(--sx-green);
@@ -998,6 +1004,24 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.sx-blist__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-right: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #ece8f6;
+  color: #5b4e93;
+  font-size: 10.5px;
+  font-weight: 600;
+  vertical-align: 1px;
+}
+
+.sx-blist__row.is-popup .sx-blist__grip {
+  color: #8a7fb8;
 }
 
 .sx-blist__name small {
@@ -2254,6 +2278,46 @@
   min-height: 64px;
 }
 
+/* Fase D2: "Tampilkan/sembunyikan elemen" target picker. */
+.sx-ix-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.sx-ix-fieldset > legend {
+  padding: 0;
+}
+.sx-ix-targets {
+  display: flex;
+  flex-direction: column;
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid var(--sx-line);
+  border-radius: 8px;
+}
+.sx-ix-target {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.sx-ix-target + .sx-ix-target {
+  border-top: 1px solid var(--sx-line);
+}
+.sx-ix-target__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sx-ix-target__section {
+  grid-column: 2;
+  color: var(--sx-muted);
+  font-size: 11px;
+}
 .sx-ix-help {
   margin: 6px 0 0;
   font-size: 11px;

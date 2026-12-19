@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { BLOCK_KIND_LABELS, BLOCK_LIMITS, type StudioBlock, type StudioBlockKind } from '../../utils/studio-blocks';
+import { BLOCK_KIND_LABELS, BLOCK_LIMITS, blockListOrder, type StudioBlock, type StudioBlockKind } from '../../utils/studio-blocks';
 import { addBlockAllowed, type StudioAction } from '../../utils/studio-reducer';
 import type { TemplateConfigV1 } from '../../utils/template-studio-model';
 import { blockLabel } from './studio-panels';
@@ -18,6 +18,7 @@ const ADDABLE_KINDS: readonly StudioBlockKind[] = [
   'gift',
   'wishes',
   'closing',
+  'popup',
 ];
 
 const BLOCK_DRAG_TYPE = 'application/x-irvite-block';
@@ -37,6 +38,8 @@ export function PanelBlocks({ config, blocks, selectedBlockId, dispatch, onSelec
   const [dragId, setDragId] = useState<string | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
   const full = blocks.length >= BLOCK_LIMITS.maxBlocks;
+  const popupsFull = blocks.filter((b) => b.kind === 'popup').length >= BLOCK_LIMITS.maxPopupBlocks;
+  const dragKind = dragId ? blocks.find((b) => b.id === dragId)?.kind : undefined;
 
   const endDrag = () => {
     setDragId(null);
@@ -46,13 +49,20 @@ export function PanelBlocks({ config, blocks, selectedBlockId, dispatch, onSelec
   return (
     <div className="sx-blist-wrap">
       <ul className="sx-blist" aria-label="Urutan bagian">
-        {blocks.map((block, index) => {
+        {blockListOrder(blocks).map((block) => {
+          // Rows list flow blocks first, then popups; moves use the stored index of the target row.
+          const index = blocks.indexOf(block);
           const isCover = block.kind === 'cover';
           const isDetails = block.kind === 'eventDetails';
+          const isPopup = block.kind === 'popup';
+          // A popup only moves among popups, a flow block only among flow blocks.
+          const sameGroup = dragKind !== undefined && (dragKind === 'popup') === isPopup;
+          const dupBlocked = full || (isPopup && popupsFull);
           const label = blockLabel(block);
           const on = block.id === selectedBlockId;
           const classes = ['sx-blist__row'];
           if (on) classes.push('on');
+          if (isPopup) classes.push('is-popup');
           if (block.hidden) classes.push('is-hidden');
           if (dragId === block.id) classes.push('is-dragging');
           if (overIndex === index && dragId && dragId !== block.id) classes.push('is-over');
@@ -67,7 +77,7 @@ export function PanelBlocks({ config, blocks, selectedBlockId, dispatch, onSelec
                 setDragId(block.id);
               }}
               onDragOver={(e) => {
-                if (!dragId || isCover) return;
+                if (!dragId || isCover || !sameGroup) return;
                 e.preventDefault();
                 e.dataTransfer.dropEffect = 'move';
                 if (overIndex !== index) setOverIndex(index);
@@ -75,7 +85,7 @@ export function PanelBlocks({ config, blocks, selectedBlockId, dispatch, onSelec
               onDrop={(e) => {
                 e.preventDefault();
                 const id = e.dataTransfer.getData(BLOCK_DRAG_TYPE) || dragId;
-                if (id && id !== block.id && !isCover) dispatch({ type: 'moveBlock', blockId: id, toIndex: index });
+                if (id && id !== block.id && !isCover && sameGroup) dispatch({ type: 'moveBlock', blockId: id, toIndex: index });
                 endDrag();
               }}
               onDragEnd={endDrag}
@@ -84,7 +94,18 @@ export function PanelBlocks({ config, blocks, selectedBlockId, dispatch, onSelec
                 ⋮⋮
               </span>
               <button type="button" className="sx-blist__name" aria-pressed={on} onClick={() => onSelectBlock(block.id)}>
-                <b>{label}</b>
+                <b>
+                  {isPopup && (
+                    <span className="sx-blist__tag" title="Popup tampil di atas halaman saat dibuka lewat tombol">
+                      <svg {...ICON} width={11} height={11}>
+                        <rect x="4" y="6" width="16" height="12" rx="2" />
+                        <path d="M8 3h8" />
+                      </svg>
+                      Popup
+                    </span>
+                  )}
+                  {label}
+                </b>
                 <small>
                   {block.hidden ? 'Disembunyikan · ' : ''}
                   {block.elements.length} elemen
@@ -93,9 +114,17 @@ export function PanelBlocks({ config, blocks, selectedBlockId, dispatch, onSelec
               <button
                 type="button"
                 className="sx-blist__ic"
-                disabled={isDetails}
+                disabled={isDetails || isPopup}
                 aria-pressed={Boolean(block.hidden)}
-                title={isDetails ? 'Detail Acara tidak bisa disembunyikan' : block.hidden ? 'Tampilkan bagian' : 'Sembunyikan bagian'}
+                title={
+                  isDetails
+                    ? 'Detail Acara tidak bisa disembunyikan'
+                    : isPopup
+                      ? 'Popup tidak bisa disembunyikan; tamu hanya melihatnya saat dibuka'
+                      : block.hidden
+                        ? 'Tampilkan bagian'
+                        : 'Sembunyikan bagian'
+                }
                 aria-label={block.hidden ? `Tampilkan ${label}` : `Sembunyikan ${label}`}
                 onClick={() => dispatch({ type: 'updateBlock', blockId: block.id, patch: { hidden: !block.hidden } })}
               >
@@ -113,13 +142,15 @@ export function PanelBlocks({ config, blocks, selectedBlockId, dispatch, onSelec
               <button
                 type="button"
                 className="sx-blist__ic"
-                disabled={isCover || full}
+                disabled={isCover || dupBlocked}
                 title={
                   isCover
                     ? 'Sampul tidak bisa diduplikat'
                     : full
                       ? `Maksimal ${BLOCK_LIMITS.maxBlocks} bagian`
-                      : 'Duplikat bagian'
+                      : isPopup && popupsFull
+                        ? `Maksimal ${BLOCK_LIMITS.maxPopupBlocks} popup`
+                        : 'Duplikat bagian'
                 }
                 aria-label={`Duplikat bagian ${label}`}
                 onClick={() => dispatch({ type: 'duplicateBlock', blockId: block.id })}
@@ -167,7 +198,13 @@ export function PanelBlocks({ config, blocks, selectedBlockId, dispatch, onSelec
                   type="button"
                   role="menuitem"
                   disabled={!allowed}
-                  title={allowed ? undefined : `${BLOCK_KIND_LABELS[kind]} sudah ada`}
+                  title={
+                    allowed
+                      ? undefined
+                      : kind === 'popup'
+                        ? `Maksimal ${BLOCK_LIMITS.maxPopupBlocks} popup`
+                        : `${BLOCK_KIND_LABELS[kind]} sudah ada`
+                  }
                   onClick={() => {
                     dispatch({ type: 'addBlock', kind, afterBlockId: selectedBlockId ?? undefined });
                     setMenuOpen(false);

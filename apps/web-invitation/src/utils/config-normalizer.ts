@@ -240,12 +240,15 @@ export interface NormalizedCanvasElement {
 }
 
 export type InteractionAction =
-  | 'openInvitation' | 'jumpToBlock' | 'openLink' | 'whatsapp' | 'maps' | 'copyText' | 'zoomPhoto' | 'addToCalendar';
+  | 'openInvitation' | 'jumpToBlock' | 'openLink' | 'whatsapp' | 'maps' | 'copyText' | 'zoomPhoto' | 'addToCalendar'
+  | 'openPopup' | 'toggleElements';
 export type PressStyle = 'none' | 'shrink' | 'brighten' | 'shadow';
 export type PressEffect = 'none' | 'shake' | 'pulse' | 'spin' | 'bounce';
 export interface NormalizedInteraction {
   action: InteractionAction;
   blockId?: string;
+  popupBlockId?: string;
+  targetIds?: string[];
   url?: string;
   phone?: string;
   message?: string;
@@ -264,6 +267,8 @@ export type NormalizedBlockElement = Omit<
   marginBottomPx: number;
   /** Blocks mode, non-widget only. Invalid ones are dropped by the normalizer. */
   interaction?: NormalizedInteraction;
+  /** Blocks mode, revision 2 only: hidden on load until toggled. */
+  startHidden?: boolean;
 };
 
 export interface NormalizedBlock {
@@ -326,6 +331,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 const HEX6 = /^#[0-9a-fA-F]{6}$/;
 const HEX6_OR_8 = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;
 const GROUP_ID_PATTERN = /^[a-zA-Z0-9_-]{1,80}$/;
+/** Interaction id references (blockId, popupBlockId, targetIds): element/block ids are cut to 64, so longer refs never match. */
+const ID_REF_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
 
 export function isHexColorWithAlpha(v: string): boolean {
   return HEX6_OR_8.test(v);
@@ -333,7 +340,7 @@ export function isHexColorWithAlpha(v: string): boolean {
 
 const BLOCK_KINDS: readonly StudioBlockKind[] = [
   "cover", "custom", "greeting", "eventDetails", "countdown", "gallery",
-  "location", "rsvp", "guestQr", "gift", "wishes", "closing",
+  "location", "rsvp", "guestQr", "gift", "wishes", "closing", "popup",
 ];
 const ELEMENT_KINDS: readonly CanvasElementKind[] = [
   "text", "photoFrame", "button", "divider", "ornament", "widget", "shape", "gradientOverlay", "video",
@@ -497,11 +504,14 @@ function normalizeBlockOverlay(val: unknown): BlockBackground["overlay"] {
 
 const INTERACTION_ACTIONS: readonly InteractionAction[] = [
   "openInvitation", "jumpToBlock", "openLink", "whatsapp", "maps", "copyText", "zoomPhoto", "addToCalendar",
+  "openPopup", "toggleElements",
 ];
 const PRESS_STYLES: readonly PressStyle[] = ["none", "shrink", "brighten", "shadow"];
 const PRESS_EFFECTS: readonly PressEffect[] = ["none", "shake", "pulse", "spin", "bounce"];
 const PHONE_RAW_PATTERN = /^[0-9+()\-\s]{6,25}$/;
 const INTERACTION_URL_MAX = 500;
+const POPUP_BLOCK_LIMIT = 5;
+const TOGGLE_TARGET_LIMIT = 10;
 
 /** Cut to max chars without leaving half an emoji (a dangling high surrogate) at the end. */
 function optStrWhole(val: unknown, max: number): string | undefined {
@@ -521,8 +531,18 @@ export function normalizeInteraction(raw: unknown, kind: string): NormalizedInte
 
   const out: NormalizedInteraction = { action };
   if (action === "jumpToBlock") {
-    if (typeof raw.blockId !== "string" || !GROUP_ID_PATTERN.test(raw.blockId)) return undefined;
+    if (typeof raw.blockId !== "string" || !ID_REF_PATTERN.test(raw.blockId)) return undefined;
     out.blockId = raw.blockId;
+  } else if (action === "openPopup") {
+    if (typeof raw.popupBlockId !== "string" || !ID_REF_PATTERN.test(raw.popupBlockId)) return undefined;
+    out.popupBlockId = raw.popupBlockId;
+  } else if (action === "toggleElements") {
+    const ids = Array.isArray(raw.targetIds)
+      ? raw.targetIds.filter((id): id is string => typeof id === "string" && ID_REF_PATTERN.test(id))
+      : [];
+    const targetIds = [...new Set(ids)].slice(0, TOGGLE_TARGET_LIMIT);
+    if (targetIds.length === 0) return undefined;
+    out.targetIds = targetIds;
   } else if (action === "openLink") {
     // Truncating a URL would change where it points, so over-long ones are dropped.
     if (typeof raw.url !== "string" || raw.url.length > INTERACTION_URL_MAX) return undefined;
@@ -555,7 +575,11 @@ function interactionField(raw: unknown, kind: string): { interaction?: Normalize
   return interaction ? { interaction } : {};
 }
 
-function normalizeBlockElement(item: Record<string, unknown>, index: number): NormalizedBlockElement | null {
+function normalizeBlockElement(
+  item: Record<string, unknown>,
+  index: number,
+  revision: 1 | 2,
+): NormalizedBlockElement | null {
   if (typeof item.kind !== "string" || !(ELEMENT_KINDS as readonly string[]).includes(item.kind)) return null;
   const kind = item.kind as CanvasElementKind;
   let widgetKey: CanvasWidgetKey | undefined;
@@ -600,6 +624,7 @@ function normalizeBlockElement(item: Record<string, unknown>, index: number): No
     videoFit: optOneOf(item.videoFit, ["cover", "contain"] as const),
     buttonAction: oneOf(item.buttonAction, ["open-cover", "scroll-rsvp", "scroll-map", "none"] as const, "none"),
     ...interactionField(item.interaction, kind),
+    ...(revision === 2 && item.startHidden === true ? { startHidden: true } : {}),
     fontFamily: oneOf(item.fontFamily, ["heading", "body", "INTER", "PLAYFAIR_DISPLAY", "LORA", "MONTSERRAT"] as const, "body"),
     fontSizePx: clampNum(item.fontSizePx, 10, 72, 16),
     fontWeight: oneOf(item.fontWeight, ["normal", "medium", "semibold", "bold"] as const, "normal"),
@@ -644,7 +669,12 @@ function normalizeBlockElement(item: Record<string, unknown>, index: number): No
   };
 }
 
-function normalizeBlocks(raw: unknown[]): NormalizedBlock[] {
+/** Ids of the non-hidden popup blocks: the only valid targets of an openPopup action. */
+export function popupBlockIds(blocks: ReadonlyArray<{ id: string; kind: string; hidden?: boolean }>): string[] {
+  return blocks.filter((b) => b.kind === "popup" && !b.hidden).map((b) => b.id);
+}
+
+function normalizeBlocks(raw: unknown[], revision: 1 | 2): NormalizedBlock[] {
   const parsed: Array<{ block: Record<string, unknown>; kind: StudioBlockKind }> = [];
   for (const b of raw) {
     if (
@@ -659,7 +689,12 @@ function normalizeBlocks(raw: unknown[]): NormalizedBlock[] {
   const ordered: typeof parsed = [];
   if (coverIdx >= 0) ordered.push(parsed[coverIdx]);
   // Extra covers are dropped: exactly one cover, always first.
-  for (const p of parsed) if (p.kind !== "cover") ordered.push(p);
+  let popupCount = 0;
+  for (const p of parsed) {
+    if (p.kind === "cover") continue;
+    if (p.kind === "popup" && ++popupCount > POPUP_BLOCK_LIMIT) continue;
+    ordered.push(p);
+  }
   const used = new Set<string>();
   const blocks: NormalizedBlock[] = [];
   let total = 0;
@@ -677,7 +712,7 @@ function normalizeBlocks(raw: unknown[]): NormalizedBlock[] {
         if (elements.length >= BLOCK_LIMITS.maxElementsPerBlock || total >= BLOCK_LIMITS.maxElementsTotal) break;
         const el = src.elements[j];
         if (!isRecord(el)) continue;
-        const normalized = normalizeBlockElement(el, j);
+        const normalized = normalizeBlockElement(el, j, revision);
         if (!normalized) continue;
         if (normalized.kind === "widget" && normalized.widgetKey) {
           const key = normalized.widgetKey === "rsvpQr" ? "rsvp" : normalized.widgetKey;
@@ -692,7 +727,7 @@ function normalizeBlocks(raw: unknown[]): NormalizedBlock[] {
       id,
       kind,
       label: typeof src.label === "string" ? src.label.slice(0, 80) : p ? kind : "Sampul",
-      hidden: kind === "eventDetails" || kind === "cover" ? false : Boolean(src.hidden),
+      hidden: kind === "eventDetails" || kind === "cover" || kind === "popup" ? false : Boolean(src.hidden),
       height: normalizeBlockHeight(src.height, kind),
       elements,
     };
@@ -704,6 +739,15 @@ function normalizeBlocks(raw: unknown[]): NormalizedBlock[] {
   const list = coverIdx >= 0 ? ordered : [null, ...ordered];
   const limited = list.slice(0, BLOCK_LIMITS.maxBlocks);
   limited.forEach((p, i) => blocks.push(build(p, i)));
+  // An openPopup that points at anything but a popup block can never fire: drop it.
+  const popupIds = new Set(popupBlockIds(blocks));
+  for (const block of blocks) {
+    for (const el of block.elements) {
+      if (el.interaction?.action === "openPopup" && !popupIds.has(el.interaction.popupBlockId ?? "")) {
+        delete el.interaction;
+      }
+    }
+  }
   return blocks;
 }
 
@@ -951,7 +995,7 @@ export function normalizeConfig(rawConfig: unknown): NormalizedTemplateConfig {
 
   if (rawConfig.layoutMode === "blocks" && Array.isArray(rawConfig.blocks)) {
     config.layoutMode = "blocks";
-    config.blocks = normalizeBlocks(rawConfig.blocks);
+    config.blocks = normalizeBlocks(rawConfig.blocks, config.renderRevision);
   }
 
   return config;

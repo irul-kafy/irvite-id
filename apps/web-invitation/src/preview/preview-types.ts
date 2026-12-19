@@ -53,7 +53,8 @@ export type StudioBlockKind =
   | 'guestQr'
   | 'gift'
   | 'wishes'
-  | 'closing';
+  | 'closing'
+  | 'popup';
 
 export interface BlockHeight {
   mode: 'auto' | 'screen' | 'fixed';
@@ -134,13 +135,19 @@ export type InteractionAction =
   | 'maps'
   | 'copyText'
   | 'zoomPhoto'
-  | 'addToCalendar';
+  | 'addToCalendar'
+  | 'openPopup'
+  | 'toggleElements';
 export type PressStyle = 'none' | 'shrink' | 'brighten' | 'shadow';
 export type PressEffect = 'none' | 'shake' | 'pulse' | 'spin' | 'bounce';
 
 export interface ElementInteraction {
   action: InteractionAction;
   blockId?: string;
+  /** openPopup: id of a popup block. */
+  popupBlockId?: string;
+  /** toggleElements: ids of the elements to show/hide (1 to 10). */
+  targetIds?: string[];
   url?: string;
   phone?: string;
   message?: string;
@@ -165,6 +172,8 @@ export interface CanvasElement {
   flipX?: boolean;
   flipY?: boolean;
   hidden?: boolean;
+  /** Blocks mode (revision 2): the element is hidden on load until a toggleElements action shows it. */
+  startHidden?: boolean;
   locked?: boolean;
   /** Single-level group membership id (Fase C1.4). */
   groupId?: string;

@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import type { PublicInvitationResponse } from '../../types/public-invitation';
 import {
   normalizeConfig,
+  popupBlockIds,
   type NormalizedAnimatedLayerConfig,
   type NormalizedBlockElement,
   type NormalizedCanvasElement,
@@ -49,11 +50,16 @@ import {
   copyToClipboard,
   downloadTextFile,
   interactionEventDates,
+  openPopupState,
+  keepValidOpenPopup,
   openUrlInNewTab,
   runInteraction,
   scrollToBlock,
+  toggleElementIds,
   type InteractionEventInfo,
+  type OpenPopup,
 } from '../blocks/interaction-handlers';
+import { FOCUSABLE_SELECTOR, focusAfterToggle } from '../blocks/popup-sheet';
 import { galleryMediaPhotos, galleryPhotosFor, gallerySettings } from '../blocks/gallery-model';
 import { LazyVideo } from '../blocks/LazyVideo';
 import {
@@ -979,6 +985,58 @@ export default function GenericTheme({
   useEffect(() => () => {
     if (pageToastTimer.current) clearTimeout(pageToastTimer.current);
   }, []);
+  // Fase D2 (revision 2 blocks): popup sheet and start-hidden / toggled elements. The studio outside Coba
+  // shows every element and no sheet, so leaving Coba resets both.
+  const runtimeLive = !isPreview || cobaMode;
+  const d2Blocks = config.renderRevision === 2 && config.layoutMode === 'blocks' ? config.blocks ?? [] : [];
+  const [openPopup, setOpenPopup] = useState<OpenPopup | null>(null);
+  // Ids flipped by `toggleElements`; hidden = startHidden XOR flipped, so studio edits to startHidden apply live.
+  const [flippedIds, setFlippedIds] = useState<ReadonlySet<string>>(() => new Set());
+  if (!runtimeLive && openPopup !== null) setOpenPopup(null);
+  if (!runtimeLive && flippedIds.size > 0) setFlippedIds(new Set());
+  // What had focus when a toggle ran and which ids it flipped; read once the hidden attributes are on.
+  const pendingToggleFocus = useRef<{ focused: HTMLElement | null; ids: readonly string[] } | null>(null);
+  useEffect(() => {
+    const pending = pendingToggleFocus.current;
+    pendingToggleFocus.current = null;
+    if (!pending) return;
+    const isHidden = (n: HTMLElement) => !n.isConnected || n.closest('[hidden]') !== null;
+    const targets = pending.ids
+      .map((id) => document.querySelector<HTMLElement>(`[data-element-id="${CSS.escape(id)}"]`))
+      .filter((n): n is HTMLElement => n !== null);
+    const next = focusAfterToggle<HTMLElement>({
+      focused: pending.focused,
+      targets,
+      isHidden,
+      focusableIn: (n) =>
+        n.matches(FOCUSABLE_SELECTOR)
+          ? n
+          : Array.from(n.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).find((f) => !isHidden(f)) ?? null,
+      visibleAncestor: (n) => {
+        let cur = n.parentElement;
+        while (cur && isHidden(cur)) cur = cur.parentElement;
+        return cur && cur !== document.body ? cur : null;
+      },
+    });
+    if (!next) return;
+    // A container (block, column) is not focusable by itself: make it programmatically focusable only.
+    if (!next.matches(FOCUSABLE_SELECTOR) && !next.hasAttribute('tabindex')) next.setAttribute('tabindex', '-1');
+    next.focus({ preventScroll: true });
+  }, [flippedIds]);
+  const hiddenElementIds = new Set<string>();
+  const knownElementIds = new Set<string>();
+  for (const b of d2Blocks) {
+    for (const el of b.elements) {
+      if (el.hidden) continue;
+      knownElementIds.add(el.id);
+      if (runtimeLive && Boolean(el.startHidden) !== flippedIds.has(el.id)) hiddenElementIds.add(el.id);
+    }
+  }
+  const validPopupIds = popupBlockIds(d2Blocks);
+  // A popup deleted, hidden or turned into another kind while open closes instead of lingering as stale state.
+  // Guarded derived-state reset during render (React's "adjusting state when a prop changes"): it runs once, then the guard is false.
+  if (openPopup !== null && keepValidOpenPopup(openPopup, validPopupIds) === null) setOpenPopup(null);
+
   // `zoomPhoto`: one photo in the shared fullscreen viewer.
   const [zoomSrc, setZoomSrc] = useState<string | null>(null);
   if (isPreview && !cobaMode && zoomSrc !== null) setZoomSrc(null);
@@ -1061,12 +1119,21 @@ export default function GenericTheme({
   const handleInteraction = (
     el: NormalizedBlockElement,
     interaction: NormalizedInteraction,
-    ctx: { openCover: () => void; coverClosed: boolean },
+    ctx: { openCover: () => void; coverClosed: boolean; trigger: HTMLElement | null },
   ) => {
     // The studio canvas is inert unless Coba is on (BlocksRenderer also never triggers then).
     if (isPreview && !cobaMode) return;
+    // Leaving the popup for the page (open the cover, jump to a section) closes it first.
+    if (interaction.action === 'openInvitation' || interaction.action === 'jumpToBlock') setOpenPopup(null);
     void runInteraction(interaction, {
       openCover: ctx.openCover,
+      openPopup: (id, trigger) => setOpenPopup((cur) => openPopupState(cur, id, trigger, validPopupIds)),
+      toggleElements: (ids) => {
+        const active = document.activeElement;
+        pendingToggleFocus.current = { focused: active instanceof HTMLElement && active !== document.body ? active : ctx.trigger, ids };
+        setFlippedIds((cur) => toggleElementIds(cur, ids, knownElementIds));
+      },
+      trigger: ctx.trigger,
       toast: showPageToast,
       zoomPhoto: () => {
         const src = el.kind === 'photoFrame' ? resolveFramePhoto(el) : undefined;
@@ -1074,7 +1141,9 @@ export default function GenericTheme({
       },
       openUrl: openUrlInNewTab,
       jumpToBlock: (blockId) => {
-        scrollToBlock(blockId);
+        // From inside a popup: scroll once the sheet has closed and the page scroll lock is gone.
+        if (openPopup) window.setTimeout(() => scrollToBlock(blockId), 0);
+        else scrollToBlock(blockId);
       },
       copyText: copyToClipboard,
       downloadFile: downloadTextFile,
@@ -1644,6 +1713,14 @@ export default function GenericTheme({
             }
             interactionsLive={cobaMode}
             onInteraction={handleInteraction}
+            {...(config.renderRevision === 2
+              ? {
+                  hiddenElementIds,
+                  openPopupId: openPopup?.id ?? null,
+                  onClosePopup: () => setOpenPopup(null),
+                  popupReturnFocus: openPopup?.trigger ?? null,
+                }
+              : {})}
           />
         </div>
 

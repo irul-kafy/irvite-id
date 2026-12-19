@@ -11,6 +11,18 @@ export function columnWidth(viewportWidth: number): number {
   return Math.min(viewportWidth, BLOCK_LIMITS.desktopColumnMax);
 }
 
+/** Margin (px) the popup card keeps from each screen edge; matches `.gt-popup__card` in blocks.css. */
+export const POPUP_EDGE_MARGIN_PX = 12;
+
+/**
+ * Viewport a popup block lays out in: the card width (screen minus both margins, at most the
+ * desktop column), so free elements scale to the card instead of overflowing it.
+ */
+export function popupViewport(viewport: { width: number; height: number }): { width: number; height: number } {
+  const width = Math.min(viewport.width - POPUP_EDGE_MARGIN_PX * 2, BLOCK_LIMITS.desktopColumnMax);
+  return { width: Math.max(1, width), height: viewport.height };
+}
+
 export function layoutScale(columnWidthPx: number): number {
   return columnWidthPx / BLOCK_LIMITS.refWidth;
 }
