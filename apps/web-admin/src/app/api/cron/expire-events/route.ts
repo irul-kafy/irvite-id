@@ -1,18 +1,22 @@
 import { NextResponse } from 'next/server';
 import { getInternalApiBaseUrl } from '@/utils/url';
+import { checkCronRequest } from '@/utils/cron-secret';
 
 async function handleExpireCron(request: Request) {
   try {
-    const authHeader = request.headers.get('authorization') || '';
-    const cronSecretHeader = request.headers.get('x-cron-secret') || '';
-    const configuredSecret = process.env.CRON_SECRET || 'irvite-cron-default-secret';
-
-    const bearer = authHeader.replace(/^Bearer\s+/i, '').trim();
-    const providedSecret = cronSecretHeader.trim() || bearer;
-
-    if (!providedSecret || providedSecret !== configuredSecret) {
-      return NextResponse.json({ message: 'Unauthorized: Invalid cron secret' }, { status: 401 });
+    const check = checkCronRequest(process.env, request.headers);
+    if (!check.ok) {
+      return NextResponse.json(
+        {
+          message:
+            check.status === 503
+              ? 'Cron belum dikonfigurasi.'
+              : 'Unauthorized: Invalid cron secret',
+        },
+        { status: check.status },
+      );
     }
+    const configuredSecret = check.secret;
 
     const internalUrl = getInternalApiBaseUrl();
     const res = await fetch(`${internalUrl}/orders/cron/expire-events`, {
@@ -33,9 +37,9 @@ async function handleExpireCron(request: Request) {
 
     const data = await res.json();
     return NextResponse.json(data);
-  } catch (error) {
+  } catch {
     return NextResponse.json(
-      { message: 'Internal Server Error', error: String(error) },
+      { message: 'Internal Server Error' },
       { status: 500 },
     );
   }

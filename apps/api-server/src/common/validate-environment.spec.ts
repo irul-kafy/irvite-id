@@ -37,4 +37,16 @@ describe('environment validation', () => {
       }),
     ).toThrow();
   });
+  it('treats CRON_SECRET as optional but rejects a short one', () => {
+    expect(() => validateEnvironment(production())).not.toThrow();
+    expect(() =>
+      validateEnvironment({ ...production(), CRON_SECRET: 'x'.repeat(32) }),
+    ).not.toThrow();
+    expect(() =>
+      validateEnvironment({ ...production(), CRON_SECRET: 'too-short' }),
+    ).toThrow(/CRON_SECRET/);
+    expect(() =>
+      validateEnvironment({ JWT_ACCESS_SECRET: 'local', CRON_SECRET: 'short' }),
+    ).toThrow(/CRON_SECRET/);
+  });
 });
