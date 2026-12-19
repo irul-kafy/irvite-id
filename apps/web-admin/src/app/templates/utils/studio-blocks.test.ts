@@ -621,3 +621,32 @@ test('addBlock keeps flow blocks before popups, even when a popup is selected (F
   const pop2 = addBlock(afterPopup.config, 'popup', coverId);
   assert.strictEqual(ids(pop2.config).at(-1), pop2.blockId);
 });
+
+test('validateBlocks reports text style errors', () => {
+  const cfg = base();
+  const bad = { ...cfg, renderRevision: 2 as const, blocks: [cfg.blocks![0], { ...cfg.blocks![1], elements: [el('t1', { lineHeight: 5 })] }] };
+  assert.strictEqual(validateBlocks(bad).length, 1);
+});
+
+test('validateBlocks unchanged for configs without text style fields', () => {
+  const cfg = base();
+  const ok = { ...cfg, renderRevision: 2 as const, blocks: [cfg.blocks![0], { ...cfg.blocks![1], elements: [el('t1', { fontSizePx: 120 })] }] };
+  assert.deepStrictEqual(validateBlocks(ok), []);
+  const rev1 = { ...ok, renderRevision: 1 as const };
+  assert.strictEqual(validateBlocks(rev1).length, 1);
+});
+
+test('duplicateElementInBlock keeps text style fields (Fase E1)', () => {
+  let cfg = base();
+  const [c] = ids(cfg);
+  const style = {
+    letterSpacingPx: 2.5, lineHeight: 1.8, textTransform: 'uppercase', textDecoration: 'line-through',
+    textShadowColor: '#00000080', textShadowX: 3, textShadowY: -4, textShadowBlur: 12,
+  } as const;
+  cfg = addElementToBlock(cfg, c, el('a', style));
+  const d = duplicateElementInBlock(cfg, c, 'a');
+  const copy = d.config.blocks![0].elements.find((e) => e.id === d.elementId)!;
+  for (const [k, v] of Object.entries(style)) {
+    assert.strictEqual((copy as unknown as Record<string, unknown>)[k], v, k);
+  }
+});

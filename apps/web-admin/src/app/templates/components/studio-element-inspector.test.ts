@@ -4,6 +4,9 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { CanvasElement } from '../utils/template-studio-model';
 import { BlocksElementAtur, ElementTabBody, PhotoStyleFields } from './studio-element-inspector';
+import { TextStyleFields } from './studio/text-style-fields';
+import { TEXT_SHADOW_DEFAULT } from '../utils/text-style';
+import { ChipRow, ColorBox } from './studio/inspector-controls';
 import { GalleryFields } from './studio/gallery-fields';
 import { Slider, Toggle } from './studio/inspector-controls';
 import { UploadPhotoButton } from './studio/panel-assets';
@@ -20,7 +23,7 @@ function findSliders(node: unknown, out: Array<React.ReactElement<Record<string,
   else if (React.isValidElement(node)) {
     const el = node as React.ReactElement<Record<string, unknown>>;
     if (el.type === Slider) out.push(el);
-    else if (el.type === PhotoStyleFields || el.type === GalleryFields) {
+    else if (el.type === PhotoStyleFields || el.type === GalleryFields || el.type === TextStyleFields) {
       // The photo section is a hook-free local component: expand it to reach its sliders.
       findSliders((el.type as (p: unknown) => unknown)(el.props), out);
     }
@@ -283,4 +286,73 @@ test('Atur: "Awal tersembunyi" shows at revision 2 only and patches startHidden 
   assert.strictEqual(on.props.checked, true);
   (on.props.onChange as (v: boolean) => void)(false);
   assert.deepStrictEqual(calls.map((c) => c.patch), [{ startHidden: true }, { startHidden: undefined }]);
+});
+
+function txt(extra: Partial<CanvasElement> = {}): CanvasElement {
+  return { id: 't-1', kind: 'text', label: 'Teks', x: 0, y: 0, width: 200, ...extra } as CanvasElement;
+}
+const gayaRev = (element: CanvasElement, rev: 1 | 2) =>
+  renderToStaticMarkup(
+    React.createElement(ElementTabBody, { element, tab: 'gaya', onPatch: () => {}, config: { renderRevision: rev } as never }),
+  );
+
+test('rev 2 text shows Jarak huruf, Tinggi baris, Huruf, Garis, Bayangan, Tebal', () => {
+  const html = gayaRev(txt(), 2);
+  for (const l of ['Jarak huruf', 'Tinggi baris', 'Huruf', 'Garis', 'Bayangan', 'Tebal']) assert.match(html, new RegExp(l));
+});
+
+test('rev 1 hides new text controls but keeps Tebal', () => {
+  const html = gayaRev(txt(), 1);
+  assert.match(html, /Tebal/);
+  for (const l of ['Jarak huruf', 'Tinggi baris', 'Bayangan']) assert.doesNotMatch(html, new RegExp(l));
+});
+
+test('button shows no text style controls', () => {
+  const html = gayaRev(txt({ kind: 'button' }), 2);
+  assert.doesNotMatch(html, /Jarak huruf/);
+  assert.doesNotMatch(html, /Tebal/);
+});
+
+test('size slider range is 8–160 on rev 2 and 10–72 on rev 1', () => {
+  assert.match(gayaRev(txt(), 2), /min="8" max="160"/);
+  assert.match(gayaRev(txt(), 1), /min="10" max="72"/);
+});
+
+test('text style sliders pass stable merge keys', () => {
+  const calls: Array<[Partial<CanvasElement>, string | undefined]> = [];
+  const tree = TextStyleFields({ element: txt({ textShadowColor: '#00000080' }), onPatch: (p, k) => calls.push([p, k]) });
+  for (const s of findSliders(tree)) (s.props.onChange as (v: number) => void)(5);
+  assert.deepStrictEqual(
+    calls.map(([, k]) => k),
+    ['letter-t-1', 'line-t-1', 'shadow-alpha-t-1', 'shadow-x-t-1', 'shadow-y-t-1', 'shadow-blur-t-1'],
+  );
+  const color = findByType(tree, ColorBox)[0];
+  (color.props.onChange as (v: string) => void)('#ff0000');
+  assert.strictEqual(calls[calls.length - 1][1], 'shadow-color-t-1');
+});
+
+test('Bayangan toggle on writes TEXT_SHADOW_DEFAULT, off clears the four fields in one patch', () => {
+  const calls: Array<Partial<CanvasElement>> = [];
+  const off = findByType(TextStyleFields({ element: txt(), onPatch: (p) => calls.push(p) }), Toggle)[0];
+  (off.props.onChange as (v: boolean) => void)(true);
+  assert.deepStrictEqual(calls[0], { ...TEXT_SHADOW_DEFAULT });
+  const on = findByType(TextStyleFields({ element: txt({ textShadowColor: '#000000' }), onPatch: (p) => calls.push(p) }), Toggle)[0];
+  (on.props.onChange as (v: boolean) => void)(false);
+  assert.deepStrictEqual(calls[1], { textShadowColor: undefined, textShadowX: undefined, textShadowY: undefined, textShadowBlur: undefined });
+});
+
+test('color change keeps alpha', () => {
+  const calls: Array<Partial<CanvasElement>> = [];
+  const tree = TextStyleFields({ element: txt({ textShadowColor: '#00000080' }), onPatch: (p) => calls.push(p) });
+  (findByType(tree, ColorBox)[0].props.onChange as (v: string) => void)('#ff0000');
+  assert.strictEqual(String(calls[0].textShadowColor).toUpperCase(), '#FF000080');
+});
+
+test('chips patch without mergeKey', () => {
+  const calls: Array<[Partial<CanvasElement>, string | undefined]> = [];
+  const tree = TextStyleFields({ element: txt(), onPatch: (p, k) => calls.push([p, k]) });
+  const chips = findByType(tree, ChipRow);
+  (chips[0].props.onChange as (v: string) => void)('uppercase');
+  (chips[1].props.onChange as (v: string) => void)('none');
+  assert.deepStrictEqual(calls, [[{ textTransform: 'uppercase' }, undefined], [{ textDecoration: undefined }, undefined]]);
 });

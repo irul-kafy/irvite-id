@@ -200,6 +200,15 @@ export interface CanvasElement {
   color?: string;
   bgColor?: string;
   textEffect?: 'none' | 'shadow' | 'lift' | 'hollow' | 'outline' | 'echo' | 'neon' | 'bg';
+  /** Text style (Fase E1, revision 2, text only). Ranges: letterSpacingPx -5..40, lineHeight 0.8..3, shadow X/Y -50..50, blur 0..80. */
+  letterSpacingPx?: number;
+  lineHeight?: number;
+  textTransform?: 'none' | 'uppercase' | 'lowercase' | 'capitalize';
+  textDecoration?: 'none' | 'underline' | 'line-through';
+  textShadowColor?: string;
+  textShadowX?: number;
+  textShadowY?: number;
+  textShadowBlur?: number;
   frameShape?: 'none' | 'arch' | 'circle' | 'square' | 'rounded';
   /** Photo corner radius in px (0..200, default 16). */
   cornerRadiusPx?: number;

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { buildPreviewMessage, type EditorSnapshot } from '../../utils/template-studio-model';
+import { fontSizeRange } from '../../utils/text-style';
 import type { AnchorY } from '../../utils/studio-blocks';
 import { blobRevision } from '../../utils/preview-assets';
 import type { ShortcutEvent } from '../../utils/studio-shortcuts';
@@ -77,8 +78,13 @@ function isId(v: unknown): v is string {
   return typeof v === 'string' && v.length > 0 && v.length <= 120;
 }
 
+function clampFontSizeByRevision(px: number, revision: 1 | 2): number {
+  const { min, max } = fontSizeRange(revision);
+  return Math.min(max, Math.max(min, px));
+}
+
 /** Keep only finite numeric fields and a known anchor; null when nothing usable. */
-export function sanitizeTransformPatch(raw: unknown): ElementTransformPatch | null {
+export function sanitizeTransformPatch(raw: unknown, revision: 1 | 2 = 2): ElementTransformPatch | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
   const out: ElementTransformPatch = {};
@@ -92,7 +98,7 @@ export function sanitizeTransformPatch(raw: unknown): ElementTransformPatch | nu
     if (typeof v === 'number' && Number.isFinite(v)) out[key] = Math.min(2600, Math.max(-200, v));
   }
   if (typeof r.heightPx === 'number' && Number.isFinite(r.heightPx)) out.heightPx = Math.min(2400, Math.max(8, r.heightPx));
-  if (typeof r.fontSizePx === 'number' && Number.isFinite(r.fontSizePx)) out.fontSizePx = Math.min(72, Math.max(10, r.fontSizePx));
+  if (typeof r.fontSizePx === 'number' && Number.isFinite(r.fontSizePx)) out.fontSizePx = clampFontSizeByRevision(r.fontSizePx, revision);
   for (const key of ['focalX', 'focalY'] as const) {
     const v = r[key];
     if (typeof v === 'number' && Number.isFinite(v)) out[key] = Math.min(100, Math.max(0, v));
@@ -184,6 +190,7 @@ export function sanitizeMultiSelect(raw: unknown): { blockId: string; elementIds
 
 export function sanitizeElementsTransform(
   raw: unknown,
+  revision: 1 | 2 = 2,
 ): { blockId: string; transforms: Array<{ elementId: string; patch: ElementTransformPatch }> } | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
@@ -193,7 +200,7 @@ export function sanitizeElementsTransform(
     if (!entry || typeof entry !== 'object') continue;
     const rec = entry as Record<string, unknown>;
     if (!isId(rec.elementId)) continue;
-    const patch = sanitizeTransformPatch(rec.patch);
+    const patch = sanitizeTransformPatch(rec.patch, revision);
     if (patch) transforms.push({ elementId: rec.elementId, patch });
     if (transforms.length >= 40) break;
   }
@@ -331,6 +338,7 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
       const data = event.data as Record<string, unknown> | null;
       if (!data || typeof data !== 'object') return;
       const h = handlersRef.current;
+      const previewRevision = (): 1 | 2 => (h.snapshot.config.renderRevision === 2 ? 2 : 1);
 
       switch (data.type) {
         case 'PREVIEW_READY':
@@ -342,12 +350,12 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
           break;
         case 'PREVIEW_ELEMENT_TRANSFORM': {
           if (!isId(data.blockId) || !isId(data.elementId)) return;
-          const patch = sanitizeTransformPatch(data.patch);
+          const patch = sanitizeTransformPatch(data.patch, previewRevision());
           if (patch) h.onElementTransform?.(data.blockId, data.elementId, patch);
           break;
         }
         case 'PREVIEW_ELEMENTS_TRANSFORM': {
-          const res = sanitizeElementsTransform(data);
+          const res = sanitizeElementsTransform(data, previewRevision());
           if (res) h.onElementsTransform?.(res.blockId, res.transforms);
           break;
         }

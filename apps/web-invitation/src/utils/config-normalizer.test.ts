@@ -593,3 +593,71 @@ test('Fase D2 normalizer: popup blocks, startHidden, openPopup, toggleElements',
     );
   });
 });
+
+test('Fase E1 normalizer: text style fields', async (t) => {
+  const cfg = (el: Record<string, unknown>, renderRevision: 1 | 2 = 2) =>
+    normalizeConfig({
+      version: 1,
+      renderRevision,
+      layoutMode: 'blocks',
+      blocks: [{ id: 'cover', kind: 'cover', label: 'S', height: { mode: 'screen' }, elements: [{ id: 'e', ...el }] }],
+    });
+  const first = (config: any): any => config.blocks[0].elements[0];
+  const keys = ['letterSpacingPx', 'lineHeight', 'textTransform', 'textDecoration', 'textShadowColor', 'textShadowX', 'textShadowY', 'textShadowBlur'];
+  const all = {
+    kind: 'text',
+    letterSpacingPx: 3,
+    lineHeight: 1.6,
+    textTransform: 'capitalize',
+    textDecoration: 'line-through',
+    textShadowColor: '#00000080',
+    textShadowX: 2,
+    textShadowY: -3,
+    textShadowBlur: 10,
+  };
+
+  await t.test('keeps valid text style fields at revision 2', () => {
+    const e = first(cfg(all));
+    for (const k of keys) assert.strictEqual(e[k], (all as any)[k], k);
+  });
+
+  await t.test('clamps text style numbers into range', () => {
+    const e = first(cfg({ kind: 'text', letterSpacingPx: 99, lineHeight: 0.1, textShadowBlur: 500, textShadowX: -99, textShadowY: 99 }));
+    assert.strictEqual(e.letterSpacingPx, 40);
+    assert.strictEqual(e.lineHeight, 0.8);
+    assert.strictEqual(e.textShadowBlur, 80);
+    assert.strictEqual(e.textShadowX, -50);
+    assert.strictEqual(e.textShadowY, 50);
+    const hi = first(cfg({ kind: 'text', letterSpacingPx: -99, lineHeight: 9 }));
+    assert.strictEqual(hi.letterSpacingPx, -5);
+    assert.strictEqual(hi.lineHeight, 3);
+  });
+
+  await t.test('drops invalid enums, colors and non-finite numbers', () => {
+    const e = first(cfg({ kind: 'text', textTransform: 'small-caps', textDecoration: 'overline', textShadowColor: '#000', lineHeight: NaN, letterSpacingPx: 'x' }));
+    for (const k of keys) assert.ok(!(k in e), k);
+  });
+
+  await t.test('drops text style fields on non-text elements', () => {
+    const e = first(cfg({ ...all, kind: 'button' }));
+    for (const k of keys) assert.ok(!(k in e), k);
+  });
+
+  await t.test('revision 1 ignores text style fields', () => {
+    const e = first(cfg({ ...all, fontSizePx: 120 }, 1));
+    for (const k of keys) assert.ok(!(k in e), k);
+    assert.strictEqual(e.fontSizePx, 72);
+  });
+
+  await t.test('revision 2 font size range is 8-160', () => {
+    assert.strictEqual(first(cfg({ kind: 'text', fontSizePx: 4 })).fontSizePx, 8);
+    assert.strictEqual(first(cfg({ kind: 'text', fontSizePx: 200 })).fontSizePx, 160);
+    assert.strictEqual(first(cfg({ kind: 'text', fontSizePx: 120 })).fontSizePx, 120);
+  });
+
+  await t.test('absent fields add no keys', () => {
+    const plain = Object.keys(first(cfg({ kind: 'text' })));
+    for (const k of keys) assert.ok(!plain.includes(k), k);
+    assert.deepStrictEqual(plain, Object.keys(first(cfg({ kind: 'text' }, 1))));
+  });
+});

@@ -57,9 +57,15 @@ test('element rect keeps finite numbers only; null rect means hidden', () => {
   assert.strictEqual(sanitizeElementRect({ elementId: 'el_a', rect: 'x' }), null);
 });
 
-test('transform patch keeps heightPx (0..2400) and fontSizePx (10..72) clamped', () => {
-  assert.deepStrictEqual(sanitizeTransformPatch({ heightPx: 120, fontSizePx: 200, width: 'x' }), { heightPx: 120, fontSizePx: 72 });
-  assert.deepStrictEqual(sanitizeTransformPatch({ heightPx: 99999, fontSizePx: 2 }), { heightPx: 2400, fontSizePx: 10 });
+test('bridge clamps fontSizePx to 8-160 (Fase E1)', () => {
+  assert.deepStrictEqual(sanitizeTransformPatch({ fontSizePx: 7 }), { fontSizePx: 8 });
+  assert.deepStrictEqual(sanitizeTransformPatch({ fontSizePx: 200 }), { fontSizePx: 160 });
+  assert.deepStrictEqual(sanitizeTransformPatch({ fontSizePx: 120 }), { fontSizePx: 120 });
+});
+
+test('transform patch keeps heightPx (0..2400) and fontSizePx (8..160) clamped', () => {
+  assert.deepStrictEqual(sanitizeTransformPatch({ heightPx: 120, fontSizePx: 200, width: 'x' }), { heightPx: 120, fontSizePx: 160 });
+  assert.deepStrictEqual(sanitizeTransformPatch({ heightPx: 99999, fontSizePx: 2 }), { heightPx: 2400, fontSizePx: 8 });
   assert.deepStrictEqual(sanitizeTransformPatch({ heightPx: -5 }), { heightPx: 8 });
   assert.strictEqual(sanitizeTransformPatch({ heightPx: Number.NaN, fontSizePx: Infinity }), null);
 });
@@ -163,4 +169,14 @@ test('Fase D1: bridge message carries interactionsLive (true only while Coba is 
   assert.strictEqual(buildBridgeMessage({ ...base, interactionsLive: false }).payload.interactionsLive, false);
   assert.strictEqual(on.payload.layoutLocked, false);
   assert.strictEqual(on.payload.previewFocus, 'page');
+});
+
+test('sanitizeTransformPatch clamps fontSizePx by revision', () => {
+  assert.deepStrictEqual(sanitizeTransformPatch({ fontSizePx: 120 }, 1), { fontSizePx: 72 });
+  assert.deepStrictEqual(sanitizeTransformPatch({ fontSizePx: 3 }, 1), { fontSizePx: 10 });
+  assert.deepStrictEqual(sanitizeTransformPatch({ fontSizePx: 120 }, 2), { fontSizePx: 120 });
+  assert.deepStrictEqual(
+    sanitizeElementsTransform({ blockId: 'b1', transforms: [{ elementId: 'e1', patch: { fontSizePx: 150 } }] }, 1),
+    { blockId: 'b1', transforms: [{ elementId: 'e1', patch: { fontSizePx: 72 } }] },
+  );
 });

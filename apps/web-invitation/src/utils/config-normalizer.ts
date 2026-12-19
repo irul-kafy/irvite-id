@@ -12,6 +12,7 @@ import type {
 } from "../preview/preview-types";
 import { isOrnamentLibraryKey } from "../renderers/blocks/ornament-library";
 import { safeHttpsUrl, normalizeWhatsappPhone } from "../renderers/blocks/interaction-actions";
+import { TEXT_STYLE_LIMITS, fontSizeLimits } from "../renderers/blocks/text-style";
 
 /**
  * An ornament's libraryKey: well-formed keys pass through; a present but malformed one becomes the
@@ -194,6 +195,15 @@ export interface NormalizedCanvasElement {
   color?: string;
   bgColor?: string;
   textEffect: 'none' | 'shadow' | 'lift' | 'hollow' | 'outline' | 'echo' | 'neon' | 'bg';
+  /** Blocks mode, revision 2, text only (Fase E1). Absent = renderer default. */
+  letterSpacingPx?: number;
+  lineHeight?: number;
+  textTransform?: 'none' | 'uppercase' | 'lowercase' | 'capitalize';
+  textDecoration?: 'none' | 'underline' | 'line-through';
+  textShadowColor?: string;
+  textShadowX?: number;
+  textShadowY?: number;
+  textShadowBlur?: number;
   frameShape: 'none' | 'arch' | 'circle' | 'square' | 'rounded';
   /** Photo corner radius px (0..200). Undefined = renderer default 16. */
   cornerRadiusPx?: number;
@@ -579,6 +589,23 @@ function interactionField(raw: unknown, kind: string): { interaction?: Normalize
   return interaction ? { interaction } : {};
 }
 
+/** Fase E1: text style fields, revision 2 and text elements only. Only defined values become keys. */
+function textStyleFields(item: Record<string, unknown>, kind: CanvasElementKind, revision: 1 | 2) {
+  if (revision !== 2 || kind !== "text") return {};
+  const { letterSpacing, lineHeight, shadowOffset, shadowBlur } = TEXT_STYLE_LIMITS;
+  const fields = {
+    letterSpacingPx: optClamp(item.letterSpacingPx, letterSpacing.min, letterSpacing.max),
+    lineHeight: optClamp(item.lineHeight, lineHeight.min, lineHeight.max),
+    textTransform: optOneOf(item.textTransform, ["none", "uppercase", "lowercase", "capitalize"] as const),
+    textDecoration: optOneOf(item.textDecoration, ["none", "underline", "line-through"] as const),
+    textShadowColor: hexAlphaOrUndef(item.textShadowColor),
+    textShadowX: optClamp(item.textShadowX, shadowOffset.min, shadowOffset.max),
+    textShadowY: optClamp(item.textShadowY, shadowOffset.min, shadowOffset.max),
+    textShadowBlur: optClamp(item.textShadowBlur, shadowBlur.min, shadowBlur.max),
+  };
+  return Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) as Partial<typeof fields>;
+}
+
 function normalizeBlockElement(
   item: Record<string, unknown>,
   index: number,
@@ -630,13 +657,14 @@ function normalizeBlockElement(
     ...interactionField(item.interaction, kind),
     ...(revision === 2 && item.startHidden === true ? { startHidden: true } : {}),
     fontFamily: oneOf(item.fontFamily, ["heading", "body", "INTER", "PLAYFAIR_DISPLAY", "LORA", "MONTSERRAT"] as const, "body"),
-    fontSizePx: clampNum(item.fontSizePx, 10, 72, 16),
+    fontSizePx: clampNum(item.fontSizePx, fontSizeLimits(revision).min, fontSizeLimits(revision).max, 16),
     fontWeight: oneOf(item.fontWeight, ["normal", "medium", "semibold", "bold"] as const, "normal"),
     fontStyle: oneOf(item.fontStyle, ["normal", "italic"] as const, "normal"),
     textAlign: oneOf(item.textAlign, ["left", "center", "right"] as const, "center"),
     color: hexOrUndef(item.color),
     bgColor: hexAlphaOrUndef(item.bgColor),
     textEffect: oneOf(item.textEffect, ["none", "shadow", "lift", "hollow", "outline", "echo", "neon", "bg"] as const, "none"),
+    ...textStyleFields(item, kind, revision),
     frameShape: oneOf(item.frameShape, ["none", "arch", "circle", "square", "rounded"] as const, "none"),
     cornerRadiusPx: optClamp(item.cornerRadiusPx, 0, 200),
     focalX: optClamp(item.focalX, 0, 100),

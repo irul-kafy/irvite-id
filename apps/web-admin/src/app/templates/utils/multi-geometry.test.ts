@@ -128,3 +128,9 @@ test('review M8: hidden elements are left out of align and distribute', () => {
   // Only 2 visible elements: distribute needs 3, so nothing moves (the hidden one does not count).
   assert.deepStrictEqual(distributeElements(els, 'horizontal'), []);
 });
+
+test('text fallback height uses lineHeight (Fase E1)', () => {
+  const t = mk({ id: 't', kind: 'text', heightPx: undefined, fontSizePx: 20 });
+  assert.strictEqual(elementBoxRect(t).height, 28);
+  assert.strictEqual(elementBoxRect({ ...t, lineHeight: 2 }).height, 40);
+});

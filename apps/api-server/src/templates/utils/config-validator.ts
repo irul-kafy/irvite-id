@@ -24,6 +24,18 @@ export const BLOCK_LIMITS = {
 
 const LEGACY_MAX_BYTES = 65536;
 
+/** Fase E1: text-only style fields (revision 2 blocks, kind 'text'). */
+export const TEXT_STYLE_FIELDS = [
+  'letterSpacingPx',
+  'lineHeight',
+  'textTransform',
+  'textDecoration',
+  'textShadowColor',
+  'textShadowX',
+  'textShadowY',
+  'textShadowBlur',
+] as const;
+
 function validateLegacyCanvasElements(config: TemplateConfigDto): void {
   for (const el of config.canvasElements ?? []) {
     if (el.interaction !== undefined) {
@@ -39,6 +51,21 @@ function validateLegacyCanvasElements(config: TemplateConfigDto): void {
     if (el.startHidden !== undefined) {
       throw new BadRequestException(
         `Canvas element ${el.id} cannot use startHidden`,
+      );
+    }
+    for (const field of TEXT_STYLE_FIELDS) {
+      if (el[field] !== undefined) {
+        throw new BadRequestException(
+          `Canvas element ${el.id} cannot use ${field}`,
+        );
+      }
+    }
+    if (
+      el.fontSizePx !== undefined &&
+      (el.fontSizePx < 10 || el.fontSizePx > 72)
+    ) {
+      throw new BadRequestException(
+        `Canvas element ${el.id} font size must be 10â€“72 px`,
       );
     }
     if (
@@ -245,6 +272,32 @@ function validateBlocks(config: TemplateConfigDto): void {
         throw new BadRequestException(
           `Element ${el.id} startHidden must be a boolean`,
         );
+      }
+      if (config.renderRevision !== 2) {
+        for (const field of TEXT_STYLE_FIELDS) {
+          if (el[field] !== undefined) {
+            throw new BadRequestException(
+              `Element ${el.id} can use ${field} only on revision 2`,
+            );
+          }
+        }
+        if (
+          el.fontSizePx !== undefined &&
+          (el.fontSizePx < 10 || el.fontSizePx > 72)
+        ) {
+          throw new BadRequestException(
+            `Element ${el.id} font size must be 10–72 px on revision 1`,
+          );
+        }
+      }
+      if (el.kind !== 'text') {
+        for (const field of TEXT_STYLE_FIELDS) {
+          if (el[field] !== undefined) {
+            throw new BadRequestException(
+              `Element ${el.id} can use ${field} only as text`,
+            );
+          }
+        }
       }
       if (el.interaction !== undefined) {
         validateInteraction(el, el.interaction);

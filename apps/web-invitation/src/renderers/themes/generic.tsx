@@ -62,6 +62,7 @@ import {
 import { FOCUSABLE_SELECTOR, focusAfterToggle } from '../blocks/popup-sheet';
 import { galleryMediaPhotos, galleryPhotosFor, gallerySettings } from '../blocks/gallery-model';
 import { LazyVideo } from '../blocks/LazyVideo';
+import { fontWeightCss, textStyleCss } from '../blocks/text-style';
 import {
   INITIAL_VIDEO_SOUND,
   lazyVideoKey,
@@ -1175,12 +1176,13 @@ export default function GenericTheme({
                 ? { ['--gt-te-color' as string]: el.color || textColor, ['--gt-te-bg' as string]: el.bgColor || undefined }
                 : {}),
               fontSize: `${el.fontSizePx}px`,
-              fontWeight: el.fontWeight,
+              fontWeight: fontWeightCss(el.fontWeight, config.renderRevision === 2 ? 2 : 1) as React.CSSProperties['fontWeight'],
               fontStyle: el.fontStyle,
               textAlign: el.textAlign,
               color: el.color || textColor,
               lineHeight: 1.35,
               wordBreak: 'break-word',
+              ...textStyleCss(el, config.renderRevision === 2 ? 2 : 1),
             }}
           >
             {resolveBindingText(el)}

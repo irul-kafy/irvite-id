@@ -25,7 +25,16 @@ import {
   ENTER_TRIGGER_OPTIONS,
   enterMotionState,
 } from './studio/enter-motion-model';
+import { TextStyleFields } from './studio/text-style-fields';
+import { fontSizeRange } from '../utils/text-style';
 import { ChipRow, ColorBox, Field, InspectorTabs, NumberBox, Seg, Slider, Toggle, hexOr } from './studio/inspector-controls';
+
+const FONT_WEIGHT_OPTIONS = [
+  { id: 'normal', label: 'Normal' },
+  { id: 'medium', label: 'Sedang' },
+  { id: 'semibold', label: 'Semi tebal' },
+  { id: 'bold', label: 'Tebal' },
+] as const;
 
 const BLOCKS_BINDING_KEYS: readonly CanvasBindingKey[] = [
   'none',
@@ -418,13 +427,25 @@ export function ElementTabBody({ element, tab, onPatch, images = [], videos = []
                   </div>
                   <input
                     type="range"
-                    min={10}
-                    max={56}
+                    min={fontSizeRange(interactionsEditable ? 2 : 1).min}
+                    max={fontSizeRange(interactionsEditable ? 2 : 1).max}
                     value={element.fontSizePx ?? 16}
                     onChange={(e) => onPatch({ fontSizePx: Number(e.target.value) }, `size-${element.id}`)}
                     className="irv-range"
                   />
                 </div>
+
+                {element.kind === 'text' && (
+                  <ChipRow
+                    label="Tebal"
+                    options={FONT_WEIGHT_OPTIONS}
+                    value={element.fontWeight ?? 'normal'}
+                    onChange={(fontWeight) => onPatch({ fontWeight })}
+                  />
+                )}
+                {element.kind === 'text' && interactionsEditable && (
+                  <TextStyleFields element={element} onPatch={onPatch} />
+                )}
 
                 <div className="studio-field">
                   <span className="studio-label">Perataan &amp; Gaya</span>

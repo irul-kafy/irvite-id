@@ -10,6 +10,7 @@ import type {
 } from './template-studio-model';
 import { isKnownOrnamentLibraryKey } from './ornament-library';
 import { interactionErrors } from './interaction-rules';
+import { textStyleErrors } from './text-style';
 
 export type AnchorY = 'top' | 'center' | 'bottom';
 
@@ -641,6 +642,7 @@ export function validateBlocks(config: TemplateConfigV1): string[] {
         badLibrary = true;
       }
       if (e.interaction !== undefined) errors.push(...interactionErrors(e));
+      errors.push(...textStyleErrors(e, config.renderRevision === 2 ? 2 : 1));
       if (e.startHidden !== undefined && typeof e.startHidden !== 'boolean') {
         errors.push(`Pengaturan awal tersembunyi pada elemen "${e.label}" tidak valid`);
       }

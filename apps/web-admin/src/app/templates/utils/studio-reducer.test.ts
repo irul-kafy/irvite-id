@@ -606,3 +606,23 @@ test('duplicateElement remaps toggle targets inside the copied set, single and m
   assert.strictEqual(cMsg!.startHidden, true);
   assert.deepStrictEqual(cTog!.interaction?.targetIds, [cMsg!.id, 'far']);
 });
+
+test('multi-duplicate keeps text style fields (Fase E1)', () => {
+  const style = { letterSpacingPx: 2.5, lineHeight: 1.8, textShadowColor: '#00000080', textShadowBlur: 12 } as const;
+  const config = {
+    version: 1,
+    layoutMode: 'blocks',
+    blocks: [blk('b1', 'custom', [el('e1', style), el('e2', style)])],
+  } as unknown as TemplateConfigV1;
+  let s = createStudioState({ name: 'T', config });
+  s = run(s, { type: 'selectElement', blockId: 'b1', elementId: 'e1' });
+  s = { ...s, selectedElementIds: ['e1', 'e2'] };
+  s = run(s, { type: 'duplicateElement' });
+  const els = find(s, 'b1').elements;
+  assert.strictEqual(els.length, 4);
+  for (const copy of els.filter((e) => e.id !== 'e1' && e.id !== 'e2')) {
+    for (const [k, v] of Object.entries(style)) {
+      assert.strictEqual((copy as unknown as Record<string, unknown>)[k], v, k);
+    }
+  }
+});

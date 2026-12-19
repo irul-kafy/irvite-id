@@ -70,6 +70,8 @@ export interface FreeElementBoxProps {
   runtimeHidden?: boolean;
   /** Studio outside Coba: a `startHidden` element stays visible and carries the "Awal tersembunyi" badge. */
   startHiddenBadge?: boolean;
+  /** Render revision: sets the text font size range of the corner resize. */
+  revision?: 1 | 2;
   onSelect?: (id: string, opts?: SelectLayerOptions) => void;
   onGuidesChange?: (guides: SnapGuide[]) => void;
   onMultiDragDelta?: (delta: MultiDragDelta | null) => void;
@@ -391,6 +393,7 @@ function BlockView({
         multiDragDelta: multiDragDeltaFor(multiDragDelta, el.id),
         runtimeHidden,
         startHiddenBadge,
+        revision: renderRevision,
         onSelect: onSelectLayer,
         onGuidesChange: setGuides,
         onMultiDragDelta: setMultiDragDelta,

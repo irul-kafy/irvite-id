@@ -630,9 +630,53 @@ export class CanvasElementDto {
 
   @IsOptional()
   @IsNumber()
-  @Min(10)
-  @Max(72)
+  @Min(8)
+  @Max(160)
   fontSizePx?: number;
+
+  /** Fase E1 text style (text elements, revision 2 only). */
+  @IsOptional()
+  @IsNumber()
+  @Min(-5)
+  @Max(40)
+  letterSpacingPx?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0.8)
+  @Max(3)
+  lineHeight?: number;
+
+  @IsOptional()
+  @IsIn(['none', 'uppercase', 'lowercase', 'capitalize'])
+  textTransform?: 'none' | 'uppercase' | 'lowercase' | 'capitalize';
+
+  @IsOptional()
+  @IsIn(['none', 'underline', 'line-through'])
+  textDecoration?: 'none' | 'underline' | 'line-through';
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/)
+  textShadowColor?: string;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(-50)
+  @Max(50)
+  textShadowX?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(-50)
+  @Max(50)
+  textShadowY?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(80)
+  textShadowBlur?: number;
 
   @IsOptional()
   @IsIn(['normal', 'medium', 'semibold', 'bold'])
