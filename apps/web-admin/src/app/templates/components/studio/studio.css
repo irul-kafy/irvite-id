@@ -2278,6 +2278,37 @@
   min-height: 64px;
 }
 
+/* Fase D2: "Tampilkan/sembunyikan elemen" target picker. */
+.sx-ix-targets {
+  display: flex;
+  flex-direction: column;
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid var(--sx-line);
+  border-radius: 8px;
+}
+.sx-ix-target {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.sx-ix-target + .sx-ix-target {
+  border-top: 1px solid var(--sx-line);
+}
+.sx-ix-target__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sx-ix-target__section {
+  grid-column: 2;
+  color: var(--sx-muted);
+  font-size: 11px;
+}
 .sx-ix-help {
   margin: 6px 0 0;
   font-size: 11px;

@@ -76,6 +76,7 @@ export function InteractiveBlockElementBox({
   onMultiDragDelta,
   onTransformElement,
   onTransformElements,
+  startHiddenBadge = false,
   children,
 }: FreeElementBoxProps) {
   const [live, setLive] = useState<LiveRect | null>(null);
@@ -474,6 +475,7 @@ export function InteractiveBlockElementBox({
           Keluar batas
         </span>
       )}
+      {startHiddenBadge && <span className="gt-start-hidden-badge">Awal tersembunyi</span>}
       {isPreview && isSelected && canEdit && !cropActive && selectedIds.length <= 1 && (
         <>
           {handlesFor(resizeModeOf(element.kind)).map((h) => (

@@ -68,6 +68,8 @@ export interface FreeElementBoxProps {
   multiDragDelta?: MultiDragDelta | null;
   /** Revision 2: hidden at runtime (`startHidden` / `toggleElements`); the box keeps `hidden` + `aria-hidden`. */
   runtimeHidden?: boolean;
+  /** Studio outside Coba: a `startHidden` element stays visible and carries the "Awal tersembunyi" badge. */
+  startHiddenBadge?: boolean;
   onSelect?: (id: string, opts?: SelectLayerOptions) => void;
   onGuidesChange?: (guides: SnapGuide[]) => void;
   onMultiDragDelta?: (delta: MultiDragDelta | null) => void;
@@ -85,7 +87,12 @@ function elementTransform(el: NormalizedBlockElement): string | undefined {
 }
 
 /** Static absolutely-positioned box for a free element. Task 7 swaps in an interactive one. */
-export function FreeElementBox({ element, box, scale, isPreview, isSelected, runtimeHidden = false, onSelect, children }: FreeElementBoxProps) {
+/** Studio-only badge on a `startHidden` element, so it does not look like a normal one (Fase D2). */
+export function StartHiddenBadge() {
+  return <span className="gt-start-hidden-badge">Awal tersembunyi</span>;
+}
+
+export function FreeElementBox({ element, box, scale, isPreview, isSelected, runtimeHidden = false, startHiddenBadge = false, onSelect, children }: FreeElementBoxProps) {
   return (
     <div
       className={`gt-free-el${isSelected ? ' gt-free-el--selected' : ''}`}
@@ -114,6 +121,7 @@ export function FreeElementBox({ element, box, scale, isPreview, isSelected, run
       <div className="gt-free-el__content" style={{ width: `${element.width}px`, zoom: scale }}>
         {children}
       </div>
+      {startHiddenBadge && <StartHiddenBadge />}
     </div>
   );
 }
@@ -368,6 +376,7 @@ function BlockView({
     const isSelected = Boolean(isPreview && activeSelectedIds.includes(el.id));
     // Shown again = `display` back from none, which restarts the CSS enter animation (`gt-enter--play`).
     const runtimeHidden = renderRevision === 2 && Boolean(hiddenElementIds?.has(el.id));
+    const startHiddenBadge = renderRevision === 2 && isPreview && !interactionsLive && Boolean(el.startHidden);
 
     if (el.positionMode === 'free') {
       const props: FreeElementBoxProps = {
@@ -381,6 +390,7 @@ function BlockView({
         layoutLocked,
         multiDragDelta: multiDragDeltaFor(multiDragDelta, el.id),
         runtimeHidden,
+        startHiddenBadge,
         onSelect: onSelectLayer,
         onGuidesChange: setGuides,
         onMultiDragDelta: setMultiDragDelta,
@@ -400,7 +410,7 @@ function BlockView({
     flow.push(
       <div
         key={el.id}
-        className={`gt-flow-el${isSelected ? ' gt-free-el--selected' : ''}`}
+        className={`gt-flow-el${isSelected ? ' gt-free-el--selected' : ''}${startHiddenBadge ? ' gt-flow-el--start-hidden' : ''}`}
         data-element-id={el.id}
         hidden={runtimeHidden || undefined}
         aria-hidden={runtimeHidden || undefined}
@@ -423,6 +433,7 @@ function BlockView({
         }
       >
         {isWidget ? content : <div style={{ width: `${el.width}px`, zoom: scale }}>{content}</div>}
+        {startHiddenBadge && <StartHiddenBadge />}
       </div>,
     );
   }

@@ -597,10 +597,12 @@ interface BlocksElementAturProps {
   dispatch: (action: StudioAction) => void;
   /** "Kunci tampilan": position, size and rotation are read-only (content and style stay editable). */
   layoutLocked?: boolean;
+  /** Revision 2 templates: shows "Awal tersembunyi" (`startHidden`, Fase D2). */
+  startHiddenAvailable?: boolean;
 }
 
 /** Atur tab: position mode and px geometry, edited through reducer actions. */
-export function BlocksElementAtur({ block, element, dispatch, layoutLocked = false }: BlocksElementAturProps) {
+export function BlocksElementAtur({ block, element, dispatch, layoutLocked = false, startHiddenAvailable = false }: BlocksElementAturProps) {
   const mode = element.positionMode ?? 'free';
   const patch = (p: Partial<CanvasElement>, key?: string) =>
     dispatch({
@@ -676,6 +678,20 @@ export function BlocksElementAtur({ block, element, dispatch, layoutLocked = fal
       )}
 
       <Toggle label="Kunci posisi" checked={Boolean(element.locked)} onChange={(locked) => patch({ locked })} />
+
+      {startHiddenAvailable && (
+        <>
+          <Toggle
+            label="Awal tersembunyi"
+            checked={Boolean(element.startHidden)}
+            onChange={(on) => patch({ startHidden: on || undefined })}
+          />
+          <div className="sx-hint">
+            Elemen tidak tampil saat undangan dibuka. Munculkan lewat elemen lain dengan aksi Tampilkan/sembunyikan
+            elemen. Di studio tetap terlihat dengan lencana; nyalakan Coba untuk melihat hasilnya.
+          </div>
+        </>
+      )}
 
       <div className="sx-field sx-row">
         <button
@@ -770,7 +786,13 @@ export function BlocksElementInspector({ block, blockLabel, element, tab, onTabC
       <InspectorTabs tabs={ELEMENT_TABS} active={tab} onChange={onTabChange} label="Pengaturan elemen" />
       <div className="sx-insp__b sx-insp__b--fields">
         {tab === 'atur' ? (
-          <BlocksElementAtur block={block} element={element} dispatch={dispatch} layoutLocked={layoutLocked} />
+          <BlocksElementAtur
+            block={block}
+            element={element}
+            dispatch={dispatch}
+            layoutLocked={layoutLocked}
+            startHiddenAvailable={config?.renderRevision === 2}
+          />
         ) : (
           <ElementTabBody
             element={element}

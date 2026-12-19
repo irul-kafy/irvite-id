@@ -250,3 +250,37 @@ test('review I3: a locked element disables X/Y/Lebar/Tinggi/Rotasi in Atur and p
   assert.strictEqual(disabledCount(atur({ ...flow, locked: true })) - disabledCount(atur(flow)), 1);
   assert.match(atur({ ...flow, locked: true }), /Elemen terkunci\. Buka kunci di panel Lapisan\./);
 });
+
+test('Atur: "Awal tersembunyi" shows at revision 2 only and patches startHidden (Fase D2)', () => {
+  const block = { id: 'b-1', kind: 'custom', label: 'Bagian', height: { mode: 'auto' }, elements: [] } as never;
+  const el = photo({ positionMode: 'free', zIndex: 1, opacity: 1 });
+  const html = (startHiddenAvailable?: boolean, element = el) =>
+    renderToStaticMarkup(React.createElement(BlocksElementAtur, { block, element, dispatch: () => {}, startHiddenAvailable }));
+  assert.doesNotMatch(html(), /Awal tersembunyi/);
+  assert.match(html(true), /Awal tersembunyi/);
+  assert.match(html(true), /Tampilkan\/sembunyikan elemen/);
+
+  const findToggle = (element: CanvasElement, calls: unknown[]) => {
+    const tree = BlocksElementAtur({ block, element, dispatch: (a) => calls.push(a), startHiddenAvailable: true });
+    let found: React.ReactElement<Record<string, unknown>> | null = null;
+    const walk = (n: unknown): void => {
+      if (Array.isArray(n)) n.forEach(walk);
+      else if (React.isValidElement(n)) {
+        const e = n as React.ReactElement<Record<string, unknown>>;
+        if (e.type === Toggle && e.props.label === 'Awal tersembunyi') found = e;
+        walk(e.props.children);
+      }
+    };
+    walk(tree);
+    assert.ok(found, 'toggle present');
+    return found as React.ReactElement<Record<string, unknown>>;
+  };
+  const calls: Array<{ patch?: Partial<CanvasElement> }> = [];
+  const off = findToggle(el, calls);
+  assert.strictEqual(off.props.checked, false);
+  (off.props.onChange as (v: boolean) => void)(true);
+  const on = findToggle({ ...el, startHidden: true }, calls);
+  assert.strictEqual(on.props.checked, true);
+  (on.props.onChange as (v: boolean) => void)(false);
+  assert.deepStrictEqual(calls.map((c) => c.patch), [{ startHidden: true }, { startHidden: undefined }]);
+});

@@ -6,14 +6,18 @@ import type {
   PressStyle,
   TemplateConfigV1,
 } from '../../utils/template-studio-model';
-import type { StudioBlock } from '../../utils/studio-blocks';
+import { blockLabel, blockListOrder, type StudioBlock } from '../../utils/studio-blocks';
+import { TARGET_IDS_MAX } from '../../utils/interaction-rules';
 
 /** Pure helpers behind the inspector "Interaksi" section (Fase D1). */
 
 export type InteractionChoice = InteractionAction | 'none';
 export type InteractionChange = Partial<Omit<ElementInteraction, 'action'>> & { action?: InteractionChoice };
 
-type ParamKey = 'blockId' | 'popupBlockId' | 'url' | 'phone' | 'message' | 'query' | 'text';
+type ParamKey = 'blockId' | 'popupBlockId' | 'url' | 'phone' | 'message' | 'query' | 'text' | 'targetIds';
+
+/** At most this many elements per "Tampilkan/sembunyikan elemen" action (mirrors the server limit). */
+export const TOGGLE_TARGET_MAX = TARGET_IDS_MAX;
 
 const PARAMS_BY_ACTION: Record<InteractionAction, readonly ParamKey[]> = {
   openInvitation: [],
@@ -25,7 +29,7 @@ const PARAMS_BY_ACTION: Record<InteractionAction, readonly ParamKey[]> = {
   zoomPhoto: [],
   addToCalendar: [],
   openPopup: ['popupBlockId'],
-  toggleElements: [],
+  toggleElements: ['targetIds'],
 };
 
 const ACTION_OPTIONS: ReadonlyArray<{ id: InteractionChoice; label: string }> = [
@@ -38,6 +42,8 @@ const ACTION_OPTIONS: ReadonlyArray<{ id: InteractionChoice; label: string }> = 
   { id: 'copyText', label: 'Salin teks' },
   { id: 'zoomPhoto', label: 'Perbesar foto' },
   { id: 'addToCalendar', label: 'Tambah ke kalender' },
+  { id: 'openPopup', label: 'Buka popup' },
+  { id: 'toggleElements', label: 'Tampilkan/sembunyikan elemen' },
 ];
 
 export const PRESS_OPTIONS: ReadonlyArray<{ id: PressStyle; label: string }> = [
@@ -92,11 +98,13 @@ export function interactionPatch(
   const merged: InteractionChange = { ...current, ...change };
   const out: ElementInteraction = { action };
   for (const key of PARAMS_BY_ACTION[action]) {
+    if (key === 'targetIds') {
+      const ids = cleanTargetIds(merged.targetIds);
+      if (ids.length > 0) out.targetIds = ids;
+      continue;
+    }
     const v = merged[key];
     if (typeof v === 'string' && v !== '') out[key] = v;
-  }
-  if (action === 'toggleElements' && Array.isArray(merged.targetIds) && merged.targetIds.length > 0) {
-    out.targetIds = merged.targetIds;
   }
   if (merged.press && merged.press !== 'none') out.press = merged.press;
   if (merged.pressEffect && merged.pressEffect !== 'none') out.pressEffect = merged.pressEffect;
@@ -158,4 +166,54 @@ export function interactionEditPatch(
   const patch: Partial<CanvasElement> = { interaction: interactionPatch(effectiveInteraction(config, el), change) };
   if (el.buttonAction !== undefined && el.buttonAction !== 'none') patch.buttonAction = 'none';
   return patch;
+}
+
+/** Non-empty, unique string ids, at most `TOGGLE_TARGET_MAX`, in order. */
+function cleanTargetIds(ids: readonly unknown[] | undefined): string[] {
+  if (!Array.isArray(ids)) return [];
+  const out: string[] = [];
+  for (const id of ids) {
+    if (typeof id === 'string' && id !== '' && !out.includes(id)) out.push(id);
+    if (out.length >= TOGGLE_TARGET_MAX) break;
+  }
+  return out;
+}
+
+export interface ToggleTargetCandidate {
+  id: string;
+  /** Element name: its label, else its text, else "Elemen". */
+  name: string;
+  /** Name of the section (block) it sits in. */
+  section: string;
+}
+
+/**
+ * Elements a "Tampilkan/sembunyikan elemen" action can pick, across the whole template (Fase D2),
+ * in the Bagian list order. Layer-hidden elements and every element of a hidden block never render,
+ * so they are left out; the element itself may be picked. The popup close button is drawn by the
+ * renderer, not an element, so it never shows up here.
+ */
+export function toggleTargetCandidates(config: TemplateConfigV1): ToggleTargetCandidate[] {
+  const out: ToggleTargetCandidate[] = [];
+  for (const block of blockListOrder(config.blocks ?? [])) {
+    if (block.hidden) continue;
+    const section = blockLabel(block);
+    for (const e of block.elements) {
+      if (e.hidden) continue;
+      const text = e.kind === 'text' ? e.text?.trim().slice(0, 40) : undefined;
+      out.push({ id: e.id, name: e.label?.trim() || text || 'Elemen', section });
+    }
+  }
+  return out;
+}
+
+/**
+ * One checkbox click in the target picker: removes `id` when picked, else adds it unless the list is
+ * full. Ids no longer in `known` (deleted or hidden elements) are dropped on the way.
+ */
+export function toggleTargetIds(current: readonly string[] | undefined, id: string, known: ReadonlySet<string>): string[] {
+  const kept = (current ?? []).filter((x) => known.has(x));
+  if (kept.includes(id)) return kept.filter((x) => x !== id);
+  if (kept.length >= TOGGLE_TARGET_MAX || !known.has(id)) return kept;
+  return [...kept, id];
 }

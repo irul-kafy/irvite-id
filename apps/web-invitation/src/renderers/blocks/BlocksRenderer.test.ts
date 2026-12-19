@@ -1233,6 +1233,20 @@ describe('Fase D2: popups and start-hidden elements', () => {
     assert.doesNotMatch(blockHtml(renderPage(cfg(blocks, 1)), 'sb'), /hidden=""/);
   });
 
+  it('studio badges startHidden elements outside Coba only (Task 4)', () => {
+    const blocks = [coverBlock, { id: 'sb', kind: 'custom', label: 'S', elements: [freeText('hid', { text: 'Kejutan', startHidden: true }), textEl('fl', { text: 'Alur', startHidden: true }), textEl('plain', { text: 'Biasa' })] }];
+    const badges = (html: string) => (html.match(/gt-start-hidden-badge/g) ?? []).length;
+    const studio = blockHtml(renderPage(cfg(blocks, 2), { isPreview: true, previewFocus: 'page' }), 'sb');
+    assert.strictEqual(badges(studio), 2);
+    assert.match(studio, /Awal tersembunyi/);
+    assert.match(studio, /data-element-id="fl"[^>]*class="[^"]*gt-flow-el--start-hidden|class="[^"]*gt-flow-el--start-hidden[^"]*"[^>]*data-element-id="fl"/);
+    assert.strictEqual(badges(blockHtml(renderPage(cfg(blocks, 2), { isPreview: true, previewFocus: 'page', interactionsLive: true }), 'sb')), 0);
+    assert.strictEqual(badges(blockHtml(renderPage(cfg(blocks, 2)), 'sb')), 0);
+    assert.strictEqual(badges(blockHtml(renderPage(cfg(blocks, 1), { isPreview: true, previewFocus: 'page' }), 'sb')), 0);
+    const css = readFileSync(path.join(__dirname, 'blocks.css'), 'utf8');
+    assert.match(css, /\.gt-start-hidden-badge\s*\{[^}]*position:\s*absolute[^}]*pointer-events:\s*none/);
+  });
+
   it('reduced motion removes the sheet transition', () => {
     const css = readFileSync(path.join(__dirname, 'blocks.css'), 'utf8');
     const d2 = css.slice(css.indexOf('Popup sheet (Fase D2)'));
