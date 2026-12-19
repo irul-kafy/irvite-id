@@ -1,13 +1,18 @@
 import { isSafeHttpsUrl, isValidWhatsappPhone } from './interaction-rules';
 import type { TemplateConfigV1 } from './template-studio-model';
 
-/** True when the cover block has a visible button that opens the invitation. */
+/**
+ * True when the cover block has a visible element that opens the invitation: an `openInvitation`
+ * interaction (Fase D1, wins when present) or a legacy `open-cover` button.
+ */
 export function hasOpenCoverButton(config: TemplateConfigV1): boolean {
   const cover = config.blocks?.find((b) => b.kind === 'cover');
   if (!cover) return false;
-  return cover.elements.some(
-    (e) => e.kind === 'button' && e.buttonAction === 'open-cover' && !e.hidden,
-  );
+  return cover.elements.some((e) => {
+    if (e.hidden) return false;
+    if (e.interaction) return e.interaction.action === 'openInvitation';
+    return e.kind === 'button' && e.buttonAction === 'open-cover';
+  });
 }
 
 /**

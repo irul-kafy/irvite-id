@@ -35,6 +35,25 @@ test('hasOpenCoverButton is false without a button', () => {
   assert.strictEqual(hasOpenCoverButton(withCoverElements([])), false);
 });
 
+test('hasOpenCoverButton counts an openInvitation interaction (Fase D1) and lets it win over buttonAction', () => {
+  assert.strictEqual(
+    hasOpenCoverButton(withCoverElements([button({ buttonAction: 'none', interaction: { action: 'openInvitation' } })])),
+    true,
+  );
+  assert.strictEqual(
+    hasOpenCoverButton(withCoverElements([button({ kind: 'text', buttonAction: undefined, interaction: { action: 'openInvitation' } })])),
+    true,
+  );
+  assert.strictEqual(
+    hasOpenCoverButton(withCoverElements([button({ interaction: { action: 'maps' } })])),
+    false,
+  );
+  assert.strictEqual(
+    hasOpenCoverButton(withCoverElements([button({ hidden: true, buttonAction: 'none', interaction: { action: 'openInvitation' } })])),
+    false,
+  );
+});
+
 test('hasOpenCoverButton ignores hidden buttons and other actions', () => {
   assert.strictEqual(hasOpenCoverButton(withCoverElements([button({ hidden: true })])), false);
   assert.strictEqual(hasOpenCoverButton(withCoverElements([button({ buttonAction: 'scroll-rsvp' })])), false);
