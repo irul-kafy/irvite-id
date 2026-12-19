@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { hasOpenCoverButton, ornamentCheck } from './persiapan-checks';
+import { hasOpenCoverButton, interactionWarnings, ornamentCheck } from './persiapan-checks';
 import { createBlock } from './studio-blocks';
 import { createPresetConfig, getPresetIds } from './template-studio-model';
 import type { CanvasElement, TemplateConfigV1 } from './template-studio-model';
@@ -68,4 +68,36 @@ test('ornamentCheck: nothing decorative → not done; uploads or animated layers
   assert.strictEqual(ornamentCheck(empty, 2).done, true);
   const layered = { ...empty, animatedLayers: [{}] } as unknown as TemplateConfigV1;
   assert.deepStrictEqual(ornamentCheck(layered, 0), { done: true, subtitle: '0 ornamen unggahan, 0 hiasan bawaan, 1 layer' });
+});
+
+test('interactionWarnings: clean config has none', () => {
+  const cfg = withCoverElements([
+    button({ interaction: { action: 'openLink', url: 'https://x.com' } }),
+    button({ id: 'w', interaction: { action: 'whatsapp', phone: '0812 3456 7890' } }),
+  ]);
+  assert.deepStrictEqual(interactionWarnings(cfg), []);
+  assert.deepStrictEqual(interactionWarnings(withCoverElements([button()])), []);
+});
+
+test('interactionWarnings: dangling jump, empty phone and empty url, one line per kind', () => {
+  const cfg = withCoverElements([
+    button({ id: 'a', interaction: { action: 'jumpToBlock', blockId: 'blk_gone' } }),
+    button({ id: 'b', interaction: { action: 'jumpToBlock', blockId: 'blk_gone2' } }),
+    button({ id: 'c', interaction: { action: 'whatsapp', phone: '' } }),
+    button({ id: 'd', interaction: { action: 'whatsapp', phone: '12' } }),
+    button({ id: 'e', interaction: { action: 'openLink', url: '' } }),
+    button({ id: 'f', interaction: { action: 'openLink' } }),
+  ]);
+  assert.deepStrictEqual(interactionWarnings(cfg), [
+    'Ada elemen yang menuju bagian yang sudah dihapus',
+    'Ada tautan WhatsApp tanpa nomor',
+    'Ada tautan tanpa alamat',
+  ]);
+});
+
+test('interactionWarnings: jumpToBlock to an existing block is fine', () => {
+  const cfg = withCoverElements([]);
+  const coverId = cfg.blocks![0]!.id;
+  const withJump = withCoverElements([button({ interaction: { action: 'jumpToBlock', blockId: coverId } })]);
+  assert.deepStrictEqual(interactionWarnings({ ...withJump, blocks: [{ ...withJump.blocks![0]!, id: coverId }] }), []);
 });

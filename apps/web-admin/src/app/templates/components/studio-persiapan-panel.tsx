@@ -2,7 +2,7 @@
 
 import React from 'react';
 import type { EditorSnapshot } from '../utils/template-studio-model';
-import { hasOpenCoverButton, ornamentCheck } from '../utils/persiapan-checks';
+import { hasOpenCoverButton, interactionWarnings, ornamentCheck } from '../utils/persiapan-checks';
 
 interface StudioPersiapanPanelProps {
   snapshot: EditorSnapshot;
@@ -96,6 +96,8 @@ export function StudioPersiapanPanel({
     },
   ];
 
+  const warnings = interactionWarnings(snapshot.config);
+
   const allChecks = [...foundationChecks, ...visualChecks];
   const doneCount = allChecks.filter((c) => c.done).length;
   const pct = Math.round((doneCount / allChecks.length) * 100);
@@ -184,6 +186,25 @@ export function StudioPersiapanPanel({
 
       {renderGroup('Fondasi Utama', foundationChecks)}
       {renderGroup('Visual & Nuansa', visualChecks)}
+
+      {warnings.length > 0 && (
+        <div className="irv-prep-group">
+          <div className="irv-prep-group__label">Perlu Dicek (tidak menghalangi penerbitan)</div>
+          <div className="irv-prep-list">
+            {warnings.map((warning) => (
+              <div key={warning} className="irv-prep-row" role="status">
+                <div className="irv-prep-row__status" aria-hidden="true">
+                  <span className="irv-prep-row__dot" />
+                </div>
+                <div className="irv-prep-row__content">
+                  <strong>{warning}</strong>
+                  <span>Periksa aksi klik pada elemen di kanvas.</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <button
         type="button"

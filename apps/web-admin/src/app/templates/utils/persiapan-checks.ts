@@ -1,3 +1,4 @@
+import { isSafeHttpsUrl, isValidWhatsappPhone } from './interaction-rules';
 import type { TemplateConfigV1 } from './template-studio-model';
 
 /** True when the cover block has a visible button that opens the invitation. */
@@ -23,4 +24,30 @@ export function ornamentCheck(config: TemplateConfigV1, uploadedOrnaments: numbe
     done: uploadedOrnaments > 0 || library > 0 || layers > 0,
     subtitle: `${uploadedOrnaments} ornamen unggahan, ${library} hiasan bawaan, ${layers} layer`,
   };
+}
+
+/**
+ * Non-blocking readiness warnings for element click actions (one line per kind, not per element):
+ * a jump to a deleted block, a WhatsApp action without a usable number, a link without an address.
+ */
+export function interactionWarnings(config: TemplateConfigV1): string[] {
+  const blocks = config.blocks ?? [];
+  const blockIds = new Set(blocks.map((b) => b.id));
+  let danglingJump = false;
+  let noPhone = false;
+  let noUrl = false;
+  for (const block of blocks) {
+    for (const e of block.elements) {
+      const it = e.interaction;
+      if (!it) continue;
+      if (it.action === 'jumpToBlock' && (!it.blockId || !blockIds.has(it.blockId))) danglingJump = true;
+      else if (it.action === 'whatsapp' && !isValidWhatsappPhone(it.phone)) noPhone = true;
+      else if (it.action === 'openLink' && !isSafeHttpsUrl(it.url)) noUrl = true;
+    }
+  }
+  const out: string[] = [];
+  if (danglingJump) out.push('Ada elemen yang menuju bagian yang sudah dihapus');
+  if (noPhone) out.push('Ada tautan WhatsApp tanpa nomor');
+  if (noUrl) out.push('Ada tautan tanpa alamat');
+  return out;
 }

@@ -194,6 +194,13 @@ test('configSizeError', async (t) => {
     const config = { ...base, layoutMode: 'blocks', pad: 'a'.repeat(262144) } as unknown as TemplateConfigV1;
     assert.equal(configSizeError(config), 'Desain terlalu besar untuk disimpan (maks 256 KB). Kurangi elemen atau bagian.');
   });
+  await t.test('reports the size error when interactions push a blocks config over 256 KB', () => {
+    const interaction = { action: 'copyText', text: 'x'.repeat(500), press: 'shrink' };
+    const elements = Array.from({ length: 240 }, (_, i) => ({ id: `el_${i}`, kind: 'button', label: 'T', scope: 'page', x: 1, y: 1, width: 10, zIndex: 1, opacity: 1, interaction }));
+    const block = (i: number) => ({ id: `blk_${i}`, kind: 'custom', label: 'B', elements });
+    const config = { ...base, layoutMode: 'blocks', blocks: [block(1), block(2)] } as unknown as TemplateConfigV1;
+    assert.equal(configSizeError(config), 'Desain terlalu besar untuk disimpan (maks 256 KB). Kurangi elemen atau bagian.');
+  });
   await t.test('keeps the 64 KB limit for legacy configs', () => {
     const config = { ...base, pad: 'a'.repeat(65536) } as unknown as TemplateConfigV1;
     assert.match(configSizeError(config) ?? '', /maks 64 KB/);

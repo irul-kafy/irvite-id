@@ -251,9 +251,13 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
         prepared.skippedAssets > 0
           ? ` ${prepared.skippedAssets} foto/video/ornamen dilewati karena asetnya milik template lain.`
           : '';
+      const linkNote =
+        prepared.skippedLinks > 0
+          ? ` ${prepared.skippedLinks} tautan lompat ke bagian dihapus karena bagian itu milik template lain.`
+          : '';
       if (targetId && addedIds.length > 0) {
         dispatch({ type: 'pasteElements', elements: prepared.elements, blockId: targetId });
-        showToast(`${addedIds.length} elemen ditempel.${assetNote}`);
+        showToast(`${addedIds.length} elemen ditempel.${assetNote}${linkNote}`);
       } else if (prepared.elements.length > 0) {
         showToast('Bagian sudah penuh, elemen tidak bisa ditempel.', 'error');
       } else if (prepared.skippedAssets > 0) {

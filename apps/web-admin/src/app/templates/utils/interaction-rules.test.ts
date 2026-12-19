@@ -1,0 +1,93 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { isSafeHttpsUrl, isValidWhatsappPhone, interactionErrors } from './interaction-rules';
+import type { CanvasElement } from './template-studio-model';
+
+const el = (over: Partial<CanvasElement> = {}): CanvasElement => ({
+  id: 'e1',
+  kind: 'button',
+  label: 'Tombol RSVP',
+  scope: 'page',
+  x: 10,
+  y: 10,
+  width: 30,
+  zIndex: 1,
+  opacity: 1,
+  ...over,
+});
+
+test('isSafeHttpsUrl accepts plain https and rejects everything else', () => {
+  assert.equal(isSafeHttpsUrl('https://example.com/a?b=1#c'), true);
+  for (const bad of [
+    'javascript:alert(1)',
+    'data:text/html,x',
+    'http://x.com',
+    '//evil.com',
+    'HTTPS://x.com',
+    'https://',
+    'https:///x',
+    'https://exa mple.com',
+    'https://a.com/\nb',
+    'https://user:pw@x.com',
+    'https://user@x.com',
+    '',
+  ]) {
+    assert.equal(isSafeHttpsUrl(bad), false, bad);
+  }
+  assert.equal(isSafeHttpsUrl(undefined), false);
+});
+
+test('isValidWhatsappPhone normalizes like the invitation runtime', () => {
+  assert.equal(isValidWhatsappPhone('+62 812-3456-7890'), true);
+  assert.equal(isValidWhatsappPhone('0812 3456 7890'), true);
+  assert.equal(isValidWhatsappPhone('0062 812 3456 78'), true);
+  assert.equal(isValidWhatsappPhone('620812345678'), true);
+  assert.equal(isValidWhatsappPhone(''), false);
+  assert.equal(isValidWhatsappPhone('()-+ '), false);
+  assert.equal(isValidWhatsappPhone('0812'), false);
+  assert.equal(isValidWhatsappPhone('1234567890123456'), false);
+  assert.equal(isValidWhatsappPhone(undefined), false);
+});
+
+test('interactionErrors: valid interactions pass', () => {
+  assert.deepEqual(interactionErrors(el({ interaction: { action: 'openInvitation' } })), []);
+  assert.deepEqual(interactionErrors(el({ interaction: { action: 'openLink', url: 'https://x.com', press: 'shrink', pressEffect: 'pulse' } })), []);
+  assert.deepEqual(interactionErrors(el({ interaction: { action: 'jumpToBlock', blockId: 'blk_1' } })), []);
+  assert.deepEqual(interactionErrors(el({ kind: 'photoFrame', interaction: { action: 'zoomPhoto' } })), []);
+  assert.deepEqual(interactionErrors(el({ interaction: { action: 'copyText', text: 'Halo\n😀' } })), []);
+  assert.deepEqual(interactionErrors(el({ interaction: { action: 'maps', query: '' } })), []);
+});
+
+test('interactionErrors: unfinished url/phone are left to the readiness warnings', () => {
+  assert.deepEqual(interactionErrors(el({ interaction: { action: 'openLink', url: '' } })), []);
+  assert.deepEqual(interactionErrors(el({ interaction: { action: 'whatsapp', phone: '' } })), []);
+});
+
+test('interactionErrors: rejects invalid interactions with Indonesian messages', () => {
+  const bad = (interaction: unknown, over: Partial<CanvasElement> = {}) =>
+    interactionErrors(el({ ...over, interaction: interaction as CanvasElement['interaction'] }));
+  assert.deepEqual(bad({ action: 'openLink', url: 'javascript:alert(1)' }), [
+    'Tautan "javascript:alert(1)" tidak valid pada elemen "Tombol RSVP"',
+  ]);
+  assert.equal(bad({ action: 'openLink', url: 'data:text/html,x' }).length, 1);
+  assert.equal(bad({ action: 'openLink', url: 'http://x.com' }).length, 1);
+  assert.equal(bad({ action: 'openLink', url: '//evil.com' }).length, 1);
+  assert.equal(bad({ action: 'openLink', url: 'https://a b.com' }).length, 1);
+  assert.equal(bad({ action: 'openLink', url: `https://x.com/${'a'.repeat(500)}` }).length, 1);
+  assert.equal(bad({ action: 'zoomPhoto' }).length, 1);
+  assert.equal(bad({ action: 'zoomPhoto' }, { kind: 'text' })[0], 'Aksi "Perbesar foto" hanya untuk bingkai foto (elemen "Tombol RSVP")');
+  assert.equal(bad({ action: 'openInvitation' }, { kind: 'widget' })[0], 'Elemen "Tombol RSVP" tidak mendukung aksi klik');
+  assert.equal(bad({ action: 'openInvitation' }, { kind: 'video' }).length, 1);
+  assert.equal(bad({ action: 'copyText', text: 'a'.repeat(501) }).length, 1);
+  assert.equal(bad({ action: 'copyText', text: '' }).length, 1);
+  assert.equal(bad({ action: 'hack' }).length, 1);
+  assert.equal(bad({}).length, 1);
+  assert.equal(bad('x').length, 1);
+  assert.equal(bad({ action: 'whatsapp', phone: 'abc123' }).length, 1);
+  assert.equal(bad({ action: 'whatsapp', phone: '1'.repeat(26) }).length, 1);
+  assert.equal(bad({ action: 'whatsapp', phone: '081234567890', message: 'a'.repeat(501) }).length, 1);
+  assert.equal(bad({ action: 'maps', query: 'a'.repeat(201) }).length, 1);
+  assert.equal(bad({ action: 'jumpToBlock', blockId: 'bad id!' }).length, 1);
+  assert.equal(bad({ action: 'openInvitation', press: 'spin' }).length, 1);
+  assert.equal(bad({ action: 'openInvitation', pressEffect: 'wobble' }).length, 1);
+});
