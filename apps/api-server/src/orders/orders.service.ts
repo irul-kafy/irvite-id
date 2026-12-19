@@ -324,7 +324,23 @@ export class OrdersService {
   /**
    * Create an order for an event.
    */
-  async createOrder(dto: CreateOrderDto) {
+  async createOrder(
+    dto: CreateOrderDto,
+    actor?: { userId?: string; id?: string; role?: Role },
+  ) {
+    // ADMIN may only open an order for an event they own, and the package and
+    // price come from the catalog (same rule as updateOrder). SUPER_ADMIN may
+    // still set both.
+    const isAdminActor = actor?.role === Role.ADMIN;
+    if (
+      isAdminActor &&
+      (dto.priceAmount !== undefined || dto.packageCode !== undefined)
+    ) {
+      throw new ForbiddenException(
+        'Hanya Super Admin yang diizinkan mengatur paket layanan atau mengubah harga pesanan.',
+      );
+    }
+
     try {
       await loadMasterPricingConfigFromPrisma(
         this.prisma as unknown as Parameters<
@@ -345,6 +361,15 @@ export class OrdersService {
 
     if (!event) {
       throw new NotFoundException(`Event '${dto.eventId}' not found`);
+    }
+
+    if (isAdminActor) {
+      const adminUserId = actor.userId || actor.id;
+      if (!adminUserId || event.userId !== adminUserId) {
+        throw new ForbiddenException(
+          'Akses ditolak: Anda tidak memiliki akses ke pesanan untuk acara ini.',
+        );
+      }
     }
 
     if (event.order) {

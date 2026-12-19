@@ -87,10 +87,10 @@ export class OrdersController {
   @Roles(Role.SUPER_ADMIN, Role.ADMIN)
   @Post()
   createOrder(
-    @CurrentUser() _user: AuthenticatedUser,
+    @CurrentUser() user: AuthenticatedUser,
     @Body() dto: CreateOrderDto,
   ) {
-    return this.ordersService.createOrder(dto);
+    return this.ordersService.createOrder(dto, user);
   }
 
   @Roles(Role.SUPER_ADMIN, Role.ADMIN)
