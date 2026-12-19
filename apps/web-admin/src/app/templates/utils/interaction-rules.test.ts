@@ -62,6 +62,10 @@ test('interactionErrors: unfinished url/phone are left to the readiness warnings
   assert.deepEqual(interactionErrors(el({ interaction: { action: 'openLink', url: '' } })), []);
   assert.deepEqual(interactionErrors(el({ interaction: { action: 'whatsapp', phone: '' } })), []);
   assert.deepEqual(interactionErrors(el({ interaction: { action: 'copyText' } })), []);
+  assert.deepEqual(interactionErrors(el({ interaction: { action: 'jumpToBlock', blockId: '' } })), []);
+  assert.deepEqual(interactionErrors(el({ interaction: { action: 'jumpToBlock' } })), []);
+  assert.deepEqual(interactionErrors(el({ interaction: { action: 'openLink' } })), []);
+  assert.deepEqual(interactionErrors(el({ interaction: { action: 'whatsapp' } })), []);
   assert.deepEqual(interactionErrors(el({ interaction: { action: 'copyText', text: '' } })), []);
 });
 

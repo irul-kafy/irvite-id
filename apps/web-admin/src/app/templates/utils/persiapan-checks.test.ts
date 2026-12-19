@@ -98,6 +98,13 @@ test('interactionWarnings: dangling jump, empty phone and empty url, one line pe
   ]);
 });
 
+test('interactionWarnings: empty or absent blockId warns as a deleted target', () => {
+  for (const blockId of ['', undefined]) {
+    const cfg = withCoverElements([button({ interaction: { action: 'jumpToBlock', blockId } })]);
+    assert.deepStrictEqual(interactionWarnings(cfg), ['Ada elemen yang menuju bagian yang sudah dihapus']);
+  }
+});
+
 test('interactionWarnings: jumpToBlock to an existing block is fine', () => {
   const cfg = withCoverElements([]);
   const coverId = cfg.blocks![0]!.id;

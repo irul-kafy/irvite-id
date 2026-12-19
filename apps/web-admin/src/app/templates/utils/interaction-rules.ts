@@ -98,7 +98,7 @@ export function interactionErrors(e: CanvasElement): string[] {
       break;
     }
     case 'jumpToBlock': {
-      if (i.blockId !== undefined && (typeof i.blockId !== 'string' || !BLOCK_ID_PATTERN.test(i.blockId))) {
+      if (i.blockId !== undefined && i.blockId !== '' && (typeof i.blockId !== 'string' || !BLOCK_ID_PATTERN.test(i.blockId))) {
         errors.push(`Tujuan lompat pada elemen "${label}" tidak valid`);
       }
       break;

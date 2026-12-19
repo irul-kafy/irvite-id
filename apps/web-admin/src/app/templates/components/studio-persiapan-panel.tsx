@@ -190,9 +190,9 @@ export function StudioPersiapanPanel({
       {warnings.length > 0 && (
         <div className="irv-prep-group">
           <div className="irv-prep-group__label">Perlu Dicek (tidak menghalangi penerbitan)</div>
-          <div className="irv-prep-list">
+          <div className="irv-prep-list" role="status">
             {warnings.map((warning) => (
-              <div key={warning} className="irv-prep-row" role="status">
+              <div key={warning} className="irv-prep-row">
                 <div className="irv-prep-row__status" aria-hidden="true">
                   <span className="irv-prep-row__dot" />
                 </div>

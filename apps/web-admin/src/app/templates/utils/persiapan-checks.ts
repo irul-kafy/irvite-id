@@ -39,6 +39,7 @@ export function interactionWarnings(config: TemplateConfigV1): string[] {
   let noCopyText = false;
   for (const block of blocks) {
     for (const e of block.elements) {
+      // Hidden elements intentionally keep warning: they can be shown again later.
       const it = e.interaction;
       if (!it) continue;
       if (it.action === 'jumpToBlock' && (!it.blockId || !blockIds.has(it.blockId))) danglingJump = true;
