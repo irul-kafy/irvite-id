@@ -74,6 +74,7 @@ export default function PreviewTemplatePage() {
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
   const [selectedLayerIds, setSelectedLayerIds] = useState<string[]>([]);
   const [layoutLocked, setLayoutLocked] = useState<boolean>(false);
+  const [interactionsLive, setInteractionsLive] = useState<boolean>(false);
   const [scrollToSectionId, setScrollToSectionId] = useState<string | null>(null);
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [scrollToBlockId, setScrollToBlockId] = useState<string | null>(null);
@@ -146,6 +147,9 @@ export default function PreviewTemplatePage() {
       }
       if (msg.payload.layoutLocked !== undefined) {
         setLayoutLocked(msg.payload.layoutLocked);
+      }
+      if (msg.payload.interactionsLive !== undefined) {
+        setInteractionsLive(msg.payload.interactionsLive);
       }
       if (msg.payload.scrollToSectionId !== undefined) {
         setScrollToSectionId(msg.payload.scrollToSectionId ?? null);
@@ -384,6 +388,7 @@ export default function PreviewTemplatePage() {
               selectedLayerId={selectedLayerId}
               selectedLayerIds={selectedLayerIds}
               layoutLocked={layoutLocked}
+              interactionsLive={interactionsLive}
               scrollToSectionId={scrollToSectionId}
               onSelectLayer={handleSelectLayer}
               onMultiSelect={handleMultiSelect}

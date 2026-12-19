@@ -10,6 +10,9 @@ import type { AnchorY } from '../../preview/preview-types';
 import { autoDesignHeightPx, blockHeightPx, columnWidth, freeElementBox, layoutScale } from './block-layout';
 import { BlockBackground, type ResolvedVideoAsset } from './BlockBackground';
 import { ElementMotion } from './ElementMotion';
+import { InteractiveElement } from './InteractiveElement';
+import { interactionLabel } from './interaction-handlers';
+import type { NormalizedInteraction } from '../../utils/config-normalizer';
 import { rotatedBounds, type SnapGuide } from './snap-math';
 import { elementHeightPx, measureElementHeights } from './group-drag';
 import './blocks.css';
@@ -164,6 +167,19 @@ export interface BlocksRendererProps {
   onTransformElements?(blockId: string, transforms: ElementTransformEntry[]): void;
   /** Override for free elements (Task 7 interactive box). Defaults to `FreeElementBox`. */
   renderFreeElement?(props: FreeElementBoxProps): React.ReactNode;
+  /** Studio "Coba" mode: interactions run inside the preview. Ignored outside the preview. */
+  interactionsLive?: boolean;
+  /** Runs an element's click action; `openCover` plays the cover exit transition first. */
+  onInteraction?(el: NormalizedBlockElement, interaction: NormalizedInteraction, ctx: { openCover: () => void }): void;
+}
+
+/**
+ * The interaction the wrapper runs: revision 2 only, never on widgets. Legacy `buttonAction`
+ * buttons are not wrapped: their own `<button>` keeps the exact old behaviour and markup.
+ */
+export function wrappedInteraction(el: NormalizedBlockElement, revision: 1 | 2): NormalizedInteraction | null {
+  if (revision !== 2 || el.kind === 'widget' || !el.interaction) return null;
+  return el.interaction;
 }
 
 interface BlockViewProps extends BlocksRendererProps {
@@ -205,6 +221,8 @@ function BlockView({
   onTransformElement,
   onTransformElements,
   renderFreeElement,
+  interactionsLive = false,
+  onInteraction,
 }: BlockViewProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const suppressClickRef = useRef(false);
@@ -300,7 +318,7 @@ function BlockView({
     if (el.hidden) continue;
     const rawContent = renderElement(el, openCover);
     if (rawContent === null || rawContent === undefined || rawContent === false) continue;
-    const content = (
+    const motion = (
       <ElementMotion
         el={el}
         revision={renderRevision}
@@ -310,6 +328,20 @@ function BlockView({
       >
         {rawContent}
       </ElementMotion>
+    );
+    const interaction = wrappedInteraction(el, renderRevision);
+    const content = interaction ? (
+      <InteractiveElement
+        interaction={interaction}
+        live={!isPreview || interactionsLive}
+        label={interactionLabel(interaction, el.kind === 'text' && el.bindingKey === 'none' ? el.text : undefined)}
+        nativeButton={el.kind === 'button'}
+        onTrigger={() => onInteraction?.(el, interaction, { openCover })}
+      >
+        {motion}
+      </InteractiveElement>
+    ) : (
+      motion
     );
     const isSelected = Boolean(isPreview && activeSelectedIds.includes(el.id));
 
