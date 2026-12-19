@@ -11,6 +11,7 @@ import type {
   StudioBlockKind,
 } from "../preview/preview-types";
 import { isOrnamentLibraryKey } from "../renderers/blocks/ornament-library";
+import { safeHttpsUrl } from "../renderers/blocks/interaction-actions";
 
 /**
  * An ornament's libraryKey: well-formed keys pass through; a present but malformed one becomes the
@@ -238,6 +239,22 @@ export interface NormalizedCanvasElement {
   gradient?: CanvasElement["gradient"];
 }
 
+export type InteractionAction =
+  | 'openInvitation' | 'jumpToBlock' | 'openLink' | 'whatsapp' | 'maps' | 'copyText' | 'zoomPhoto' | 'addToCalendar';
+export type PressStyle = 'none' | 'shrink' | 'brighten' | 'shadow';
+export type PressEffect = 'none' | 'shake' | 'pulse' | 'spin' | 'bounce';
+export interface NormalizedInteraction {
+  action: InteractionAction;
+  blockId?: string;
+  url?: string;
+  phone?: string;
+  message?: string;
+  query?: string;
+  text?: string;
+  press?: PressStyle;
+  pressEffect?: PressEffect;
+}
+
 export type NormalizedBlockElement = Omit<
   NormalizedCanvasElement,
   "anchorY" | "marginTopPx" | "marginBottomPx"
@@ -245,6 +262,8 @@ export type NormalizedBlockElement = Omit<
   anchorY: AnchorY;
   marginTopPx: number;
   marginBottomPx: number;
+  /** Blocks mode, non-widget only. Invalid ones are dropped by the normalizer. */
+  interaction?: NormalizedInteraction;
 };
 
 export interface NormalizedBlock {
@@ -476,6 +495,56 @@ function normalizeBlockOverlay(val: unknown): BlockBackground["overlay"] {
   };
 }
 
+const INTERACTION_ACTIONS: readonly InteractionAction[] = [
+  "openInvitation", "jumpToBlock", "openLink", "whatsapp", "maps", "copyText", "zoomPhoto", "addToCalendar",
+];
+const PRESS_STYLES: readonly PressStyle[] = ["none", "shrink", "brighten", "shadow"];
+const PRESS_EFFECTS: readonly PressEffect[] = ["none", "shake", "pulse", "spin", "bounce"];
+const PHONE_RAW_PATTERN = /^[0-9+()\-\s]{6,25}$/;
+const INTERACTION_URL_MAX = 500;
+
+/** Never throws: anything invalid for this element kind yields undefined (no interaction). */
+export function normalizeInteraction(raw: unknown, kind: string): NormalizedInteraction | undefined {
+  if (!isRecord(raw) || kind === "widget") return undefined;
+  const action = optOneOf(raw.action, INTERACTION_ACTIONS);
+  if (!action) return undefined;
+  if (action === "zoomPhoto" && kind !== "photoFrame") return undefined;
+
+  const out: NormalizedInteraction = { action };
+  if (action === "jumpToBlock") {
+    if (typeof raw.blockId !== "string" || !GROUP_ID_PATTERN.test(raw.blockId)) return undefined;
+    out.blockId = raw.blockId;
+  } else if (action === "openLink") {
+    // Truncating a URL would change where it points, so over-long ones are dropped.
+    if (typeof raw.url !== "string" || raw.url.length > INTERACTION_URL_MAX) return undefined;
+    const safe = safeHttpsUrl(raw.url);
+    if (!safe) return undefined;
+    out.url = safe;
+  } else if (action === "whatsapp") {
+    if (typeof raw.phone !== "string" || !PHONE_RAW_PATTERN.test(raw.phone)) return undefined;
+    out.phone = raw.phone;
+    const message = optStr(raw.message, 500);
+    if (message) out.message = message;
+  } else if (action === "maps") {
+    const query = optStr(raw.query, 200);
+    if (query) out.query = query;
+  } else if (action === "copyText") {
+    const text = optStr(raw.text, 500);
+    if (!text) return undefined;
+    out.text = text;
+  }
+  const press = optOneOf(raw.press, PRESS_STYLES);
+  if (press) out.press = press;
+  const pressEffect = optOneOf(raw.pressEffect, PRESS_EFFECTS);
+  if (pressEffect) out.pressEffect = pressEffect;
+  return out;
+}
+
+function interactionField(raw: unknown, kind: string): { interaction?: NormalizedInteraction } {
+  const interaction = normalizeInteraction(raw, kind);
+  return interaction ? { interaction } : {};
+}
+
 function normalizeBlockElement(item: Record<string, unknown>, index: number): NormalizedBlockElement | null {
   if (typeof item.kind !== "string" || !(ELEMENT_KINDS as readonly string[]).includes(item.kind)) return null;
   const kind = item.kind as CanvasElementKind;
@@ -520,6 +589,7 @@ function normalizeBlockElement(item: Record<string, unknown>, index: number): No
     videoMode: optOneOf(item.videoMode, ["autoplay", "tap"] as const),
     videoFit: optOneOf(item.videoFit, ["cover", "contain"] as const),
     buttonAction: oneOf(item.buttonAction, ["open-cover", "scroll-rsvp", "scroll-map", "none"] as const, "none"),
+    ...interactionField(item.interaction, kind),
     fontFamily: oneOf(item.fontFamily, ["heading", "body", "INTER", "PLAYFAIR_DISPLAY", "LORA", "MONTSERRAT"] as const, "body"),
     fontSizePx: clampNum(item.fontSizePx, 10, 72, 16),
     fontWeight: oneOf(item.fontWeight, ["normal", "medium", "semibold", "bold"] as const, "normal"),
