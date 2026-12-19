@@ -592,3 +592,77 @@
   .gt-pressfx--spin.gt-pressfx-run,
   .gt-pressfx--bounce.gt-pressfx-run { animation: none; }
 }
+
+/* ── Popup sheet (Fase D2) ──────────────────────────────────────────────────
+   `.gt-popup` is the fixed modal sheet (public page and Coba). `.gt-popup-edit`
+   is the studio band where the selected popup is edited in place (Coba off).
+   Elements hidden at runtime (`startHidden`, `toggleElements`) carry `hidden`;
+   showing one again restarts its enter animation (display none -> block). */
+[data-element-id][hidden] { display: none !important; }
+
+.gt-popup {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+  overscroll-behavior: contain;
+}
+.gt-popup__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 480px;
+  max-height: 90vh;
+  border-radius: 16px;
+  overflow: clip;
+  background: var(--gt-bg, #ffffff);
+  color: var(--gt-text, #222222);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
+}
+.gt-popup__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  isolation: isolate;
+}
+.gt-popup__close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #ffffff;
+  cursor: pointer;
+}
+.gt-popup__close svg { width: 20px; height: 20px; }
+.gt-popup__close:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
+/* The page toast (e.g. "Tersalin" from a popup button) stays above the sheet. */
+.gt-toast-live .gt-toast { z-index: 1150; }
+
+.gt-popup-edit {
+  padding: 32px 0;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+@keyframes gt-popup-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Fade in only when motion is welcome: under reduced motion the sheet appears at once. */
+@media (prefers-reduced-motion: no-preference) {
+  .gt-popup { animation: gt-popup-in 180ms ease-out; }
+}

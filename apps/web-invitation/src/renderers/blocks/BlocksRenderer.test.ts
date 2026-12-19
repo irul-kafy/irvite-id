@@ -1072,3 +1072,143 @@ describe('Fase D1 fix: page toast tone and live region', () => {
     assert.match(pageFor(2), /class="gt-toast-live" role="status" aria-live="polite"/);
   });
 });
+
+describe('Fase D2: popups and start-hidden elements', () => {
+  const freeText = (id: string, extra: Record<string, unknown> = {}) =>
+    textEl(id, { positionMode: 'free', x: 20, y: 20, width: 200, ...extra });
+  const d1Blocks = [
+    coverBlock,
+    {
+      id: 'ib',
+      kind: 'custom',
+      label: 'I',
+      elements: [
+        freeText('lnk', { text: 'Tautan', interaction: { action: 'openLink', url: 'https://example.com', press: 'shrink' } }),
+        textEl('mv', { text: 'Gerak', enterTrigger: 'open', enterEffect: 'fadeInUp', animation: 'float-slow' }),
+        textEl('plain', { text: 'Biasa' }),
+      ],
+    },
+  ];
+  const popupBlock = {
+    id: 'pop',
+    kind: 'popup',
+    label: 'Amplop digital',
+    elements: [textEl('pt', { text: 'IsiPopup' })],
+  };
+  const cfg = (blocks: unknown[], renderRevision: 1 | 2) => ({ ...blocksConfig(blocks), renderRevision });
+  const renderPage = (config: unknown, extra: Record<string, unknown> = {}) =>
+    render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config, assets }, media: [] }, ...extra });
+
+  it('server HTML of a template without popups is unchanged', () => {
+    matchFixture('blocks-d1-rev2-public', renderPage(cfg(d1Blocks, 2)));
+    matchFixture('blocks-d1-rev2-preview', renderPage(cfg(d1Blocks, 2), { isPreview: true, previewFocus: 'page' }));
+    matchFixture('blocks-d1-rev1-public', renderPage(cfg(d1Blocks, 1)));
+  });
+
+  it('popup blocks are not rendered as flow sections', () => {
+    for (const rev of [1, 2] as const) {
+      const html = renderPage(cfg([...d1Blocks, popupBlock], rev));
+      assert.doesNotMatch(html, /data-block-id="pop"/, `rev ${rev}`);
+      assert.doesNotMatch(html, /IsiPopup/, `rev ${rev}`);
+      assert.doesNotMatch(html, /role="dialog"[^>]*aria-label="Amplop digital"/);
+    }
+    // Adding a popup changes nothing else on the page.
+    assert.equal(renderPage(cfg([...d1Blocks, popupBlock], 2)), renderPage(cfg(d1Blocks, 2)));
+    // Studio preview (Coba off): only the selected popup shows, in place, as an editable card.
+    const unselected = renderPage(cfg([...d1Blocks, popupBlock], 2), { isPreview: true, previewFocus: 'page' });
+    assert.doesNotMatch(unselected, /data-block-id="pop"/);
+    const selected = renderPage(cfg([...d1Blocks, popupBlock], 2), { isPreview: true, previewFocus: 'page', selectedBlockId: 'pop' });
+    assert.match(selected, /class="gt-popup-edit"/);
+    assert.match(blockHtml(selected, 'pop'), /IsiPopup/);
+    assert.doesNotMatch(selected, /aria-modal="true"[^>]*aria-label="Amplop digital"/);
+    const layerSelected = renderPage(cfg([...d1Blocks, popupBlock], 2), { isPreview: true, previewFocus: 'page', selectedLayerId: 'pt' });
+    assert.match(layerSelected, /data-block-id="pop"/);
+    // Revision 1 never shows a popup, not even in the studio.
+    const rev1 = renderPage(cfg([...d1Blocks, popupBlock], 1), { isPreview: true, previewFocus: 'page', selectedBlockId: 'pop' });
+    assert.doesNotMatch(rev1, /data-block-id="pop"|gt-popup/);
+  });
+
+  it('an open popup renders as a modal sheet with a close button (revision 2 only)', () => {
+    const blocks = normalizeConfig({ version: 1, layoutMode: 'blocks', renderRevision: 2, blocks: [...d1Blocks, popupBlock] }).blocks!;
+    const props = {
+      blocks,
+      isOpened: true,
+      onOpenCover: () => undefined,
+      renderElement: (el: any) => React.createElement('span', null, `EL:${el.id}`),
+      renderWidget: () => null,
+      resolveImageAsset: () => undefined,
+      themeBackground: '#fff',
+      isPreview: false,
+      selectedLayerId: null,
+      selectedBlockId: null,
+      scrollToBlockId: null,
+      openPopupId: 'pop',
+      onClosePopup: () => undefined,
+    };
+    const html = renderToStaticMarkup(React.createElement(BlocksRenderer, { ...props, renderRevision: 2 } as any));
+    const dialog = html.match(/<div[^>]*role="dialog"[^>]*>/g)?.find((t) => t.includes('Amplop digital')) ?? '';
+    assert.match(dialog, /aria-modal="true"/);
+    assert.match(dialog, /class="gt-popup__card"/);
+    assert.match(html, /<button type="button" class="gt-popup__close" aria-label="Tutup"/);
+    assert.match(html, /EL:pt/);
+    assert.doesNotMatch(renderToStaticMarkup(React.createElement(BlocksRenderer, { ...props, renderRevision: 1 } as any)), /gt-popup|EL:pt/);
+    assert.doesNotMatch(
+      renderToStaticMarkup(React.createElement(BlocksRenderer, { ...props, renderRevision: 2, openPopupId: 'ib' } as any)),
+      /gt-popup/,
+    );
+  });
+
+  it('popup content plays its enter animation even while the cover is still closed', () => {
+    const animated = { ...popupBlock, elements: [textEl('pt', { text: 'IsiPopup', enterTrigger: 'open', enterEffect: 'fadeIn' })] };
+    const blocks = normalizeConfig({ version: 1, layoutMode: 'blocks', renderRevision: 2, blocks: [coverBlock, animated] }).blocks!;
+    const html = renderToStaticMarkup(
+      React.createElement(BlocksRenderer, {
+        blocks,
+        renderRevision: 2,
+        isOpened: false,
+        onOpenCover: () => undefined,
+        renderElement: (el: any) => React.createElement('span', null, `EL:${el.id}`),
+        renderWidget: () => null,
+        resolveImageAsset: () => undefined,
+        themeBackground: '#fff',
+        isPreview: false,
+        selectedLayerId: null,
+        selectedBlockId: null,
+        scrollToBlockId: null,
+        openPopupId: 'pop',
+      } as any),
+    );
+    assert.match(html.slice(html.indexOf('gt-popup__body')), /gt-enter gt-enter--fadeIn gt-enter--play/);
+  });
+
+  it('startHidden element renders with hidden and aria-hidden', () => {
+    const blocks = [coverBlock, { id: 'sb', kind: 'custom', label: 'S', elements: [freeText('hid', { text: 'Kejutan', startHidden: true }), textEl('fl', { text: 'Alur', startHidden: true })] }];
+    const pub = blockHtml(renderPage(cfg(blocks, 2)), 'sb');
+    assert.match(pub, /<div[^>]*data-element-id="hid"[^>]*hidden=""[^>]*aria-hidden="true"|<div[^>]*hidden=""[^>]*data-element-id="hid"/);
+    assert.match(pub, /<div[^>]*data-element-id="fl"[^>]*hidden=""/);
+    // Studio with Coba off: the author still sees and edits it.
+    const studio = blockHtml(renderPage(cfg(blocks, 2), { isPreview: true, previewFocus: 'page' }), 'sb');
+    assert.doesNotMatch(studio, /hidden=""|aria-hidden="true"[^>]*data-element-id/);
+    // Coba obeys it.
+    const coba = blockHtml(renderPage(cfg(blocks, 2), { isPreview: true, previewFocus: 'page', interactionsLive: true }), 'sb');
+    assert.match(coba, /data-element-id="hid"[^>]*hidden=""/);
+    // Revision 1 ignores it.
+    assert.doesNotMatch(blockHtml(renderPage(cfg(blocks, 1)), 'sb'), /hidden=""/);
+  });
+
+  it('reduced motion removes the sheet transition', () => {
+    const css = readFileSync(path.join(__dirname, 'blocks.css'), 'utf8');
+    const d2 = css.slice(css.indexOf('Popup sheet (Fase D2)'));
+    assert.ok(d2.length > 0 && css.includes('Popup sheet (Fase D2)'), 'D2 block present');
+    const base = /\.gt-popup\s*\{([^}]*)\}/.exec(d2)?.[1] ?? '';
+    assert.match(base, /position:\s*fixed/);
+    assert.match(base, /inset:\s*0/);
+    // The 180 ms fade lives only under `no-preference`, so reduced motion gets no transition at all.
+    assert.doesNotMatch(base, /animation|transition/);
+    const motionOk = d2.slice(d2.indexOf('@media (prefers-reduced-motion: no-preference)'));
+    assert.ok(d2.includes('@media (prefers-reduced-motion: no-preference)'));
+    assert.match(motionOk, /\.gt-popup\s*\{[^}]*animation:\s*gt-popup-in 180ms/);
+    assert.equal((d2.match(/gt-popup-in 180ms/g) ?? []).length, 1);
+    assert.match(d2, /\[data-element-id\]\[hidden\]\s*\{[^}]*display:\s*none/);
+  });
+});

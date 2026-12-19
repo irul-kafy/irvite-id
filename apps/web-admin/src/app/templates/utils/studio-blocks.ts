@@ -398,7 +398,7 @@ export function duplicateBlock(
   const source = blocks[idx]!;
   if (source.kind === 'cover') return { config, blockId: null };
   if (blocks.length >= BLOCK_LIMITS.maxBlocks) return { config, blockId: null };
-  if (source.kind === 'popup' && popupBlockIds(blocks).length >= BLOCK_LIMITS.maxPopupBlocks) {
+  if (source.kind === 'popup' && blocks.filter((b) => b.kind === 'popup').length >= BLOCK_LIMITS.maxPopupBlocks) {
     return { config, blockId: null };
   }
 

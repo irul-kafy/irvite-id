@@ -49,11 +49,17 @@ export interface InteractionRuntime {
   zoomPhoto(): void;
   openUrl(url: string): void;
   jumpToBlock(blockId: string): void;
+  /** Revision 2: opens a popup block over the page (replacing any open one). */
+  openPopup(popupBlockId: string, trigger: HTMLElement | null): void;
+  /** Revision 2: flips show/hide for each element id; unknown ids are ignored. */
+  toggleElements(ids: string[]): void;
   copyText(text: string): Promise<boolean>;
   downloadFile(name: string, content: string, mimeType: string): void;
   event: InteractionEventInfo;
   /** The public cover is still showing: a jump opens it first. */
   coverClosed?: boolean;
+  /** The element that was pressed: focus returns to it when a popup closes. */
+  trigger?: HTMLElement | null;
   /** Timer used to delay the jump until the cover is gone; defaults to `setTimeout`. */
   schedule?(fn: () => void, ms: number): void;
 }
@@ -129,6 +135,12 @@ export async function runInteraction(interaction: NormalizedInteraction, rt: Int
     case 'zoomPhoto':
       rt.zoomPhoto();
       return;
+    case 'openPopup':
+      if (interaction.popupBlockId) rt.openPopup(interaction.popupBlockId, rt.trigger ?? null);
+      return;
+    case 'toggleElements':
+      if (interaction.targetIds && interaction.targetIds.length > 0) rt.toggleElements(interaction.targetIds);
+      return;
     case 'addToCalendar': {
       const ics = buildIcs({
         title: rt.event.title,
@@ -149,10 +161,46 @@ export async function runInteraction(interaction: NormalizedInteraction, rt: Int
   }
 }
 
-/** Smooth-scrolls to `#blk-<id>`. A missing or hidden block is a no-op. */
+/** The popup currently open and the element that opened the first one (focus goes back there). */
+export interface OpenPopup {
+  id: string;
+  trigger: HTMLElement | null;
+}
+
+/**
+ * Next popup state for `openPopup`. One popup at a time: a new one replaces the current one and keeps the
+ * original trigger. An id that is not a (visible) popup block is a no-op.
+ */
+export function openPopupState(
+  current: OpenPopup | null,
+  id: string,
+  trigger: HTMLElement | null,
+  popupIds: readonly string[],
+): OpenPopup | null {
+  if (!popupIds.includes(id)) return current;
+  if (current?.id === id) return current;
+  return { id, trigger: current ? current.trigger : trigger };
+}
+
+/** Flips membership of each known id in `ids`; unknown ids are ignored. Returns a new set. */
+export function toggleElementIds(
+  current: ReadonlySet<string>,
+  ids: readonly string[],
+  known: ReadonlySet<string>,
+): Set<string> {
+  const next = new Set(current);
+  for (const id of new Set(ids)) {
+    if (!known.has(id)) continue;
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+  }
+  return next;
+}
+
+/** Smooth-scrolls to `#blk-<id>`. A missing, hidden or popup block is a no-op. */
 export function scrollToBlock(blockId: string, doc: Pick<Document, 'getElementById'> = document): boolean {
   const node = doc.getElementById(`blk-${blockId}`);
-  if (!node || node.classList.contains('gt-block--hidden')) return false;
+  if (!node || node.classList.contains('gt-block--hidden') || node.classList.contains('gt-block--popup')) return false;
   node.scrollIntoView({ behavior: 'smooth', block: 'start' });
   return true;
 }

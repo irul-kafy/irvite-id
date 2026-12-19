@@ -1151,6 +1151,7 @@ describe('Fase D1: element interaction validation', () => {
       withInteraction({ action: 'teleport' }),
       /Element t1 has an unknown interaction action/,
     );
+    dtoRejects(withInteraction({ action: 'teleport' }));
     validatorRejects(
       withInteraction({ action: 'openInvitation', press: 'glow' }),
       /Element t1 has an invalid interaction press$/,

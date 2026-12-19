@@ -12,7 +12,8 @@ export interface InteractiveElementProps {
   label: string;
   /** The content is already a `<button>`: no role/tabindex on top (no nested interactives). */
   nativeButton?: boolean;
-  onTrigger(): void;
+  /** `target` is the pressed wrapper (focus returns to it, or to the button inside, after a popup). */
+  onTrigger(target: HTMLElement): void;
   children: React.ReactNode;
 }
 
@@ -48,10 +49,11 @@ export function InteractiveElement({ interaction, live, label, nativeButton = fa
 
   if (!live) return <div className="gt-interact">{children}</div>;
 
-  const trigger = () => {
+  const trigger = (target: HTMLElement) => {
     if (shouldRunPressEffect(interaction)) setEffectRunning(true);
-    onTrigger();
+    onTrigger(target);
   };
+  const onClick = (e: React.MouseEvent<HTMLDivElement>) => trigger(e.currentTarget);
   const className = `${pressClassNames(interaction)}${effectRunning ? ' gt-pressfx-run' : ''}`;
   // Child animations (motion loops) bubble `animationend` too; only our own effect ends the run.
   const onAnimationEnd = (e: React.AnimationEvent<HTMLDivElement>) => {
@@ -60,7 +62,7 @@ export function InteractiveElement({ interaction, live, label, nativeButton = fa
 
   if (nativeButton) {
     return (
-      <div className={className} onClick={trigger} onAnimationEnd={onAnimationEnd}>
+      <div className={className} onClick={onClick} onAnimationEnd={onAnimationEnd}>
         {children}
       </div>
     );
@@ -72,13 +74,13 @@ export function InteractiveElement({ interaction, live, label, nativeButton = fa
       role="button"
       tabIndex={0}
       aria-label={label}
-      onClick={trigger}
+      onClick={onClick}
       onAnimationEnd={onAnimationEnd}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;
         if (e.key === 'Enter') {
           e.preventDefault();
-          trigger();
+          trigger(e.currentTarget);
         } else if (e.key === ' ') {
           // Space activates on release, like a native button; stop the page from scrolling.
           e.preventDefault();
@@ -87,7 +89,7 @@ export function InteractiveElement({ interaction, live, label, nativeButton = fa
       onKeyUp={(e) => {
         if (e.target === e.currentTarget && e.key === ' ') {
           e.preventDefault();
-          trigger();
+          trigger(e.currentTarget);
         }
       }}
     >
