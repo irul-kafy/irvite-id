@@ -694,6 +694,12 @@
   opacity: 0.55;
 }
 
+/* Popups (Fase D2): listed after the flow blocks, with a square marker instead of the dot. */
+.sx-secrail button.is-popup i {
+  border-radius: 2px;
+  background: #8a7fb8;
+}
+
 .sx-studio .sx-secrail .sx-secrail__add {
   border-style: dashed;
   color: var(--sx-green);
@@ -998,6 +1004,24 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.sx-blist__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-right: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #ece8f6;
+  color: #5b4e93;
+  font-size: 10.5px;
+  font-weight: 600;
+  vertical-align: 1px;
+}
+
+.sx-blist__row.is-popup .sx-blist__grip {
+  color: #8a7fb8;
 }
 
 .sx-blist__name small {

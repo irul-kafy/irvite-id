@@ -2,7 +2,7 @@
 
 import React from 'react';
 import type { EditorSnapshot } from '../utils/template-studio-model';
-import { hasOpenCoverButton, interactionWarnings, ornamentCheck } from '../utils/persiapan-checks';
+import { hasOpenCoverButton, interactionWarnings, ornamentCheck, popupWarnings } from '../utils/persiapan-checks';
 
 interface StudioPersiapanPanelProps {
   snapshot: EditorSnapshot;
@@ -96,7 +96,7 @@ export function StudioPersiapanPanel({
     },
   ];
 
-  const warnings = interactionWarnings(snapshot.config);
+  const warnings = [...interactionWarnings(snapshot.config), ...popupWarnings(snapshot.config)];
 
   const allChecks = [...foundationChecks, ...visualChecks];
   const doneCount = allChecks.filter((c) => c.done).length;

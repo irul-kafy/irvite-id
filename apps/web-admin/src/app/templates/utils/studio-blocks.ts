@@ -99,6 +99,14 @@ export function popupBlockIds(blocks: readonly Pick<StudioBlock, 'id' | 'kind' |
   return blocks.filter((b) => b.kind === 'popup' && !b.hidden).map((b) => b.id);
 }
 
+/**
+ * Order of the block list (Bagian panel and rail): flow blocks first, then popups. Popups are not part of
+ * the page flow, so they always list after it; each group keeps its stored order.
+ */
+export function blockListOrder<T extends Pick<StudioBlock, 'kind'>>(blocks: readonly T[]): T[] {
+  return [...blocks.filter((b) => b.kind !== 'popup'), ...blocks.filter((b) => b.kind === 'popup')];
+}
+
 /** Indonesian widget names, shared with the Bagian names (same words as the Tambah panel). */
 export const WIDGET_LABELS: Record<CanvasWidgetKey, string> = {
   eventDetails: BLOCK_KIND_LABELS.eventDetails,
@@ -202,7 +210,8 @@ export function addBlock(
 ): { config: TemplateConfigV1; blockId: string } {
   const block = createBlock(kind);
   const blocks = blocksOf(config);
-  const afterIndex = afterBlockId ? blocks.findIndex((b) => b.id === afterBlockId) : -1;
+  // Popups are not in the page flow: they always go after every other block.
+  const afterIndex = afterBlockId && kind !== 'popup' ? blocks.findIndex((b) => b.id === afterBlockId) : -1;
   const at = afterIndex >= 0 ? afterIndex + 1 : blocks.length;
   const next = [...blocks.slice(0, at), block, ...blocks.slice(at)];
   return { config: withBlocks(config, next), blockId: block.id };
@@ -271,7 +280,7 @@ export function updateBlock(
   return mapBlock(config, blockId, (b) => {
     const next = { ...b, ...patch };
     if (patch.background) next.background = clampBackground(patch.background);
-    if (b.kind === 'eventDetails' && next.hidden) next.hidden = b.hidden;
+    if ((b.kind === 'eventDetails' || b.kind === 'popup') && next.hidden) next.hidden = b.hidden;
     return next;
   });
 }
@@ -407,6 +416,7 @@ export function duplicateBlock(
   let remainingTotal = BLOCK_LIMITS.maxElementsTotal - totalElements(config);
 
   const clonedElements: CanvasElement[] = [];
+  const idRemap = new Map<string, string>();
   for (const el of source.elements) {
     if (clonedElements.length >= BLOCK_LIMITS.maxElementsPerBlock) break;
     if (remainingTotal <= 0) break;
@@ -427,8 +437,17 @@ export function duplicateBlock(
     const copy: CanvasElement = { ...el, id: newId('el') };
     if (nextGroupId) copy.groupId = nextGroupId;
     else delete copy.groupId;
+    idRemap.set(el.id, copy.id);
     clonedElements.push(copy);
     remainingTotal -= 1;
+  }
+
+  // A toggle target inside the copied block points at its own copy; targets elsewhere keep their ids.
+  for (let i = 0; i < clonedElements.length; i++) {
+    const it = clonedElements[i]!.interaction;
+    if (it?.action === 'toggleElements' && it.targetIds) {
+      clonedElements[i] = { ...clonedElements[i]!, interaction: { ...it, targetIds: it.targetIds.map((id) => idRemap.get(id) ?? id) } };
+    }
   }
 
   const nextId = newId('blk');

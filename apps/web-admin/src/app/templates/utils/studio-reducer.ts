@@ -314,6 +314,7 @@ export function canRemoveElement(element: Pick<CanvasElement, 'kind' | 'widgetKe
 export function addBlockAllowed(config: TemplateConfigV1, kind: StudioBlockKind): boolean {
   const blocks = blocksOf(config);
   if (blocks.length >= BLOCK_LIMITS.maxBlocks) return false;
+  if (kind === 'popup' && blocks.filter((b) => b.kind === 'popup').length >= BLOCK_LIMITS.maxPopupBlocks) return false;
   if (kind === 'cover' || kind === 'eventDetails') {
     if (blocks.some((b) => b.kind === kind)) return false;
   }

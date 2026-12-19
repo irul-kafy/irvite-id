@@ -566,3 +566,26 @@ test('review M9: targeted removeElement refuses eventDetails, dissolves a 1-memb
   assert.ok(!elOf(s, 'hid'));
   assert.strictEqual(s.past.length, 2);
 });
+
+test('addBlock(popup) is refused at 5 popups and appends popups after every other block (Fase D2)', async () => {
+  const { addBlockAllowed } = await import('./studio-reducer');
+  let s = base();
+  for (let i = 0; i < 5; i++) s = run(s, { type: 'addBlock', kind: 'popup', afterBlockId: 'cover' });
+  const popups = () => s.snapshot.config.blocks!.filter((b) => b.kind === 'popup');
+  assert.strictEqual(popups().length, 5);
+  // Every popup sits after the flow blocks, whatever block was selected.
+  assert.deepStrictEqual(ids(s).slice(0, 3), ['cover', 'ev', 'b1']);
+  assert.strictEqual(addBlockAllowed(s.snapshot.config, 'popup'), false);
+  assert.strictEqual(addBlockAllowed(s.snapshot.config, 'custom'), true);
+  const past = s.past.length;
+  s = run(s, { type: 'addBlock', kind: 'popup' });
+  assert.strictEqual(popups().length, 5);
+  assert.strictEqual(s.past.length, past);
+});
+
+test('a popup block cannot be hidden (Fase D2)', () => {
+  let s = run(base(), { type: 'addBlock', kind: 'popup' });
+  const pid = s.selectedBlockId!;
+  s = run(s, { type: 'updateBlock', blockId: pid, patch: { hidden: true } });
+  assert.strictEqual(Boolean(find(s, pid).hidden), false);
+});

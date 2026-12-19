@@ -39,7 +39,8 @@ export function ornamentCheck(config: TemplateConfigV1, uploadedOrnaments: numbe
  */
 export function interactionWarnings(config: TemplateConfigV1): string[] {
   const blocks = config.blocks ?? [];
-  const blockIds = new Set(blocks.map((b) => b.id));
+  // Popups are not in the page flow, so a jump to one goes nowhere (Fase D2).
+  const blockIds = new Set(blocks.filter((b) => b.kind !== 'popup').map((b) => b.id));
   let danglingJump = false;
   let noPhone = false;
   let noUrl = false;
@@ -61,4 +62,53 @@ export function interactionWarnings(config: TemplateConfigV1): string[] {
   if (noUrl) out.push('Ada tautan tanpa alamat');
   if (noCopyText) out.push('Ada tombol salin tanpa teks');
   return out;
+}
+
+/**
+ * Non-blocking readiness warnings for popups and show/hide (Fase D2). Layer-hidden elements are never
+ * rendered, so they neither open a popup, nor count as a toggle target, nor as a trigger.
+ * - a popup that no visible element outside it opens;
+ * - a toggle action whose targets are empty or missing (one line per element, by name);
+ * - a startHidden element that no other visible element shows (one line);
+ * - an openPopup action pointing at a popup that no longer exists (one line).
+ */
+export function popupWarnings(config: TemplateConfigV1): string[] {
+  const blocks = config.blocks ?? [];
+  const popupIds = new Set(blocks.filter((b) => b.kind === 'popup' && !b.hidden).map((b) => b.id));
+  const renderedIds = new Set<string>();
+  for (const block of blocks) for (const e of block.elements) if (!e.hidden) renderedIds.add(e.id);
+
+  const opened = new Set<string>();
+  const shown = new Set<string>();
+  const missingTargets: string[] = [];
+  let danglingPopup = false;
+  for (const block of blocks) {
+    for (const e of block.elements) {
+      const it = e.interaction;
+      if (!it) continue;
+      if (it.action === 'openPopup') {
+        if (!it.popupBlockId) continue;
+        if (!popupIds.has(it.popupBlockId)) danglingPopup = true;
+        else if (!e.hidden && it.popupBlockId !== block.id) opened.add(it.popupBlockId);
+      } else if (it.action === 'toggleElements') {
+        const targets = it.targetIds ?? [];
+        if (targets.length === 0 || targets.some((id) => !renderedIds.has(id))) {
+          missingTargets.push(`Target tampil/sembunyi tidak ditemukan pada "${e.label?.trim() || 'Elemen'}"`);
+        }
+        if (!e.hidden) for (const id of targets) if (id !== e.id) shown.add(id);
+      }
+    }
+  }
+
+  const out: string[] = [];
+  for (const block of blocks) {
+    if (block.kind === 'popup' && popupIds.has(block.id) && !opened.has(block.id)) {
+      out.push(`Popup "${block.label?.trim() || 'Popup'}" belum punya pembuka`);
+    }
+  }
+  out.push(...missingTargets);
+  const orphan = blocks.some((b) => b.elements.some((e) => !e.hidden && e.startHidden && !shown.has(e.id)));
+  if (orphan) out.push('Elemen awal tersembunyi tanpa pemicu');
+  if (danglingPopup) out.push('Ada elemen yang membuka popup yang sudah dihapus');
+  return [...new Set(out)];
 }

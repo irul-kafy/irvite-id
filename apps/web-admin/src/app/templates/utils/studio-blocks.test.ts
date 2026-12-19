@@ -541,3 +541,51 @@ test('popup blocks: label, limit, hidden rule, startHidden, popupBlockIds (Fase 
   assert.deepStrictEqual(validateBlocks(withEl(true)), []);
   assert.equal(validateBlocks(withEl('yes')).length, 1);
 });
+
+test('popup rows sort after flow blocks (Fase D2)', async () => {
+  const { blockListOrder } = await import('./studio-blocks');
+  const cover = { ...createBlock('cover'), id: 'c' };
+  const p1 = { ...createBlock('popup'), id: 'p1' };
+  const a = { ...createBlock('custom'), id: 'a' };
+  const p2 = { ...createBlock('popup'), id: 'p2' };
+  const b = { ...createBlock('closing'), id: 'b' };
+  assert.deepStrictEqual(blockListOrder([cover, p1, a, p2, b]).map((x) => x.id), ['c', 'a', 'b', 'p1', 'p2']);
+  const flowOnly = [cover, a, b];
+  assert.deepStrictEqual(blockListOrder(flowOnly).map((x) => x.id), ['c', 'a', 'b']);
+});
+
+test('duplicate section clones a popup with fresh ids and keeps the 5 limit (Fase D2)', async () => {
+  const { duplicateBlock } = await import('./studio-blocks');
+  const cfg = base();
+  const outside = cfg.blocks![1]!;
+  const pop = {
+    ...createBlock('popup'),
+    label: 'Amplop',
+    elements: [
+      el('msg', { startHidden: true }),
+      el('btn', { kind: 'button', interaction: { action: 'toggleElements', targetIds: ['msg', 'far'] } }),
+    ],
+  };
+  const seeded: TemplateConfigV1 = {
+    ...cfg,
+    blocks: cfg.blocks!.map((b) => (b.id === outside.id ? { ...b, elements: [el('far')] } : b)).concat(pop),
+  };
+  const res = duplicateBlock(seeded, pop.id);
+  assert.ok(res.blockId && res.blockId !== pop.id);
+  const dup = res.config.blocks!.find((b) => b.id === res.blockId)!;
+  assert.strictEqual(dup.kind, 'popup');
+  assert.strictEqual(dup.label, 'Amplop (Salinan)');
+  const [msg, btn] = dup.elements;
+  assert.ok(msg!.id !== 'msg' && btn!.id !== 'btn');
+  assert.strictEqual(msg!.startHidden, true);
+  // A target inside the copied block now points at its own copy; one outside keeps its id.
+  assert.deepStrictEqual(btn!.interaction?.targetIds, [msg!.id, 'far']);
+  // The source keeps its own targets.
+  assert.deepStrictEqual(res.config.blocks!.find((b) => b.id === pop.id)!.elements[1]!.interaction?.targetIds, ['msg', 'far']);
+
+  let full = seeded;
+  for (let i = 0; i < 4; i++) full = { ...full, blocks: [...full.blocks!, createBlock('popup')] };
+  const refused = duplicateBlock(full, pop.id);
+  assert.strictEqual(refused.blockId, null);
+  assert.strictEqual(refused.config, full);
+});

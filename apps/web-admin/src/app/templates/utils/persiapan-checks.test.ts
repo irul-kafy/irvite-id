@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { hasOpenCoverButton, interactionWarnings, ornamentCheck } from './persiapan-checks';
+import { hasOpenCoverButton, interactionWarnings, ornamentCheck, popupWarnings } from './persiapan-checks';
 import { createBlock } from './studio-blocks';
 import { createPresetConfig, getPresetIds } from './template-studio-model';
 import type { CanvasElement, TemplateConfigV1 } from './template-studio-model';
@@ -140,4 +140,65 @@ test('interactionWarnings: jumpToBlock to an existing block is fine', () => {
   const coverId = cfg.blocks![0]!.id;
   const withJump = withCoverElements([button({ interaction: { action: 'jumpToBlock', blockId: coverId } })]);
   assert.deepStrictEqual(interactionWarnings({ ...withJump, blocks: [{ ...withJump.blocks![0]!, id: coverId }] }), []);
+});
+
+test('popupWarnings lists unopened popups, missing targets and orphan startHidden elements (Fase D2)', () => {
+  const cfg = withCoverElements([], 2);
+  const pop = (id: string, label: string, elements: CanvasElement[] = []) => ({ ...createBlock('popup'), id, label, elements });
+  const page = (elements: CanvasElement[]) => ({ ...createBlock('custom'), id: 'blk_page', elements });
+  const t = (id: string, extra: Partial<CanvasElement> = {}) => button({ id, kind: 'text', buttonAction: undefined, label: id, ...extra });
+
+  // Clean: every popup opened from outside itself, every target exists, every startHidden element has a trigger.
+  const clean: TemplateConfigV1 = {
+    ...cfg,
+    blocks: [
+      ...cfg.blocks!,
+      page([
+        button({ id: 'open', buttonAction: undefined, interaction: { action: 'openPopup', popupBlockId: 'blk_pop' } }),
+        t('secret', { startHidden: true }),
+        button({ id: 'show', buttonAction: undefined, interaction: { action: 'toggleElements', targetIds: ['secret', 'inpop'] } }),
+      ]),
+      pop('blk_pop', 'Amplop', [t('inpop')]),
+    ],
+  };
+  assert.deepStrictEqual(popupWarnings(clean), []);
+  assert.deepStrictEqual(popupWarnings(withCoverElements([button()], 2)), []);
+
+  const bad: TemplateConfigV1 = {
+    ...cfg,
+    blocks: [
+      ...cfg.blocks!,
+      page([
+        // Target "gone" does not exist; a layer-hidden target never renders either.
+        button({ id: 'b1', label: 'Tombol pesan', buttonAction: undefined, interaction: { action: 'toggleElements', targetIds: ['gone'] } }),
+        button({ id: 'b2', label: 'Tombol kosong', buttonAction: undefined, interaction: { action: 'toggleElements', targetIds: [] } }),
+        button({ id: 'b3', label: 'Tombol layer', buttonAction: undefined, interaction: { action: 'toggleElements', targetIds: ['layerHidden'] } }),
+        t('layerHidden', { hidden: true }),
+        // Hidden and its only trigger is itself.
+        t('self', { startHidden: true, interaction: { action: 'toggleElements', targetIds: ['self'] } }),
+        // Opener of a deleted popup.
+        button({ id: 'b4', buttonAction: undefined, interaction: { action: 'openPopup', popupBlockId: 'blk_gone' } }),
+        // A layer-hidden opener never renders, so it does not count.
+        button({ id: 'b5', hidden: true, buttonAction: undefined, interaction: { action: 'openPopup', popupBlockId: 'blk_p2' } }),
+      ]),
+      // Opened only from inside itself: no way in.
+      pop('blk_p1', 'Amplop', [button({ id: 'in', buttonAction: undefined, interaction: { action: 'openPopup', popupBlockId: 'blk_p1' } })]),
+      pop('blk_p2', '', []),
+    ],
+  };
+  assert.deepStrictEqual(popupWarnings(bad), [
+    'Popup "Amplop" belum punya pembuka',
+    'Popup "Popup" belum punya pembuka',
+    'Target tampil/sembunyi tidak ditemukan pada "Tombol pesan"',
+    'Target tampil/sembunyi tidak ditemukan pada "Tombol kosong"',
+    'Target tampil/sembunyi tidak ditemukan pada "Tombol layer"',
+    'Elemen awal tersembunyi tanpa pemicu',
+    'Ada elemen yang membuka popup yang sudah dihapus',
+  ]);
+});
+
+test('interactionWarnings: a jump to a popup block counts as dangling (popups are not in the flow, Fase D2)', () => {
+  const cfg = withCoverElements([button({ interaction: { action: 'jumpToBlock', blockId: 'blk_pop' } })], 2);
+  const withPopup = { ...cfg, blocks: [...cfg.blocks!, { ...createBlock('popup'), id: 'blk_pop' }] };
+  assert.ok(interactionWarnings(withPopup).includes('Ada elemen yang menuju bagian yang sudah dihapus'));
 });
