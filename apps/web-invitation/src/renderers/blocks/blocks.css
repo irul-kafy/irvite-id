@@ -186,7 +186,7 @@
 
 /* ---- Gerak: enter animations (revision 2) ---- */
 .gt-enter--armed:not(.gt-enter--play) { opacity: 0; }
-.gt-enter--play { animation-duration: 0.8s; animation-timing-function: ease-out; animation-fill-mode: both; }
+.gt-enter--play { animation-duration: var(--gt-enter-dur, 0.8s); animation-timing-function: ease-out; animation-fill-mode: both; }
 .gt-enter--fadeIn.gt-enter--play { animation-name: gtBlkFadeIn; }
 .gt-enter--fadeInUp.gt-enter--play { animation-name: gtBlkFadeInUp; }
 .gt-enter--fadeInDown.gt-enter--play { animation-name: gtBlkFadeInDown; }
@@ -197,15 +197,15 @@
 .gt-enter--backInUp.gt-enter--play { animation-name: gtBlkBackInUp; }
 
 @keyframes gtBlkFadeIn { from { opacity: 0; } to { opacity: 1; } }
-@keyframes gtBlkFadeInUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
-@keyframes gtBlkFadeInDown { from { opacity: 0; transform: translateY(-24px); } to { opacity: 1; transform: none; } }
-@keyframes gtBlkFadeInLeft { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
-@keyframes gtBlkFadeInRight { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+@keyframes gtBlkFadeInUp { from { opacity: 0; transform: translateY(var(--gt-enter-dist, 24px)); } to { opacity: 1; transform: none; } }
+@keyframes gtBlkFadeInDown { from { opacity: 0; transform: translateY(calc(var(--gt-enter-dist, 24px) * -1)); } to { opacity: 1; transform: none; } }
+@keyframes gtBlkFadeInLeft { from { opacity: 0; transform: translateX(calc(var(--gt-enter-dist, 24px) * -1)); } to { opacity: 1; transform: none; } }
+@keyframes gtBlkFadeInRight { from { opacity: 0; transform: translateX(var(--gt-enter-dist, 24px)); } to { opacity: 1; transform: none; } }
 @keyframes gtBlkZoomIn { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
-@keyframes gtBlkRollIn { from { opacity: 0; transform: translateX(-24px) rotate(-120deg); } to { opacity: 1; transform: none; } }
+@keyframes gtBlkRollIn { from { opacity: 0; transform: translateX(calc(var(--gt-enter-dist, 24px) * -1)) rotate(-120deg); } to { opacity: 1; transform: none; } }
 @keyframes gtBlkBackInUp {
-  0% { opacity: 0; transform: translateY(24px) scale(0.7); }
-  60% { opacity: 1; transform: translateY(-6px) scale(1.03); }
+  0% { opacity: 0; transform: translateY(var(--gt-enter-dist, 24px)) scale(0.7); }
+  60% { opacity: 1; transform: translateY(calc(var(--gt-enter-dist, 24px) * -0.25)) scale(1.03); }
   100% { opacity: 1; transform: none; }
 }
 
