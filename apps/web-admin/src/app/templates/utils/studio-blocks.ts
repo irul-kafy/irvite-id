@@ -25,7 +25,8 @@ export type StudioBlockKind =
   | 'guestQr'
   | 'gift'
   | 'wishes'
-  | 'closing';
+  | 'closing'
+  | 'popup';
 
 export interface BlockHeight {
   mode: 'auto' | 'screen' | 'fixed';
@@ -64,6 +65,7 @@ export interface StudioBlock {
 
 export const BLOCK_LIMITS = {
   maxBlocks: 16,
+  maxPopupBlocks: 5,
   maxElementsPerBlock: 40,
   maxElementsTotal: 240,
   maxConfigBytesBlocks: 262144,
@@ -89,7 +91,13 @@ export const BLOCK_KIND_LABELS: Record<StudioBlockKind, string> = {
   gift: 'Hadiah',
   wishes: 'Ucapan',
   closing: 'Penutup',
+  popup: 'Popup',
 };
+
+/** Ids of the non-hidden popup blocks: the only valid targets of an openPopup action. */
+export function popupBlockIds(blocks: readonly Pick<StudioBlock, 'id' | 'kind' | 'hidden'>[]): string[] {
+  return blocks.filter((b) => b.kind === 'popup' && !b.hidden).map((b) => b.id);
+}
 
 /** Indonesian widget names, shared with the Bagian names (same words as the Tambah panel). */
 export const WIDGET_LABELS: Record<CanvasWidgetKey, string> = {
@@ -390,6 +398,9 @@ export function duplicateBlock(
   const source = blocks[idx]!;
   if (source.kind === 'cover') return { config, blockId: null };
   if (blocks.length >= BLOCK_LIMITS.maxBlocks) return { config, blockId: null };
+  if (source.kind === 'popup' && popupBlockIds(blocks).length >= BLOCK_LIMITS.maxPopupBlocks) {
+    return { config, blockId: null };
+  }
 
   const usedWidgets = new Set(widgetsInUse(config));
   const groupRemap = new Map<string, string>();
@@ -567,6 +578,14 @@ export function validateBlocks(config: TemplateConfigV1): string[] {
     errors.push('Bagian Sampul harus ada dan paling atas');
   }
 
+  const popups = blocks.filter((b) => b.kind === 'popup');
+  if (popups.length > BLOCK_LIMITS.maxPopupBlocks) {
+    errors.push(`Maksimal ${BLOCK_LIMITS.maxPopupBlocks} popup`);
+  }
+  if (popups.some((b) => b.hidden === true)) {
+    errors.push('Popup tidak boleh disembunyikan');
+  }
+
   let total = 0;
   const counts = new Map<CanvasWidgetKey, number>();
   let badFixed = false;
@@ -586,6 +605,9 @@ export function validateBlocks(config: TemplateConfigV1): string[] {
         badLibrary = true;
       }
       if (e.interaction !== undefined) errors.push(...interactionErrors(e));
+      if (e.startHidden !== undefined && typeof e.startHidden !== 'boolean') {
+        errors.push(`Pengaturan awal tersembunyi pada elemen "${e.label}" tidak valid`);
+      }
       if (e.kind === 'widget' && e.widgetKey) {
         // Legacy rsvpQr renders as rsvp: count them as one widget.
         const key: CanvasWidgetKey = e.widgetKey === 'rsvpQr' ? 'rsvp' : e.widgetKey;

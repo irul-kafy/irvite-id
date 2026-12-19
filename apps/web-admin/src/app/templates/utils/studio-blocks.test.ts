@@ -515,3 +515,29 @@ test('duplicateBlock keeps jumpToBlock pointing at the original block id', async
   const dup = res.config.blocks!.find((b) => b.id === res.blockId)!;
   assert.strictEqual(dup.elements[0]!.interaction?.blockId, target.id);
 });
+
+test('popup blocks: label, limit, hidden rule, startHidden, popupBlockIds (Fase D2)', async () => {
+  const { popupBlockIds } = await import('./studio-blocks');
+  assert.strictEqual(BLOCK_KIND_LABELS.popup, 'Popup');
+  assert.strictEqual(BLOCK_LIMITS.maxPopupBlocks, 5);
+  assert.deepStrictEqual(createBlock('popup').height, { mode: 'auto' });
+
+  let cfg = base();
+  for (let i = 0; i < 5; i++) cfg = { ...cfg, blocks: [...cfg.blocks!, createBlock('popup')] };
+  assert.deepStrictEqual(validateBlocks(cfg), []);
+  const six = { ...cfg, blocks: [...cfg.blocks!, createBlock('popup')] };
+  assert.ok(validateBlocks(six).includes('Maksimal 5 popup'));
+
+  const pop = createBlock('popup');
+  const hiddenPopup = { ...base(), blocks: [...base().blocks!, { ...pop, hidden: true }] };
+  assert.ok(validateBlocks(hiddenPopup).includes('Popup tidak boleh disembunyikan'));
+  assert.deepStrictEqual(popupBlockIds([pop, { ...pop, id: 'x', hidden: true }, createBlock('custom')]), [pop.id]);
+
+  const withEl = (startHidden: unknown) => {
+    const c = base();
+    const e = { id: 'e1', kind: 'text', label: 'Teks', scope: 'page', x: 0, y: 0, width: 30, zIndex: 1, opacity: 1, startHidden } as unknown as CanvasElement;
+    return { ...c, blocks: c.blocks!.map((b, i) => (i === 1 ? { ...b, elements: [e] } : b)) };
+  };
+  assert.deepStrictEqual(validateBlocks(withEl(true)), []);
+  assert.equal(validateBlocks(withEl('yes')).length, 1);
+});

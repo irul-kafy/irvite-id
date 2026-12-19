@@ -67,6 +67,8 @@ const ACTION_LABELS: Record<InteractionAction, string> = {
   copyText: 'Salin teks',
   zoomPhoto: 'Perbesar foto',
   addToCalendar: 'Simpan ke kalender',
+  openPopup: 'Buka popup',
+  toggleElements: 'Tampilkan atau sembunyikan',
 };
 
 /** Accessible name for the press wrapper: the action, plus the element text when it has one. */

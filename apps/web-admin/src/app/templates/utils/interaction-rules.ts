@@ -1,12 +1,13 @@
 import type { CanvasElement } from './template-studio-model';
 
 /** Same rules as the API DTO/config-validator and the web-invitation normalizer. */
-const ACTIONS = ['openInvitation', 'jumpToBlock', 'openLink', 'whatsapp', 'maps', 'copyText', 'zoomPhoto', 'addToCalendar'] as const;
+const ACTIONS = ['openInvitation', 'jumpToBlock', 'openLink', 'whatsapp', 'maps', 'copyText', 'zoomPhoto', 'addToCalendar', 'openPopup', 'toggleElements'] as const;
 const PRESS_STYLES = ['none', 'shrink', 'brighten', 'shadow'] as const;
 const PRESS_EFFECTS = ['none', 'shake', 'pulse', 'spin', 'bounce'] as const;
 const BLOCK_ID_PATTERN = /^[a-zA-Z0-9_-]{1,80}$/;
 const RAW_PHONE_PATTERN = /^[0-9+()\-\s]{6,25}$/;
 const URL_MAX = 500;
+const TARGET_IDS_MAX = 10;
 const MESSAGE_MAX = 500;
 const QUERY_MAX = 200;
 const TEXT_MAX = 500;
@@ -100,6 +101,23 @@ export function interactionErrors(e: CanvasElement): string[] {
     case 'jumpToBlock': {
       if (i.blockId !== undefined && i.blockId !== '' && (typeof i.blockId !== 'string' || !BLOCK_ID_PATTERN.test(i.blockId))) {
         errors.push(`Tujuan lompat pada elemen "${label}" tidak valid`);
+      }
+      break;
+    }
+    case 'openPopup': {
+      if (i.popupBlockId !== undefined && i.popupBlockId !== '' && (typeof i.popupBlockId !== 'string' || !BLOCK_ID_PATTERN.test(i.popupBlockId))) {
+        errors.push(`Popup yang dibuka elemen "${label}" tidak valid`);
+      }
+      break;
+    }
+    case 'toggleElements': {
+      const ids = i.targetIds;
+      if (ids !== undefined) {
+        if (!Array.isArray(ids) || ids.length > TARGET_IDS_MAX) {
+          errors.push(`Elemen "${label}" bisa menampilkan atau menyembunyikan maksimal ${TARGET_IDS_MAX} elemen`);
+        } else if (ids.some((id) => typeof id !== 'string' || !BLOCK_ID_PATTERN.test(id))) {
+          errors.push(`Target tampil/sembunyi pada elemen "${label}" tidak valid`);
+        }
       }
       break;
     }

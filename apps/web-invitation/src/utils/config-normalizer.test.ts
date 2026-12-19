@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import test from 'node:test';
 import assert from 'node:assert';
-import { normalizeConfig, isHexColorWithAlpha, normalizeInteraction } from './config-normalizer';
+import { normalizeConfig, isHexColorWithAlpha, normalizeInteraction, popupBlockIds } from './config-normalizer';
 import type { StudioBlock } from '../preview/preview-types';
 
 test('normalizeConfig', async (t) => {
@@ -504,5 +504,84 @@ test('normalizeInteraction', async (t) => {
     const els = (config.blocks as any)?.find((b: any) => b.id === 'b1')?.elements ?? [];
     assert.deepStrictEqual(els.find((e: any) => e.id === 'e1')?.interaction, { action: 'maps', query: 'Bandung' });
     assert.strictEqual(els.find((e: any) => e.id === 'e2')?.interaction, undefined);
+  });
+});
+
+test('Fase D2 normalizer: popup blocks, startHidden, openPopup, toggleElements', async (t) => {
+  const cfg = (blocks: unknown[], renderRevision: 1 | 2 = 2) =>
+    normalizeConfig({ version: 1, renderRevision, layoutMode: 'blocks', blocks });
+  const cover = { id: 'cover', kind: 'cover', label: 'Sampul', height: { mode: 'screen' }, elements: [] };
+  const popup = (id: string, extra: Record<string, unknown> = {}) =>
+    ({ id, kind: 'popup', label: 'Popup', height: { mode: 'auto' }, elements: [], ...extra });
+  const elementOf = (config: any, blockId: string, elId: string) =>
+    config.blocks.find((b: any) => b.id === blockId).elements.find((e: any) => e.id === elId);
+
+  await t.test('keeps a valid openPopup', () => {
+    const config = cfg([
+      { ...cover, elements: [{ id: 'b1', kind: 'button', interaction: { action: 'openPopup', popupBlockId: 'pop' } }] },
+      popup('pop'),
+    ]);
+    assert.deepStrictEqual(elementOf(config, 'cover', 'b1').interaction, { action: 'openPopup', popupBlockId: 'pop' });
+  });
+
+  await t.test('drops openPopup whose popupBlockId is not a popup block', () => {
+    const config = cfg([
+      { ...cover, elements: [
+        { id: 'b1', kind: 'button', interaction: { action: 'openPopup', popupBlockId: 'cover' } },
+        { id: 'b2', kind: 'button', interaction: { action: 'openPopup', popupBlockId: 'missing' } },
+        { id: 'b3', kind: 'button', interaction: { action: 'openPopup', popupBlockId: '' } },
+        { id: 'b4', kind: 'button', interaction: { action: 'openPopup', popupBlockId: 'a b' } },
+      ] },
+      popup('pop'),
+    ]);
+    for (const id of ['b1', 'b2', 'b3', 'b4']) assert.strictEqual(elementOf(config, 'cover', id).interaction, undefined);
+  });
+
+  await t.test('drops toggleElements with no valid targetIds', () => {
+    const config = cfg([
+      { ...cover, elements: [
+        { id: 'a', kind: 'button', interaction: { action: 'toggleElements', targetIds: [] } },
+        { id: 'b', kind: 'button', interaction: { action: 'toggleElements' } },
+        { id: 'c', kind: 'button', interaction: { action: 'toggleElements', targetIds: ['a b', 7, ''] } },
+        { id: 'd', kind: 'button', interaction: { action: 'toggleElements', targetIds: ['x', 'a b', 'x', 'y'] } },
+      ] },
+    ]);
+    for (const id of ['a', 'b', 'c']) assert.strictEqual(elementOf(config, 'cover', id).interaction, undefined);
+    assert.deepStrictEqual(elementOf(config, 'cover', 'd').interaction, { action: 'toggleElements', targetIds: ['x', 'y'] });
+  });
+
+  await t.test('caps toggleElements at 10 targets', () => {
+    const targetIds = Array.from({ length: 14 }, (_, i) => `e${i}`);
+    const r = normalizeInteraction({ action: 'toggleElements', targetIds }, 'button');
+    assert.strictEqual(r?.targetIds?.length, 10);
+  });
+
+  await t.test('keeps startHidden only when revision is 2', () => {
+    const blocks = [{ ...cover, elements: [{ id: 'e', kind: 'text', startHidden: true }, { id: 'f', kind: 'text', startHidden: 'yes' }] }];
+    assert.strictEqual(elementOf(cfg(blocks, 2), 'cover', 'e').startHidden, true);
+    assert.strictEqual(elementOf(cfg(blocks, 2), 'cover', 'f').startHidden, undefined);
+    assert.strictEqual(elementOf(cfg(blocks, 1), 'cover', 'e').startHidden, undefined);
+  });
+
+  await t.test('forces popup block height to auto when unset', () => {
+    const config = cfg([cover, { id: 'pop', kind: 'popup', label: 'P', elements: [] }]);
+    assert.deepStrictEqual(config.blocks?.find((b) => b.id === 'pop')?.height, { mode: 'auto' });
+  });
+
+  await t.test('popup is never hidden and at most 5 popups survive', () => {
+    const config = cfg([cover, popup('p0', { hidden: true }), ...[1, 2, 3, 4, 5].map((i) => popup(`p${i}`))]);
+    assert.strictEqual(config.blocks?.find((b) => b.id === 'p0')?.hidden, false);
+    assert.strictEqual(config.blocks?.filter((b) => b.kind === 'popup').length, 5);
+  });
+
+  await t.test('popupBlockIds lists non-hidden popup blocks only', () => {
+    assert.deepStrictEqual(
+      popupBlockIds([
+        { id: 'a', kind: 'popup' },
+        { id: 'b', kind: 'custom' },
+        { id: 'c', kind: 'popup', hidden: true },
+      ]),
+      ['a'],
+    );
   });
 });

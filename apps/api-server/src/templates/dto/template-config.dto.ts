@@ -348,6 +348,8 @@ export const INTERACTION_ACTIONS = [
   'copyText',
   'zoomPhoto',
   'addToCalendar',
+  'openPopup',
+  'toggleElements',
 ] as const;
 
 export type InteractionActionKey = (typeof INTERACTION_ACTIONS)[number];
@@ -362,6 +364,21 @@ export class ElementInteractionDto {
   @MaxLength(80)
   @Matches(/^[a-zA-Z0-9_-]{0,80}$/)
   blockId?: string;
+
+  /** openPopup: id of a popup block (empty while unfinished). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  @Matches(/^[a-zA-Z0-9_-]{0,80}$/)
+  popupBlockId?: string;
+
+  /** toggleElements: ids of the elements to show/hide (1 to 10 once finished). */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  @Matches(/^[a-zA-Z0-9_-]{1,80}$/, { each: true })
+  targetIds?: string[];
 
   @IsOptional()
   @IsString()
@@ -479,6 +496,11 @@ export class CanvasElementDto {
   @IsOptional()
   @IsBoolean()
   hidden?: boolean;
+
+  /** Blocks mode: the element starts hidden until a toggleElements action shows it. */
+  @IsOptional()
+  @IsBoolean()
+  startHidden?: boolean;
 
   @IsOptional()
   @IsBoolean()
@@ -887,6 +909,7 @@ export class StudioBlockDto {
     'gift',
     'wishes',
     'closing',
+    'popup',
   ])
   kind:
     | 'cover'
@@ -900,7 +923,8 @@ export class StudioBlockDto {
     | 'guestQr'
     | 'gift'
     | 'wishes'
-    | 'closing';
+    | 'closing'
+    | 'popup';
 
   @IsString()
   @MaxLength(80)

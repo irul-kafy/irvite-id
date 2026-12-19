@@ -13,7 +13,7 @@ import type { StudioBlock } from '../../utils/studio-blocks';
 export type InteractionChoice = InteractionAction | 'none';
 export type InteractionChange = Partial<Omit<ElementInteraction, 'action'>> & { action?: InteractionChoice };
 
-type ParamKey = 'blockId' | 'url' | 'phone' | 'message' | 'query' | 'text';
+type ParamKey = 'blockId' | 'popupBlockId' | 'url' | 'phone' | 'message' | 'query' | 'text';
 
 const PARAMS_BY_ACTION: Record<InteractionAction, readonly ParamKey[]> = {
   openInvitation: [],
@@ -24,6 +24,8 @@ const PARAMS_BY_ACTION: Record<InteractionAction, readonly ParamKey[]> = {
   copyText: ['text'],
   zoomPhoto: [],
   addToCalendar: [],
+  openPopup: ['popupBlockId'],
+  toggleElements: [],
 };
 
 const ACTION_OPTIONS: ReadonlyArray<{ id: InteractionChoice; label: string }> = [
@@ -63,6 +65,8 @@ export const ACTION_HELP: Record<InteractionChoice, string> = {
   copyText: 'Menyalin teks ke papan klip tamu, misalnya nomor rekening.',
   zoomPhoto: 'Menampilkan foto ini dalam ukuran besar.',
   addToCalendar: 'Mengunduh jadwal acara ke kalender tamu.',
+  openPopup: 'Membuka popup di atas undangan.',
+  toggleElements: 'Menampilkan atau menyembunyikan elemen yang dipilih.',
 };
 
 /** Interactions never go on widgets (own controls) or videos (own play button). */
@@ -90,6 +94,9 @@ export function interactionPatch(
   for (const key of PARAMS_BY_ACTION[action]) {
     const v = merged[key];
     if (typeof v === 'string' && v !== '') out[key] = v;
+  }
+  if (action === 'toggleElements' && Array.isArray(merged.targetIds) && merged.targetIds.length > 0) {
+    out.targetIds = merged.targetIds;
   }
   if (merged.press && merged.press !== 'none') out.press = merged.press;
   if (merged.pressEffect && merged.pressEffect !== 'none') out.pressEffect = merged.pressEffect;
