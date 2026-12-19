@@ -621,3 +621,17 @@ test('addBlock keeps flow blocks before popups, even when a popup is selected (F
   const pop2 = addBlock(afterPopup.config, 'popup', coverId);
   assert.strictEqual(ids(pop2.config).at(-1), pop2.blockId);
 });
+
+test('validateBlocks reports text style errors', () => {
+  const cfg = base();
+  const bad = { ...cfg, renderRevision: 2 as const, blocks: [cfg.blocks![0], { ...cfg.blocks![1], elements: [el('t1', { lineHeight: 5 })] }] };
+  assert.strictEqual(validateBlocks(bad).length, 1);
+});
+
+test('validateBlocks unchanged for configs without text style fields', () => {
+  const cfg = base();
+  const ok = { ...cfg, renderRevision: 2 as const, blocks: [cfg.blocks![0], { ...cfg.blocks![1], elements: [el('t1', { fontSizePx: 120 })] }] };
+  assert.deepStrictEqual(validateBlocks(ok), []);
+  const rev1 = { ...ok, renderRevision: 1 as const };
+  assert.strictEqual(validateBlocks(rev1).length, 1);
+});

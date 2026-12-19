@@ -220,6 +220,20 @@ export interface CanvasElement {
   color?: string;
   bgColor?: string;
   textEffect?: 'none' | 'shadow' | 'lift' | 'hollow' | 'outline' | 'echo' | 'neon' | 'bg';
+  /** Text style (Fase E1, text elements, revision 2 only). -5..40 px. */
+  letterSpacingPx?: number;
+  /** 0.8..3 (renderer default 1.35). */
+  lineHeight?: number;
+  textTransform?: 'none' | 'uppercase' | 'lowercase' | 'capitalize';
+  textDecoration?: 'none' | 'underline' | 'line-through';
+  /** `#RRGGBB` or `#RRGGBBAA`. Only renders while `textEffect` is none/absent. */
+  textShadowColor?: string;
+  /** -50..50 */
+  textShadowX?: number;
+  /** -50..50 */
+  textShadowY?: number;
+  /** 0..80 */
+  textShadowBlur?: number;
   frameShape?: 'none' | 'arch' | 'circle' | 'square' | 'rounded';
   /** Photo corner radius in px (0..200, default 16). */
   cornerRadiusPx?: number;
