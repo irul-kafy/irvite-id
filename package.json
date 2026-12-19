@@ -15,7 +15,7 @@
     "schema:report": "node scripts/schema-sync.cjs --report",
     "test:smoke": "node apps/api-server/scripts/smoke-local.cjs",
     "test:smoke:unit": "node --test apps/api-server/scripts/smoke-local.test.cjs",
-    "test:tooling": "node --test apps/api-server/scripts/tooling-dependencies.test.cjs",
+    "test:tooling": "node --test apps/api-server/scripts/tooling-dependencies.test.cjs packages/database/scripts/local-db-guard.test.cjs",
     "test:visual": "playwright test"
   },
   "devDependencies": {

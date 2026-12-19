@@ -1,4 +1,14 @@
 const { PrismaClient } = require('@prisma/client');
+// Hard guard: this script WRITES to the database. It only runs against a
+// local DB (localhost/127.0.0.1) with CONFIRM_LOCAL_DB=yes. See local-db-guard.cjs.
+const { assertLocalDatabase } = require(require('path').resolve(__dirname, 'local-db-guard.cjs'));
+try {
+  assertLocalDatabase({ scriptName: 'delete-old-templates.cjs' });
+} catch (err) {
+  console.error(err.message);
+  process.exit(1);
+}
+
 const prisma = new PrismaClient();
 
 async function run() {
