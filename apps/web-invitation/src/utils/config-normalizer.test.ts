@@ -77,7 +77,7 @@ test('normalizeConfig', async (t) => {
       ],
       sampleData: { partnerOneName: 'A' },
     };
-    const base = { label: 'Elemen', scope: 'cover', positionMode: 'free', x: 50, y: 30, width: 60, zIndex: 5, opacity: 1, rotation: 0, flipX: false, flipY: false, hidden: false, locked: false, buttonAction: 'none', fontFamily: 'body', fontSizePx: 16, fontWeight: 'normal', fontStyle: 'normal', textAlign: 'center', textEffect: 'none', frameShape: 'none', shadow: 'none', enterTrigger: 'open', enterEffect: 'fadeIn', enterDelaySec: 0, animation: 'none', durationSec: 6 };
+    const base = { label: 'Elemen', scope: 'cover', positionMode: 'free', x: 50, y: 30, width: 60, zIndex: 5, opacity: 1, rotation: 0, flipX: false, flipY: false, hidden: false, locked: false, buttonAction: 'none', fontFamily: 'body', fontSizePx: 16, fontWeight: 'normal', fontStyle: 'normal', textAlign: 'center', textEffect: 'none', frameShape: 'none', shadow: 'none', enterTrigger: 'open', enterEffect: 'fadeIn', enterDelaySec: 0, enterDurationSec: 0.8, enterDistancePx: 24, animation: 'none', durationSec: 6 };
     const expected = {
       version: 1,
       theme: { primaryColor: '#1c1917', secondaryColor: '#78716c', backgroundColor: '#fafaf9', textColor: '#1c1917' },
