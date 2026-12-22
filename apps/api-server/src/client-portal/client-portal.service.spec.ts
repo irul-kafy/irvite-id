@@ -7,7 +7,7 @@ import {
   ConflictException,
   Logger,
 } from '@nestjs/common';
-import { InvitationStatus } from '@prisma/client';
+import { InvitationStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import {
   ClientPortalService,
@@ -46,7 +46,9 @@ describe('ClientPortalService', () => {
       findFirst: jest.Mock;
       delete: jest.Mock;
     };
+    $transaction: jest.Mock;
   };
+  let mockTx: { $queryRaw: jest.Mock; guest: unknown };
 
   const mockCreatedAt = new Date('2026-06-01T10:00:00.000Z');
   const storedClientKey = 'a1b2c3d4e5f60718293a4b5c';
@@ -90,7 +92,16 @@ describe('ClientPortalService', () => {
         findFirst: jest.fn(),
         delete: jest.fn(),
       },
+      $transaction: jest.fn(),
     };
+    // Transaction client shares the guest mocks and records the order row lock.
+    mockTx = {
+      $queryRaw: jest.fn().mockResolvedValue([{ id: 'order-1' }]),
+      guest: prisma.guest,
+    };
+    prisma.$transaction.mockImplementation((cb: (tx: unknown) => unknown) =>
+      Promise.resolve(cb(mockTx)),
+    );
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -162,10 +173,12 @@ describe('ClientPortalService', () => {
         '../../../../packages/database/prisma/migrations/20261127105500_reconcile_audit_table_client_key_v2_and_walkin/migration.sql',
       );
       const sql = fs.readFileSync(migrationPath, 'utf8');
-      expect(sql).toContain('CREATE TABLE IF NOT EXISTS `guests_migration_audit`');
+      expect(sql).toContain(
+        'CREATE TABLE IF NOT EXISTS `guests_migration_audit`',
+      );
       expect(sql).toContain('^[0-9a-f]{12}1[0-9a-f]{3}[89ab][0-9a-f]{7}$');
       expect(sql).toContain("JSON_SET(`content`, '$.clientKeyVersion', 2)");
-      expect(sql).toContain("SET g.`is_walk_in` = true");
+      expect(sql).toContain('SET g.`is_walk_in` = true');
     });
   });
 
@@ -598,7 +611,9 @@ describe('ClientPortalService', () => {
           name: 'Tamu ke-51',
           maxPax: 1,
         }),
-      ).rejects.toThrow(/hingga 50 undangan \(1 undangan bisa untuk keluarga\)/);
+      ).rejects.toThrow(
+        /hingga 50 undangan \(1 undangan bisa untuk keluarga\)/,
+      );
 
       // Event without an order allows > 50 guests up to MAX_PORTAL_GUESTS_PER_EVENT (2000)
       prisma.event.findUnique.mockResolvedValue({
@@ -630,6 +645,142 @@ describe('ClientPortalService', () => {
         maxPax: 1,
       });
       expect(created.id).toBe('g-51');
+    });
+
+    it('counts and inserts under the order row lock in one transaction when the event has a package quota (P20)', async () => {
+      prisma.event.findUnique.mockResolvedValue({
+        ...mockEvent,
+        order: {
+          packageCode: 'SACRED',
+          options: { entitlements: { maxGuests: 50 } },
+        },
+      });
+      prisma.guest.count.mockResolvedValue(49);
+      prisma.guest.create.mockResolvedValue({
+        id: 'g-50',
+        name: 'Tamu ke-50',
+        category: 'REGULAR',
+        phoneNumber: null,
+        email: null,
+        tableNumber: null,
+        maxPax: 1,
+        customGreeting: null,
+        createdAt: new Date(),
+      });
+      prisma.invitation.create.mockResolvedValue({
+        id: 'inv-50',
+        uniqueCode: 'code-50',
+        status: InvitationStatus.PENDING,
+        rsvpPax: null,
+        updatedAt: new Date(),
+      });
+
+      const created = await service.addGuest(mockEvent.id, storedClientKey, {
+        name: 'Tamu ke-50',
+      });
+
+      expect(created.id).toBe('g-50');
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(prisma.$transaction.mock.calls[0][1]).toEqual({
+        timeout: 30000,
+        maxWait: 5000,
+      });
+      expect(mockTx.$queryRaw).toHaveBeenCalledTimes(1);
+      const lockOrder = mockTx.$queryRaw.mock.invocationCallOrder[0];
+      const lastCount =
+        prisma.guest.count.mock.invocationCallOrder[
+          prisma.guest.count.mock.invocationCallOrder.length - 1
+        ];
+      const createOrder = prisma.guest.create.mock.invocationCallOrder[0];
+      expect(lockOrder).toBeLessThan(lastCount);
+      expect(lastCount).toBeLessThan(createOrder);
+    });
+
+    it('rejects when the recount under the lock shows the quota was filled by a concurrent writer, without inserting', async () => {
+      prisma.event.findUnique.mockResolvedValue({
+        ...mockEvent,
+        order: {
+          packageCode: 'SACRED',
+          options: { entitlements: { maxGuests: 50 } },
+        },
+      });
+      // Early check sees a free slot; the locked recount sees the slot taken.
+      prisma.guest.count.mockResolvedValueOnce(49).mockResolvedValueOnce(50);
+
+      await expect(
+        service.addGuest(mockEvent.id, storedClientKey, {
+          name: 'Tamu Balapan',
+        }),
+      ).rejects.toThrow(
+        /hingga 50 undangan \(1 undangan bisa untuk keluarga\)/,
+      );
+      expect(mockTx.$queryRaw).toHaveBeenCalledTimes(1);
+      expect(prisma.guest.create).not.toHaveBeenCalled();
+      expect(prisma.invitation.create).not.toHaveBeenCalled();
+    });
+
+    it('maps a phone unique violation raised inside the locked transaction to ConflictException', async () => {
+      prisma.event.findUnique.mockResolvedValue({
+        ...mockEvent,
+        order: {
+          packageCode: 'SACRED',
+          options: { entitlements: { maxGuests: 50 } },
+        },
+      });
+      prisma.guest.create.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('dup', {
+          code: 'P2002',
+          clientVersion: 'test',
+        }),
+      );
+
+      await expect(
+        service.addGuest(mockEvent.id, storedClientKey, {
+          name: 'Tamu Dobel',
+          phoneNumber: '081234567891',
+        }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('does not open a transaction or lock for CREW_VENDOR or events without an order', async () => {
+      prisma.guest.create.mockResolvedValue({
+        id: 'g-x',
+        name: 'X',
+        category: 'REGULAR',
+        phoneNumber: null,
+        email: null,
+        tableNumber: null,
+        maxPax: 1,
+        customGreeting: null,
+        createdAt: new Date(),
+      });
+      prisma.invitation.create.mockResolvedValue({
+        id: 'inv-x',
+        uniqueCode: 'code-x',
+        status: InvitationStatus.PENDING,
+        rsvpPax: null,
+        updatedAt: new Date(),
+      });
+
+      prisma.event.findUnique.mockResolvedValue({
+        ...mockEvent,
+        order: {
+          packageCode: 'SACRED',
+          options: { entitlements: { maxGuests: 50 } },
+        },
+      });
+      await service.addGuest(mockEvent.id, storedClientKey, {
+        name: 'Vendor',
+        category: 'CREW_VENDOR',
+      });
+
+      prisma.event.findUnique.mockResolvedValue({ ...mockEvent, order: null });
+      await service.addGuest(mockEvent.id, storedClientKey, {
+        name: 'No order',
+      });
+
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(mockTx.$queryRaw).not.toHaveBeenCalled();
     });
 
     it('rejects write operations when event is ARCHIVED or expired', async () => {
