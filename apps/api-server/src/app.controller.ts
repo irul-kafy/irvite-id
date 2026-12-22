@@ -25,10 +25,13 @@ export class AppController {
 
   @Public()
   @Get('version')
-  getVersion(): { version: string; timestamp: string } {
+  getVersion(): { version: string; timestamp: string; deploymentId?: string } {
+    const commitSha = process.env.VERCEL_GIT_COMMIT_SHA;
+    const deploymentId = process.env.VERCEL_DEPLOYMENT_ID;
     return {
-      version: '1.0.2-portal-fix',
-      timestamp: '2026-11-12T11:25:00Z',
+      version: commitSha || '1.0.2-portal-fix',
+      timestamp: commitSha ? new Date().toISOString() : '2026-11-12T11:25:00Z',
+      ...(deploymentId ? { deploymentId } : {}),
     };
   }
 }

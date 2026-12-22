@@ -7,6 +7,7 @@ import { PrismaService } from './database/prisma.service';
 describe('AppController', () => {
   let appController: AppController;
   let queryRaw: jest.Mock;
+  const originalEnv = { ...process.env };
 
   beforeEach(async () => {
     queryRaw = jest.fn();
@@ -30,6 +31,10 @@ describe('AppController', () => {
     it('should return "API is running"', () => {
       expect(appController.getHealth()).toBe('API is running');
     });
+  });
+
+  afterEach(() => {
+    process.env = { ...originalEnv };
   });
 
   describe('GET /health/db', () => {
@@ -56,6 +61,35 @@ describe('AppController', () => {
       queryRaw.mockRejectedValue(new Error('secret-host.internal:3306'));
       const error = await appController.getDatabaseHealth().catch((e) => e);
       expect(JSON.stringify(error.getResponse())).not.toContain('secret-host');
+    });
+  });
+
+  describe('GET /health/version', () => {
+    it('returns the Vercel commit sha and deployment id when present', () => {
+      process.env.VERCEL_GIT_COMMIT_SHA = 'abc123def';
+      process.env.VERCEL_DEPLOYMENT_ID = 'dpl_xyz';
+      const result = appController.getVersion();
+      expect(result.version).toBe('abc123def');
+      expect(result.deploymentId).toBe('dpl_xyz');
+      expect(Number.isNaN(Date.parse(result.timestamp))).toBe(false);
+    });
+
+    it('falls back to the existing values outside Vercel', () => {
+      delete process.env.VERCEL_GIT_COMMIT_SHA;
+      delete process.env.VERCEL_DEPLOYMENT_ID;
+      expect(appController.getVersion()).toEqual({
+        version: '1.0.2-portal-fix',
+        timestamp: '2026-11-12T11:25:00Z',
+      });
+    });
+
+    it('exposes no other environment values', () => {
+      process.env.VERCEL_GIT_COMMIT_SHA = 'abc123def';
+      process.env.JWT_SECRET = 'should-not-appear';
+      expect(Object.keys(appController.getVersion()).sort()).toEqual([
+        'timestamp',
+        'version',
+      ]);
     });
   });
 });
