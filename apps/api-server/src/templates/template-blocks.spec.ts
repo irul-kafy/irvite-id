@@ -1453,3 +1453,122 @@ describe('text style fields (Fase E1)', () => {
     accepted(blocksConfig());
   });
 });
+
+describe('Detail Acara optional (Fase E3)', () => {
+  const section = (id: string, order: number, enabled = true) => ({
+    id,
+    enabled,
+    order,
+    variant: 'default',
+  });
+  const cover = () => blocksConfig().blocks[0];
+  const passes = (cfg: unknown) => {
+    expect(dtoErrors(cfg)).toEqual([]);
+    expect(() => validateTemplateConfig(toDto(cfg))).not.toThrow();
+  };
+
+  it('rev 2 blocks may omit or disable eventDetails section', () => {
+    passes(blocksConfig({ renderRevision: 2, sections: [] }));
+    passes(
+      blocksConfig({
+        renderRevision: 2,
+        sections: [section('eventDetails', 1, false)],
+      }),
+    );
+    passes(
+      blocksConfig({
+        renderRevision: 2,
+        sections: [section('greeting', 1)],
+      }),
+    );
+  });
+
+  it('rev 2 blocks without an eventDetails block or widget pass', () => {
+    passes(blocksConfig({ renderRevision: 2, blocks: [cover()] }));
+    passes(
+      blocksConfig({
+        renderRevision: 2,
+        blocks: [
+          cover(),
+          {
+            id: 'blk_c',
+            kind: 'custom',
+            label: 'Bagian',
+            height: { mode: 'auto' },
+            elements: [
+              el('w', {
+                kind: 'widget',
+                widgetKey: 'countdown',
+                positionMode: 'flow',
+              }),
+            ],
+          },
+        ],
+      }),
+    );
+  });
+
+  it('rev 1 and legacy still require eventDetails', () => {
+    for (const rev of [{}, { renderRevision: 1 }]) {
+      expect(() =>
+        validateTemplateConfig(toDto(blocksConfig({ ...rev, sections: [] }))),
+      ).toThrow('The eventDetails section must be present');
+      expect(() =>
+        validateTemplateConfig(
+          toDto(
+            blocksConfig({
+              ...rev,
+              sections: [section('eventDetails', 1, false)],
+            }),
+          ),
+        ),
+      ).toThrow('The eventDetails section must be enabled');
+    }
+  });
+
+  it('rev 2 still rejects a second eventDetails widget', () => {
+    const widgetBlock = (id: string) => ({
+      id,
+      kind: 'custom',
+      label: 'Bagian',
+      height: { mode: 'auto' },
+      elements: [
+        el(`${id}_w`, {
+          kind: 'widget',
+          widgetKey: 'eventDetails',
+          positionMode: 'flow',
+        }),
+      ],
+    });
+    const cfg = blocksConfig({
+      renderRevision: 2,
+      blocks: [cover(), widgetBlock('b1'), widgetBlock('b2')],
+    });
+    expect(() => validateTemplateConfig(toDto(cfg))).toThrow(
+      'Widget eventDetails can be used only once',
+    );
+  });
+
+  it('rev 2 still rejects duplicate section ids and orders', () => {
+    expect(() =>
+      validateTemplateConfig(
+        toDto(
+          blocksConfig({
+            renderRevision: 2,
+            sections: [section('greeting', 1), section('greeting', 2)],
+          }),
+        ),
+      ),
+    ).toThrow('Duplicate section ID found: greeting');
+    expect(() =>
+      validateTemplateConfig(
+        toDto(
+          blocksConfig({
+            renderRevision: 2,
+            sections: [section('greeting', 1), section('rsvp', 1)],
+          }),
+        ),
+      ),
+    ).toThrow('Duplicate section order found: 1');
+  });
+});

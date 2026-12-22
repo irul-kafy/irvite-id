@@ -399,12 +399,17 @@ export function validateTemplateConfig(config: TemplateConfigDto): void {
     }
   }
 
-  if (!hasEventDetails) {
-    throw new BadRequestException('The eventDetails section must be present');
-  }
+  // Revision 2 blocks may drop Detail Acara; revision 1 and legacy keep it required.
+  const eventDetailsOptional = isBlocks && config.renderRevision === 2;
 
-  if (!isEventDetailsEnabled) {
-    throw new BadRequestException('The eventDetails section must be enabled');
+  if (!eventDetailsOptional) {
+    if (!hasEventDetails) {
+      throw new BadRequestException('The eventDetails section must be present');
+    }
+
+    if (!isEventDetailsEnabled) {
+      throw new BadRequestException('The eventDetails section must be enabled');
+    }
   }
 
   if (isBlocks) {
