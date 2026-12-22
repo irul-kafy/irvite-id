@@ -770,27 +770,41 @@ export class InvitationsService {
 
     let created = 0;
     let failed = 0;
-    const BATCH_SIZE = 25;
+    let skipped = 0;
+    const BATCH_SIZE = 200;
 
     for (let i = 0; i < guestsWithoutInvitation.length; i += BATCH_SIZE) {
       const batch = guestsWithoutInvitation.slice(i, i + BATCH_SIZE);
-      for (const guest of batch) {
-        try {
-          await this.createInvitationWithRetry(this.prisma, {
+      try {
+        // guestId is unique, so skipDuplicates only drops guests that got an
+        // invitation from another request after the read above.
+        const result = await this.prisma.invitation.createMany({
+          data: batch.map((guest) => ({
             eventId,
             guestId: guest.id,
-          });
-          created++;
-        } catch {
-          failed++;
-        }
+            uniqueCode: this.generateSecureCode(),
+          })),
+          skipDuplicates: true,
+        });
+        created += result.count;
+        skipped += batch.length - result.count;
+      } catch (error: unknown) {
+        failed += batch.length;
+        this.logger.warn(
+          `Bulk invitation create failed for ${batch.length} guests of event ${eventId}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
       }
     }
+
+    // Skipped guests already have an invitation now, so they count as existing.
+    const alreadyExistingTotal = alreadyExisting + skipped;
 
     return {
       totalGuests,
       created,
-      alreadyExisting,
+      alreadyExisting: alreadyExistingTotal,
       failed,
     };
   }

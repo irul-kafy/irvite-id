@@ -184,20 +184,29 @@ export class ClientPortalService {
     }
 
     let createdCount = 0;
-    for (const g of guestsWithoutInvitation) {
+    const BATCH_SIZE = 200;
+    for (let i = 0; i < guestsWithoutInvitation.length; i += BATCH_SIZE) {
+      const batch = guestsWithoutInvitation.slice(i, i + BATCH_SIZE);
       try {
-        const uniqueCode = crypto.randomBytes(16).toString('base64url');
-        await this.prisma.invitation.create({
-          data: {
+        // guestId is unique: skipDuplicates drops guests that already got an
+        // invitation from a concurrent sync, and only real inserts are counted.
+        const result = await this.prisma.invitation.createMany({
+          data: batch.map((g) => ({
             eventId,
             guestId: g.id,
-            uniqueCode,
+            uniqueCode: crypto.randomBytes(16).toString('base64url'),
             status: InvitationStatus.PENDING,
-          },
+          })),
+          skipDuplicates: true,
         });
-        createdCount++;
-      } catch {
-        // ignore transient duplicate
+        createdCount += result.count;
+      } catch (error: unknown) {
+        // Left uncreated on purpose: the next sync picks these guests up again.
+        this.logger.warn(
+          `syncMissingInvitations failed for ${batch.length} guests of event ${eventId}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
       }
     }
 

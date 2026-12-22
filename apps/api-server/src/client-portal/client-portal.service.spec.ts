@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   BadRequestException,
   ConflictException,
+  Logger,
 } from '@nestjs/common';
 import { InvitationStatus } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
@@ -35,6 +36,7 @@ describe('ClientPortalService', () => {
     };
     invitation: {
       create: jest.Mock;
+      createMany: jest.Mock;
       findFirst: jest.Mock;
       update: jest.Mock;
     };
@@ -78,6 +80,7 @@ describe('ClientPortalService', () => {
       },
       invitation: {
         create: jest.fn(),
+        createMany: jest.fn(),
         findFirst: jest.fn(),
         update: jest.fn(),
       },
@@ -321,14 +324,77 @@ describe('ClientPortalService', () => {
         { id: 'g-missing-1' },
         { id: 'g-missing-2' },
       ]);
-      prisma.invitation.create.mockResolvedValue({ id: 'inv-gen' });
+      prisma.invitation.createMany.mockResolvedValue({ count: 2 });
 
       const res = await service.syncMissingInvitations(
         mockEvent.id,
         storedClientKey,
       );
       expect(res.createdCount).toBe(2);
-      expect(prisma.invitation.create).toHaveBeenCalledTimes(2);
+      expect(prisma.invitation.createMany).toHaveBeenCalledTimes(1);
+      const arg = prisma.invitation.createMany.mock.calls[0][0];
+      expect(arg.skipDuplicates).toBe(true);
+      expect(arg.data).toEqual([
+        {
+          eventId: mockEvent.id,
+          guestId: 'g-missing-1',
+          uniqueCode: expect.any(String),
+          status: InvitationStatus.PENDING,
+        },
+        {
+          eventId: mockEvent.id,
+          guestId: 'g-missing-2',
+          uniqueCode: expect.any(String),
+          status: InvitationStatus.PENDING,
+        },
+      ]);
+      expect(arg.data[0].uniqueCode).not.toEqual(arg.data[1].uniqueCode);
+      expect(prisma.invitation.create).not.toHaveBeenCalled();
+    });
+
+    it('syncMissingInvitations writes 450 guests as 3 createMany chunks and counts only rows really created', async () => {
+      prisma.event.findUnique.mockResolvedValue(mockEvent);
+      prisma.guest.findMany.mockResolvedValueOnce(
+        Array.from({ length: 450 }, (_, i) => ({ id: `g-${i}` })),
+      );
+      // skipDuplicates dropped 5 rows of the first chunk (created concurrently)
+      prisma.invitation.createMany
+        .mockResolvedValueOnce({ count: 195 })
+        .mockResolvedValueOnce({ count: 200 })
+        .mockResolvedValueOnce({ count: 50 });
+
+      const res = await service.syncMissingInvitations(
+        mockEvent.id,
+        storedClientKey,
+      );
+      expect(
+        prisma.invitation.createMany.mock.calls.map(
+          (c: any[]) => c[0].data.length,
+        ),
+      ).toEqual([200, 200, 50]);
+      expect(res).toEqual({ createdCount: 445 });
+    });
+
+    it('syncMissingInvitations logs a real error instead of swallowing it and keeps going', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      prisma.event.findUnique.mockResolvedValue(mockEvent);
+      prisma.guest.findMany.mockResolvedValueOnce(
+        Array.from({ length: 250 }, (_, i) => ({ id: `g-${i}` })),
+      );
+      prisma.invitation.createMany
+        .mockRejectedValueOnce(new Error('ECONNREFUSED db'))
+        .mockResolvedValueOnce({ count: 50 });
+
+      const res = await service.syncMissingInvitations(
+        mockEvent.id,
+        storedClientKey,
+      );
+      expect(res).toEqual({ createdCount: 50 });
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0][0])).toContain('ECONNREFUSED db');
+      warn.mockRestore();
     });
   });
 
