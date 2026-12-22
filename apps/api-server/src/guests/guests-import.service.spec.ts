@@ -29,6 +29,33 @@ describe('GuestsImportService', () => {
     $transaction: jest.fn(),
   };
 
+  // Transaction client used by the chunked insert path (P3) and the quota lock (P20).
+  const makeTx = (
+    overrides: {
+      existingCount?: number;
+      guestCreateMany?: jest.Mock;
+      invitationCreateMany?: jest.Mock;
+    } = {},
+  ) => ({
+    $queryRaw: jest.fn().mockResolvedValue([{ id: 'order-1' }]),
+    guest: {
+      count: jest.fn().mockResolvedValue(overrides.existingCount ?? 0),
+      createMany:
+        overrides.guestCreateMany ??
+        jest
+          .fn()
+          .mockImplementation(async ({ data }: any) => ({ count: data.length })),
+      create: jest.fn().mockResolvedValue({ id: 'g-single' }),
+    },
+    invitation: {
+      createMany:
+        overrides.invitationCreateMany ??
+        jest
+          .fn()
+          .mockImplementation(async ({ data }: any) => ({ count: data.length })),
+    },
+  });
+
   const mockInvitationsService = {
     generateSecureCode: jest.fn().mockReturnValue('testUniqueCode22Chars!'),
     createInvitationWithRetry: jest
@@ -43,6 +70,9 @@ describe('GuestsImportService', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    mockPrisma.order.findUnique.mockReset();
+    mockPrisma.$transaction.mockReset();
+    mockPrisma.$transaction.mockImplementation(async (cb: any) => cb(makeTx()));
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         GuestsImportService,
@@ -145,19 +175,6 @@ describe('GuestsImportService', () => {
         },
       ]);
 
-      // Transaction mock implementation
-      mockPrisma.$transaction.mockImplementation(async (cb: any) => {
-        const tx = {
-          guest: {
-            create: jest.fn().mockResolvedValue({ id: 'g-new-1' }),
-          },
-          invitation: {
-            create: jest.fn().mockResolvedValue({ id: 'inv-new-1' }),
-          },
-        };
-        return cb(tx);
-      });
-
       const dto = {
         rows: [
           {
@@ -211,16 +228,6 @@ describe('GuestsImportService', () => {
         },
       ]);
 
-      mockPrisma.$transaction.mockImplementation(async (cb: any) => {
-        const tx = {
-          guest: { create: jest.fn().mockResolvedValue({ id: 'g-new-2' }) },
-          invitation: {
-            create: jest.fn().mockResolvedValue({ id: 'inv-new-2' }),
-          },
-        };
-        return cb(tx);
-      });
-
       const dto = {
         rows: [
           {
@@ -256,20 +263,15 @@ describe('GuestsImportService', () => {
       mockPrisma.event.findFirst.mockResolvedValue({ id: 'ev-1' });
       mockPrisma.guest.findMany.mockResolvedValue([]);
 
-      // First row fails, second succeeds
+      // The chunk transaction fails, so the service falls back to per-row
+      // inserts: first row fails, second succeeds.
       let callCount = 0;
       mockPrisma.$transaction.mockImplementation(async (cb: any) => {
         callCount++;
-        if (callCount === 1) {
+        if (callCount <= 2) {
           throw new Error('Database error on guest creation');
         }
-        const tx = {
-          guest: { create: jest.fn().mockResolvedValue({ id: 'g-new-ok' }) },
-          invitation: {
-            create: jest.fn().mockResolvedValue({ id: 'inv-new-ok' }),
-          },
-        };
-        return cb(tx);
+        return cb(makeTx());
       });
 
       const dto = {
@@ -295,12 +297,6 @@ describe('GuestsImportService', () => {
     it('validates category against fixed allowed list at confirm (KELUARGA -> FAMILY valid, unknown category invalid)', async () => {
       mockPrisma.event.findFirst.mockResolvedValue({ id: 'ev-1' });
       mockPrisma.guest.findMany.mockResolvedValue([]);
-      mockPrisma.$transaction.mockImplementation(async (cb: any) => {
-        const tx = {
-          guest: { create: jest.fn().mockResolvedValue({ id: 'g-cat' }) },
-        };
-        return cb(tx);
-      });
 
       const dto = {
         rows: [
@@ -339,13 +335,6 @@ describe('GuestsImportService', () => {
           email: null,
         },
       ]);
-
-      mockPrisma.$transaction.mockImplementation(async (cb: any) => {
-        const tx = {
-          guest: { create: jest.fn().mockResolvedValue({ id: 'g-batch' }) },
-        };
-        return cb(tx);
-      });
 
       const rows: any[] = [];
       for (let i = 1; i <= 143; i++) {
@@ -400,13 +389,6 @@ describe('GuestsImportService', () => {
           email: null,
         })),
       );
-      mockPrisma.$transaction.mockImplementation(async (cb: any) => {
-        const tx = {
-          guest: { create: jest.fn().mockResolvedValue({ id: 'g-50' }) },
-        };
-        return cb(tx);
-      });
-
       await expect(
         service.confirmImport('ev-1', 'u-1', Role.ADMIN, {
           rows: [
@@ -415,6 +397,235 @@ describe('GuestsImportService', () => {
           ],
         }),
       ).rejects.toThrow(/kapasitas tamu/i);
+    });
+  });
+
+  describe('confirmImport chunked insert (P3) and quota lock (P20)', () => {
+    const buildRows = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        sourceRow: i + 2,
+        name: `Tamu ${i + 1}`,
+        category: 'REGULAR',
+        phoneNumber: `0812${String(10000000 + i)}`,
+        maxPax: 2,
+      }));
+
+    beforeEach(() => {
+      mockPrisma.event.findFirst.mockResolvedValue({ id: 'ev-1' });
+      mockPrisma.guest.findMany.mockResolvedValue([]);
+      mockPrisma.order.findUnique.mockResolvedValue(null);
+      mockInvitationsService.generateSecureCode.mockReturnValue(
+        'testUniqueCode22Chars!',
+      );
+    });
+
+    it('inserts 450 valid rows as 3 chunks of createMany (200, 200, 50), one transaction per chunk', async () => {
+      const txs: any[] = [];
+      mockPrisma.$transaction.mockImplementation(async (cb: any) => {
+        const tx = makeTx();
+        txs.push(tx);
+        return cb(tx);
+      });
+      let seq = 0;
+      mockInvitationsService.generateSecureCode.mockImplementation(
+        () => `code-${seq++}`,
+      );
+
+      const result = await service.confirmImport('ev-1', 'u-1', Role.ADMIN, {
+        rows: buildRows(450),
+      });
+
+      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(3);
+      expect(
+        txs.map((t) => t.guest.createMany.mock.calls[0][0].data.length),
+      ).toEqual([200, 200, 50]);
+      expect(
+        txs.map((t) => t.invitation.createMany.mock.calls[0][0].data.length),
+      ).toEqual([200, 200, 50]);
+      // each transaction gets a timeout
+      for (const call of mockPrisma.$transaction.mock.calls) {
+        expect(call[1]).toEqual({ timeout: 30000, maxWait: 5000 });
+      }
+      expect(mockPrisma.guest.create).not.toHaveBeenCalled();
+
+      // guest ids are pre-generated and linked to the invitation rows
+      const guestData = txs[0].guest.createMany.mock.calls[0][0].data;
+      const invData = txs[0].invitation.createMany.mock.calls[0][0].data;
+      expect(guestData[0].id).toEqual(expect.any(String));
+      expect(invData[0]).toMatchObject({
+        eventId: 'ev-1',
+        guestId: guestData[0].id,
+        uniqueCode: 'code-0',
+        status: 'PENDING',
+      });
+      expect(new Set(guestData.map((g: any) => g.id)).size).toBe(200);
+
+      expect(result).toMatchObject({
+        totalProcessed: 450,
+        importedCount: 450,
+        skippedDuplicateCount: 0,
+        invalidCount: 0,
+        failedCount: 0,
+      });
+      expect(result.results).toHaveLength(450);
+      expect(result.results[0]).toMatchObject({
+        sourceRow: 2,
+        status: 'IMPORTED',
+        guestId: guestData[0].id,
+        uniqueCode: 'code-0',
+      });
+    });
+
+    it('keeps results in source order with invalid and duplicate rows interleaved', async () => {
+      const result = await service.confirmImport('ev-1', 'u-1', Role.ADMIN, {
+        rows: [
+          { sourceRow: 2, name: 'A', phoneNumber: '081100000001' },
+          { sourceRow: 3, name: '' },
+          { sourceRow: 4, name: 'B', phoneNumber: '081100000001' },
+          { sourceRow: 5, name: 'C', phoneNumber: '081100000003' },
+        ],
+      });
+      expect(result.results.map((r) => [r.sourceRow, r.status])).toEqual([
+        [2, 'IMPORTED'],
+        [3, 'INVALID'],
+        [4, 'SKIPPED_DUPLICATE'],
+        [5, 'IMPORTED'],
+      ]);
+      expect(result.importedCount).toBe(2);
+      expect(result.invalidCount).toBe(1);
+      expect(result.skippedDuplicateCount).toBe(1);
+      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+    });
+
+    it('falls back to per-row inserts when a chunk fails, so only the bad row is FAILED', async () => {
+      const guestCreate = jest.fn().mockImplementation(async ({ data }: any) => {
+        if (data.name === 'Tamu 3') {
+          throw new Error('Unique constraint failed on phone');
+        }
+        return { id: `g-${data.name}` };
+      });
+      let call = 0;
+      mockPrisma.$transaction.mockImplementation(async (cb: any) => {
+        call++;
+        const tx = makeTx();
+        if (call === 1) {
+          // chunk transaction fails at createMany
+          tx.guest.createMany = jest
+            .fn()
+            .mockRejectedValue(new Error('chunk boom'));
+        }
+        tx.guest.create = guestCreate;
+        return cb(tx);
+      });
+
+      const result = await service.confirmImport('ev-1', 'u-1', Role.ADMIN, {
+        rows: buildRows(5),
+      });
+
+      // 1 chunk attempt + 5 per-row transactions
+      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(6);
+      expect(result.importedCount).toBe(4);
+      expect(result.failedCount).toBe(1);
+      const failed = result.results.find((r) => r.status === 'FAILED');
+      expect(failed).toMatchObject({
+        sourceRow: 4,
+        name: 'Tamu 3',
+        reason: 'Unique constraint failed on phone',
+      });
+      expect(failed?.guestId).toBeUndefined();
+      expect(failed?.uniqueCode).toBeUndefined();
+      expect(
+        result.results.filter((r) => r.status === 'IMPORTED'),
+      ).toHaveLength(4);
+      expect(
+        mockInvitationsService.createInvitationWithRetry,
+      ).toHaveBeenCalledTimes(4);
+    });
+
+    it('does not leave imported ids on rows of a chunk that failed and fell back', async () => {
+      let call = 0;
+      mockPrisma.$transaction.mockImplementation(async (cb: any) => {
+        call++;
+        const tx = makeTx();
+        if (call === 1) {
+          tx.invitation.createMany = jest
+            .fn()
+            .mockRejectedValue(new Error('inv chunk boom'));
+        }
+        tx.guest.create = jest.fn().mockResolvedValue({ id: 'g-fallback' });
+        return cb(tx);
+      });
+      const result = await service.confirmImport('ev-1', 'u-1', Role.ADMIN, {
+        rows: buildRows(2),
+      });
+      expect(result.importedCount).toBe(2);
+      expect(result.results[0].guestId).toBe('g-fallback');
+    });
+
+    it('rejects a chunk under the order row lock when a concurrent writer used up the quota', async () => {
+      mockPrisma.order.findUnique.mockResolvedValue({
+        packageCode: 'SACRED',
+        options: { entitlements: { maxGuests: 50 } },
+      });
+      // Snapshot read before the lock says 10 guests; under the lock another
+      // writer has already committed 45.
+      mockPrisma.guest.findMany.mockResolvedValue(
+        Array.from({ length: 10 }, (_, i) => ({
+          id: `g-${i}`,
+          name: `Lama ${i}`,
+          phoneNumber: null,
+          email: null,
+        })),
+      );
+      const txs: any[] = [];
+      mockPrisma.$transaction.mockImplementation(async (cb: any) => {
+        const tx = makeTx({ existingCount: 45 });
+        txs.push(tx);
+        return cb(tx);
+      });
+
+      await expect(
+        service.confirmImport('ev-1', 'u-1', Role.ADMIN, {
+          rows: buildRows(10),
+        }),
+      ).rejects.toThrow(/Impor melebihi batas kapasitas tamu/);
+
+      expect(txs).toHaveLength(1); // no per-row fallback for a quota failure
+      expect(txs[0].$queryRaw).toHaveBeenCalledTimes(1);
+      expect(txs[0].guest.count).toHaveBeenCalledWith({
+        where: { eventId: 'ev-1' },
+      });
+      expect(txs[0].guest.createMany).not.toHaveBeenCalled();
+      // the lock is taken before the recount and the insert
+      expect(txs[0].$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+        txs[0].guest.count.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('allows a chunk that fits exactly under the lock and skips the lock when the package has no cap', async () => {
+      mockPrisma.order.findUnique.mockResolvedValue({
+        packageCode: 'SACRED',
+        options: { entitlements: { maxGuests: 50 } },
+      });
+      const txs: any[] = [];
+      mockPrisma.$transaction.mockImplementation(async (cb: any) => {
+        const tx = makeTx({ existingCount: 40 });
+        txs.push(tx);
+        return cb(tx);
+      });
+      const ok = await service.confirmImport('ev-1', 'u-1', Role.ADMIN, {
+        rows: buildRows(10),
+      });
+      expect(ok.importedCount).toBe(10);
+      expect(txs[0].$queryRaw).toHaveBeenCalledTimes(1);
+
+      mockPrisma.order.findUnique.mockResolvedValue(null);
+      txs.length = 0;
+      await service.confirmImport('ev-1', 'u-1', Role.ADMIN, {
+        rows: buildRows(3),
+      });
+      expect(txs[0].$queryRaw).not.toHaveBeenCalled();
+      expect(txs[0].guest.count).not.toHaveBeenCalled();
     });
   });
 

@@ -7,6 +7,9 @@ import {
 import * as fs from 'fs';
 import * as path from 'path';
 import * as crypto from 'crypto';
+import { Readable } from 'stream';
+import { pipeline } from 'stream/promises';
+import type { ReadableStream as NodeWebReadableStream } from 'stream/web';
 import { put, del, head, copy, BlobNotFoundError } from '@vercel/blob';
 import { generateClientTokenFromReadWriteToken } from '@vercel/blob/client';
 
@@ -46,6 +49,9 @@ export function blobBaseUrlFromToken(
 }
 
 const READ_FIRST_BYTES_TIMEOUT_MS = 15_000;
+const BLOB_HEAD_TIMEOUT_MS = 5_000;
+const BLOB_FETCH_TIMEOUT_MS = 10_000;
+const PUBLIC_BLOB_HOST_SUFFIX = '.public.blob.vercel-storage.com';
 const STORAGE_UNAVAILABLE_MESSAGE = 'Storage is temporarily unavailable';
 
 /** The stored object definitely does not exist (as opposed to storage being unreachable). */
@@ -132,6 +138,61 @@ export class MediaStorageService {
       throw new StoredObjectNotFoundError(key);
     }
     return blobMeta.url;
+  }
+
+  /**
+   * Public Blob URL a guest request may be redirected to, or null when the caller must use
+   * the local/DB fallback (Blob off, or no such object). Only answers with a URL when Blob
+   * itself confirms the object exists under exactly this key and is served from a public
+   * host, so a private object or a different key is never exposed. Throws a neutral 503
+   * when Blob cannot be reached.
+   */
+  async resolvePublicBlobUrl(key: string): Promise<string | null> {
+    this.resolvePath(key);
+    if (!this.isBlobConfigured) return null;
+
+    let blobMeta: Awaited<ReturnType<typeof head>>;
+    try {
+      blobMeta = await head(key, {
+        token: this.blobToken,
+        abortSignal: AbortSignal.timeout(BLOB_HEAD_TIMEOUT_MS),
+      });
+    } catch (error) {
+      if (error instanceof BlobNotFoundError) return null;
+      this.logger.warn(
+        `Blob head failed while resolving a public URL for ${key}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+      throw new ServiceUnavailableException(STORAGE_UNAVAILABLE_MESSAGE);
+    }
+
+    const expectedPath = key.replace(/^\/+/, '');
+    const actualPath = (blobMeta?.pathname ?? '').replace(/^\/+/, '');
+    if (!blobMeta?.url || actualPath !== expectedPath) return null;
+    return this.isPublicBlobUrl(blobMeta.url) ? blobMeta.url : null;
+  }
+
+  private isPublicBlobUrl(rawUrl: string): boolean {
+    let parsed: URL;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      return false;
+    }
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+      return false;
+    }
+    if (parsed.hostname.toLowerCase().endsWith(PUBLIC_BLOB_HOST_SUFFIX)) {
+      return true;
+    }
+    const base = process.env.BLOB_PUBLIC_BASE_URL?.trim();
+    if (!base) return false;
+    try {
+      return parsed.origin === new URL(base).origin;
+    } catch {
+      return false;
+    }
   }
 
   async readFirstBytes(key: string, count: number): Promise<Buffer> {
@@ -368,17 +429,16 @@ export class MediaStorageService {
 
     if (this.isBlobConfigured) {
       try {
-        const blobMeta = await head(key, { token: this.blobToken });
+        const blobMeta = await head(key, {
+          token: this.blobToken,
+          abortSignal: AbortSignal.timeout(BLOB_HEAD_TIMEOUT_MS),
+        });
         if (blobMeta?.downloadUrl) {
-          const resp = await fetch(blobMeta.downloadUrl);
-          if (resp.ok) {
-            const arrayBuf = await resp.arrayBuffer();
-            const buf = Buffer.from(arrayBuf);
-            const dir = path.dirname(target);
-            if (!fs.existsSync(dir)) {
-              await fs.promises.mkdir(dir, { recursive: true });
-            }
-            await fs.promises.writeFile(target, buf);
+          const resp = await fetch(blobMeta.downloadUrl, {
+            signal: AbortSignal.timeout(BLOB_FETCH_TIMEOUT_MS),
+          });
+          if (resp.ok && resp.body) {
+            await this.streamToFile(resp.body, target);
             this.logger.debug(
               `Rehydrated missing local file from Vercel Blob: ${key}`,
             );
@@ -393,6 +453,31 @@ export class MediaStorageService {
     }
 
     return target;
+  }
+
+  /**
+   * Streams a download to disk through a temp file, so a concurrent reader never sees a
+   * half-written file and a failed download leaves nothing behind.
+   */
+  private async streamToFile(
+    body: ReadableStream<Uint8Array>,
+    target: string,
+  ): Promise<void> {
+    const dir = path.dirname(target);
+    if (!fs.existsSync(dir)) {
+      await fs.promises.mkdir(dir, { recursive: true });
+    }
+    const partial = `${target}.${crypto.randomUUID()}.part`;
+    try {
+      await pipeline(
+        Readable.fromWeb(body as NodeWebReadableStream<Uint8Array>),
+        fs.createWriteStream(partial),
+      );
+      await fs.promises.rename(partial, target);
+    } catch (error) {
+      await fs.promises.rm(partial, { force: true }).catch(() => undefined);
+      throw error;
+    }
   }
 
   async getFileStat(key: string): Promise<fs.Stats> {

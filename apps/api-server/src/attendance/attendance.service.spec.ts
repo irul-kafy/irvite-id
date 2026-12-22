@@ -6,6 +6,7 @@ import {
   NotFoundException,
   ConflictException,
   BadRequestException,
+  Logger,
 } from '@nestjs/common';
 import { Role, Prisma } from '@prisma/client';
 import { ReportsService } from '../reports/reports.service';
@@ -369,6 +370,91 @@ describe('AttendanceService', () => {
         id: 'e1',
         userId: 'u1',
         status: 'PUBLISHED',
+      });
+    });
+
+    describe('Google Sheet sync is non-blocking and safe', () => {
+      const webhook = 'https://script.google.com/macros/s/xyz/exec';
+      const globalFetch = global.fetch;
+
+      beforeEach(() => {
+        (prisma.event.findUnique as jest.Mock).mockResolvedValue({
+          id: 'e1',
+          userId: 'u1',
+          title: 'Wedding',
+          status: 'PUBLISHED',
+          content: { integrations: { googleSheetWebhookUrl: webhook } },
+        });
+        (prisma.invitation.findUnique as jest.Mock).mockResolvedValue({
+          id: 'i1',
+          guest: { id: 'g1', name: 'Jane', eventId: 'e1', maxPax: 1 },
+        });
+        (prisma.attendance.findUnique as jest.Mock).mockResolvedValue(null);
+        (prisma.attendance.create as jest.Mock).mockResolvedValue({
+          id: 'att-1',
+          invitationId: 'i1',
+          scannedPax: 1,
+          scannedAt: new Date(),
+        });
+      });
+
+      afterEach(() => {
+        global.fetch = globalFetch;
+      });
+
+      it('returns without waiting for a slow webhook', async () => {
+        let release: () => void = () => undefined;
+        global.fetch = jest.fn().mockImplementation(
+          () =>
+            new Promise((resolve) => {
+              release = () => resolve({ ok: true, status: 200 });
+            }),
+        );
+
+        const res = await Promise.race([
+          service.checkIn('e1', 'u1', Role.ADMIN, 'code', 1),
+          new Promise<'timeout'>((resolve) =>
+            setTimeout(() => resolve('timeout'), 500),
+          ),
+        ]);
+
+        expect(res).not.toBe('timeout');
+        expect((res as { result: string }).result).toBe('CHECKED_IN');
+        release();
+      });
+
+      it('does not fail the check-in when the webhook call fails and only logs a warning', async () => {
+        const warnSpy = jest
+          .spyOn(Logger.prototype, 'warn')
+          .mockImplementation(() => undefined);
+        global.fetch = jest.fn().mockRejectedValue(new Error('timeout'));
+
+        const res = await service.checkIn('e1', 'u1', Role.ADMIN, 'code', 1);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+
+        expect(res.result).toBe('CHECKED_IN');
+        expect(warnSpy).toHaveBeenCalledWith(
+          expect.stringContaining('Failed to sync check-in'),
+        );
+        warnSpy.mockRestore();
+      });
+
+      it('logs a warning instead of an unhandled rejection if the dispatch itself rejects', async () => {
+        const warnSpy = jest
+          .spyOn(Logger.prototype, 'warn')
+          .mockImplementation(() => undefined);
+        (service as any).dispatchGoogleSheetSync = jest
+          .fn()
+          .mockRejectedValue(new Error('unexpected'));
+
+        const res = await service.checkIn('e1', 'u1', Role.ADMIN, 'code', 1);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+
+        expect(res.result).toBe('CHECKED_IN');
+        expect(warnSpy).toHaveBeenCalledWith(
+          expect.stringContaining('Google Sheet sync failed: unexpected'),
+        );
+        warnSpy.mockRestore();
       });
     });
 

@@ -16,6 +16,7 @@ import { type Response } from 'express';
 import { Public } from '../auth/decorators/public.decorator';
 import { PublicMediaService } from './public-media.service';
 import { MediaStorageService } from './media-storage.service';
+import { redirectToPublicBlob } from './public-media-redirect';
 import {
   parseSingleByteRange,
   RangeNotSatisfiableError,
@@ -41,6 +42,8 @@ export class PublicEventMediaController {
   ) {
     const { key, mimeType } =
       await this.publicMediaService.resolvePublicEventMedia(slug, mediaId);
+
+    if (await redirectToPublicBlob(this.storageService, key, res)) return;
 
     let stat: fs.Stats;
     try {

@@ -10,6 +10,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { OrderStatus, Role } from 'database';
 import { ROLES_KEY } from '../auth/decorators/roles.decorator';
 import { PrismaService } from '../database/prisma.service';
+import { ActivityLogsService } from '../activity-logs/activity-logs.service';
 import { OrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
 import { resolveOrderMaxGuests } from './packages';
@@ -953,6 +954,59 @@ describe('OrdersService', () => {
       expect(result.archivedCount).toBe(0);
       expect(result.eventIds).toEqual([]);
       expect(prisma.event.updateMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('activity log is awaited and never breaks the request (P6)', () => {
+    async function buildWithRecord(record: jest.Mock) {
+      const moduleRef: TestingModule = await Test.createTestingModule({
+        providers: [
+          OrdersService,
+          { provide: PrismaService, useValue: prisma },
+          { provide: ActivityLogsService, useValue: { record } },
+        ],
+      }).compile();
+      return moduleRef.get<OrdersService>(OrdersService);
+    }
+
+    it('createOrder waits for the audit write before returning', async () => {
+      let written = false;
+      const record = jest.fn().mockImplementation(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        written = true;
+      });
+      const svc = await buildWithRecord(record);
+      prisma.event.findUnique.mockResolvedValue({ ...mockEvent });
+      prisma.event.update.mockResolvedValue({ ...mockEvent });
+      prisma.order.create.mockResolvedValue({ ...mockOrder });
+
+      await svc.createOrder({
+        eventId: 'evt-123',
+        clientName: 'Rian Pratama',
+        clientWhatsapp: '081234567890',
+        packageCode: 'GOLD',
+      });
+
+      expect(written).toBe(true);
+      expect(record).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'ORDER_CREATE' }),
+      );
+    });
+
+    it('expireEventsCron waits for the audit write and survives a failing logger', async () => {
+      const record = jest.fn().mockRejectedValue(new Error('db down'));
+      const svc = await buildWithRecord(record);
+      prisma.event.findMany.mockResolvedValue([
+        { id: 'evt-x', title: 't', slug: 's', activeUntil: new Date(0) },
+      ]);
+      prisma.event.updateMany.mockResolvedValue({ count: 1 });
+
+      const result = await svc.expireEventsCron();
+
+      expect(result.archivedCount).toBe(1);
+      expect(record).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'CRON_EXPIRE_EVENTS' }),
+      );
     });
   });
 });

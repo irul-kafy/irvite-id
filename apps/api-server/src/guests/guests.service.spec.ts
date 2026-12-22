@@ -28,6 +28,13 @@ describe('GuestsService', () => {
       findFirst: jest.fn(),
       update: jest.fn(),
     },
+    $transaction: jest.fn(),
+  };
+
+  // Transaction client: shares the guest mocks and records the row lock query.
+  const mockTx = {
+    $queryRaw: jest.fn(),
+    guest: mockPrisma.guest,
   };
 
   beforeEach(async () => {
@@ -43,6 +50,8 @@ describe('GuestsService', () => {
     prisma = module.get<PrismaService>(PrismaService);
 
     jest.clearAllMocks();
+    mockTx.$queryRaw.mockResolvedValue([{ id: 'order-1' }]);
+    mockPrisma.$transaction.mockImplementation(async (cb: any) => cb(mockTx));
   });
 
   describe('Authorization', () => {
@@ -318,6 +327,91 @@ describe('GuestsService', () => {
         },
       );
       expect(vendorCreated.id).toBe('vendor-1');
+    });
+
+    it('counts and inserts in one transaction under a row lock on the event order (P20)', async () => {
+      mockPrisma.event.findFirst.mockResolvedValue({ id: 'event-id' });
+      mockPrisma.order.findUnique.mockResolvedValue({
+        packageCode: 'SACRED',
+        options: { entitlements: { maxGuests: 50 } },
+      });
+      mockPrisma.guest.count.mockResolvedValue(49);
+      mockPrisma.guest.create.mockResolvedValue({ id: 'guest-50' });
+
+      const created = await service.create('event-id', 'user-id', Role.ADMIN, {
+        name: 'Tamu ke-50',
+      });
+
+      expect(created.id).toBe('guest-50');
+      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.$transaction.mock.calls[0][1]).toEqual({
+        timeout: 30000,
+        maxWait: 5000,
+      });
+      expect(mockTx.$queryRaw).toHaveBeenCalledTimes(1);
+      const order = [
+        mockTx.$queryRaw.mock.invocationCallOrder[0],
+        mockPrisma.guest.count.mock.invocationCallOrder[0],
+        mockPrisma.guest.create.mock.invocationCallOrder[0],
+      ];
+      expect(order).toEqual([...order].sort((a, b) => a - b));
+    });
+
+    it('rejects an over-limit add when the recount under the lock shows the quota is full, without inserting', async () => {
+      mockPrisma.event.findFirst.mockResolvedValue({ id: 'event-id' });
+      mockPrisma.order.findUnique.mockResolvedValue({
+        packageCode: 'SACRED',
+        options: { entitlements: { maxGuests: 50 } },
+      });
+      mockPrisma.guest.count.mockResolvedValue(50);
+
+      await expect(
+        service.create('event-id', 'user-id', Role.ADMIN, { name: 'Tamu 51' }),
+      ).rejects.toThrow(
+        'Batas kapasitas tamu undangan untuk paket acara ini (50 tamu) telah tercapai. Silakan upgrade kapasitas paket terlebih dahulu.',
+      );
+      expect(mockTx.$queryRaw).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.guest.create).not.toHaveBeenCalled();
+    });
+
+    it('does not open a transaction or lock for CREW_VENDOR or uncapped packages', async () => {
+      mockPrisma.event.findFirst.mockResolvedValue({ id: 'event-id' });
+      mockPrisma.order.findUnique.mockResolvedValue({
+        packageCode: 'SACRED',
+        options: { entitlements: { maxGuests: 50 } },
+      });
+      mockPrisma.guest.create.mockResolvedValue({ id: 'vendor-1' });
+      await service.create('event-id', 'user-id', Role.ADMIN, {
+        name: 'Vendor',
+        category: 'CREW_VENDOR',
+      });
+
+      mockPrisma.order.findUnique.mockResolvedValue({
+        packageCode: 'GOLD',
+        options: null,
+      });
+      await service.create('event-id', 'user-id', Role.ADMIN, { name: 'Gold' });
+
+      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+      expect(mockTx.$queryRaw).not.toHaveBeenCalled();
+    });
+
+    it('still maps a phone unique violation raised inside the locked transaction to ConflictException', async () => {
+      mockPrisma.event.findFirst.mockResolvedValue({ id: 'event-id' });
+      mockPrisma.order.findUnique.mockResolvedValue({
+        packageCode: 'SACRED',
+        options: { entitlements: { maxGuests: 50 } },
+      });
+      mockPrisma.guest.count.mockResolvedValue(1);
+      mockPrisma.guest.create.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('dup', {
+          code: 'P2002',
+          clientVersion: 'x',
+        }),
+      );
+      await expect(
+        service.create('event-id', 'user-id', Role.ADMIN, { name: 'Dup' }),
+      ).rejects.toThrow(ConflictException);
     });
 
     it('does not restrict guest count for legacy GOLD order with 400 existing guests or orders without options', async () => {

@@ -12,6 +12,7 @@ import { Role } from 'database';
 import * as argon2 from 'argon2';
 
 import { PrismaService } from '../database/prisma.service';
+import { ActivityLogsService } from '../activity-logs/activity-logs.service';
 
 const prismaMock = {
   user: {
@@ -273,6 +274,59 @@ describe('AuthService Integration', () => {
       expect(decoded.sub).toBe('sa-1');
       expect(decoded.email).toBe('irvite.id@gmail.com');
       expect(decoded.role).toBe(Role.SUPER_ADMIN);
+    });
+  });
+
+  describe('activity log is awaited and never breaks login (P6)', () => {
+    async function build(record: jest.Mock) {
+      const moduleRef = await Test.createTestingModule({
+        imports: [
+          JwtModule.register({ secret: TEST_SECRET }),
+        ],
+        providers: [
+          AuthService,
+          { provide: PrismaService, useValue: prismaMock },
+          { provide: ActivityLogsService, useValue: { record } },
+        ],
+      }).compile();
+      return moduleRef.get<AuthService>(AuthService);
+    }
+
+    it('awaits the failed-login audit entry before rejecting', async () => {
+      let written = false;
+      const record = jest.fn().mockImplementation(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        written = true;
+      });
+      const svc = await build(record);
+      prismaMock.user.findUnique.mockResolvedValueOnce(null);
+
+      await expect(
+        svc.login({ email: 'ghost@example.com', password: 'x' }),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(written).toBe(true);
+      expect(record).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'AUTH_LOGIN_FAILED' }),
+      );
+    });
+
+    it('awaits the success audit entry and still logs in when logging fails', async () => {
+      const passwordHash = await argon2.hash('pw', { type: argon2.argon2id });
+      const record = jest.fn().mockRejectedValue(new Error('db down'));
+      const svc = await build(record);
+      prismaMock.user.findUnique.mockResolvedValueOnce({
+        id: 'u1',
+        email: 'ok@example.com',
+        isActive: true,
+        passwordHash,
+        role: 'ADMIN',
+      });
+
+      const result = await svc.login({ email: 'ok@example.com', password: 'pw' });
+      expect(result.accessToken).toBeDefined();
+      expect(record).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'AUTH_LOGIN_SUCCESS' }),
+      );
     });
   });
 });

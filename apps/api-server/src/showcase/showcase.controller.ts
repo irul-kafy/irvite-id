@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Header,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -98,7 +99,20 @@ export class ShowcaseController {
     @Param('assetId', ParseUUIDPipe) assetId: string,
     @Res() response: Response,
   ) {
-    const asset = await this.showcaseService.getShowcaseAssetFile(assetId);
+    let asset: Awaited<ReturnType<ShowcaseService['getShowcaseAssetFile']>>;
+    try {
+      asset = await this.showcaseService.getShowcaseAssetFile(assetId);
+    } catch (error) {
+      // A missing or briefly unreadable asset must not be cached as the immutable file.
+      response.setHeader('Cache-Control', 'no-store');
+      throw error;
+    }
+    if ('redirectUrl' in asset) {
+      response.setHeader('Cache-Control', 'public, max-age=86400');
+      response.setHeader('Location', asset.redirectUrl);
+      response.status(HttpStatus.FOUND);
+      return response.end();
+    }
     response.type(asset.mimeType);
     response.setHeader('Content-Length', String(asset.size));
     asset.stream.once('error', () => response.destroy());

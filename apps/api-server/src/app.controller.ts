@@ -1,4 +1,4 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
 import { AppService } from './app.service';
 import { Public } from './auth/decorators/public.decorator';
 
@@ -15,15 +15,23 @@ export class AppController {
   @Public()
   @Get('db')
   async getDatabaseHealth(): Promise<{ status: string; message: string }> {
-    return this.appService.checkDatabaseHealth();
+    const result = await this.appService.checkDatabaseHealth();
+    if (result.status !== 'ok') {
+      // Uptime monitors key off the status code, so a failed check must be 503.
+      throw new ServiceUnavailableException(result);
+    }
+    return result;
   }
 
   @Public()
   @Get('version')
-  getVersion(): { version: string; timestamp: string } {
+  getVersion(): { version: string; timestamp: string; deploymentId?: string } {
+    const commitSha = process.env.VERCEL_GIT_COMMIT_SHA;
+    const deploymentId = process.env.VERCEL_DEPLOYMENT_ID;
     return {
-      version: '1.0.2-portal-fix',
-      timestamp: '2026-11-12T11:25:00Z',
+      version: commitSha || '1.0.2-portal-fix',
+      timestamp: commitSha ? new Date().toISOString() : '2026-11-12T11:25:00Z',
+      ...(deploymentId ? { deploymentId } : {}),
     };
   }
 }
