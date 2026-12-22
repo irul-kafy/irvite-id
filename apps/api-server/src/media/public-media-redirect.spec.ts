@@ -124,13 +124,13 @@ describe('Public guest media delivery (P1)', () => {
   ];
 
   describe.each(routes)('$name', ({ get, head }) => {
-    it('302-redirects GET to the public Blob URL with a day of caching and no local download', async () => {
+    it('302-redirects GET to the public Blob URL with an hour of caching and no local download', async () => {
       await get();
 
       expect(storage.resolvePublicBlobUrl).toHaveBeenCalledWith(KEY);
       expect(res.status).toHaveBeenCalledWith(HttpStatus.FOUND);
       expect(headers['Location']).toBe(BLOB_URL);
-      expect(headers['Cache-Control']).toBe('public, max-age=86400');
+      expect(headers['Cache-Control']).toBe('public, max-age=3600');
       expect(res.end).toHaveBeenCalled();
       expect(storage.getFileStat).not.toHaveBeenCalled();
       expect(storage.createReadStream).not.toHaveBeenCalled();
@@ -207,11 +207,50 @@ describe('Public guest media delivery (P1)', () => {
       await expect(get()).rejects.toBeInstanceOf(NotFoundException);
     });
 
-    it('propagates a neutral 503 when Blob is unreachable instead of downloading', async () => {
+    it('serves the DB copy instead of a 503 when Blob is unreachable or times out', async () => {
       storage.resolvePublicBlobUrl.mockRejectedValue(
         new ServiceUnavailableException('Storage is temporarily unavailable'),
       );
-      await expect(get()).rejects.toBeInstanceOf(ServiceUnavailableException);
+      storage.getFileStat.mockRejectedValue(
+        Object.assign(new Error('missing'), { code: 'ENOENT' }),
+      );
+      prisma.event.findUnique.mockResolvedValue({
+        id: 'evt-1',
+        status: 'PUBLISHED',
+        eventDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        content: {
+          _mediaFallback: { [KEY]: Buffer.from('abc').toString('base64') },
+        },
+      });
+
+      await get();
+
+      expect(headers['Location']).toBeUndefined();
+      expect(res.status).toHaveBeenCalledWith(HttpStatus.OK);
+      expect(headers['Content-Length']).toBe('3');
+      expect(res.end).toHaveBeenCalledWith(Buffer.from('abc'));
+    });
+
+    it('answers 404 when Blob is unreachable and the DB copy is missing too', async () => {
+      storage.resolvePublicBlobUrl.mockRejectedValue(
+        new ServiceUnavailableException('Storage is temporarily unavailable'),
+      );
+      storage.getFileStat.mockRejectedValue(
+        Object.assign(new Error('missing'), { code: 'ENOENT' }),
+      );
+      prisma.event.findUnique.mockResolvedValue({
+        id: 'evt-1',
+        status: 'PUBLISHED',
+        eventDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        content: {},
+      });
+
+      await expect(get()).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('still propagates unexpected storage errors from the URL lookup', async () => {
+      storage.resolvePublicBlobUrl.mockRejectedValue(new Error('boom'));
+      await expect(get()).rejects.toThrow('boom');
       expect(storage.getFileStat).not.toHaveBeenCalled();
     });
 

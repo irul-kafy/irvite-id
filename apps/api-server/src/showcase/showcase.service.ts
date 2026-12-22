@@ -502,9 +502,15 @@ export class ShowcaseService {
         this.storage.isBlob() &&
         typeof this.storage.resolvePublicBlobUrl === 'function'
       ) {
-        const redirectUrl = await this.storage.resolvePublicBlobUrl(
-          asset.storageKey,
-        );
+        let redirectUrl: string | null = null;
+        try {
+          redirectUrl = await this.storage.resolvePublicBlobUrl(
+            asset.storageKey,
+          );
+        } catch (err: unknown) {
+          // Blob unreachable or timed out: fall through to the local file / DB copy.
+          if (!(err instanceof ServiceUnavailableException)) throw err;
+        }
         if (redirectUrl) {
           return { redirectUrl, mimeType: asset.mimeType };
         }

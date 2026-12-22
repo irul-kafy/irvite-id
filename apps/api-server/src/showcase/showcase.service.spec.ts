@@ -368,6 +368,45 @@ describe('ShowcaseService', () => {
       ]);
     });
 
+    it('serves the DB copy instead of a 503 when Blob is unreachable or times out', async () => {
+      mockStorage.isBlob.mockReturnValue(true);
+      mockStorage.resolvePublicBlobUrl.mockRejectedValue(
+        new ServiceUnavailableException('Storage is temporarily unavailable'),
+      );
+      mockShowcaseAssetRow(assetId);
+
+      const res = await service.getShowcaseAssetFile(assetId);
+
+      if ('redirectUrl' in res) throw new Error('expected the DB fallback');
+      expect(res.size).toBe(VALID_PNG_BUFFER.length);
+      expect(selectedColumns()).toEqual([
+        ['storageKey', 'mimeType', 'sizeBytes'],
+        ['data'],
+      ]);
+    });
+
+    it('answers 404 when Blob is unreachable and no fallback copy exists', async () => {
+      mockStorage.isBlob.mockReturnValue(true);
+      mockStorage.resolvePublicBlobUrl.mockRejectedValue(
+        new ServiceUnavailableException('Storage is temporarily unavailable'),
+      );
+      mockPrisma.heroShowcaseAsset.findUnique.mockImplementation(
+        ({ select }: { select: Record<string, boolean> }) =>
+          Promise.resolve(
+            select.data
+              ? { data: null }
+              : {
+                  storageKey: `showcase/${assetId}.png`,
+                  mimeType: 'image/png',
+                  sizeBytes: 5,
+                },
+          ),
+      );
+      await expect(service.getShowcaseAssetFile(assetId)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
     it('still answers 404 when the row is missing', async () => {
       mockStorage.isBlob.mockReturnValue(true);
       await expect(service.getShowcaseAssetFile(assetId)).rejects.toThrow(
