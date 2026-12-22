@@ -63,6 +63,12 @@ const TILE_ICONS: Record<ElementPresetKind, React.ReactNode> = {
       <path d="M10 9v6l5-3z" fill="currentColor" />
     </>
   ),
+  eventDetails: (
+    <>
+      <rect x="4" y="3" width="16" height="18" rx="2" />
+      <path d="M8 8h8M8 12h8M8 16h5" />
+    </>
+  ),
   date: (
     <>
       <rect x="3" y="5" width="18" height="16" rx="2" />

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { studioReducer, createStudioState, pasteResult, previewTransformAction, type StudioState, type StudioAction } from './studio-reducer';
+import { studioReducer, createStudioState, canRemoveElement, addBlockAllowed, pasteResult, previewTransformAction, type StudioState, type StudioAction } from './studio-reducer';
 import { createBlock, type StudioBlock } from './studio-blocks';
 import type { CanvasElement, TemplateConfigV1 } from './template-studio-model';
 
@@ -625,4 +625,101 @@ test('multi-duplicate keeps text style fields (Fase E1)', () => {
       assert.strictEqual((copy as unknown as Record<string, unknown>)[k], v, k);
     }
   }
+});
+
+// Fase E3: Detail Acara is deletable on revision 2 only.
+function e3Config(revision: 1 | 2 | undefined, withWidget = true): TemplateConfigV1 {
+  const w = el('w', { kind: 'widget', widgetKey: 'eventDetails', positionMode: 'flow' });
+  return {
+    version: 1,
+    layoutMode: 'blocks',
+    ...(revision ? { renderRevision: revision } : {}),
+    theme: { primaryColor: '#111111', secondaryColor: '#222222', backgroundColor: '#ffffff', textColor: '#000000' },
+    blocks: [blk('cover', 'cover', [el('c1')]), blk('ev', 'eventDetails', withWidget ? [w, el('t')] : []), blk('b1', 'custom', [el('e1')])],
+  } as unknown as TemplateConfigV1;
+}
+const e3State = (revision: 1 | 2 | undefined, withWidget = true) =>
+  createStudioState({ name: 'T', config: e3Config(revision, withWidget) });
+
+test('canRemoveElement: the eventDetails widget needs the optional flag', () => {
+  const w = { kind: 'widget' as const, widgetKey: 'eventDetails' as const };
+  assert.strictEqual(canRemoveElement(w), false);
+  assert.strictEqual(canRemoveElement(w, false), false);
+  assert.strictEqual(canRemoveElement(w, true), true);
+  assert.strictEqual(canRemoveElement({ kind: 'text' }), true);
+});
+
+test('rev 2: removeBlock eventDetails undo/redo', () => {
+  let s = run(e3State(2), { type: 'removeBlock', blockId: 'ev' });
+  assert.deepStrictEqual(ids(s), ['cover', 'b1']);
+  assert.strictEqual(s.past.length, 1);
+  s = run(s, { type: 'undo' });
+  assert.deepStrictEqual(ids(s), ['cover', 'ev', 'b1']);
+  assert.deepStrictEqual(find(s, 'ev').elements.map((e) => e.id), ['w', 't']);
+  s = run(s, { type: 'redo' });
+  assert.deepStrictEqual(ids(s), ['cover', 'b1']);
+});
+
+test('rev 2: delete and re-add Detail Acara block seeds the widget', () => {
+  let s = run(e3State(2), { type: 'removeBlock', blockId: 'ev' });
+  assert.strictEqual(addBlockAllowed(s.snapshot.config, 'eventDetails'), true);
+  const before = s.past.length;
+  s = run(s, { type: 'addBlock', kind: 'eventDetails' });
+  assert.strictEqual(s.past.length, before + 1);
+  const added = s.snapshot.config.blocks!.filter((b) => b.kind === 'eventDetails');
+  assert.strictEqual(added.length, 1);
+  assert.strictEqual(added[0]!.elements.length, 1);
+  const [w] = added[0]!.elements;
+  assert.deepStrictEqual([w!.kind, w!.widgetKey, w!.positionMode], ['widget', 'eventDetails', 'flow']);
+  assert.strictEqual(addBlockAllowed(s.snapshot.config, 'eventDetails'), false);
+});
+
+test('rev 2: re-added block stays empty when the widget lives elsewhere', () => {
+  const config = e3Config(2, false);
+  config.blocks![2]!.elements.push(el('w', { kind: 'widget', widgetKey: 'eventDetails', positionMode: 'flow' }));
+  let s = createStudioState({ name: 'T', config });
+  s = run(s, { type: 'removeBlock', blockId: 'ev' }, { type: 'addBlock', kind: 'eventDetails' });
+  const added = s.snapshot.config.blocks!.find((b) => b.kind === 'eventDetails')!;
+  assert.deepStrictEqual(added.elements, []);
+});
+
+test('rev 2: eventDetails widget can be removed (single, targeted, multi) and hidden', () => {
+  let s = run(e3State(2), { type: 'selectElement', blockId: 'ev', elementId: 'w' }, { type: 'removeElement' });
+  assert.deepStrictEqual(find(s, 'ev').elements.map((e) => e.id), ['t']);
+  s = run(e3State(2), { type: 'removeElement', blockId: 'ev', elementId: 'w' });
+  assert.deepStrictEqual(find(s, 'ev').elements.map((e) => e.id), ['t']);
+  const free = e3Config(2);
+  free.blocks![1]!.elements[0] = el('w', { kind: 'widget', widgetKey: 'eventDetails' });
+  s = run(createStudioState({ name: 'T', config: free }), { type: 'selectElements', blockId: 'ev', elementIds: ['w', 't'] }, { type: 'removeElement' });
+  assert.deepStrictEqual(find(s, 'ev').elements, []);
+  s = run(e3State(2), { type: 'toggleHidden', blockId: 'ev', elementId: 'w' });
+  assert.strictEqual(find(s, 'ev').elements[0]!.hidden, true);
+  s = run(s, { type: 'undo' });
+  assert.ok(!find(s, 'ev').elements[0]!.hidden);
+});
+
+test('rev 1 keeps Detail Acara protected', () => {
+  for (const rev of [undefined, 1] as const) {
+    const s0 = e3State(rev);
+    const config = s0.snapshot.config;
+    const s = run(
+      s0,
+      { type: 'removeBlock', blockId: 'ev' },
+      { type: 'removeElement', blockId: 'ev', elementId: 'w' },
+      { type: 'toggleHidden', blockId: 'ev', elementId: 'w' },
+      { type: 'updateBlock', blockId: 'ev', patch: { hidden: true } },
+    );
+    assert.strictEqual(s.snapshot.config.blocks!.length, 3);
+    assert.strictEqual(find(s, 'ev').elements.length, 2);
+    assert.ok(!find(s, 'ev').elements[0]!.hidden);
+    assert.ok(!find(s, 'ev').hidden);
+    assert.strictEqual(s.past.length, 0);
+    assert.strictEqual(config, s0.snapshot.config);
+  }
+  const noDetails = createStudioState({
+    name: 'T',
+    config: { ...e3Config(1), blocks: e3Config(1).blocks!.filter((b) => b.id !== 'ev') },
+  });
+  const s = run(noDetails, { type: 'addBlock', kind: 'eventDetails' });
+  assert.deepStrictEqual(s.snapshot.config.blocks!.find((b) => b.kind === 'eventDetails')!.elements, []);
 });

@@ -22,6 +22,7 @@ import {
   nextFreeImageOrder,
   clampBackground,
   setBlockImageBackground,
+  eventDetailsOptional,
 } from './studio-blocks';
 import { createPresetConfig, getPresetIds } from './template-studio-model';
 import type { CanvasElement, TemplateConfigV1 } from './template-studio-model';
@@ -649,4 +650,29 @@ test('duplicateElementInBlock keeps text style fields (Fase E1)', () => {
   for (const [k, v] of Object.entries(style)) {
     assert.strictEqual((copy as unknown as Record<string, unknown>)[k], v, k);
   }
+});
+
+test('eventDetailsOptional is true only for blocks + revision 2', () => {
+  assert.strictEqual(eventDetailsOptional({ layoutMode: 'blocks', renderRevision: 2 }), true);
+  assert.strictEqual(eventDetailsOptional({ layoutMode: 'blocks', renderRevision: 1 }), false);
+  assert.strictEqual(eventDetailsOptional({ layoutMode: 'blocks' }), false);
+  assert.strictEqual(eventDetailsOptional({ layoutMode: 'legacy', renderRevision: 2 }), false);
+  assert.strictEqual(eventDetailsOptional(null), false);
+  assert.strictEqual(eventDetailsOptional(undefined), false);
+});
+
+test('Fase E3: rev 2 removeBlock removes Detail Acara but still protects the cover', () => {
+  const cfg = { ...base(), renderRevision: 2 as const };
+  const coverId = cfg.blocks![0].id;
+  const detailsId = cfg.blocks!.find((b) => b.kind === 'eventDetails')!.id;
+  assert.deepStrictEqual(ids(removeBlock(cfg, coverId)), ids(cfg));
+  assert.deepStrictEqual(ids(removeBlock(cfg, detailsId)), [coverId]);
+});
+
+test('Fase E3: rev 2 updateBlock hides Detail Acara but still refuses to hide a popup', () => {
+  const cfg = { ...addBlock({ ...base(), renderRevision: 2 as const }, 'popup').config };
+  const d = cfg.blocks!.find((b) => b.kind === 'eventDetails')!.id;
+  const p = cfg.blocks!.find((b) => b.kind === 'popup')!.id;
+  assert.strictEqual(updateBlock(cfg, d, { hidden: true }).blocks!.find((b) => b.id === d)!.hidden, true);
+  assert.ok(!updateBlock(cfg, p, { hidden: true }).blocks!.find((b) => b.id === p)!.hidden);
 });

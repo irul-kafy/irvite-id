@@ -257,3 +257,31 @@ test('preparePaste into a revision 1 template drops text style fields and clamps
   assert.strictEqual(kept[0].letterSpacingPx, 3);
   assert.strictEqual(kept[1].fontSizePx, 4);
 });
+
+test('rev 2 paste restores a deleted eventDetails widget', () => {
+  const cfg = (revision: 1 | 2, widget: boolean) =>
+    ({
+      version: 1,
+      layoutMode: 'blocks',
+      renderRevision: revision,
+      blocks: [
+        {
+          id: 'blk_1',
+          kind: 'custom',
+          label: 'Bagian',
+          height: { mode: 'auto' },
+          elements: widget ? [mk('w0', { kind: 'widget', widgetKey: 'eventDetails', positionMode: 'flow' })] : [],
+        },
+      ],
+    }) as unknown as TemplateConfigV1;
+  const source = [mk('w', { kind: 'widget', widgetKey: 'eventDetails', positionMode: 'flow' })];
+  const opts = { offsetPx: 16, crossTemplate: false };
+  const restored = preparePaste(source, cfg(2, false), opts);
+  assert.strictEqual(restored.elements.length, 1);
+  assert.strictEqual(restored.elements[0]!.widgetKey, 'eventDetails');
+  assert.notStrictEqual(restored.elements[0]!.id, 'w');
+  const dup = preparePaste(source, cfg(2, true), opts);
+  assert.strictEqual(dup.elements.length, 0);
+  assert.strictEqual(dup.skippedWidgets, 1);
+  assert.strictEqual(preparePaste(source, cfg(1, false), opts).elements.length, 0);
+});

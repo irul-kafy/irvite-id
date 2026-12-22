@@ -226,9 +226,20 @@ export function addBlock(
   return { config: withBlocks(config, next), blockId: block.id };
 }
 
+/**
+ * Detail Acara (the eventDetails block and widget) may be deleted or hidden only on revision 2
+ * blocks templates. Revision 1 and legacy configs keep it as required content.
+ */
+export function eventDetailsOptional(
+  config: Pick<TemplateConfigV1, 'layoutMode' | 'renderRevision'> | null | undefined,
+): boolean {
+  return config?.layoutMode === 'blocks' && config.renderRevision === 2;
+}
+
 export function removeBlock(config: TemplateConfigV1, blockId: string): TemplateConfigV1 {
   const target = blocksOf(config).find((b) => b.id === blockId);
-  if (!target || target.kind === 'cover' || target.kind === 'eventDetails') return config;
+  if (!target || target.kind === 'cover') return config;
+  if (target.kind === 'eventDetails' && !eventDetailsOptional(config)) return config;
   return withBlocks(config, blocksOf(config).filter((b) => b.id !== blockId));
 }
 
@@ -286,12 +297,17 @@ export function updateBlock(
   blockId: string,
   patch: Partial<Omit<StudioBlock, 'id' | 'kind' | 'elements'>>,
 ): TemplateConfigV1 {
-  return mapBlock(config, blockId, (b) => {
+  let changed = false;
+  const out = mapBlock(config, blockId, (b) => {
     const next = { ...b, ...patch };
     if (patch.background) next.background = clampBackground(patch.background);
-    if ((b.kind === 'eventDetails' || b.kind === 'popup') && next.hidden) next.hidden = b.hidden;
+    const hideLocked = b.kind === 'popup' || (b.kind === 'eventDetails' && !eventDetailsOptional(config));
+    if (hideLocked && next.hidden) next.hidden = b.hidden;
+    changed = (Object.keys(next) as (keyof StudioBlock)[]).some((k) => next[k] !== b[k]);
     return next;
   });
+  // A patch that only asked for a blocked hide changes nothing: no new config, no history entry.
+  return changed ? out : config;
 }
 
 /**

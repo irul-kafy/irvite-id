@@ -202,7 +202,7 @@ export function preparePaste(
     if (el.kind === 'widget' && el.widgetKey) {
       const normalizedKey = el.widgetKey === 'rsvpQr' ? 'rsvp' : el.widgetKey;
       if (
-        normalizedKey === 'eventDetails' ||
+        (revision1Target && normalizedKey === 'eventDetails') ||
         usedWidgets.has(el.widgetKey) ||
         usedWidgets.has(normalizedKey)
       ) {

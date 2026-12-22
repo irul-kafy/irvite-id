@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import {
   BASIC_PRESET_KINDS,
+  DATA_PRESET_KINDS,
   ELEMENT_PRESET_KINDS,
   PRESET_WIDGET_KEY,
   Z_INDEX_MAX,
@@ -38,7 +39,7 @@ function configWith(element: CanvasElement): TemplateConfigV1 {
 const KINDS = ['text', 'photoFrame', 'button', 'divider', 'ornament', 'widget', 'shape', 'gradientOverlay', 'video'];
 
 test('every preset kind returns a valid element', () => {
-  assert.strictEqual(ELEMENT_PRESET_KINDS.length, 16);
+  assert.strictEqual(ELEMENT_PRESET_KINDS.length, 17);
   for (const kind of ELEMENT_PRESET_KINDS) {
     const el = createElementPreset(kind, THEME);
     assert.deepStrictEqual(validateBlocks(configWith(el)), [], kind);
@@ -219,4 +220,14 @@ test('colorFieldOfElement: library ornaments are recoloured through color, asset
   assert.strictEqual(colorFieldOfElement({ kind: 'ornament' }), null);
   assert.strictEqual(colorFieldOfElement({ kind: 'shape' }), 'fillColor');
   assert.strictEqual(colorFieldOfElement({ kind: 'text' }), 'color');
+});
+
+test('eventDetails preset creates a flow widget', () => {
+  const el = createElementPreset('eventDetails', THEME);
+  assert.deepStrictEqual(
+    [el.kind, el.widgetKey, el.positionMode, el.width, el.label],
+    ['widget', 'eventDetails', 'flow', 390, 'Detail acara'],
+  );
+  assert.strictEqual(DATA_PRESET_KINDS[0], 'eventDetails');
+  assert.strictEqual(PRESET_WIDGET_KEY.eventDetails, 'eventDetails');
 });

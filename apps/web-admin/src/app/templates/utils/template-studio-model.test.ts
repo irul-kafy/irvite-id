@@ -348,3 +348,17 @@ test('Task 12: block-layout save path', async (t) => {
     assert.strictEqual(state.snapshot.config.layoutMode, 'blocks');
   });
 });
+
+test('validateEditorState accepts rev 2 blocks without Detail Acara', () => {
+  const config = {
+    ...createPresetConfig('classic-elegance'),
+    layoutMode: 'blocks',
+    renderRevision: 2,
+    sections: [],
+    blocks: [],
+  } as unknown as TemplateConfigV1;
+  const messages = (c: TemplateConfigV1) =>
+    validateEditorState(createEditorSnapshot('Test', c)).errors.map((e) => e.message);
+  assert.ok(!messages(config).includes('Bagian Detail Acara wajib aktif'));
+  assert.ok(messages({ ...config, renderRevision: 1 }).includes('Bagian Detail Acara wajib aktif'));
+});
