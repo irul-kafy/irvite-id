@@ -414,7 +414,7 @@ export class AttendanceService {
     );
 
     if (result.result === 'CHECKED_IN') {
-      await this.dispatchGoogleSheetSync(
+      void this.dispatchGoogleSheetSync(
         eventId,
         {
           id: invitation.guest.id,
@@ -428,7 +428,7 @@ export class AttendanceService {
         result.remainingPax,
         result.status,
         userId,
-      ).catch(() => {});
+      ).catch((err: unknown) => this.warnSheetSyncFailure(err));
     }
 
     return {
@@ -545,7 +545,7 @@ export class AttendanceService {
       return walkInRes;
     });
 
-    await this.dispatchGoogleSheetSync(
+    void this.dispatchGoogleSheetSync(
       eventId,
       {
         id: txResult.guest.id,
@@ -559,7 +559,7 @@ export class AttendanceService {
       0,
       'COMPLETE',
       userId,
-    ).catch(() => {});
+    ).catch((err: unknown) => this.warnSheetSyncFailure(err));
 
     return txResult;
   }
@@ -745,9 +745,9 @@ export class AttendanceService {
       return undoRes;
     });
 
-    // Notify Google Sheets webhook if connected. Awaited (it never throws and
-    // has a 6s timeout) so the work finishes before the serverless response ends.
-    await this.dispatchGoogleSheetSync(
+    // Notify Google Sheets webhook if connected (best-effort, non-blocking so the
+    // gate is never delayed; resyncGoogleSheet recovers a missed row).
+    void this.dispatchGoogleSheetSync(
       eventId,
       invitation.guest,
       -rollbackResult.rolledBackPax,
@@ -756,7 +756,7 @@ export class AttendanceService {
       rollbackResult.remainingPax,
       rollbackResult.status,
       userId,
-    ).catch(() => {});
+    ).catch((err: unknown) => this.warnSheetSyncFailure(err));
 
     return {
       ...rollbackResult,
@@ -1487,6 +1487,11 @@ export class AttendanceService {
       syncedCount,
       message: `Berhasil menyinkronkan ${syncedCount} data kehadiran tamu ke Google Sheets!`,
     };
+  }
+
+  private warnSheetSyncFailure(err: unknown) {
+    const reason = err instanceof Error ? err.message : String(err);
+    this.logger.warn(`Google Sheet sync failed: ${reason}`);
   }
 
   private async dispatchGoogleSheetSync(
