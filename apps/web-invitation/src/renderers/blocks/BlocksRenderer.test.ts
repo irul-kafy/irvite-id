@@ -1323,3 +1323,38 @@ describe('text style (Fase E1)', () => {
     assert.match(withFields, /font-size:72px/);
   });
 });
+
+describe('Detail Acara optional (Fase E3)', () => {
+  const widgetEl = (id: string, widgetKey: string) => ({ ...textEl(id), kind: 'widget', widgetKey });
+  const cfg = (blocks: unknown[], renderRevision: 1 | 2) => ({ ...blocksConfig(blocks), renderRevision, sections: [] });
+  const renderPage = (config: unknown, extra: Record<string, unknown> = {}) =>
+    render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config, assets }, media: [] }, ...extra });
+  const noDetailsBlocks = [
+    coverBlock,
+    { id: 'cd', kind: 'countdown', label: 'Hitung', elements: [widgetEl('wc', 'countdown')] },
+    { id: 'rv', kind: 'rsvp', label: 'RSVP', elements: [widgetEl('wr', 'rsvp')] },
+  ];
+
+  it('server HTML of a revision 2 page without Detail Acara', () => {
+    matchFixture('blocks-e3-no-details-rev2-public', renderPage(cfg(noDetailsBlocks, 2)));
+  });
+
+  it('rev 2 page without Detail Acara keeps countdown and RSVP', () => {
+    const pub = renderPage(cfg(noDetailsBlocks, 2));
+    assert.doesNotMatch(pub, /gt-event-details/);
+    assert.match(pub, /gt-countdown/);
+    const prev = renderPage(cfg(noDetailsBlocks, 2), { isPreview: true });
+    assert.match(prev, /gt-rsvp/);
+  });
+
+  it('hidden rev 2 Detail Acara block', () => {
+    const blocks = [coverBlock, { id: 'ev', kind: 'eventDetails', label: 'Detail', hidden: true, elements: [widgetEl('wd', 'eventDetails')] }];
+    const pub = renderPage(cfg(blocks, 2));
+    assert.doesNotMatch(pub, /data-block-id="ev"/);
+    assert.doesNotMatch(pub, /gt-event-details/);
+    const prev = renderPage(cfg(blocks, 2), { isPreview: true });
+    assert.match(blockHtml(prev, 'ev'), /Disembunyikan/);
+    // Revision 1 keeps showing the block, as before.
+    assert.match(renderPage(cfg(blocks, 1)), /data-block-id="ev"/);
+  });
+});

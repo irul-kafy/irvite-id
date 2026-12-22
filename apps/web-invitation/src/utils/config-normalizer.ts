@@ -761,7 +761,8 @@ function normalizeBlocks(raw: unknown[], revision: 1 | 2): NormalizedBlock[] {
       id,
       kind,
       label: typeof src.label === "string" ? src.label.slice(0, 80) : p ? kind : "Sampul",
-      hidden: kind === "eventDetails" || kind === "cover" || kind === "popup" ? false : Boolean(src.hidden),
+      // Detail Acara may be hidden on revision 2 only (Fase E3); revision 1 keeps it always visible.
+      hidden: kind === "cover" || kind === "popup" || (kind === "eventDetails" && revision !== 2) ? false : Boolean(src.hidden),
       height: normalizeBlockHeight(src.height, kind),
       elements,
     };

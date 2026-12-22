@@ -32,4 +32,9 @@ describe('findScrollTargetBlockId', () => {
     assert.strictEqual(findScrollTargetBlockId([blk('a', 'cover')], 'scroll-map'), null);
     assert.strictEqual(findScrollTargetBlockId([], 'scroll-rsvp'), null);
   });
+  it('returns null when only a countdown block exists (no Detail Acara, no rsvp or map)', () => {
+    const blocks = [blk('a', 'cover'), blk('b', 'custom', { widgets: ['countdown'] })];
+    assert.strictEqual(findScrollTargetBlockId(blocks, 'scroll-rsvp'), null);
+    assert.strictEqual(findScrollTargetBlockId(blocks, 'scroll-map'), null);
+  });
 });
