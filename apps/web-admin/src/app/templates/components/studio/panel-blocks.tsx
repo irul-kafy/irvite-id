@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { BLOCK_KIND_LABELS, BLOCK_LIMITS, blockListOrder, type StudioBlock, type StudioBlockKind } from '../../utils/studio-blocks';
+import { BLOCK_KIND_LABELS, BLOCK_LIMITS, blockListOrder, eventDetailsOptional, type StudioBlock, type StudioBlockKind } from '../../utils/studio-blocks';
 import { addBlockAllowed, type StudioAction } from '../../utils/studio-reducer';
 import type { TemplateConfigV1 } from '../../utils/template-studio-model';
 import { blockLabel } from './studio-panels';
@@ -53,7 +53,8 @@ export function PanelBlocks({ config, blocks, selectedBlockId, dispatch, onSelec
           // Rows list flow blocks first, then popups; moves use the stored index of the target row.
           const index = blocks.indexOf(block);
           const isCover = block.kind === 'cover';
-          const isDetails = block.kind === 'eventDetails';
+          // Detail Acara is protected on revision 1 only (Fase E3).
+          const isDetails = block.kind === 'eventDetails' && !eventDetailsOptional(config);
           const isPopup = block.kind === 'popup';
           // A popup only moves among popups, a flow block only among flow blocks.
           const sameGroup = dragKind !== undefined && (dragKind === 'popup') === isPopup;

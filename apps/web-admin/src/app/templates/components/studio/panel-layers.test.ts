@@ -237,3 +237,24 @@ test('review M7/M2/M4: edge step buttons stay focusable, eventDetails cannot be 
   );
   assert.match(themed, /background-color:#aa8844/);
 });
+
+test('PanelLayers eventDetailsOptional enables hide and delete of the eventDetails widget', async () => {
+  const { PanelLayers } = await import('./panel-layers');
+  const render = (eventDetailsOptional?: boolean) =>
+    renderToStaticMarkup(
+      React.createElement(PanelLayers, {
+        block: mkBlock([mkEl('ev', { kind: 'widget', widgetKey: 'eventDetails', label: 'Detail Acara', positionMode: 'flow' })]),
+        selectedElementIds: [],
+        images: [],
+        ornaments: [],
+        eventDetailsOptional,
+        dispatch: () => {},
+      }),
+    );
+  const on = render(true);
+  assert.doesNotMatch(on, /disabled=""[^>]*aria-label="Sembunyikan Detail Acara"/);
+  assert.doesNotMatch(on, /disabled=""[^>]*aria-label="Hapus Detail Acara"/);
+  const off = render();
+  assert.match(off, /disabled=""[^>]*aria-label="Sembunyikan Detail Acara"/);
+  assert.match(off, /disabled=""[^>]*aria-label="Hapus Detail Acara"/);
+});

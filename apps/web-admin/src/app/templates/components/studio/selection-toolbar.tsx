@@ -65,6 +65,8 @@ interface SelectionToolbarProps {
   dispatch: (action: StudioAction) => void;
   /** Opens Aset in replace mode (photoFrame only). */
   onReplacePhoto?: () => void;
+  /** Revision 2 blocks: the Detail Acara widget may be deleted (Fase E3). */
+  eventDetailsOptional?: boolean;
 }
 
 /** Floating quick actions above the selected element(s) on the stage. */
@@ -82,6 +84,7 @@ export function SelectionToolbar({
   frame,
   dispatch,
   onReplacePhoto,
+  eventDetailsOptional = false,
 }: SelectionToolbarProps) {
   const selectionKey = (elements && elements.length > 0 ? elements : [element]).map((e) => e.id).join('|');
   // The align popover belongs to the selection it was opened for: a new selection closes it.
@@ -186,7 +189,7 @@ export function SelectionToolbar({
   const align = element.textAlign ?? 'center';
   const z = element.zIndex;
   const anyNonWidget = list.some((e) => e.kind !== 'widget');
-  const anyRemovable = list.some((e) => canRemoveElement(e));
+  const anyRemovable = list.some((e) => canRemoveElement(e, eventDetailsOptional));
 
   return (
     <div

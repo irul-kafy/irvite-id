@@ -356,3 +356,13 @@ test('chips patch without mergeKey', () => {
   (chips[1].props.onChange as (v: string) => void)('none');
   assert.deepStrictEqual(calls, [[{ textTransform: 'uppercase' }, undefined], [{ textDecoration: undefined }, undefined]]);
 });
+
+test('BlocksElementAtur: eventDetails widget delete is enabled at revision 2 only (Fase E3)', () => {
+  const block = { id: 'b-1', kind: 'eventDetails', label: 'Detail', height: { mode: 'auto' }, elements: [] } as never;
+  const el = { id: 'ev', kind: 'widget', widgetKey: 'eventDetails', label: 'Detail acara', positionMode: 'flow', x: 0, y: 0, width: 390 } as CanvasElement;
+  const html = (eventDetailsOptional?: boolean) =>
+    renderToStaticMarkup(React.createElement(BlocksElementAtur, { block, element: el, dispatch: () => {}, eventDetailsOptional }));
+  assert.doesNotMatch(html(true), /disabled=""[^>]*>Hapus</);
+  assert.match(html(), /disabled=""[^>]*>Hapus</);
+  assert.match(html(), /Detail acara wajib ada dan tidak bisa dihapus/);
+});
