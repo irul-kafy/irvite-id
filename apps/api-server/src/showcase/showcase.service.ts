@@ -462,16 +462,21 @@ export class ShowcaseService {
     };
   }
 
-  async getShowcaseAssetFile(assetId: string): Promise<{
-    stream: Readable;
-    size: number;
-    mimeType: string;
-  }> {
+  /**
+   * Hero asset delivery. With Blob active the guest is redirected to the public Blob
+   * object, so neither the DB data column nor the file passes through the function. The
+   * MediumBlob `data` column is read only on the DB fallback path.
+   */
+  async getShowcaseAssetFile(
+    assetId: string,
+  ): Promise<
+    | { stream: Readable; size: number; mimeType: string }
+    | { redirectUrl: string; mimeType: string }
+  > {
     let asset: {
       storageKey: string;
       mimeType: string;
       sizeBytes: number;
-      data: Uint8Array | Buffer | null;
     } | null = null;
 
     if (typeof this.prisma?.heroShowcaseAsset?.findUnique === 'function') {
@@ -482,7 +487,6 @@ export class ShowcaseService {
             storageKey: true,
             mimeType: true,
             sizeBytes: true,
-            data: true,
           },
         });
       } catch (err: unknown) {
@@ -493,6 +497,19 @@ export class ShowcaseService {
     }
 
     if (asset) {
+      if (
+        typeof this.storage?.isBlob === 'function' &&
+        this.storage.isBlob() &&
+        typeof this.storage.resolvePublicBlobUrl === 'function'
+      ) {
+        const redirectUrl = await this.storage.resolvePublicBlobUrl(
+          asset.storageKey,
+        );
+        if (redirectUrl) {
+          return { redirectUrl, mimeType: asset.mimeType };
+        }
+      }
+
       if (
         typeof this.storage?.getFileStat === 'function' &&
         typeof this.storage?.createReadStream === 'function'
@@ -509,8 +526,12 @@ export class ShowcaseService {
         }
       }
 
-      if (asset.data && asset.data.length > 0) {
-        const buf = Buffer.from(asset.data);
+      const withData = await this.prisma.heroShowcaseAsset.findUnique({
+        where: { id: assetId },
+        select: { data: true },
+      });
+      if (withData?.data && withData.data.length > 0) {
+        const buf = Buffer.from(withData.data);
         return {
           stream: Readable.from(buf),
           size: buf.length,

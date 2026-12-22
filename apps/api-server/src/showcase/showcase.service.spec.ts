@@ -52,6 +52,7 @@ interface MockShowcasePrisma {
 
 interface MockShowcaseStorage {
   isBlob: jest.Mock;
+  resolvePublicBlobUrl: jest.Mock;
   writeFile: jest.Mock;
   deleteFile: jest.Mock;
   getFileStat: jest.Mock;
@@ -89,6 +90,7 @@ describe('ShowcaseService', () => {
 
     mockStorage = {
       isBlob: jest.fn().mockReturnValue(false),
+      resolvePublicBlobUrl: jest.fn().mockResolvedValue(null),
       writeFile: jest.fn().mockResolvedValue(undefined),
       deleteFile: jest.fn().mockResolvedValue(undefined),
       getFileStat: jest.fn().mockRejectedValue(new Error('ENOENT')),
@@ -100,6 +102,30 @@ describe('ShowcaseService', () => {
       mockStorage as unknown as MediaStorageService,
     );
   });
+
+  /** Row lookups answer by the selected columns, as Prisma does. */
+  function mockShowcaseAssetRow(assetId: string): void {
+    mockPrisma.heroShowcaseAsset.findUnique.mockImplementation(
+      ({
+        where,
+        select,
+      }: {
+        where: { id: string };
+        select: Record<string, boolean>;
+      }) =>
+        Promise.resolve(
+          where.id !== assetId
+            ? null
+            : select.data
+              ? { data: VALID_PNG_BUFFER }
+              : {
+                  storageKey: `showcase/${assetId}.png`,
+                  mimeType: 'image/png',
+                  sizeBytes: VALID_PNG_BUFFER.length,
+                },
+        ),
+    );
+  }
 
   it('returns default 4 active slides when database is empty', async () => {
     const res = await service.getPublicHeroShowcase();
@@ -231,14 +257,10 @@ describe('ShowcaseService', () => {
     expect(uploaded.mimeType).toBe('image/png');
     expect(uploaded.url).toMatch(/^\/showcase\/assets\/[0-9a-f-]{36}\/file$/);
 
-    mockPrisma.heroShowcaseAsset.findUnique.mockResolvedValueOnce({
-      storageKey: `showcase/${uploaded.assetId}.png`,
-      mimeType: 'image/png',
-      sizeBytes: VALID_PNG_BUFFER.length,
-      data: VALID_PNG_BUFFER,
-    });
+    mockShowcaseAssetRow(uploaded.assetId);
 
     const fileRes = await service.getShowcaseAssetFile(uploaded.assetId);
+    if ('redirectUrl' in fileRes) throw new Error('expected a stream');
     expect(fileRes.mimeType).toBe('image/png');
     expect(fileRes.size).toBe(VALID_PNG_BUFFER.length);
     expect(fileRes.stream).toBeInstanceOf(Readable);
@@ -284,5 +306,93 @@ describe('ShowcaseService', () => {
         superAdminUser,
       ),
     ).rejects.toThrow(ServiceUnavailableException);
+  });
+  describe('getShowcaseAssetFile delivery (P1/P17)', () => {
+    const assetId = '11111111-2222-4333-8444-555555555555';
+    const blobUrl =
+      'https://store123.public.blob.vercel-storage.com/showcase/hero.png';
+
+    function selectedColumns(): string[][] {
+      return mockPrisma.heroShowcaseAsset.findUnique.mock.calls.map(
+        ([arg]: [{ select: Record<string, boolean> }]) =>
+          Object.keys(arg.select),
+      );
+    }
+
+    it('redirects to the public Blob URL without selecting the data column or touching the file', async () => {
+      mockStorage.isBlob.mockReturnValue(true);
+      mockStorage.resolvePublicBlobUrl.mockResolvedValue(blobUrl);
+      mockShowcaseAssetRow(assetId);
+
+      const res = await service.getShowcaseAssetFile(assetId);
+
+      expect(res).toEqual({ redirectUrl: blobUrl, mimeType: 'image/png' });
+      expect(mockStorage.resolvePublicBlobUrl).toHaveBeenCalledWith(
+        `showcase/${assetId}.png`,
+      );
+      expect(mockStorage.getFileStat).not.toHaveBeenCalled();
+      expect(mockStorage.createReadStream).not.toHaveBeenCalled();
+      expect(selectedColumns()).toEqual([
+        ['storageKey', 'mimeType', 'sizeBytes'],
+      ]);
+    });
+
+    it('streams the local file without selecting data when Blob is off', async () => {
+      mockShowcaseAssetRow(assetId);
+      mockStorage.getFileStat.mockResolvedValue({ size: 123 });
+      const stream = Readable.from(Buffer.from('x'));
+      mockStorage.createReadStream.mockReturnValue(stream);
+
+      const res = await service.getShowcaseAssetFile(assetId);
+
+      expect(res).toEqual({ stream, size: 123, mimeType: 'image/png' });
+      expect(mockStorage.resolvePublicBlobUrl).not.toHaveBeenCalled();
+      expect(selectedColumns()).toEqual([
+        ['storageKey', 'mimeType', 'sizeBytes'],
+      ]);
+    });
+
+    it('selects the data column only on the DB fallback path', async () => {
+      mockStorage.isBlob.mockReturnValue(true);
+      mockStorage.resolvePublicBlobUrl.mockResolvedValue(null);
+      mockShowcaseAssetRow(assetId);
+
+      const res = await service.getShowcaseAssetFile(assetId);
+
+      if ('redirectUrl' in res) throw new Error('expected the DB fallback');
+      expect(res.size).toBe(VALID_PNG_BUFFER.length);
+      expect(res.stream).toBeInstanceOf(Readable);
+      expect(selectedColumns()).toEqual([
+        ['storageKey', 'mimeType', 'sizeBytes'],
+        ['data'],
+      ]);
+    });
+
+    it('still answers 404 when the row is missing', async () => {
+      mockStorage.isBlob.mockReturnValue(true);
+      await expect(service.getShowcaseAssetFile(assetId)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(mockStorage.resolvePublicBlobUrl).not.toHaveBeenCalled();
+    });
+
+    it('answers 404 when neither Blob, disk nor DB data hold the file', async () => {
+      mockStorage.isBlob.mockReturnValue(true);
+      mockPrisma.heroShowcaseAsset.findUnique.mockImplementation(
+        ({ select }: { select: Record<string, boolean> }) =>
+          Promise.resolve(
+            select.data
+              ? { data: null }
+              : {
+                  storageKey: `showcase/${assetId}.png`,
+                  mimeType: 'image/png',
+                  sizeBytes: 5,
+                },
+          ),
+      );
+      await expect(service.getShowcaseAssetFile(assetId)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
   });
 });

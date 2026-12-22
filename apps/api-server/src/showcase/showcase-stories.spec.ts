@@ -290,6 +290,7 @@ describe('ShowcaseStoriesService (Testimonials + Client Portal Reviews)', () => 
     );
 
     const served = await showcaseService.getShowcaseAssetFile(uploaded.assetId);
+    if ('redirectUrl' in served) throw new Error('expected a stream');
     expect(served.mimeType).toBe('image/png');
     expect(served.size).toBe(VALID_PNG.length);
   });
