@@ -414,7 +414,7 @@ export class AttendanceService {
     );
 
     if (result.result === 'CHECKED_IN') {
-      void this.dispatchGoogleSheetSync(
+      await this.dispatchGoogleSheetSync(
         eventId,
         {
           id: invitation.guest.id,
@@ -545,7 +545,7 @@ export class AttendanceService {
       return walkInRes;
     });
 
-    void this.dispatchGoogleSheetSync(
+    await this.dispatchGoogleSheetSync(
       eventId,
       {
         id: txResult.guest.id,
@@ -745,8 +745,9 @@ export class AttendanceService {
       return undoRes;
     });
 
-    // Notify Google Sheets webhook if connected (fire-and-forget)
-    void this.dispatchGoogleSheetSync(
+    // Notify Google Sheets webhook if connected. Awaited (it never throws and
+    // has a 6s timeout) so the work finishes before the serverless response ends.
+    await this.dispatchGoogleSheetSync(
       eventId,
       invitation.guest,
       -rollbackResult.rolledBackPax,

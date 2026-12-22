@@ -14,6 +14,7 @@ import type { AuthenticatedUser } from './types/authenticated-user.type';
 import * as argon2 from 'argon2';
 import { PrismaService } from '../database/prisma.service';
 import { ActivityLogsService } from '../activity-logs/activity-logs.service';
+import { recordActivitySafely } from '../common/safe-activity-log';
 
 @Injectable()
 export class AuthService {
@@ -33,7 +34,7 @@ export class AuthService {
     });
 
     if (!user || !user.isActive) {
-      this.activityLogs?.record({
+      await recordActivitySafely(this.activityLogs, {
         action: 'AUTH_LOGIN_FAILED',
         entityType: 'User',
         entityId: normalizedEmail,
@@ -47,7 +48,7 @@ export class AuthService {
       loginDto.password,
     );
     if (!isPasswordValid) {
-      this.activityLogs?.record({
+      await recordActivitySafely(this.activityLogs, {
         actorUserId: user.id,
         actorRole: user.role,
         action: 'AUTH_LOGIN_FAILED',
@@ -58,7 +59,7 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
-    this.activityLogs?.record({
+    await recordActivitySafely(this.activityLogs, {
       actorUserId: user.id,
       actorRole: user.role,
       action: 'AUTH_LOGIN_SUCCESS',
@@ -115,7 +116,7 @@ export class AuthService {
     );
 
     if (!isCurrentPasswordValid) {
-      void this.activityLogs?.record({
+      await recordActivitySafely(this.activityLogs, {
         actorUserId: dbUser.id,
         actorRole: dbUser.role,
         action: 'SUPER_ADMIN_ACCOUNT_UPDATE_FAILED',
@@ -184,7 +185,7 @@ export class AuthService {
       throw err;
     }
 
-    void this.activityLogs?.record({
+    await recordActivitySafely(this.activityLogs, {
       actorUserId: updatedUser.id,
       actorRole: updatedUser.role,
       action: 'SUPER_ADMIN_ACCOUNT_UPDATED',

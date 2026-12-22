@@ -17,6 +17,7 @@ import {
 } from 'pricing';
 import { PrismaService } from '../database/prisma.service';
 import { ActivityLogsService } from '../activity-logs/activity-logs.service';
+import { recordActivitySafely } from '../common/safe-activity-log';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { OrderQueryDto } from './dto/order-query.dto';
 import { UpdateOrderDto } from './dto/update-order.dto';
@@ -423,7 +424,7 @@ export class OrdersService {
       },
     });
 
-    void this.activityLogs?.record({
+    await recordActivitySafely(this.activityLogs, {
       action: 'ORDER_CREATE',
       entityType: 'Order',
       entityId: createdOrder.id,
@@ -715,7 +716,7 @@ export class OrdersService {
       },
     });
 
-    void this.activityLogs?.record({
+    await recordActivitySafely(this.activityLogs, {
       action: 'ORDER_UPDATE',
       entityType: 'Order',
       entityId: updated.id,
@@ -788,7 +789,7 @@ export class OrdersService {
       },
     });
 
-    void this.activityLogs?.record({
+    await recordActivitySafely(this.activityLogs, {
       action: 'CRON_EXPIRE_EVENTS',
       entityType: 'Event',
       entityId: 'SYSTEM',

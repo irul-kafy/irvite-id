@@ -372,6 +372,57 @@ describe('AttendanceService', () => {
       });
     });
 
+    describe('Google Sheet sync is awaited (P6)', () => {
+      const webhook = 'https://script.google.com/macros/s/xyz/exec';
+      const globalFetch = global.fetch;
+
+      beforeEach(() => {
+        (prisma.event.findUnique as jest.Mock).mockResolvedValue({
+          id: 'e1',
+          userId: 'u1',
+          title: 'Wedding',
+          status: 'PUBLISHED',
+          content: { integrations: { googleSheetWebhookUrl: webhook } },
+        });
+        (prisma.invitation.findUnique as jest.Mock).mockResolvedValue({
+          id: 'i1',
+          guest: { id: 'g1', name: 'Jane', eventId: 'e1', maxPax: 1 },
+        });
+        (prisma.attendance.findUnique as jest.Mock).mockResolvedValue(null);
+        (prisma.attendance.create as jest.Mock).mockResolvedValue({
+          id: 'att-1',
+          invitationId: 'i1',
+          scannedPax: 1,
+          scannedAt: new Date(),
+        });
+      });
+
+      afterEach(() => {
+        global.fetch = globalFetch;
+      });
+
+      it('has posted to the webhook by the time checkIn resolves', async () => {
+        global.fetch = jest.fn().mockResolvedValue({ ok: true, status: 200 });
+
+        const res = await service.checkIn('e1', 'u1', Role.ADMIN, 'code', 1);
+
+        expect(res.result).toBe('CHECKED_IN');
+        expect(global.fetch).toHaveBeenCalledWith(
+          webhook,
+          expect.objectContaining({ method: 'POST' }),
+        );
+      });
+
+      it('does not fail the check-in when the webhook call fails', async () => {
+        global.fetch = jest.fn().mockRejectedValue(new Error('timeout'));
+
+        const res = await service.checkIn('e1', 'u1', Role.ADMIN, 'code', 1);
+
+        expect(res.result).toBe('CHECKED_IN');
+        expect(global.fetch).toHaveBeenCalledTimes(1);
+      });
+    });
+
     it('pax < 1 -> BadRequestException', async () => {
       await expect(
         service.checkIn('e1', 'u1', Role.ADMIN, 'code', 0),
