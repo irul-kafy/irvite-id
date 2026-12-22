@@ -61,6 +61,19 @@ export function hasOpenCoverButton(config: TemplateConfigV1): boolean {
 }
 
 /**
+ * Checklist row "Tombol Buka Undangan". Revision 2 (Fase E4) may leave the cover without an opener
+ * because the guest page then shows a default button, so that case is info, not a missing item.
+ * Revision 1 and legacy configs keep the requirement.
+ */
+export function openButtonCheck(config: TemplateConfigV1): { done: boolean; subtitle: string } {
+  if (hasOpenCoverButton(config)) return { done: true, subtitle: 'Tombol buka undangan sudah ada' };
+  if (config.layoutMode === 'blocks' && config.renderRevision === 2) {
+    return { done: true, subtitle: 'Tidak ada tombol buka di sampul, memakai tombol bawaan' };
+  }
+  return { done: false, subtitle: 'Belum ada tombol untuk membuka undangan. Tamu tidak bisa masuk dari sampul.' };
+}
+
+/**
  * Checklist row "Ornamen & Dekorasi": uploaded ornament files, built-in library ornaments placed in
  * blocks, or animated layers all count as decoration.
  */

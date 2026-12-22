@@ -2,7 +2,7 @@
 
 import React from 'react';
 import type { EditorSnapshot } from '../utils/template-studio-model';
-import { eventDetailsWarnings, hasOpenCoverButton, interactionWarnings, ornamentCheck, popupWarnings } from '../utils/persiapan-checks';
+import { eventDetailsWarnings, interactionWarnings, openButtonCheck, ornamentCheck, popupWarnings } from '../utils/persiapan-checks';
 
 interface StudioPersiapanPanelProps {
   snapshot: EditorSnapshot;
@@ -53,7 +53,7 @@ export function StudioPersiapanPanel({
     },
   ];
 
-  const openButtonOk = hasOpenCoverButton(snapshot.config);
+  const openButton = openButtonCheck(snapshot.config);
   const ornaments = ornamentCheck(snapshot.config, ornamentCount);
 
   const visualChecks = [
@@ -81,10 +81,8 @@ export function StudioPersiapanPanel({
     {
       id: 'open-button',
       title: 'Tombol Buka Undangan',
-      done: openButtonOk,
-      subtitle: openButtonOk
-        ? 'Tombol buka undangan sudah ada'
-        : 'Belum ada tombol untuk membuka undangan. Tamu tidak bisa masuk dari sampul.',
+      done: openButton.done,
+      subtitle: openButton.subtitle,
       tab: 'tambah' as const,
     },
     {
