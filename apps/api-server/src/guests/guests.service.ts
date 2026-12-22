@@ -15,6 +15,10 @@ import { ExportQueryDto } from '../reports/dto/export-query.dto';
 import { parseOrThrowGuestCategory } from './utils/guest-category';
 import { normalizePhoneNumber } from './utils/phone-normalizer';
 import { resolveOrderMaxGuests } from '../orders/packages';
+import {
+  GUEST_WRITE_TX_OPTIONS,
+  lockEventOrderRow,
+} from './utils/guest-quota-lock';
 
 @Injectable()
 export class GuestsService {
@@ -129,20 +133,13 @@ export class GuestsService {
       select: { packageCode: true, options: true },
     });
     const maxGuests = resolveOrderMaxGuests(eventOrder);
-    if (maxGuests !== null && resolvedCategory !== 'CREW_VENDOR') {
-      const currentGuestCount = await this.prisma.guest.count({
-        where: {
-          eventId,
-          isWalkIn: false,
-          category: { not: 'CREW_VENDOR' },
-        },
-      });
-      if (currentGuestCount >= maxGuests) {
-        throw new BadRequestException(
-          `Batas kapasitas tamu undangan untuk paket acara ini (${maxGuests} tamu) telah tercapai. Silakan upgrade kapasitas paket terlebih dahulu.`,
-        );
-      }
-    }
+    // The cap is checked and the guest inserted in one transaction holding a
+    // row lock on the event's order, so concurrent adds and imports cannot
+    // both pass the same count. CREW_VENDOR does not use the quota.
+    const quotaLimit =
+      maxGuests !== null && resolvedCategory !== 'CREW_VENDOR'
+        ? maxGuests
+        : null;
 
     const data: Prisma.GuestUncheckedCreateInput = {
       eventId,
@@ -172,10 +169,31 @@ export class GuestsService {
     }
 
     try {
-      return await this.prisma.guest.create({
-        data,
-        select: this.safeGuestSelect(),
-      });
+      if (quotaLimit === null) {
+        return await this.prisma.guest.create({
+          data,
+          select: this.safeGuestSelect(),
+        });
+      }
+      return await this.prisma.$transaction(async (tx) => {
+        await lockEventOrderRow(tx, eventId);
+        const currentGuestCount = await tx.guest.count({
+          where: {
+            eventId,
+            isWalkIn: false,
+            category: { not: 'CREW_VENDOR' },
+          },
+        });
+        if (currentGuestCount >= quotaLimit) {
+          throw new BadRequestException(
+            `Batas kapasitas tamu undangan untuk paket acara ini (${quotaLimit} tamu) telah tercapai. Silakan upgrade kapasitas paket terlebih dahulu.`,
+          );
+        }
+        return tx.guest.create({
+          data,
+          select: this.safeGuestSelect(),
+        });
+      }, GUEST_WRITE_TX_OPTIONS);
     } catch (error: unknown) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
