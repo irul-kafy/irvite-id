@@ -700,3 +700,17 @@
 @media (prefers-reduced-motion: no-preference) {
   .gt-popup { animation: gt-popup-in 180ms ease-out; }
 }
+
+/* Default opener of a revision 2 cover that has none (Fase E4). */
+.gt-cover-default-open {
+  position: absolute;
+  left: 50%;
+  bottom: max(48px, calc(env(safe-area-inset-bottom) + 32px));
+  transform: translateX(-50%);
+  z-index: 5;
+}
+.gt-cover-default-open__btn {
+  background: var(--gt-primary, #19382c);
+  color: #fff;
+}
+.gt-cover-default-open--mock { pointer-events: none; }

@@ -13,6 +13,7 @@ import { ElementMotion } from './ElementMotion';
 import { InteractiveElement } from './InteractiveElement';
 import { PopupSheet } from './PopupSheet';
 import { COVER_EXIT_MS, interactionLabel } from './interaction-handlers';
+import { coverHasOpener } from './cover-opener';
 import type { NormalizedInteraction } from '../../utils/config-normalizer';
 import { rotatedBounds, type SnapGuide } from './snap-math';
 import { elementHeightPx, measureElementHeights } from './group-drag';
@@ -574,6 +575,8 @@ export function BlocksRenderer(props: BlocksRendererProps) {
   const cover = visible[0]?.kind === 'cover' ? visible[0] : undefined;
   const rest = cover ? visible.slice(1) : visible;
   const eagerBlockId = rest[0]?.id;
+  // Fase E4: a revision 2 cover may have no opener, so guests get a default button instead of being trapped.
+  const needsDefaultOpener = renderRevision === 2 && Boolean(cover) && !coverHasOpener(blocks, 2);
 
   // A cover with no fill and no template image would show the ivory theme color
   // under light cover text; use the legacy dark backdrop instead (cover only).
@@ -593,6 +596,19 @@ export function BlocksRenderer(props: BlocksRendererProps) {
           <div className="gt-blocks-column" style={{ maxWidth: `${BLOCK_LIMITS.desktopColumnMax}px` }}>
             <BlockView {...props} block={cover} viewport={viewport} eagerBackground hasCover={Boolean(cover)} openCover={openCover} />
           </div>
+          {needsDefaultOpener && (
+            <div className={`gt-cover-default-open${editing ? ' gt-cover-default-open--mock' : ''}`}>
+              <button
+                type="button"
+                className="gt-cover__cta gt-cover-default-open__btn"
+                data-default-opener=""
+                aria-label="Buka undangan"
+                {...(editing ? { tabIndex: -1, 'aria-hidden': true } : { onClick: openCover })}
+              >
+                Buka Undangan
+              </button>
+            </div>
+          )}
         </div>
       )}
       <main
