@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { eventDetailsWarnings, hasOpenCoverButton, interactionWarnings, ornamentCheck, popupWarnings } from './persiapan-checks';
+import { eventDetailsWarnings, hasOpenCoverButton, interactionWarnings, openButtonCheck, ornamentCheck, popupWarnings } from './persiapan-checks';
 import { createBlock } from './studio-blocks';
 import { createPresetConfig, getPresetIds } from './template-studio-model';
 import type { CanvasElement, TemplateConfigV1 } from './template-studio-model';
@@ -447,4 +447,39 @@ test('eventDetailsWarnings: empty Detail Acara block', () => {
 test('dangling jump to deleted Detail Acara still warns', () => {
   const cfg = withCoverElements([button({ interaction: { action: 'jumpToBlock', blockId: 'ev' } })], 2);
   assert.ok(interactionWarnings(cfg).includes('Ada elemen yang menuju bagian yang sudah dihapus'));
+});
+
+test('hasOpenCoverButton parity (Fase E4): empty cover and an overridden open-cover button on revision 2', () => {
+  assert.strictEqual(hasOpenCoverButton(withCoverElements([], 2)), false);
+  assert.strictEqual(hasOpenCoverButton(withCoverElements([button({ buttonAction: 'open-cover', interaction: { action: 'maps' } })], 2)), false);
+});
+
+const OLD_SUBTITLE = 'Belum ada tombol untuk membuka undangan. Tamu tidak bisa masuk dari sampul.';
+const BAWAAN_SUBTITLE = 'Tidak ada tombol buka di sampul, memakai tombol bawaan';
+
+test('openButtonCheck: rev 2 empty cover is info, not missing', () => {
+  assert.deepStrictEqual(openButtonCheck(withCoverElements([], 2)), { done: true, subtitle: BAWAAN_SUBTITLE });
+});
+
+test('openButtonCheck: rev 2 with opener', () => {
+  assert.deepStrictEqual(openButtonCheck(withCoverElements([button()], 2)), { done: true, subtitle: 'Tombol buka undangan sudah ada' });
+});
+
+test('openButtonCheck: rev 1 and no revision keep the requirement', () => {
+  assert.deepStrictEqual(openButtonCheck(withCoverElements([])), { done: false, subtitle: OLD_SUBTITLE });
+  assert.deepStrictEqual(openButtonCheck(withCoverElements([], 1)), { done: false, subtitle: OLD_SUBTITLE });
+});
+
+test('openButtonCheck: rev 2 startHidden opener without trigger is info', () => {
+  const opener = button({ buttonAction: 'none', interaction: { action: 'openInvitation' }, startHidden: true });
+  assert.deepStrictEqual(openButtonCheck(withCoverElements([opener], 2)), { done: true, subtitle: BAWAAN_SUBTITLE });
+});
+
+test('rev 2 cover with only a jumpToBlock button has an opener and Persiapan is not "bawaan"', () => {
+  const jump = button({ buttonAction: 'none', interaction: { action: 'jumpToBlock', blockId: 'ev' } });
+  assert.strictEqual(hasOpenCoverButton(withCoverElements([jump], 2)), true);
+  assert.deepStrictEqual(openButtonCheck(withCoverElements([jump], 2)), { done: true, subtitle: 'Tombol buka undangan sudah ada' });
+  const noTarget = button({ buttonAction: 'none', interaction: { action: 'jumpToBlock' } });
+  assert.strictEqual(hasOpenCoverButton(withCoverElements([noTarget], 2)), false);
+  assert.strictEqual(hasOpenCoverButton(withCoverElements([jump], 1)), false);
 });

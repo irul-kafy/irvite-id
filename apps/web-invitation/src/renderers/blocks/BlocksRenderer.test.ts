@@ -1358,3 +1358,62 @@ describe('Detail Acara optional (Fase E3)', () => {
     assert.match(renderPage(cfg(blocks, 1)), /data-block-id="ev"/);
   });
 });
+
+describe('Sampul bebas (Fase E4)', () => {
+  const cfg = (blocks: unknown[], renderRevision: 1 | 2) => ({ ...blocksConfig(blocks), renderRevision });
+  const renderPage = (config: unknown, extra: Record<string, unknown> = {}) =>
+    render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config, assets }, media: [] }, ...extra });
+  const greeting = { id: 'gr', kind: 'greeting', label: 'Salam', elements: [textEl('t1', { text: 'Halo' })] };
+  const emptyCover = { ...coverBlock, elements: [] };
+  const emptyRev2 = cfg([emptyCover, greeting], 2);
+  const openerEl = (extra: Record<string, unknown> = {}) =>
+    textEl('op', { kind: 'button', text: 'Buka', positionMode: 'free', x: 20, y: 300, width: 200, buttonAction: 'none', ...extra });
+  const coverWith = (elements: unknown[]) => ({ ...coverBlock, elements });
+
+  it('server HTML of a revision 2 empty cover', () => {
+    matchFixture('blocks-e4-empty-cover-rev2-public', renderPage(emptyRev2));
+  });
+
+  it('rev 2 empty cover shows a live default button', () => {
+    const pub = renderPage(emptyRev2);
+    assert.match(pub, /data-default-opener=""/);
+    assert.match(pub, /aria-label="Buka undangan"/);
+    assert.match(pub, />Buka Undangan</);
+    assert.doesNotMatch(pub, /gt-cover-default-open--mock/);
+    assert.doesNotMatch(pub, /<button[^>]*data-default-opener[^>]*tabindex="-1"/);
+  });
+
+  it('rev 2 cover with an opener has no default button', () => {
+    const viaInteraction = cfg([coverWith([openerEl({ interaction: { action: 'openInvitation' } })]), greeting], 2);
+    assert.doesNotMatch(renderPage(viaInteraction), /data-default-opener/);
+    const viaAction = cfg([coverWith([openerEl({ buttonAction: 'open-cover' })]), greeting], 2);
+    assert.doesNotMatch(renderPage(viaAction), /data-default-opener/);
+  });
+
+  it('startHidden opener without trigger gets the default button', () => {
+    const blocks = [coverWith([openerEl({ interaction: { action: 'openInvitation' }, startHidden: true })]), greeting];
+    assert.match(renderPage(cfg(blocks, 2)), /data-default-opener/);
+  });
+
+  it('rev 1 never shows the default button', () => {
+    assert.doesNotMatch(renderPage(cfg([emptyCover, greeting], 1)), /data-default-opener/);
+    assert.doesNotMatch(render({ data: { event: baseEvent, template: { themeCode: 'GENERIC', config: legacyConfig, assets }, media: [] } }), /data-default-opener/);
+  });
+
+  it('default button is inert while editing', () => {
+    const prev = renderPage(emptyRev2, { isPreview: true, previewFocus: 'cover' });
+    assert.match(prev, /gt-cover-default-open--mock/);
+    assert.match(prev, /<button[^>]*data-default-opener[^>]*>/);
+    const button = prev.match(/<button[^>]*data-default-opener[^>]*>/)?.[0] ?? '';
+    assert.match(button, /tabindex="-1"/);
+    assert.match(button, /aria-hidden="true"/);
+  });
+
+  it('default button is live in Coba', () => {
+    const coba = renderPage(emptyRev2, { isPreview: true, previewFocus: 'cover', interactionsLive: true });
+    assert.match(coba, /data-default-opener/);
+    assert.doesNotMatch(coba, /gt-cover-default-open--mock/);
+    const button = coba.match(/<button[^>]*data-default-opener[^>]*>/)?.[0] ?? '';
+    assert.doesNotMatch(button, /tabindex="-1"/);
+  });
+});

@@ -1572,3 +1572,41 @@ describe('Detail Acara optional (Fase E3)', () => {
     ).toThrow('Duplicate section order found: 1');
   });
 });
+
+describe('Sampul bebas (Fase E4)', () => {
+  const passes = (cfg: unknown) => {
+    expect(dtoErrors(cfg)).toEqual([]);
+    expect(() => validateTemplateConfig(toDto(cfg))).not.toThrow();
+  };
+  const withCoverElements = (
+    elements: unknown[],
+    overrides: Record<string, unknown> = {},
+  ) => {
+    const cfg = blocksConfig(overrides);
+    cfg.blocks[0].elements = elements;
+    return cfg;
+  };
+
+  it('rev 2 accepts an empty cover', () => {
+    passes(withCoverElements([], { renderRevision: 2 }));
+  });
+
+  it('rev 2 accepts a cover without an opener', () => {
+    passes(withCoverElements([el('t1')], { renderRevision: 2 }));
+  });
+
+  it('rev 1 also accepts an empty cover', () => {
+    passes(withCoverElements([]));
+  });
+
+  it('cover is still required and first', () => {
+    const base = blocksConfig({ renderRevision: 2 });
+    const [cover, other] = base.blocks;
+    expect(() =>
+      validateTemplateConfig(toDto({ ...base, blocks: [other] })),
+    ).toThrow('Exactly one cover block is required and it must be first');
+    expect(() =>
+      validateTemplateConfig(toDto({ ...base, blocks: [other, cover] })),
+    ).toThrow('Exactly one cover block is required and it must be first');
+  });
+});

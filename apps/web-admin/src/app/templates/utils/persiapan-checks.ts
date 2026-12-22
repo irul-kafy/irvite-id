@@ -40,6 +40,11 @@ export function guestReachability(
   return { reachable, showable, toggled };
 }
 
+/** A jump opens the cover first when it is closed (runInteraction), so it counts as an opener when it has a target. Twin of web-invitation `cover-opener.ts`. */
+function opensCover(it: { action: string; blockId?: string }): boolean {
+  return it.action === 'openInvitation' || (it.action === 'jumpToBlock' && !!it.blockId);
+}
+
 /**
  * True when the cover block has a visible element that opens the invitation. Revision 2 (Fase D1):
  * an `openInvitation` interaction, which wins when present, or a legacy `open-cover` button.
@@ -55,9 +60,22 @@ export function hasOpenCoverButton(config: TemplateConfigV1): boolean {
   return cover.elements.some((e) => {
     if (e.hidden) return false;
     if (showable && e.startHidden && !showable.has(e.id)) return false;
-    if (interactionsRun && e.interaction) return e.interaction.action === 'openInvitation';
+    if (interactionsRun && e.interaction) return opensCover(e.interaction);
     return e.kind === 'button' && e.buttonAction === 'open-cover';
   });
+}
+
+/**
+ * Checklist row "Tombol Buka Undangan". Revision 2 (Fase E4) may leave the cover without an opener
+ * because the guest page then shows a default button, so that case is info, not a missing item.
+ * Revision 1 and legacy configs keep the requirement.
+ */
+export function openButtonCheck(config: TemplateConfigV1): { done: boolean; subtitle: string } {
+  if (hasOpenCoverButton(config)) return { done: true, subtitle: 'Tombol buka undangan sudah ada' };
+  if (config.layoutMode === 'blocks' && config.renderRevision === 2) {
+    return { done: true, subtitle: 'Tidak ada tombol buka di sampul, memakai tombol bawaan' };
+  }
+  return { done: false, subtitle: 'Belum ada tombol untuk membuka undangan. Tamu tidak bisa masuk dari sampul.' };
 }
 
 /**
