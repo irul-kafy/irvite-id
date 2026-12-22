@@ -3,7 +3,7 @@
  * No React, no DOM, no side effects. Testable with node:test.
  */
 
-import { validateBlocks, type AnchorY, type StudioBlock } from './studio-blocks';
+import { eventDetailsOptional, validateBlocks, type AnchorY, type StudioBlock } from './studio-blocks';
 
 // ── Types ──
 
@@ -875,7 +875,7 @@ export function validateEditorState(snapshot: EditorSnapshot): ValidationResult 
   const hasEventDetails = snapshot.config.sections.some(
     (s) => s.id === 'eventDetails' && s.enabled
   );
-  if (!hasEventDetails) {
+  if (!hasEventDetails && !eventDetailsOptional(snapshot.config)) {
     errors.push({ field: 'sections', message: 'Bagian Detail Acara wajib aktif' });
   }
 

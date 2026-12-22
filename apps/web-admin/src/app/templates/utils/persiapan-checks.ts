@@ -179,3 +179,20 @@ export function popupWarnings(config: TemplateConfigV1): string[] {
   if (hiddenPopup) out.push('Ada elemen yang membuka popup yang disembunyikan');
   return out;
 }
+
+/**
+ * Detail Acara can be deleted or hidden on revision 2 (Fase E3), so tell the owner when guests will
+ * see no event details. Warning only: never blocks saving or publishing. Legacy configs have none.
+ */
+export function eventDetailsWarnings(config: TemplateConfigV1): string[] {
+  if (!config.blocks) return [];
+  let exists = false;
+  for (const block of config.blocks) {
+    for (const e of block.elements) {
+      if (e.kind !== 'widget' || e.widgetKey !== 'eventDetails') continue;
+      exists = true;
+      if (!e.hidden && !block.hidden) return [];
+    }
+  }
+  return [exists ? 'Detail acara disembunyikan dari tamu' : 'Belum ada detail acara'];
+}

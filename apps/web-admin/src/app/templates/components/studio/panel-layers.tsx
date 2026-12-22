@@ -46,6 +46,8 @@ export interface PanelLayersProps {
   invitationOrigin?: string;
   /** Theme colour a library ornament falls back to when it has no own colour (as the renderer does). */
   ornamentColor?: string;
+  /** Revision 2 blocks: the Detail Acara widget may be hidden and deleted (Fase E3). */
+  eventDetailsOptional?: boolean;
   dispatch: (action: StudioAction) => void;
 }
 
@@ -118,6 +120,7 @@ export function PanelLayers({
   measuredHeights,
   invitationOrigin,
   ornamentColor,
+  eventDetailsOptional = false,
   dispatch,
 }: PanelLayersProps) {
   const [dragState, setDragState] = useState<{ id: string; mode: LayerPositionMode } | null>(null);
@@ -198,7 +201,7 @@ export function PanelLayers({
     const prevNeighbor = indexInBucket > 0 ? bucketRows[indexInBucket - 1] : undefined;
     const nextNeighbor =
       indexInBucket < bucketRows.length - 1 ? bucketRows[indexInBucket + 1] : undefined;
-    const removable = fullEl ? canRemoveElement(fullEl) : true;
+    const removable = fullEl ? canRemoveElement(fullEl, eventDetailsOptional) : true;
     // Required content (eventDetails) cannot be hidden either; an already hidden one can be shown.
     const hideBlocked = !row.hidden && !removable;
     const step = (dir: 'up' | 'down') => {

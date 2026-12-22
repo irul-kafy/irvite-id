@@ -146,6 +146,36 @@ test('normalizeConfig', async (t) => {
     assert.strictEqual(c.blocks[1].hidden, false); // eventDetails is never hidden
   });
 
+  await t.test('rev 2 keeps a hidden eventDetails block hidden', () => {
+    const c: any = normalizeConfig({
+      version: 1,
+      layoutMode: 'blocks',
+      renderRevision: 2,
+      blocks: [
+        { id: 'b0', kind: 'cover', label: 'Sampul', height: { mode: 'screen' }, elements: [] },
+        { id: 'b1', kind: 'eventDetails', label: 'Detail', hidden: true, height: { mode: 'fixed', px: 5 }, elements: [] },
+      ],
+    });
+    assert.strictEqual(c.blocks[1].hidden, true);
+    assert.strictEqual(c.blocks[0].hidden, false);
+  });
+
+  await t.test('rev 2 config without eventDetails block or widget', () => {
+    const c: any = normalizeConfig({
+      version: 1,
+      layoutMode: 'blocks',
+      renderRevision: 2,
+      sections: [{ id: 'greeting', enabled: true, order: 1, variant: 'default' }],
+      blocks: [
+        { id: 'b0', kind: 'cover', label: 'Sampul', height: { mode: 'screen' }, elements: [] },
+        { id: 'b1', kind: 'custom', label: 'X', height: { mode: 'auto' }, elements: [{ id: 'w', kind: 'widget', widgetKey: 'countdown', positionMode: 'flow' }] },
+      ],
+    });
+    assert.strictEqual(c.blocks.length, 2);
+    assert.ok(!c.blocks.some((b: any) => b.kind === 'eventDetails'));
+    assert.ok(!c.blocks.some((b: any) => b.elements.some((e: any) => e.widgetKey === 'eventDetails')));
+  });
+
   await t.test('500 blocks are sliced to 16 and elements capped', () => {
     const blocks: any[] = [{ id: 'c', kind: 'cover', label: 'c', height: { mode: 'screen' }, elements: [] }];
     for (let i = 0; i < 499; i++) {

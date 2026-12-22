@@ -23,7 +23,8 @@ export type ElementPresetKind =
   | 'map'
   | 'guestQr'
   | 'rsvp'
-  | 'gallery';
+  | 'gallery'
+  | 'eventDetails';
 
 export const BASIC_PRESET_KINDS: readonly ElementPresetKind[] = [
   'text',
@@ -38,7 +39,7 @@ export const BASIC_PRESET_KINDS: readonly ElementPresetKind[] = [
   'video',
 ];
 
-export const DATA_PRESET_KINDS: readonly ElementPresetKind[] = ['date', 'countdown', 'map', 'guestQr', 'rsvp', 'gallery'];
+export const DATA_PRESET_KINDS: readonly ElementPresetKind[] = ['eventDetails', 'date', 'countdown', 'map', 'guestQr', 'rsvp', 'gallery'];
 
 export const ELEMENT_PRESET_KINDS: readonly ElementPresetKind[] = [...BASIC_PRESET_KINDS, ...DATA_PRESET_KINDS];
 
@@ -59,6 +60,7 @@ export const ELEMENT_PRESET_LABELS: Record<ElementPresetKind, string> = {
   guestQr: 'QR tamu',
   rsvp: 'RSVP',
   gallery: 'Galeri',
+  eventDetails: 'Detail acara',
 };
 
 /** Widget key of a data preset; undefined for presets that are not widgets. */
@@ -68,6 +70,7 @@ export const PRESET_WIDGET_KEY: Partial<Record<ElementPresetKind, CanvasWidgetKe
   guestQr: 'guestQr',
   rsvp: 'rsvp',
   gallery: 'gallery',
+  eventDetails: 'eventDetails',
 };
 
 export const Z_INDEX_MIN = 1;

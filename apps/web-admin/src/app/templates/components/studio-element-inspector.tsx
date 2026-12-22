@@ -6,7 +6,7 @@ import type {
   CanvasElement,
   TemplateConfigV1,
 } from '../utils/template-studio-model';
-import { BLOCK_LIMITS, designHeightOfBlock, type AnchorY, type StudioBlock } from '../utils/studio-blocks';
+import { BLOCK_LIMITS, designHeightOfBlock, eventDetailsOptional as isEventDetailsOptional, type AnchorY, type StudioBlock } from '../utils/studio-blocks';
 import { canRemoveElement, type StudioAction } from '../utils/studio-reducer';
 import { clampElementPatch, ELEMENT_KIND_ICON_PATHS } from '../utils/element-geometry';
 import { BlobImage, UploadPhotoButton } from './studio/panel-assets';
@@ -725,10 +725,12 @@ interface BlocksElementAturProps {
   layoutLocked?: boolean;
   /** Revision 2 templates: shows "Awal tersembunyi" (`startHidden`, Fase D2). */
   startHiddenAvailable?: boolean;
+  /** Revision 2 blocks: the Detail Acara widget may be deleted (Fase E3). */
+  eventDetailsOptional?: boolean;
 }
 
 /** Atur tab: position mode and px geometry, edited through reducer actions. */
-export function BlocksElementAtur({ block, element, dispatch, layoutLocked = false, startHiddenAvailable = false }: BlocksElementAturProps) {
+export function BlocksElementAtur({ block, element, dispatch, layoutLocked = false, startHiddenAvailable = false, eventDetailsOptional = false }: BlocksElementAturProps) {
   const mode = element.positionMode ?? 'free';
   const patch = (p: Partial<CanvasElement>, key?: string) =>
     dispatch({
@@ -741,7 +743,7 @@ export function BlocksElementAtur({ block, element, dispatch, layoutLocked = fal
   const isWidget = element.kind === 'widget';
   // The gallery belongs in the flow: "Posisi" only shows for one that is not, so it can be set back.
   const isGallery = isWidget && element.widgetKey === 'gallery';
-  const removable = canRemoveElement(element);
+  const removable = canRemoveElement(element, eventDetailsOptional);
   // A per-element lock (Lapisan panel or "Kunci posisi") freezes position, size and rotation here too.
   const elementLocked = Boolean(element.locked);
   const geomLocked = layoutLocked || elementLocked;
@@ -918,6 +920,7 @@ export function BlocksElementInspector({ block, blockLabel, element, tab, onTabC
             dispatch={dispatch}
             layoutLocked={layoutLocked}
             startHiddenAvailable={config?.renderRevision === 2}
+            eventDetailsOptional={isEventDetailsOptional(config)}
           />
         ) : (
           <ElementTabBody

@@ -8,7 +8,7 @@ import { createStudioState, pasteResult, previewTransformAction, studioReducer }
 import { shortcutToAction, shortcutToClipboardIntent, type ShortcutEvent } from '../../utils/studio-shortcuts';
 import { copyElementsToSession, preparePaste, readClipboardFromSession } from '../../utils/studio-clipboard';
 import { buildStudioInitial } from '../../utils/studio-initial';
-import { BLOCK_LIMITS, designHeightOfBlock, findBlockOfElement, newId, setBlockImageBackground } from '../../utils/studio-blocks';
+import { BLOCK_LIMITS, designHeightOfBlock, eventDetailsOptional, findBlockOfElement, newId, setBlockImageBackground } from '../../utils/studio-blocks';
 import { INSPECTOR_MIN_WIDTH_QUERY, useMediaQuery } from './use-media-query';
 import { createElementPreset, createLibraryOrnamentElement, type ElementPresetKind } from '../../utils/element-presets';
 import type { FrameRect } from '../../utils/stage-geometry';
@@ -818,6 +818,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
                   offset={offset}
                   frame={frame}
                   dispatch={dispatch}
+                  eventDetailsOptional={eventDetailsOptional(snapshot.config)}
                   onReplacePhoto={() => {
                     setReplaceTargetId(selectedElement.id);
                     setRailTab('aset');
@@ -842,6 +843,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
               measuredHeights={measuredHeights}
               invitationOrigin={invitationOrigin}
               ornamentColor={snapshot.config.theme.secondaryColor || snapshot.config.theme.primaryColor}
+              eventDetailsOptional={eventDetailsOptional(snapshot.config)}
               dispatch={dispatch}
             />
           }

@@ -4,6 +4,7 @@ import React from 'react';
 import {
   BLOCK_LIMITS,
   blockLabel,
+  eventDetailsOptional,
   fixedHeightSeedPx,
   setBlockImageBackground,
   type BlockBackground,
@@ -96,7 +97,7 @@ export function BlockInspector({
   const theme = config.theme;
   const bg: BlockBackground = block.background ?? { type: 'none' };
   const isCover = block.kind === 'cover';
-  const isDetails = block.kind === 'eventDetails';
+  const isDetails = block.kind === 'eventDetails' && !eventDetailsOptional(config);
 
   const patchBlock = (patch: BlockPatch, mergeKey?: string) =>
     dispatch({ type: 'updateBlock', blockId: block.id, patch, mergeKey });

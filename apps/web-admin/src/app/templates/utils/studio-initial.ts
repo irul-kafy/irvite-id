@@ -23,8 +23,8 @@ export interface InitialStudio {
 
 /**
  * A blank "Buat baru" template: catalog theme/typography/sampleData, blocks cover + custom, both empty.
- * `sections` stays as in the catalog config because validation (studio and API) still requires an
- * enabled eventDetails entry there, even in blocks mode.
+ * `sections` stays as in the catalog config for revision 1 compatibility (validation there still
+ * requires an enabled eventDetails entry); revision 2 no longer requires it.
  */
 export function createBlankStudioConfig(): TemplateConfigV1 {
   const base = FIXED_CATALOG_TEMPLATES[0].config;

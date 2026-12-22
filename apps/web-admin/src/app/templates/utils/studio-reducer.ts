@@ -11,6 +11,7 @@ import {
   clampPosition,
   designHeightOfBlock,
   duplicateBlock,
+  eventDetailsOptional,
   remapToggleTargets,
   duplicateElementInBlock,
   findBlockOfElement,
@@ -26,6 +27,7 @@ import {
   type StudioBlock,
   type StudioBlockKind,
 } from './studio-blocks';
+import { createElementPreset } from './element-presets';
 
 export const HISTORY_CAP = 100;
 
@@ -307,8 +309,12 @@ function selectedElementsList(state: StudioState): { block: StudioBlock; element
   return elements.length > 0 ? { block, elements } : null;
 }
 
-/** The eventDetails widget is required content: it can never be deleted. */
-export function canRemoveElement(element: Pick<CanvasElement, 'kind' | 'widgetKey'>): boolean {
+/** The eventDetails widget is required content on revision 1: it can only be deleted when `eventDetailsIsOptional`. */
+export function canRemoveElement(
+  element: Pick<CanvasElement, 'kind' | 'widgetKey'>,
+  eventDetailsIsOptional = false,
+): boolean {
+  if (eventDetailsIsOptional) return true;
   return !(element.kind === 'widget' && element.widgetKey === 'eventDetails');
 }
 
@@ -462,7 +468,14 @@ function reduce(state: StudioState, action: StudioAction): StudioState {
 
     case 'addBlock': {
       if (!addBlockAllowed(config, action.kind)) return state;
-      const res = addBlock(config, action.kind, action.afterBlockId);
+      let res = addBlock(config, action.kind, action.afterBlockId);
+      if (action.kind === 'eventDetails' && eventDetailsOptional(config) && !widgetsInUse(config).has('eventDetails')) {
+        // Re-added Detail Acara gets its widget back in the same undo step.
+        res = {
+          ...res,
+          config: addElementToBlock(res.config, res.blockId, createElementPreset('eventDetails', config.theme)),
+        };
+      }
       return commitConfig(state, res.config, {
         selectedBlockId: res.blockId,
         selectedElementId: null,
@@ -565,8 +578,8 @@ function reduce(state: StudioState, action: StudioAction): StudioState {
         : findBlockOfElement(config, action.elementId);
       const target = owner?.elements.find((e) => e.id === action.elementId);
       if (!owner || !target) return state;
-      // Hiding required content (eventDetails) would drop it for guests just like deleting it.
-      if (!target.hidden && !canRemoveElement(target)) return state;
+      // On revision 1 hiding required content (eventDetails) would drop it for guests just like deleting it.
+      if (!target.hidden && !canRemoveElement(target, eventDetailsOptional(config))) return state;
       return commitConfig(
         state,
         updateElementInBlock(config, owner.id, target.id, { hidden: !target.hidden }),
@@ -591,12 +604,13 @@ function reduce(state: StudioState, action: StudioAction): StudioState {
           ? blocksOf(config).find((b) => b.id === action.blockId)
           : findBlockOfElement(config, action.elementId);
         const target = owner?.elements.find((e) => e.id === action.elementId);
-        if (!owner || !target || !canRemoveElement(target)) return state;
+        if (!owner || !target || !canRemoveElement(target, eventDetailsOptional(config))) return state;
         return commitConfig(state, removeElementFromBlock(config, owner.id, target.id));
       }
       const sel = selectedElementsList(state);
       if (!sel) return state;
-      const removable = sel.elements.filter((el) => canRemoveElement(el));
+      const optional = eventDetailsOptional(config);
+      const removable = sel.elements.filter((el) => canRemoveElement(el, optional));
       if (removable.length === 0) return state;
       let next = config;
       for (const el of removable) {
