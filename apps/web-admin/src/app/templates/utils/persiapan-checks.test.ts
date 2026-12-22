@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { hasOpenCoverButton, interactionWarnings, ornamentCheck, popupWarnings } from './persiapan-checks';
+import { eventDetailsWarnings, hasOpenCoverButton, interactionWarnings, ornamentCheck, popupWarnings } from './persiapan-checks';
 import { createBlock } from './studio-blocks';
 import { createPresetConfig, getPresetIds } from './template-studio-model';
 import type { CanvasElement, TemplateConfigV1 } from './template-studio-model';
@@ -391,4 +391,60 @@ test('interactionWarnings: a jump to a popup has its own wording, separate from 
     interactionWarnings({ ...onlyPopup, blocks: [...onlyPopup.blocks!, { ...createBlock('popup'), id: 'blk_pop' }] }),
     ['Ada elemen yang menuju popup, bukan bagian halaman'],
   );
+});
+
+const detailsWidget = (extra: Partial<CanvasElement> = {}): CanvasElement => ({
+  id: 'w_ev',
+  kind: 'widget',
+  widgetKey: 'eventDetails',
+  label: 'Detail acara',
+  scope: 'page',
+  positionMode: 'flow',
+  x: 0,
+  y: 0,
+  width: 390,
+  zIndex: 1,
+  opacity: 1,
+  ...extra,
+});
+
+const withBlocks = (blocks: Array<{ kind: 'custom' | 'eventDetails' | 'popup'; hidden?: boolean; elements: CanvasElement[] }>): TemplateConfigV1 => {
+  const cfg = withCoverElements([], 2);
+  return {
+    ...cfg,
+    blocks: [
+      cfg.blocks![0]!,
+      ...blocks.map((b, i) => ({ ...createBlock(b.kind), id: `blk_${i}`, hidden: b.hidden, elements: b.elements })),
+    ],
+  };
+};
+
+test('eventDetailsWarnings: missing widget', () => {
+  assert.deepStrictEqual(eventDetailsWarnings(withBlocks([{ kind: 'custom', elements: [] }])), ['Belum ada detail acara']);
+});
+
+test('eventDetailsWarnings: widget present in any block kind gives none', () => {
+  assert.deepStrictEqual(eventDetailsWarnings(withBlocks([{ kind: 'eventDetails', elements: [detailsWidget()] }])), []);
+  assert.deepStrictEqual(eventDetailsWarnings(withBlocks([{ kind: 'custom', elements: [detailsWidget()] }])), []);
+  assert.deepStrictEqual(eventDetailsWarnings(withBlocks([{ kind: 'popup', elements: [detailsWidget()] }])), []);
+});
+
+test('eventDetailsWarnings: hidden widget or hidden block', () => {
+  const msg = ['Detail acara disembunyikan dari tamu'];
+  assert.deepStrictEqual(eventDetailsWarnings(withBlocks([{ kind: 'eventDetails', elements: [detailsWidget({ hidden: true })] }])), msg);
+  assert.deepStrictEqual(eventDetailsWarnings(withBlocks([{ kind: 'eventDetails', hidden: true, elements: [detailsWidget()] }])), msg);
+});
+
+test('eventDetailsWarnings: legacy config without blocks', () => {
+  const legacy = { ...withCoverElements([]), blocks: undefined } as TemplateConfigV1;
+  assert.deepStrictEqual(eventDetailsWarnings(legacy), []);
+});
+
+test('eventDetailsWarnings: empty Detail Acara block', () => {
+  assert.deepStrictEqual(eventDetailsWarnings(withBlocks([{ kind: 'eventDetails', elements: [] }])), ['Belum ada detail acara']);
+});
+
+test('dangling jump to deleted Detail Acara still warns', () => {
+  const cfg = withCoverElements([button({ interaction: { action: 'jumpToBlock', blockId: 'ev' } })], 2);
+  assert.ok(interactionWarnings(cfg).includes('Ada elemen yang menuju bagian yang sudah dihapus'));
 });
