@@ -709,8 +709,9 @@
   transform: translateX(-50%);
   z-index: 5;
 }
-.gt-cover-default-open__btn {
+.gt-cover-default-open .gt-cover-default-open__btn {
   background: var(--gt-primary, #19382c);
   color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 .gt-cover-default-open--mock { pointer-events: none; }

@@ -474,3 +474,12 @@ test('openButtonCheck: rev 2 startHidden opener without trigger is info', () => 
   const opener = button({ buttonAction: 'none', interaction: { action: 'openInvitation' }, startHidden: true });
   assert.deepStrictEqual(openButtonCheck(withCoverElements([opener], 2)), { done: true, subtitle: BAWAAN_SUBTITLE });
 });
+
+test('rev 2 cover with only a jumpToBlock button has an opener and Persiapan is not "bawaan"', () => {
+  const jump = button({ buttonAction: 'none', interaction: { action: 'jumpToBlock', blockId: 'ev' } });
+  assert.strictEqual(hasOpenCoverButton(withCoverElements([jump], 2)), true);
+  assert.deepStrictEqual(openButtonCheck(withCoverElements([jump], 2)), { done: true, subtitle: 'Tombol buka undangan sudah ada' });
+  const noTarget = button({ buttonAction: 'none', interaction: { action: 'jumpToBlock' } });
+  assert.strictEqual(hasOpenCoverButton(withCoverElements([noTarget], 2)), false);
+  assert.strictEqual(hasOpenCoverButton(withCoverElements([jump], 1)), false);
+});

@@ -90,3 +90,11 @@ test('opener inside a popup does not count', () => {
   );
   assert.equal(coverHasOpener(blocks, 2), false);
 });
+
+test('rev 2 jumpToBlock on the cover opens it, so it counts (rev 1 and no target do not)', () => {
+  const jump = { interaction: { action: 'jumpToBlock', blockId: 'ev' } };
+  assert.equal(coverHasOpener(blocksWith([el('j', { ...none, ...jump })]), 2), true);
+  assert.equal(coverHasOpener(blocksWith([el('j', { ...none, ...jump })], [], 1), 1), false);
+  assert.equal(coverHasOpener(blocksWith([el('j', { ...none, interaction: { action: 'jumpToBlock' } })]), 2), false);
+  assert.equal(coverHasOpener(blocksWith([el('j', { ...none, ...jump, hidden: true })]), 2), false);
+});

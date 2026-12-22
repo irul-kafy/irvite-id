@@ -32,6 +32,11 @@ function showableFrom(blocks: readonly NormalizedBlock[], startIds: Iterable<str
   return showable;
 }
 
+/** A jump opens the cover first when it is closed (runInteraction), so it counts as an opener when it has a target. */
+function opensCover(it: { action: string; blockId?: string }): boolean {
+  return it.action === 'openInvitation' || (it.action === 'jumpToBlock' && !!it.blockId);
+}
+
 /**
  * True when the cover has an element a guest can press to open the invitation. Twin of web-admin
  * `hasOpenCoverButton` (persiapan-checks.ts): both must change together so the studio and the guest
@@ -48,7 +53,7 @@ export function coverHasOpener(blocks: readonly NormalizedBlock[], revision: 1 |
   return cover.elements.some((e) => {
     if (e.hidden) return false;
     if (showable && e.startHidden && !showable.has(e.id)) return false;
-    if (interactionsRun && e.interaction) return e.interaction.action === 'openInvitation';
+    if (interactionsRun && e.interaction) return opensCover(e.interaction);
     return e.kind === 'button' && e.buttonAction === 'open-cover';
   });
 }

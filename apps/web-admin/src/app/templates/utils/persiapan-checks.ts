@@ -40,6 +40,11 @@ export function guestReachability(
   return { reachable, showable, toggled };
 }
 
+/** A jump opens the cover first when it is closed (runInteraction), so it counts as an opener when it has a target. Twin of web-invitation `cover-opener.ts`. */
+function opensCover(it: { action: string; blockId?: string }): boolean {
+  return it.action === 'openInvitation' || (it.action === 'jumpToBlock' && !!it.blockId);
+}
+
 /**
  * True when the cover block has a visible element that opens the invitation. Revision 2 (Fase D1):
  * an `openInvitation` interaction, which wins when present, or a legacy `open-cover` button.
@@ -55,7 +60,7 @@ export function hasOpenCoverButton(config: TemplateConfigV1): boolean {
   return cover.elements.some((e) => {
     if (e.hidden) return false;
     if (showable && e.startHidden && !showable.has(e.id)) return false;
-    if (interactionsRun && e.interaction) return e.interaction.action === 'openInvitation';
+    if (interactionsRun && e.interaction) return opensCover(e.interaction);
     return e.kind === 'button' && e.buttonAction === 'open-cover';
   });
 }
