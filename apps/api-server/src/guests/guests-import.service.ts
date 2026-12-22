@@ -3,7 +3,9 @@ import {
   NotFoundException,
   BadRequestException,
   ForbiddenException,
+  Logger,
 } from '@nestjs/common';
+import { randomUUID } from 'crypto';
 import { PrismaService } from '../database/prisma.service';
 import { InvitationsService } from '../invitations/invitations.service';
 import { Role, Prisma, InvitationStatus } from 'database';
@@ -23,6 +25,23 @@ import {
 import { ConfirmImportDto } from './dto/confirm-import.dto';
 import { ImportReportDto } from './dto/import-report.dto';
 import { resolveOrderMaxGuests } from '../orders/packages';
+import {
+  GUEST_WRITE_TX_OPTIONS,
+  lockEventOrderRow,
+} from './utils/guest-quota-lock';
+
+const IMPORT_CHUNK_SIZE = 200;
+
+/** A validated row waiting to be inserted. `result` is mutated in place once the insert outcome is known. */
+interface PendingImportRow {
+  cleanName: string;
+  cleanCategory: string;
+  cleanPhone: string | null;
+  cleanEmail: string | null;
+  cleanMaxPax: number;
+  tableNumber: string | null;
+  result: ImportResultItem;
+}
 
 export interface PreviewResult {
   totalRows: number;
@@ -69,6 +88,8 @@ export interface ImportResultItem {
 
 @Injectable()
 export class GuestsImportService {
+  private readonly logger = new Logger(GuestsImportService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly invitationsService: InvitationsService,
@@ -326,10 +347,9 @@ export class GuestsImportService {
     }
 
     const results: ImportResultItem[] = [];
-    let importedCount = 0;
+    const pending: PendingImportRow[] = [];
     let skippedDuplicateCount = 0;
     let invalidCount = 0;
-    let failedCount = 0;
 
     for (const row of dto.rows) {
       // 1. Re-validate name
@@ -457,37 +477,175 @@ export class GuestsImportService {
         continue;
       }
 
-      // 7. Check package maxGuests entitlement before inserting
+      // 7. Check package maxGuests entitlement before inserting. This is a
+      // fast pre-check on the snapshot; the authoritative check runs under the
+      // order row lock inside each insert transaction.
       if (
         maxGuests !== null &&
-        existingGuests.length + importedCount >= maxGuests
+        existingGuests.length + pending.length >= maxGuests
       ) {
         throw new BadRequestException(
           `Impor melebihi batas kapasitas tamu paket acara ini (${maxGuests} tamu). Silakan upgrade kapasitas paket atau kurangi jumlah baris impor.`,
         );
       }
 
-      // 8. Atomic transaction: Guest + Invitation
+      // 8. Queue the row. The result item keeps its place in source order and
+      // is finalised (IMPORTED or FAILED) once its chunk has been written.
+      const rawTableNumber = (row as { tableNumber?: string | null })
+        .tableNumber;
+      const result: ImportResultItem = {
+        sourceRow: row.sourceRow,
+        name: cleanName,
+        category: cleanCategory,
+        phoneNumber: cleanPhone,
+        email: cleanEmail,
+        maxPax: cleanMaxPax,
+        status: 'IMPORTED',
+      };
+      results.push(result);
+      pending.push({
+        cleanName,
+        cleanCategory,
+        cleanPhone,
+        cleanEmail,
+        cleanMaxPax,
+        tableNumber:
+          typeof rawTableNumber === 'string' && rawTableNumber.trim()
+            ? rawTableNumber.trim()
+            : null,
+        result,
+      });
+      if (cleanPhone) {
+        activePhoneSet.add(cleanPhone);
+      }
+    }
+
+    // 9. Insert queued rows in chunks, one transaction per chunk.
+    for (let i = 0; i < pending.length; i += IMPORT_CHUNK_SIZE) {
+      await this.insertChunk(
+        eventId,
+        pending.slice(i, i + IMPORT_CHUNK_SIZE),
+        maxGuests,
+      );
+    }
+
+    const importedCount = pending.filter(
+      (p) => p.result.status === 'IMPORTED',
+    ).length;
+    const failedCount = pending.length - importedCount;
+
+    return {
+      totalProcessed: dto.rows.length,
+      importedCount,
+      skippedDuplicateCount,
+      invalidCount,
+      failedCount,
+      results,
+    };
+  }
+
+  /**
+   * Re-counts the event's guests under the order row lock and rejects when
+   * adding `adding` more would pass the package cap. No-op when the package has
+   * no cap (no order row to lock either).
+   */
+  private async assertImportCapacityUnderLock(
+    tx: Prisma.TransactionClient,
+    eventId: string,
+    maxGuests: number | null,
+    adding: number,
+  ): Promise<void> {
+    if (maxGuests === null) {
+      return;
+    }
+    await lockEventOrderRow(tx, eventId);
+    const current = await tx.guest.count({ where: { eventId } });
+    if (current + adding > maxGuests) {
+      throw new BadRequestException(
+        `Impor melebihi batas kapasitas tamu paket acara ini (${maxGuests} tamu). Silakan upgrade kapasitas paket atau kurangi jumlah baris impor.`,
+      );
+    }
+  }
+
+  /**
+   * Writes one chunk with guest.createMany then invitation.createMany inside a
+   * single transaction. If that fails for any reason other than the quota, the
+   * chunk is retried row by row so one bad row does not lose the others and
+   * each failing row keeps its own error message.
+   */
+  private async insertChunk(
+    eventId: string,
+    chunk: PendingImportRow[],
+    maxGuests: number | null,
+  ): Promise<void> {
+    const guestIds = chunk.map(() => randomUUID());
+    const uniqueCodes = chunk.map(() =>
+      this.invitationsService.generateSecureCode(),
+    );
+    // Distinct, increasing createdAt keeps the upload order stable for lists
+    // that sort by creation time.
+    const baseTime = Date.now();
+
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await this.assertImportCapacityUnderLock(
+          tx,
+          eventId,
+          maxGuests,
+          chunk.length,
+        );
+        await tx.guest.createMany({
+          data: chunk.map((p, idx) => ({
+            id: guestIds[idx],
+            eventId,
+            name: p.cleanName,
+            category: p.cleanCategory,
+            phoneNumber: p.cleanPhone,
+            email: p.cleanEmail,
+            maxPax: p.cleanMaxPax,
+            tableNumber: p.tableNumber,
+            createdAt: new Date(baseTime + idx),
+          })),
+        });
+        await tx.invitation.createMany({
+          data: chunk.map((p, idx) => ({
+            eventId,
+            guestId: guestIds[idx],
+            uniqueCode: uniqueCodes[idx],
+            status: InvitationStatus.PENDING,
+          })),
+        });
+      }, GUEST_WRITE_TX_OPTIONS);
+
+      chunk.forEach((p, idx) => {
+        p.result.guestId = guestIds[idx];
+        p.result.uniqueCode = uniqueCodes[idx];
+      });
+      return;
+    } catch (err: unknown) {
+      if (err instanceof BadRequestException) {
+        throw err;
+      }
+      this.logger.warn(
+        `Chunk import of ${chunk.length} rows failed, retrying row by row: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      );
+    }
+
+    for (const p of chunk) {
       try {
         const txResult = await this.prisma.$transaction(async (tx) => {
+          await this.assertImportCapacityUnderLock(tx, eventId, maxGuests, 1);
           const guest = await tx.guest.create({
             data: {
               eventId,
-              name: cleanName,
-              category: cleanCategory,
-              phoneNumber: cleanPhone,
-              email: cleanEmail,
-              maxPax: cleanMaxPax,
-              tableNumber:
-                typeof (row as { tableNumber?: string | null }).tableNumber ===
-                  'string' &&
-                String(
-                  (row as { tableNumber?: string | null }).tableNumber,
-                ).trim()
-                  ? String(
-                      (row as { tableNumber?: string | null }).tableNumber,
-                    ).trim()
-                  : null,
+              name: p.cleanName,
+              category: p.cleanCategory,
+              phoneNumber: p.cleanPhone,
+              email: p.cleanEmail,
+              maxPax: p.cleanMaxPax,
+              tableNumber: p.tableNumber,
             },
             select: { id: true },
           });
@@ -500,48 +658,21 @@ export class GuestsImportService {
             });
 
           return { guestId: guest.id, uniqueCode: invitation.uniqueCode };
-        });
+        }, GUEST_WRITE_TX_OPTIONS);
 
-        if (cleanPhone) {
-          activePhoneSet.add(cleanPhone);
-        }
-
-        importedCount++;
-        results.push({
-          sourceRow: row.sourceRow,
-          name: cleanName,
-          category: cleanCategory,
-          phoneNumber: cleanPhone,
-          email: cleanEmail,
-          maxPax: cleanMaxPax,
-          status: 'IMPORTED',
-          guestId: txResult.guestId,
-          uniqueCode: txResult.uniqueCode,
-        });
+        p.result.guestId = txResult.guestId;
+        p.result.uniqueCode = txResult.uniqueCode;
       } catch (err: unknown) {
-        failedCount++;
+        if (err instanceof BadRequestException) {
+          throw err;
+        }
         const error = err as Error;
-        results.push({
-          sourceRow: row.sourceRow,
-          name: cleanName,
-          category: cleanCategory,
-          phoneNumber: cleanPhone,
-          email: cleanEmail,
-          maxPax: cleanMaxPax,
-          status: 'FAILED',
-          reason: error.message || 'Gagal menyimpan ke database.',
-        });
+        p.result.status = 'FAILED';
+        p.result.reason = error.message || 'Gagal menyimpan ke database.';
+        delete p.result.guestId;
+        delete p.result.uniqueCode;
       }
     }
-
-    return {
-      totalProcessed: dto.rows.length,
-      importedCount,
-      skippedDuplicateCount,
-      invalidCount,
-      failedCount,
-      results,
-    };
   }
 
   async getTemplateBuffer(): Promise<Buffer> {
