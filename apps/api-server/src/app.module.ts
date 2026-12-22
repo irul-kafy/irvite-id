@@ -1,7 +1,12 @@
-import { Module } from '@nestjs/common';
+import {
+  MiddlewareConsumer,
+  Module,
+  NestModule,
+  RequestMethod,
+} from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerModule, ThrottlerGuard, seconds } from '@nestjs/throttler';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { join } from 'path';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -27,6 +32,8 @@ import { TicketingModule } from './ticketing/ticketing.module';
 import { ShowcaseModule } from './showcase/showcase.module';
 import { ClientAuthModule } from './client-auth/client-auth.module';
 import { validateEnvironment } from './common/validate-environment';
+import { AllExceptionsFilter } from './common/all-exceptions.filter';
+import { RequestIdMiddleware } from './common/request-id.middleware';
 
 @Module({
   imports: [
@@ -70,6 +77,10 @@ import { validateEnvironment } from './common/validate-environment';
   providers: [
     AppService,
     {
+      provide: APP_FILTER,
+      useClass: AllExceptionsFilter,
+    },
+    {
       provide: APP_GUARD,
       useClass: ThrottlerGuard,
     },
@@ -83,4 +94,10 @@ import { validateEnvironment } from './common/validate-environment';
     },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer
+      .apply(RequestIdMiddleware)
+      .forRoutes({ path: '{*path}', method: RequestMethod.ALL });
+  }
+}

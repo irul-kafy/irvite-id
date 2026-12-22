@@ -1,4 +1,4 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
 import { AppService } from './app.service';
 import { Public } from './auth/decorators/public.decorator';
 
@@ -15,7 +15,12 @@ export class AppController {
   @Public()
   @Get('db')
   async getDatabaseHealth(): Promise<{ status: string; message: string }> {
-    return this.appService.checkDatabaseHealth();
+    const result = await this.appService.checkDatabaseHealth();
+    if (result.status !== 'ok') {
+      // Uptime monitors key off the status code, so a failed check must be 503.
+      throw new ServiceUnavailableException(result);
+    }
+    return result;
   }
 
   @Public()
