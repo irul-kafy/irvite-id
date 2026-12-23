@@ -1743,3 +1743,345 @@ describe('widget style (Fase E2)', () => {
     accepted(blocksConfig());
   });
 });
+
+/* eslint-disable @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call */
+describe('menu navigasi dan musik (Fase D3)', () => {
+  const toggle = (id: string, extra: Record<string, unknown> = {}) =>
+    el(id, {
+      kind: 'musicToggle',
+      label: 'Musik',
+      width: 48,
+      text: undefined,
+      ...extra,
+    });
+  const nav = (id: string, extra: Record<string, unknown> = {}) =>
+    el(id, {
+      kind: 'navMenu',
+      label: 'Menu',
+      width: 390,
+      text: undefined,
+      navItems: [{ blockId: 'blk_ev', label: 'Acara' }],
+      ...extra,
+    });
+  const withEls = (
+    els: unknown[],
+    extra: Record<string, unknown> = { renderRevision: 2 },
+    blockIndex = 1,
+  ) => {
+    const cfg = blocksConfig(extra);
+    cfg.blocks[blockIndex].elements = els;
+    return cfg;
+  };
+  const accepted = (cfg: unknown) => {
+    expect(dtoErrors(cfg)).toEqual([]);
+    expect(() => validateTemplateConfig(toDto(cfg))).not.toThrow();
+  };
+  const rejectedByValidator = (cfg: unknown, message: string | RegExp) => {
+    expect(() => validateTemplateConfig(toDto(cfg))).toThrow(message);
+  };
+  const withPopup = (els: unknown[]) => {
+    const cfg = blocksConfig({ renderRevision: 2 });
+    cfg.blocks.push({
+      id: 'pop_1',
+      kind: 'popup',
+      label: 'Popup',
+      height: { mode: 'auto' },
+      elements: els,
+    });
+    return cfg;
+  };
+  const allIcons = [
+    'home',
+    'heart',
+    'calendar',
+    'pin',
+    'photo',
+    'message',
+    'gift',
+    'music',
+    'users',
+    'info',
+  ];
+
+  describe('musicToggle', () => {
+    it.each([
+      ['inline', 'circle'],
+      ['topLeft', 'square'],
+      ['topRight', 'none'],
+      ['bottomLeft', 'circle'],
+      ['bottomRight', 'square'],
+    ])('accepts dock %s with shape %s', (musicDock, musicShape) => {
+      accepted(withEls([toggle('m1', { musicDock, musicShape })]));
+    });
+
+    it('accepts a full toggle with width 24 and 96 and a translucent background', () => {
+      const full = {
+        musicDock: 'bottomRight',
+        musicShape: 'circle',
+        musicIconColor: '#112233',
+        musicBgColor: '#11223380',
+      };
+      accepted(withEls([toggle('m1', { ...full, width: 24 })]));
+      accepted(withEls([toggle('m1', { ...full, width: 96 })]));
+    });
+
+    it('accepts a bare toggle', () => {
+      accepted(withEls([toggle('m1')]));
+    });
+
+    it.each([
+      ['musicIconColor', '#11223380'],
+      ['musicIconColor', 'red'],
+      ['musicBgColor', 'red'],
+      ['musicBgColor', '#12345'],
+      ['musicDock', 'center'],
+      ['musicShape', 'star'],
+    ])('DTO rejects %s = %s', (key, value) => {
+      expect(
+        dtoErrors(withEls([toggle('m1', { [key]: value })])).length,
+      ).toBeGreaterThan(0);
+    });
+
+    it.each([23, 97])('validator rejects width %s', (width) => {
+      rejectedByValidator(
+        withEls([toggle('m1', { width })]),
+        'Element m1 width must be between 24 and 96 px',
+      );
+    });
+
+    it('accepts up to 3 toggles in total and rejects a fourth', () => {
+      accepted(withEls([toggle('m1'), toggle('m2'), toggle('m3')]));
+      const cfg = withEls([toggle('m1'), toggle('m2')]);
+      cfg.blocks[0].elements.push(toggle('m3'), toggle('m4'));
+      rejectedByValidator(cfg, 'Maximum 3 music toggles allowed');
+    });
+
+    it('rejects a toggle inside a popup', () => {
+      rejectedByValidator(
+        withPopup([toggle('m1')]),
+        'Element m1 cannot be inside a popup block',
+      );
+    });
+
+    it('rejects interaction on a toggle', () => {
+      rejectedByValidator(
+        withEls([
+          toggle('m1', {
+            interaction: { action: 'music', musicMode: 'toggle' },
+          }),
+        ]),
+        'Element m1 is a musicToggle and cannot use interaction',
+      );
+    });
+  });
+
+  describe('navMenu', () => {
+    it('accepts a full nav with 8 items and every icon', () => {
+      const navItems = allIcons.slice(0, 8).map((icon, i) => ({
+        blockId: `blk_${i}`,
+        label: `Item ${i}`,
+        icon,
+      }));
+      accepted(
+        withEls([
+          nav('n1', {
+            navItems,
+            navDock: 'top',
+            navLayout: 'row',
+            navTextColor: '#112233',
+            navActiveColor: '#AABBCC',
+            navBgColor: '#11223380',
+            navFontFamily: 'LORA',
+            navFontSize: 18,
+          }),
+        ]),
+      );
+      for (const icon of allIcons) {
+        accepted(
+          withEls([
+            nav('n1', { navItems: [{ blockId: 'blk_ev', label: 'A', icon }] }),
+          ]),
+        );
+      }
+    });
+
+    it('accepts empty items, absent items and a blockId no block has', () => {
+      accepted(withEls([nav('n1', { navItems: [] })]));
+      accepted(withEls([nav('n1', { navItems: undefined })]));
+      accepted(
+        withEls([
+          nav('n1', { navItems: [{ blockId: 'gone_1', label: 'Hilang' }] }),
+        ]),
+      );
+    });
+
+    const item = (extra: Record<string, unknown>) => ({
+      blockId: 'blk_ev',
+      label: 'Acara',
+      ...extra,
+    });
+    it.each([
+      ['9 items', { navItems: Array.from({ length: 9 }, () => item({})) }],
+      ['empty label', { navItems: [item({ label: '' })] }],
+      ['25 char label', { navItems: [item({ label: 'x'.repeat(25) })] }],
+      ['blockId with space', { navItems: [item({ blockId: 'a b' })] }],
+      ['65 char blockId', { navItems: [item({ blockId: 'a'.repeat(65) })] }],
+      ['empty blockId', { navItems: [item({ blockId: '' })] }],
+      ['unknown icon', { navItems: [item({ icon: 'star' })] }],
+      ['font size 9', { navFontSize: 9 }],
+      ['font size 19', { navFontSize: 19 }],
+      ['bad bg colour', { navBgColor: 'red' }],
+      ['alpha text colour', { navTextColor: '#11223380' }],
+      ['alpha active colour', { navActiveColor: '#11223380' }],
+      ['unknown font', { navFontFamily: 'COMIC' }],
+      ['bad dock', { navDock: 'left' }],
+      ['bad layout', { navLayout: 'grid' }],
+    ])('DTO rejects %s', (_name, extra) => {
+      expect(dtoErrors(withEls([nav('n1', extra)])).length).toBeGreaterThan(0);
+    });
+
+    it('rejects a second nav, even in another block', () => {
+      const cfg = withEls([nav('n1')]);
+      cfg.blocks.push({
+        id: 'blk_more',
+        kind: 'custom',
+        label: 'Lain',
+        height: { mode: 'auto' },
+        elements: [nav('n2')],
+      });
+      rejectedByValidator(cfg, 'Only one navMenu is allowed');
+    });
+
+    it('rejects nav in a popup and in the cover', () => {
+      rejectedByValidator(
+        withPopup([nav('n1')]),
+        'Element n1 cannot be inside a popup block',
+      );
+      rejectedByValidator(
+        withEls([nav('n1')], { renderRevision: 2 }, 0),
+        'Element n1 cannot be inside the cover',
+      );
+    });
+
+    it('rejects interaction on a nav', () => {
+      rejectedByValidator(
+        withEls([nav('n1', { interaction: { action: 'openInvitation' } })]),
+        'Element n1 is a navMenu and cannot use interaction',
+      );
+    });
+
+    it('rejects a present item that is malformed (validator, without the DTO)', () => {
+      const cfg = withEls([
+        nav('n1', { navItems: [{ blockId: 'a b', label: 'x' }] }),
+      ]);
+      rejectedByValidator(cfg, 'Element n1 has an invalid navItems entry');
+    });
+  });
+
+  describe('music action', () => {
+    const withAction = (interaction: Record<string, unknown>, extra = {}) =>
+      withEls([el('b1', { kind: 'button', interaction })], {
+        renderRevision: 2,
+        ...extra,
+      });
+
+    it.each(['play', 'pause', 'toggle'])(
+      'accepts musicMode %s',
+      (musicMode) => {
+        accepted(withAction({ action: 'music', musicMode }));
+      },
+    );
+
+    it('DTO rejects an unknown musicMode', () => {
+      expect(
+        dtoErrors(withAction({ action: 'music', musicMode: 'stop' })).length,
+      ).toBeGreaterThan(0);
+    });
+
+    it('rejects the action without musicMode', () => {
+      rejectedByValidator(
+        withAction({ action: 'music' }),
+        'Element b1 interaction music needs a musicMode',
+      );
+    });
+
+    it('rejects the action on revision 1', () => {
+      rejectedByValidator(
+        withAction(
+          { action: 'music', musicMode: 'toggle' },
+          { renderRevision: 1 },
+        ),
+        'Element b1 can use the music action only on revision 2',
+      );
+    });
+  });
+
+  describe('template music option', () => {
+    it('accepts autoplayOnOpen on revision 2', () => {
+      accepted(
+        blocksConfig({ renderRevision: 2, music: { autoplayOnOpen: true } }),
+      );
+      accepted(blocksConfig({ renderRevision: 2, music: {} }));
+    });
+
+    it('DTO rejects a non-boolean autoplayOnOpen', () => {
+      expect(
+        dtoErrors(
+          blocksConfig({ renderRevision: 2, music: { autoplayOnOpen: 'yes' } }),
+        ).length,
+      ).toBeGreaterThan(0);
+    });
+
+    it('rejects music on revision 1, without a revision and in legacy', () => {
+      rejectedByValidator(
+        blocksConfig({ renderRevision: 1, music: { autoplayOnOpen: true } }),
+        'music can be used only on revision 2',
+      );
+      rejectedByValidator(
+        blocksConfig({ music: { autoplayOnOpen: true } }),
+        'music can be used only on revision 2',
+      );
+      rejectedByValidator(
+        blocksConfig({
+          layoutMode: 'legacy',
+          blocks: undefined,
+          music: { autoplayOnOpen: true },
+        }),
+        'music can be used only on revision 2',
+      );
+    });
+  });
+
+  describe('revision 1 and legacy', () => {
+    it.each(['musicToggle', 'navMenu'])(
+      'rejects %s on revision 1 blocks',
+      (kind) => {
+        const make = kind === 'musicToggle' ? toggle : nav;
+        rejectedByValidator(
+          withEls([make('x1')], { renderRevision: 1 }),
+          `Element x1 can use ${kind} only on revision 2`,
+        );
+        rejectedByValidator(
+          withEls([make('x1')], {}),
+          `Element x1 can use ${kind} only on revision 2`,
+        );
+      },
+    );
+
+    it.each(['musicToggle', 'navMenu'])(
+      'rejects %s in legacy canvasElements',
+      (kind) => {
+        const cfg = blocksConfig({ layoutMode: 'legacy', blocks: undefined });
+        cfg.canvasElements = [
+          el('c1', { kind, x: 50, y: 50, width: 80, text: undefined }),
+        ];
+        rejectedByValidator(cfg, `Canvas element c1 cannot be a ${kind}`);
+      },
+    );
+  });
+
+  it('config without any D3 field validates exactly as before', () => {
+    accepted(blocksConfig({ renderRevision: 2 }));
+    accepted(blocksConfig());
+  });
+});

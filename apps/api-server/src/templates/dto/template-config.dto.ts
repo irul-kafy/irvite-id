@@ -5,6 +5,7 @@ import {
   IsEnum,
   IsIn,
   IsInt,
+  Length,
   IsNumber,
   IsOptional,
   IsString,
@@ -362,6 +363,7 @@ export const INTERACTION_ACTIONS = [
   'addToCalendar',
   'openPopup',
   'toggleElements',
+  'music',
 ] as const;
 
 export type InteractionActionKey = (typeof INTERACTION_ACTIONS)[number];
@@ -419,6 +421,11 @@ export class ElementInteractionDto {
   @MaxLength(500)
   text?: string;
 
+  /** music: what the click does to the background music (Fase D3). */
+  @IsOptional()
+  @IsIn(['play', 'pause', 'toggle'])
+  musicMode?: 'play' | 'pause' | 'toggle';
+
   @IsOptional()
   @IsIn(['none', 'shrink', 'brighten', 'shadow'])
   press?: 'none' | 'shrink' | 'brighten' | 'shadow';
@@ -473,6 +480,43 @@ export class WidgetStyleDto {
     | 'MONTSERRAT';
 }
 
+export const NAV_ICON_KEYS = [
+  'home',
+  'heart',
+  'calendar',
+  'pin',
+  'photo',
+  'message',
+  'gift',
+  'music',
+  'users',
+  'info',
+] as const;
+
+export type NavIconKey = (typeof NAV_ICON_KEYS)[number];
+
+/** Fase D3: one item of a navMenu. blockId is only a reference; a missing target is not an error. */
+export class NavItemDto {
+  @IsString()
+  @Matches(/^[a-zA-Z0-9_-]{1,64}$/)
+  blockId!: string;
+
+  @IsString()
+  @Length(1, 24)
+  label!: string;
+
+  @IsOptional()
+  @IsIn([...NAV_ICON_KEYS])
+  icon?: NavIconKey;
+}
+
+/** Fase D3: template-level music option (revision 2 only, checked by config-validator). */
+export class TemplateMusicDto {
+  @IsOptional()
+  @IsBoolean()
+  autoplayOnOpen?: boolean;
+}
+
 export class CanvasElementDto {
   @IsString()
   @MaxLength(64)
@@ -488,6 +532,8 @@ export class CanvasElementDto {
     'shape',
     'gradientOverlay',
     'video',
+    'musicToggle',
+    'navMenu',
   ])
   kind:
     | 'text'
@@ -498,7 +544,9 @@ export class CanvasElementDto {
     | 'widget'
     | 'shape'
     | 'gradientOverlay'
-    | 'video';
+    | 'video'
+    | 'musicToggle'
+    | 'navMenu';
 
   @IsString()
   @MaxLength(80)
@@ -648,6 +696,72 @@ export class CanvasElementDto {
   @ValidateNested()
   @Type(() => WidgetStyleDto)
   widgetStyle?: WidgetStyleDto;
+
+  /** Fase D3, musicToggle (revision 2): where the button sits; width is the size (24 to 96). */
+  @IsOptional()
+  @IsIn(['inline', 'topLeft', 'topRight', 'bottomLeft', 'bottomRight'])
+  musicDock?: 'inline' | 'topLeft' | 'topRight' | 'bottomLeft' | 'bottomRight';
+
+  @IsOptional()
+  @IsIn(['circle', 'square', 'none'])
+  musicShape?: 'circle' | 'square' | 'none';
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^#[0-9A-Fa-f]{6}$/)
+  musicIconColor?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/)
+  musicBgColor?: string;
+
+  /** Fase D3, navMenu (revision 2): at most 8 items; may be empty or absent while unfinished. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(8)
+  @ValidateNested({ each: true })
+  @Type(() => NavItemDto)
+  navItems?: NavItemDto[];
+
+  @IsOptional()
+  @IsIn(['top', 'bottom'])
+  navDock?: 'top' | 'bottom';
+
+  @IsOptional()
+  @IsIn(['row', 'column'])
+  navLayout?: 'row' | 'column';
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^#[0-9A-Fa-f]{6}$/)
+  navTextColor?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^#[0-9A-Fa-f]{6}$/)
+  navActiveColor?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/)
+  navBgColor?: string;
+
+  @IsOptional()
+  @IsIn(['heading', 'body', 'INTER', 'PLAYFAIR_DISPLAY', 'LORA', 'MONTSERRAT'])
+  navFontFamily?:
+    | 'heading'
+    | 'body'
+    | 'INTER'
+    | 'PLAYFAIR_DISPLAY'
+    | 'LORA'
+    | 'MONTSERRAT';
+
+  @IsOptional()
+  @IsNumber()
+  @Min(10)
+  @Max(18)
+  navFontSize?: number;
 
   /** Blocks mode: photoFrame shows the template `image` asset with this order. */
   @IsOptional()
@@ -1142,4 +1256,10 @@ export class TemplateConfigDto {
   @ValidateNested()
   @Type(() => TemplateSampleDataDto)
   sampleData?: TemplateSampleDataDto;
+
+  /** Fase D3: music options, revision 2 blocks only (checked by config-validator). */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => TemplateMusicDto)
+  music?: TemplateMusicDto;
 }

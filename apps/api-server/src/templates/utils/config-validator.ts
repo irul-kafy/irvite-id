@@ -3,6 +3,7 @@ import {
   CanvasElementDto,
   ElementInteractionDto,
   INTERACTION_ACTIONS,
+  NAV_ICON_KEYS,
   TemplateConfigDto,
   SectionIdEnum,
 } from '../dto/template-config.dto';
@@ -20,6 +21,12 @@ export const BLOCK_LIMITS = {
   maxConfigBytesBlocks: 262144,
   fixedHeightMin: 120,
   fixedHeightMax: 2400,
+  maxMusicToggles: 3,
+  maxNavMenus: 1,
+  maxNavItems: 8,
+  musicToggleWidthMin: 24,
+  musicToggleWidthMax: 96,
+  navLabelMax: 24,
 } as const;
 
 const LEGACY_MAX_BYTES = 65536;
@@ -38,6 +45,11 @@ export const TEXT_STYLE_FIELDS = [
 
 function validateLegacyCanvasElements(config: TemplateConfigDto): void {
   for (const el of config.canvasElements ?? []) {
+    if (el.kind === 'musicToggle' || el.kind === 'navMenu') {
+      throw new BadRequestException(
+        `Canvas element ${el.id} cannot be a ${el.kind}`,
+      );
+    }
     if (el.interaction !== undefined) {
       throw new BadRequestException(
         `Canvas element ${el.id} cannot use interaction`,
@@ -91,6 +103,7 @@ function validateLegacyCanvasElements(config: TemplateConfigDto): void {
 
 const PRESS_STYLES = ['none', 'shrink', 'brighten', 'shadow'];
 const PRESS_EFFECTS = ['none', 'shake', 'pulse', 'spin', 'bounce'];
+const MUSIC_MODES: string[] = ['play', 'pause', 'toggle'];
 
 /** Absent or empty means "still being filled in": savable, the runtime no-ops it. */
 const isBlank = (value: unknown): boolean =>
@@ -99,8 +112,14 @@ const isBlank = (value: unknown): boolean =>
 function validateInteraction(
   el: CanvasElementDto,
   interaction: ElementInteractionDto,
+  renderRevision: number | undefined,
 ): void {
-  if (el.kind === 'widget' || el.kind === 'video') {
+  if (
+    el.kind === 'widget' ||
+    el.kind === 'video' ||
+    el.kind === 'musicToggle' ||
+    el.kind === 'navMenu'
+  ) {
     throw new BadRequestException(
       `Element ${el.id} is a ${el.kind} and cannot use interaction`,
     );
@@ -202,6 +221,84 @@ function validateInteraction(
       `Element ${el.id} can use zoomPhoto only on a photoFrame`,
     );
   }
+  if (interaction.action === 'music') {
+    if (renderRevision !== 2) {
+      throw new BadRequestException(
+        `Element ${el.id} can use the music action only on revision 2`,
+      );
+    }
+    if (!MUSIC_MODES.includes(interaction.musicMode as string)) {
+      throw new BadRequestException(
+        `Element ${el.id} interaction music needs a musicMode`,
+      );
+    }
+  }
+}
+
+/** Fase D3: musicToggle and navMenu rules that need no sibling context. */
+function validateNavMusicElement(
+  config: TemplateConfigDto,
+  blockKind: string,
+  el: CanvasElementDto,
+): void {
+  if (el.kind !== 'musicToggle' && el.kind !== 'navMenu') {
+    return;
+  }
+  if (config.renderRevision !== 2) {
+    throw new BadRequestException(
+      `Element ${el.id} can use ${el.kind} only on revision 2`,
+    );
+  }
+  if (blockKind === 'popup') {
+    throw new BadRequestException(
+      `Element ${el.id} cannot be inside a popup block`,
+    );
+  }
+  if (el.kind === 'navMenu' && blockKind === 'cover') {
+    throw new BadRequestException(
+      `Element ${el.id} cannot be inside the cover`,
+    );
+  }
+  if (el.kind === 'musicToggle') {
+    if (
+      typeof el.width !== 'number' ||
+      el.width < BLOCK_LIMITS.musicToggleWidthMin ||
+      el.width > BLOCK_LIMITS.musicToggleWidthMax
+    ) {
+      throw new BadRequestException(
+        `Element ${el.id} width must be between ${BLOCK_LIMITS.musicToggleWidthMin} and ${BLOCK_LIMITS.musicToggleWidthMax} px`,
+      );
+    }
+    return;
+  }
+  // navMenu: an absent or empty list is unfinished work; a present item must be complete.
+  if (el.navItems === undefined) {
+    return;
+  }
+  const items: unknown = el.navItems;
+  if (!Array.isArray(items) || items.length > BLOCK_LIMITS.maxNavItems) {
+    throw new BadRequestException(
+      `Element ${el.id} navItems must be a list of at most ${BLOCK_LIMITS.maxNavItems} items`,
+    );
+  }
+  for (const item of items as unknown[]) {
+    const entry = item as Record<string, unknown> | null;
+    if (
+      entry === null ||
+      typeof entry !== 'object' ||
+      typeof entry.blockId !== 'string' ||
+      !INTERACTION_ID_REF.test(entry.blockId) ||
+      typeof entry.label !== 'string' ||
+      entry.label.length < 1 ||
+      entry.label.length > BLOCK_LIMITS.navLabelMax ||
+      (entry.icon !== undefined &&
+        !(NAV_ICON_KEYS as readonly unknown[]).includes(entry.icon))
+    ) {
+      throw new BadRequestException(
+        `Element ${el.id} has an invalid navItems entry`,
+      );
+    }
+  }
 }
 
 function isSafeHttpsUrl(value: unknown): boolean {
@@ -255,6 +352,8 @@ function validateBlocks(config: TemplateConfigDto): void {
     throw new BadRequestException('A popup block cannot be hidden');
   }
   let total = 0;
+  let musicToggleCount = 0;
+  let navMenuCount = 0;
   const widgetCounts = new Map<string, number>();
   for (const block of blocks) {
     if (block.elements.length > BLOCK_LIMITS.maxElementsPerBlock) {
@@ -329,8 +428,14 @@ function validateBlocks(config: TemplateConfigDto): void {
           );
         }
       }
+      validateNavMusicElement(config, block.kind, el);
+      if (el.kind === 'musicToggle') {
+        musicToggleCount += 1;
+      } else if (el.kind === 'navMenu') {
+        navMenuCount += 1;
+      }
       if (el.interaction !== undefined) {
-        validateInteraction(el, el.interaction);
+        validateInteraction(el, el.interaction, config.renderRevision);
       }
       if (el.libraryKey !== undefined) {
         if (el.kind !== 'ornament') {
@@ -375,6 +480,14 @@ function validateBlocks(config: TemplateConfigDto): void {
     if (count > 1) {
       throw new BadRequestException(`Widget ${key} can be used only once`);
     }
+  }
+  if (musicToggleCount > BLOCK_LIMITS.maxMusicToggles) {
+    throw new BadRequestException(
+      `Maximum ${BLOCK_LIMITS.maxMusicToggles} music toggles allowed`,
+    );
+  }
+  if (navMenuCount > BLOCK_LIMITS.maxNavMenus) {
+    throw new BadRequestException('Only one navMenu is allowed');
   }
 }
 
@@ -439,6 +552,15 @@ export function validateTemplateConfig(config: TemplateConfigDto): void {
 
     if (!isEventDetailsEnabled) {
       throw new BadRequestException('The eventDetails section must be enabled');
+    }
+  }
+
+  if (config.music !== undefined) {
+    if (!isBlocks || config.renderRevision !== 2) {
+      throw new BadRequestException('music can be used only on revision 2');
+    }
+    if (config.music === null || typeof config.music !== 'object') {
+      throw new BadRequestException('music must be an object');
     }
   }
 
