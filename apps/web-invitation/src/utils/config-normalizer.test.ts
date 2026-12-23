@@ -691,3 +691,61 @@ test('Fase E1 normalizer: text style fields', async (t) => {
     assert.deepStrictEqual(plain, Object.keys(first(cfg({ kind: 'text' }, 1))));
   });
 });
+
+test('Fase E2 normalizer: widgetStyle', async (t) => {
+  const cfg = (el: Record<string, unknown>, renderRevision: 1 | 2 = 2) =>
+    normalizeConfig({
+      version: 1,
+      renderRevision,
+      layoutMode: 'blocks',
+      blocks: [{ id: 'cover', kind: 'cover', label: 'S', height: { mode: 'screen' }, elements: [{ id: 'e', kind: 'widget', widgetKey: 'rsvp', ...el }] }],
+    });
+  const first = (config: any): any => config.blocks[0].elements[0];
+  const full = {
+    textColor: '#112233',
+    accentColor: '#C9A84C',
+    backgroundColor: '#FFFFFF80',
+    borderColor: '#445566',
+    borderWidthPx: 3,
+    cornerRadiusPx: 24,
+    fontFamily: 'LORA',
+  };
+
+  await t.test('keeps a valid widgetStyle at revision 2', () => {
+    assert.deepStrictEqual(first(cfg({ widgetStyle: full })).widgetStyle, full);
+  });
+
+  await t.test('clamps numbers', () => {
+    const hi = first(cfg({ widgetStyle: { borderWidthPx: 99, cornerRadiusPx: 500 } })).widgetStyle;
+    assert.deepStrictEqual(hi, { borderWidthPx: 20, cornerRadiusPx: 80 });
+    const lo = first(cfg({ widgetStyle: { borderWidthPx: -5, cornerRadiusPx: -1 } })).widgetStyle;
+    assert.deepStrictEqual(lo, { borderWidthPx: 0, cornerRadiusPx: 0 });
+  });
+
+  await t.test('drops bad fields but keeps good ones', () => {
+    const ws = first(cfg({
+      widgetStyle: {
+        textColor: '#11223380', accentColor: 'red', backgroundColor: 'rgba(0,0,0,.5)', borderColor: '#445566',
+        borderWidthPx: 'x', cornerRadiusPx: 12, fontFamily: 'COMIC', boxShadow: 'x',
+      },
+    })).widgetStyle;
+    assert.deepStrictEqual(ws, { borderColor: '#445566', cornerRadiusPx: 12 });
+  });
+
+  await t.test('all bad, {} and a non-object give no widgetStyle key', () => {
+    for (const widgetStyle of [{ textColor: 'red', fontFamily: 'COMIC' }, {}, null, [], 'x', 5]) {
+      assert.ok(!('widgetStyle' in first(cfg({ widgetStyle }))), JSON.stringify(widgetStyle));
+    }
+    assert.ok(!('widgetStyle' in first(cfg({}))));
+  });
+
+  await t.test('dropped on gallery, text and revision 1', () => {
+    assert.ok(!('widgetStyle' in first(cfg({ widgetKey: 'gallery', widgetStyle: full }))));
+    assert.ok(!('widgetStyle' in first(cfg({ kind: 'text', widgetKey: undefined, widgetStyle: full }))));
+    assert.ok(!('widgetStyle' in first(cfg({ widgetStyle: full }, 1))));
+  });
+
+  await t.test('rsvpQr keeps it', () => {
+    assert.deepStrictEqual(first(cfg({ widgetKey: 'rsvpQr', widgetStyle: full })).widgetStyle, full);
+  });
+});

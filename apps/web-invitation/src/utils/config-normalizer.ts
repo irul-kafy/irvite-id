@@ -13,6 +13,7 @@ import type {
 import { isOrnamentLibraryKey } from "../renderers/blocks/ornament-library";
 import { safeHttpsUrl, normalizeWhatsappPhone } from "../renderers/blocks/interaction-actions";
 import { TEXT_STYLE_LIMITS, fontSizeLimits } from "../renderers/blocks/text-style";
+import { WIDGET_STYLE_LIMITS } from "../renderers/blocks/widget-style";
 
 /**
  * An ornament's libraryKey: well-formed keys pass through; a present but malformed one becomes the
@@ -154,6 +155,23 @@ export interface NormalizedTemplateSampleData {
   musicLabel?: string;
 }
 
+/** Optional look of one data widget (Fase E2). Same shape as the API DTO. */
+export interface NormalizedWidgetStyle {
+  /** `#RRGGBB` */
+  textColor?: string;
+  /** `#RRGGBB` */
+  accentColor?: string;
+  /** `#RRGGBB` or `#RRGGBBAA` */
+  backgroundColor?: string;
+  /** `#RRGGBB` or `#RRGGBBAA` */
+  borderColor?: string;
+  /** 0..20 */
+  borderWidthPx?: number;
+  /** 0..80 */
+  cornerRadiusPx?: number;
+  fontFamily?: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
+}
+
 export interface NormalizedCanvasElement {
   id: string;
   kind: CanvasElementKind;
@@ -174,6 +192,8 @@ export interface NormalizedCanvasElement {
   text?: string;
   bindingKey: CanvasBindingKey;
   widgetKey?: CanvasWidgetKey;
+  /** Blocks mode, revision 2, data widgets except gallery (Fase E2). Present only when a field survives. */
+  widgetStyle?: NormalizedWidgetStyle;
   assetOrder?: number;
   /**
    * Blocks mode, ornament only: built-in library key (well-formed; may be unknown, then nothing
@@ -606,6 +626,32 @@ function textStyleFields(item: Record<string, unknown>, kind: CanvasElementKind,
   return Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) as Partial<typeof fields>;
 }
 
+/**
+ * Fase E2: the widget style, revision 2 and data widgets other than the gallery only. Bad fields are dropped
+ * and numbers clamped, one by one; a style with nothing left gives no key at all (so no wrapper is rendered).
+ */
+function widgetStyleField(
+  raw: unknown,
+  kind: CanvasElementKind,
+  widgetKey: CanvasWidgetKey | undefined,
+  revision: 1 | 2,
+): { widgetStyle?: NormalizedWidgetStyle } {
+  if (revision !== 2 || kind !== "widget" || widgetKey === undefined || widgetKey === "gallery") return {};
+  if (!isRecord(raw)) return {};
+  const { borderWidth, cornerRadius } = WIDGET_STYLE_LIMITS;
+  const fields = {
+    textColor: hexOrUndef(raw.textColor),
+    accentColor: hexOrUndef(raw.accentColor),
+    backgroundColor: hexAlphaOrUndef(raw.backgroundColor),
+    borderColor: hexAlphaOrUndef(raw.borderColor),
+    borderWidthPx: optClamp(raw.borderWidthPx, borderWidth.min, borderWidth.max),
+    cornerRadiusPx: optClamp(raw.cornerRadiusPx, cornerRadius.min, cornerRadius.max),
+    fontFamily: optOneOf(raw.fontFamily, ["heading", "body", "INTER", "PLAYFAIR_DISPLAY", "LORA", "MONTSERRAT"] as const),
+  };
+  const kept = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) as NormalizedWidgetStyle;
+  return Object.keys(kept).length > 0 ? { widgetStyle: kept } : {};
+}
+
 function normalizeBlockElement(
   item: Record<string, unknown>,
   index: number,
@@ -641,6 +687,7 @@ function normalizeBlockElement(
     text: optStr(item.text, 500),
     bindingKey: oneOf(item.bindingKey, BINDING_KEYS, "none"),
     widgetKey,
+    ...widgetStyleField(item.widgetStyle, kind, widgetKey, revision),
     assetOrder:
       typeof item.assetOrder === "number" && Number.isFinite(item.assetOrder)
         ? Math.round(clampNum(item.assetOrder, 0, BLOCK_LIMITS.maxImageAssets - 1, 0))

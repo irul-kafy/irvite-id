@@ -1,0 +1,121 @@
+/*
+ * Widget look (Studio Fase E2). The generic theme wraps a styled data widget in
+ * <div class="gt-ws gt-ws--..." style="--gt-ws-...">. Only the fields that are set add a class and variables,
+ * so a widget without a style is not touched by any rule here. Every rule starts with .gt-ws.
+ *
+ * Colour rules are written .gt-ws.gt-ws--<field> to beat the variant classes whatever the load order.
+ * Accent rules come after text rules so the accent wins where both apply.
+ * Never styled: the white area behind the scan codes, the downloaded ticket, form inputs and unselected
+ * RSVP choices (they keep their own background and text).
+ * The wishes and QRIS components read the variables in their own module CSS files.
+ */
+
+/* ---- Text ---- */
+.gt-ws.gt-ws--text { color: var(--gt-ws-text); }
+.gt-ws.gt-ws--text .card {
+  --rsvp-text: var(--gt-ws-text);
+  --rsvp-heading: var(--gt-ws-text);
+  --rsvp-choice-active-text: var(--gt-ws-text);
+}
+.gt-ws.gt-ws--text .card .notice { color: var(--gt-ws-text); }
+.gt-ws.gt-ws--text .qr-container {
+  --qr-text: var(--gt-ws-text);
+  --qr-heading: var(--gt-ws-text);
+  --qr-inst-text: var(--gt-ws-text);
+  --qr-badge-text: var(--gt-ws-text);
+}
+.gt-ws.gt-ws--text #wishes {
+  --w-text-title: var(--gt-ws-text);
+  --w-text-body: var(--gt-ws-text);
+}
+.gt-ws.gt-ws--text .gt-gift__copy-btn:not(.gt-gift__copy-btn--copied) { color: var(--gt-ws-text); }
+
+/* ---- Accent ---- */
+.gt-ws.gt-ws--accent .gt-section-title,
+.gt-ws.gt-ws--accent .gt-location__icon { opacity: 1; }
+.gt-ws.gt-ws--accent .gt-countdown__value { color: var(--gt-ws-accent); }
+.gt-ws.gt-ws--accent .gt-gift__copy-btn:not(.gt-gift__copy-btn--copied) {
+  color: var(--gt-ws-accent);
+  border-color: var(--gt-ws-accent);
+}
+.gt-ws.gt-ws--accent .card {
+  --rsvp-heading: var(--gt-ws-accent);
+  --rsvp-choice-active-border: var(--gt-ws-accent);
+  --rsvp-choice-active-bg: var(--gt-ws-accent);
+  --rsvp-btn-bg: var(--gt-ws-accent);
+  --rsvp-choice-active-text: var(--gt-ws-on-accent);
+  --rsvp-btn-text: var(--gt-ws-on-accent);
+  --rsvp-btn-shadow: none;
+}
+.gt-ws.gt-ws--accent .qr-container {
+  --qr-heading: var(--gt-ws-accent);
+  --qr-badge-text: var(--gt-ws-accent);
+  --qr-badge-border: var(--gt-ws-accent);
+}
+.gt-ws.gt-ws--accent .qr-container .qr-download-btn {
+  background: var(--gt-ws-accent);
+  border-color: var(--gt-ws-accent);
+  color: var(--gt-ws-on-accent);
+  box-shadow: none;
+}
+.gt-ws.gt-ws--accent #wishes {
+  --w-eyebrow: var(--gt-ws-accent);
+  --w-badge-text: var(--gt-ws-accent);
+  --w-badge-border: var(--gt-ws-accent);
+  --w-input-focus: var(--gt-ws-accent);
+  --w-avatar-border: var(--gt-ws-accent);
+  --w-btn-bg: var(--gt-ws-accent);
+  --w-btn-text: var(--gt-ws-on-accent);
+  --w-btn-shadow: none;
+}
+
+/* ---- Background ---- */
+.gt-ws.gt-ws--bg .gt-event-details,
+.gt-ws.gt-ws--bg .gt-countdown__box,
+.gt-ws.gt-ws--bg .gt-location__card,
+.gt-ws.gt-ws--bg .gt-gift__card { background: var(--gt-ws-bg); }
+.gt-ws.gt-ws--bg .card { --rsvp-card-bg: var(--gt-ws-bg); }
+.gt-ws.gt-ws--bg .qr-container { --qr-bg: var(--gt-ws-bg); }
+.gt-ws.gt-ws--bg #wishes {
+  --w-card-bg: var(--gt-ws-bg);
+  --w-feed-bg: var(--gt-ws-bg);
+}
+
+/* ---- Border width (before the colour, so the colour rule can override the side colours) ---- */
+.gt-ws.gt-ws--border-width .gt-event-details {
+  border-style: solid;
+  border-inline-color: rgba(0, 0, 0, 0.07);
+}
+.gt-ws.gt-ws--border-width .gt-event-details,
+.gt-ws.gt-ws--border-width .gt-countdown__box,
+.gt-ws.gt-ws--border-width .gt-location__card,
+.gt-ws.gt-ws--border-width .gt-gift__card,
+.gt-ws.gt-ws--border-width .card,
+.gt-ws.gt-ws--border-width .qr-container { border-width: var(--gt-ws-border-width); }
+
+/* ---- Border colour ---- */
+.gt-ws.gt-ws--border-color .gt-event-details,
+.gt-ws.gt-ws--border-color .gt-countdown__box,
+.gt-ws.gt-ws--border-color .gt-location__card,
+.gt-ws.gt-ws--border-color .gt-gift__card { border-color: var(--gt-ws-border-color); }
+.gt-ws.gt-ws--border-color .card { --rsvp-card-border: var(--gt-ws-border-color); }
+.gt-ws.gt-ws--border-color .qr-container { --qr-border: var(--gt-ws-border-color); }
+.gt-ws.gt-ws--border-color #wishes {
+  --w-card-border: var(--gt-ws-border-color);
+  --w-feed-border: var(--gt-ws-border-color);
+}
+
+/* ---- Corner radius ---- */
+.gt-ws.gt-ws--radius .gt-event-details,
+.gt-ws.gt-ws--radius .gt-countdown__box,
+.gt-ws.gt-ws--radius .gt-location__card,
+.gt-ws.gt-ws--radius .gt-gift__card,
+.gt-ws.gt-ws--radius .card,
+.gt-ws.gt-ws--radius .qr-container { border-radius: var(--gt-ws-radius); }
+
+/* ---- Padding: text must not touch the edge of the event details box ---- */
+.gt-ws.gt-ws--bg .gt-event-details,
+.gt-ws.gt-ws--border-width .gt-event-details { padding-inline: 1.25rem; }
+
+/* ---- Font: the wrapper carries the font class; everything inside inherits it ---- */
+.gt-ws.gt-ws--font * { font-family: inherit !important; }

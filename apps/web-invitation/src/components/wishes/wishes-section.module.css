@@ -291,7 +291,7 @@
   font-family: Georgia, 'Playfair Display', serif;
   font-size: clamp(1.75rem, 5vw, 2.35rem);
   font-weight: 600;
-  color: var(--w-text-title);
+  color: var(--gt-ws-accent, var(--w-text-title));
   margin: 0 0 0.65rem 0;
   line-height: 1.25;
   letter-spacing: -0.01em;
@@ -321,8 +321,8 @@
 /* Form Card */
 .formCard {
   background: var(--w-card-bg);
-  border: 1px solid var(--w-card-border);
-  border-radius: 1.25rem;
+  border: var(--gt-ws-border-width, 1px) solid var(--w-card-border);
+  border-radius: var(--gt-ws-radius, 1.25rem);
   padding: 1.85rem 1.65rem;
   box-shadow: var(--w-card-shadow);
   backdrop-filter: blur(14px);
@@ -372,7 +372,7 @@
   padding: 0.15rem 0.5rem;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.05);
-  color: var(--w-text-muted);
+  color: var(--gt-ws-text, var(--w-text-muted));
 }
 
 .dark .charCount,
@@ -468,7 +468,7 @@
 
 .alertSuccess {
   background: rgba(16, 185, 129, 0.12);
-  color: #065f46;
+  color: var(--gt-ws-text, #065f46);
   border: 1px solid rgba(16, 185, 129, 0.35);
 }
 
@@ -478,13 +478,13 @@
 .ranahCinta .alertSuccess,
 .sekarKedaton .alertSuccess {
   background: rgba(16, 185, 129, 0.2);
-  color: #6ee7b7;
+  color: var(--gt-ws-text, #6ee7b7);
   border: 1px solid rgba(16, 185, 129, 0.4);
 }
 
 .alertError {
   background: rgba(239, 68, 68, 0.12);
-  color: #991b1b;
+  color: var(--gt-ws-text, #991b1b);
   border: 1px solid rgba(239, 68, 68, 0.35);
 }
 
@@ -494,7 +494,7 @@
 .ranahCinta .alertError,
 .sekarKedaton .alertError {
   background: rgba(239, 68, 68, 0.2);
-  color: #fca5a5;
+  color: var(--gt-ws-text, #fca5a5);
   border: 1px solid rgba(239, 68, 68, 0.4);
 }
 
@@ -512,7 +512,7 @@
   font-family: Georgia, 'Playfair Display', serif;
   font-size: 1.15rem;
   font-weight: 600;
-  color: var(--w-text-title);
+  color: var(--gt-ws-accent, var(--w-text-title));
   margin: 0;
   display: flex;
   align-items: center;
@@ -541,8 +541,8 @@
 
 .feedCard {
   background: var(--w-feed-bg);
-  border: 1px solid var(--w-feed-border);
-  border-radius: 1rem;
+  border: var(--gt-ws-border-width, 1px) solid var(--w-feed-border);
+  border-radius: var(--gt-ws-radius, 1rem);
   padding: 1.25rem 1.35rem;
   box-shadow: var(--w-feed-shadow);
   backdrop-filter: blur(10px);
@@ -611,7 +611,7 @@
 
 .timeAgo {
   font-size: 0.73rem;
-  color: var(--w-text-muted);
+  color: var(--gt-ws-text, var(--w-text-muted));
   display: flex;
   align-items: center;
   gap: 0.25rem;
@@ -632,10 +632,10 @@
 .emptyState {
   text-align: center;
   padding: 3rem 1.5rem;
-  color: var(--w-text-muted);
+  color: var(--gt-ws-text, var(--w-text-muted));
   background: var(--w-feed-bg);
-  border: 1px dashed var(--w-feed-border);
-  border-radius: 1rem;
+  border: var(--gt-ws-border-width, 1px) dashed var(--w-feed-border);
+  border-radius: var(--gt-ws-radius, 1rem);
 }
 
 .emptyIcon {
@@ -677,7 +677,7 @@
   }
   .formCard {
     padding: 1.35rem 1.15rem;
-    border-radius: 1rem;
+    border-radius: var(--gt-ws-radius, 1rem);
   }
   .feedCard {
     padding: 1.1rem 1.15rem;

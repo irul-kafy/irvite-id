@@ -1417,3 +1417,107 @@ describe('Sampul bebas (Fase E4)', () => {
     assert.doesNotMatch(button, /tabindex="-1"/);
   });
 });
+
+describe('widget style (Fase E2)', () => {
+  const style = {
+    textColor: '#112233',
+    accentColor: '#C9A84C',
+    backgroundColor: '#FFFFFF80',
+    borderColor: '#445566',
+    borderWidthPx: 3,
+    cornerRadiusPx: 24,
+    fontFamily: 'LORA',
+  };
+  const KEYS = ['eventDetails', 'countdown', 'map', 'rsvp', 'guestQr', 'gift', 'wishes'];
+  const widgetEl = (widgetKey: string, widgetStyle?: unknown) => ({
+    ...textEl(`w-${widgetKey}`),
+    kind: 'widget',
+    widgetKey,
+    ...(widgetStyle === undefined ? {} : { widgetStyle }),
+  });
+  const cfg = (elements: unknown[], renderRevision: 1 | 2 = 2) => ({
+    ...blocksConfig([coverBlock, { id: 'wb', kind: 'custom', label: 'W', elements }]),
+    renderRevision,
+    sections: [],
+  });
+  const guestProps = {
+    mode: 'PERSONAL',
+    uniqueCode: 'abc123',
+  };
+  const guestData = (config: unknown) => ({
+    event: { ...baseEvent, qrCheckInEnabled: true },
+    template: { themeCode: 'GENERIC', config, assets },
+    media: [],
+    guest: { name: 'Budi', customGreeting: 'Halo', maxPax: 2 },
+    invitation: { customMessage: 'Datang ya' },
+    rsvp: { response: 'PENDING', pax: null, canRespond: true },
+  });
+  const renderGuest = (config: unknown, extra: Record<string, unknown> = {}) =>
+    render({ data: guestData(config), ...guestProps, ...extra });
+
+  it('server HTML of all seven styled widgets as a guest', () => {
+    const html = renderGuest(cfg(KEYS.map((k) => widgetEl(k, style))));
+    matchFixture('blocks-e2-widget-style-rev2-public', html);
+  });
+
+  it('no widgetStyle, {} and invalid give identical HTML', () => {
+    const none = renderGuest(cfg(KEYS.map((k) => widgetEl(k))));
+    const empty = renderGuest(cfg(KEYS.map((k) => widgetEl(k, {}))));
+    const invalid = renderGuest(cfg(KEYS.map((k) => widgetEl(k, { textColor: 'red', borderWidthPx: 'x', fontFamily: 'COMIC' }))));
+    assert.equal(empty, none);
+    assert.equal(invalid, none);
+    assert.doesNotMatch(none, /gt-ws/);
+  });
+
+  it('revision 1 ignores widgetStyle', () => {
+    const styled = renderGuest(cfg(KEYS.map((k) => widgetEl(k, style)), 1));
+    const plain = renderGuest(cfg(KEYS.map((k) => widgetEl(k)), 1));
+    assert.equal(styled, plain);
+  });
+
+  it('wraps every styled widget once', () => {
+    const html = renderGuest(cfg(KEYS.map((k) => widgetEl(k, style))));
+    assert.equal((html.match(/class="gt-ws /g) ?? []).length, 7);
+    assert.match(html, /class="gt-ws gt-ws--text gt-ws--accent gt-ws--bg gt-ws--border-color gt-ws--border-width gt-ws--radius gt-ws--font font-lora"/);
+    assert.match(html, /--gt-ws-on-accent:#1A1A1A/);
+  });
+
+  it('inline colours follow the style', () => {
+    const html = renderGuest(cfg(KEYS.map((k) => widgetEl(k, style))));
+    assert.match(html, /<h2 class="gt-section-title [^"]*" style="color:#C9A84C">Tanggal Pelaksanaan/);
+    assert.match(html, /<p class="gt-event-details__date" style="color:#C9A84C">/);
+    assert.match(html, /<p class="gt-event-details__desc" style="color:#112233">/);
+    assert.match(html, /<div class="gt-location__card" style="border-color:#445566">/);
+    assert.match(html, /<div class="gt-location__icon" style="color:#C9A84C"/);
+    assert.match(html, /<p class="gt-location__text" style="color:#112233">/);
+  });
+
+  it('only the styled widget changes', () => {
+    const html = renderGuest(cfg([widgetEl('eventDetails'), widgetEl('countdown', style)]));
+    assert.equal((html.match(/class="gt-ws /g) ?? []).length, 1);
+    const beforeWrapper = html.slice(0, html.indexOf('class="gt-ws '));
+    assert.match(beforeWrapper, /gt-event-details/);
+    assert.match(html, /<p class="gt-event-details__date" style="color:#7a1f3d">/);
+    assert.match(html, /<p class="gt-event-details__desc" style="color:#555555">/);
+  });
+
+  it('a styled widget with no content renders nothing', () => {
+    const html = render({
+      data: { event: baseEvent, template: { themeCode: 'GENERIC', config: cfg([widgetEl('rsvp', style)]), assets }, media: [] },
+    });
+    assert.doesNotMatch(html, /gt-ws/);
+    assert.doesNotMatch(html, /data-element-id="w-rsvp"/);
+  });
+
+  it('the legacy rsvpQr key is styled like rsvp', () => {
+    const html = renderGuest(cfg([widgetEl('rsvpQr', style)]));
+    assert.equal((html.match(/class="gt-ws /g) ?? []).length, 1);
+  });
+
+  it('a styled gallery is left alone', () => {
+    const styled = renderGuest(cfg([{ ...widgetEl('gallery', style), galleryLayout: 'grid2' }]), { isPreview: true });
+    const plain = renderGuest(cfg([{ ...widgetEl('gallery'), galleryLayout: 'grid2' }]), { isPreview: true });
+    assert.equal(styled, plain);
+    assert.doesNotMatch(styled, /gt-ws/);
+  });
+});
