@@ -35,7 +35,7 @@ Banyak lagu atau daftar putar, pengatur volume, menu bersarang atau menu geser (
 ### 6.1 Data
 - `StudioElementKind` ditambah `musicToggle` dan `navMenu` (empat tempat: DTO, validator, model web-admin, normalizer undangan). Aksi `music` ditambah ke `InteractionAction` dengan `musicMode` (`play` | `pause` | `toggle`).
 - `musicToggle`: `musicDock` (`inline` | `topLeft` | `topRight` | `bottomLeft` | `bottomRight`, default `inline`), `musicShape` (`circle` | `square` | `none`), `musicIconColor` dan `musicBgColor` (`#RRGGBB`, latar boleh `#RRGGBBAA`), ukuran lewat lebar elemen yang ada (24 sampai 96 px). Tidak menerima `interaction`.
-- `navMenu`: `navItems` (1 sampai 8 butir: `blockId` pola `^[a-zA-Z0-9_-]{1,64}$`, `label` 1 sampai 24 karakter), `navDock` (`top` | `bottom`), `navLayout` (`row` | `column`), `navTextColor`, `navActiveColor`, `navBgColor` (aturan warna sama), `navFontFamily` (hanya daftar font yang ada), `navFontSize` 10 sampai 18. Tidak menerima `interaction`.
+- `navMenu`: `navItems` (1 sampai 8 butir: `blockId` pola `^[a-zA-Z0-9_-]{1,64}$`, `label` 1 sampai 24 karakter, `icon` opsional dari daftar tetap: `home`, `heart`, `calendar`, `pin`, `photo`, `message`, `gift`, `music`, `users`, `info`; tanpa `icon` item hanya berlabel), `navDock` (`top` | `bottom`), `navLayout` (`row` | `column`), `navTextColor`, `navActiveColor`, `navBgColor` (aturan warna sama), `navFontFamily` (hanya daftar font yang ada), `navFontSize` 10 sampai 18. Tidak menerima `interaction`.
 - `navMenu` dibatasi **satu** per template; `musicToggle` boleh banyak (maksimal 3). Keduanya tidak boleh di bagian `popup`; `navMenu` tidak boleh di sampul.
 - Template: `music?: { autoplayOnOpen?: boolean }`, hanya revisi 2.
 - Normalizer: membuang item `navMenu` yang `blockId`-nya bukan bagian alur (hilang, `popup`, atau sampul) saat runtime, bukan saat simpan; `navMenu` tanpa item tersisa tidak dirender. Aksi `music` dengan mode tidak dikenal dibuang.
@@ -50,13 +50,14 @@ Banyak lagu atau daftar putar, pengatur volume, menu bersarang atau menu geser (
 
 ### 6.3 Menu navigasi (renderer)
 - Bilah `position: fixed` di dalam bingkai ponsel, menempel `top` atau `bottom` (dengan `env(safe-area-inset-*)`), tinggi maksimal 64 px, `nav` dengan `aria-label="Menu undangan"`, tiap item tombol/tautan, item aktif memakai `aria-current="true"`. Tampil hanya setelah undangan dibuka dan tidak tampil di dalam popup terbuka.
+- Item dengan `icon` menampilkan ikon SVG di atas label (label tetap ada untuk pembaca layar); tanpa `icon` hanya label.
 - Item memakai jalur `jumpToBlock` yang sudah ada (menunggu sampul bila masih tertutup, memperhitungkan tinggi bilah agar judul bagian tidak tertutup).
 - Item aktif: `IntersectionObserver` pada bagian alur, yang paling terlihat menyala. Tanpa dukungan observer, tidak ada yang menyala.
 - Reduced motion: lompat tanpa gulir halus.
 
 ### 6.4 Studio
 - Tambah > Dasar: tile "Menu" (nonaktif bila sudah ada satu) dan "Musik".
-- Inspector `navMenu`: daftar item (pilih bagian dari daftar bagian alur, ubah label, urutkan, hapus), dock, tata letak, warna, font, ukuran. `musicToggle`: dock, bentuk, warna ikon dan latar, ukuran. Interaksi: aksi "Putar atau jeda musik" dengan pilihan mode.
+- Inspector `navMenu`: daftar item (pilih bagian dari daftar bagian alur, ubah label, pilih ikon, urutkan, hapus), dock, tata letak, warna, font, ukuran. `musicToggle`: dock, bentuk, warna ikon dan latar, ukuran. Interaksi: aksi "Putar atau jeda musik" dengan pilihan mode.
 - Panel Aset, baris musik: kotak "Putar otomatis setelah Buka Undangan" dengan teks bantu "Beberapa browser bisa menolak; tamu tetap bisa memutar sendiri."
 - Kanvas: `navMenu` tampil terpasang di bingkai (selalu terlihat saat dipilih), `musicToggle` dalam keadaan jeda. Mode **Coba** menjalankan lompat, penyorotan, dan musik.
 - Persiapan (peringatan non-blokir): "Tombol musik tidak punya lagu", "Menu kosong", "Item menu menunjuk bagian yang tidak ada", "Aksi musik tidak punya lagu".
@@ -68,6 +69,7 @@ Banyak lagu atau daftar putar, pengatur volume, menu bersarang atau menu geser (
 3. Menu dan tombol musik ber-`dock` memakai `position: fixed` di dalam bingkai, bukan `sticky`, karena `sticky` di studio hanya berlaku sepanjang tinggi satu bagian.
 4. Tombol musik bawaan disembunyikan hanya bila ada `musicToggle`, supaya template lama tidak berubah.
 5. Font menu hanya dari daftar yang ada; daftar tidak diubah.
+6. Ikon per item bersifat opsional (default tanpa ikon) dari 10 ikon SVG tetap, karena menu bawah undangan Indonesia lazimnya berbentuk ikon dengan label dan label panjang tidak muat di 390 px. Pemilik produk menyetujui spec tanpa menolak usulan ini.
 
 ## 8. Pengujian
 - Tes unit: hook musik (permintaan basi, ditolak browser), normalizer (item hilang, bagian popup, sampul), validator (batas, pola id, jenis di revisi 1), aksi `music`, pemilihan item aktif.
