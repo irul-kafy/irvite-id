@@ -3,34 +3,42 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { prefersReducedMotion } from './interaction-handlers';
 import { NavIconSvg } from './nav-icons';
-import { mostVisibleBlock, navColors, type NavTheme, type ResolvedNavMenu } from './nav-model';
+import { activeBlockAt, navColors, type BlockBand, type NavTheme, type ResolvedNavMenu } from './nav-model';
 
-const VISIBILITY_THRESHOLDS = Array.from({ length: 21 }, (_, i) => i / 20);
-
-/** Id of the section that fills most of the screen; null when `live` is off or observers are not supported. */
-function useActiveBlock(order: readonly string[], live: boolean): string | null {
+/** Id of the section under the reading line; null when `live` is off. Recomputed on scroll, at most once a frame. */
+function useActiveBlock(order: readonly string[], lastId: string | null, live: boolean): string | null {
   const [active, setActive] = useState<string | null>(null);
   const key = order.join(' ');
   useEffect(() => {
-    if (!live || typeof IntersectionObserver === 'undefined') return;
+    if (!live) return;
     const ids = key.split(' ');
-    const visiblePx = new Map<string, number>();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          const id = entry.target.getAttribute('data-block-id');
-          if (id) visiblePx.set(id, entry.isIntersecting ? entry.intersectionRect.height : 0);
-        }
-        setActive(mostVisibleBlock(visiblePx, ids));
-      },
-      { threshold: VISIBILITY_THRESHOLDS },
-    );
-    for (const id of ids) {
-      const node = document.getElementById(`blk-${id}`);
-      if (node) observer.observe(node);
-    }
-    return () => observer.disconnect();
-  }, [key, live]);
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const bands: BlockBand[] = [];
+      for (const id of ids) {
+        const node = document.getElementById(`blk-${id}`);
+        if (!node) continue;
+        const rect = node.getBoundingClientRect();
+        bands.push({ id, top: rect.top, bottom: rect.bottom });
+      }
+      const root = document.documentElement;
+      const scrollable = root.scrollHeight - window.innerHeight > 2;
+      const atBottom = scrollable && root.scrollHeight - (window.scrollY + window.innerHeight) <= 2;
+      setActive(activeBlockAt(bands, window.innerHeight, { atBottom, lastId }));
+    };
+    const schedule = () => {
+      if (frame === 0) frame = window.requestAnimationFrame(measure);
+    };
+    measure();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    return () => {
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      if (frame !== 0) window.cancelAnimationFrame(frame);
+    };
+  }, [key, lastId, live]);
   return live ? active : null;
 }
 
@@ -53,7 +61,7 @@ export interface NavMenuProps {
 export function NavMenu({ menu, order, theme, fontClass, hidden, editing, selected, onSelect, onNavigate, children }: NavMenuProps) {
   const { el, items } = menu;
   const listRef = useRef<HTMLDivElement>(null);
-  const active = useActiveBlock(order, !hidden && !editing);
+  const active = useActiveBlock(order, items.length > 0 ? items[items.length - 1].blockId : null, !hidden && !editing);
 
   // Bring the lit item into view inside the bar; `scrollIntoView` would move the page too.
   useEffect(() => {

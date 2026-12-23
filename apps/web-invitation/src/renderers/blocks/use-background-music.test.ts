@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { createMusicController, needsEarlyAudio, runMusicMode, type MusicPlayResult } from './use-background-music';
+import { createMusicController, needsEarlyAudio, runMusicMode, shouldAutoplayMusic, type MusicPlayResult } from './use-background-music';
 import { normalizeConfig } from '../../utils/config-normalizer';
 
 /** An audio whose play() stays pending until the test settles it; like the browser it is not paused meanwhile. */
@@ -169,5 +169,17 @@ describe('needsEarlyAudio', () => {
     assert.equal(needsEarlyAudio(cfg([text], { music: { autoplayOnOpen: true } })), true);
     assert.equal(needsEarlyAudio(cfg([{ ...text, interaction: { action: 'music', musicMode: 'play' } }])), true);
     assert.equal(needsEarlyAudio(normalizeConfig(null)), false);
+  });
+});
+
+describe('shouldAutoplayMusic', () => {
+  const base = { autoplayOnOpen: true, userPaused: false, alreadyPlaying: false };
+  it('starts on open when asked for', () => {
+    assert.equal(shouldAutoplayMusic(base), true);
+  });
+  it('stays off when the template did not ask, the guest paused it on the cover, or it already plays', () => {
+    assert.equal(shouldAutoplayMusic({ ...base, autoplayOnOpen: false }), false);
+    assert.equal(shouldAutoplayMusic({ ...base, userPaused: true }), false);
+    assert.equal(shouldAutoplayMusic({ ...base, alreadyPlaying: true }), false);
   });
 });

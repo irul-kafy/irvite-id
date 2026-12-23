@@ -11,6 +11,7 @@ import {
   videoMimeFor,
   videoSoundReducer,
   type VideoSoundEvent,
+  pauseSoundingCoverVideos,
   type VideoSoundState,
 } from './video-model';
 
@@ -192,5 +193,25 @@ describe('lazyVideoKey', () => {
   it('changes with the source and stays stable otherwise', () => {
     assert.notEqual(lazyVideoKey('/a.mp4', 'tap'), lazyVideoKey('/b.mp4', 'tap'));
     assert.equal(lazyVideoKey('/a.mp4', 'tap'), lazyVideoKey('/a.mp4', 'tap'));
+  });
+});
+
+describe('pauseSoundingCoverVideos', () => {
+  const fake = (paused: boolean, muted: boolean) => {
+    const v = { paused, muted, calls: 0, pause() { v.calls += 1; v.paused = true; } };
+    return v;
+  };
+  it('pauses only the cover videos that play with sound', () => {
+    const sounding = fake(false, false);
+    const background = fake(false, true);
+    const stopped = fake(true, false);
+    const asked: string[] = [];
+    const root = { querySelectorAll: (selector: string) => { asked.push(selector); return [sounding, background, stopped]; } };
+    assert.equal(pauseSoundingCoverVideos(root), 1);
+    assert.deepEqual([sounding.calls, background.calls, stopped.calls], [1, 0, 0]);
+    assert.deepEqual(asked, ['.gt-blocks-cover video']);
+  });
+  it('nothing on the cover: nothing to do', () => {
+    assert.equal(pauseSoundingCoverVideos({ querySelectorAll: () => [] }), 0);
   });
 });

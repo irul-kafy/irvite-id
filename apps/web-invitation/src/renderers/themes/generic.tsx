@@ -68,11 +68,12 @@ import { LazyVideo } from '../blocks/LazyVideo';
 import { fontWeightCss, textStyleCss } from '../blocks/text-style';
 import { resolveWidgetStyle, widgetStyleProps, type WidgetStyleContext } from '../blocks/widget-style';
 import { MusicGlyph, MusicToggle } from '../blocks/MusicToggle';
-import { hasReachableMusicToggle, resolveNavMenu } from '../blocks/nav-model';
-import { needsEarlyAudio, runMusicMode, useBackgroundMusic, type BackgroundMusic } from '../blocks/use-background-music';
+import { hasShownMusicToggle, resolveNavMenu } from '../blocks/nav-model';
+import { needsEarlyAudio, runMusicMode, shouldAutoplayMusic, useBackgroundMusic, type BackgroundMusic } from '../blocks/use-background-music';
 import {
   INITIAL_VIDEO_SOUND,
   lazyVideoKey,
+  pauseSoundingCoverVideos,
   videoBoxStyle,
   videoSoundReducer,
   type VideoSoundEvent,
@@ -1037,23 +1038,31 @@ export default function GenericTheme({
     else if (out.music === 'resume') musicControlRef.current?.resume();
   }, []);
   const handleMusicUserToggle = useCallback(() => dispatchVideoSound({ type: 'musicToggledByUser' }), [dispatchVideoSound]);
+  // The guest paused the music with a control on the cover: opening the invitation must not start it again.
+  const userPausedMusicRef = useRef(false);
   // Leaving Coba stops the music, and a video that stops with it must not start it again.
   useEffect(() => {
     if (!cobaMode) return;
     return () => {
       handleMusicUserToggle();
       pauseMusic();
+      userPausedMusicRef.current = false;
     };
   }, [cobaMode, handleMusicUserToggle, pauseMusic]);
 
   // Fase D3: autoplay is silent either way; a browser that refuses leaves the music paused.
   const autoplayOnOpen = Boolean(config.music?.autoplayOnOpen) && !editing;
   const handleOpenStart = useCallback(() => {
-    if (autoplayOnOpen) void playMusic();
-  }, [autoplayOnOpen, playMusic]);
-  const requestMusic = (musicMode: MusicMode) => {
+    // A cover video playing with sound hands over to the music: the two never overlap during the exit.
+    if (typeof document !== 'undefined') pauseSoundingCoverVideos(document);
+    if (shouldAutoplayMusic({ autoplayOnOpen, userPaused: userPausedMusicRef.current, alreadyPlaying: isMusicPlaying() })) {
+      void playMusic();
+    }
+  }, [autoplayOnOpen, isMusicPlaying, playMusic]);
+  const requestMusic = async (musicMode: MusicMode) => {
     if (!musicSrc) return;
-    void runMusicMode(musicMode, music, { onUserChoice: handleMusicUserToggle, toast: showPageToast });
+    await runMusicMode(musicMode, music, { onUserChoice: handleMusicUserToggle, toast: showPageToast });
+    userPausedMusicRef.current = !isMusicPlaying();
   };
   const earlyAudio = Boolean(musicSrc) && needsEarlyAudio(config);
 
@@ -1771,7 +1780,7 @@ export default function GenericTheme({
         )}
 
         {earlyAudio && <MusicAudio src={musicSrc} attach={music.audioRef} />}
-        {(audioMedia || templateMusic) && isOpened && !hasReachableMusicToggle(config.blocks) && (
+        {(audioMedia || templateMusic) && isOpened && !hasShownMusicToggle(config.blocks, hiddenElementIds, isPreview) && (
           <MusicFab
             audioSrc={musicSrc}
             music={music}

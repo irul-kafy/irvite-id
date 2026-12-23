@@ -144,3 +144,19 @@ export function needsEarlyAudio(config: NormalizedTemplateConfig): boolean {
     b.elements.some((el) => el.kind === 'musicToggle' || el.interaction?.action === 'music'),
   );
 }
+
+/**
+ * Whether opening the invitation starts the music: the template asked for it, the guest has not paused it
+ * on the cover, and it is not already playing.
+ */
+export function shouldAutoplayMusic({
+  autoplayOnOpen,
+  userPaused,
+  alreadyPlaying,
+}: {
+  autoplayOnOpen: boolean;
+  userPaused: boolean;
+  alreadyPlaying: boolean;
+}): boolean {
+  return autoplayOnOpen && !userPaused && !alreadyPlaying;
+}
