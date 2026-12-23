@@ -2,10 +2,11 @@
 
 import React from 'react';
 import type { CanvasElement, MusicDock, MusicShape, TemplateConfigV1 } from '../../utils/template-studio-model';
-import { MUSIC_LIMITS, targetBlockFor } from '../../utils/nav-music';
+import { MUSIC_LIMITS, canAddKind, targetBlockFor } from '../../utils/nav-music';
 import type { PreparedPaste } from '../../utils/studio-clipboard';
 import { joinHexAlpha, splitHexAlpha } from '../../utils/text-style';
 import { ChipRow, ColorBox, Field, Seg, Slider, Toggle, hexOr } from './inspector-controls';
+import { BAR_ALPHA_HINT, MIN_BAR_ALPHA_PCT } from './nav-contrast';
 
 type PatchFn = (patch: Partial<CanvasElement>, mergeKey?: string) => void;
 
@@ -28,6 +29,24 @@ interface MusicToggleFieldsProps {
   config: TemplateConfigV1;
   tab: 'isi' | 'gaya';
   onPatch: PatchFn;
+}
+
+const LOCKED_SIZE_HINT = 'Tombol terkunci. Buka kuncinya di panel Lapisan untuk mengubah ukuran.';
+
+/**
+ * Why Duplikat (button or Ctrl+D) will do nothing: the single selected element is a music button and the
+ * template already has the most it may. Null when the duplicate can go ahead.
+ */
+export function duplicateLimitMessage(
+  config: TemplateConfigV1,
+  selectedBlockId: string | null,
+  selectedElementIds: readonly string[],
+): string | null {
+  if (selectedElementIds.length !== 1) return null;
+  const block = (config.blocks ?? []).find((b) => b.id === selectedBlockId);
+  const el = block?.elements.find((e) => e.id === selectedElementIds[0]);
+  if (el?.kind !== 'musicToggle' || canAddKind(config, 'musicToggle')) return null;
+  return `Maksimal ${MUSIC_LIMITS.maxToggles} tombol musik, tombol ini tidak bisa diduplikat.`;
 }
 
 /** Inspector fields for the `musicToggle` element (Fase D3). Hook-free. */
@@ -68,8 +87,10 @@ export function MusicToggleFields({ element, config, tab, onPatch }: MusicToggle
         max={MUSIC_LIMITS.sizeMax}
         step={1}
         unit=" px"
+        disabled={Boolean(element.locked)}
         onChange={(width) => onPatch({ width }, `mt-size-${id}`)}
       />
+      {element.locked && <p className="sx-ix-help">{LOCKED_SIZE_HINT}</p>}
 
       <Toggle
         label="Warna ikon"
@@ -104,6 +125,7 @@ export function MusicToggleFields({ element, config, tab, onPatch }: MusicToggle
             unit="%"
             onChange={(pct) => onPatch({ musicBgColor: joinHexAlpha(bg.rgb, pct) }, `mt-bg-alpha-${id}`)}
           />
+          {bg.alphaPct < MIN_BAR_ALPHA_PCT && <p className="sx-ix-help">{BAR_ALPHA_HINT}</p>}
         </>
       )}
     </>

@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } 
 import { useRouter } from 'next/navigation';
 import { getCanonicalInvitationOrigin } from '@/utils/url';
 import { validateEditorState, type CanvasElement, type TemplateConfigV1 } from '../../utils/template-studio-model';
-import { createStudioState, pasteResult, previewTransformAction, studioReducer } from '../../utils/studio-reducer';
+import { createStudioState, pasteResult, previewTransformAction, studioReducer, type StudioAction } from '../../utils/studio-reducer';
 import { shortcutToAction, shortcutToClipboardIntent, type ShortcutEvent } from '../../utils/studio-shortcuts';
 import { copyElementsToSession, preparePaste, readClipboardFromSession } from '../../utils/studio-clipboard';
 import { buildStudioInitial } from '../../utils/studio-initial';
@@ -33,7 +33,7 @@ import { isReplaceMode, keepReplaceTarget, replacePhotoOrder } from '../../utils
 import { PanelAdd, PRESET_DRAG_TYPE } from './panel-add';
 import { createPendingDrop, parseDropPayload } from '../../utils/studio-drop';
 import { canAddKind, seedNavItems, setAutoplayOnOpen, targetBlockFor } from '../../utils/nav-music';
-import { planStudioPaste } from './music-toggle-fields';
+import { duplicateLimitMessage, planStudioPaste } from './music-toggle-fields';
 import { PanelBlocks } from './panel-blocks';
 import { SelectionToolbar } from './selection-toolbar';
 import { useStudioPersistence, type StudioAssetItem } from './use-studio-persistence';
@@ -220,6 +220,19 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
     selectionRef.current = { selectedBlockId, selectedElementId, selectedElementIds, focus };
   }, [selectedBlockId, selectedElementId, selectedElementIds, focus]);
 
+  // Duplicate says why when the music button limit stops it (toolbar, Atur tab and Ctrl+D all pass here).
+  const dispatchStudio = (action: StudioAction) => {
+    if (action.type === 'duplicateElement') {
+      const sel = selectionRef.current;
+      const message = duplicateLimitMessage(configRef.current, sel.selectedBlockId, sel.selectedElementIds);
+      if (message) {
+        showToast(message, 'error');
+        return;
+      }
+    }
+    dispatch(action);
+  };
+
   // ── Keyboard shortcuts ──
   // One handler for keys pressed in the studio and keys forwarded by the preview iframe
   // (a canvas click moves keyboard focus into the cross-origin iframe).
@@ -272,7 +285,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
     const action = shortcutToAction(ev);
     if (!action) return;
     preventDefault();
-    dispatch(action);
+    dispatchStudio(action);
   };
   useEffect(() => {
     shortcutRef.current = runShortcut;
@@ -843,7 +856,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
                   scale={scale}
                   offset={offset}
                   frame={frame}
-                  dispatch={dispatch}
+                  dispatch={dispatchStudio}
                   eventDetailsOptional={eventDetailsOptional(snapshot.config)}
                   onReplacePhoto={() => {
                     setReplaceTargetId(selectedElement.id);
@@ -881,7 +894,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
               element={selectedElement}
               tab={elementTab}
               onTabChange={setElementTab}
-              dispatch={dispatch}
+              dispatch={dispatchStudio}
               images={imageAssets.images}
               videos={videoAssets.videos}
               uploading={imageAssets.uploading}

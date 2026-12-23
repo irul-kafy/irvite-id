@@ -8,6 +8,7 @@ import type { CanvasElement, TemplateConfigV1, ThemeColors } from '../../utils/t
 import { PanelAdd } from './panel-add';
 import { NAV_ICON_LABELS, NAV_ICON_PATHS, NavIconSvg } from './nav-icons';
 import { NavMenuFields, weakNavContrast } from './nav-menu-fields';
+import { navColors, withMinAlpha } from './nav-contrast';
 import { ColorBox, Seg, Slider, Toggle } from './inspector-controls';
 import { FONT_FAMILY_OPTIONS } from './widget-style-fields';
 
@@ -273,4 +274,97 @@ test('NavMenuFields Gaya renders dock, item layout, font, size 10..18, 3 colours
   assert.strictEqual(findByType(weakTree, ColorBox).length, 2);
   const htmlWeak = renderToStaticMarkup(weakTree as React.ReactElement);
   assert.match(htmlWeak, /Warna teks menu sulit dibaca di atas latarnya\./);
+});
+
+// ── Fix wave 2: contrast mirrors the renderer, alpha hint, stable rows ──
+
+test('weakNavContrast mirrors the renderer: alpha floor 0.85 and derived bar colours', () => {
+  const table: Array<[string, Partial<CanvasElement>, boolean]> = [
+    // Drawn on #000000D9: dark ink is unreadable, though the stored #00000033 looks light over the page.
+    ['dark text on #00000033', { navTextColor: '#1C2420', navBgColor: '#00000033' }, true],
+    // No background: the renderer picks black for white text (21:1).
+    ['white text, no background', { navTextColor: '#FFFFFF' }, false],
+    ['white text on #00000033', { navTextColor: '#FFFFFF', navBgColor: '#00000033' }, false],
+    ['white active on #00000033', { navActiveColor: '#FFFFFF', navBgColor: '#00000033' }, false],
+    ['dark text, no background', { navTextColor: '#1C2420' }, false],
+    ['light text on a light page, no background', { navTextColor: '#EEEEEE' }, false],
+    ['nothing set', {}, false],
+    ['only a background', { navBgColor: '#00000033' }, false],
+    ['white text on white', { navTextColor: '#FFFFFF', navBgColor: '#FFFFFF' }, true],
+    ['light grey on translucent white', { navTextColor: '#DDDDDD', navBgColor: '#FFFFFF33' }, true],
+    ['grey active on grey', { navActiveColor: '#777777', navBgColor: '#888888' }, true],
+  ];
+  for (const [name, patch, expected] of table) {
+    assert.strictEqual(weakNavContrast(navEl(patch), THEME), expected, name);
+  }
+});
+
+test('navColors lifts a see-through background to 0.85 alpha and derives black or white text', () => {
+  assert.strictEqual(withMinAlpha('#00000033'), '#000000D9');
+  assert.strictEqual(withMinAlpha('#000000F0'), '#000000F0');
+  assert.strictEqual(withMinAlpha('#112233'), '#112233');
+  const bare = navColors({}, THEME);
+  assert.strictEqual(bare.background, '#FAF7F0');
+  assert.strictEqual(navColors({ navTextColor: '#FFFFFF' }, THEME).background, '#000000');
+  assert.strictEqual(navColors({ navBgColor: '#00000033' }, THEME).text, '#FFFFFF');
+});
+
+const twoItems = (): CanvasElement =>
+  navEl({
+    navItems: [
+      { blockId: 'b1', label: 'Satu' },
+      { blockId: 'b2', label: 'Dua' },
+    ],
+  });
+const rowKeys = (tree: unknown) =>
+  findByClass(tree, 'sx-nav-item').map((n) => n.key);
+
+function findByClass(node: unknown, cls: string, out: Array<React.ReactElement<Record<string, unknown>>> = []) {
+  if (Array.isArray(node)) node.forEach((n) => findByClass(n, cls, out));
+  else if (React.isValidElement(node)) {
+    const el = node as React.ReactElement<Record<string, unknown>>;
+    if (el.props.className === cls) out.push(el);
+    findByClass(el.props.children, cls, out);
+  }
+  return out;
+}
+
+test('menu rows keep their React key when Bagian or label changes and follow the row when it moves', () => {
+  const config = cfg([blk('c', 'cover'), blk('b1', 'custom'), blk('b2', 'custom')]);
+  let el = twoItems();
+  let patches: Array<Partial<CanvasElement>> = [];
+  const render = () => NavMenuFields({ element: el, config, tab: 'isi', onPatch: (p) => patches.push(p) });
+  const first = rowKeys(render());
+  assert.strictEqual(first.length, 2);
+  assert.notStrictEqual(first[0], first[1]);
+
+  // Change Bagian of row 0 (the select the keyboard user is on).
+  const select = findById(render(), 'sx-nav-block-nav_1-0', 'select');
+  (select!.props.onChange as (e: unknown) => void)({ target: { value: 'b2' } });
+  el = { ...el, navItems: patches.at(-1)!.navItems };
+  assert.deepStrictEqual(rowKeys(render()), first);
+
+  // Typing in the label keeps it too.
+  const input = findById(render(), 'sx-nav-label-nav_1-1', 'input');
+  (input!.props.onChange as (e: unknown) => void)({ target: { value: 'Dua!' } });
+  el = { ...el, navItems: patches.at(-1)!.navItems };
+  assert.deepStrictEqual(rowKeys(render()), first);
+
+  // Move row 0 down: the keys swap with the rows.
+  const down = findById(render(), `sx-nav-down-nav_1-${first[0]}`, 'button');
+  assert.ok(down, 'down button id carries the row key');
+  (down!.props.onClick as () => void)();
+  el = { ...el, navItems: patches.at(-1)!.navItems };
+  assert.deepStrictEqual(rowKeys(render()), [first[1], first[0]]);
+  patches = [];
+});
+
+test('Kekuatan latar below 85% shows the hint, at or above it does not', () => {
+  const config = cfg([blk('c', 'cover'), blk('b1', 'custom')]);
+  const html = (navBgColor: string) =>
+    renderToStaticMarkup(NavMenuFields({ element: navEl({ navBgColor }), config, tab: 'gaya', onPatch: () => {} }) as React.ReactElement);
+  assert.match(html('#00000033'), /Latar dipaksa minimal 85% supaya teks tetap terbaca/);
+  assert.match(html('#00000000'), /Latar dipaksa minimal 85%/);
+  assert.doesNotMatch(html('#000000D9'), /Latar dipaksa minimal 85%/);
+  assert.doesNotMatch(html('#000000'), /Latar dipaksa minimal 85%/);
 });

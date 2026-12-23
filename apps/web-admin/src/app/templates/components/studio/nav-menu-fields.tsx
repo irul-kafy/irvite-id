@@ -8,72 +8,12 @@ import { joinHexAlpha, splitHexAlpha } from '../../utils/text-style';
 import { ColorBox, Field, Seg, Slider, Toggle, hexOr } from './inspector-controls';
 import { NAV_ICON_LABELS, NavIconSvg } from './nav-icons';
 import { FONT_FAMILY_OPTIONS } from './widget-style-fields';
+import { BAR_ALPHA_HINT, MIN_BAR_ALPHA_PCT, weakNavContrast } from './nav-contrast';
+
+export { weakNavContrast };
 
 type PatchFn = (patch: Partial<CanvasElement>, mergeKey?: string) => void;
 type NavFontFamily = NonNullable<CanvasElement['navFontFamily']>;
-
-const MIN_BODY_CONTRAST = 4.5;
-const HEX_RE = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i;
-
-interface Rgba {
-  r: number;
-  g: number;
-  b: number;
-  a: number;
-}
-
-function parseHex(hex: string): Rgba | null {
-  const m = HEX_RE.exec(hex);
-  if (!m) return null;
-  const n = parseInt(m[1]!, 16);
-  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255, a: m[2] ? parseInt(m[2], 16) / 255 : 1 };
-}
-
-function toHex(r: number, g: number, b: number): string {
-  const part = (v: number) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0');
-  return `#${part(r)}${part(g)}${part(b)}`.toUpperCase();
-}
-
-function luminance(c: Rgba): number {
-  const lin = (v: number) => {
-    const s = v / 255;
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
-}
-
-function contrastRatio(a: string, b: string): number {
-  const ca = parseHex(a);
-  const cb = parseHex(b);
-  if (!ca || !cb) return 1;
-  const la = luminance(ca);
-  const lb = luminance(cb);
-  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
-}
-
-function solidOver(color: string, base: string): string {
-  const fg = parseHex(color);
-  const bg = parseHex(base);
-  if (!fg || !bg) return base;
-  const mix = (f: number, b: number) => f * fg.a + b * (1 - fg.a);
-  return toHex(mix(fg.r, bg.r), mix(fg.g, bg.g), mix(fg.b, bg.b));
-}
-
-/**
- * True when an author-set menu text or active colour has WCAG contrast below 4.5:1
- * against the menu surface (navBgColor composited over theme background, or theme background).
- */
-export function weakNavContrast(
-  el: Pick<CanvasElement, 'navTextColor' | 'navActiveColor' | 'navBgColor'>,
-  theme: { primaryColor: string; backgroundColor: string },
-): boolean {
-  if (el.navTextColor === undefined && el.navActiveColor === undefined) return false;
-  const base = hexOr(theme.backgroundColor, '#FFFFFF');
-  const surface = el.navBgColor ? solidOver(el.navBgColor, base) : base;
-  if (el.navTextColor !== undefined && contrastRatio(el.navTextColor, surface) < MIN_BODY_CONTRAST) return true;
-  if (el.navActiveColor !== undefined && contrastRatio(el.navActiveColor, surface) < MIN_BODY_CONTRAST) return true;
-  return false;
-}
 
 const NAV_DOCK_OPTIONS: ReadonlyArray<{ id: NavDock; label: string }> = [
   { id: 'top', label: 'Atas' },
@@ -86,6 +26,43 @@ const NAV_LAYOUT_OPTIONS: ReadonlyArray<{ id: NavLayout; label: string }> = [
 ];
 
 const FOLLOW_THEME = 'Ikut tema';
+
+/**
+ * Client-only identity of a menu row, so React keeps the row (and the keyboard focus inside it) while its
+ * Bagian changes or it moves. Never stored: the key follows the item object, and an edit hands it on.
+ */
+const ROW_KEYS = new WeakMap<NavItem, string>();
+let rowKeySeq = 0;
+
+/** Stable React key of a menu row. */
+export function navRowKey(item: NavItem): string {
+  let key = ROW_KEYS.get(item);
+  if (key === undefined) {
+    rowKeySeq += 1;
+    key = `nav-row-${rowKeySeq}`;
+    ROW_KEYS.set(item, key);
+  }
+  return key;
+}
+
+function carryRowKey(from: NavItem, to: NavItem): NavItem {
+  ROW_KEYS.set(to, navRowKey(from));
+  return to;
+}
+
+/** After a row moved, put the focus back on its arrow button (or the other one when it reached an end). */
+function focusMoveButton(buttonIds: readonly string[]): void {
+  if (typeof window === 'undefined') return;
+  window.requestAnimationFrame(() => {
+    for (const buttonId of buttonIds) {
+      const btn = document.getElementById(buttonId);
+      if (btn instanceof HTMLButtonElement && !btn.disabled) {
+        btn.focus();
+        return;
+      }
+    }
+  });
+}
 
 interface NavMenuFieldsProps {
   element: CanvasElement;
@@ -121,7 +98,7 @@ export function NavMenuFields({ element, config, tab, onPatch }: NavMenuFieldsPr
         if (i !== idx) return item;
         const merged: NavItem = { ...item, ...patch };
         if (patch.icon === undefined && 'icon' in patch) delete merged.icon;
-        return merged;
+        return carryRowKey(item, merged);
       });
       setItems(next, mergeKey);
     };
@@ -133,6 +110,10 @@ export function NavMenuFields({ element, config, tab, onPatch }: NavMenuFieldsPr
       const [moved] = next.splice(idx, 1);
       next.splice(to, 0, moved!);
       setItems(next);
+      const key = navRowKey(moved!);
+      const same = delta < 0 ? 'up' : 'down';
+      const other = delta < 0 ? 'down' : 'up';
+      focusMoveButton([`sx-nav-${same}-${id}-${key}`, `sx-nav-${other}-${id}-${key}`]);
     };
 
     const removeItem = (idx: number) => setItems(items.filter((_, i) => i !== idx));
@@ -160,12 +141,13 @@ export function NavMenuFields({ element, config, tab, onPatch }: NavMenuFieldsPr
             {items.map((item, idx) => {
               const missing = !targetById.has(item.blockId);
               return (
-                <div key={`${item.blockId}-${idx}`} className="sx-nav-item">
+                <div key={navRowKey(item)} className="sx-nav-item">
                   <div className="sx-nav-item__head">
                     <span className="sx-nav-item__idx">Item {idx + 1}</span>
                     <div className="sx-nav-item__btns">
                       <button
                         type="button"
+                        id={`sx-nav-up-${id}-${navRowKey(item)}`}
                         className="sx-layer__btn"
                         disabled={idx === 0}
                         aria-label={`Pindahkan item ${idx + 1} ke atas`}
@@ -176,6 +158,7 @@ export function NavMenuFields({ element, config, tab, onPatch }: NavMenuFieldsPr
                       </button>
                       <button
                         type="button"
+                        id={`sx-nav-down-${id}-${navRowKey(item)}`}
                         className="sx-layer__btn"
                         disabled={idx === items.length - 1}
                         aria-label={`Pindahkan item ${idx + 1} ke bawah`}
@@ -379,6 +362,7 @@ export function NavMenuFields({ element, config, tab, onPatch }: NavMenuFieldsPr
             unit="%"
             onChange={(pct) => onPatch({ navBgColor: joinHexAlpha(bg.rgb, pct) }, `nav-bg-alpha-${id}`)}
           />
+          {bg.alphaPct < MIN_BAR_ALPHA_PCT && <p className="sx-ix-help">{BAR_ALPHA_HINT}</p>}
         </>
       )}
 

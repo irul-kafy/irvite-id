@@ -10,7 +10,7 @@ import type {
 } from './template-studio-model';
 import { isKnownOrnamentLibraryKey } from './ornament-library';
 import { interactionErrors } from './interaction-rules';
-import { MUSIC_LIMITS, blockAllowsKind, canAddKind, countKind, isFixedLayerElement, isNavMusicKind, navMusicCountErrors, navMusicErrors } from './nav-music-rules';
+import { MUSIC_LIMITS, blockAllowsKind, canAddKind, clampMusicWidth, countKind, isFixedLayerElement, isNavMusicKind, navMusicCountErrors, navMusicErrors } from './nav-music-rules';
 import { textStyleErrors } from './text-style';
 import { widgetStyleErrors } from './widget-style';
 
@@ -371,7 +371,7 @@ export function updateElementInBlock(
 ): TemplateConfigV1 {
   return mapBlock(config, blockId, (b) => ({
     ...b,
-    elements: b.elements.map((e) => (e.id === elementId ? { ...e, ...patch, id: e.id } : e)),
+    elements: b.elements.map((e) => (e.id === elementId ? { ...e, ...clampMusicWidth(e, patch), id: e.id } : e)),
   }));
 }
 

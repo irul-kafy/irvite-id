@@ -2343,7 +2343,7 @@
   padding: 10px;
   border: 1px solid var(--sx-line);
   border-radius: 10px;
-  background: var(--sx-surface);
+  background: var(--sx-panel);
 }
 
 .sx-nav-item__head {
@@ -2363,6 +2363,41 @@
   display: flex;
   align-items: center;
   gap: 2px;
+}
+
+.sx-nav-item__btns .sx-layer__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--sx-ink);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.sx-nav-item__btns .sx-layer__btn:hover:not(:disabled) {
+  background: var(--sx-line-2);
+  border-color: var(--sx-line);
+}
+
+.sx-nav-item__btns .sx-layer__btn:focus-visible {
+  outline: 2px solid var(--sx-gold);
+  outline-offset: 1px;
+}
+
+.sx-nav-item__btns .sx-layer__btn:disabled {
+  color: var(--sx-muted-2);
+  cursor: not-allowed;
+}
+
+.sx-nav-item__btns .sx-layer__btn--danger:hover:not(:disabled) {
+  color: #b42318;
 }
 
 .sx-nav-icon-row {
@@ -2392,7 +2427,7 @@
   padding: 10px 12px;
   border: 1px solid var(--sx-line);
   border-radius: 10px;
-  background: var(--sx-surface);
+  background: var(--sx-panel);
 }
 
 .sx-music-status {

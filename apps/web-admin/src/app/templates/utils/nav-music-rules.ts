@@ -24,6 +24,17 @@ const NAV_LAYOUTS: readonly unknown[] = ['row', 'column'];
 
 export const isNavMusicKind = (kind: CanvasElementKind): kind is NavMusicKind => kind === 'musicToggle' || kind === 'navMenu';
 
+/**
+ * A patch with a music button's width kept in 24..96 px (its size is a button size, not a free width).
+ * Every width the studio sets goes through here (canvas resize, inspector), so saving is never blocked by a
+ * handle drag. Other kinds and patches without a width come back as given.
+ */
+export function clampMusicWidth(el: Pick<CanvasElement, 'kind'>, patch: Partial<CanvasElement>): Partial<CanvasElement> {
+  if (el.kind !== 'musicToggle' || patch.width === undefined || !Number.isFinite(patch.width)) return patch;
+  const width = Math.min(MUSIC_LIMITS.sizeMax, Math.max(MUSIC_LIMITS.sizeMin, patch.width));
+  return width === patch.width ? patch : { ...patch, width };
+}
+
 /** Drawn in the fixed layer beside the page: a navMenu, or a musicToggle docked to a corner. */
 export function isFixedLayerElement(el: Pick<CanvasElement, 'kind' | 'musicDock'>): boolean {
   if (el.kind === 'navMenu') return true;

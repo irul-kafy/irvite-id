@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createBlock, type StudioBlock } from '../../utils/studio-blocks';
 import { preparePaste } from '../../utils/studio-clipboard';
 import type { CanvasElement, TemplateConfigV1, ThemeColors } from '../../utils/template-studio-model';
-import { MusicToggleFields, planStudioPaste } from './music-toggle-fields';
+import { MusicToggleFields, duplicateLimitMessage, planStudioPaste } from './music-toggle-fields';
 import { SelectionToolbar } from './selection-toolbar';
 import { ChipRow, ColorBox, Seg, Slider, Toggle } from './inspector-controls';
 
@@ -184,4 +184,42 @@ test('planStudioPaste routes navMenu/musicToggle via targetBlockFor and reports 
   const dupNav = planStudioPaste(withNav, 'b1', preparePaste([navEl()], withNav, { offsetPx: 0, crossTemplate: false }));
   assert.strictEqual(dupNav.placements.length, 0);
   assert.ok(dupNav.errorMessage && !dupNav.errorMessage.includes('widget sudah ada'), `got: ${dupNav.errorMessage}`);
+});
+
+// ── Fix wave 2 ──
+
+test('music Kekuatan latar shows the 85% hint below the floor', () => {
+  const config = cfg([blk('c', 'cover'), blk('b1', 'custom')]);
+  const html = (musicBgColor: string) =>
+    renderToStaticMarkup(MusicToggleFields({ element: toggleEl({ musicBgColor }), config, tab: 'gaya', onPatch: () => {} }) as React.ReactElement);
+  assert.match(html('#FFFFFF33'), /Latar dipaksa minimal 85% supaya teks tetap terbaca/);
+  assert.doesNotMatch(html('#FFFFFFD9'), /Latar dipaksa minimal 85%/);
+});
+
+test('size slider is disabled with an explanation on a locked music button', () => {
+  const config = cfg([blk('c', 'cover'), blk('b1', 'custom')]);
+  const size = (locked: boolean) => {
+    const tree = MusicToggleFields({ element: toggleEl({ locked }), config, tab: 'gaya', onPatch: () => {} });
+    return { slider: findByType(tree, Slider).find((s) => s.props.label === 'Ukuran'), html: renderToStaticMarkup(tree as React.ReactElement) };
+  };
+  assert.strictEqual(size(true).slider?.props.disabled, true);
+  assert.match(size(true).html, /Tombol terkunci\. Buka kuncinya di panel Lapisan/);
+  assert.strictEqual(size(false).slider?.props.disabled, false);
+  assert.doesNotMatch(size(false).html, /Tombol terkunci/);
+});
+
+test('duplicateLimitMessage explains the music button limit and stays silent otherwise', () => {
+  const three = cfg([
+    blk('c', 'cover', { elements: [toggleEl({ id: 't1' })] }),
+    blk('b1', 'custom', { elements: [toggleEl({ id: 't2' }), toggleEl({ id: 't3' })] }),
+  ]);
+  assert.match(duplicateLimitMessage(three, 'b1', ['t2']) ?? '', /Maksimal 3 tombol musik/);
+  const two = cfg([blk('b1', 'custom', { elements: [toggleEl({ id: 't1' }), toggleEl({ id: 't2' })] })]);
+  assert.strictEqual(duplicateLimitMessage(two, 'b1', ['t2']), null);
+  assert.strictEqual(duplicateLimitMessage(three, 'b1', ['t2', 't3']), null);
+  assert.strictEqual(duplicateLimitMessage(three, null, ['t2']), null);
+  const withText = cfg([
+    blk('b1', 'custom', { elements: [toggleEl({ id: 't1' }), toggleEl({ id: 't2' }), toggleEl({ id: 't3' }), { ...toggleEl({ id: 'x' }), kind: 'text' }] }),
+  ]);
+  assert.strictEqual(duplicateLimitMessage(withText, 'b1', ['x']), null);
 });
