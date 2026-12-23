@@ -142,6 +142,11 @@ interface PanelAssetsProps {
   replacingVideoOrder?: number;
   /** Removes a video (and its poster); omitted = no remove buttons. */
   onRemoveVideo?: (video: StudioVideoAsset) => void;
+  /** Fase D3: template music status and autoplay-on-open option (rev 2 only). */
+  hasMusic?: boolean;
+  autoplayOnOpen?: boolean;
+  onAutoplayChange?: (on: boolean) => void;
+  renderRevision?: 1 | 2;
 }
 
 export function PanelAssets({
@@ -164,6 +169,10 @@ export function PanelAssets({
   pickVideoForReplace = false,
   replacingVideoOrder,
   onRemoveVideo,
+  hasMusic = false,
+  autoplayOnOpen = false,
+  onAutoplayChange,
+  renderRevision = 2,
 }: PanelAssetsProps) {
   const full = images.length >= BLOCK_LIMITS.maxImageAssets;
   const videosFull = videoLimitReached || videos.length >= BLOCK_LIMITS.maxVideoAssets;
@@ -273,6 +282,27 @@ export function PanelAssets({
       ) : (
         <div className="sx-placeholder">Belum ada hiasan di template ini.</div>
       )}
+
+      <div className="sx-label">Musik</div>
+      <div className="sx-music-box">
+        <div className={`sx-music-status${hasMusic ? ' is-ready' : ''}`}>
+          {hasMusic ? 'Lagu terpasang' : 'Belum ada lagu'}
+        </div>
+        {renderRevision === 2 && (
+          <>
+            <label className={`sx-music-autoplay${!hasMusic && !autoplayOnOpen ? ' is-disabled' : ''}`}>
+              <input
+                type="checkbox"
+                checked={autoplayOnOpen}
+                disabled={!hasMusic && !autoplayOnOpen}
+                onChange={(e) => onAutoplayChange?.(e.target.checked)}
+              />
+              <span>Putar otomatis setelah Buka Undangan</span>
+            </label>
+            <div className="sx-hint">Beberapa browser bisa menolak; tamu tetap bisa memutar sendiri.</div>
+          </>
+        )}
+      </div>
     </div>
   );
 }

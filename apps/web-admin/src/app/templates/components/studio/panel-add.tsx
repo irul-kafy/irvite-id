@@ -9,6 +9,7 @@ import {
   type ElementPresetKind,
 } from '../../utils/element-presets';
 import { blockLabel, type StudioBlock } from '../../utils/studio-blocks';
+import { MUSIC_LIMITS } from '../../utils/nav-music';
 import type { CanvasWidgetKey } from '../../utils/template-studio-model';
 import { UploadPhotoButton, VIDEO_ACCEPT } from './panel-assets';
 import { OrnamentPicker } from './ornament-picker';
@@ -140,6 +141,8 @@ interface PanelAddProps {
   onUploadVideo?: (file: File) => void;
   videoUploading?: boolean;
   videoUploadPercent?: number | null;
+  /** Revision 2 templates show Menu and Musik tiles under Dasar. */
+  renderRevision?: 1 | 2;
 }
 
 const ORNAMENT_PICKER_ID = 'sx-ornament-picker';
@@ -172,9 +175,20 @@ export function PanelAdd({
   onUploadVideo,
   videoUploading = false,
   videoUploadPercent = null,
+  renderRevision = 2,
 }: PanelAddProps) {
   const owners = widgetOwners(blocks);
   const [pickerOpen, setPickerOpen] = useState(false);
+  let navCount = 0;
+  let toggleCount = 0;
+  for (const block of blocks) {
+    for (const el of block.elements) {
+      if (el.kind === 'navMenu') navCount += 1;
+      if (el.kind === 'musicToggle') toggleCount += 1;
+    }
+  }
+  const basicKinds: readonly ElementPresetKind[] =
+    renderRevision === 2 ? [...BASIC_PRESET_KINDS, 'navMenu', 'musicToggle'] : BASIC_PRESET_KINDS;
 
   /** Hiasan tile: opens the ornament picker (built-in library + template uploads). */
   const ornamentTile = () => {
@@ -236,9 +250,18 @@ export function PanelAdd({
     if (kind === 'ornament') return ornamentTile();
     const widgetKey = PRESET_WIDGET_KEY[kind];
     const owner = widgetKey ? owners.get(widgetKey) : undefined;
-    const disabled = owner !== undefined;
+    const navFull = kind === 'navMenu' && navCount >= 1;
+    const toggleFull = kind === 'musicToggle' && toggleCount >= MUSIC_LIMITS.maxToggles;
+    const disabled = owner !== undefined || navFull || toggleFull;
     const label = ELEMENT_PRESET_LABELS[kind];
-    const title = owner !== undefined ? `Sudah dipakai di bagian ${owner}` : `Tambah ${label.toLowerCase()}`;
+    const title =
+      owner !== undefined
+        ? `Sudah dipakai di bagian ${owner}`
+        : navFull
+          ? 'Menu sudah ada di template ini'
+          : toggleFull
+            ? `Maksimal ${MUSIC_LIMITS.maxToggles} tombol musik`
+            : `Tambah ${label.toLowerCase()}`;
     return (
       <button
         key={kind}
@@ -264,7 +287,7 @@ export function PanelAdd({
   return (
     <div className="sx-add">
       <div className="sx-label">Dasar</div>
-      <div className="sx-tiles">{BASIC_PRESET_KINDS.map(tile)}</div>
+      <div className="sx-tiles">{basicKinds.map(tile)}</div>
       {pickerOpen && (
         <OrnamentPicker
           id={ORNAMENT_PICKER_ID}

@@ -1,12 +1,13 @@
 'use client';
 
 import React from 'react';
-import type { CanvasElement, PressEffect, PressStyle, TemplateConfigV1 } from '../../utils/template-studio-model';
+import type { CanvasElement, MusicMode, PressEffect, PressStyle, TemplateConfigV1 } from '../../utils/template-studio-model';
 import { blockLabel, blockListOrder } from '../../utils/studio-blocks';
 import { isSafeHttpsUrl, isValidWhatsappPhone } from '../../utils/interaction-rules';
 import {
   ACTION_HELP,
   EFFECT_OPTIONS,
+  MUSIC_MODE_OPTIONS,
   PRESS_OPTIONS,
   TOGGLE_TARGET_MAX,
   actionOptionsFor,
@@ -265,6 +266,26 @@ export function InteractionFields({ config, element, onPatch }: InteractionField
             onChange={(e) => edit({ text: e.target.value }, 'text')}
           />
           {!it?.text && <Help warn>Isi teks yang akan disalin agar aksi ini berjalan.</Help>}
+        </div>
+      )}
+
+      {action === 'music' && (
+        <div className="studio-field">
+          <label className="studio-label" htmlFor={id('music-mode')}>
+            Mode musik
+          </label>
+          <select
+            id={id('music-mode')}
+            className="studio-select"
+            value={it?.musicMode ?? 'toggle'}
+            onChange={(e) => edit({ musicMode: e.target.value as MusicMode })}
+          >
+            {MUSIC_MODE_OPTIONS.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.label}
+              </option>
+            ))}
+          </select>
         </div>
       )}
 
