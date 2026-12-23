@@ -339,8 +339,8 @@ export function PanelAssets({
         {music?.unsaved && (
           <div className="sx-hint">
             {musicIsLive
-              ? 'Klik Simpan untuk memasangnya. Template yang sudah tayang langsung ikut memakai lagu ini.'
-              : 'Klik Simpan untuk memasangnya ke template.'}
+              ? 'Pilih “Simpan draft” di menu ⋯ untuk memasangnya. Template yang sudah tayang langsung ikut memakai lagu ini.'
+              : 'Pilih “Simpan draft” di menu ⋯ kanan atas untuk memasangnya ke template.'}
           </div>
         )}
         {renderRevision === 2 && (

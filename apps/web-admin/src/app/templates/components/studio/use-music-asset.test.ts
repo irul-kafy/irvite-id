@@ -57,13 +57,16 @@ test('a stored song can be heard, replaced and removed', () => {
   assert.match(html, /<audio/);
   assert.match(html, /Ganti lagu/);
   assert.match(html, /Hapus lagu/);
-  assert.doesNotMatch(html, /Klik Simpan/);
+  assert.doesNotMatch(html, /Simpan draft/);
 });
 
 test('an unsaved song says so, can be cancelled, and warns when the template is live', () => {
   const song = { blob, name: 'Akad.mp3', unsaved: true };
   const html = render(song);
   assert.match(html, /Lagu baru, belum disimpan/);
+  // Name the control the admin will find: there is no button called just "Simpan" in the top bar.
+  assert.match(html, /Simpan draft/);
+  assert.match(html, /menu ⋯/);
   assert.match(html, /Akad\.mp3/);
   assert.match(html, /Batalkan/);
   assert.doesNotMatch(html, /sudah tayang/);

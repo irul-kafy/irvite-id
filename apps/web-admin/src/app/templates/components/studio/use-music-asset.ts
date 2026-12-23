@@ -79,7 +79,7 @@ export function useMusicAsset({ initialAssets, persistence }: UseMusicAssetOptio
           replacedRef.current = current.id ? { ...current, id: current.id } : null;
         }
         upsertLocalAsset('music', 0, checked.blob, file.name || 'lagu.mp3');
-        showToast('Lagu dipasang. Klik Simpan supaya tersimpan ke server.');
+        showToast('Lagu dipasang. Pilih “Simpan draft” di menu ⋯ supaya tersimpan.');
         return true;
       } finally {
         busyRef.current = false;
