@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { applyTheme, getCurrentTheme } from '../utils/apply-theme';
+import { isTicketingEnabled } from '../utils/feature-flags';
 import { NotificationBell } from './notification-bell';
 
 // ── SVG Icons ──────────────────────────────────────────────────────────────────
@@ -220,7 +221,7 @@ const NAV_ITEMS: readonly NavItem[] = [
     label: 'Events',
     href: '/events',
     icon: IconEvents,
-    badge: '+ Tiket',
+    badge: isTicketingEnabled() ? '+ Tiket' : undefined,
   },
   {
     id: 'orders',

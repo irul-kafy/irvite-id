@@ -5,7 +5,9 @@ import {
   Body,
   Param,
   Query,
+  UseGuards,
 } from '@nestjs/common';
+import { TicketingEnabledGuard } from './ticketing-enabled.guard';
 import { TicketingService } from './ticketing.service';
 import type {
   CreateTicketingEventInput,
@@ -18,6 +20,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 import { Role } from 'database';
 
+@UseGuards(TicketingEnabledGuard)
 @Controller(['api/v1/ticketing', 'ticketing'])
 export class TicketingController {
   constructor(private readonly ticketingService: TicketingService) {}

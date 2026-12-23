@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isTicketingEnabled } from '@/utils/feature-flags';
+import { isValidAdminOrigin } from '@/utils/origin';
 import { getInternalApiBaseUrl } from '@/utils/url';
 import {
   checkInLocalTicket,
@@ -11,7 +13,40 @@ import {
   PublicTicketingEvent,
 } from '@/lib/ticketing-store';
 
+/**
+ * Ticketing data holds buyer contacts, so every call needs a live admin session.
+ * The token is checked by the API (a cookie that merely exists proves nothing).
+ */
+async function authorize(
+  request: NextRequest,
+): Promise<{ token: string } | { response: NextResponse }> {
+  const deny = (message: string, status: number) => ({
+    response: NextResponse.json({ message }, { status }),
+  });
+  if (!isTicketingEnabled()) return deny('Layanan tiket belum tersedia.', 404);
+  const token = request.cookies.get('auth_token')?.value;
+  if (!token) return deny('Unauthorized', 401);
+  if (request.method !== 'GET' && !isValidAdminOrigin(request)) {
+    return deny('Forbidden', 403);
+  }
+  try {
+    const session = await fetch(`${getInternalApiBaseUrl()}/api/v1/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(5000),
+    });
+    if (session.status === 401) return deny('Unauthorized', 401);
+    if (!session.ok) return deny('Sesi belum bisa diperiksa. Coba lagi.', 503);
+  } catch {
+    return deny('Sesi belum bisa diperiksa. Coba lagi.', 503);
+  }
+  return { token };
+}
+
 export async function GET(request: NextRequest) {
+  const auth = await authorize(request);
+  if ('response' in auth) return auth.response;
+
   const { searchParams } = new URL(request.url);
   const mode = searchParams.get('mode') || 'events';
   const category = searchParams.get('category') || undefined;
@@ -98,6 +133,13 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await authorize(request);
+  if ('response' in auth) return auth.response;
+  const writeHeaders = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${auth.token}`,
+  };
+
   const body = await request.json().catch(() => ({}));
   const action = body?.action as string | undefined;
   const apiBase = getInternalApiBaseUrl();
@@ -107,7 +149,7 @@ export async function POST(request: NextRequest) {
       try {
         const upstream = await fetch(`${apiBase}/api/v1/ticketing/cs/correct-email`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: writeHeaders,
           body: JSON.stringify({
             lookupCode: body.lookupCode,
             newEmail: body.newEmail,
@@ -134,7 +176,7 @@ export async function POST(request: NextRequest) {
       try {
         const upstream = await fetch(`${apiBase}/api/v1/ticketing/orders/checkout`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: writeHeaders,
           body: JSON.stringify(body),
           signal: AbortSignal.timeout(2000),
         });
@@ -161,7 +203,7 @@ export async function POST(request: NextRequest) {
       try {
         const upstream = await fetch(`${apiBase}/api/v1/ticketing/check-in`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: writeHeaders,
           body: JSON.stringify(body),
           signal: AbortSignal.timeout(2000),
         });
@@ -183,7 +225,7 @@ export async function POST(request: NextRequest) {
       try {
         const upstream = await fetch(`${apiBase}/api/v1/ticketing/events`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: writeHeaders,
           body: JSON.stringify(body),
           signal: AbortSignal.timeout(2000),
         });

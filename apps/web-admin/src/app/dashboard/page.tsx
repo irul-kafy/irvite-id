@@ -5,6 +5,9 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { PUBLIC_TICKETING_EVENTS, type PublicTicketingEvent } from '@/lib/ticketing-store';
+import { isTicketingEnabled } from '@/utils/feature-flags';
+
+const TICKETING_ENABLED = isTicketingEnabled();
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -188,7 +191,9 @@ export default function DashboardPage() {
   const [csNewEmail, setCsNewEmail] = useState('');
   const [csLoading, setCsLoading] = useState(false);
   const [csFeedback, setCsFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
-  const [dashFilter, setDashFilter] = useState<'all' | 'wedding' | 'tickets'>('all');
+  const [dashFilter, setDashFilter] = useState<'all' | 'wedding' | 'tickets'>(
+    TICKETING_ENABLED ? 'all' : 'wedding',
+  );
   const [showEventTypeModal, setShowEventTypeModal] = useState(false);
   const [showWaSopModal, setShowWaSopModal] = useState(false);
   const [copiedSopId, setCopiedSopId] = useState<string | null>(null);
@@ -283,6 +288,12 @@ export default function DashboardPage() {
     }
 
     loadDashboardData();
+
+    if (!TICKETING_ENABLED) {
+      return () => {
+        isMounted = false;
+      };
+    }
 
     fetch('/api/ticketing?mode=summary', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
@@ -422,19 +433,23 @@ export default function DashboardPage() {
           <button className="btn btn-secondary" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>
             {loading ? 'Memuat…' : 'Perbarui statistik'}
           </button>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => setShowCreateTicketModal(true)}
-          >
-            <IconPlus />
-            Buat Event Tiket
-          </button>
+          {TICKETING_ENABLED && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setShowCreateTicketModal(true)}
+            >
+              <IconPlus />
+              Buat Event Tiket
+            </button>
+          )}
           <button
             id="dashboard-create-event-btn"
             type="button"
             className="btn btn-accent dash-page-header__cta"
-            onClick={() => setShowEventTypeModal(true)}
+            onClick={() =>
+              TICKETING_ENABLED ? setShowEventTypeModal(true) : router.push('/events/create')
+            }
           >
             <IconPlus />
             Buat Event
@@ -443,7 +458,7 @@ export default function DashboardPage() {
       </header>
 
       {/* ── Filter Tabs Halus (Semua Kategori / Undangan Pernikahan / Tiket Seminar & Konser) ── */}
-      <div
+      {TICKETING_ENABLED && <div
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -488,7 +503,7 @@ export default function DashboardPage() {
             Drawer Template WA EO (SOP 3 Babak)
           </button>
         )}
-      </div>
+      </div>}
 
       {/* ── Primary KPI Cards (Selalu 5 Kolom Simetris Sesuai Filter) ── */}
       <section className="dash-kpis" aria-label="Ringkasan Indikator Utama">
