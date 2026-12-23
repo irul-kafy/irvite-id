@@ -57,6 +57,27 @@ export function mergeLoadedAssets(
 }
 
 /**
+ * Marks assets a save just stored, with the id the server gave each one. Without the id, removing
+ * such an asset later in the same session would leave the stored copy behind.
+ */
+export function markAssetsStored(
+  prev: readonly LocalAssetBlob[],
+  uploaded: readonly LocalAssetBlob[],
+  response: unknown,
+): LocalAssetBlob[] {
+  const listed: unknown = (response as { assets?: unknown } | null | undefined)?.assets;
+  const ids = new Map<string, string>();
+  for (const item of Array.isArray(listed) ? (listed as Array<Partial<StudioAssetItem> | null>) : []) {
+    if (item && typeof item.id === 'string' && item.slot && typeof item.order === 'number') {
+      ids.set(assetKey(item.slot, item.order), item.id);
+    }
+  }
+  return prev.map((a) =>
+    uploaded.includes(a) ? { ...a, id: ids.get(assetKey(a.slot, a.order)) ?? a.id, dirty: false } : a,
+  );
+}
+
+/**
  * Which server asset to delete when the user removes a slot. An entry in the preview decides on
  * its own: a saved one by its id, an unsaved local replacement deletes nothing (the stored copy
  * stays until save replaces it). Only when the slot is not in the preview yet (a stored asset

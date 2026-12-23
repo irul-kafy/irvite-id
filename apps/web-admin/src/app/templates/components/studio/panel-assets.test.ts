@@ -4,6 +4,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { PanelAssets } from './panel-assets';
 import type { StudioVideoAsset } from './use-video-assets';
+import type { StudioMusicAsset } from './use-music-asset';
 
 const video = (order: number): StudioVideoAsset => ({
   order,
@@ -68,7 +69,8 @@ test('the button also follows the hook limit (stored videos still loading)', () 
 });
 
 test('Aset shows Musik row with status and autoplay checkbox on rev 2 only (Fase D3)', () => {
-  const renderMusic = (extra: { hasMusic?: boolean; autoplayOnOpen?: boolean; renderRevision?: 1 | 2 }) =>
+  const song: StudioMusicAsset = { blob: new Blob(['x'], { type: 'audio/mpeg' }), unsaved: false };
+  const renderMusic = (extra: { music?: StudioMusicAsset | null; autoplayOnOpen?: boolean; renderRevision?: 1 | 2 }) =>
     renderToStaticMarkup(
       React.createElement(PanelAssets, {
         images: [],
@@ -81,21 +83,21 @@ test('Aset shows Musik row with status and autoplay checkbox on rev 2 only (Fase
       }),
     );
 
-  const noSong = renderMusic({ hasMusic: false, autoplayOnOpen: false, renderRevision: 2 });
+  const noSong = renderMusic({ music: null, autoplayOnOpen: false, renderRevision: 2 });
   assert.match(noSong, /Belum ada lagu/);
   assert.match(noSong, /Putar otomatis setelah Buka Undangan/);
   assert.match(noSong, /Beberapa browser bisa menolak; tamu tetap bisa memutar sendiri\./);
   assert.match(noSong, /<input[^>]*type="checkbox"[^>]*disabled=""/);
 
-  const noSongAlreadyOn = renderMusic({ hasMusic: false, autoplayOnOpen: true, renderRevision: 2 });
+  const noSongAlreadyOn = renderMusic({ music: null, autoplayOnOpen: true, renderRevision: 2 });
   assert.match(noSongAlreadyOn, /Belum ada lagu/);
   assert.doesNotMatch(noSongAlreadyOn, /<input[^>]*type="checkbox"[^>]*disabled=""/);
 
-  const withSong = renderMusic({ hasMusic: true, autoplayOnOpen: false, renderRevision: 2 });
+  const withSong = renderMusic({ music: song, autoplayOnOpen: false, renderRevision: 2 });
   assert.match(withSong, /Lagu terpasang/);
   assert.doesNotMatch(withSong, /<input[^>]*type="checkbox"[^>]*disabled=""/);
 
-  const rev1 = renderMusic({ hasMusic: true, autoplayOnOpen: false, renderRevision: 1 });
+  const rev1 = renderMusic({ music: song, autoplayOnOpen: false, renderRevision: 1 });
   assert.match(rev1, /Lagu terpasang/);
   assert.doesNotMatch(rev1, /Putar otomatis setelah Buka Undangan/);
 });

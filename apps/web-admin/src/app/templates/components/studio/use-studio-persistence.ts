@@ -20,7 +20,14 @@ import {
   type EditingSource,
 } from '../../utils/studio-versions';
 import { compressImageForUpload } from '../../utils/image-compression';
-import { assetKey, loadStoredAssets, mergeLoadedAssets, pruneRemovedKeys, storedAssetIdToDelete } from '../../utils/load-stored-assets';
+import {
+  assetKey,
+  loadStoredAssets,
+  markAssetsStored,
+  mergeLoadedAssets,
+  pruneRemovedKeys,
+  storedAssetIdToDelete,
+} from '../../utils/load-stored-assets';
 import { userFacingError } from '../../utils/user-facing-error';
 import {
   buildPackageAssetDeclarations,
@@ -587,7 +594,8 @@ export function useStudioPersistence({
       let publishedNow = false;
       const commitVersions = () => setVersionSource({ draft, published });
       const markSaved = () => {
-        setPreviewAssets((prev) => prev.map((a) => ({ ...a, dirty: false })));
+        // Only what this save uploaded: a file picked while it ran is still unsaved.
+        setPreviewAssets((prev) => prev.map((a) => (dirtyAssets.includes(a) ? { ...a, dirty: false } : a)));
         setInitialSnapshot(currentSnapshot);
         setLastSavedAt(Date.now());
       };
@@ -673,9 +681,8 @@ export function useStudioPersistence({
                   `Konfigurasi tersimpan, tetapi upload aset gagal. ${friendlyPackageError(errAsset.message, '')}`.trim(),
                 );
               }
-              setPreviewAssets((prev) =>
-                prev.map((a) => (dirtyAssets.includes(a) ? { ...a, dirty: false } : a)),
-              );
+              const stored: unknown = await assetRes.json().catch(() => null);
+              setPreviewAssets((prev) => markAssetsStored(prev, dirtyAssets, stored));
               break;
             }
             // Mode direct: one video (with its poster) per request, so each request fits the 36 MB asset route.
@@ -700,7 +707,8 @@ export function useStudioPersistence({
                 );
               }
               // Stored now: a later failing request must not upload this batch again.
-              setPreviewAssets((prev) => prev.map((a) => (batch.includes(a) ? { ...a, dirty: false } : a)));
+              const stored: unknown = await assetRes.json().catch(() => null);
+              setPreviewAssets((prev) => markAssetsStored(prev, batch, stored));
             }
             break;
           }

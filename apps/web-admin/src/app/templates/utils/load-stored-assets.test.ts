@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assetKey, loadStoredAssets, mergeLoadedAssets, pruneRemovedKeys, storedAssetIdToDelete } from './load-stored-assets';
+import {
+  assetKey,
+  loadStoredAssets,
+  markAssetsStored,
+  mergeLoadedAssets,
+  pruneRemovedKeys,
+  storedAssetIdToDelete,
+} from './load-stored-assets';
 
 const asset = (id: string, order: number) => ({ id, slot: 'image' as const, order, mimeType: 'image/png' });
 
@@ -79,6 +86,27 @@ test('storedAssetIdToDelete', async (t) => {
     const saved = [{ id: 'saved-1', slot: 'video' as const, order: 0, blob, dirty: false }];
     assert.equal(storedAssetIdToDelete(saved, stored, 'video', 0), 'saved-1');
   });
+});
+
+test('markAssetsStored gives uploaded assets their server id and leaves the rest alone', () => {
+  const blob = new Blob(['x']);
+  const song = { slot: 'music' as const, order: 0, blob, dirty: true };
+  const later = { slot: 'thumbnail' as const, order: 0, blob, dirty: true };
+  const photo = { id: 'p1', slot: 'image' as const, order: 0, blob, dirty: false };
+  const response = {
+    assets: [
+      { id: 'm-new', slot: 'music', order: 0 },
+      { id: 'other', slot: 'image', order: 0 },
+    ],
+  };
+  const next = markAssetsStored([photo, song, later], [song], response);
+  assert.deepEqual(next, [photo, { ...song, id: 'm-new', dirty: false }, later]);
+  // The song can now be deleted on the server without a reload.
+  assert.equal(storedAssetIdToDelete(next, [], 'music', 0), 'm-new');
+  // An answer without a usable list still marks the upload as stored.
+  for (const odd of [null, {}, { assets: 'x' }, { assets: [null, { id: 1 }] }]) {
+    assert.equal(markAssetsStored([song], [song], odd)[0].dirty, false);
+  }
 });
 
 test('pruneRemovedKeys keeps marks for slots the server still lists, drops the rest', () => {
