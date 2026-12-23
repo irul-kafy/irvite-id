@@ -30,8 +30,10 @@ import { usePreviewBridge } from './use-preview-bridge';
 import { referencedVideoOrders, selectPreviewAssets } from '../../utils/preview-assets';
 import { photoElementFromAsset, readImageSize, stageCenterPoint } from '../../utils/photo-placement';
 import { isReplaceMode, keepReplaceTarget, replacePhotoOrder } from '../../utils/photo-replace';
-import { PanelAdd } from './panel-add';
+import { PanelAdd, PRESET_DRAG_TYPE } from './panel-add';
 import { createPendingDrop, parseDropPayload } from '../../utils/studio-drop';
+import { canAddKind, seedNavItems, setAutoplayOnOpen, targetBlockFor } from '../../utils/nav-music';
+import { planStudioPaste } from './music-toggle-fields';
 import { PanelBlocks } from './panel-blocks';
 import { SelectionToolbar } from './selection-toolbar';
 import { useStudioPersistence, type StudioAssetItem } from './use-studio-persistence';
@@ -250,24 +252,20 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
         offsetPx: 16 * pasteCountRef.current,
         crossTemplate,
       });
-      const { targetId, addedIds } = pasteResult(configRef.current, selectionRef.current.selectedBlockId, prepared.elements);
-      const assetNote =
-        prepared.skippedAssets > 0
-          ? ` ${prepared.skippedAssets} foto/video/ornamen dilewati karena asetnya milik template lain.`
-          : '';
-      const linkNote =
-        prepared.skippedLinks > 0
-          ? ` ${prepared.skippedLinks} aksi yang menunjuk bagian, popup, atau elemen dihapus karena targetnya milik template lain.`
-          : '';
-      if (targetId && addedIds.length > 0) {
-        dispatch({ type: 'pasteElements', elements: prepared.elements, blockId: targetId });
-        showToast(`${addedIds.length} elemen ditempel.${assetNote}${linkNote}`);
-      } else if (prepared.elements.length > 0) {
-        showToast('Bagian sudah penuh, elemen tidak bisa ditempel.', 'error');
-      } else if (prepared.skippedAssets > 0) {
-        showToast('Foto, video, dan ornamen tidak bisa ditempel ke template lain karena asetnya milik template asal.', 'error');
+      const plan = planStudioPaste(configRef.current, selectionRef.current.selectedBlockId, prepared);
+      if (plan.placements.length > 0) {
+        let totalAdded = 0;
+        for (const group of plan.placements) {
+          const { addedIds } = pasteResult(configRef.current, selectionRef.current.selectedBlockId, group.elements, group.blockId);
+          if (addedIds.length > 0) {
+            dispatch({ type: 'pasteElements', elements: group.elements, blockId: group.blockId });
+            totalAdded += addedIds.length;
+          }
+        }
+        if (totalAdded > 0) showToast(`${totalAdded} elemen ditempel.${plan.toastSuffix}`);
+        else showToast('Bagian sudah penuh, elemen tidak bisa ditempel.', 'error');
       } else {
-        showToast('Elemen tidak bisa ditempel karena widget sudah ada.', 'error');
+        showToast(plan.errorMessage ?? 'Bagian sudah penuh, elemen tidak bisa ditempel.', 'error');
       }
       return;
     }
@@ -310,13 +308,26 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
     );
   }, []);
 
-  const addPreset = useCallback((kind: ElementPresetKind, extra?: Partial<CanvasElement>) => {
+  const addPreset = useCallback((kind: ElementPresetKind, extra?: Partial<CanvasElement>, preferredBlockId?: string | null) => {
     const config = configRef.current;
-    const target = addTargetBlock();
+    if (kind === 'navMenu' || kind === 'musicToggle') {
+      if (!canAddKind(config, kind)) return;
+      const hintId = preferredBlockId ?? selectionRef.current.selectedBlockId;
+      const targetId = targetBlockFor(config, kind, hintId);
+      if (!targetId) {
+        if (kind === 'navMenu') showToast('Tambahkan satu bagian dulu sebelum memasang menu.', 'error');
+        return;
+      }
+      const seeded: Partial<CanvasElement> = kind === 'navMenu' ? { navItems: seedNavItems(config) } : {};
+      const element = { ...createElementPreset(kind, config.theme), ...seeded, ...extra };
+      dispatch({ type: 'addElement', element, blockId: targetId });
+      return;
+    }
+    const target = preferredBlockId ? (config.blocks ?? []).find((b) => b.id === preferredBlockId) : addTargetBlock();
     if (!target) return;
     const element = { ...createElementPreset(kind, config.theme), ...withOrnamentOrder(kind, ornamentOrdersRef.current), ...extra };
     dispatch({ type: 'addElement', element, blockId: target.id });
-  }, [addTargetBlock]);
+  }, [addTargetBlock, showToast]);
 
   /** Hiasan picker: a built-in library ornament, centred in the target block. */
   const addLibraryOrnament = useCallback((key: string) => {
@@ -405,6 +416,10 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
         return;
       }
       const preset: ElementPresetKind = item.kind === 'preset' ? item.preset : item.kind;
+      if (preset === 'navMenu' || preset === 'musicToggle') {
+        addPreset(preset, undefined, block.id);
+        return;
+      }
       const extra =
         item.kind === 'photo'
           ? photoElementFromAsset(item.order, item.size)
@@ -430,7 +445,13 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   });
 
   const handleDropAt = async (point: { x: number; y: number }, dataTransfer: DataTransfer) => {
-    const parsed = parseDropPayload(dataTransfer) ?? (dragKind ? ({ kind: 'preset', preset: dragKind } as const) : null);
+    const rawPreset = dataTransfer.getData(PRESET_DRAG_TYPE);
+    const navMusicPreset: ElementPresetKind | null =
+      rawPreset === 'navMenu' || rawPreset === 'musicToggle' ? rawPreset : null;
+    const parsed =
+      parseDropPayload(dataTransfer) ??
+      (navMusicPreset ? ({ kind: 'preset', preset: navMusicPreset } as const) : null) ??
+      (dragKind ? ({ kind: 'preset', preset: dragKind } as const) : null);
     setDragKind(null);
     setAssetDragging(false);
     if (!parsed) return;
@@ -672,6 +693,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
           onUploadVideo={(file) => void handleUploadAndPlaceVideo(file)}
           videoUploading={videoAssets.uploading}
           videoUploadPercent={videoAssets.uploadPercent}
+          renderRevision={snapshot.config.renderRevision ?? 1}
         />
       );
       break;
@@ -697,6 +719,10 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
           pickVideoForReplace={pickVideoForReplace}
           replacingVideoOrder={selectedElement?.videoAssetOrder}
           onRemoveVideo={handleRemoveVideo}
+          hasMusic={hasMusic}
+          autoplayOnOpen={Boolean(snapshot.config.music?.autoplayOnOpen)}
+          onAutoplayChange={(on) => dispatch({ type: 'updateConfig', recipe: (c) => setAutoplayOnOpen(c, on) })}
+          renderRevision={snapshot.config.renderRevision ?? 1}
         />
       );
       break;

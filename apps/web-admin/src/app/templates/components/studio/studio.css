@@ -2328,3 +2328,99 @@
 .sx-ix-help--warn {
   color: var(--sx-gold-dark);
 }
+
+/* Fase D3: Menu navigasi & musik */
+.sx-nav-items {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sx-nav-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--sx-line);
+  border-radius: 10px;
+  background: var(--sx-surface);
+}
+
+.sx-nav-item__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sx-nav-item__idx {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--sx-muted);
+}
+
+.sx-nav-item__btns {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.sx-nav-icon-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sx-nav-icon-preview {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  border: 1px solid var(--sx-line);
+  background: var(--sx-line-2);
+  color: var(--sx-ink);
+}
+
+.sx-music-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--sx-line);
+  border-radius: 10px;
+  background: var(--sx-surface);
+}
+
+.sx-music-status {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sx-muted);
+}
+
+.sx-music-status.is-ready {
+  color: var(--sx-green);
+}
+
+.sx-music-autoplay {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--sx-ink);
+  cursor: pointer;
+}
+
+.sx-music-autoplay.is-disabled {
+  color: var(--sx-muted);
+  cursor: not-allowed;
+}
+
+.sx-music-autoplay input {
+  margin-top: 2px;
+  flex-shrink: 0;
+}

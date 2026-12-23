@@ -541,3 +541,58 @@ test('reset: absent without a style; with one, a click clears it in one patch wi
   (btn.props.onClick as () => void)();
   assert.deepStrictEqual(calls, [[{ widgetStyle: undefined }, undefined]]);
 });
+
+test('navMenu and musicToggle inspector wires fields, hides Interaksi, and hides position/duplicate appropriately (Fase D3)', () => {
+  const nav: CanvasElement = {
+    id: 'nav_1', kind: 'navMenu', label: 'Menu', scope: 'page', positionMode: 'free',
+    x: 0, y: 0, width: 390, zIndex: 10, opacity: 1, navDock: 'bottom', navLayout: 'column', navFontSize: 12, navItems: [],
+  };
+  const dockedToggle: CanvasElement = {
+    id: 'mt_d', kind: 'musicToggle', label: 'Musik', scope: 'page', positionMode: 'free',
+    x: 0, y: 0, width: 48, zIndex: 10, opacity: 1, musicDock: 'bottomRight', musicShape: 'circle',
+  };
+  const inlineToggle: CanvasElement = {
+    ...dockedToggle, id: 'mt_i', musicDock: 'inline',
+  };
+  const blk = { id: 'b1', kind: 'custom' as const, label: 'Bagian 1', height: { mode: 'fixed' as const, px: 500 }, elements: [nav, dockedToggle, inlineToggle] };
+  const config = {
+    version: 1 as const,
+    theme: { primaryColor: '#19382C', secondaryColor: '#C5A365', backgroundColor: '#FAF7F0', textColor: '#1C2420' },
+    typography: { headingFont: 'PLAYFAIR_DISPLAY', bodyFont: 'LORA' },
+    sections: [],
+    layoutMode: 'blocks' as const,
+    renderRevision: 2 as const,
+    blocks: [blk],
+  };
+
+  const navGaya = renderToStaticMarkup(React.createElement(ElementTabBody, { element: nav, tab: 'gaya', config, onPatch: () => {} }));
+  assert.match(navGaya, /Tata letak item/);
+  assert.doesNotMatch(navGaya, /Warna Elemen \/ Teks/);
+  assert.doesNotMatch(navGaya, /Urutan Layer \(Z-Index\)/);
+
+  const navGerak = renderToStaticMarkup(React.createElement(ElementTabBody, { element: nav, tab: 'gerak', config, onPatch: () => {} }));
+  assert.doesNotMatch(navGerak, /Interaksi/);
+
+  const toggleGaya = renderToStaticMarkup(React.createElement(ElementTabBody, { element: dockedToggle, tab: 'gaya', config, onPatch: () => {} }));
+  assert.match(toggleGaya, /Letak/);
+  assert.match(toggleGaya, /Bentuk/);
+  assert.doesNotMatch(toggleGaya, /Warna Elemen \/ Teks/);
+  assert.doesNotMatch(toggleGaya, /Urutan Layer \(Z-Index\)/);
+
+  const toggleGerak = renderToStaticMarkup(React.createElement(ElementTabBody, { element: inlineToggle, tab: 'gerak', config, onPatch: () => {} }));
+  assert.doesNotMatch(toggleGerak, /Interaksi/);
+
+  const navAtur = renderToStaticMarkup(React.createElement(BlocksElementAtur, { block: blk, element: nav, dispatch: () => {}, startHiddenAvailable: true }));
+  assert.doesNotMatch(navAtur, /Letak &amp; ukuran/);
+  assert.doesNotMatch(navAtur, /Duplikat/);
+  assert.match(navAtur, /Awal tersembunyi/);
+  assert.match(navAtur, /Hapus/);
+
+  const dockedAtur = renderToStaticMarkup(React.createElement(BlocksElementAtur, { block: blk, element: dockedToggle, dispatch: () => {}, startHiddenAvailable: true }));
+  assert.doesNotMatch(dockedAtur, /Letak &amp; ukuran/);
+  assert.match(dockedAtur, /Duplikat/);
+  assert.match(dockedAtur, /Hapus/);
+
+  const inlineAtur = renderToStaticMarkup(React.createElement(BlocksElementAtur, { block: blk, element: inlineToggle, dispatch: () => {}, startHiddenAvailable: true }));
+  assert.match(inlineAtur, /Letak &amp; ukuran/);
+});

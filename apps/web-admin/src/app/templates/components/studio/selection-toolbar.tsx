@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { bumpZIndex, colorFieldOfElement, toColorInputValue } from '../../utils/element-presets';
 import { alignElements, distributeElements, type AlignKind, type DistributeAxis } from '../../utils/multi-geometry';
 import { BLOCK_LIMITS } from '../../utils/studio-blocks';
+import { isFixedLayerElement } from '../../utils/nav-music';
 import { canRemoveElement, type StudioAction } from '../../utils/studio-reducer';
 import { toolbarPlacement, type FrameRect } from '../../utils/stage-geometry';
 import type { CanvasElement, ThemeColors } from '../../utils/template-studio-model';
@@ -108,11 +109,13 @@ export function SelectionToolbar({
 
   const list = elements && elements.length > 0 ? elements : [element];
   const isMulti = list.length > 1;
-  const freeUnlocked = list.filter((e) => (e.positionMode ?? 'free') === 'free' && !e.locked && !e.hidden);
+  const isFixedSingle = !isMulti && isFixedLayerElement(element);
+  const isNavSingle = !isMulti && element.kind === 'navMenu';
+  const freeUnlocked = list.filter((e) => (e.positionMode ?? 'free') === 'free' && !isFixedLayerElement(e) && !e.locked && !e.hidden);
   const canPositionAlign = !layoutLocked && freeUnlocked.length > 0;
   const canDistribute = !layoutLocked && freeUnlocked.length >= 3;
 
-  const freeSelected = list.filter((e) => (e.positionMode ?? 'free') === 'free');
+  const freeSelected = list.filter((e) => (e.positionMode ?? 'free') === 'free' && !isFixedLayerElement(e));
   const uniqueGroupIds = new Set(list.map((e) => e.groupId).filter((g): g is string => Boolean(g)));
   const allInSameGroup =
     uniqueGroupIds.size === 1 && list.every((e) => Boolean(e.groupId));
@@ -188,7 +191,7 @@ export function SelectionToolbar({
   const colorValue = colorField ? toColorInputValue(element[colorField], colorFallback) : '#000000';
   const align = element.textAlign ?? 'center';
   const z = element.zIndex;
-  const anyNonWidget = list.some((e) => e.kind !== 'widget');
+  const anyDuplicable = list.some((e) => e.kind !== 'widget' && e.kind !== 'navMenu');
   const anyRemovable = list.some((e) => canRemoveElement(e, eventDetailsOptional));
 
   return (
@@ -324,7 +327,7 @@ export function SelectionToolbar({
 
       <span className="sx-seltb__s" />
 
-      {!isMulti && (
+      {!isMulti && !isFixedSingle && (
         <>
           <button type="button" className="sx-seltb__btn" title="Ke depan" aria-label="Ke depan" disabled={bumpZIndex(z, 1) === z} onClick={() => update({ zIndex: bumpZIndex(z, 1) })}>
             <svg {...ICON}>
@@ -340,20 +343,22 @@ export function SelectionToolbar({
           </button>
         </>
       )}
-      <button
-        type="button"
-        className="sx-seltb__btn"
-        title={!anyNonWidget ? 'Isi undangan tidak bisa diduplikat' : 'Duplikat (Ctrl+D)'}
-        aria-label="Duplikat"
-        disabled={!anyNonWidget}
-        onClick={() => dispatch({ type: 'duplicateElement' })}
-      >
-        <svg {...ICON}>
-          <rect x="9" y="9" width="12" height="12" rx="2" />
-          <rect x="3" y="3" width="12" height="12" rx="2" />
-        </svg>
-      </button>
-      {!isMulti && (
+      {!isNavSingle && (
+        <button
+          type="button"
+          className="sx-seltb__btn"
+          title={!anyDuplicable ? 'Elemen ini tidak bisa diduplikat' : 'Duplikat (Ctrl+D)'}
+          aria-label="Duplikat"
+          disabled={!anyDuplicable}
+          onClick={() => dispatch({ type: 'duplicateElement' })}
+        >
+          <svg {...ICON}>
+            <rect x="9" y="9" width="12" height="12" rx="2" />
+            <rect x="3" y="3" width="12" height="12" rx="2" />
+          </svg>
+        </button>
+      )}
+      {!isMulti && !isFixedSingle && (
         <button
           type="button"
           className={`sx-seltb__btn${element.locked ? ' on' : ''}`}

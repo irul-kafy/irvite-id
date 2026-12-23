@@ -15,6 +15,9 @@ import { replacePhotoOrder } from '../utils/photo-replace';
 import { photoPanAxes, readImageSize } from '../utils/photo-placement';
 import { GalleryFields } from './studio/gallery-fields';
 import { VideoFields } from './studio/video-fields';
+import { NavMenuFields } from './studio/nav-menu-fields';
+import { MusicToggleFields } from './studio/music-toggle-fields';
+import { isFixedLayerElement } from '../utils/nav-music';
 import type { StudioVideoAsset } from './studio/use-video-assets';
 import { InteractionFields } from './studio/interaction-fields';
 import {
@@ -218,6 +221,10 @@ export function ElementTabBody({ element, tab, onPatch, images = [], videos = []
   const interactionsEditable = config?.renderRevision === 2;
   // "Gaya widget" (Fase E2) replaces the generic text colour on data widgets of revision 2 templates.
   const widgetStyleEditable = interactionsEditable && isStyleableWidget(element);
+  const isNavMenu = element.kind === 'navMenu';
+  const isMusicToggle = element.kind === 'musicToggle';
+  const isNavOrMusic = isNavMenu || isMusicToggle;
+  const isFixedLayer = isFixedLayerElement(element);
   const bound = Boolean(element.bindingKey && element.bindingKey !== 'none');
   return (
     <>
@@ -359,6 +366,10 @@ export function ElementTabBody({ element, tab, onPatch, images = [], videos = []
 
             {element.kind === 'video' && <VideoFields element={element} part="isi" onPatch={onPatch} videos={videos} />}
 
+            {isNavMenu && config && <NavMenuFields element={element} config={config} tab="isi" onPatch={onPatch} />}
+
+            {isMusicToggle && config && <MusicToggleFields element={element} config={config} tab="isi" onPatch={onPatch} />}
+
             {element.kind === 'widget' && element.widgetKey === 'gallery' ? (
               <GalleryFields element={element} part="isi" onPatch={onPatch} images={images} />
             ) : (
@@ -482,7 +493,7 @@ export function ElementTabBody({ element, tab, onPatch, images = [], videos = []
               </>
             )}
 
-            {!widgetStyleEditable && (
+            {!widgetStyleEditable && !isNavOrMusic && (
               <div className="studio-field">
                 <label className="studio-label">Warna Elemen / Teks</label>
                 <input
@@ -493,6 +504,10 @@ export function ElementTabBody({ element, tab, onPatch, images = [], videos = []
                 />
               </div>
             )}
+
+            {isNavMenu && config && <NavMenuFields element={element} config={config} tab="gaya" onPatch={onPatch} />}
+
+            {isMusicToggle && config && <MusicToggleFields element={element} config={config} tab="gaya" onPatch={onPatch} />}
 
             {element.kind === 'button' && (
               <div className="studio-field">
@@ -525,24 +540,36 @@ export function ElementTabBody({ element, tab, onPatch, images = [], videos = []
               />
             </div>
 
-            <div className="studio-section-block">
-              <div className="studio-section-block__head">
-                <span>Urutan Layer (Z-Index)</span>
-                <span className="studio-pill-count">{element.zIndex}</span>
+            {!isFixedLayer && (
+              <div className="studio-section-block">
+                <div className="studio-section-block__head">
+                  <span>Urutan Layer (Z-Index)</span>
+                  <span className="studio-pill-count">{element.zIndex}</span>
+                </div>
+                <input
+                  type="range"
+                  min={1}
+                  max={30}
+                  value={element.zIndex}
+                  onChange={(e) => onPatch({ zIndex: Number(e.target.value) }, `z-${element.id}`)}
+                  className="irv-range"
+                />
               </div>
-              <input
-                type="range"
-                min={1}
-                max={30}
-                value={element.zIndex}
-                onChange={(e) => onPatch({ zIndex: Number(e.target.value) }, `z-${element.id}`)}
-                className="irv-range"
-              />
+            )}
+          </div>
+        )}
+
+        {tab === 'gerak' && isFixedLayer && (
+          <div className="studio-drawer-stack">
+            <div className="sx-hint">
+              {isNavMenu
+                ? 'Menu selalu menempel di bingkai layar setelah undangan dibuka dan tidak memakai animasi masuk atau aksi klik tambahan.'
+                : 'Tombol musik yang menempel di pojok layar tidak memakai animasi masuk atau aksi klik tambahan.'}
             </div>
           </div>
         )}
 
-        {tab === 'gerak' && (() => {
+        {tab === 'gerak' && !isFixedLayer && (() => {
           const enter = enterMotionState(element);
           return (
           <div className="studio-drawer-stack">
@@ -751,6 +778,8 @@ export function BlocksElementAtur({ block, element, dispatch, layoutLocked = fal
       mergeKey: key ? `atur-${key}-${element.id}` : undefined,
     });
   const isWidget = element.kind === 'widget';
+  const isNav = element.kind === 'navMenu';
+  const isFixed = isFixedLayerElement(element);
   // The gallery belongs in the flow: "Posisi" only shows for one that is not, so it can be set back.
   const isGallery = isWidget && element.widgetKey === 'gallery';
   const removable = canRemoveElement(element, eventDetailsOptional);
@@ -762,60 +791,70 @@ export function BlocksElementAtur({ block, element, dispatch, layoutLocked = fal
   );
   return (
     <>
-      {(!isGallery || mode !== 'flow') && (
-        <Field label="Posisi">
-          <Seg label="Posisi" options={POSITION_MODES} value={mode} onChange={(m) => dispatch({ type: 'setPositionMode', mode: m })} />
-        </Field>
-      )}
-
-      {mode === 'free' && (
+      {isFixed ? (
+        <div className="sx-hint">
+          {isNav
+            ? 'Menu terpasang tetap di bingkai layar. Ubah posisi atas atau bawah di tab Gaya.'
+            : 'Tombol musik terpasang tetap di pojok layar. Ubah letaknya di tab Gaya.'}
+        </div>
+      ) : (
         <>
-          <Field label="Letak & ukuran">
-            <div className="sx-nums">
-              <NumberBox label="X" value={element.x} min={X_MIN} max={X_MAX} disabled={geomLocked} onCommit={(x) => patch({ x }, 'x')} />
-              <NumberBox label="Y" value={element.y} min={POS_MIN} max={POS_MAX} disabled={geomLocked} onCommit={(y) => patch({ y }, 'y')} />
-              <NumberBox label="Lebar" value={element.width} min={WIDTH_MIN} max={WIDTH_MAX} disabled={geomLocked} onCommit={(width) => patch({ width }, 'w')} />
-              {element.heightPx !== undefined && (
-                <NumberBox label="Tinggi" value={element.heightPx} min={8} max={SPACING_MAX} disabled={geomLocked} onCommit={(heightPx) => patch({ heightPx }, 'h')} />
-              )}
-            </div>
-          </Field>
-          {layoutLocked && <div className="sx-hint">Tampilan terkunci. Buka kunci di bilah atas untuk menggeser, mengubah ukuran, atau memutar.</div>}
-          {elementLockHint}
-          <Slider label="Lebar" value={Math.round(element.width)} min={WIDTH_MIN} max={WIDTH_MAX} unit=" px" disabled={geomLocked} onChange={(width) => patch({ width }, 'w')} />
-          <Slider label="Rotasi" value={Math.round(element.rotation ?? 0)} min={-180} max={180} unit="°" disabled={geomLocked} onChange={(rotation) => patch({ rotation }, 'rot')} />
-          <Field label="Menempel ke">
-            <Seg label="Menempel ke" options={ANCHORS} value={element.anchorY ?? 'top'} onChange={(anchorY) => patch({ anchorY })} />
-          </Field>
-          <div className="sx-hint">Di HP yang lebih pendek, elemen tetap menempel ke tepi bagian yang dipilih.</div>
+          {(!isGallery || mode !== 'flow') && (
+            <Field label="Posisi">
+              <Seg label="Posisi" options={POSITION_MODES} value={mode} onChange={(m) => dispatch({ type: 'setPositionMode', mode: m })} />
+            </Field>
+          )}
+
+          {mode === 'free' && (
+            <>
+              <Field label="Letak & ukuran">
+                <div className="sx-nums">
+                  <NumberBox label="X" value={element.x} min={X_MIN} max={X_MAX} disabled={geomLocked} onCommit={(x) => patch({ x }, 'x')} />
+                  <NumberBox label="Y" value={element.y} min={POS_MIN} max={POS_MAX} disabled={geomLocked} onCommit={(y) => patch({ y }, 'y')} />
+                  <NumberBox label="Lebar" value={element.width} min={WIDTH_MIN} max={WIDTH_MAX} disabled={geomLocked} onCommit={(width) => patch({ width }, 'w')} />
+                  {element.heightPx !== undefined && (
+                    <NumberBox label="Tinggi" value={element.heightPx} min={8} max={SPACING_MAX} disabled={geomLocked} onCommit={(heightPx) => patch({ heightPx }, 'h')} />
+                  )}
+                </div>
+              </Field>
+              {layoutLocked && <div className="sx-hint">Tampilan terkunci. Buka kunci di bilah atas untuk menggeser, mengubah ukuran, atau memutar.</div>}
+              {elementLockHint}
+              <Slider label="Lebar" value={Math.round(element.width)} min={WIDTH_MIN} max={WIDTH_MAX} unit=" px" disabled={geomLocked} onChange={(width) => patch({ width }, 'w')} />
+              <Slider label="Rotasi" value={Math.round(element.rotation ?? 0)} min={-180} max={180} unit="°" disabled={geomLocked} onChange={(rotation) => patch({ rotation }, 'rot')} />
+              <Field label="Menempel ke">
+                <Seg label="Menempel ke" options={ANCHORS} value={element.anchorY ?? 'top'} onChange={(anchorY) => patch({ anchorY })} />
+              </Field>
+              <div className="sx-hint">Di HP yang lebih pendek, elemen tetap menempel ke tepi bagian yang dipilih.</div>
+            </>
+          )}
+
+          {mode === 'flow' && (
+            <>
+              <Field label="Jarak">
+                <div className="sx-nums">
+                  <NumberBox label="Atas" value={element.marginTopPx ?? 0} min={0} max={SPACING_MAX} onCommit={(marginTopPx) => patch({ marginTopPx }, 'mt')} />
+                  <NumberBox label="Bawah" value={element.marginBottomPx ?? 0} min={0} max={SPACING_MAX} onCommit={(marginBottomPx) => patch({ marginBottomPx }, 'mb')} />
+                  {!isWidget && (
+                    <NumberBox label="Lebar" value={element.width} min={WIDTH_MIN} max={WIDTH_MAX} disabled={geomLocked} onCommit={(width) => patch({ width }, 'w')} />
+                  )}
+                </div>
+              </Field>
+              {!isWidget && elementLockHint}
+              <div className="sx-hint">Elemen ikut alur tersusun dari atas ke bawah di dalam bagian.</div>
+            </>
+          )}
+
+          {mode === 'sticky' && (
+            <Field label="Jarak dari atas">
+              <div className="sx-nums">
+                <NumberBox label="Atas" value={element.stickyTopPx ?? 16} min={0} max={SPACING_MAX} onCommit={(stickyTopPx) => patch({ stickyTopPx }, 'st')} />
+              </div>
+            </Field>
+          )}
+
+          <Toggle label="Kunci posisi" checked={Boolean(element.locked)} onChange={(locked) => patch({ locked })} />
         </>
       )}
-
-      {mode === 'flow' && (
-        <>
-          <Field label="Jarak">
-            <div className="sx-nums">
-              <NumberBox label="Atas" value={element.marginTopPx ?? 0} min={0} max={SPACING_MAX} onCommit={(marginTopPx) => patch({ marginTopPx }, 'mt')} />
-              <NumberBox label="Bawah" value={element.marginBottomPx ?? 0} min={0} max={SPACING_MAX} onCommit={(marginBottomPx) => patch({ marginBottomPx }, 'mb')} />
-              {!isWidget && (
-                <NumberBox label="Lebar" value={element.width} min={WIDTH_MIN} max={WIDTH_MAX} disabled={geomLocked} onCommit={(width) => patch({ width }, 'w')} />
-              )}
-            </div>
-          </Field>
-          {!isWidget && elementLockHint}
-          <div className="sx-hint">Elemen ikut alur tersusun dari atas ke bawah di dalam bagian.</div>
-        </>
-      )}
-
-      {mode === 'sticky' && (
-        <Field label="Jarak dari atas">
-          <div className="sx-nums">
-            <NumberBox label="Atas" value={element.stickyTopPx ?? 16} min={0} max={SPACING_MAX} onCommit={(stickyTopPx) => patch({ stickyTopPx }, 'st')} />
-          </div>
-        </Field>
-      )}
-
-      <Toggle label="Kunci posisi" checked={Boolean(element.locked)} onChange={(locked) => patch({ locked })} />
 
       {startHiddenAvailable && (
         <>
@@ -832,15 +871,17 @@ export function BlocksElementAtur({ block, element, dispatch, layoutLocked = fal
       )}
 
       <div className="sx-field sx-row">
-        <button
-          type="button"
-          className="sx-btn sx-btn--ghost"
-          disabled={isWidget}
-          title={isWidget ? 'Isi undangan tidak bisa diduplikat' : undefined}
-          onClick={() => dispatch({ type: 'duplicateElement' })}
-        >
-          Duplikat
-        </button>
+        {!isNav && (
+          <button
+            type="button"
+            className="sx-btn sx-btn--ghost"
+            disabled={isWidget}
+            title={isWidget ? 'Isi undangan tidak bisa diduplikat' : undefined}
+            onClick={() => dispatch({ type: 'duplicateElement' })}
+          >
+            Duplikat
+          </button>
+        )}
         <button
           type="button"
           className="sx-btn sx-btn--ghost sx-btn--danger"
