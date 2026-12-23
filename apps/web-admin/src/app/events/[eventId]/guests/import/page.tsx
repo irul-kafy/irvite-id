@@ -164,8 +164,8 @@ export default function GuestImportPage({
       return;
     }
 
-    if (selectedFile.size > 5 * 1024 * 1024) {
-      setErrorMessage('Ukuran berkas melebihi batas maksimal 5 MB.');
+    if (selectedFile.size > 4 * 1024 * 1024) {
+      setErrorMessage('Ukuran berkas melebihi batas maksimal 4 MB.');
       return;
     }
 
@@ -601,7 +601,7 @@ export default function GuestImportPage({
                       Pilih berkas Excel (.xlsx) atau CSV (.csv)
                     </p>
                     <p style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary, #64748b)', margin: 0 }}>
-                      Maksimal ukuran 5 MB (hingga 1.000 baris data).
+                      Maksimal ukuran 4 MB (hingga 1.000 baris data).
                     </p>
                   </div>
                 )}
