@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Headers,
   Param,
   Patch,
@@ -116,7 +117,18 @@ export class OrdersController {
   /**
    * Cron endpoint to archive expired events.
    * Protected with CRON_SECRET header or bearer token.
+   * Vercel Cron calls it with GET (see vercel.json); POST stays for manual runs.
    */
+  @Public()
+  @Get('cron/expire-events')
+  @Header('Cache-Control', 'no-store')
+  runScheduledExpiryCron(
+    @Headers('authorization') authHeader?: string,
+    @Headers('x-cron-secret') cronSecretHeader?: string,
+  ) {
+    return this.runExpiryCron(authHeader, cronSecretHeader);
+  }
+
   @Public()
   @Post('cron/expire-events')
   async runExpiryCron(

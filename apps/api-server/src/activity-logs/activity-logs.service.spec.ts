@@ -148,20 +148,61 @@ describe('ActivityLogsService', () => {
   });
 
   describe('cleanupOldLogs', () => {
-    it('deletes activity logs older than retention period', async () => {
-      prisma.activityLog.deleteMany.mockResolvedValue({ count: 42 });
+    const ids = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({ id: `log-${i}` }));
 
+    it('deletes only logs older than the retention period, by id', async () => {
+      prisma.activityLog.findMany.mockResolvedValue(ids(2));
+      prisma.activityLog.deleteMany.mockResolvedValue({ count: 2 });
+
+      const before = Date.now();
       const res = await service.cleanupOldLogs(180);
 
-      expect(res.deletedCount).toBe(42);
+      expect(res).toMatchObject({ deletedCount: 2, done: true });
+      const where = prisma.activityLog.findMany.mock.calls[0][0].where;
+      const cutoff = (where.createdAt.lt as Date).getTime();
+      expect(Math.abs(before - 180 * 86_400_000 - cutoff)).toBeLessThan(5000);
       expect(prisma.activityLog.deleteMany).toHaveBeenCalledWith({
-        where: {
-          createdAt: {
-            lt: expect.any(Date),
-          },
-        },
+        where: { id: { in: ['log-0', 'log-1'] } },
       });
+    });
+
+    it('repeats until a batch is not full', async () => {
+      prisma.activityLog.findMany
+        .mockResolvedValueOnce(ids(1000))
+        .mockResolvedValueOnce(ids(3));
+      prisma.activityLog.deleteMany
+        .mockResolvedValueOnce({ count: 1000 })
+        .mockResolvedValueOnce({ count: 3 });
+
+      const res = await service.cleanupOldLogs();
+
+      expect(res).toMatchObject({ deletedCount: 1003, done: true });
+    });
+
+    it('deletes nothing when no log is old enough', async () => {
+      prisma.activityLog.findMany.mockResolvedValue([]);
+      const res = await service.cleanupOldLogs();
+      expect(res).toMatchObject({ deletedCount: 0, done: true });
+      expect(prisma.activityLog.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('stops at the time budget and says it is not done', async () => {
+      prisma.activityLog.findMany.mockResolvedValue(ids(1000));
+      prisma.activityLog.deleteMany.mockResolvedValue({ count: 1000 });
+      const start = Date.now();
+      const clock = jest.spyOn(Date, 'now');
+      [start, start, start, start + 41_000].forEach((t) =>
+        clock.mockReturnValueOnce(t),
+      );
+      clock.mockReturnValue(start + 41_000);
+      try {
+        const res = await service.cleanupOldLogs();
+        expect(res.done).toBe(false);
+        expect(res.deletedCount).toBe(1000);
+      } finally {
+        clock.mockRestore();
+      }
     });
   });
 });
-

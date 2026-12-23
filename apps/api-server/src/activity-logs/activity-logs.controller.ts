@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  Header,
   Headers,
   Post,
   Query,
@@ -30,7 +31,18 @@ export class ActivityLogsController {
   /**
    * Cron endpoint to purge activity logs older than retention period (180 days).
    * Protected with CRON_SECRET.
+   * Vercel Cron calls it with GET (see vercel.json); POST stays for manual runs.
    */
+  @Public()
+  @Get('cron/cleanup')
+  @Header('Cache-Control', 'no-store')
+  scheduledCleanup(
+    @Headers('authorization') authHeader?: string,
+    @Headers('x-cron-secret') cronSecretHeader?: string,
+  ) {
+    return this.cleanupOldLogs(authHeader, cronSecretHeader);
+  }
+
   @Public()
   @Post('cron/cleanup')
   async cleanupOldLogs(

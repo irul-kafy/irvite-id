@@ -937,13 +937,44 @@ describe('OrdersService', () => {
       prisma.event.updateMany.mockResolvedValue({ count: 1 });
 
       const result = await service.expireEventsCron();
+      const expiredWhere = prisma.event.findMany.mock.calls[0][0].where;
 
       expect(result.archivedCount).toBe(1);
       expect(result.eventIds).toContain('evt-expired-1');
       expect(prisma.event.updateMany).toHaveBeenCalledWith({
-        where: { id: { in: ['evt-expired-1'] } },
+        where: { ...expiredWhere, id: { in: ['evt-expired-1'] } },
         data: { status: 'ARCHIVED' },
       });
+      expect(expiredWhere.status).toBe('PUBLISHED');
+    });
+
+    it('works through more than one batch', async () => {
+      const page = (from: number, size: number) =>
+        Array.from({ length: size }, (_, i) => ({ id: `e${from + i}` }));
+      prisma.event.findMany
+        .mockResolvedValueOnce(page(0, 200))
+        .mockResolvedValueOnce(page(200, 5));
+      prisma.event.updateMany
+        .mockResolvedValueOnce({ count: 200 })
+        .mockResolvedValueOnce({ count: 5 });
+
+      const result = await service.expireEventsCron();
+
+      expect(result.archivedCount).toBe(205);
+      expect(result.eventIds).toHaveLength(100);
+      expect(prisma.event.updateMany).toHaveBeenCalledTimes(2);
+    });
+
+    it('reports nothing archived when the event was extended in between, and stops', async () => {
+      prisma.event.findMany.mockResolvedValue(
+        Array.from({ length: 200 }, (_, i) => ({ id: `e${i}` })),
+      );
+      prisma.event.updateMany.mockResolvedValue({ count: 0 });
+
+      const result = await service.expireEventsCron();
+
+      expect(result.archivedCount).toBe(0);
+      expect(prisma.event.findMany).toHaveBeenCalledTimes(20);
     });
 
     it('returns archivedCount 0 when no events are expired (idempotent)', async () => {

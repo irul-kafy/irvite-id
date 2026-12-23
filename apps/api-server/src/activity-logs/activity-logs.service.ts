@@ -19,6 +19,9 @@ export interface RecordActivityLogParams {
   ip?: string | null;
 }
 
+const CLEANUP_BATCH_SIZE = 1000;
+const CLEANUP_TIME_BUDGET_MS = 40_000;
+
 @Injectable()
 export class ActivityLogsService {
   private readonly logger = new Logger(ActivityLogsService.name);
@@ -145,20 +148,32 @@ export class ActivityLogsService {
 
   /**
    * Cleanup logs older than retention period (default: 180 days).
-   * Safe and idempotent.
+   * Safe and idempotent. Works in small batches because TiDB limits the size of
+   * one transaction; whatever does not fit the time budget waits for the next run.
    */
   async cleanupOldLogs(retentionDays = 180) {
     const cutoffDate = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000);
-    const result = await this.prisma.activityLog.deleteMany({
-      where: {
-        createdAt: {
-          lt: cutoffDate,
-        },
-      },
-    });
+    const deadline = Date.now() + CLEANUP_TIME_BUDGET_MS;
+    let deletedCount = 0;
+    let done = false;
+    while (!done && Date.now() < deadline) {
+      const batch = await this.prisma.activityLog.findMany({
+        where: { createdAt: { lt: cutoffDate } },
+        select: { id: true },
+        take: CLEANUP_BATCH_SIZE,
+      });
+      if (batch.length > 0) {
+        const { count } = await this.prisma.activityLog.deleteMany({
+          where: { id: { in: batch.map((log) => log.id) } },
+        });
+        deletedCount += count;
+      }
+      done = batch.length < CLEANUP_BATCH_SIZE;
+    }
 
     return {
-      deletedCount: result.count,
+      deletedCount,
+      done,
       cutoffDate: cutoffDate.toISOString(),
     };
   }
