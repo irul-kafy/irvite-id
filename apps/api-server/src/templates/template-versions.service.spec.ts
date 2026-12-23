@@ -455,7 +455,7 @@ describe('TemplateVersionsService (P0 Foundation)', () => {
     expect(rejected[0].reason).toBeInstanceOf(ConflictException);
   });
 
-  it('race test: createDraftFromPublished retries on P2002 duplicate versionNo and throws 409 if retries exhausted', async () => {
+  it('race test: two simultaneous createDraftFromPublished calls leave one draft, and exhausted retries answer 409', async () => {
     const pubConfig = makeValidConfig('#19382C');
     prisma.template.findUnique.mockResolvedValue({
       id: 'tpl-1',
@@ -471,37 +471,44 @@ describe('TemplateVersionsService (P0 Foundation)', () => {
     });
 
     // Simulate two concurrent draft creations both seeing max=1 initially:
-    // first create(v2) wins, second create(v2) hits P2002, re-reads max=2, and creates v3!
+    // the first create(v2) wins; the second create(v2) hits P2002, retries, now sees the
+    // winner's draft and is refused, because a template has one current draft at a time.
     const usedNumbers = new Set<number>([1]);
     prisma.templateVersion.aggregate.mockImplementation(async () => ({
       _max: { versionNo: Math.max(...Array.from(usedNumbers)) },
     }));
-    let forceInitialRace = true;
+    prisma.templateVersion.count.mockImplementation(
+      async () => usedNumbers.size - 1,
+    );
     prisma.templateVersion.create.mockImplementation(
       async ({ data }: { data: { versionNo: number; templateId: string } }) => {
-        const attemptedNo = forceInitialRace ? 2 : data.versionNo;
-        if (usedNumbers.has(attemptedNo)) {
-          forceInitialRace = false;
+        if (usedNumbers.has(data.versionNo)) {
           throw new Prisma.PrismaClientKnownRequestError(
             'Unique constraint failed',
             { code: 'P2002', clientVersion: '5.22.0' },
           );
         }
-        usedNumbers.add(attemptedNo);
-        return {
-          id: `tv-${attemptedNo}`,
-          ...data,
-          versionNo: attemptedNo,
-        };
+        usedNumbers.add(data.versionNo);
+        return { id: `tv-${data.versionNo}`, ...data };
       },
     );
 
-    const [draftA, draftB] = await Promise.all([
+    const results = await Promise.allSettled([
       service.createDraftFromPublished('tpl-1', {}),
       service.createDraftFromPublished('tpl-1', {}),
     ]);
-    expect([draftA.versionNo, draftB.versionNo].sort()).toEqual([2, 3]);
+    const created = results.filter((r) => r.status === 'fulfilled');
+    const refused = results.filter((r) => r.status === 'rejected');
+    expect(created).toHaveLength(1);
+    expect(created[0].value.versionNo).toBe(2);
+    expect(refused).toHaveLength(1);
+    expect(refused[0].reason).toBeInstanceOf(ConflictException);
+    expect(refused[0].reason.getResponse()).toMatchObject({
+      code: 'VERSION_CONFLICT',
+    });
+    expect(prisma.templateVersion.create).toHaveBeenCalledTimes(2);
 
+    prisma.templateVersion.count.mockResolvedValue(0);
     // Exhausted retries -> 409 ConflictException
     prisma.templateVersion.create.mockRejectedValue(
       new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
