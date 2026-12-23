@@ -676,3 +676,18 @@ test('Fase E3: rev 2 updateBlock hides Detail Acara but still refuses to hide a 
   assert.strictEqual(updateBlock(cfg, d, { hidden: true }).blocks!.find((b) => b.id === d)!.hidden, true);
   assert.ok(!updateBlock(cfg, p, { hidden: true }).blocks!.find((b) => b.id === p)!.hidden);
 });
+
+test('validateBlocks reports widget style errors (Fase E2)', () => {
+  const cfg = base();
+  const withStyle = (widgetStyle: unknown) => ({
+    ...cfg,
+    renderRevision: 2 as const,
+    blocks: [
+      cfg.blocks![0],
+      { ...cfg.blocks![1], elements: [el('w1', { kind: 'widget', widgetKey: 'rsvp', widgetStyle } as Partial<CanvasElement>)] },
+    ],
+  });
+  assert.strictEqual(validateBlocks(withStyle({ borderWidthPx: 99 })).length, 1);
+  assert.deepStrictEqual(validateBlocks(withStyle({ borderWidthPx: 3, textColor: '#112233' })), []);
+  assert.deepStrictEqual(validateBlocks(withStyle(undefined)), []);
+});

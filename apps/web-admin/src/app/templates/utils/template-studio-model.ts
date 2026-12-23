@@ -175,6 +175,23 @@ export interface ElementInteraction {
   pressEffect?: PressEffect;
 }
 
+/** Optional look of one data widget (Fase E2); revision 2 blocks mode, never on gallery. Same shape as the API DTO. */
+export interface WidgetStyle {
+  /** #RRGGBB */
+  textColor?: string;
+  /** #RRGGBB */
+  accentColor?: string;
+  /** #RRGGBB or #RRGGBBAA */
+  backgroundColor?: string;
+  /** #RRGGBB or #RRGGBBAA */
+  borderColor?: string;
+  /** 0-20 */
+  borderWidthPx?: number;
+  /** 0-80 */
+  cornerRadiusPx?: number;
+  fontFamily?: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
+}
+
 export interface CanvasElement {
   id: string;
   kind: CanvasElementKind;
@@ -198,6 +215,8 @@ export interface CanvasElement {
   text?: string;
   bindingKey?: CanvasBindingKey;
   widgetKey?: CanvasWidgetKey;
+  /** Fase E2: optional widget look (revision 2, data widgets except gallery). */
+  widgetStyle?: WidgetStyle;
   assetOrder?: number;
   /** Ornament only: built-in library ornament key (`^[a-z0-9-]{1,60}$`, from the manifest); replaces assetOrder. */
   libraryKey?: string;

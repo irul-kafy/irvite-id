@@ -11,6 +11,7 @@ import type {
 import { isKnownOrnamentLibraryKey } from './ornament-library';
 import { interactionErrors } from './interaction-rules';
 import { textStyleErrors } from './text-style';
+import { widgetStyleErrors } from './widget-style';
 
 export type AnchorY = 'top' | 'center' | 'bottom';
 
@@ -659,6 +660,7 @@ export function validateBlocks(config: TemplateConfigV1): string[] {
       }
       if (e.interaction !== undefined) errors.push(...interactionErrors(e));
       errors.push(...textStyleErrors(e, config.renderRevision === 2 ? 2 : 1));
+      errors.push(...widgetStyleErrors(e, config.renderRevision === 2 ? 2 : 1));
       if (e.startHidden !== undefined && typeof e.startHidden !== 'boolean') {
         errors.push(`Pengaturan awal tersembunyi pada elemen "${e.label}" tidak valid`);
       }
