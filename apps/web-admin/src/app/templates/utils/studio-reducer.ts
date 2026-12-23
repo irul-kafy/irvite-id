@@ -28,6 +28,7 @@ import {
   type StudioBlockKind,
 } from './studio-blocks';
 import { createElementPreset } from './element-presets';
+import { clampMusicWidth } from './nav-music-rules';
 
 export const HISTORY_CAP = 100;
 
@@ -357,7 +358,7 @@ function applyElementPatches(
       const p = patchMap.get(e.id);
       if (!p) return e;
       changed = true;
-      return { ...e, ...p, id: e.id };
+      return { ...e, ...clampMusicWidth(e, p), id: e.id };
     });
     return changed ? { ...b, elements: nextEls } : b;
   });

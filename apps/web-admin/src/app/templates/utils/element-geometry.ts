@@ -1,4 +1,5 @@
 import type { CanvasElement, CanvasElementKind } from './template-studio-model';
+import { MUSIC_LIMITS } from './nav-music-rules';
 
 /** Mirrors web-invitation drag-math (frame 390, 24 px visible, width 8..600). */
 const FRAME_W = 390;
@@ -27,6 +28,8 @@ export const ELEMENT_KIND_ICON_PATHS: Record<CanvasElementKind, string> = {
   widget: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   gradientOverlay: 'M4 4h16v16H4zM12 4v16M12 8h8M12 12h8M12 16h8',
   video: 'M3 6h12v12H3zM15 10l6-3v10l-6-3',
+  musicToggle: 'M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+  navMenu: 'M3 8h18v8H3zM7 12h.01M12 12h.01M17 12h.01',
 };
 
 /**
@@ -41,7 +44,13 @@ export function clampElementPatch(
   blockDesignHeight: number | null,
 ): Partial<CanvasElement> {
   const out: Partial<CanvasElement> = { ...patch };
-  if (patch.width !== undefined) out.width = clamp(patch.width, WIDTH_MIN, WIDTH_MAX);
+  if (patch.width !== undefined) {
+    // A music button is a size, not a free width: 24..96 px (Fase D3).
+    out.width =
+      el.kind === 'musicToggle'
+        ? clamp(patch.width, MUSIC_LIMITS.sizeMin, MUSIC_LIMITS.sizeMax)
+        : clamp(patch.width, WIDTH_MIN, WIDTH_MAX);
+  }
   if (patch.heightPx !== undefined) out.heightPx = clamp(patch.heightPx, HEIGHT_MIN, HEIGHT_MAX);
   const touched = patch.x !== undefined || patch.y !== undefined || patch.width !== undefined || patch.heightPx !== undefined;
   if (!touched) return out;

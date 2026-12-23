@@ -23,6 +23,9 @@ import {
   clampBackground,
   setBlockImageBackground,
   eventDetailsOptional,
+  duplicateBlock,
+  designHeightOfBlock,
+  estimateFlowHeightPx,
 } from './studio-blocks';
 import { createPresetConfig, getPresetIds } from './template-studio-model';
 import type { CanvasElement, TemplateConfigV1 } from './template-studio-model';
@@ -690,4 +693,156 @@ test('validateBlocks reports widget style errors (Fase E2)', () => {
   assert.strictEqual(validateBlocks(withStyle({ borderWidthPx: 99 })).length, 1);
   assert.deepStrictEqual(validateBlocks(withStyle({ borderWidthPx: 3, textColor: '#112233' })), []);
   assert.deepStrictEqual(validateBlocks(withStyle(undefined)), []);
+});
+
+// ── Fase D3: musicToggle and navMenu ──
+
+const d3Toggle = (id: string, over: Partial<CanvasElement> = {}): CanvasElement =>
+  el(id, { kind: 'musicToggle', label: 'Musik', width: 48, musicDock: 'inline', musicShape: 'circle', ...over });
+const d3Nav = (id: string, over: Partial<CanvasElement> = {}): CanvasElement =>
+  el(id, { kind: 'navMenu', label: 'Menu', width: 390, x: 0, y: 0, navItems: [{ blockId: 'x', label: 'X' }], ...over });
+const d3Config = (): TemplateConfigV1 => {
+  const cfg = base();
+  return { ...cfg, renderRevision: 2, blocks: [...cfg.blocks!, createBlock('popup')] };
+};
+const coverId = (c: TemplateConfigV1) => c.blocks![0]!.id;
+const flowId = (c: TemplateConfigV1) => c.blocks![1]!.id;
+const popupId = (c: TemplateConfigV1) => c.blocks![2]!.id;
+const elementsOf = (c: TemplateConfigV1, blockId: string) => c.blocks!.find((b) => b.id === blockId)!.elements;
+
+test('D3 addElementToBlock: one menu, three music buttons, never in a popup, menu not in the cover', () => {
+  const cfg = d3Config();
+  const withNav = addElementToBlock(cfg, flowId(cfg), d3Nav('n1'));
+  assert.strictEqual(elementsOf(withNav, flowId(cfg)).length, 1);
+  assert.strictEqual(addElementToBlock(withNav, flowId(cfg), d3Nav('n2')), withNav);
+  assert.strictEqual(addElementToBlock(cfg, coverId(cfg), d3Nav('n1')), cfg);
+  assert.strictEqual(addElementToBlock(cfg, popupId(cfg), d3Nav('n1')), cfg);
+  assert.strictEqual(addElementToBlock(cfg, popupId(cfg), d3Toggle('t1')), cfg);
+  assert.strictEqual(elementsOf(addElementToBlock(cfg, coverId(cfg), d3Toggle('t1')), coverId(cfg)).length, 1);
+  let three = cfg;
+  for (const id of ['t1', 't2', 't3']) three = addElementToBlock(three, flowId(cfg), d3Toggle(id));
+  assert.strictEqual(elementsOf(three, flowId(cfg)).length, 3);
+  assert.strictEqual(addElementToBlock(three, coverId(cfg), d3Toggle('t4')), three);
+});
+
+test('D3 addElementToBlock: revision 1 and legacy refuse both kinds', () => {
+  const cfg = d3Config();
+  const rev1 = { ...cfg, renderRevision: 1 as const };
+  assert.strictEqual(addElementToBlock(rev1, flowId(cfg), d3Toggle('t1')), rev1);
+  assert.strictEqual(addElementToBlock(rev1, flowId(cfg), d3Nav('n1')), rev1);
+  const none = { ...cfg, renderRevision: undefined };
+  assert.strictEqual(addElementToBlock(none, flowId(cfg), d3Toggle('t1')), none);
+});
+
+test('D3 duplicateElementInBlock: a toggle copies until the limit, a menu never', () => {
+  const start = d3Config();
+  const flow = flowId(start);
+  let cfg = addElementToBlock(start, flow, d3Toggle('t1'));
+  const r = duplicateElementInBlock(cfg, flow, 't1');
+  assert.notStrictEqual(r.elementId, 't1');
+  assert.strictEqual(elementsOf(r.config, flow).length, 2);
+  cfg = duplicateElementInBlock(r.config, flow, 't1').config;
+  assert.strictEqual(elementsOf(cfg, flow).length, 3);
+  assert.strictEqual(duplicateElementInBlock(cfg, flow, 't1').config, cfg);
+  const withNav = addElementToBlock(start, flow, d3Nav('n1'));
+  const same = duplicateElementInBlock(withNav, flow, 'n1');
+  assert.strictEqual(same.config, withNav);
+  assert.strictEqual(same.elementId, 'n1');
+});
+
+test('D3 duplicateBlock: the copy skips the menu and toggles beyond 3', () => {
+  let cfg = d3Config();
+  const flow = flowId(cfg);
+  cfg = addElementToBlock(cfg, flow, d3Nav('n1'));
+  for (const id of ['t1', 't2']) cfg = addElementToBlock(cfg, flow, d3Toggle(id));
+  cfg = addElementToBlock(cfg, flow, el('txt'));
+  const r = duplicateBlock(cfg, flow);
+  const copy = r.config.blocks!.find((b) => b.id === r.blockId)!;
+  assert.deepStrictEqual(copy.elements.map((e) => e.kind), ['musicToggle', 'text']);
+  assert.strictEqual(r.config.blocks!.flatMap((b) => b.elements).filter((e) => e.kind === 'navMenu').length, 1);
+  assert.strictEqual(r.config.blocks!.flatMap((b) => b.elements).filter((e) => e.kind === 'musicToggle').length, 3);
+});
+
+test('D3 moveElementBetweenBlocks: a menu or toggle cannot move into a popup, a menu not into the cover', () => {
+  let cfg = d3Config();
+  const flow = flowId(cfg);
+  cfg = addElementToBlock(cfg, flow, d3Nav('n1'));
+  cfg = addElementToBlock(cfg, flow, d3Toggle('t1'));
+  assert.strictEqual(moveElementBetweenBlocks(cfg, flow, popupId(cfg), 'n1', 10), cfg);
+  assert.strictEqual(moveElementBetweenBlocks(cfg, flow, popupId(cfg), 't1', 10), cfg);
+  assert.strictEqual(moveElementBetweenBlocks(cfg, flow, coverId(cfg), 'n1', 10), cfg);
+  const moved = moveElementBetweenBlocks(cfg, flow, coverId(cfg), 't1', 10);
+  assert.deepStrictEqual(elementsOf(moved, coverId(cfg)).map((e) => e.id), ['t1']);
+});
+
+test('D3 designHeightOfBlock and estimateFlowHeightPx ignore fixed-layer elements', () => {
+  const plain = { ...createBlock('custom'), elements: [el('a', { y: 10, heightPx: 50 })] };
+  const flowPlain = { ...createBlock('custom'), elements: [el('f', { positionMode: 'flow', heightPx: 50 })] };
+  const noise = [
+    d3Nav('n1', { y: 900, heightPx: 400 }),
+    d3Toggle('t1', { musicDock: 'topRight', y: 700 }),
+    d3Nav('n2', { positionMode: 'flow', heightPx: 300 }),
+    d3Toggle('t2', { musicDock: 'bottomLeft', positionMode: 'flow', heightPx: 300 }),
+  ];
+  const plainHeight = designHeightOfBlock(plain);
+  const flowHeight = estimateFlowHeightPx(flowPlain);
+  assert.strictEqual(designHeightOfBlock({ ...plain, elements: [...plain.elements, ...noise] }), plainHeight);
+  assert.strictEqual(estimateFlowHeightPx({ ...flowPlain, elements: [...flowPlain.elements, ...noise] }), flowHeight);
+  // An inline toggle is a normal element and still counts.
+  assert.ok(designHeightOfBlock({ ...plain, elements: [...plain.elements, d3Toggle('t3', { y: 500, heightPx: 48 })] }) > plainHeight);
+});
+
+test('D3 validateBlocks: Indonesian messages for each rule', () => {
+  const flow = (cfg: TemplateConfigV1, ...els: CanvasElement[]) => {
+    let next = cfg;
+    next = { ...next, blocks: next.blocks!.map((b, i) => (i === 1 ? { ...b, elements: els } : b)) };
+    return next;
+  };
+  const rev2 = d3Config();
+  assert.deepStrictEqual(validateBlocks(flow(rev2, d3Toggle('t1'), d3Nav('n1'))), []);
+  assert.ok(validateBlocks(flow({ ...rev2, renderRevision: 1 }, d3Toggle('t1'))).includes('Tombol musik "Musik" hanya untuk template revisi 2'));
+  assert.ok(validateBlocks(flow({ ...rev2, renderRevision: 1 }, d3Nav('n1'))).includes('Menu "Menu" hanya untuk template revisi 2'));
+  assert.ok(validateBlocks(flow(rev2, d3Toggle('t1', { width: 23 }))).includes('Ukuran tombol musik "Musik" harus 24–96 px'));
+  assert.ok(validateBlocks(flow(rev2, d3Toggle('t1', { width: 97 }))).includes('Ukuran tombol musik "Musik" harus 24–96 px'));
+  assert.deepStrictEqual(validateBlocks(flow(rev2, d3Toggle('t1', { width: 24 }), d3Toggle('t2', { width: 96 }))), []);
+  assert.ok(validateBlocks(flow(rev2, d3Toggle('a'), d3Toggle('b'), d3Toggle('c'), d3Toggle('d'))).includes('Maksimal 3 tombol musik'));
+  assert.ok(validateBlocks(flow(rev2, d3Nav('a'), d3Nav('b'))).includes('Hanya boleh ada satu menu'));
+  const inPopup = { ...rev2, blocks: rev2.blocks!.map((b, i) => (i === 2 ? { ...b, elements: [d3Nav('n1')] } : b)) };
+  assert.ok(validateBlocks(inPopup).includes('Menu "Menu" tidak boleh berada di popup'));
+  const toggleInPopup = { ...rev2, blocks: rev2.blocks!.map((b, i) => (i === 2 ? { ...b, elements: [d3Toggle('t1')] } : b)) };
+  assert.ok(validateBlocks(toggleInPopup).includes('Tombol musik "Musik" tidak boleh berada di popup'));
+  const inCover = { ...rev2, blocks: rev2.blocks!.map((b, i) => (i === 0 ? { ...b, elements: [d3Nav('n1')] } : b)) };
+  assert.ok(validateBlocks(inCover).includes('Menu "Menu" tidak boleh berada di sampul'));
+  assert.deepStrictEqual(validateBlocks({ ...rev2, blocks: rev2.blocks!.map((b, i) => (i === 0 ? { ...b, elements: [d3Toggle('t1')] } : b)) }), []);
+  assert.ok(validateBlocks(flow(rev2, d3Nav('n1', { navItems: Array.from({ length: 9 }, () => ({ blockId: 'x', label: 'X' })) }))).includes('Menu "Menu" maksimal 8 item'));
+  for (const bad of [{ blockId: 'a b', label: 'X' }, { blockId: 'x', label: '' }, { blockId: 'x', label: 'y'.repeat(25) }, { blockId: 'x', label: 'X', icon: 'star' }]) {
+    assert.ok(validateBlocks(flow(rev2, d3Nav('n1', { navItems: [bad as never] }))).includes('Ada item pada menu "Menu" yang tidak valid'));
+  }
+  assert.ok(validateBlocks(flow(rev2, d3Nav('n1', { navFontSize: 19 }))).some((m) => m.includes('Ukuran huruf menu')));
+  assert.ok(validateBlocks(flow(rev2, d3Nav('n1', { navBgColor: 'red' }))).some((m) => m.includes('Warna latar menu')));
+  assert.ok(validateBlocks(flow(rev2, d3Toggle('t1', { musicIconColor: '#11223380' }))).some((m) => m.includes('Warna ikon tombol musik')));
+});
+
+test('D3 validateBlocks: no error for an empty, absent or dangling menu', () => {
+  const flow = (...els: CanvasElement[]) => {
+    const cfg = d3Config();
+    return { ...cfg, blocks: cfg.blocks!.map((b, i) => (i === 1 ? { ...b, elements: els } : b)) };
+  };
+  assert.deepStrictEqual(validateBlocks(flow(d3Nav('n1', { navItems: [] }))), []);
+  assert.deepStrictEqual(validateBlocks(flow(d3Nav('n1', { navItems: undefined }))), []);
+  assert.deepStrictEqual(validateBlocks(flow(d3Nav('n1', { navItems: [{ blockId: 'gone', label: 'Hilang' }] }))), []);
+});
+
+test('D3 validateBlocks: interaction on a menu or toggle is refused, a music action needs a mode', () => {
+  const flow = (...els: CanvasElement[]) => {
+    const cfg = d3Config();
+    return { ...cfg, blocks: cfg.blocks!.map((b, i) => (i === 1 ? { ...b, elements: els } : b)) };
+  };
+  const action = { action: 'openInvitation' as const };
+  assert.ok(validateBlocks(flow(d3Nav('n1', { interaction: action }))).includes('Elemen "Menu" tidak mendukung aksi klik'));
+  assert.ok(validateBlocks(flow(d3Toggle('t1', { interaction: action }))).includes('Elemen "Musik" tidak mendukung aksi klik'));
+  const btn = (interaction: CanvasElement['interaction']) => el('b1', { kind: 'button', label: 'Tombol', interaction });
+  assert.deepStrictEqual(validateBlocks(flow(btn({ action: 'music', musicMode: 'toggle' }))), []);
+  assert.ok(validateBlocks(flow(btn({ action: 'music' }))).includes('Mode musik pada elemen "Tombol" belum dipilih'));
+  assert.ok(validateBlocks({ ...flow(btn({ action: 'music', musicMode: 'play' })), renderRevision: 1 }).includes('Aksi musik pada elemen "Tombol" hanya untuk template revisi 2'));
 });

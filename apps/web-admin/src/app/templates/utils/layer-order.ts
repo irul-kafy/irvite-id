@@ -18,6 +18,7 @@ import { BLOCK_LIMITS, WIDGET_LABELS, designHeightOfBlock, type StudioBlock } fr
 import { elementBoxRect } from './multi-geometry';
 import { isOutOfBounds } from './snap-geometry';
 import { Z_INDEX_MAX, Z_INDEX_MIN } from './element-presets';
+import { isFixedLayerElement } from './nav-music-rules';
 
 export type LayerPositionMode = 'free' | 'flow' | 'sticky';
 
@@ -44,6 +45,8 @@ const KIND_FALLBACK_LABELS: Record<CanvasElementKind, string> = {
   widget: 'Isi Undangan',
   gradientOverlay: 'Gradasi',
   video: 'Video',
+  musicToggle: 'Musik',
+  navMenu: 'Menu',
 };
 
 /** Rows can only be dragged onto rows of the same bucket: free vs. flow/sticky. */
@@ -111,7 +114,7 @@ export function layerRows(
   const toRow = (el: CanvasElement): LayerRow => {
     const mode = modeOf(el);
     const outOfBounds =
-      mode === 'free'
+      mode === 'free' && !isFixedLayerElement(el)
         ? isOutOfBounds(elementBoxRect(el, heights), BLOCK_LIMITS.refWidth, blockH)
         : false;
     const row: LayerRow = {

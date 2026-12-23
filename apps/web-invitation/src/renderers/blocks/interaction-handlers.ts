@@ -1,4 +1,4 @@
-import type { InteractionAction, NormalizedInteraction } from '../../utils/config-normalizer';
+import type { InteractionAction, MusicMode, NormalizedInteraction } from '../../utils/config-normalizer';
 import { buildIcs, buildMapsUrl, buildWhatsappUrl, safeHttpsUrl } from './interaction-actions';
 
 /** Event data an interaction can use (calendar file, default map search). */
@@ -17,6 +17,26 @@ export type ToastTone = 'success' | 'error';
 
 /** Duration of the cover exit transition; the cover unmounts when it ends. */
 export const COVER_EXIT_MS = 680;
+
+/**
+ * Opens the cover: `start` runs right away, still inside the guest's click (the browser allows sound only
+ * then); `opened` runs once the exit transition has ended.
+ */
+export function runCoverOpen(steps: {
+  start?(): void;
+  setExiting(exiting: boolean): void;
+  opened(): void;
+  schedule?(fn: () => void, ms: number): void;
+}): void {
+  steps.start?.();
+  steps.setExiting(true);
+  const schedule = steps.schedule ?? ((fn: () => void, ms: number) => void setTimeout(fn, ms));
+  schedule(() => {
+    steps.opened();
+    steps.setExiting(false);
+  }, COVER_EXIT_MS);
+}
+
 /** A jump from a closed cover scrolls once the cover is gone and the page has re-rendered. */
 export const JUMP_AFTER_COVER_MS = COVER_EXIT_MS + 120;
 
@@ -53,6 +73,8 @@ export interface InteractionRuntime {
   openPopup(popupBlockId: string, trigger: HTMLElement | null): void;
   /** Revision 2: flips show/hide for each element id; unknown ids are ignored. */
   toggleElements(ids: string[]): void;
+  /** Revision 2: plays, pauses or toggles the background music. */
+  music(mode: MusicMode): void;
   copyText(text: string): Promise<boolean>;
   downloadFile(name: string, content: string, mimeType: string): void;
   event: InteractionEventInfo;
@@ -75,6 +97,7 @@ const ACTION_LABELS: Record<InteractionAction, string> = {
   addToCalendar: 'Simpan ke kalender',
   openPopup: 'Buka popup',
   toggleElements: 'Tampilkan atau sembunyikan',
+  music: 'Putar atau jeda musik',
 };
 
 /** Accessible name for the press wrapper: the action, plus the element text when it has one. */
@@ -141,6 +164,9 @@ export async function runInteraction(interaction: NormalizedInteraction, rt: Int
     case 'toggleElements':
       if (interaction.targetIds && interaction.targetIds.length > 0) rt.toggleElements(interaction.targetIds);
       return;
+    case 'music':
+      if (interaction.musicMode) rt.music(interaction.musicMode);
+      return;
     case 'addToCalendar': {
       const ics = buildIcs({
         title: rt.event.title,
@@ -203,11 +229,19 @@ export function toggleElementIds(
 }
 
 /** Smooth-scrolls to `#blk-<id>`. A missing, hidden or popup block is a no-op. */
-export function scrollToBlock(blockId: string, doc: Pick<Document, 'getElementById'> = document): boolean {
+export function scrollToBlock(
+  blockId: string,
+  doc: Pick<Document, 'getElementById'> = document,
+  { reducedMotion = false }: { reducedMotion?: boolean } = {},
+): boolean {
   const node = doc.getElementById(`blk-${blockId}`);
   if (!node || node.classList.contains('gt-block--hidden') || node.classList.contains('gt-block--popup')) return false;
-  node.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  node.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
   return true;
+}
+
+export function prefersReducedMotion(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 export function openUrlInNewTab(url: string): void {

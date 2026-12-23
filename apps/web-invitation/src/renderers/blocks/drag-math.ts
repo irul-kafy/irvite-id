@@ -57,7 +57,8 @@ export type Rect = { x: number; y: number; width: number; height: number; rotati
 
 export function resizeModeOf(kind: CanvasElementKind): ResizeMode {
   if (kind === 'text' || kind === 'button') return 'text';
-  if (kind === 'divider' || kind === 'widget') return 'widthOnly';
+  // A music toggle is square: its height follows the width.
+  if (kind === 'divider' || kind === 'widget' || kind === 'musicToggle') return 'widthOnly';
   return 'box';
 }
 

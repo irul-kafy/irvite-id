@@ -749,3 +749,105 @@ test('Fase E2 normalizer: widgetStyle', async (t) => {
     assert.deepStrictEqual(first(cfg({ widgetKey: 'rsvpQr', widgetStyle: full })).widgetStyle, full);
   });
 });
+
+test('Fase D3: music options and the music action', async (t) => {
+  const cfg = (extra: Record<string, unknown>, interaction?: unknown) => ({
+    version: 1,
+    layoutMode: 'blocks',
+    renderRevision: 2,
+    blocks: [{ id: 'cv', kind: 'cover', elements: [{ id: 'a', kind: 'text', text: 'x', interaction }] }],
+    ...extra,
+  });
+  const autoplay = { music: { autoplayOnOpen: true } };
+
+  await t.test('autoplayOnOpen survives only as true, on revision 2 blocks', () => {
+    assert.deepStrictEqual(normalizeConfig(cfg(autoplay)).music, { autoplayOnOpen: true });
+    for (const raw of [
+      cfg({ music: { autoplayOnOpen: false } }),
+      cfg({ music: { autoplayOnOpen: 'yes' } }),
+      cfg({ music: null }),
+      cfg({ ...autoplay, renderRevision: 1 }),
+      cfg({ ...autoplay, layoutMode: 'legacy' }),
+    ]) {
+      assert.ok(!('music' in normalizeConfig(raw)));
+    }
+  });
+
+  await t.test('music action needs a known mode and revision 2', () => {
+    const read = (extra: Record<string, unknown>, i: unknown) => normalizeConfig(cfg(extra, i)).blocks![0].elements[0].interaction;
+    assert.deepStrictEqual(read({}, { action: 'music', musicMode: 'toggle', press: 'shrink' }), {
+      action: 'music', musicMode: 'toggle', press: 'shrink',
+    });
+    assert.strictEqual(read({}, { action: 'music', musicMode: 'stop' }), undefined);
+    assert.strictEqual(read({}, { action: 'music' }), undefined);
+    assert.strictEqual(read({ renderRevision: 1 }, { action: 'music', musicMode: 'play' }), undefined);
+  });
+
+  await t.test('is idempotent', () => {
+    const once = normalizeConfig(cfg(autoplay, { action: 'music', musicMode: 'play' }));
+    assert.deepStrictEqual(normalizeConfig(once), once);
+  });
+});
+
+test('Fase D3: musicToggle and navMenu', async (t) => {
+  const cfg = (blocks: unknown[], extra: Record<string, unknown> = {}) => ({
+    version: 1, layoutMode: 'blocks', renderRevision: 2, blocks, ...extra,
+  });
+  const cover = (elements: unknown[] = []) => ({ id: 'cv', kind: 'cover', elements });
+  const flow = (elements: unknown[], kind = 'custom') => ({ id: `f-${kind}`, kind, elements });
+  const one = (el: unknown) => normalizeConfig(cfg([cover(), flow([el])])).blocks![1].elements[0];
+  const ids = (raw: unknown) => normalizeConfig(raw).blocks!.flatMap((b) => b.elements.map((e) => e.id));
+  const m = (id: string, extra: Record<string, unknown> = {}) => ({ id, kind: 'musicToggle', width: 40, ...extra });
+  const n = (id: string, extra: Record<string, unknown> = {}) => ({ id, kind: 'navMenu', ...extra });
+
+  await t.test('keeps valid fields and drops or clamps bad ones', () => {
+    const good = one(m('a', { musicDock: 'topRight', musicShape: 'square', musicIconColor: '#112233', musicBgColor: '#11223380' }));
+    assert.deepStrictEqual(
+      [good.width, good.musicDock, good.musicShape, good.musicIconColor, good.musicBgColor],
+      [40, 'topRight', 'square', '#112233', '#11223380'],
+    );
+    const bad = one(m('a', { width: 500, heightPx: 9, musicDock: 'x', musicShape: 1, musicIconColor: '#11223380', musicBgColor: 'red', interaction: { action: 'openInvitation' } }));
+    assert.deepStrictEqual(
+      [bad.width, bad.heightPx, bad.musicDock, bad.musicShape, bad.musicIconColor, bad.musicBgColor, bad.interaction],
+      [96, undefined, 'inline', 'circle', undefined, undefined, undefined],
+    );
+    assert.strictEqual(one(m('a', { width: 5 })).width, 24);
+    const nav = one(n('a', { navFontSize: 40, navDock: 'left', navLayout: 'row', navTextColor: 'red', navBgColor: '#11223380', navFontFamily: 'COMIC' }));
+    assert.deepStrictEqual(
+      [nav.navFontSize, nav.navDock, nav.navLayout, nav.navTextColor, nav.navBgColor, nav.navFontFamily, nav.navItems],
+      [18, 'bottom', 'row', undefined, '#11223380', undefined, []],
+    );
+  });
+
+  await t.test('cleans the items: at most 8, a missing target is kept, an unknown icon is dropped', () => {
+    const nav = one(n('a', { navItems: [
+      { blockId: 'tidak-ada', label: 'Acara', icon: 'heart' },
+      { blockId: 'x', label: 'Peta', icon: 'star' },
+      { blockId: 'a b', label: 'Buruk' }, { blockId: 'x', label: ' ' }, null, 'x',
+      { blockId: 'x', label: 'L'.repeat(30) },
+    ] }));
+    assert.deepStrictEqual(nav.navItems, [
+      { blockId: 'tidak-ada', label: 'Acara', icon: 'heart' },
+      { blockId: 'x', label: 'Peta' },
+      { blockId: 'x', label: 'L'.repeat(24) },
+    ]);
+    const many = one(n('a', { navItems: Array.from({ length: 12 }, (_, i) => ({ blockId: 'x', label: `${i}` })) }));
+    assert.strictEqual(many.navItems!.length, 8);
+  });
+
+  await t.test('enforces the limits and the placement', () => {
+    assert.deepStrictEqual(ids(cfg([cover([m('1'), n('n0')]), flow([m('2'), n('n1'), m('3'), m('4'), n('n2')])])), ['1', '2', 'n1', '3']);
+    assert.deepStrictEqual(ids(cfg([cover(), flow([m('1'), n('n1')], 'popup'), flow([n('n2')])])), ['n2']);
+  });
+
+  await t.test('revision 1 and legacy ignore both kinds, never as text', () => {
+    assert.deepStrictEqual(ids(cfg([cover(), flow([m('1'), n('n1'), { id: 't', kind: 'text' }])], { renderRevision: 1 })), ['t']);
+    const legacy = normalizeConfig({ version: 1, renderRevision: 2, canvasElements: [m('1'), n('n1'), { id: 't', kind: 'text' }] });
+    assert.deepStrictEqual(legacy.canvasElements!.map((e) => e.id), ['t']);
+  });
+
+  await t.test('is idempotent', () => {
+    const once = normalizeConfig(cfg([cover([m('1')]), flow([m('2', { musicDock: 'topLeft' }), n('n', { navItems: [{ blockId: 'x', label: 'A' }] })])]));
+    assert.deepStrictEqual(normalizeConfig(once), once);
+  });
+});

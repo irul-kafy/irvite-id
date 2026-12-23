@@ -1545,3 +1545,186 @@ describe('widget style (Fase E2)', () => {
     assert.doesNotMatch(styled, /gt-ws/);
   });
 });
+
+describe('built-in music button (pinned before the Fase D3 refactor)', () => {
+  const FAB =
+    '<audio src="/templates/lagu.mp3" loop="" preload="none" aria-hidden="true"></audio>' +
+    '<button id="gt-music-fab" class="gt-fab" type="button" aria-label="Putar musik" title="Putar musik">' +
+    '<svg class="gt-fab__icon" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+    '<circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.3"></circle>' +
+    '<path d="M10 8.5l6 3.5-6 3.5V8.5z" fill="currentColor"></path></svg></button>';
+  const song = { slot: 'music', src: '/templates/lagu.mp3', order: 0, mimeType: 'audio/mpeg' };
+  const page = (config: unknown, withSong: unknown[], extra: Record<string, unknown> = {}) =>
+    render({
+      data: { event: baseEvent, template: { themeCode: 'GENERIC', config, assets: [...assets, ...withSong] }, media: [] },
+      isPreview: true,
+      previewFocus: 'page',
+      ...extra,
+    });
+
+  it('ends the opened page with the audio and the button, in every layout', () => {
+    for (const config of [legacyConfig, blocksConfig([coverBlock]), { ...blocksConfig([coverBlock]), renderRevision: 2 }]) {
+      const html = page(config, [song]);
+      assert.ok(html.endsWith(FAB), html.slice(-900));
+      assert.equal(html.replace(FAB, ''), page(config, []));
+    }
+  });
+
+  it('renders nothing for an empty source or while the cover is closed', () => {
+    assert.doesNotMatch(page(legacyConfig, [{ ...song, src: '' }]), /<audio|gt-music-fab/);
+    const closed = render({
+      data: { event: baseEvent, template: { themeCode: 'GENERIC', config: blocksConfig([coverBlock]), assets: [song] }, media: [] },
+    });
+    assert.doesNotMatch(closed, /<audio|gt-music-fab/);
+  });
+});
+
+describe('music before opening (Fase D3)', () => {
+  const song = { slot: 'music', src: '/templates/lagu.mp3', order: 0, mimeType: 'audio/mpeg' };
+  const page = (extra: Record<string, unknown>, blocks: unknown[] = [coverBlock], props: Record<string, unknown> = {}) =>
+    render({
+      data: {
+        event: baseEvent,
+        template: { themeCode: 'GENERIC', config: { ...blocksConfig(blocks), renderRevision: 2, ...extra }, assets: [song] },
+        media: [],
+      },
+      ...props,
+    });
+  const autoplay = { music: { autoplayOnOpen: true } };
+  const audios = (html: string) => (html.match(/<audio/g) ?? []).length;
+
+  it('autoplay mounts the audio while the cover is closed, without the button', () => {
+    const html = page(autoplay);
+    assert.equal(audios(html), 1);
+    assert.doesNotMatch(html, /gt-music-fab/);
+    assert.equal(audios(page({})), 0);
+  });
+
+  it('a music action on the cover mounts it too', () => {
+    const cover = { ...coverBlock, elements: [textEl('m', { interaction: { action: 'music', musicMode: 'toggle' } })] };
+    const html = page({}, [cover]);
+    assert.equal(audios(html), 1);
+    assert.match(html, /aria-label="Putar atau jeda musik"/);
+  });
+
+  it('an opened page has one audio and the built-in button', () => {
+    const html = page(autoplay, [coverBlock], { isPreview: true, previewFocus: 'page' });
+    assert.equal(audios(html), 1);
+    assert.match(html, /gt-music-fab/);
+  });
+});
+
+describe('menu and music toggle (Fase D3)', () => {
+  const song = { slot: 'music', src: '/templates/lagu.mp3', order: 0, mimeType: 'audio/mpeg' };
+  const nav = (extra: Record<string, unknown> = {}) => ({
+    ...textEl('nav'), kind: 'navMenu', navDock: 'bottom',
+    navItems: [
+      { blockId: 'aa', label: 'Mempelai', icon: 'heart' },
+      { blockId: 'bb', label: 'Lokasi Acara' },
+      { blockId: 'hilang', label: 'Hilang', icon: 'gift' },
+    ],
+    ...extra,
+  });
+  const toggle = (id: string, extra: Record<string, unknown> = {}) => ({ ...textEl(id), kind: 'musicToggle', width: 48, ...extra });
+  const page = (blocks: unknown[], opts: { config?: Record<string, unknown>; noSong?: boolean; props?: Record<string, unknown> } = {}) =>
+    render({
+      data: {
+        event: baseEvent,
+        template: { themeCode: 'GENERIC', config: { ...blocksConfig(blocks), renderRevision: 2, ...opts.config }, assets: opts.noSong ? [] : [song] },
+        media: [],
+      },
+      ...opts.props,
+    });
+  const two = (first: unknown[], second: unknown[] = []) => [
+    coverBlock,
+    { id: 'aa', kind: 'custom', label: 'A', elements: [textEl('ta', { text: 'Satu' }), ...first] },
+    { id: 'bb', kind: 'custom', label: 'B', elements: [textEl('tb', { text: 'Dua' }), ...second] },
+  ];
+  const edit = { isPreview: true, previewFocus: 'page', onSelectLayer: () => undefined };
+  const navHtml = (html: string) => /<nav[\s\S]*?<\/nav>/.exec(html)?.[0] ?? '';
+
+  it('server HTML with a menu and two toggles', () => {
+    const html = page(two([nav(), toggle('inl')], [toggle('dok', { musicDock: 'topRight', musicShape: 'square' })]), {
+      config: { music: { autoplayOnOpen: true } },
+    });
+    matchFixture('blocks-d3-nav-music-rev2-public', html);
+  });
+
+  it('the menu waits, hidden, beside the page while the cover is closed', () => {
+    const html = page(two([nav()]));
+    assert.equal((html.match(/<nav/g) ?? []).length, 1);
+    assert.match(navHtml(html), /^<nav[^>]*aria-label="Menu undangan"[^>]* hidden=""/);
+    assert.ok(html.indexOf('<nav') > html.indexOf('</main>'));
+    assert.match(navHtml(html), /<button type="button"[^>]*aria-label="Lokasi Acara"/);
+    assert.doesNotMatch(html, /aria-current|Hilang/);
+    assert.match(html, /<main class="gt-blocks-column gt-has-nav-bottom"/);
+    assert.match(page(two([nav({ navDock: 'top' })])), /<main class="gt-blocks-column gt-has-nav-top"/);
+    assert.doesNotMatch(navHtml(page(two([nav()]), { props: edit })), / hidden=""/);
+  });
+
+  it('only an item with an icon has an SVG; every item has its label', () => {
+    const [first, second] = navHtml(page(two([nav()]))).split('</button>');
+    assert.match(first, /<svg[^>]*aria-hidden="true"/);
+    assert.match(first, />Mempelai</);
+    assert.doesNotMatch(second, /<svg/);
+    assert.match(second, />Lokasi Acara</);
+  });
+
+  it('without a usable item guests get no menu; the studio shows a placeholder', () => {
+    const empty = two([nav({ navItems: [{ blockId: 'hilang', label: 'X' }] })]);
+    const html = page(empty);
+    assert.doesNotMatch(html, /<nav|gt-has-nav|gt-fixed-layer/);
+    assert.match(navHtml(page(empty, { props: edit })), /Menu kosong/);
+    assert.doesNotMatch(page(empty, { props: { ...edit, interactionsLive: true } }), /<nav/);
+  });
+
+  it('a toggle sits in its section or, docked, outside every section', () => {
+    const inline = page(two([toggle('m')]));
+    assert.ok(inline.indexOf('gt-music-toggle') < inline.indexOf('</main>'));
+    assert.match(inline, /class="gt-music-toggle[^"]*"[^>]*aria-label="Putar musik"/);
+    const docked = page(two([toggle('m', { musicDock: 'bottomLeft' })]));
+    assert.ok(docked.indexOf('gt-music-toggle') > docked.indexOf('</main>'));
+    assert.match(docked, /data-element-id="m"[^>]* hidden=""/);
+  });
+
+  it('a toggle docked on the cover shows over the closed cover', () => {
+    const cover = { ...coverBlock, elements: [toggle('m', { musicDock: 'topLeft' })] };
+    const html = page([cover]);
+    assert.match(html, /gt-fixed-layer--over-cover/);
+    assert.doesNotMatch(html, /data-element-id="m"[^>]* hidden=""/);
+  });
+
+  it('without a song the toggle is absent for guests and dimmed in the studio', () => {
+    for (const musicDock of ['inline', 'topLeft']) {
+      const blocks = two([toggle('m', { musicDock })]);
+      assert.doesNotMatch(page(blocks, { noSong: true }), /gt-music-toggle|gt-fixed-layer|data-element-id="m"/);
+      assert.match(page(blocks, { noSong: true, props: edit }), /gt-music-toggle--dim/);
+    }
+  });
+
+  it('the built-in button leaves only when guests can reach a toggle', () => {
+    const opened = { props: { isPreview: true, previewFocus: 'page' } };
+    const audios = (html: string) => (html.match(/<audio/g) ?? []).length;
+    const reachable = page(two([toggle('m')]), opened);
+    assert.doesNotMatch(reachable, /gt-music-fab/);
+    assert.equal(audios(reachable), 1);
+    const lost = page([{ ...coverBlock, elements: [toggle('m')] }, ...two([]).slice(1)], opened);
+    assert.match(lost, /gt-music-fab/);
+    assert.equal(audios(lost), 1);
+  });
+
+  it('startHidden hides a docked toggle and the menu until something shows them', () => {
+    const blocks = two([nav({ startHidden: true }), toggle('m', { musicDock: 'topLeft', startHidden: true })]);
+    const html = page(blocks, { props: { ...edit, interactionsLive: true } });
+    assert.match(navHtml(html), / hidden=""/);
+    assert.match(html, /data-element-id="m"[^>]* hidden=""/);
+  });
+
+  it('nav-music.css clears the bar and keeps a 44px touch target', () => {
+    const css = readFileSync(path.join(__dirname, 'nav-music.css'), 'utf8');
+    assert.match(css, /env\(safe-area-inset-bottom, 0px\)/);
+    assert.match(css, /scroll-margin-top/);
+    assert.match(css, /44px/);
+    assert.match(css, /:focus-visible/);
+  });
+});

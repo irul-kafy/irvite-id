@@ -12,12 +12,15 @@ import { BlockBackground, type ResolvedVideoAsset } from './BlockBackground';
 import { ElementMotion } from './ElementMotion';
 import { InteractiveElement } from './InteractiveElement';
 import { PopupSheet } from './PopupSheet';
-import { COVER_EXIT_MS, interactionLabel } from './interaction-handlers';
+import { interactionLabel, runCoverOpen } from './interaction-handlers';
 import { coverHasOpener } from './cover-opener';
 import type { NormalizedInteraction } from '../../utils/config-normalizer';
 import { rotatedBounds, type SnapGuide } from './snap-math';
 import { elementHeightPx, measureElementHeights } from './group-drag';
+import { FixedLayer, type DockedToggle } from './FixedLayer';
+import { NAV_BAR_HEIGHT_PX, isFixedLayerElement, resolveNavMenu, type NavTheme } from './nav-model';
 import './blocks.css';
+import './nav-music.css';
 
 /** Pixel transform reported by the studio preview (Task 7). */
 export type ElementTransformPatch = {
@@ -158,6 +161,8 @@ export interface BlocksRendererProps {
   /** 2 = run Gerak animations; 1 (default) renders no motion. */
   renderRevision?: 1 | 2;
   onOpenCover(): void;
+  /** Runs synchronously in the click that opens the cover, before the exit transition (Fase D3). */
+  onOpenCoverStart?(): void;
   /** `openCover` runs the cover exit transition, then `onOpenCover`. */
   renderElement(el: NormalizedBlockElement, openCover: () => void): React.ReactNode;
   /** Widget elements (`kind: 'widget'`); receives the element so widgets can read their settings. */
@@ -201,6 +206,8 @@ export interface BlocksRendererProps {
   onClosePopup?(): void;
   /** Element that opened the popup; focus returns to it on close. */
   popupReturnFocus?: HTMLElement | null;
+  /** Colours the menu derives from, and the font class of its `navFontFamily` (Fase D3). */
+  navTheme?: NavTheme & { fontClass(family: NormalizedBlockElement['navFontFamily']): string };
 }
 
 /**
@@ -208,7 +215,7 @@ export interface BlocksRendererProps {
  * buttons are not wrapped: their own `<button>` keeps the exact old behaviour and markup.
  */
 export function wrappedInteraction(el: NormalizedBlockElement, revision: 1 | 2): NormalizedInteraction | null {
-  if (revision !== 2 || el.kind === 'widget' || el.kind === 'video' || !el.interaction) return null;
+  if (revision !== 2 || el.kind === 'widget' || el.kind === 'video' || isFixedLayerElement(el) || !el.interaction) return null;
   return el.interaction;
 }
 
@@ -218,6 +225,8 @@ interface BlockViewProps extends BlocksRendererProps {
   eagerBackground: boolean;
   hasCover: boolean;
   openCover: () => void;
+  /** A top menu covers the start of the screen: sticky elements stop below it. */
+  belowTopNav?: boolean;
 }
 
 interface MarqueeBox {
@@ -227,12 +236,17 @@ interface MarqueeBox {
   height: number;
 }
 
+function stickyTop(px: number, belowTopNav: boolean): string {
+  return belowTopNav ? `calc(${px + NAV_BAR_HEIGHT_PX}px + env(safe-area-inset-top, 0px))` : `${px}px`;
+}
+
 function BlockView({
   block,
   viewport,
   eagerBackground,
   hasCover,
   openCover,
+  belowTopNav = false,
   renderElement,
   isOpened,
   renderRevision = 1,
@@ -328,7 +342,7 @@ function BlockView({
       const measured = measureElementHeights(section, scale);
       const picked: string[] = [];
       for (const el of block.elements) {
-        if (el.hidden || el.positionMode !== 'free') continue;
+        if (el.hidden || el.positionMode !== 'free' || isFixedLayerElement(el)) continue;
         const h = elementHeightPx(el, measured.get(el.id));
         const aabb = rotatedBounds({ x: el.x, y: el.y, width: el.width, height: h, rotation: el.rotation ?? 0 });
         if (aabb.right >= mLeft && aabb.left <= mRight && aabb.bottom >= mTop && aabb.top <= mBottom) {
@@ -346,7 +360,7 @@ function BlockView({
   const flow: React.ReactNode[] = [];
   const free: React.ReactNode[] = [];
   for (const el of block.elements) {
-    if (el.hidden) continue;
+    if (el.hidden || isFixedLayerElement(el)) continue;
     const rawContent = renderElement(el, openCover);
     if (rawContent === null || rawContent === undefined || rawContent === false) continue;
     const motion = (
@@ -423,7 +437,7 @@ function BlockView({
           marginTop: `${el.marginTopPx * scale}px`,
           marginBottom: `${el.marginBottomPx * scale}px`,
           position: el.positionMode === 'sticky' ? 'sticky' : undefined,
-          top: el.positionMode === 'sticky' ? `${el.stickyTopPx ?? 0}px` : undefined,
+          top: el.positionMode === 'sticky' ? stickyTop(el.stickyTopPx ?? 0, belowTopNav) : undefined,
           zIndex: el.zIndex,
           opacity: el.opacity,
         }}
@@ -528,6 +542,7 @@ export function BlocksRenderer(props: BlocksRendererProps) {
     blocks,
     isOpened,
     onOpenCover,
+    onOpenCoverStart,
     themeBackground,
     isPreview,
     scrollToBlockId,
@@ -542,12 +557,8 @@ export function BlocksRenderer(props: BlocksRendererProps) {
   const [exiting, setExiting] = useState(false);
 
   const openCover = useCallback(() => {
-    setExiting(true);
-    setTimeout(() => {
-      onOpenCover();
-      setExiting(false);
-    }, COVER_EXIT_MS);
-  }, [onOpenCover]);
+    runCoverOpen({ start: onOpenCoverStart, setExiting, opened: onOpenCover });
+  }, [onOpenCover, onOpenCoverStart]);
 
   useEffect(() => {
     if (!scrollToBlockId) return;
@@ -583,6 +594,17 @@ export function BlocksRenderer(props: BlocksRendererProps) {
   const coverNeedsDarkBackdrop = (cover?.background?.type ?? 'none') === 'none' && !props.fallbackCoverImage;
   const coverBackdrop = coverNeedsDarkBackdrop ? LEGACY_COVER_BACKDROP : themeBackground;
 
+  // Fase D3: the menu and docked music buttons, drawn beside the page (see FixedLayer).
+  const menu = resolveNavMenu(blocks, { isPreview, editing });
+  const toggles: DockedToggle[] = visible.flatMap((block) =>
+    block.elements
+      .filter((el) => el.kind === 'musicToggle' && !el.hidden && isFixedLayerElement(el))
+      .map((el) => ({ el, fromCover: block.kind === 'cover', content: props.renderElement(el, openCover) }))
+      .filter((t) => Boolean(t.content)),
+  );
+  const coverClosed = Boolean(cover) && !isOpened;
+  const navDock = menu?.el.navDock ?? 'bottom';
+
   return (
     <>
       {cover && !isOpened && (
@@ -612,7 +634,7 @@ export function BlocksRenderer(props: BlocksRendererProps) {
         </div>
       )}
       <main
-        className="gt-blocks-column"
+        className={`gt-blocks-column${menu ? ` gt-has-nav-${navDock}` : ''}`}
         style={{ maxWidth: `${BLOCK_LIMITS.desktopColumnMax}px`, backgroundColor: themeBackground }}
       >
         {rest.map((block) => (
@@ -624,6 +646,7 @@ export function BlocksRenderer(props: BlocksRendererProps) {
             eagerBackground={block.id === eagerBlockId}
             hasCover={Boolean(cover)}
             openCover={openCover}
+            belowTopNav={menu !== null && navDock === 'top'}
           />
         ))}
         {editedPopup && (
@@ -646,6 +669,23 @@ export function BlocksRenderer(props: BlocksRendererProps) {
           </div>
         )}
       </main>
+      <FixedLayer
+        menu={menu}
+        toggles={toggles}
+        order={rest.map((b) => b.id)}
+        theme={props.navTheme ?? { primaryColor: '#111827', backgroundColor: themeBackground }}
+        fontClass={props.navTheme?.fontClass(menu?.el.navFontFamily) ?? ''}
+        editing={editing}
+        coverClosed={coverClosed}
+        popupOpen={Boolean(sheetPopup)}
+        selectedIds={selectedIds}
+        hiddenElementIds={props.hiddenElementIds}
+        onSelectLayer={props.onSelectLayer}
+        onNavigate={(el, blockId, trigger) =>
+          props.onInteraction?.(el, { action: 'jumpToBlock', blockId }, { openCover, coverClosed, trigger })
+        }
+        startHiddenBadge={<StartHiddenBadge />}
+      />
       {sheetPopup && (
         <PopupSheet
           block={sheetPopup}

@@ -24,7 +24,9 @@ export type ElementPresetKind =
   | 'guestQr'
   | 'rsvp'
   | 'gallery'
-  | 'eventDetails';
+  | 'eventDetails'
+  | 'musicToggle'
+  | 'navMenu';
 
 export const BASIC_PRESET_KINDS: readonly ElementPresetKind[] = [
   'text',
@@ -61,6 +63,8 @@ export const ELEMENT_PRESET_LABELS: Record<ElementPresetKind, string> = {
   rsvp: 'RSVP',
   gallery: 'Galeri',
   eventDetails: 'Detail acara',
+  musicToggle: 'Musik',
+  navMenu: 'Menu',
 };
 
 /** Widget key of a data preset; undefined for presets that are not widgets. */
@@ -110,6 +114,11 @@ function freeSpec(kind: ElementPresetKind, theme: ThemeColors): FreeSpec {
         gradient: { from: theme.primaryColor, to: theme.backgroundColor, angle: 180 },
         opacity: 0.6,
       };
+    case 'musicToggle':
+      return { kind: 'musicToggle', width: 48, musicDock: 'inline', musicShape: 'circle' };
+    case 'navMenu':
+      // Items are seeded by the caller from the template's blocks. No colours: the renderer derives readable ones.
+      return { kind: 'navMenu', width: BLOCK_LIMITS.refWidth, navDock: 'bottom', navLayout: 'column', navFontSize: 12, navItems: [] };
     case 'video':
       // 16:9 at the placement width; the studio passes the real aspect when it knows it.
       return { kind: 'video', width: 240, heightPx: 135, videoAssetOrder: 0, videoMode: 'autoplay', videoFit: 'cover' };
@@ -149,6 +158,22 @@ export function createElementPreset(
       ...(kind === 'gallery' ? { galleryLayout: 'grid2' as const } : {}),
       enterTrigger: 'off',
       animation: 'none',
+    };
+  }
+
+  if (kind === 'navMenu') {
+    // Drawn in the fixed layer, so it has no place in the block and no entrance or loop animation.
+    return {
+      ...freeSpec(kind, theme),
+      id: newId('el'),
+      label,
+      scope: 'page',
+      positionMode: 'free',
+      x: 0,
+      y: 0,
+      anchorY: 'top',
+      zIndex: DEFAULT_Z_INDEX,
+      opacity: 1,
     };
   }
 

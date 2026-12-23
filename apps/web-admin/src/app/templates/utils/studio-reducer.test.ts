@@ -723,3 +723,38 @@ test('rev 1 keeps Detail Acara protected', () => {
   const s = run(noDetails, { type: 'addBlock', kind: 'eventDetails' });
   assert.deepStrictEqual(s.snapshot.config.blocks!.find((b) => b.kind === 'eventDetails')!.elements, []);
 });
+
+// ── Music button size stays 24..96 (Fase D3 fix wave) ──
+
+function withMusic(): StudioState {
+  const music = el('m1', { kind: 'musicToggle', width: 48, musicDock: 'inline', musicShape: 'circle' });
+  const config = {
+    version: 1,
+    layoutMode: 'blocks',
+    renderRevision: 2,
+    blocks: [blk('cover', 'cover'), blk('b1', 'custom', [music, el('t1', { width: 100 })])],
+  } as unknown as TemplateConfigV1;
+  return createStudioState({ name: 'T', config });
+}
+const widthOf = (s: StudioState, id: string) => find(s, 'b1').elements.find((e) => e.id === id)!.width;
+
+test('canvas resize of a music button is clamped to 24..96 (single and multi transform)', () => {
+  let s = withMusic();
+  s = run(s, previewTransformAction('b1', 'm1', { width: 150 }));
+  assert.strictEqual(widthOf(s, 'm1'), 96);
+  s = run(s, previewTransformAction('b1', 'm1', { width: 5 }));
+  assert.strictEqual(widthOf(s, 'm1'), 24);
+  s = run(s, { type: 'updateElements', blockId: 'b1', fromPreview: true, patches: [{ elementId: 'm1', patch: { width: 400 } }, { elementId: 't1', patch: { width: 400 } }] });
+  assert.strictEqual(widthOf(s, 'm1'), 96);
+  assert.strictEqual(widthOf(s, 't1'), 400);
+});
+
+test('an inspector width patch of a music button is clamped too, other kinds untouched', () => {
+  let s = withMusic();
+  s = run(s, { type: 'updateElement', blockId: 'b1', elementId: 'm1', patch: { width: 200 } });
+  assert.strictEqual(widthOf(s, 'm1'), 96);
+  s = run(s, { type: 'updateElement', blockId: 'b1', elementId: 'm1', patch: { width: 60 } });
+  assert.strictEqual(widthOf(s, 'm1'), 60);
+  s = run(s, { type: 'updateElement', blockId: 'b1', elementId: 't1', patch: { width: 500 } });
+  assert.strictEqual(widthOf(s, 't1'), 500);
+});

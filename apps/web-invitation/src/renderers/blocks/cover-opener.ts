@@ -6,7 +6,7 @@ import type { NormalizedBlock } from '../../utils/config-normalizer';
  * showable when it is rendered, sits in a reachable block and is either visible at load or a showable
  * toggle trigger lists it. Port of `guestReachability` in web-admin `persiapan-checks.ts`.
  */
-function showableFrom(blocks: readonly NormalizedBlock[], startIds: Iterable<string>): Set<string> {
+export function showableFrom(blocks: readonly NormalizedBlock[], startIds: Iterable<string>): Set<string> {
   const popupIds = new Set(blocks.filter((b) => b.kind === 'popup' && !b.hidden).map((b) => b.id));
   const reachable = new Set(startIds);
   const showable = new Set<string>();

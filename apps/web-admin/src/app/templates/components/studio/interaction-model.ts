@@ -2,6 +2,7 @@ import type {
   CanvasElement,
   ElementInteraction,
   InteractionAction,
+  MusicMode,
   PressEffect,
   PressStyle,
   TemplateConfigV1,
@@ -30,6 +31,7 @@ const PARAMS_BY_ACTION: Record<InteractionAction, readonly ParamKey[]> = {
   addToCalendar: [],
   openPopup: ['popupBlockId'],
   toggleElements: ['targetIds'],
+  music: [],
 };
 
 const ACTION_OPTIONS: ReadonlyArray<{ id: InteractionChoice; label: string }> = [
@@ -44,6 +46,13 @@ const ACTION_OPTIONS: ReadonlyArray<{ id: InteractionChoice; label: string }> = 
   { id: 'addToCalendar', label: 'Tambah ke kalender' },
   { id: 'openPopup', label: 'Buka popup' },
   { id: 'toggleElements', label: 'Tampilkan/sembunyikan elemen' },
+  { id: 'music', label: 'Putar atau jeda musik' },
+];
+
+export const MUSIC_MODE_OPTIONS: ReadonlyArray<{ id: MusicMode; label: string }> = [
+  { id: 'play', label: 'Putar' },
+  { id: 'pause', label: 'Jeda' },
+  { id: 'toggle', label: 'Putar atau jeda' },
 ];
 
 export const PRESS_OPTIONS: ReadonlyArray<{ id: PressStyle; label: string }> = [
@@ -73,11 +82,12 @@ export const ACTION_HELP: Record<InteractionChoice, string> = {
   addToCalendar: 'Mengunduh jadwal acara ke kalender tamu.',
   openPopup: 'Membuka popup di atas undangan.',
   toggleElements: 'Menampilkan atau menyembunyikan elemen yang dipilih.',
+  music: 'Memutar, menjeda, atau membalik status musik latar.',
 };
 
-/** Interactions never go on widgets (own controls) or videos (own play button). */
+/** Interactions never go on widgets (own controls), videos (own play button), menus, or music toggles. */
 export function interactionAllowed(el: CanvasElement): boolean {
-  return el.kind !== 'widget' && el.kind !== 'video';
+  return el.kind !== 'widget' && el.kind !== 'video' && el.kind !== 'navMenu' && el.kind !== 'musicToggle';
 }
 
 /** Action choices for one element; "Perbesar foto" only for photo frames. */
@@ -105,6 +115,9 @@ export function interactionPatch(
     }
     const v = merged[key];
     if (typeof v === 'string' && v !== '') out[key] = v;
+  }
+  if (action === 'music') {
+    out.musicMode = change.musicMode ?? (current?.action === 'music' ? current.musicMode : undefined) ?? 'toggle';
   }
   if (merged.press && merged.press !== 'none') out.press = merged.press;
   if (merged.pressEffect && merged.pressEffect !== 'none') out.pressEffect = merged.pressEffect;

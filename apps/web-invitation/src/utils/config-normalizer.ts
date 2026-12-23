@@ -8,6 +8,13 @@ import type {
   CanvasWidgetKey,
   GalleryAspect,
   GalleryLayout,
+  MusicDock,
+  MusicMode,
+  MusicShape,
+  NavDock,
+  NavIcon,
+  NavItem,
+  NavLayout,
   StudioBlockKind,
 } from "../preview/preview-types";
 import { isOrnamentLibraryKey } from "../renderers/blocks/ornament-library";
@@ -271,11 +278,34 @@ export interface NormalizedCanvasElement {
   shapeKind?: CanvasElement["shapeKind"];
   fillColor?: string;
   gradient?: CanvasElement["gradient"];
+  /** Fase D3, musicToggle (revision 2). The size is `width` (24..96 px). Default `inline`. */
+  musicDock?: MusicDock;
+  musicShape?: MusicShape;
+  /** #RRGGBB */
+  musicIconColor?: string;
+  /** #RRGGBB or #RRGGBBAA */
+  musicBgColor?: string;
+  /** Fase D3, navMenu (revision 2, one per template): at most 8 items. */
+  navItems?: NormalizedNavItem[];
+  navDock?: NavDock;
+  navLayout?: NavLayout;
+  /** #RRGGBB */
+  navTextColor?: string;
+  /** #RRGGBB */
+  navActiveColor?: string;
+  /** #RRGGBB or #RRGGBBAA */
+  navBgColor?: string;
+  navFontFamily?: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
+  /** 10..18 */
+  navFontSize?: number;
 }
+
+export type NormalizedNavItem = NavItem;
 
 export type InteractionAction =
   | 'openInvitation' | 'jumpToBlock' | 'openLink' | 'whatsapp' | 'maps' | 'copyText' | 'zoomPhoto' | 'addToCalendar'
-  | 'openPopup' | 'toggleElements';
+  | 'openPopup' | 'toggleElements' | 'music';
+export type { MusicMode };
 export type PressStyle = 'none' | 'shrink' | 'brighten' | 'shadow';
 export type PressEffect = 'none' | 'shake' | 'pulse' | 'spin' | 'bounce';
 export interface NormalizedInteraction {
@@ -288,6 +318,7 @@ export interface NormalizedInteraction {
   message?: string;
   query?: string;
   text?: string;
+  musicMode?: MusicMode;
   press?: PressStyle;
   pressEffect?: PressEffect;
 }
@@ -343,6 +374,8 @@ export interface NormalizedTemplateConfig {
   animatedLayers?: NormalizedAnimatedLayerConfig[];
   canvasElements?: NormalizedCanvasElement[];
   sampleData?: NormalizedTemplateSampleData;
+  /** Revision 2 blocks only (Fase D3); present only when autoplay is on. */
+  music?: { autoplayOnOpen: true };
 }
 
 function clampNum(val: unknown, min: number, max: number, fallback: number): number {
@@ -377,7 +410,7 @@ const BLOCK_KINDS: readonly StudioBlockKind[] = [
   "location", "rsvp", "guestQr", "gift", "wishes", "closing", "popup",
 ];
 const ELEMENT_KINDS: readonly CanvasElementKind[] = [
-  "text", "photoFrame", "button", "divider", "ornament", "widget", "shape", "gradientOverlay", "video",
+  "text", "photoFrame", "button", "divider", "ornament", "widget", "shape", "gradientOverlay", "video", "musicToggle", "navMenu",
 ];
 const BINDING_KEYS: readonly CanvasBindingKey[] = [
   "none", "coupleTitle", "partnerOneName", "partnerTwoName", "eventDate", "eventTime",
@@ -538,8 +571,9 @@ function normalizeBlockOverlay(val: unknown): BlockBackground["overlay"] {
 
 const INTERACTION_ACTIONS: readonly InteractionAction[] = [
   "openInvitation", "jumpToBlock", "openLink", "whatsapp", "maps", "copyText", "zoomPhoto", "addToCalendar",
-  "openPopup", "toggleElements",
+  "openPopup", "toggleElements", "music",
 ];
+const MUSIC_MODES: readonly MusicMode[] = ["play", "pause", "toggle"];
 const PRESS_STYLES: readonly PressStyle[] = ["none", "shrink", "brighten", "shadow"];
 const PRESS_EFFECTS: readonly PressEffect[] = ["none", "shake", "pulse", "spin", "bounce"];
 const PHONE_RAW_PATTERN = /^[0-9+()\-\s]{6,25}$/;
@@ -555,10 +589,13 @@ function optStrWhole(val: unknown, max: number): string | undefined {
   return last >= 0xd800 && last <= 0xdbff ? s.slice(0, -1) : s;
 }
 
+const isNavMusicKind = (kind: unknown): boolean => kind === "musicToggle" || kind === "navMenu";
+
 /** Never throws: anything invalid for this element kind yields undefined (no interaction). */
-export function normalizeInteraction(raw: unknown, kind: string): NormalizedInteraction | undefined {
+export function normalizeInteraction(raw: unknown, kind: string, revision: 1 | 2 = 2): NormalizedInteraction | undefined {
   // Video has its own play control: a wrapper around it would nest interactive elements.
-  if (!isRecord(raw) || kind === "widget" || kind === "video") return undefined;
+  // A menu and a music toggle are controls themselves.
+  if (!isRecord(raw) || kind === "widget" || kind === "video" || isNavMusicKind(kind)) return undefined;
   const action = optOneOf(raw.action, INTERACTION_ACTIONS);
   if (!action) return undefined;
   if (action === "zoomPhoto" && kind !== "photoFrame") return undefined;
@@ -596,6 +633,10 @@ export function normalizeInteraction(raw: unknown, kind: string): NormalizedInte
     const text = optStrWhole(raw.text, 500);
     if (!text || !text.trim()) return undefined;
     out.text = text;
+  } else if (action === "music") {
+    const musicMode = optOneOf(raw.musicMode, MUSIC_MODES);
+    if (!musicMode || revision !== 2) return undefined;
+    out.musicMode = musicMode;
   }
   const press = optOneOf(raw.press, PRESS_STYLES);
   if (press) out.press = press;
@@ -604,8 +645,8 @@ export function normalizeInteraction(raw: unknown, kind: string): NormalizedInte
   return out;
 }
 
-function interactionField(raw: unknown, kind: string): { interaction?: NormalizedInteraction } {
-  const interaction = normalizeInteraction(raw, kind);
+function interactionField(raw: unknown, kind: string, revision: 1 | 2): { interaction?: NormalizedInteraction } {
+  const interaction = normalizeInteraction(raw, kind, revision);
   return interaction ? { interaction } : {};
 }
 
@@ -652,6 +693,59 @@ function widgetStyleField(
   return Object.keys(kept).length > 0 ? { widgetStyle: kept } : {};
 }
 
+const MUSIC_TOGGLE_LIMITS = { max: 3, sizeMin: 24, sizeMax: 96, sizeDefault: 48 } as const;
+const NAV_LIMITS = { maxItems: 8, maxLabel: 24, fontMin: 10, fontMax: 18, fontDefault: 12 } as const;
+const MUSIC_DOCKS: readonly MusicDock[] = ["inline", "topLeft", "topRight", "bottomLeft", "bottomRight"];
+const MUSIC_SHAPES: readonly MusicShape[] = ["circle", "square", "none"];
+const NAV_DOCKS: readonly NavDock[] = ["top", "bottom"];
+const NAV_LAYOUTS: readonly NavLayout[] = ["row", "column"];
+const NAV_ICONS: readonly NavIcon[] = [
+  "home", "heart", "calendar", "pin", "photo", "message", "gift", "music", "users", "info",
+];
+
+/** Drops malformed items and unknown icons. A target that does not exist is kept: the renderer skips it. */
+function normalizeNavItems(raw: unknown): NormalizedNavItem[] {
+  if (!Array.isArray(raw)) return [];
+  const items: NormalizedNavItem[] = [];
+  for (const item of raw) {
+    if (items.length >= NAV_LIMITS.maxItems) break;
+    if (!isRecord(item) || typeof item.blockId !== "string" || !ID_REF_PATTERN.test(item.blockId)) continue;
+    const label = optStrWhole(item.label, NAV_LIMITS.maxLabel);
+    if (!label || !label.trim()) continue;
+    const icon = optOneOf(item.icon, NAV_ICONS);
+    items.push({ blockId: item.blockId, label, ...(icon ? { icon } : {}) });
+  }
+  return items;
+}
+
+/** Fase D3 fields. Spread last: a toggle is square, so its size replaces `width` and `heightPx`. */
+function navMusicFields(item: Record<string, unknown>, kind: CanvasElementKind): Partial<NormalizedBlockElement> {
+  if (kind === "musicToggle") {
+    const { sizeMin, sizeMax, sizeDefault } = MUSIC_TOGGLE_LIMITS;
+    return {
+      width: clampNum(item.width, sizeMin, sizeMax, sizeDefault),
+      heightPx: undefined,
+      musicDock: oneOf(item.musicDock, MUSIC_DOCKS, "inline"),
+      musicShape: oneOf(item.musicShape, MUSIC_SHAPES, "circle"),
+      musicIconColor: hexOrUndef(item.musicIconColor),
+      musicBgColor: hexAlphaOrUndef(item.musicBgColor),
+    };
+  }
+  if (kind === "navMenu") {
+    return {
+      navItems: normalizeNavItems(item.navItems),
+      navDock: oneOf(item.navDock, NAV_DOCKS, "bottom"),
+      navLayout: oneOf(item.navLayout, NAV_LAYOUTS, "column"),
+      navTextColor: hexOrUndef(item.navTextColor),
+      navActiveColor: hexOrUndef(item.navActiveColor),
+      navBgColor: hexAlphaOrUndef(item.navBgColor),
+      navFontFamily: optOneOf(item.navFontFamily, ["heading", "body", "INTER", "PLAYFAIR_DISPLAY", "LORA", "MONTSERRAT"] as const),
+      navFontSize: clampNum(item.navFontSize, NAV_LIMITS.fontMin, NAV_LIMITS.fontMax, NAV_LIMITS.fontDefault),
+    };
+  }
+  return {};
+}
+
 function normalizeBlockElement(
   item: Record<string, unknown>,
   index: number,
@@ -659,6 +753,7 @@ function normalizeBlockElement(
 ): NormalizedBlockElement | null {
   if (typeof item.kind !== "string" || !(ELEMENT_KINDS as readonly string[]).includes(item.kind)) return null;
   const kind = item.kind as CanvasElementKind;
+  if (isNavMusicKind(kind) && revision !== 2) return null;
   let widgetKey: CanvasWidgetKey | undefined;
   if (kind === "widget") {
     if (typeof item.widgetKey !== "string" || !(WIDGET_KEYS as readonly string[]).includes(item.widgetKey)) return null;
@@ -701,7 +796,7 @@ function normalizeBlockElement(
     videoMode: optOneOf(item.videoMode, ["autoplay", "tap"] as const),
     videoFit: optOneOf(item.videoFit, ["cover", "contain"] as const),
     buttonAction: oneOf(item.buttonAction, ["open-cover", "scroll-rsvp", "scroll-map", "none"] as const, "none"),
-    ...interactionField(item.interaction, kind),
+    ...interactionField(item.interaction, kind, revision),
     ...(revision === 2 && item.startHidden === true ? { startHidden: true } : {}),
     fontFamily: oneOf(item.fontFamily, ["heading", "body", "INTER", "PLAYFAIR_DISPLAY", "LORA", "MONTSERRAT"] as const, "body"),
     fontSizePx: clampNum(item.fontSizePx, fontSizeLimits(revision).min, fontSizeLimits(revision).max, 16),
@@ -747,6 +842,7 @@ function normalizeBlockElement(
     shapeKind: typeof item.shapeKind === "string" ? oneOf(item.shapeKind, ["rect", "circle", "arch"] as const, "rect") : undefined,
     fillColor: hexOrUndef(item.fillColor),
     gradient: normalizeGradient(item.gradient),
+    ...navMusicFields(item, kind),
   };
 }
 
@@ -780,6 +876,8 @@ function normalizeBlocks(raw: unknown[], revision: 1 | 2): NormalizedBlock[] {
   const blocks: NormalizedBlock[] = [];
   let total = 0;
   const seenWidgets = new Set<string>();
+  let toggleCount = 0;
+  let navCount = 0;
 
   const build = (p: { block: Record<string, unknown>; kind: StudioBlockKind } | null, i: number): NormalizedBlock => {
     const src = p?.block ?? {};
@@ -800,6 +898,8 @@ function normalizeBlocks(raw: unknown[], revision: 1 | 2): NormalizedBlock[] {
           if (seenWidgets.has(key)) continue;
           seenWidgets.add(key);
         }
+        if (normalized.kind === "musicToggle" && (kind === "popup" || ++toggleCount > MUSIC_TOGGLE_LIMITS.max)) continue;
+        if (normalized.kind === "navMenu" && (kind === "popup" || kind === "cover" || ++navCount > 1)) continue;
         elements.push(normalized);
         total++;
       }
@@ -1024,7 +1124,7 @@ export function normalizeConfig(rawConfig: unknown): NormalizedTemplateConfig {
 
   if (Array.isArray(rawConfig.canvasElements)) {
     config.canvasElements = rawConfig.canvasElements
-      .filter((item): item is Record<string, unknown> => isRecord(item) && typeof item.id === "string")
+      .filter((item): item is Record<string, unknown> => isRecord(item) && typeof item.id === "string" && !isNavMusicKind(item.kind))
       .slice(0, 40)
       .map((item) => ({
         id: String(item.id).slice(0, 64),
@@ -1082,6 +1182,9 @@ export function normalizeConfig(rawConfig: unknown): NormalizedTemplateConfig {
   if (rawConfig.layoutMode === "blocks" && Array.isArray(rawConfig.blocks)) {
     config.layoutMode = "blocks";
     config.blocks = normalizeBlocks(rawConfig.blocks, config.renderRevision);
+    if (config.renderRevision === 2 && isRecord(rawConfig.music) && rawConfig.music.autoplayOnOpen === true) {
+      config.music = { autoplayOnOpen: true };
+    }
   }
 
   return config;

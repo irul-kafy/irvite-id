@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BLOCK_LIMITS } from '../../utils/config-normalizer';
 import { autoDesignHeightPx } from './block-layout';
+import { isFixedLayerElement } from './nav-model';
 import { StartHiddenBadge } from './BlocksRenderer';
 import { clampFontSize } from './text-style';
 import type { ElementTransformEntry, ElementTransformPatch, FreeElementBoxProps } from './BlocksRenderer';
@@ -275,7 +276,7 @@ export function InteractiveBlockElementBox({
     }));
 
     const siblings: BoxRect[] = block.elements
-      .filter((el) => el.positionMode === 'free' && !el.hidden && !movingIdSet.has(el.id))
+      .filter((el) => el.positionMode === 'free' && !el.hidden && !isFixedLayerElement(el) && !movingIdSet.has(el.id))
       .map((el) => ({
         x: el.x,
         y: el.y,

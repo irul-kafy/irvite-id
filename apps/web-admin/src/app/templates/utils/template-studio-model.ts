@@ -118,7 +118,9 @@ export type CanvasElementKind =
   | 'widget'
   | 'shape'
   | 'gradientOverlay'
-  | 'video';
+  | 'video'
+  | 'musicToggle'
+  | 'navMenu';
 
 export type CanvasBindingKey =
   | 'none'
@@ -154,9 +156,28 @@ export type InteractionAction =
   | 'zoomPhoto'
   | 'addToCalendar'
   | 'openPopup'
-  | 'toggleElements';
+  | 'toggleElements'
+  | 'music';
 export type PressStyle = 'none' | 'shrink' | 'brighten' | 'shadow';
 export type PressEffect = 'none' | 'shake' | 'pulse' | 'spin' | 'bounce';
+
+/** Fase D3: what a `music` action does to the background music. */
+export type MusicMode = 'play' | 'pause' | 'toggle';
+/** Fase D3 musicToggle: `inline` sits in its block, the others stick to a screen corner. */
+export type MusicDock = 'inline' | 'topLeft' | 'topRight' | 'bottomLeft' | 'bottomRight';
+export type MusicShape = 'circle' | 'square' | 'none';
+export type NavIcon = 'home' | 'heart' | 'calendar' | 'pin' | 'photo' | 'message' | 'gift' | 'music' | 'users' | 'info';
+export type NavDock = 'top' | 'bottom';
+/** One item: `column` = icon above the label, `row` = icon beside it. The bar itself is always horizontal. */
+export type NavLayout = 'row' | 'column';
+
+/** One navMenu item. `blockId` is only a reference: a missing target is kept and raises a warning. */
+export interface NavItem {
+  blockId: string;
+  /** 1 to 24 characters */
+  label: string;
+  icon?: NavIcon;
+}
 
 /** One click action plus press style on an element (Fase D1); blocks mode only, never on widgets. */
 export interface ElementInteraction {
@@ -173,6 +194,8 @@ export interface ElementInteraction {
   text?: string;
   press?: PressStyle;
   pressEffect?: PressEffect;
+  /** music: required once the action is chosen (Fase D3). */
+  musicMode?: MusicMode;
 }
 
 /** Optional look of one data widget (Fase E2); revision 2 blocks mode, never on gallery. Same shape as the API DTO. */
@@ -217,6 +240,26 @@ export interface CanvasElement {
   widgetKey?: CanvasWidgetKey;
   /** Fase E2: optional widget look (revision 2, data widgets except gallery). */
   widgetStyle?: WidgetStyle;
+  /** Fase D3, musicToggle (revision 2). The size is `width` (24..96 px). Default `inline`. */
+  musicDock?: MusicDock;
+  musicShape?: MusicShape;
+  /** #RRGGBB */
+  musicIconColor?: string;
+  /** #RRGGBB or #RRGGBBAA */
+  musicBgColor?: string;
+  /** Fase D3, navMenu (revision 2, one per template): at most 8 items; may be empty or absent while unfinished. */
+  navItems?: NavItem[];
+  navDock?: NavDock;
+  navLayout?: NavLayout;
+  /** #RRGGBB */
+  navTextColor?: string;
+  /** #RRGGBB */
+  navActiveColor?: string;
+  /** #RRGGBB or #RRGGBBAA */
+  navBgColor?: string;
+  navFontFamily?: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
+  /** 10..18 */
+  navFontSize?: number;
   assetOrder?: number;
   /** Ornament only: built-in library ornament key (`^[a-z0-9-]{1,60}$`, from the manifest); replaces assetOrder. */
   libraryKey?: string;
@@ -318,6 +361,13 @@ export interface TemplateConfigV1 {
   renderRevision?: 1 | 2;
   blocks?: StudioBlock[];
   sampleData?: TemplateSampleData;
+  /** Fase D3: music options, revision 2 blocks only. Absent means autoplay off. */
+  music?: TemplateMusicOptions;
+}
+
+export interface TemplateMusicOptions {
+  /** Start the music when the guest presses Buka Undangan. Default off. */
+  autoplayOnOpen?: boolean;
 }
 
 export interface EditorSnapshot {

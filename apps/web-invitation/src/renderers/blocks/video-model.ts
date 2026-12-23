@@ -142,3 +142,23 @@ export function videoSoundReducer(
       return { state, music: 'none' };
   }
 }
+
+/** Selector of the videos on the closed cover; the cover stays mounted for its exit animation. */
+export const COVER_VIDEO_SELECTOR = '.gt-blocks-cover video';
+
+/**
+ * Pauses every `tap` video that plays with sound on the cover (muted background videos are left alone), so
+ * the music that starts when the invitation opens never overlaps it. The video's own pause event hands the
+ * sound back through `videoSoundReducer`. Returns how many it paused.
+ */
+export function pauseSoundingCoverVideos(
+  root: { querySelectorAll(selector: string): ArrayLike<Pick<HTMLVideoElement, 'paused' | 'muted' | 'pause'>> },
+): number {
+  let paused = 0;
+  for (const video of Array.from(root.querySelectorAll(COVER_VIDEO_SELECTOR))) {
+    if (video.paused || video.muted) continue;
+    video.pause();
+    paused += 1;
+  }
+  return paused;
+}

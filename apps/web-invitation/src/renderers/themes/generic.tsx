@@ -5,6 +5,7 @@ import type { PublicInvitationResponse } from '../../types/public-invitation';
 import {
   normalizeConfig,
   popupBlockIds,
+  type MusicMode,
   type NormalizedAnimatedLayerConfig,
   type NormalizedBlockElement,
   type NormalizedCanvasElement,
@@ -54,6 +55,7 @@ import {
   openPopupState,
   keepValidOpenPopup,
   openUrlInNewTab,
+  prefersReducedMotion,
   runInteraction,
   scrollToBlock,
   toggleElementIds,
@@ -65,10 +67,13 @@ import { galleryMediaPhotos, galleryPhotosFor, gallerySettings } from '../blocks
 import { LazyVideo } from '../blocks/LazyVideo';
 import { fontWeightCss, textStyleCss } from '../blocks/text-style';
 import { resolveWidgetStyle, widgetStyleProps, type WidgetStyleContext } from '../blocks/widget-style';
+import { MusicGlyph, MusicToggle } from '../blocks/MusicToggle';
+import { hasShownMusicToggle, resolveNavMenu } from '../blocks/nav-model';
+import { needsEarlyAudio, runMusicMode, shouldAutoplayMusic, useBackgroundMusic, type BackgroundMusic } from '../blocks/use-background-music';
 import {
   INITIAL_VIDEO_SOUND,
   lazyVideoKey,
-  shouldReportMusicPlayFailure,
+  pauseSoundingCoverVideos,
   videoBoxStyle,
   videoSoundReducer,
   type VideoSoundEvent,
@@ -662,44 +667,25 @@ interface MusicControl {
   resume(): void;
 }
 
+/** The background music element. One per page: in `MusicFab`, or earlier in the tree (`needsEarlyAudio`). */
+function MusicAudio({ src, attach }: { src: string; attach: BackgroundMusic['audioRef'] }) {
+  return <audio ref={attach} src={src} loop preload="none" aria-hidden="true" />;
+}
+
 function MusicFab({
   audioSrc,
-  controlRef,
+  music,
+  renderAudio = true,
   onUserToggle,
 }: {
   audioSrc?: string;
-  controlRef?: React.MutableRefObject<MusicControl | null>;
+  music: BackgroundMusic;
+  /** False when the page already holds the `<audio>` (see `needsEarlyAudio`). */
+  renderAudio?: boolean;
   /** The user pressed the button: their choice wins over a resume after a video. */
   onUserToggle?: () => void;
 }) {
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [playing, setPlaying] = useState(false);
-  // Bumped on every play or pause request; a play that resolves after a newer request is stale.
-  const requestRef = useRef(0);
-
-  useEffect(() => {
-    if (!controlRef) return;
-    controlRef.current = {
-      isPlaying: () => Boolean(audioRef.current && !audioRef.current.paused),
-      pause: () => {
-        requestRef.current += 1;
-        audioRef.current?.pause();
-        setPlaying(false);
-      },
-      resume: () => {
-        const request = ++requestRef.current;
-        audioRef.current
-          ?.play()
-          .then(() => {
-            if (request === requestRef.current) setPlaying(true);
-          })
-          .catch(() => undefined);
-      },
-    };
-    return () => {
-      controlRef.current = null;
-    };
-  }, [controlRef]);
+  const { playing, toggle: toggleMusic } = music;
   const [toastMsg, setToastMsg] = useState('');
   const [toastVisible, setToastVisible] = useState(false);
 
@@ -710,29 +696,19 @@ function MusicFab({
   }, []);
 
   const toggle = useCallback(() => {
-    if (!audioRef.current) return;
     onUserToggle?.();
-    const request = ++requestRef.current;
-    if (playing) {
-      audioRef.current.pause();
-      setPlaying(false);
-      showToast('Musik dijeda');
-    } else {
-      audioRef.current.play().then(() => {
-        if (request !== requestRef.current) return;
-        setPlaying(true);
-        showToast('Memutar musik...');
-      }).catch((error: unknown) => {
-        if (shouldReportMusicPlayFailure(request, requestRef.current, error)) showToast('Tidak dapat memutar musik');
-      });
-    }
-  }, [playing, showToast, onUserToggle]);
+    void toggleMusic().then((result) => {
+      if (result === 'paused') showToast('Musik dijeda');
+      else if (result === 'playing') showToast('Memutar musik...');
+      else if (result === 'failed') showToast('Tidak dapat memutar musik');
+    });
+  }, [toggleMusic, showToast, onUserToggle]);
 
   if (!audioSrc) return null;
 
   return (
     <>
-      <audio ref={audioRef} src={audioSrc} loop preload="none" aria-hidden="true" />
+      {renderAudio && <MusicAudio src={audioSrc} attach={music.audioRef} />}
       <Toast message={toastMsg} visible={toastVisible} />
       <button
         id="gt-music-fab"
@@ -742,18 +718,7 @@ function MusicFab({
         aria-label={playing ? 'Jeda musik' : 'Putar musik'}
         title={playing ? 'Jeda musik' : 'Putar musik'}
       >
-        {playing ? (
-          <svg className="gt-fab__icon" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="1.5" opacity="0.3" />
-            <rect x="8" y="7" width="3" height="10" rx="1.5" fill="currentColor" />
-            <rect x="13" y="7" width="3" height="10" rx="1.5" fill="currentColor" />
-          </svg>
-        ) : (
-          <svg className="gt-fab__icon" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="1.5" opacity="0.3" />
-            <path d="M10 8.5l6 3.5-6 3.5V8.5z" fill="currentColor" />
-          </svg>
-        )}
+        <MusicGlyph playing={playing} className="gt-fab__icon" />
       </button>
     </>
   );
@@ -960,6 +925,7 @@ export default function GenericTheme({
   const templateAssets = template?.assets ?? [];
   const templateBackground = templateAssets.find((asset) => asset.slot === 'background');
   const templateMusic = templateAssets.find((asset) => asset.slot === 'music');
+  const musicSrc = resolveMediaSrc(audioMedia?.src) || resolveTemplateAssetSrc(templateMusic?.src) || '';
   const templateOrnaments = templateAssets.filter((asset) => asset.slot === 'ornament');
   const templateImages = templateAssets.filter((asset) => asset.slot === 'image');
   const resolveTemplateAsset = resolveTemplateAssetSrc;
@@ -1056,6 +1022,14 @@ export default function GenericTheme({
   // `tap` videos with sound pause the music; the last one to stop resumes it, only if a video
   // paused it and the user has not toggled the music since (see videoSoundReducer).
   const musicControlRef = useRef<MusicControl | null>(null);
+  const music = useBackgroundMusic(musicSrc);
+  const { play: playMusic, pause: pauseMusic, isPlaying: isMusicPlaying } = music;
+  useEffect(() => {
+    musicControlRef.current = { isPlaying: isMusicPlaying, pause: pauseMusic, resume: () => void playMusic() };
+    return () => {
+      musicControlRef.current = null;
+    };
+  }, [isMusicPlaying, pauseMusic, playMusic]);
   const videoSoundRef = useRef(INITIAL_VIDEO_SOUND);
   const dispatchVideoSound = useCallback((event: VideoSoundEvent) => {
     const out = videoSoundReducer(videoSoundRef.current, event);
@@ -1064,6 +1038,33 @@ export default function GenericTheme({
     else if (out.music === 'resume') musicControlRef.current?.resume();
   }, []);
   const handleMusicUserToggle = useCallback(() => dispatchVideoSound({ type: 'musicToggledByUser' }), [dispatchVideoSound]);
+  // The guest paused the music with a control on the cover: opening the invitation must not start it again.
+  const userPausedMusicRef = useRef(false);
+  // Leaving Coba stops the music, and a video that stops with it must not start it again.
+  useEffect(() => {
+    if (!cobaMode) return;
+    return () => {
+      handleMusicUserToggle();
+      pauseMusic();
+      userPausedMusicRef.current = false;
+    };
+  }, [cobaMode, handleMusicUserToggle, pauseMusic]);
+
+  // Fase D3: autoplay is silent either way; a browser that refuses leaves the music paused.
+  const autoplayOnOpen = Boolean(config.music?.autoplayOnOpen) && !editing;
+  const handleOpenStart = useCallback(() => {
+    // A cover video playing with sound hands over to the music: the two never overlap during the exit.
+    if (typeof document !== 'undefined') pauseSoundingCoverVideos(document);
+    if (shouldAutoplayMusic({ autoplayOnOpen, userPaused: userPausedMusicRef.current, alreadyPlaying: isMusicPlaying() })) {
+      void playMusic();
+    }
+  }, [autoplayOnOpen, isMusicPlaying, playMusic]);
+  const requestMusic = async (musicMode: MusicMode) => {
+    if (!musicSrc) return;
+    await runMusicMode(musicMode, music, { onUserChoice: handleMusicUserToggle, toast: showPageToast });
+    userPausedMusicRef.current = !isMusicPlaying();
+  };
+  const earlyAudio = Boolean(musicSrc) && needsEarlyAudio(config);
 
   const resolvedQrUrl =
     canonicalUrl ||
@@ -1154,9 +1155,12 @@ export default function GenericTheme({
       openUrl: openUrlInNewTab,
       jumpToBlock: (blockId) => {
         // From inside a popup: scroll once the sheet has closed and the page scroll lock is gone.
-        if (openPopup) window.setTimeout(() => scrollToBlock(blockId), 0);
-        else scrollToBlock(blockId);
+        const jump = () =>
+          scrollToBlock(blockId, document, { reducedMotion: el.kind === 'navMenu' && prefersReducedMotion() });
+        if (openPopup) window.setTimeout(jump, 0);
+        else jump();
       },
+      music: requestMusic,
       copyText: copyToClipboard,
       downloadFile: downloadTextFile,
       event: interactionEvent,
@@ -1330,6 +1334,21 @@ export default function GenericTheme({
               onSoundStop={() => dispatchVideoSound({ type: 'stop', id: el.id })}
             />
           </div>
+        );
+      }
+
+      case 'musicToggle': {
+        const inert = isPreview && !cobaMode;
+        // No song: guests get nothing, the studio a dimmed button.
+        if (!musicSrc && !inert) return null;
+        return (
+          <MusicToggle
+            el={el}
+            theme={config.theme}
+            playing={!inert && music.playing}
+            dim={!musicSrc}
+            onToggle={inert ? undefined : () => requestMusic('toggle')}
+          />
         );
       }
 
@@ -1690,10 +1709,12 @@ export default function GenericTheme({
     .slice(0, 5);
 
   if (isBlocksLayout && config.blocks) {
+    const menu = resolveNavMenu(config.blocks, { isPreview, editing: isPreview && !cobaMode });
+    const bottomNavClass = menu?.el.navDock === 'bottom' ? ' gt-page-nav-bottom' : '';
     return (
       <>
         <div
-          className={`gt-blocks-page ${bodyFontClass} ${themeClass}`}
+          className={`gt-blocks-page ${bodyFontClass} ${themeClass}${bottomNavClass}`}
           style={{
             backgroundColor,
             color: textColor,
@@ -1717,6 +1738,7 @@ export default function GenericTheme({
                 : effectiveIsOpened
             }
             onOpenCover={handleOpen}
+            onOpenCoverStart={handleOpenStart}
             renderElement={(el, openCover) => renderCanvasNode(el, openCover)}
             renderWidget={renderWidget}
             resolveImageAsset={resolveImageAsset}
@@ -1741,6 +1763,7 @@ export default function GenericTheme({
             }
             interactionsLive={cobaMode}
             onInteraction={handleInteraction}
+            navTheme={{ primaryColor, backgroundColor, fontClass: fontClassFor }}
             {...(config.renderRevision === 2
               ? {
                   hiddenElementIds,
@@ -1756,10 +1779,12 @@ export default function GenericTheme({
           <GalleryLightbox photos={[{ src: zoomSrc, alt: 'Foto' }]} startIndex={0} onClose={() => setZoomSrc(null)} />
         )}
 
-        {(audioMedia || templateMusic) && isOpened && (
+        {earlyAudio && <MusicAudio src={musicSrc} attach={music.audioRef} />}
+        {(audioMedia || templateMusic) && isOpened && !hasShownMusicToggle(config.blocks, hiddenElementIds, isPreview) && (
           <MusicFab
-            audioSrc={resolveMediaSrc(audioMedia?.src) || resolveTemplateAsset(templateMusic?.src) || ''}
-            controlRef={musicControlRef}
+            audioSrc={musicSrc}
+            music={music}
+            renderAudio={!earlyAudio}
             onUserToggle={handleMusicUserToggle}
           />
         )}
@@ -1976,7 +2001,7 @@ export default function GenericTheme({
 
       {/* Floating Music FAB */}
       {(audioMedia || templateMusic) && isOpened && (
-        <MusicFab audioSrc={resolveMediaSrc(audioMedia?.src) || resolveTemplateAsset(templateMusic?.src) || ''} />
+        <MusicFab audioSrc={musicSrc} music={music} />
       )}
     </>
   );

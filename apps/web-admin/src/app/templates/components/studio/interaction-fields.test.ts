@@ -218,9 +218,11 @@ test('interactionEditPatch: elements with an interaction only patch the interact
 
 // ── Options ──
 
-test('interactionAllowed: never on widget or video', () => {
+test('interactionAllowed: never on widget, video, navMenu, or musicToggle', () => {
   assert.strictEqual(interactionAllowed(el({ kind: 'widget' })), false);
   assert.strictEqual(interactionAllowed(el({ kind: 'video' })), false);
+  assert.strictEqual(interactionAllowed(el({ kind: 'navMenu' })), false);
+  assert.strictEqual(interactionAllowed(el({ kind: 'musicToggle' })), false);
   assert.strictEqual(interactionAllowed(el({ kind: 'text' })), true);
   assert.strictEqual(interactionAllowed(el({ kind: 'photoFrame' })), true);
 });
@@ -243,8 +245,43 @@ test('actionOptionsFor: zoomPhoto only for photoFrame, Indonesian labels', () =>
       'Tambah ke kalender',
       'Buka popup',
       'Tampilkan/sembunyikan elemen',
+      'Putar atau jeda musik',
     ],
   );
+});
+
+test('interactionPatch: music defaults to toggle, keeps chosen mode, and clears musicMode on action change (Fase D3)', () => {
+  assert.deepStrictEqual(interactionPatch(undefined, { action: 'music' }), {
+    action: 'music',
+    musicMode: 'toggle',
+  });
+  assert.deepStrictEqual(interactionPatch({ action: 'music', musicMode: 'toggle' }, { musicMode: 'pause' }), {
+    action: 'music',
+    musicMode: 'pause',
+  });
+  assert.deepStrictEqual(interactionPatch({ action: 'music', musicMode: 'play' }, { action: 'copyText', text: 'abc' }), {
+    action: 'copyText',
+    text: 'abc',
+  });
+});
+
+test('InteractionFields: music renders mode options and renders nothing for navMenu/musicToggle (Fase D3)', () => {
+  for (const kind of ['navMenu', 'musicToggle'] as const) {
+    assert.strictEqual(
+      renderToStaticMarkup(React.createElement(InteractionFields, { config: cfg([]), element: el({ kind }), onPatch: () => {} })),
+      '',
+    );
+  }
+  const html = renderToStaticMarkup(
+    React.createElement(InteractionFields, {
+      config: cfg([]),
+      element: el({ interaction: { action: 'music', musicMode: 'toggle' } }),
+      onPatch: () => {},
+    }),
+  );
+  assert.match(html, /<option value="play">Putar<\/option>/);
+  assert.match(html, /<option value="pause">Jeda<\/option>/);
+  assert.match(html, /<option value="toggle" selected="">Putar atau jeda<\/option>/);
 });
 
 // ── Component ──

@@ -5,6 +5,7 @@ import {
   interactionEventDates,
   interactionLabel,
   openPopupState,
+  runCoverOpen,
   keepValidOpenPopup,
   runInteraction,
   scrollToBlock,
@@ -22,6 +23,7 @@ function fakeRuntime(over: Partial<InteractionRuntime> = {}) {
     jumpToBlock: (id) => calls.push(`jump:${id}`),
     openPopup: (id, trigger) => calls.push(`popup:${id}:${(trigger as unknown as { id?: string } | null)?.id ?? ''}`),
     toggleElements: (ids) => calls.push(`toggle:${ids.join(',')}`),
+    music: (mode) => calls.push(`music:${mode}`),
     copyText: async (t) => {
       calls.push(`copy:${t}`);
       return true;
@@ -235,4 +237,38 @@ test('keepValidOpenPopup clears an open popup whose id is no longer a valid popu
   assert.equal(keepValidOpenPopup(open, ['other']), null);
   assert.equal(keepValidOpenPopup(open, []), null);
   assert.equal(keepValidOpenPopup(null, ['pop']), null);
+});
+
+test('Fase D3: the music action runs its mode and never opens the cover', async () => {
+  const { rt, calls } = fakeRuntime({ coverClosed: true });
+  await runInteraction({ action: 'music', musicMode: 'pause' }, rt);
+  await runInteraction({ action: 'music' }, rt);
+  assert.deepEqual(calls, ['music:pause']);
+  assert.equal(interactionLabel({ action: 'music', musicMode: 'play' }), 'Putar atau jeda musik');
+});
+
+test('Fase D3: opening the cover runs `start` in the click, the rest after the exit transition', () => {
+  const calls: string[] = [];
+  let later: (() => void) | undefined;
+  runCoverOpen({
+    start: () => calls.push('start'),
+    setExiting: (v) => calls.push(`exiting:${v}`),
+    opened: () => calls.push('opened'),
+    schedule: (fn, ms) => {
+      assert.equal(ms, COVER_EXIT_MS);
+      later = fn;
+    },
+  });
+  assert.deepEqual(calls, ['start', 'exiting:true']);
+  later?.();
+  assert.deepEqual(calls, ['start', 'exiting:true', 'opened', 'exiting:false']);
+});
+
+test('Fase D3: scrollToBlock jumps without smooth scrolling under reduced motion', () => {
+  const scrolled: unknown[] = [];
+  const node = { classList: { contains: () => false }, scrollIntoView: (o: unknown) => scrolled.push(o) } as unknown as HTMLElement;
+  const doc = { getElementById: () => node };
+  scrollToBlock('a', doc, { reducedMotion: true });
+  scrollToBlock('a', doc, { reducedMotion: false });
+  assert.deepEqual(scrolled, [{ behavior: 'auto', block: 'start' }, { behavior: 'smooth', block: 'start' }]);
 });

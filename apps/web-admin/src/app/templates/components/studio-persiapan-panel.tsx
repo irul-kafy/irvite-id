@@ -3,6 +3,7 @@
 import React from 'react';
 import type { EditorSnapshot } from '../utils/template-studio-model';
 import { eventDetailsWarnings, interactionWarnings, openButtonCheck, ornamentCheck, popupWarnings } from '../utils/persiapan-checks';
+import { musicWarnings, navWarnings } from '../utils/nav-music';
 
 interface StudioPersiapanPanelProps {
   snapshot: EditorSnapshot;
@@ -94,7 +95,13 @@ export function StudioPersiapanPanel({
     },
   ];
 
-  const warnings = [...eventDetailsWarnings(snapshot.config), ...interactionWarnings(snapshot.config), ...popupWarnings(snapshot.config)];
+  const warnings = [
+    ...eventDetailsWarnings(snapshot.config),
+    ...interactionWarnings(snapshot.config),
+    ...popupWarnings(snapshot.config),
+    ...musicWarnings(snapshot.config, hasMusic),
+    ...navWarnings(snapshot.config),
+  ];
 
   const allChecks = [...foundationChecks, ...visualChecks];
   const doneCount = allChecks.filter((c) => c.done).length;

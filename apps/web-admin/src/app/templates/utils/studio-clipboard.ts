@@ -7,6 +7,7 @@
 import type { CanvasElement, CanvasElementKind, TemplateConfigV1 } from './template-studio-model';
 import { fontSizeRange, TEXT_STYLE_FIELDS } from './text-style';
 import { newId, remapToggleTargets, widgetsInUse } from './studio-blocks';
+import { MUSIC_LIMITS, countKind } from './nav-music-rules';
 
 export const CLIPBOARD_STORAGE_KEY = 'irvite_studio_clipboard_v1';
 
@@ -38,6 +39,8 @@ const ELEMENT_KINDS: ReadonlySet<CanvasElementKind> = new Set<CanvasElementKind>
   'shape',
   'gradientOverlay',
   'video',
+  'musicToggle',
+  'navMenu',
 ]);
 
 const isFiniteNum = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v);
@@ -155,8 +158,10 @@ export interface PreparedPaste {
   skippedWidgets: number;
   /** Photos/videos/ornaments that point at the source template's files. */
   skippedAssets: number;
-  /** `jumpToBlock`, `openPopup` and `toggleElements` links removed on a cross-template paste (their targets are not in this template). */
+  /** `jumpToBlock`, `openPopup` and `toggleElements` links removed on a cross-template paste (their targets are not in this template). A pasted menu loses its items and counts here too. */
   skippedLinks: number;
+  /** Menus and music buttons left out: revision 1 target, a second menu, or a fourth music button (Fase D3). */
+  skippedNavMusic: number;
 }
 
 /**
@@ -193,8 +198,20 @@ export function preparePaste(
   let skippedWidgets = 0;
   let skippedAssets = 0;
   let skippedLinks = 0;
+  let skippedNavMusic = 0;
+  let toggleCount = countKind(existingConfig, 'musicToggle');
+  let navCount = countKind(existingConfig, 'navMenu');
 
   for (const el of source) {
+    if (el.kind === 'navMenu' || el.kind === 'musicToggle') {
+      const full = el.kind === 'navMenu' ? navCount >= 1 : toggleCount >= MUSIC_LIMITS.maxToggles;
+      if (revision1Target || full) {
+        skippedNavMusic += 1;
+        continue;
+      }
+      if (el.kind === 'navMenu') navCount += 1;
+      else toggleCount += 1;
+    }
     if (crossTemplate && usesTemplateAsset(el)) {
       skippedAssets += 1;
       continue;
@@ -239,6 +256,11 @@ export function preparePaste(
     else delete cloned.groupId;
     delete cloned.hidden;
     const action = cloned.interaction?.action;
+    if (crossTemplate && cloned.kind === 'navMenu') {
+      // Its items point at blocks of another template.
+      cloned.navItems = [];
+      skippedLinks += 1;
+    }
     if (crossTemplate && (action === 'jumpToBlock' || action === 'openPopup' || action === 'toggleElements')) {
       delete cloned.interaction;
       skippedLinks += 1;
@@ -248,5 +270,5 @@ export function preparePaste(
   }
   // Same template: a toggle target that was copied along points at its copy; others keep their ids.
   remapToggleTargets(out, idRemap);
-  return { elements: out, skippedWidgets, skippedAssets, skippedLinks };
+  return { elements: out, skippedWidgets, skippedAssets, skippedLinks, skippedNavMusic };
 }
