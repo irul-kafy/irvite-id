@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { FIXED_CATALOG_TEMPLATES } from '../../utils/catalog-registry';
-import { getTrustedInvitationOrigin } from '../../../../utils/url';
+import { getCanonicalInvitationOrigin, getTrustedInvitationOrigin } from '../../../../utils/url';
 import { DraftPreviewFrame } from '../../components/studio/draft-preview-frame';
 import { isTemplateId, loadDraftPreview, type DraftPreview } from '../../utils/load-draft-preview';
 
@@ -553,7 +553,7 @@ export default function TemplateAdminPreviewPage() {
 
             {stored && (
               <DraftPreviewFrame
-                origin={invitationOrigin}
+                origin={getCanonicalInvitationOrigin()}
                 snapshot={stored.snapshot}
                 assets={stored.assets}
                 title={`Pratinjau ${title}`}
