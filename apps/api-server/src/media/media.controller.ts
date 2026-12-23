@@ -23,6 +23,10 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { MediaService } from './media.service';
 import { CreateMediaDto } from './dto/create-media.dto';
+import {
+  MediaUploadTicketDto,
+  RegisterMediaUploadDto,
+} from './dto/media-upload.dto';
 import { UpdateMediaDto } from './dto/update-media.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
@@ -62,6 +66,38 @@ export class MediaController {
   ) {
     if (!file) throw new BadRequestException('File is required');
     return this.mediaService.create(eventId, dto, file, user.id, user.role);
+  }
+
+  /** Step 1 for files over Vercel's 4.5 MB request limit: a token to upload to Blob. */
+  @Post('upload-ticket')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  async createUploadTicket(
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Body() dto: MediaUploadTicketDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.mediaService.createUploadTicket(
+      eventId,
+      dto,
+      user.id,
+      user.role,
+    );
+  }
+
+  /** Step 2: checks the uploaded file and adds it to the event. */
+  @Post('register')
+  async registerUpload(
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Body() dto: RegisterMediaUploadDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.mediaService.registerUpload(
+      eventId,
+      dto.ticket,
+      user.id,
+      user.role,
+    );
   }
 
   @Get()

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef } from 'react';
+import { uploadEventMedia } from './upload-event-media';
 
 export interface MediaSlotDefinition {
   key: string;
@@ -162,21 +163,12 @@ export function MediaSlotCard({
     }
 
     try {
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('type', slot.mediaType);
-      formData.append('slot', slot.key);
-      formData.append('order', String(items.length));
-
-      const res = await fetch(`/api/events/${eventId}/media`, {
-        method: 'POST',
-        body: formData,
+      await uploadEventMedia(eventId, {
+        file,
+        type: slot.mediaType,
+        slot: slot.key,
+        order: items.length,
       });
-
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.message || 'Gagal mengunggah file media');
-      }
 
       setActionSuccess(`${slot.label} berhasil diunggah.`);
       onMediaChanged();
@@ -248,24 +240,12 @@ export function MediaSlotCard({
 
     // Step 2: Upload new media
     try {
-      const formData = new FormData();
-      formData.append('file', newFile);
-      formData.append('type', slot.mediaType);
-      formData.append('slot', slot.key);
-      formData.append('order', '0');
-
-      const uploadRes = await fetch(`/api/events/${eventId}/media`, {
-        method: 'POST',
-        body: formData,
+      await uploadEventMedia(eventId, {
+        file: newFile,
+        type: slot.mediaType,
+        slot: slot.key,
+        order: 0,
       });
-
-      const uploadData = await uploadRes.json().catch(() => ({}));
-      if (!uploadRes.ok) {
-        throw new Error(
-          uploadData.message ||
-          'Media lama telah terhapus, namun unggahan file baru gagal. Silakan unggah ulang file Anda.'
-        );
-      }
 
       setActionSuccess(`${slot.label} berhasil diperbarui.`);
       onMediaChanged();
