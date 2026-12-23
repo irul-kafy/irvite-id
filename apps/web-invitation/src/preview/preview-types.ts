@@ -102,7 +102,25 @@ export type CanvasElementKind =
   | 'widget'
   | 'shape'
   | 'gradientOverlay'
-  | 'video';
+  | 'video'
+  | 'musicToggle'
+  | 'navMenu';
+
+/** Fase D3 musicToggle: `inline` sits in its block, the others stick to a screen corner. */
+export type MusicDock = 'inline' | 'topLeft' | 'topRight' | 'bottomLeft' | 'bottomRight';
+export type MusicShape = 'circle' | 'square' | 'none';
+export type NavIcon = 'home' | 'heart' | 'calendar' | 'pin' | 'photo' | 'message' | 'gift' | 'music' | 'users' | 'info';
+export type NavDock = 'top' | 'bottom';
+/** One item: `column` = icon above the label, `row` = icon beside it. The bar itself is always horizontal. */
+export type NavLayout = 'row' | 'column';
+
+/** One navMenu item. `blockId` is only a reference: a missing target is kept. */
+export interface NavItem {
+  blockId: string;
+  /** 1 to 24 characters */
+  label: string;
+  icon?: NavIcon;
+}
 
 export type CanvasBindingKey =
   | 'none'
@@ -282,6 +300,26 @@ export interface CanvasElement {
   shapeKind?: 'rect' | 'circle' | 'arch';
   fillColor?: string;
   gradient?: { from: string; to: string; angle: number };
+  /** Fase D3, musicToggle (revision 2). The size is `width` (24..96 px). Default `inline`. */
+  musicDock?: MusicDock;
+  musicShape?: MusicShape;
+  /** #RRGGBB */
+  musicIconColor?: string;
+  /** #RRGGBB or #RRGGBBAA */
+  musicBgColor?: string;
+  /** Fase D3, navMenu (revision 2, one per template): at most 8 items. */
+  navItems?: NavItem[];
+  navDock?: NavDock;
+  navLayout?: NavLayout;
+  /** #RRGGBB */
+  navTextColor?: string;
+  /** #RRGGBB */
+  navActiveColor?: string;
+  /** #RRGGBB or #RRGGBBAA */
+  navBgColor?: string;
+  navFontFamily?: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
+  /** 10..18 */
+  navFontSize?: number;
 }
 
 export interface StudioBlock {

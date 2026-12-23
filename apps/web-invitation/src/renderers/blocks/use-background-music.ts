@@ -135,10 +135,12 @@ export async function runMusicMode(
 
 /**
  * Whether the `<audio>` must exist before the built-in button does (that one mounts after opening):
- * autoplay starts it in the opening click, and a `music` action can sit on the cover. Depends on the
+ * autoplay starts it in the opening click, and a `music` action or a `musicToggle` can sit on the cover. Depends on the
  * config only, so opening the invitation never remounts the audio.
  */
 export function needsEarlyAudio(config: NormalizedTemplateConfig): boolean {
   if (config.music?.autoplayOnOpen) return true;
-  return (config.blocks ?? []).some((b) => b.elements.some((el) => el.interaction?.action === 'music'));
+  return (config.blocks ?? []).some((b) => 
+    b.elements.some((el) => el.kind === 'musicToggle' || el.interaction?.action === 'music'),
+  );
 }

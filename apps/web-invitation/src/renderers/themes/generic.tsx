@@ -55,6 +55,7 @@ import {
   openPopupState,
   keepValidOpenPopup,
   openUrlInNewTab,
+  prefersReducedMotion,
   runInteraction,
   scrollToBlock,
   toggleElementIds,
@@ -66,6 +67,8 @@ import { galleryMediaPhotos, galleryPhotosFor, gallerySettings } from '../blocks
 import { LazyVideo } from '../blocks/LazyVideo';
 import { fontWeightCss, textStyleCss } from '../blocks/text-style';
 import { resolveWidgetStyle, widgetStyleProps, type WidgetStyleContext } from '../blocks/widget-style';
+import { MusicGlyph, MusicToggle } from '../blocks/MusicToggle';
+import { hasReachableMusicToggle, resolveNavMenu } from '../blocks/nav-model';
 import { needsEarlyAudio, runMusicMode, useBackgroundMusic, type BackgroundMusic } from '../blocks/use-background-music';
 import {
   INITIAL_VIDEO_SOUND,
@@ -714,18 +717,7 @@ function MusicFab({
         aria-label={playing ? 'Jeda musik' : 'Putar musik'}
         title={playing ? 'Jeda musik' : 'Putar musik'}
       >
-        {playing ? (
-          <svg className="gt-fab__icon" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="1.5" opacity="0.3" />
-            <rect x="8" y="7" width="3" height="10" rx="1.5" fill="currentColor" />
-            <rect x="13" y="7" width="3" height="10" rx="1.5" fill="currentColor" />
-          </svg>
-        ) : (
-          <svg className="gt-fab__icon" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="1.5" opacity="0.3" />
-            <path d="M10 8.5l6 3.5-6 3.5V8.5z" fill="currentColor" />
-          </svg>
-        )}
+        <MusicGlyph playing={playing} className="gt-fab__icon" />
       </button>
     </>
   );
@@ -1154,8 +1146,10 @@ export default function GenericTheme({
       openUrl: openUrlInNewTab,
       jumpToBlock: (blockId) => {
         // From inside a popup: scroll once the sheet has closed and the page scroll lock is gone.
-        if (openPopup) window.setTimeout(() => scrollToBlock(blockId), 0);
-        else scrollToBlock(blockId);
+        const jump = () =>
+          scrollToBlock(blockId, document, { reducedMotion: el.kind === 'navMenu' && prefersReducedMotion() });
+        if (openPopup) window.setTimeout(jump, 0);
+        else jump();
       },
       music: requestMusic,
       copyText: copyToClipboard,
@@ -1331,6 +1325,21 @@ export default function GenericTheme({
               onSoundStop={() => dispatchVideoSound({ type: 'stop', id: el.id })}
             />
           </div>
+        );
+      }
+
+      case 'musicToggle': {
+        const inert = isPreview && !cobaMode;
+        // No song: guests get nothing, the studio a dimmed button.
+        if (!musicSrc && !inert) return null;
+        return (
+          <MusicToggle
+            el={el}
+            theme={config.theme}
+            playing={!inert && music.playing}
+            dim={!musicSrc}
+            onToggle={inert ? undefined : () => requestMusic('toggle')}
+          />
         );
       }
 
@@ -1691,10 +1700,12 @@ export default function GenericTheme({
     .slice(0, 5);
 
   if (isBlocksLayout && config.blocks) {
+    const menu = resolveNavMenu(config.blocks, { isPreview, editing: isPreview && !cobaMode });
+    const bottomNavClass = menu?.el.navDock === 'bottom' ? ' gt-page-nav-bottom' : '';
     return (
       <>
         <div
-          className={`gt-blocks-page ${bodyFontClass} ${themeClass}`}
+          className={`gt-blocks-page ${bodyFontClass} ${themeClass}${bottomNavClass}`}
           style={{
             backgroundColor,
             color: textColor,
@@ -1743,6 +1754,7 @@ export default function GenericTheme({
             }
             interactionsLive={cobaMode}
             onInteraction={handleInteraction}
+            navTheme={{ primaryColor, backgroundColor, fontClass: fontClassFor }}
             {...(config.renderRevision === 2
               ? {
                   hiddenElementIds,
@@ -1759,7 +1771,7 @@ export default function GenericTheme({
         )}
 
         {earlyAudio && <MusicAudio src={musicSrc} attach={music.audioRef} />}
-        {(audioMedia || templateMusic) && isOpened && (
+        {(audioMedia || templateMusic) && isOpened && !hasReachableMusicToggle(config.blocks) && (
           <MusicFab
             audioSrc={musicSrc}
             music={music}

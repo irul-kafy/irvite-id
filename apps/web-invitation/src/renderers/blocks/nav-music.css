@@ -1,0 +1,160 @@
+/* Menu and music toggle (Fase D3). Only new classes, so templates without them are untouched. */
+.gt-fixed-layer {
+  --gt-nav-h: 56px;
+  --gt-nav-bottom: calc(var(--gt-nav-h) + env(safe-area-inset-bottom, 0px));
+  --gt-nav-top: calc(var(--gt-nav-h) + env(safe-area-inset-top, 0px));
+}
+
+/* The bar never covers the end of the page, the start of it, or a section it jumps to. */
+.gt-has-nav-bottom { padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px)); }
+.gt-has-nav-top { padding-top: calc(56px + env(safe-area-inset-top, 0px)); }
+.gt-has-nav-top > .gt-block { scroll-margin-top: calc(56px + env(safe-area-inset-top, 0px)); }
+
+.gt-fixed-layer {
+  position: fixed;
+  inset: 0;
+  width: min(100%, 480px);
+  margin-inline: auto;
+  z-index: var(--gt-float-z);
+  pointer-events: none;
+}
+.gt-fixed-layer[hidden] { display: none; }
+.gt-fixed-layer--over-cover { z-index: calc(var(--gt-cover-z) + 1); }
+
+/* Menu bar */
+.gt-nav {
+  position: absolute;
+  left: 0;
+  right: 0;
+  box-sizing: border-box;
+  pointer-events: auto;
+  line-height: 1.2;
+}
+.gt-nav--bottom {
+  bottom: 0;
+  height: var(--gt-nav-bottom);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  box-shadow: 0 -1px 10px rgba(0, 0, 0, 0.14);
+}
+.gt-nav--top {
+  top: 0;
+  height: var(--gt-nav-top);
+  padding-top: env(safe-area-inset-top, 0px);
+  box-shadow: 0 1px 10px rgba(0, 0, 0, 0.14);
+}
+.gt-nav.gt-free-el--selected { outline-offset: -2px; }
+.gt-nav__list {
+  position: relative;
+  display: flex;
+  height: var(--gt-nav-h);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.gt-nav__list::-webkit-scrollbar { display: none; }
+.gt-nav__empty {
+  margin: 0;
+  height: var(--gt-nav-h);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.gt-nav__item {
+  position: relative;
+  flex: 1 0 auto;
+  min-width: 56px;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.gt-nav--column .gt-nav__item { flex-direction: column; }
+.gt-nav--row .gt-nav__item { flex-direction: row; gap: 6px; }
+.gt-nav__icon { flex: 0 0 auto; width: 22px; height: 22px; }
+.gt-nav__label {
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gt-nav--row .gt-nav__label { max-width: 140px; }
+/* Bold text and a line as well, so colour is not the only cue. */
+.gt-nav__item[aria-current='true'] { color: var(--gt-nav-active, currentColor); font-weight: 700; }
+.gt-nav__item[aria-current='true']::before {
+  content: '';
+  position: absolute;
+  left: 25%;
+  right: 25%;
+  height: 2px;
+  background: currentColor;
+}
+.gt-nav--bottom .gt-nav__item[aria-current='true']::before { top: 0; }
+.gt-nav--top .gt-nav__item[aria-current='true']::before { bottom: 0; }
+.gt-nav__item:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+
+/* Docked music buttons: one column per corner, clear of the bar on that side. */
+.gt-dock {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.gt-dock__item { position: relative; pointer-events: auto; }
+.gt-dock--topLeft,
+.gt-dock--topRight { top: calc(12px + env(safe-area-inset-top, 0px)); }
+.gt-dock--bottomLeft,
+.gt-dock--bottomRight { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+.gt-dock--topLeft,
+.gt-dock--bottomLeft { left: 12px; align-items: flex-start; }
+.gt-dock--topRight,
+.gt-dock--bottomRight { right: 12px; align-items: flex-end; }
+.gt-fixed-layer--nav-top .gt-dock--topLeft,
+.gt-fixed-layer--nav-top .gt-dock--topRight { top: calc(12px + var(--gt-nav-top)); }
+.gt-fixed-layer--nav-bottom .gt-dock--bottomLeft,
+.gt-fixed-layer--nav-bottom .gt-dock--bottomRight { bottom: calc(12px + var(--gt-nav-bottom)); }
+
+.gt-music-toggle {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.gt-music-toggle--circle { border-radius: 50%; }
+.gt-music-toggle--square { border-radius: 18%; }
+.gt-music-toggle--circle,
+.gt-music-toggle--square { box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2); }
+.gt-music-toggle--dim { opacity: 0.45; }
+.gt-music-toggle__icon { width: 62%; height: 62%; }
+.gt-music-toggle--none .gt-music-toggle__icon { width: 100%; height: 100%; }
+/* A small button still takes a 44px tap. */
+.gt-music-toggle::after {
+  content: '';
+  position: absolute;
+  inset: min(0px, calc((100% - 44px) / 2));
+}
+.gt-music-toggle:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+
+/* The built-in button and the toasts move up over a bottom bar. */
+.gt-page-nav-bottom ~ .gt-fab { bottom: calc(1.25rem + 56px + env(safe-area-inset-bottom, 0px)); }
+.gt-page-nav-bottom ~ .gt-toast,
+.gt-page-nav-bottom .gt-toast-live .gt-toast { bottom: calc(5.5rem + 56px + env(safe-area-inset-bottom, 0px)); }

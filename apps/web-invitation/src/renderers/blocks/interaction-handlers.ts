@@ -229,11 +229,19 @@ export function toggleElementIds(
 }
 
 /** Smooth-scrolls to `#blk-<id>`. A missing, hidden or popup block is a no-op. */
-export function scrollToBlock(blockId: string, doc: Pick<Document, 'getElementById'> = document): boolean {
+export function scrollToBlock(
+  blockId: string,
+  doc: Pick<Document, 'getElementById'> = document,
+  { reducedMotion = false }: { reducedMotion?: boolean } = {},
+): boolean {
   const node = doc.getElementById(`blk-${blockId}`);
   if (!node || node.classList.contains('gt-block--hidden') || node.classList.contains('gt-block--popup')) return false;
-  node.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  node.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
   return true;
+}
+
+export function prefersReducedMotion(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 export function openUrlInNewTab(url: string): void {

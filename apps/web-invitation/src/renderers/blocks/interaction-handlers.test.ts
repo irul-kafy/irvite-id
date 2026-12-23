@@ -263,3 +263,12 @@ test('Fase D3: opening the cover runs `start` in the click, the rest after the e
   later?.();
   assert.deepEqual(calls, ['start', 'exiting:true', 'opened', 'exiting:false']);
 });
+
+test('Fase D3: scrollToBlock jumps without smooth scrolling under reduced motion', () => {
+  const scrolled: unknown[] = [];
+  const node = { classList: { contains: () => false }, scrollIntoView: (o: unknown) => scrolled.push(o) } as unknown as HTMLElement;
+  const doc = { getElementById: () => node };
+  scrollToBlock('a', doc, { reducedMotion: true });
+  scrollToBlock('a', doc, { reducedMotion: false });
+  assert.deepEqual(scrolled, [{ behavior: 'auto', block: 'start' }, { behavior: 'smooth', block: 'start' }]);
+});

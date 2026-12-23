@@ -3,6 +3,7 @@ import {
   type NormalizedBlock,
   type NormalizedBlockElement,
 } from '../../utils/config-normalizer';
+import { isFixedLayerElement } from './nav-model';
 
 /** Height assumed for a free element that has no explicit heightPx. */
 const ESTIMATED_ELEMENT_HEIGHT_PX = 60;
@@ -31,7 +32,7 @@ export function layoutScale(columnWidthPx: number): number {
 function maxFreeBottom(block: NormalizedBlock): number {
   let max = 0;
   for (const el of block.elements) {
-    if (el.hidden || el.positionMode !== 'free') continue;
+    if (el.hidden || el.positionMode !== 'free' || isFixedLayerElement(el)) continue;
     max = Math.max(max, el.y + (el.heightPx ?? ESTIMATED_ELEMENT_HEIGHT_PX));
   }
   return max;
