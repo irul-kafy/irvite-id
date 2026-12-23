@@ -9,6 +9,7 @@ import {
   Get,
 } from '@nestjs/common';
 import { Role } from 'database';
+import { ThrottleAccount } from '../common/client-throttler.guard';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { UpdateSuperAdminAccountDto } from './dto/update-superadmin-account.dto';
@@ -23,6 +24,7 @@ export class AuthController {
 
   @Public()
   @Throttle({ default: { limit: 5, ttl: seconds(60) } })
+  @ThrottleAccount('email')
   @Post('login')
   @HttpCode(HttpStatus.OK)
   login(@Body() loginDto: LoginDto) {

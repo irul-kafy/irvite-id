@@ -7,7 +7,9 @@ import {
   Param,
   Post,
 } from '@nestjs/common';
+import { Throttle, seconds } from '@nestjs/throttler';
 import { Public } from '../auth/decorators/public.decorator';
+import { ThrottleAccount } from '../common/client-throttler.guard';
 import { ClientAuthService } from './client-auth.service';
 import {
   ClientGoogleDto,
@@ -27,16 +29,20 @@ function extractBearer(authHeader?: string): string | undefined {
 export class ClientAuthController {
   constructor(private readonly clientAuthService: ClientAuthService) {}
 
+  @Throttle({ default: { limit: 30, ttl: seconds(60) } })
   @Post('register')
   register(@Body() dto: ClientRegisterDto) {
     return this.clientAuthService.register(dto);
   }
 
+  @Throttle({ default: { limit: 10, ttl: seconds(60) } })
+  @ThrottleAccount('phone')
   @Post('login')
   login(@Body() dto: ClientLoginDto) {
     return this.clientAuthService.login(dto);
   }
 
+  @Throttle({ default: { limit: 60, ttl: seconds(60) } })
   @Post('google')
   loginWithGoogle(@Body() dto: ClientGoogleDto) {
     return this.clientAuthService.loginWithGoogle(dto);

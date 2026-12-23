@@ -18,6 +18,7 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { AnyFilesInterceptor } from '@nestjs/platform-express';
+import { SkipThrottle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { TemplatesService } from './templates.service';
 import { TEMPLATE_PACKAGE_LIMITS } from './template-package';
@@ -90,6 +91,8 @@ export class TemplatesController {
     return this.templatesService.issueUploadTickets(dto);
   }
 
+  // Every guest page loads these images; same exemption as the event media routes.
+  @SkipThrottle()
   @Public()
   @Get('assets/:assetId/file')
   @Header('X-Content-Type-Options', 'nosniff')

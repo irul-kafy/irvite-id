@@ -15,6 +15,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { SkipThrottle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { Role } from 'database';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -91,6 +92,8 @@ export class ShowcaseController {
     return this.showcaseService.uploadShowcaseImage(file, user);
   }
 
+  // Every guest page loads these images; same exemption as the event media routes.
+  @SkipThrottle()
   @Public()
   @Get('assets/:assetId/file')
   @Header('Cache-Control', 'public, max-age=31536000, immutable')
