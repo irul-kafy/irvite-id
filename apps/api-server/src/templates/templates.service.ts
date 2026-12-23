@@ -48,6 +48,10 @@ import {
   verifyUploadTicket,
 } from './upload-tickets';
 import type { UploadTicketsDto } from './dto/upload-tickets.dto';
+import {
+  isPrimaryKeyViolation,
+  packageTemplateId,
+} from './package-template-id';
 import { parseStagedAssetRefs, type StagedAssetRef } from './staged-assets';
 import { mapWithConcurrency } from './utils/map-with-concurrency';
 
@@ -588,50 +592,54 @@ export class TemplatesService implements OnModuleInit {
         }
       }
 
-      return await this.prisma.$transaction(
-        async (tx) => {
-          // Serializable predicate reads prevent simultaneous imports of the same
-          // themeCode without changing legacy templates' identity constraints.
-          if (
-            await tx.template.findFirst({
-              where: { themeCode: manifest.themeCode },
-              select: { id: true },
-            })
-          ) {
-            throw new ConflictException(
-              'themeCode is already used by another template',
-            );
-          }
-          const template = await tx.template.create({
-            data: {
-              name: manifest.name,
-              themeCode: manifest.themeCode,
-              renderer: 'GENERIC',
-              status: TEMPLATE_STATUS.HIDDEN,
-              // Validated DTO (whitelisted, nested), so a JSON round trip keeps
-              // layoutMode/blocks and every other allowed field.
-              config: JSON.parse(JSON.stringify(manifest.config)) as object,
-              previewImageUrl: thumbnail
-                ? `/templates/assets/${thumbnail.id}/file`
-                : undefined,
-            },
+      return await this.prisma.$transaction(async (tx) => {
+        if (
+          await tx.template.findFirst({
+            where: { themeCode: manifest.themeCode },
+            select: { id: true },
+          })
+        ) {
+          throw new ConflictException(
+            'themeCode is already used by another template',
+          );
+        }
+        // The id is derived from themeCode, so a simultaneous import of the same
+        // package loses on the primary key. A template that was imported earlier
+        // and then renamed still owns that id: fall back to a random one.
+        const stableId = packageTemplateId(manifest.themeCode);
+        const idTaken = await tx.template.findFirst({
+          where: { id: stableId },
+          select: { id: true },
+        });
+        const template = await tx.template.create({
+          data: {
+            id: idTaken ? randomUUID() : stableId,
+            name: manifest.name,
+            themeCode: manifest.themeCode,
+            renderer: 'GENERIC',
+            status: TEMPLATE_STATUS.HIDDEN,
+            // Validated DTO (whitelisted, nested), so a JSON round trip keeps
+            // layoutMode/blocks and every other allowed field.
+            config: JSON.parse(JSON.stringify(manifest.config)) as object,
+            previewImageUrl: thumbnail
+              ? `/templates/assets/${thumbnail.id}/file`
+              : undefined,
+          },
+        });
+        if (prepared.length > 0) {
+          await tx.templateAsset.createMany({
+            data: prepared.map((asset) => ({
+              id: asset.id,
+              slot: asset.slot,
+              order: asset.order,
+              mimeType: asset.mimeType,
+              storageKey: asset.storageKey,
+              templateId: template.id,
+            })),
           });
-          if (prepared.length > 0) {
-            await tx.templateAsset.createMany({
-              data: prepared.map((asset) => ({
-                id: asset.id,
-                slot: asset.slot,
-                order: asset.order,
-                mimeType: asset.mimeType,
-                storageKey: asset.storageKey,
-                templateId: template.id,
-              })),
-            });
-          }
-          return { ...template, assetCount: prepared.length };
-        },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-      );
+        }
+        return { ...template, assetCount: prepared.length };
+      });
     } catch (error) {
       await Promise.allSettled(
         writtenKeys.map((key) => this.storage.deleteFile(key)),
@@ -641,7 +649,7 @@ export class TemplatesService implements OnModuleInit {
         prepared,
         initialCleanupKeys,
       );
-      if (isTransactionConflict(error)) {
+      if (isTransactionConflict(error) || isPrimaryKeyViolation(error)) {
         throw new ConflictException(
           'Another template import is in progress. Check the catalog before retrying.',
         );
