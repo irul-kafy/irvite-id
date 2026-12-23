@@ -10,7 +10,7 @@
     "test": "tsx --test src/**/*.test.ts"
   },
   "dependencies": {
-    "@vercel/blob": "^2.9.0",
+    "@vercel/blob": "^3.0.1",
     "@zxing/browser": "^0.2.1",
     "@zxing/library": "^0.23.0",
     "heic-to": "^1.6.7",
