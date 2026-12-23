@@ -1,10 +1,12 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { FIXED_CATALOG_TEMPLATES } from '../../utils/catalog-registry';
 import { getTrustedInvitationOrigin } from '../../../../utils/url';
+import { DraftPreviewFrame } from '../../components/studio/draft-preview-frame';
+import { isTemplateId, loadDraftPreview, type DraftPreview } from '../../utils/load-draft-preview';
 
 type ViewportDevice = 'desktop' | 'tablet' | 'mobile';
 
@@ -18,6 +20,25 @@ export default function TemplateAdminPreviewPage() {
   const [iframeLoaded, setIframeLoaded] = useState<boolean>(false);
 
   const catalogItem = FIXED_CATALOG_TEMPLATES.find((t) => t.slug === slug);
+  // The studio's "Pratinjau" passes a template id: show that template's saved draft.
+  const draftId = !catalogItem && isTemplateId(slug) ? slug : null;
+  const [draft, setDraft] = useState<DraftPreview | { status: 'error' } | null>(null);
+  const showFrame = useCallback(() => setIframeLoaded(true), []);
+
+  useEffect(() => {
+    if (!draftId) return;
+    const controller = new AbortController();
+    loadDraftPreview(draftId, fetch, controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        if (result.status === 'unauthorized') router.push('/login');
+        else setDraft(result);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setDraft({ status: 'error' });
+      });
+    return () => controller.abort();
+  }, [draftId, router]);
 
   useEffect(() => {
     const timer = setTimeout(() => setIframeLoaded(false), 0);
@@ -34,12 +55,20 @@ export default function TemplateAdminPreviewPage() {
     ? `${invitationOrigin}/templates/${catalogItem.slug}/demo?embed=true`
     : null;
 
-  if (!catalogItem) {
+  const stored = draft?.status === 'ok' ? draft : null;
+  const title = catalogItem?.displayName ?? stored?.name ?? 'Template';
+
+  if (!catalogItem && (!draftId || draft?.status === 'notFound' || draft?.status === 'error')) {
+    const failed = draft?.status === 'error';
     return (
       <div style={{ padding: '3rem', textAlign: 'center', fontFamily: 'sans-serif' }}>
-        <h2>Template tidak ditemukan</h2>
+        <h2>{failed ? 'Pratinjau gagal dimuat' : 'Template tidak ditemukan'}</h2>
         <p style={{ color: '#57534e', marginBottom: '1.5rem' }}>
-          Template dengan slug &ldquo;{slug}&rdquo; tidak terdaftar di katalog.
+          {failed
+            ? 'Draft template tidak bisa dibaca. Muat ulang halaman ini.'
+            : draftId
+              ? 'Template ini tidak ada atau tidak bisa Anda buka.'
+              : `Template dengan slug \u201c${slug}\u201d tidak terdaftar di katalog.`}
         </p>
         <Link
           href="/templates"
@@ -126,7 +155,7 @@ export default function TemplateAdminPreviewPage() {
                 textOverflow: 'ellipsis',
               }}
             >
-              {catalogItem.displayName}
+              {title}
             </span>
             <span
               style={{
@@ -144,10 +173,15 @@ export default function TemplateAdminPreviewPage() {
                 border: '1px solid rgba(194, 165, 109, 0.38)',
                 whiteSpace: 'nowrap',
               }}
-              title="Pratinjau resmi template di domain irvite-admin"
+              title={draftId ? 'Draft yang terakhir disimpan' : 'Pratinjau resmi template di domain irvite-admin'}
             >
-              PRATINJAU ADMIN
+              {draftId ? 'PRATINJAU DRAFT' : 'PRATINJAU ADMIN'}
             </span>
+            {stored && stored.failedAssets > 0 && (
+              <span role="alert" style={{ color: '#fca5a5', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
+                Sebagian berkas gagal dimuat
+              </span>
+            )}
           </div>
         </div>
 
@@ -297,30 +331,32 @@ export default function TemplateAdminPreviewPage() {
 
         {/* Right: Use Template Action */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
-          <button
-            type="button"
-            id="btn-use-template-from-preview"
-            onClick={() => router.push(`/events/create?templateId=${encodeURIComponent(catalogItem.slug)}`)}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '7px',
-              padding: '8px 18px',
-              borderRadius: '999px',
-              fontSize: '0.8125rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              transition: 'all 0.2s ease',
-              border: 'none',
-              whiteSpace: 'nowrap',
-              background: 'linear-gradient(135deg, #c5a365 0%, #9f7e3d 100%)',
-              color: '#0f1f18',
-              boxShadow: '0 4px 14px rgba(197, 163, 101, 0.35)',
-            }}
-          >
-            Gunakan Template Ini →
-          </button>
+          {catalogItem && (
+            <button
+              type="button"
+              id="btn-use-template-from-preview"
+              onClick={() => router.push(`/events/create?templateId=${encodeURIComponent(catalogItem.slug)}`)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '7px',
+                padding: '8px 18px',
+                borderRadius: '999px',
+                fontSize: '0.8125rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                transition: 'all 0.2s ease',
+                border: 'none',
+                whiteSpace: 'nowrap',
+                background: 'linear-gradient(135deg, #c5a365 0%, #9f7e3d 100%)',
+                color: '#0f1f18',
+                boxShadow: '0 4px 14px rgba(197, 163, 101, 0.35)',
+              }}
+            >
+              Gunakan Template Ini →
+            </button>
+          )}
         </div>
       </header>
 
@@ -494,7 +530,7 @@ export default function TemplateAdminPreviewPage() {
                 />
                 <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
                 <span style={{ fontSize: '0.8125rem', fontWeight: 600 }}>
-                  Memuat pratinjau {catalogItem.displayName}...
+                  Memuat pratinjau {title}...
                 </span>
               </div>
             )}
@@ -502,7 +538,7 @@ export default function TemplateAdminPreviewPage() {
             {previewIframeSrc && (
               <iframe
                 src={previewIframeSrc}
-                title={`Pratinjau ${catalogItem.displayName}`}
+                title={`Pratinjau ${title}`}
                 onLoad={() => setIframeLoaded(true)}
                 style={{
                   width: '100%',
@@ -512,6 +548,17 @@ export default function TemplateAdminPreviewPage() {
                   opacity: iframeLoaded ? 1 : 0,
                   transition: 'opacity 0.25s ease',
                 }}
+              />
+            )}
+
+            {stored && (
+              <DraftPreviewFrame
+                origin={invitationOrigin}
+                snapshot={stored.snapshot}
+                assets={stored.assets}
+                title={`Pratinjau ${title}`}
+                visible={iframeLoaded}
+                onReady={showFrame}
               />
             )}
           </div>
