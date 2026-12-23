@@ -43,6 +43,11 @@ function validateLegacyCanvasElements(config: TemplateConfigDto): void {
         `Canvas element ${el.id} cannot use interaction`,
       );
     }
+    if (el.widgetStyle !== undefined) {
+      throw new BadRequestException(
+        `Canvas element ${el.id} cannot use widgetStyle`,
+      );
+    }
     if (el.libraryKey !== undefined) {
       throw new BadRequestException(
         `Canvas element ${el.id} cannot use a library ornament`,
@@ -297,6 +302,31 @@ function validateBlocks(config: TemplateConfigDto): void {
               `Element ${el.id} can use ${field} only as text`,
             );
           }
+        }
+      }
+      if (el.widgetStyle !== undefined) {
+        if (config.renderRevision !== 2) {
+          throw new BadRequestException(
+            `Element ${el.id} can use widgetStyle only on revision 2`,
+          );
+        }
+        if (
+          el.kind !== 'widget' ||
+          !el.widgetKey ||
+          el.widgetKey === 'gallery'
+        ) {
+          throw new BadRequestException(
+            `Element ${el.id} can use widgetStyle only as a widget other than gallery`,
+          );
+        }
+        if (
+          el.widgetStyle === null ||
+          typeof el.widgetStyle !== 'object' ||
+          Array.isArray(el.widgetStyle)
+        ) {
+          throw new BadRequestException(
+            `Element ${el.id} has an invalid widgetStyle`,
+          );
         }
       }
       if (el.interaction !== undefined) {

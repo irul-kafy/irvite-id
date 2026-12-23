@@ -285,3 +285,24 @@ test('rev 2 paste restores a deleted eventDetails widget', () => {
   assert.strictEqual(dup.skippedWidgets, 1);
   assert.strictEqual(preparePaste(source, cfg(1, false), opts).elements.length, 0);
 });
+
+test('copy/paste keeps widgetStyle (Fase E2)', () => {
+  const widgetStyle = { textColor: '#112233', accentColor: '#C9A84C', borderWidthPx: 3, cornerRadiusPx: 24, fontFamily: 'LORA' as const };
+  const parsed = parseClipboardElements(serializeClipboardElements([mk('w1', { kind: 'widget', widgetKey: 'rsvp', widgetStyle })]));
+  assert.ok(parsed);
+  const cfg = { version: 1, renderRevision: 2, layoutMode: 'blocks', blocks: [] } as unknown as TemplateConfigV1;
+  const elements = preparePastedElements(parsed!, cfg);
+  assert.deepStrictEqual(elements[0].widgetStyle, widgetStyle);
+  const viaPrepare = preparePaste(parsed!, cfg, { offsetPx: 16, crossTemplate: false }).elements;
+  assert.deepStrictEqual(viaPrepare[0].widgetStyle, widgetStyle);
+});
+
+test('preparePaste into revision 1 drops widgetStyle', () => {
+  const src = [mk('w1', { kind: 'widget', widgetKey: 'rsvp', widgetStyle: { textColor: '#112233' } })];
+  const rev1 = { ...emptyConfig(), renderRevision: 1 as const };
+  const out = preparePaste(src, rev1, { offsetPx: 16, crossTemplate: true }).elements;
+  assert.strictEqual(out.length, 1);
+  assert.strictEqual(out[0].widgetStyle, undefined);
+  assert.ok(!('widgetStyle' in out[0]));
+  assert.deepStrictEqual(src[0].widgetStyle, { textColor: '#112233' });
+});

@@ -26,6 +26,8 @@ import {
   enterMotionState,
 } from './studio/enter-motion-model';
 import { TextStyleFields } from './studio/text-style-fields';
+import { FONT_FAMILY_OPTIONS, WidgetStyleFields } from './studio/widget-style-fields';
+import { isStyleableWidget } from '../utils/widget-style';
 import { fontSizeRange } from '../utils/text-style';
 import { ChipRow, ColorBox, Field, InspectorTabs, NumberBox, Seg, Slider, Toggle, hexOr } from './studio/inspector-controls';
 
@@ -214,6 +216,8 @@ export function PhotoStyleFields({
 export function ElementTabBody({ element, tab, onPatch, images = [], videos = [], uploading = false, onUploadImage, onPhotoReplaced, photoNaturalSize = null, elementStillExists, config }: ElementTabBodyProps) {
   // Revision 2 blocks templates edit clicks in the "Interaksi" section; older ones keep the legacy select.
   const interactionsEditable = config?.renderRevision === 2;
+  // "Gaya widget" (Fase E2) replaces the generic text colour on data widgets of revision 2 templates.
+  const widgetStyleEditable = interactionsEditable && isStyleableWidget(element);
   const bound = Boolean(element.bindingKey && element.bindingKey !== 'none');
   return (
     <>
@@ -398,6 +402,9 @@ export function ElementTabBody({ element, tab, onPatch, images = [], videos = []
             {element.kind === 'widget' && element.widgetKey === 'gallery' && (
               <GalleryFields element={element} part="gaya" onPatch={onPatch} />
             )}
+            {widgetStyleEditable && config && (
+              <WidgetStyleFields element={element} theme={config.theme} onPatch={onPatch} />
+            )}
             {(element.kind === 'text' || element.kind === 'button') && (
               <>
                 <div className="studio-field">
@@ -411,12 +418,11 @@ export function ElementTabBody({ element, tab, onPatch, images = [], videos = []
                       })
                     }
                   >
-                    <option value="heading">Ikut Font Judul Tema</option>
-                    <option value="body">Ikut Font Isi Tema</option>
-                    <option value="PLAYFAIR_DISPLAY">Playfair Display</option>
-                    <option value="LORA">Lora</option>
-                    <option value="MONTSERRAT">Montserrat</option>
-                    <option value="INTER">Inter</option>
+                    {FONT_FAMILY_OPTIONS.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -476,15 +482,17 @@ export function ElementTabBody({ element, tab, onPatch, images = [], videos = []
               </>
             )}
 
-            <div className="studio-field">
-              <label className="studio-label">Warna Elemen / Teks</label>
-              <input
-                type="color"
-                value={element.color || '#19382C'}
-                onChange={(e) => onPatch({ color: e.target.value }, `color-${element.id}`)}
-                style={{ width: '100%', height: 36, borderRadius: 8, border: '1px solid #cbd5e1' }}
-              />
-            </div>
+            {!widgetStyleEditable && (
+              <div className="studio-field">
+                <label className="studio-label">Warna Elemen / Teks</label>
+                <input
+                  type="color"
+                  value={element.color || '#19382C'}
+                  onChange={(e) => onPatch({ color: e.target.value }, `color-${element.id}`)}
+                  style={{ width: '100%', height: 36, borderRadius: 8, border: '1px solid #cbd5e1' }}
+                />
+              </div>
+            )}
 
             {element.kind === 'button' && (
               <div className="studio-field">

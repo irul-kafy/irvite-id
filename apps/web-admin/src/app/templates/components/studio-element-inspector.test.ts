@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { CanvasElement } from '../utils/template-studio-model';
 import { BlocksElementAtur, ElementTabBody, PhotoStyleFields } from './studio-element-inspector';
 import { TextStyleFields } from './studio/text-style-fields';
+import { FONT_FAMILY_OPTIONS, WidgetStyleFields } from './studio/widget-style-fields';
 import { TEXT_SHADOW_DEFAULT } from '../utils/text-style';
 import { ChipRow, ColorBox } from './studio/inspector-controls';
 import { GalleryFields } from './studio/gallery-fields';
@@ -23,7 +24,7 @@ function findSliders(node: unknown, out: Array<React.ReactElement<Record<string,
   else if (React.isValidElement(node)) {
     const el = node as React.ReactElement<Record<string, unknown>>;
     if (el.type === Slider) out.push(el);
-    else if (el.type === PhotoStyleFields || el.type === GalleryFields || el.type === TextStyleFields) {
+    else if (el.type === PhotoStyleFields || el.type === GalleryFields || el.type === TextStyleFields || el.type === WidgetStyleFields) {
       // The photo section is a hook-free local component: expand it to reach its sliders.
       findSliders((el.type as (p: unknown) => unknown)(el.props), out);
     }
@@ -365,4 +366,178 @@ test('BlocksElementAtur: eventDetails widget delete is enabled at revision 2 onl
   assert.doesNotMatch(html(true), /disabled=""[^>]*>Hapus</);
   assert.match(html(), /disabled=""[^>]*>Hapus</);
   assert.match(html(), /Detail acara wajib ada dan tidak bisa dihapus/);
+});
+
+const THEME = { primaryColor: '#7A1F3D', secondaryColor: '#555555', backgroundColor: '#FFF8F0', textColor: '#222222' };
+function widgetEl(widgetKey: string | undefined, extra: Partial<CanvasElement> = {}, kind: CanvasElement['kind'] = 'widget'): CanvasElement {
+  return { id: 'w-1', kind, widgetKey, label: 'RSVP', positionMode: 'flow', x: 0, y: 0, width: 390, ...extra } as CanvasElement;
+}
+const gayaWidget = (element: CanvasElement, config?: unknown) =>
+  renderToStaticMarkup(
+    React.createElement(ElementTabBody, { element, tab: 'gaya', onPatch: () => {}, config: config as never }),
+  );
+const cfg2 = { renderRevision: 2, theme: THEME };
+
+test('rev 2 rsvp shows Gaya widget and hides Warna Elemen / Teks', () => {
+  const html = gayaWidget(widgetEl('rsvp'), cfg2);
+  assert.match(html, /Gaya widget/);
+  for (const l of ['Warna teks', 'Warna aksen', 'Warna latar', 'Warna garis', 'Tebal garis', 'Sudut membulat', 'Font']) {
+    assert.match(html, new RegExp(l), l);
+  }
+  assert.doesNotMatch(html, /Warna Elemen \/ Teks/);
+});
+
+test('no Gaya widget on revision 1, gallery, text or without config', () => {
+  const none = [
+    gayaWidget(widgetEl('rsvp'), { renderRevision: 1, theme: THEME }),
+    gayaWidget(widgetEl('gallery'), cfg2),
+    gayaWidget(widgetEl(undefined, { kind: 'text' }, 'text'), cfg2),
+    gayaWidget(widgetEl('rsvp')),
+  ];
+  for (const html of none) {
+    assert.doesNotMatch(html, /Gaya widget/);
+    assert.match(html, /Warna Elemen \/ Teks/);
+  }
+});
+
+type WsCall = [Partial<CanvasElement>, string | undefined];
+function wsFields(element: CanvasElement, calls: WsCall[] = []) {
+  return WidgetStyleFields({ element, theme: THEME, onPatch: (p, k) => calls.push([p, k]) });
+}
+const toggleOf = (tree: unknown, label: string) => {
+  const t = findByType(tree, Toggle).find((x) => x.props.label === label);
+  assert.ok(t, `toggle ${label}`);
+  return t.props.onChange as (v: boolean) => void;
+};
+
+test('toggles write the theme colour and clear back to undefined', () => {
+  const calls: WsCall[] = [];
+  toggleOf(wsFields(widgetEl('rsvp'), calls), 'Warna teks')(true);
+  toggleOf(wsFields(widgetEl('rsvp'), calls), 'Warna aksen')(true);
+  toggleOf(wsFields(widgetEl('rsvp'), calls), 'Warna latar')(true);
+  toggleOf(wsFields(widgetEl('rsvp'), calls), 'Warna garis')(true);
+  assert.deepStrictEqual(calls, [
+    [{ widgetStyle: { textColor: THEME.textColor } }, undefined],
+    [{ widgetStyle: { accentColor: THEME.primaryColor } }, undefined],
+    [{ widgetStyle: { backgroundColor: '#FFFFFF' } }, undefined],
+    [{ widgetStyle: { borderColor: THEME.primaryColor } }, undefined],
+  ]);
+  calls.length = 0;
+  toggleOf(wsFields(widgetEl('rsvp', { widgetStyle: { textColor: '#112233' } }), calls), 'Warna teks')(false);
+  assert.deepStrictEqual(calls, [[{ widgetStyle: undefined }, undefined]]);
+});
+
+test('changing one field keeps the others', () => {
+  const calls: WsCall[] = [];
+  const tree = wsFields(widgetEl('rsvp', { widgetStyle: { textColor: '#112233', borderWidthPx: 2 } }), calls);
+  const radius = findSliders(tree).find((s) => s.props.label === 'Sudut membulat');
+  assert.ok(radius);
+  (radius.props.onChange as (v: number) => void)(30);
+  assert.deepStrictEqual(calls[0][0], { widgetStyle: { textColor: '#112233', borderWidthPx: 2, cornerRadiusPx: 30 } });
+});
+
+test('background colour change keeps alpha, 100 % strength writes 6 digits', () => {
+  const calls: WsCall[] = [];
+  const tree = wsFields(widgetEl('rsvp', { widgetStyle: { backgroundColor: '#00000080' } }), calls);
+  const box = findByType(tree, ColorBox).find((c) => c.props.label === 'Warna latar');
+  assert.ok(box);
+  (box.props.onChange as (v: string) => void)('#ff0000');
+  assert.strictEqual(String((calls[0][0].widgetStyle as { backgroundColor: string }).backgroundColor), '#FF000080');
+  const strength = findSliders(tree).find((s) => s.props.label === 'Kekuatan latar');
+  assert.ok(strength);
+  assert.strictEqual(strength.props.value, 50);
+  (strength.props.onChange as (v: number) => void)(100);
+  assert.strictEqual((calls[1][0].widgetStyle as { backgroundColor: string }).backgroundColor, '#000000');
+});
+
+test('border colour change keeps an existing alpha', () => {
+  const calls: WsCall[] = [];
+  const tree = wsFields(widgetEl('rsvp', { widgetStyle: { borderColor: '#44556680' } }), calls);
+  const box = findByType(tree, ColorBox).find((c) => c.props.label === 'Warna garis');
+  assert.ok(box);
+  (box.props.onChange as (v: string) => void)('#ff0000');
+  assert.strictEqual((calls[0][0].widgetStyle as { borderColor: string }).borderColor, '#FF000080');
+});
+
+test('Kekuatan latar shows only while Warna latar is on', () => {
+  assert.ok(!findSliders(wsFields(widgetEl('rsvp'))).some((s) => s.props.label === 'Kekuatan latar'));
+  assert.ok(findSliders(wsFields(widgetEl('rsvp', { widgetStyle: { backgroundColor: '#FFFFFF' } }))).some((s) => s.props.label === 'Kekuatan latar'));
+});
+
+test('sliders and colours pass the merge keys of the table', () => {
+  const calls: WsCall[] = [];
+  const tree = wsFields(
+    widgetEl('rsvp', {
+      widgetStyle: { textColor: '#112233', accentColor: '#C9A84C', backgroundColor: '#FFFFFF80', borderColor: '#445566' },
+    }),
+    calls,
+  );
+  for (const s of findSliders(tree)) (s.props.onChange as (v: number) => void)(5);
+  for (const c of findByType(tree, ColorBox)) (c.props.onChange as (v: string) => void)('#ff0000');
+  assert.deepStrictEqual(
+    calls.map(([, k]) => k),
+    [
+      'ws-bg-alpha-w-1', 'ws-width-w-1', 'ws-radius-w-1',
+      'ws-text-w-1', 'ws-accent-w-1', 'ws-bg-w-1', 'ws-border-w-1',
+    ],
+  );
+});
+
+test('unset sliders read Ikut tema and sit at 1 and 16; set to 0 reads 0 px', () => {
+  const unset = findSliders(wsFields(widgetEl('rsvp')));
+  const width = unset.find((s) => s.props.label === 'Tebal garis');
+  const radius = unset.find((s) => s.props.label === 'Sudut membulat');
+  assert.ok(width && radius);
+  assert.strictEqual(width.props.value, 1);
+  assert.strictEqual(radius.props.value, 16);
+  assert.strictEqual((width.props.format as (v: number) => string)(1), 'Ikut tema');
+  assert.strictEqual((radius.props.format as (v: number) => string)(16), 'Ikut tema');
+  const zero = findSliders(wsFields(widgetEl('rsvp', { widgetStyle: { borderWidthPx: 0, cornerRadiusPx: 0 } })));
+  assert.strictEqual((zero.find((s) => s.props.label === 'Tebal garis')!.props.format as (v: number) => string)(0), '0 px');
+  assert.strictEqual((zero.find((s) => s.props.label === 'Sudut membulat')!.props.format as (v: number) => string)(0), '0 px');
+});
+
+test('slider ranges follow the shared limits', () => {
+  const sliders = findSliders(wsFields(widgetEl('rsvp')));
+  const width = sliders.find((s) => s.props.label === 'Tebal garis');
+  const radius = sliders.find((s) => s.props.label === 'Sudut membulat');
+  assert.deepStrictEqual([width!.props.min, width!.props.max], [0, 20]);
+  assert.deepStrictEqual([radius!.props.min, radius!.props.max], [0, 80]);
+});
+
+test('font select: Ikut tema plus the six text font options, no merge key', () => {
+  const html = renderToStaticMarkup(wsFields(widgetEl('rsvp')) as React.ReactElement);
+  assert.match(html, /<option value="" selected="">Ikut tema<\/option>/);
+  for (const o of FONT_FAMILY_OPTIONS) assert.match(html, new RegExp(`<option value="${o.id}">${o.label}</option>`));
+  assert.deepStrictEqual(
+    FONT_FAMILY_OPTIONS.map((o) => o.id),
+    ['heading', 'body', 'PLAYFAIR_DISPLAY', 'LORA', 'MONTSERRAT', 'INTER'],
+  );
+  const calls: WsCall[] = [];
+  const select = findByType(wsFields(widgetEl('rsvp', { widgetStyle: { textColor: '#112233' } }), calls), 'select')[0];
+  (select.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'LORA' } });
+  (select.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: '' } });
+  assert.deepStrictEqual(calls, [
+    [{ widgetStyle: { textColor: '#112233', fontFamily: 'LORA' } }, undefined],
+    [{ widgetStyle: { textColor: '#112233' } }, undefined],
+  ]);
+});
+
+test('turning the last option off removes widgetStyle instead of saving {}', () => {
+  const calls: WsCall[] = [];
+  const select = findByType(wsFields(widgetEl('rsvp', { widgetStyle: { fontFamily: 'LORA' } }), calls), 'select')[0];
+  (select.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: '' } });
+  assert.deepStrictEqual(calls, [[{ widgetStyle: undefined }, undefined]]);
+});
+
+test('reset: absent without a style; with one, a click clears it in one patch without a merge key', () => {
+  const buttons = (el: CanvasElement, calls: WsCall[] = []) =>
+    findByType(wsFields(el, calls), 'button').filter((b) => b.props.className === 'sx-linkbtn');
+  assert.strictEqual(buttons(widgetEl('rsvp')).length, 0);
+  assert.doesNotMatch(renderToStaticMarkup(wsFields(widgetEl('rsvp')) as React.ReactElement), /Kembalikan ke tema/);
+  const calls: WsCall[] = [];
+  const [btn] = buttons(widgetEl('rsvp', { widgetStyle: { textColor: '#112233', borderWidthPx: 3 } }), calls);
+  assert.ok(btn);
+  (btn.props.onClick as () => void)();
+  assert.deepStrictEqual(calls, [[{ widgetStyle: undefined }, undefined]]);
 });

@@ -5,7 +5,7 @@
   align-items: center;
   text-align: center;
   padding: 1.75rem 1.5rem;
-  border-radius: 18px;
+  border-radius: var(--gt-ws-radius, 18px);
   max-width: 420px;
   width: 100%;
   margin: 1.5rem auto 0;
@@ -224,24 +224,24 @@
 
 /* 1. ROYAL VELVET */
 .themeRoyalVelvet {
-  background: linear-gradient(160deg, rgba(44, 13, 22, 0.92), rgba(24, 7, 12, 0.95));
-  border: 1px solid rgba(229, 200, 142, 0.42);
-  color: #f4dfb0;
+  background: var(--gt-ws-bg, var(--gt-ws-qris-bg, linear-gradient(160deg, rgba(44, 13, 22, 0.92), rgba(24, 7, 12, 0.95))));
+  border: var(--gt-ws-border-width, 1px) solid var(--gt-ws-border-color, rgba(229, 200, 142, 0.42));
+  color: var(--gt-ws-text, #f4dfb0);
   box-shadow: 0 16px 38px rgba(0, 0, 0, 0.45);
 }
 .themeRoyalVelvet .badgeRow {
-  background: rgba(229, 200, 142, 0.14);
-  border: 1px solid rgba(229, 200, 142, 0.35);
-  color: #f4dfb0;
+  background: var(--gt-ws-accent, rgba(229, 200, 142, 0.14));
+  border: 1px solid var(--gt-ws-accent, rgba(229, 200, 142, 0.35));
+  color: var(--gt-ws-on-accent, var(--gt-ws-text, #f4dfb0));
 }
 .themeRoyalVelvet .actionBtn {
-  background: rgba(229, 200, 142, 0.16);
-  border-color: rgba(229, 200, 142, 0.45);
-  color: #f4dfb0;
+  background: var(--gt-ws-accent, rgba(229, 200, 142, 0.16));
+  border-color: var(--gt-ws-accent, rgba(229, 200, 142, 0.45));
+  color: var(--gt-ws-on-accent, var(--gt-ws-text, #f4dfb0));
 }
 .themeRoyalVelvet .actionBtn:hover {
-  background: linear-gradient(135deg, #e5c88e, #d4a753);
-  color: #1a080c;
+  background: var(--gt-ws-accent, linear-gradient(135deg, #e5c88e, #d4a753));
+  color: var(--gt-ws-on-accent, #1a080c);
 }
 
 /* 2. SEKAR KEDATON */

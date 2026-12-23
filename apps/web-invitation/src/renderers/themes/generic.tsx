@@ -9,6 +9,7 @@ import {
   type NormalizedBlockElement,
   type NormalizedCanvasElement,
   type NormalizedInteraction,
+  type NormalizedWidgetStyle,
 } from '../../utils/config-normalizer';
 import { InteractiveLayerBox } from './InteractiveLayerBox';
 import { InteractiveCanvasElementBox } from './InteractiveCanvasElementBox';
@@ -63,6 +64,7 @@ import { FOCUSABLE_SELECTOR, focusAfterToggle } from '../blocks/popup-sheet';
 import { galleryMediaPhotos, galleryPhotosFor, gallerySettings } from '../blocks/gallery-model';
 import { LazyVideo } from '../blocks/LazyVideo';
 import { fontWeightCss, textStyleCss } from '../blocks/text-style';
+import { resolveWidgetStyle, widgetStyleProps, type WidgetStyleContext } from '../blocks/widget-style';
 import {
   INITIAL_VIDEO_SOUND,
   lazyVideoKey,
@@ -72,6 +74,7 @@ import {
   type VideoSoundEvent,
 } from '../blocks/video-model';
 import './generic-theme.css';
+import '../blocks/widget-style.css';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -942,6 +945,14 @@ export default function GenericTheme({
     return false;
   };
   const themeVariant: RsvpVariant = isDarkColor(backgroundColor) ? 'dark' : 'light';
+  /** Where a styled widget sits; lets widgetStyleProps complete a lone text or background colour (Fase E2). */
+  const widgetStyleContext: WidgetStyleContext = { dark: themeVariant === 'dark', pageBackground: backgroundColor };
+  /** The widget style as rendered: revision 2 only, with the missing half of a text/background pair filled in. */
+  const resolvedWidgetStyle = (el: NormalizedCanvasElement): NormalizedWidgetStyle | undefined =>
+    config.renderRevision === 2 && el.widgetStyle ? resolveWidgetStyle(el.widgetStyle, widgetStyleContext) : undefined;
+  /** Colour of headings and icons inside a styled card: the accent, else the card's text when the card has its own background. */
+  const cardInk = (ws: NormalizedWidgetStyle | undefined, themeColor: string) =>
+    ws?.accentColor ?? (ws?.backgroundColor !== undefined ? ws.textColor : undefined) ?? themeColor;
 
   // Extract audio and hero photo from media list / slots
   const audioMedia = media?.find((m) => m.type === 'AUDIO');
@@ -1153,15 +1164,17 @@ export default function GenericTheme({
     });
   };
 
+  const fontClassFor = (family: NormalizedCanvasElement['fontFamily'] | undefined) =>
+    family === 'heading'
+      ? headingFontClass
+      : family === 'body'
+        ? bodyFontClass
+        : family && FONT_MAP[family]
+          ? FONT_MAP[family]
+          : bodyFontClass;
+
   const renderCanvasNode = (el: NormalizedCanvasElement, onOpenCover: () => void) => {
-    const fontClass =
-      el.fontFamily === 'heading'
-        ? headingFontClass
-        : el.fontFamily === 'body'
-          ? bodyFontClass
-          : el.fontFamily && FONT_MAP[el.fontFamily]
-            ? FONT_MAP[el.fontFamily]
-            : bodyFontClass;
+    const fontClass = fontClassFor(el.fontFamily);
 
     const textEffect = config.renderRevision === 2 && el.textEffect !== 'none' ? el.textEffect : undefined;
 
@@ -1320,9 +1333,21 @@ export default function GenericTheme({
         );
       }
 
-      case 'widget':
+      case 'widget': {
         // Legacy canvas widgets never rendered; keep that output unchanged.
-        return isBlocksLayout && el.widgetKey ? renderWidget(el) : null;
+        if (!isBlocksLayout || !el.widgetKey) return null;
+        const node = renderWidget(el);
+        if (node === null) return null;
+        // Fase E2: a styled widget gets one wrapper; no style (or revision 1) leaves the markup untouched.
+        const ws = resolvedWidgetStyle(el);
+        if (!ws) return node;
+        const { className, style } = widgetStyleProps(ws, ws.fontFamily ? fontClassFor(ws.fontFamily) : '', widgetStyleContext);
+        return (
+          <div className={className} style={style}>
+            {node}
+          </div>
+        );
+      }
 
       default:
         return null;
@@ -1331,36 +1356,36 @@ export default function GenericTheme({
 
   // ── Section / widget pieces (shared by legacy sections and block widgets) ──
 
-  const renderEventDetails = () => (
+  const renderEventDetails = (ws?: NormalizedWidgetStyle) => (
     <section className="gt-event-details">
-      <h2 className={`gt-section-title ${headingFontClass}`} style={{ color: primaryColor }}>
+      <h2 className={`gt-section-title ${headingFontClass}`} style={{ color: cardInk(ws, primaryColor) }}>
         Tanggal Pelaksanaan
       </h2>
-      <p className="gt-event-details__date" style={{ color: primaryColor }}>
+      <p className="gt-event-details__date" style={{ color: cardInk(ws, primaryColor) }}>
         {dateString}
       </p>
       {customIntro && (
-        <p className="gt-event-details__desc" style={{ color: secondaryColor }}>
+        <p className="gt-event-details__desc" style={{ color: ws?.textColor ?? secondaryColor }}>
           {customIntro}
         </p>
       )}
     </section>
   );
 
-  const renderLocation = () =>
+  const renderLocation = (ws?: NormalizedWidgetStyle) =>
     event.locationDetails ? (
       <section className="gt-location">
-        <h2 className={`gt-section-title ${headingFontClass}`} style={{ color: primaryColor }}>
+        <h2 className={`gt-section-title ${headingFontClass}`} style={{ color: ws?.accentColor ?? primaryColor }}>
           Lokasi Acara
         </h2>
-        <div className="gt-location__card" style={{ borderColor: `${primaryColor}22` }}>
-          <div className="gt-location__icon" style={{ color: primaryColor }} aria-hidden="true">
+        <div className="gt-location__card" style={{ borderColor: ws?.borderColor ?? `${primaryColor}22` }}>
+          <div className="gt-location__icon" style={{ color: cardInk(ws, primaryColor) }} aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
               <path d="M12 21c-4.418-4.418-7-8.582-7-12a7 7 0 0 1 14 0c0 3.418-2.582 7.582-7 12z" />
               <circle cx="12" cy="9" r="2.5" />
             </svg>
           </div>
-          <p className="gt-location__text" style={{ color: textColor }}>
+          <p className="gt-location__text" style={{ color: ws?.textColor ?? textColor }}>
             {event.locationDetails}
           </p>
         </div>
@@ -1408,9 +1433,9 @@ export default function GenericTheme({
     );
   };
 
-  const renderCountdown = () => (
+  const renderCountdown = (ws?: NormalizedWidgetStyle) => (
     <section className="gt-countdown-wrapper">
-      <h2 className={`gt-section-title ${headingFontClass}`} style={{ color: primaryColor }}>
+      <h2 className={`gt-section-title ${headingFontClass}`} style={{ color: ws?.accentColor ?? primaryColor }}>
         Hitung Mundur
       </h2>
       <CountdownPlaceholder eventDate={event.eventDate} />
@@ -1418,9 +1443,9 @@ export default function GenericTheme({
   );
 
   const showGift = customGiftAccounts.length > 0 || Boolean(qrisGiftUrl) || shouldRenderGiftSection();
-  const renderGift = () => (
+  const renderGift = (ws?: NormalizedWidgetStyle) => (
     <GiftSection
-      primaryColor={primaryColor}
+      primaryColor={ws?.accentColor ?? primaryColor}
       headingFontClass={headingFontClass}
       accounts={customGiftAccounts}
       qrisUrl={qrisGiftUrl}
@@ -1468,16 +1493,17 @@ export default function GenericTheme({
 
   /** Block widgets; null when the widget has nothing to show (same gates as legacy). */
   const renderWidget = (el: NormalizedCanvasElement): React.ReactNode | null => {
+    const ws = resolvedWidgetStyle(el);
     switch (el.widgetKey) {
       case 'eventDetails':
-        return renderEventDetails();
+        return renderEventDetails(ws);
       case 'countdown':
-        return renderCountdown();
+        return renderCountdown(ws);
       case 'gallery':
         // No galleryLayout: today's markup, unchanged (published invitations stay as they are).
         return el.galleryLayout ? renderLayoutGallery(el) : renderGallery();
       case 'map':
-        return renderLocation();
+        return renderLocation(ws);
       case 'rsvp':
       case 'rsvpQr':
         return showUnifiedRsvpAndQr ? <div className="gt-rsvp-qr-col">{renderRsvpForm()}</div> : null;
@@ -1486,7 +1512,7 @@ export default function GenericTheme({
           <div className="gt-rsvp-qr-col">{renderGuestQr()}</div>
         ) : null;
       case 'gift':
-        return showGift ? renderGift() : null;
+        return showGift ? renderGift(ws) : null;
       case 'wishes':
         return renderWishes();
       default:

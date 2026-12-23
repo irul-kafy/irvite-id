@@ -229,6 +229,7 @@ export function preparePaste(
     };
     if (revision1Target) {
       for (const field of TEXT_STYLE_FIELDS) delete cloned[field];
+      delete cloned.widgetStyle;
       if (cloned.fontSizePx !== undefined) {
         const { min, max } = fontSizeRange(1);
         cloned.fontSizePx = Math.min(max, Math.max(min, cloned.fontSizePx));

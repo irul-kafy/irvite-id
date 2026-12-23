@@ -1610,3 +1610,136 @@ describe('Sampul bebas (Fase E4)', () => {
     ).toThrow('Exactly one cover block is required and it must be first');
   });
 });
+
+describe('widget style (Fase E2)', () => {
+  const withWidget = (
+    widgetStyle: unknown,
+    {
+      revision = 2,
+      widgetKey = 'rsvp',
+      kind = 'widget',
+    }: { revision?: 1 | 2; widgetKey?: string; kind?: string } = {},
+  ) => {
+    const cfg = blocksConfig({ renderRevision: revision });
+    cfg.blocks[1].elements = [
+      el('w1', {
+        kind,
+        label: 'Widget',
+        ...(kind === 'widget' ? { widgetKey } : {}),
+        widgetStyle,
+      }),
+    ];
+    return cfg;
+  };
+  const accepted = (cfg: unknown) => {
+    expect(dtoErrors(cfg)).toEqual([]);
+    expect(() => validateTemplateConfig(toDto(cfg))).not.toThrow();
+  };
+  const colors = {
+    textColor: '#112233',
+    accentColor: '#AABBCC',
+    backgroundColor: '#11223380',
+    borderColor: '#FFFFFF',
+    fontFamily: 'LORA',
+  };
+
+  it('accepts every field at its bounds', () => {
+    accepted(
+      withWidget({ ...colors, borderWidthPx: 0, cornerRadiusPx: 0 }),
+    );
+    accepted(
+      withWidget({ ...colors, borderWidthPx: 20, cornerRadiusPx: 80 }),
+    );
+  });
+
+  it.each([
+    'eventDetails',
+    'countdown',
+    'map',
+    'rsvp',
+    'rsvpQr',
+    'guestQr',
+    'gift',
+    'wishes',
+  ])('accepts all styleable widgets: %s', (widgetKey) => {
+    accepted(withWidget({ textColor: '#112233' }, { widgetKey }));
+  });
+
+  it('accepts an empty widgetStyle', () => {
+    accepted(withWidget({}));
+  });
+
+  it.each([
+    ['borderWidthPx', -1],
+    ['borderWidthPx', 21],
+    ['borderWidthPx', NaN],
+    ['cornerRadiusPx', -1],
+    ['cornerRadiusPx', 81],
+    ['textColor', '#11223380'],
+    ['textColor', 'red'],
+    ['accentColor', '#abc'],
+    ['backgroundColor', 'rgba(0,0,0,.5)'],
+    ['borderColor', '#1234567'],
+    ['fontFamily', 'COMIC'],
+    ['boxShadow', 'x'],
+  ])('rejects bad values %s = %s', (key, value) => {
+    expect(dtoErrors(withWidget({ [key]: value })).length).toBeGreaterThan(0);
+  });
+
+  it('rejects the gallery and other kinds', () => {
+    expect(() =>
+      validateTemplateConfig(
+        toDto(withWidget({ textColor: '#112233' }, { widgetKey: 'gallery' })),
+      ),
+    ).toThrow(
+      'Element w1 can use widgetStyle only as a widget other than gallery',
+    );
+    expect(() =>
+      validateTemplateConfig(
+        toDto(withWidget({ textColor: '#112233' }, { kind: 'text' })),
+      ),
+    ).toThrow(
+      'Element w1 can use widgetStyle only as a widget other than gallery',
+    );
+  });
+
+  it('rejects revision 1', () => {
+    expect(() =>
+      validateTemplateConfig(
+        toDto(withWidget({ textColor: '#112233' }, { revision: 1 })),
+      ),
+    ).toThrow('Element w1 can use widgetStyle only on revision 2');
+    const noRevision = withWidget({ textColor: '#112233' });
+    delete noRevision.renderRevision;
+    expect(() => validateTemplateConfig(toDto(noRevision))).toThrow(
+      'Element w1 can use widgetStyle only on revision 2',
+    );
+  });
+
+  it.each([[null], [[]]])('rejects a non-object %j', (value) => {
+    expect(() => validateTemplateConfig(toDto(withWidget(value)))).toThrow(
+      'Element w1 has an invalid widgetStyle',
+    );
+  });
+
+  it('legacy canvas elements reject it', () => {
+    const cfg = blocksConfig({ layoutMode: 'legacy', blocks: undefined });
+    cfg.canvasElements = [
+      el('c1', {
+        x: 50,
+        y: 50,
+        width: 80,
+        kind: 'widget',
+        widgetKey: 'rsvp',
+        widgetStyle: { textColor: '#112233' },
+      }),
+    ];
+    expect(() => validateTemplateConfig(toDto(cfg))).toThrow(
+      'Canvas element c1 cannot use widgetStyle',
+    );
+  });
+
+  it('config without widgetStyle validates exactly as before', () => {
+    accepted(blocksConfig());
+  });
+});

@@ -428,6 +428,51 @@ export class ElementInteractionDto {
   pressEffect?: 'none' | 'shake' | 'pulse' | 'spin' | 'bounce';
 }
 
+/** Fase E2: optional look of one data widget (config-validator checks kind, widgetKey and revision). */
+export class WidgetStyleDto {
+  @IsOptional()
+  @IsString()
+  @Matches(/^#[0-9A-Fa-f]{6}$/)
+  textColor?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^#[0-9A-Fa-f]{6}$/)
+  accentColor?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/)
+  backgroundColor?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/)
+  borderColor?: string;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(20)
+  borderWidthPx?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(80)
+  cornerRadiusPx?: number;
+
+  @IsOptional()
+  @IsIn(['heading', 'body', 'INTER', 'PLAYFAIR_DISPLAY', 'LORA', 'MONTSERRAT'])
+  fontFamily?:
+    | 'heading'
+    | 'body'
+    | 'INTER'
+    | 'PLAYFAIR_DISPLAY'
+    | 'LORA'
+    | 'MONTSERRAT';
+}
+
 export class CanvasElementDto {
   @IsString()
   @MaxLength(64)
@@ -597,6 +642,12 @@ export class CanvasElementDto {
   @ValidateNested()
   @Type(() => ElementInteractionDto)
   interaction?: ElementInteractionDto;
+
+  /** Blocks mode, revision 2, data widgets except gallery: optional look (Fase E2). */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => WidgetStyleDto)
+  widgetStyle?: WidgetStyleDto;
 
   /** Blocks mode: photoFrame shows the template `image` asset with this order. */
   @IsOptional()
