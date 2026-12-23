@@ -1479,7 +1479,7 @@ describe('widget style (Fase E2)', () => {
     const html = renderGuest(cfg(KEYS.map((k) => widgetEl(k, style))));
     assert.equal((html.match(/class="gt-ws /g) ?? []).length, 7);
     assert.match(html, /class="gt-ws gt-ws--text gt-ws--accent gt-ws--bg gt-ws--border-color gt-ws--border-width gt-ws--radius gt-ws--font font-lora"/);
-    assert.match(html, /--gt-ws-on-accent:#1A1A1A/);
+    assert.match(html, /--gt-ws-on-accent:#000000/);
   });
 
   it('inline colours follow the style', () => {
@@ -1490,6 +1490,30 @@ describe('widget style (Fase E2)', () => {
     assert.match(html, /<div class="gt-location__card" style="border-color:#445566">/);
     assert.match(html, /<div class="gt-location__icon" style="color:#C9A84C"/);
     assert.match(html, /<p class="gt-location__text" style="color:#112233">/);
+  });
+
+  it('completes a lone colour so the card text stays readable (light template)', () => {
+    const only = (key: string, ws: unknown) => renderGuest(cfg([widgetEl(key, ws)]));
+    // Light text on a light page: the cards get a dark background of their own.
+    const lightText = only('eventDetails', { textColor: '#F5E6C8' });
+    assert.match(lightText, /class="gt-ws gt-ws--text gt-ws--bg"/);
+    assert.match(lightText, /--gt-ws-bg:#000000/);
+    assert.match(lightText, /<p class="gt-event-details__desc" style="color:#F5E6C8">/);
+    // Dark text on a light page already reads: no background is added.
+    assert.doesNotMatch(only('eventDetails', { textColor: '#222222' }), /gt-ws--bg/);
+    // A background alone: the text and the titles inside the card follow it.
+    const bgOnly = only('eventDetails', { backgroundColor: '#19382C' });
+    assert.match(bgOnly, /class="gt-ws gt-ws--text gt-ws--bg"/);
+    assert.match(bgOnly, /--gt-ws-text:#FFFFFF/);
+    assert.match(bgOnly, /<p class="gt-event-details__desc" style="color:#FFFFFF">/);
+    assert.match(bgOnly, /<p class="gt-event-details__date" style="color:#FFFFFF">/);
+    // Dark text only: the QRIS card (always dark velvet) gets a light background; the page itself needs none.
+    const gift = only('gift', { textColor: '#222222' });
+    assert.match(gift, /--gt-ws-qris-bg:#FFFFFF/);
+    assert.doesNotMatch(gift, /gt-ws--bg/);
+    // Mid-tone accent: the label on buttons and badges is the one with the higher contrast.
+    assert.match(only('rsvp', { accentColor: '#B8860B' }), /--gt-ws-on-accent:#000000/);
+    assert.match(only('rsvp', { accentColor: '#19382C' }), /--gt-ws-on-accent:#FFFFFF/);
   });
 
   it('only the styled widget changes', () => {

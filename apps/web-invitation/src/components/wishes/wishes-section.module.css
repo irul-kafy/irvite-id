@@ -364,7 +364,7 @@
   display: block;
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--w-text-title);
+  color: var(--gt-ws-card-title, var(--w-text-title));
 }
 
 .charCount {
@@ -603,7 +603,7 @@
 .authorName {
   font-size: 0.9375rem;
   font-weight: 600;
-  color: var(--w-text-title);
+  color: var(--gt-ws-card-title, var(--w-text-title));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -620,7 +620,7 @@
 .message {
   font-size: 0.9125rem;
   line-height: 1.65;
-  color: var(--w-text-body);
+  color: var(--gt-ws-card-body, var(--w-text-body));
   margin: 0;
   white-space: pre-wrap;
   word-break: break-word;
@@ -649,7 +649,7 @@
   font-family: Georgia, serif;
   font-size: 1.05rem;
   font-weight: 600;
-  color: var(--w-text-title);
+  color: var(--gt-ws-card-title, var(--w-text-title));
   margin: 0 0 0.35rem 0;
 }
 

@@ -8,14 +8,27 @@
  * Never styled: the white area behind the scan codes, the downloaded ticket, form inputs and unselected
  * RSVP choices (they keep their own background and text).
  * The wishes and QRIS components read the variables in their own module CSS files.
+ *
+ * Readability (every pair of body text and its background is at least 4.5:1): widgetStyleProps completes a lone
+ * text or background colour, so these rules never see half a pair. Where the card colour is replaced the rules also
+ * replace what sits on it: the selected RSVP choice (inverted), wishes fields and avatars (opaque), the QRIS card
+ * (own background) and every badge and button (filled with the accent, label colour derived from it).
  */
 
 /* ---- Text ---- */
-.gt-ws.gt-ws--text { color: var(--gt-ws-text); }
+/*
+ * No background: the text colour covers the whole widget, as the admin sees it on the page.
+ * Background set (own, or derived by widgetStyleProps): the text colour is for the cards only. Text outside the
+ * cards (wishes title and description, gift description) sits on the page and keeps the theme colour.
+ */
+.gt-ws.gt-ws--text:not(.gt-ws--bg) { color: var(--gt-ws-text); }
+.gt-ws.gt-ws--text.gt-ws--bg .gt-event-details,
+.gt-ws.gt-ws--text.gt-ws--bg .gt-countdown__box,
+.gt-ws.gt-ws--text.gt-ws--bg .gt-location__card,
+.gt-ws.gt-ws--text.gt-ws--bg .gt-gift__card { color: var(--gt-ws-text); }
 .gt-ws.gt-ws--text .card {
   --rsvp-text: var(--gt-ws-text);
   --rsvp-heading: var(--gt-ws-text);
-  --rsvp-choice-active-text: var(--gt-ws-text);
 }
 .gt-ws.gt-ws--text .card .notice { color: var(--gt-ws-text); }
 .gt-ws.gt-ws--text .qr-container {
@@ -24,9 +37,13 @@
   --qr-inst-text: var(--gt-ws-text);
   --qr-badge-text: var(--gt-ws-text);
 }
-.gt-ws.gt-ws--text #wishes {
+.gt-ws.gt-ws--text:not(.gt-ws--bg) #wishes {
   --w-text-title: var(--gt-ws-text);
   --w-text-body: var(--gt-ws-text);
+}
+.gt-ws.gt-ws--text.gt-ws--bg #wishes {
+  --gt-ws-card-title: var(--gt-ws-text);
+  --gt-ws-card-body: var(--gt-ws-text);
 }
 .gt-ws.gt-ws--text .gt-gift__copy-btn:not(.gt-gift__copy-btn--copied) { color: var(--gt-ws-text); }
 
@@ -49,7 +66,8 @@
 }
 .gt-ws.gt-ws--accent .qr-container {
   --qr-heading: var(--gt-ws-accent);
-  --qr-badge-text: var(--gt-ws-accent);
+  --qr-badge-bg: var(--gt-ws-accent);
+  --qr-badge-text: var(--gt-ws-on-accent);
   --qr-badge-border: var(--gt-ws-accent);
 }
 .gt-ws.gt-ws--accent .qr-container .qr-download-btn {
@@ -58,9 +76,14 @@
   color: var(--gt-ws-on-accent);
   box-shadow: none;
 }
+.gt-ws.gt-ws--accent .qr-container .qr-download-spinner {
+  border-color: var(--gt-ws-on-accent);
+  border-top-color: transparent;
+}
 .gt-ws.gt-ws--accent #wishes {
   --w-eyebrow: var(--gt-ws-accent);
-  --w-badge-text: var(--gt-ws-accent);
+  --w-badge-bg: var(--gt-ws-accent);
+  --w-badge-text: var(--gt-ws-on-accent);
   --w-badge-border: var(--gt-ws-accent);
   --w-input-focus: var(--gt-ws-accent);
   --w-avatar-border: var(--gt-ws-accent);
@@ -75,10 +98,22 @@
 .gt-ws.gt-ws--bg .gt-location__card,
 .gt-ws.gt-ws--bg .gt-gift__card { background: var(--gt-ws-bg); }
 .gt-ws.gt-ws--bg .card { --rsvp-card-bg: var(--gt-ws-bg); }
+/* The selected RSVP choice is inverted (text colour as fill) so it reads on any card colour; an accent wins. */
+.gt-ws.gt-ws--bg.gt-ws--text:not(.gt-ws--accent) .card {
+  --rsvp-choice-active-bg: var(--gt-ws-text);
+  --rsvp-choice-active-border: var(--gt-ws-text);
+  --rsvp-choice-active-text: var(--gt-ws-on-text);
+}
 .gt-ws.gt-ws--bg .qr-container { --qr-bg: var(--gt-ws-bg); }
 .gt-ws.gt-ws--bg #wishes {
   --w-card-bg: var(--gt-ws-bg);
   --w-feed-bg: var(--gt-ws-bg);
+  /* Fields and avatars get an opaque colour with its own readable text: the theme ones are see-through. */
+  --w-input-bg: var(--gt-ws-field-bg);
+  --w-input-text: var(--gt-ws-field-text);
+  --w-avatar-bg: var(--gt-ws-field-bg);
+  --w-avatar-text: var(--gt-ws-field-text);
+  --w-text-muted: var(--gt-ws-field-text);
 }
 
 /* ---- Border width (before the colour, so the colour rule can override the side colours) ---- */

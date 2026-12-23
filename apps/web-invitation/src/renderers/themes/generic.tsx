@@ -64,7 +64,7 @@ import { FOCUSABLE_SELECTOR, focusAfterToggle } from '../blocks/popup-sheet';
 import { galleryMediaPhotos, galleryPhotosFor, gallerySettings } from '../blocks/gallery-model';
 import { LazyVideo } from '../blocks/LazyVideo';
 import { fontWeightCss, textStyleCss } from '../blocks/text-style';
-import { widgetStyleProps } from '../blocks/widget-style';
+import { resolveWidgetStyle, widgetStyleProps, type WidgetStyleContext } from '../blocks/widget-style';
 import {
   INITIAL_VIDEO_SOUND,
   lazyVideoKey,
@@ -945,6 +945,14 @@ export default function GenericTheme({
     return false;
   };
   const themeVariant: RsvpVariant = isDarkColor(backgroundColor) ? 'dark' : 'light';
+  /** Where a styled widget sits; lets widgetStyleProps complete a lone text or background colour (Fase E2). */
+  const widgetStyleContext: WidgetStyleContext = { dark: themeVariant === 'dark', pageBackground: backgroundColor };
+  /** The widget style as rendered: revision 2 only, with the missing half of a text/background pair filled in. */
+  const resolvedWidgetStyle = (el: NormalizedCanvasElement): NormalizedWidgetStyle | undefined =>
+    config.renderRevision === 2 && el.widgetStyle ? resolveWidgetStyle(el.widgetStyle, widgetStyleContext) : undefined;
+  /** Colour of headings and icons inside a styled card: the accent, else the card's text when the card has its own background. */
+  const cardInk = (ws: NormalizedWidgetStyle | undefined, themeColor: string) =>
+    ws?.accentColor ?? (ws?.backgroundColor !== undefined ? ws.textColor : undefined) ?? themeColor;
 
   // Extract audio and hero photo from media list / slots
   const audioMedia = media?.find((m) => m.type === 'AUDIO');
@@ -1331,9 +1339,9 @@ export default function GenericTheme({
         const node = renderWidget(el);
         if (node === null) return null;
         // Fase E2: a styled widget gets one wrapper; no style (or revision 1) leaves the markup untouched.
-        const ws = config.renderRevision === 2 ? el.widgetStyle : undefined;
+        const ws = resolvedWidgetStyle(el);
         if (!ws) return node;
-        const { className, style } = widgetStyleProps(ws, ws.fontFamily ? fontClassFor(ws.fontFamily) : '');
+        const { className, style } = widgetStyleProps(ws, ws.fontFamily ? fontClassFor(ws.fontFamily) : '', widgetStyleContext);
         return (
           <div className={className} style={style}>
             {node}
@@ -1350,10 +1358,10 @@ export default function GenericTheme({
 
   const renderEventDetails = (ws?: NormalizedWidgetStyle) => (
     <section className="gt-event-details">
-      <h2 className={`gt-section-title ${headingFontClass}`} style={{ color: ws?.accentColor ?? primaryColor }}>
+      <h2 className={`gt-section-title ${headingFontClass}`} style={{ color: cardInk(ws, primaryColor) }}>
         Tanggal Pelaksanaan
       </h2>
-      <p className="gt-event-details__date" style={{ color: ws?.accentColor ?? primaryColor }}>
+      <p className="gt-event-details__date" style={{ color: cardInk(ws, primaryColor) }}>
         {dateString}
       </p>
       {customIntro && (
@@ -1371,7 +1379,7 @@ export default function GenericTheme({
           Lokasi Acara
         </h2>
         <div className="gt-location__card" style={{ borderColor: ws?.borderColor ?? `${primaryColor}22` }}>
-          <div className="gt-location__icon" style={{ color: ws?.accentColor ?? primaryColor }} aria-hidden="true">
+          <div className="gt-location__icon" style={{ color: cardInk(ws, primaryColor) }} aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
               <path d="M12 21c-4.418-4.418-7-8.582-7-12a7 7 0 0 1 14 0c0 3.418-2.582 7.582-7 12z" />
               <circle cx="12" cy="9" r="2.5" />
@@ -1485,7 +1493,7 @@ export default function GenericTheme({
 
   /** Block widgets; null when the widget has nothing to show (same gates as legacy). */
   const renderWidget = (el: NormalizedCanvasElement): React.ReactNode | null => {
-    const ws = config.renderRevision === 2 ? el.widgetStyle : undefined;
+    const ws = resolvedWidgetStyle(el);
     switch (el.widgetKey) {
       case 'eventDetails':
         return renderEventDetails(ws);
