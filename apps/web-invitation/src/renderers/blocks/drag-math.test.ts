@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
+import { snapResizeRect } from './snap-math';
 import {
   applyMove,
   applyResize,
@@ -8,6 +9,7 @@ import {
   applyResizeBox,
   clampIntoFrame,
   visualHandle,
+  widthLimitsOf,
   handlesFor,
   resizeModeOf,
   textScaleFactor,
@@ -172,4 +174,20 @@ test('visualHandle mirrors e/w for flipX and n/s for flipY', () => {
   assert.strictEqual(visualHandle('nw', true, true), 'se');
   assert.strictEqual(visualHandle('n', true, false), 'n');
   assert.strictEqual(visualHandle('s', false, true), 'n');
+});
+
+test('a music button never leaves 24 to 96 px while it is dragged, snapping included', () => {
+  const base: Rect = { x: 70, y: 0, width: 48, height: 48, rotation: 0 };
+  const limits = widthLimitsOf('musicToggle');
+  const drag = (dx: number, handle: HandleId = 'e') => {
+    const next = applyResizeBox(base, handle, { dx, dy: 0 }, 1, { keepRatio: false, ...limits });
+    // A sibling edge 3 px past the limit would pull the button over it.
+    const sibling = { x: next.x + next.width + 3 * Math.sign(dx), y: 0, width: 40, height: 48, rotation: 0 };
+    return snapResizeRect(base, next, handle, [sibling], { width: 390, height: null }, { keepRatio: false, ...limits }).rect;
+  };
+  assert.strictEqual(drag(400).width, 96);
+  assert.strictEqual(drag(-400).width, 24);
+  assert.strictEqual(drag(-400, 'w').width, 96);
+  assert.strictEqual(drag(-400, 'w').x, 22);
+  assert.deepStrictEqual(widthLimitsOf('photoFrame'), { minW: 8, maxW: 600 });
 });

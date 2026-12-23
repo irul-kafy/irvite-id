@@ -18,6 +18,11 @@ export interface DockedToggle {
 export interface FixedLayerProps extends Pick<NavMenuProps, 'order' | 'theme' | 'fontClass' | 'editing'> {
   menu: ResolvedNavMenu | null;
   toggles: readonly DockedToggle[];
+  /**
+   * `cover`: the music buttons placed on the cover, drawn inside its dialog so screen readers reach them.
+   * `page`: everything else. `all`: one layer (cover open, or the studio).
+   */
+  part?: 'all' | 'cover' | 'page';
   coverClosed: boolean;
   popupOpen: boolean;
   selectedIds: ReadonlySet<string>;
@@ -34,7 +39,8 @@ export interface FixedLayerProps extends Pick<NavMenuProps, 'order' | 'theme' | 
  */
 export function FixedLayer({
   menu,
-  toggles,
+  toggles: allToggles,
+  part = 'all',
   coverClosed,
   popupOpen,
   selectedIds,
@@ -47,7 +53,9 @@ export function FixedLayer({
   fontClass,
   editing,
 }: FixedLayerProps) {
-  if (!menu && toggles.length === 0) return null;
+  const toggles = part === 'all' ? allToggles : allToggles.filter((t) => t.fromCover === (part === 'cover'));
+  const showMenu = menu !== null && part !== 'cover';
+  if (!showMenu && toggles.length === 0) return null;
   // The studio can select an element from its layer list while the cover is in focus: show it then.
   const isHidden = (el: NormalizedBlockElement, onCover: boolean) =>
     Boolean(hiddenElementIds?.has(el.id)) || (coverClosed && !onCover && !(editing && selectedIds.has(el.id)));
@@ -86,7 +94,7 @@ export function FixedLayer({
           </div>
         );
       })}
-      {menu && (
+      {showMenu && (
         <NavMenu
           menu={menu}
           order={order}

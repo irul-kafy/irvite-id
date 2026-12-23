@@ -1923,6 +1923,7 @@ describe('menu navigasi dan musik (Fase D3)', () => {
     it.each([
       ['9 items', { navItems: Array.from({ length: 9 }, () => item({})) }],
       ['empty label', { navItems: [item({ label: '' })] }],
+      ['blank label', { navItems: [item({ label: '   ' })] }],
       ['25 char label', { navItems: [item({ label: 'x'.repeat(25) })] }],
       ['blockId with space', { navItems: [item({ blockId: 'a b' })] }],
       ['65 char blockId', { navItems: [item({ blockId: 'a'.repeat(65) })] }],

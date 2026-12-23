@@ -605,33 +605,64 @@ export function BlocksRenderer(props: BlocksRendererProps) {
   const coverClosed = Boolean(cover) && !isOpened;
   const navDock = menu?.el.navDock ?? 'bottom';
 
+  // A closed cover is a modal dialog: what the guest can press on it must sit inside that dialog.
+  const coverHoldsToggles = coverClosed && toggles.some((t) => t.fromCover);
+  const renderFixedLayer = (part: 'all' | 'cover' | 'page') => (
+    <FixedLayer
+      part={part}
+      menu={menu}
+      toggles={toggles}
+      order={rest.map((b) => b.id)}
+      theme={props.navTheme ?? { primaryColor: '#111827', backgroundColor: themeBackground }}
+      fontClass={props.navTheme?.fontClass(menu?.el.navFontFamily) ?? ''}
+      editing={editing}
+      coverClosed={coverClosed}
+      popupOpen={Boolean(sheetPopup)}
+      selectedIds={selectedIds}
+      hiddenElementIds={props.hiddenElementIds}
+      onSelectLayer={props.onSelectLayer}
+      onNavigate={(el, blockId, trigger) =>
+        props.onInteraction?.(el, { action: 'jumpToBlock', blockId }, { openCover, coverClosed, trigger })
+      }
+      startHiddenBadge={<StartHiddenBadge />}
+    />
+  );
+  const dialogProps = { role: 'dialog', 'aria-label': 'Undangan Digital', 'aria-modal': true } as const;
+  const coverScreen = coverClosed && cover && (
+    <div
+      className={`gt-cover gt-blocks-cover gt-cover--tx-${coverTransition}${exiting ? ' gt-cover--exiting' : ''}`}
+      style={{ background: coverBackdrop }}
+      {...(coverHoldsToggles ? {} : dialogProps)}
+    >
+      <div className="gt-blocks-column" style={{ maxWidth: `${BLOCK_LIMITS.desktopColumnMax}px` }}>
+        <BlockView {...props} block={cover} viewport={viewport} eagerBackground hasCover={Boolean(cover)} openCover={openCover} />
+      </div>
+      {needsDefaultOpener && (
+        <div className={`gt-cover-default-open${editing ? ' gt-cover-default-open--mock' : ''}`}>
+          <button
+            type="button"
+            className="gt-cover__cta gt-cover-default-open__btn"
+            data-default-opener=""
+            aria-label="Buka undangan"
+            {...(editing ? { tabIndex: -1, 'aria-hidden': true } : { onClick: openCover })}
+          >
+            Buka Undangan
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <>
-      {cover && !isOpened && (
-        <div
-          className={`gt-cover gt-blocks-cover gt-cover--tx-${coverTransition}${exiting ? ' gt-cover--exiting' : ''}`}
-          style={{ background: coverBackdrop }}
-          role="dialog"
-          aria-label="Undangan Digital"
-          aria-modal="true"
-        >
-          <div className="gt-blocks-column" style={{ maxWidth: `${BLOCK_LIMITS.desktopColumnMax}px` }}>
-            <BlockView {...props} block={cover} viewport={viewport} eagerBackground hasCover={Boolean(cover)} openCover={openCover} />
-          </div>
-          {needsDefaultOpener && (
-            <div className={`gt-cover-default-open${editing ? ' gt-cover-default-open--mock' : ''}`}>
-              <button
-                type="button"
-                className="gt-cover__cta gt-cover-default-open__btn"
-                data-default-opener=""
-                aria-label="Buka undangan"
-                {...(editing ? { tabIndex: -1, 'aria-hidden': true } : { onClick: openCover })}
-              >
-                Buka Undangan
-              </button>
-            </div>
-          )}
+      {coverHoldsToggles ? (
+        // Beside the cover, not in it: the cover scrolls, clips and slides, the button stays put.
+        <div {...dialogProps}>
+          {coverScreen}
+          {!editing && renderFixedLayer('cover')}
         </div>
+      ) : (
+        coverScreen
       )}
       <main
         className={`gt-blocks-column${menu ? ` gt-has-nav-${navDock}` : ''}`}
@@ -669,23 +700,8 @@ export function BlocksRenderer(props: BlocksRendererProps) {
           </div>
         )}
       </main>
-      <FixedLayer
-        menu={menu}
-        toggles={toggles}
-        order={rest.map((b) => b.id)}
-        theme={props.navTheme ?? { primaryColor: '#111827', backgroundColor: themeBackground }}
-        fontClass={props.navTheme?.fontClass(menu?.el.navFontFamily) ?? ''}
-        editing={editing}
-        coverClosed={coverClosed}
-        popupOpen={Boolean(sheetPopup)}
-        selectedIds={selectedIds}
-        hiddenElementIds={props.hiddenElementIds}
-        onSelectLayer={props.onSelectLayer}
-        onNavigate={(el, blockId, trigger) =>
-          props.onInteraction?.(el, { action: 'jumpToBlock', blockId }, { openCover, coverClosed, trigger })
-        }
-        startHiddenBadge={<StartHiddenBadge />}
-      />
+      {/* The studio keeps one layer: a page button picked in the layer list can show beside the cover's own. */}
+      {renderFixedLayer(coverHoldsToggles && !editing ? 'page' : 'all')}
       {sheetPopup && (
         <PopupSheet
           block={sheetPopup}

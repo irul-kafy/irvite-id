@@ -802,7 +802,7 @@ export default function GenericTheme({
   onSelectBlock?: (blockId: string) => void;
   onTransformElement?: (blockId: string, elementId: string, patch: ElementTransformPatch) => void;
   onTransformElements?: (blockId: string, transforms: ElementTransformEntry[]) => void;
-  /** Studio "Coba" mode: element interactions run and nothing is selectable or draggable. */
+  /** Studio "Coba" mode, or a preview without the studio: interactions run, nothing is selectable or draggable. */
   interactionsLive?: boolean;
 }) {
   const { event, guest, invitation, template, media, mediaBySlot, rsvp } = data;

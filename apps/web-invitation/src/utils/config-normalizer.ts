@@ -693,7 +693,7 @@ function widgetStyleField(
   return Object.keys(kept).length > 0 ? { widgetStyle: kept } : {};
 }
 
-const MUSIC_TOGGLE_LIMITS = { max: 3, sizeMin: 24, sizeMax: 96, sizeDefault: 48 } as const;
+export const MUSIC_TOGGLE_LIMITS = { max: 3, sizeMin: 24, sizeMax: 96, sizeDefault: 48 } as const;
 const NAV_LIMITS = { maxItems: 8, maxLabel: 24, fontMin: 10, fontMax: 18, fontDefault: 12 } as const;
 const MUSIC_DOCKS: readonly MusicDock[] = ["inline", "topLeft", "topRight", "bottomLeft", "bottomRight"];
 const MUSIC_SHAPES: readonly MusicShape[] = ["circle", "square", "none"];
