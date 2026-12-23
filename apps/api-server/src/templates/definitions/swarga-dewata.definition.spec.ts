@@ -61,6 +61,21 @@ describe('SWARGA_DEWATA TemplateDefinition & Validation', () => {
     });
   });
 
+  describe('media slots', () => {
+    // The theme shows a story photo and the public editor offers it: without
+    // this slot the API silently threw the client's photo away.
+    it('accepts one story photo, like the theme displays', () => {
+      const story = SWARGA_DEWATA_DEFINITION.mediaSlots.find(
+        (slot) => slot.key === 'story',
+      );
+      expect(story).toMatchObject({
+        mediaType: 'PHOTO',
+        multiple: false,
+        maxItems: 1,
+      });
+    });
+  });
+
   describe('validateEventContent for SWARGA_DEWATA', () => {
     it('accepts valid minimal content', () => {
       const content = {
