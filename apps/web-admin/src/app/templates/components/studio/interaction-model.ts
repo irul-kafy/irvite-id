@@ -30,6 +30,7 @@ const PARAMS_BY_ACTION: Record<InteractionAction, readonly ParamKey[]> = {
   addToCalendar: [],
   openPopup: ['popupBlockId'],
   toggleElements: ['targetIds'],
+  music: [],
 };
 
 const ACTION_OPTIONS: ReadonlyArray<{ id: InteractionChoice; label: string }> = [
@@ -73,6 +74,7 @@ export const ACTION_HELP: Record<InteractionChoice, string> = {
   addToCalendar: 'Mengunduh jadwal acara ke kalender tamu.',
   openPopup: 'Membuka popup di atas undangan.',
   toggleElements: 'Menampilkan atau menyembunyikan elemen yang dipilih.',
+  music: 'Memutar, menjeda, atau membalik status musik latar.',
 };
 
 /** Interactions never go on widgets (own controls) or videos (own play button). */

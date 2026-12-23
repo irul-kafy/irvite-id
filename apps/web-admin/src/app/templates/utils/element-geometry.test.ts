@@ -61,3 +61,12 @@ test('auto-height blocks have no block-derived y cap, only 2600', () => {
 test('box-kind heightPx floor is 8', () => {
   assert.strictEqual(clampElementPatch(el, { heightPx: 0 }, 844).heightPx, 8);
 });
+
+test('D3 musicToggle width clamps to 24..96, other kinds keep 8..600', () => {
+  const toggle = { id: 't', kind: 'musicToggle', label: 'Musik', scope: 'page', x: 100, y: 40, width: 48, zIndex: 1, opacity: 1 } as CanvasElement;
+  assert.strictEqual(clampElementPatch(toggle, { width: 10 }, 844).width, 24);
+  assert.strictEqual(clampElementPatch(toggle, { width: 200 }, 844).width, 96);
+  assert.strictEqual(clampElementPatch(toggle, { width: 60 }, 844).width, 60);
+  assert.strictEqual(clampElementPatch(el, { width: 10 }, 844).width, 10);
+  assert.ok(ELEMENT_KIND_ICON_PATHS.musicToggle.length > 0 && ELEMENT_KIND_ICON_PATHS.navMenu.length > 0);
+});

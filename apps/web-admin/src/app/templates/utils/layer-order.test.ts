@@ -266,3 +266,16 @@ test('review M3: layersPanelBlock shows the selected block, the cover when focus
   assert.strictEqual(layersPanelBlock(blocks, null, 'page'), null);
   assert.strictEqual(layersPanelBlock([a], null, 'cover'), null);
 });
+
+test('D3 layerRows: a menu or docked music button is never out of bounds and has a label', () => {
+  const rows = layerRows(
+    mkBlock([
+      mkEl('nav', { kind: 'navMenu', label: '', x: 0, y: 5000, width: 390, heightPx: undefined }),
+      mkEl('mus', { kind: 'musicToggle', label: '', musicDock: 'topRight', x: 9000, y: 9000, width: 48, heightPx: undefined }),
+    ]),
+  );
+  assert.deepEqual(rows.map((r) => [r.id, r.label, r.outOfBounds]), [
+    ['mus', 'Musik', false],
+    ['nav', 'Menu', false],
+  ]);
+});

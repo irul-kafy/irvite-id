@@ -130,3 +130,19 @@ test('interactionErrors flags toggleElements with an invalid target id', () => {
   assert.equal(bad(Array.from({ length: 11 }, (_, i) => `e${i}`)).length, 1);
   assert.deepEqual(bad(Array.from({ length: 10 }, (_, i) => `e${i}`)), []);
 });
+
+test('D3 music action needs a musicMode and revision 2', () => {
+  assert.deepEqual(interactionErrors(el({ interaction: { action: 'music', musicMode: 'toggle' } })), []);
+  for (const musicMode of ['play', 'pause'] as const) {
+    assert.deepEqual(interactionErrors(el({ interaction: { action: 'music', musicMode } }), 2), []);
+  }
+  assert.deepEqual(interactionErrors(el({ interaction: { action: 'music' } })), ['Mode musik pada elemen "Tombol RSVP" belum dipilih']);
+  assert.deepEqual(interactionErrors(el({ interaction: { action: 'music', musicMode: 'stop' as never } })), ['Mode musik pada elemen "Tombol RSVP" belum dipilih']);
+  assert.deepEqual(interactionErrors(el({ interaction: { action: 'music', musicMode: 'play' } }), 1), ['Aksi musik pada elemen "Tombol RSVP" hanya untuk template revisi 2']);
+});
+
+test('D3 menu and music button take no click action', () => {
+  for (const kind of ['navMenu', 'musicToggle'] as const) {
+    assert.deepEqual(interactionErrors(el({ kind, interaction: { action: 'openInvitation' } })), ['Elemen "Tombol RSVP" tidak mendukung aksi klik']);
+  }
+});

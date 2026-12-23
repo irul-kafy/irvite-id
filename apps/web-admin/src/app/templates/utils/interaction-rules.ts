@@ -1,7 +1,8 @@
 import type { CanvasElement } from './template-studio-model';
 
 /** Same rules as the API DTO/config-validator and the web-invitation normalizer. */
-const ACTIONS = ['openInvitation', 'jumpToBlock', 'openLink', 'whatsapp', 'maps', 'copyText', 'zoomPhoto', 'addToCalendar', 'openPopup', 'toggleElements'] as const;
+const ACTIONS = ['openInvitation', 'jumpToBlock', 'openLink', 'whatsapp', 'maps', 'copyText', 'zoomPhoto', 'addToCalendar', 'openPopup', 'toggleElements', 'music'] as const;
+export const MUSIC_MODES = ['play', 'pause', 'toggle'] as const;
 const PRESS_STYLES = ['none', 'shrink', 'brighten', 'shadow'] as const;
 const PRESS_EFFECTS = ['none', 'shake', 'pulse', 'spin', 'bounce'] as const;
 /** Interaction id references (blockId, popupBlockId, targetIds): same cap as element/block ids (64). */
@@ -46,11 +47,11 @@ export function isValidWhatsappPhone(raw: unknown): boolean {
  * Blocking errors (Indonesian) for one element's interaction. An empty url/phone is not an
  * error here: it is an unfinished action reported as a non-blocking readiness warning.
  */
-export function interactionErrors(e: CanvasElement): string[] {
+export function interactionErrors(e: CanvasElement, revision: 1 | 2 = 2): string[] {
   const it = e.interaction as unknown;
   if (it === undefined) return [];
   const label = e.label;
-  if (e.kind === 'widget' || e.kind === 'video') {
+  if (e.kind === 'widget' || e.kind === 'video' || e.kind === 'musicToggle' || e.kind === 'navMenu') {
     return [`Elemen "${label}" tidak mendukung aksi klik`];
   }
   if (it === null || typeof it !== 'object' || Array.isArray(it)) {
@@ -120,6 +121,13 @@ export function interactionErrors(e: CanvasElement): string[] {
           errors.push(`Target tampil/sembunyi pada elemen "${label}" tidak valid`);
         }
       }
+      break;
+    }
+    case 'music': {
+      if (!(MUSIC_MODES as readonly unknown[]).includes(i.musicMode)) {
+        errors.push(`Mode musik pada elemen "${label}" belum dipilih`);
+      }
+      if (revision !== 2) errors.push(`Aksi musik pada elemen "${label}" hanya untuk template revisi 2`);
       break;
     }
     case 'zoomPhoto': {

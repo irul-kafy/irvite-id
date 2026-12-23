@@ -703,6 +703,8 @@ export const ELEMENT_KIND_LABELS: Record<CanvasElement['kind'], string> = {
   shape: 'Bentuk',
   gradientOverlay: 'Gradasi',
   video: 'Video',
+  musicToggle: 'Tombol musik',
+  navMenu: 'Menu',
 };
 
 const POSITION_MODES: ReadonlyArray<{ id: 'free' | 'flow' | 'sticky'; label: string }> = [

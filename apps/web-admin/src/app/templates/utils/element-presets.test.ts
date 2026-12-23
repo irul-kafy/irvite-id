@@ -231,3 +231,28 @@ test('eventDetails preset creates a flow widget', () => {
   assert.strictEqual(DATA_PRESET_KINDS[0], 'eventDetails');
   assert.strictEqual(PRESET_WIDGET_KEY.eventDetails, 'eventDetails');
 });
+
+test('D3 presets: music button and menu', () => {
+  const toggle = createElementPreset('musicToggle', THEME);
+  assert.strictEqual(toggle.kind, 'musicToggle');
+  assert.strictEqual(toggle.label, 'Musik');
+  assert.strictEqual(toggle.width, 48);
+  assert.strictEqual(toggle.musicDock, 'inline');
+  assert.strictEqual(toggle.musicShape, 'circle');
+  assert.strictEqual(toggle.musicIconColor, undefined);
+  assert.strictEqual(toggle.musicBgColor, undefined);
+  const nav = createElementPreset('navMenu', THEME);
+  assert.strictEqual(nav.kind, 'navMenu');
+  assert.strictEqual(nav.label, 'Menu');
+  assert.strictEqual(nav.navDock, 'bottom');
+  assert.strictEqual(nav.navLayout, 'column');
+  assert.strictEqual(nav.navFontSize, 12);
+  assert.deepStrictEqual(nav.navItems, []);
+  assert.strictEqual(nav.navTextColor, undefined);
+  assert.strictEqual(nav.navBgColor, undefined);
+  assert.strictEqual(nav.enterTrigger, undefined);
+  assert.strictEqual(nav.animation, undefined);
+  // Not tiles yet: the studio adds them to the Dasar group in Task 5.
+  assert.ok(!ELEMENT_PRESET_KINDS.includes('navMenu'));
+  assert.ok(!ELEMENT_PRESET_KINDS.includes('musicToggle'));
+});

@@ -10,6 +10,7 @@ import type {
 } from './template-studio-model';
 import { isKnownOrnamentLibraryKey } from './ornament-library';
 import { interactionErrors } from './interaction-rules';
+import { MUSIC_LIMITS, blockAllowsKind, canAddKind, countKind, isFixedLayerElement, isNavMusicKind, navMusicCountErrors, navMusicErrors } from './nav-music-rules';
 import { textStyleErrors } from './text-style';
 import { widgetStyleErrors } from './widget-style';
 
@@ -355,6 +356,10 @@ export function addElementToBlock(
   if (element.kind === 'widget' && element.widgetKey && widgetsInUse(config).has(element.widgetKey)) {
     return config;
   }
+  // Menu and music button (Fase D3): revision 2 only, one menu, three buttons, never in a popup (menu not in the cover).
+  if (isNavMusicKind(element.kind) && (!canAddKind(config, element.kind) || !blockAllowsKind(block, element.kind))) {
+    return config;
+  }
   return mapBlock(config, blockId, (b) => ({ ...b, elements: [...b.elements, element] }));
 }
 
@@ -402,6 +407,7 @@ export function duplicateElementInBlock(
   const block = blocksOf(config).find((b) => b.id === blockId);
   const source = block?.elements.find((e) => e.id === elementId);
   if (!block || !source || source.kind === 'widget') return { config, elementId };
+  if (isNavMusicKind(source.kind) && !canAddKind(config, source.kind)) return { config, elementId };
   if (block.elements.length >= BLOCK_LIMITS.maxElementsPerBlock) return { config, elementId };
   if (totalElements(config) >= BLOCK_LIMITS.maxElementsTotal) return { config, elementId };
   // A single copy is not a member of the source's group (a group needs one intent: Ctrl+G).
@@ -453,6 +459,9 @@ export function duplicateBlock(
   }
 
   const usedWidgets = new Set(widgetsInUse(config));
+  // A copy cannot hold a second menu or a fourth music button (Fase D3).
+  let toggleCount = countKind(config, 'musicToggle');
+  let navCount = countKind(config, 'navMenu');
   const groupRemap = new Map<string, string>();
   let remainingTotal = BLOCK_LIMITS.maxElementsTotal - totalElements(config);
 
@@ -468,6 +477,13 @@ export function duplicateBlock(
       }
       usedWidgets.add(el.widgetKey);
       usedWidgets.add(normalizedKey);
+    }
+    if (el.kind === 'navMenu') {
+      if (navCount >= 1) continue;
+      navCount += 1;
+    } else if (el.kind === 'musicToggle') {
+      if (toggleCount >= MUSIC_LIMITS.maxToggles) continue;
+      toggleCount += 1;
     }
     let nextGroupId = el.groupId;
     if (nextGroupId) {
@@ -528,6 +544,7 @@ export function moveElementBetweenBlocks(
     return updateElementInBlock(config, fromBlockId, elementId, { y: yPx });
   }
   if (to.elements.length >= BLOCK_LIMITS.maxElementsPerBlock) return config;
+  if (isNavMusicKind(element.kind) && !blockAllowsKind(to, element.kind)) return config;
   const moved: CanvasElement = { ...element, y: yPx };
   return withBlocks(
     config,
@@ -563,7 +580,7 @@ export function designHeightOfBlock(block: StudioBlock): number {
   if (block.height.mode === 'fixed' && typeof block.height.px === 'number') return block.height.px;
   let bottom = 0;
   for (const e of block.elements) {
-    if ((e.positionMode ?? 'free') !== 'free') continue;
+    if ((e.positionMode ?? 'free') !== 'free' || isFixedLayerElement(e)) continue;
     bottom = Math.max(bottom, e.y + (e.heightPx ?? 60));
   }
   const min = block.height.mode === 'auto' && typeof block.height.minPx === 'number' ? block.height.minPx : 0;
@@ -591,7 +608,7 @@ const FLOW_ELEMENT_HEIGHT_DEFAULT = 60;
 export function estimateFlowHeightPx(block: StudioBlock): number {
   let total = 0;
   for (const e of block.elements) {
-    if ((e.positionMode ?? 'free') === 'free' || e.hidden) continue;
+    if ((e.positionMode ?? 'free') === 'free' || e.hidden || isFixedLayerElement(e)) continue;
     const own =
       e.heightPx ??
       (e.kind === 'widget' && e.widgetKey ? WIDGET_HEIGHT_ESTIMATE[e.widgetKey] : FLOW_ELEMENT_HEIGHT_DEFAULT);
@@ -646,6 +663,8 @@ export function validateBlocks(config: TemplateConfigV1): string[] {
   let badMin = false;
   let badGroup = false;
   let badLibrary = false;
+  let toggleCount = 0;
+  let navCount = 0;
   for (const block of blocks) {
     total += block.elements.length;
     if (block.elements.length > BLOCK_LIMITS.maxElementsPerBlock) {
@@ -658,7 +677,10 @@ export function validateBlocks(config: TemplateConfigV1): string[] {
       if (e.libraryKey !== undefined && (e.kind !== 'ornament' || !isKnownOrnamentLibraryKey(e.libraryKey))) {
         badLibrary = true;
       }
-      if (e.interaction !== undefined) errors.push(...interactionErrors(e));
+      if (e.interaction !== undefined) errors.push(...interactionErrors(e, config.renderRevision === 2 ? 2 : 1));
+      if (e.kind === 'musicToggle') toggleCount += 1;
+      else if (e.kind === 'navMenu') navCount += 1;
+      errors.push(...navMusicErrors(e, config.renderRevision === 2 ? 2 : 1, block.kind));
       errors.push(...textStyleErrors(e, config.renderRevision === 2 ? 2 : 1));
       errors.push(...widgetStyleErrors(e, config.renderRevision === 2 ? 2 : 1));
       if (e.startHidden !== undefined && typeof e.startHidden !== 'boolean') {
@@ -692,6 +714,7 @@ export function validateBlocks(config: TemplateConfigV1): string[] {
   for (const [key, n] of counts) {
     if (n > 1) errors.push(`Widget ${WIDGET_LABELS[key] ?? key} dipakai lebih dari sekali`);
   }
+  errors.push(...navMusicCountErrors(toggleCount, navCount));
   if (badFixed) {
     errors.push(`Tinggi tetap harus ${BLOCK_LIMITS.fixedHeightMin}–${BLOCK_LIMITS.fixedHeightMax} px`);
   }

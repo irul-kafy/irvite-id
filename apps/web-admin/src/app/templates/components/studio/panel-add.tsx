@@ -63,6 +63,13 @@ const TILE_ICONS: Record<ElementPresetKind, React.ReactNode> = {
       <path d="M10 9v6l5-3z" fill="currentColor" />
     </>
   ),
+  musicToggle: <path d="M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" />,
+  navMenu: (
+    <>
+      <rect x="3" y="8" width="18" height="8" rx="2" />
+      <path d="M7 12h.01M12 12h.01M17 12h.01" />
+    </>
+  ),
   eventDetails: (
     <>
       <rect x="4" y="3" width="16" height="18" rx="2" />

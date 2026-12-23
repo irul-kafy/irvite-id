@@ -306,3 +306,51 @@ test('preparePaste into revision 1 drops widgetStyle', () => {
   assert.ok(!('widgetStyle' in out[0]));
   assert.deepStrictEqual(src[0].widgetStyle, { textColor: '#112233' });
 });
+
+test('D3 preparePaste: revision 1 targets skip the menu and music buttons', () => {
+  const src = [mk('nav', { kind: 'navMenu', navItems: [{ blockId: 'x', label: 'X' }] }), mk('mus', { kind: 'musicToggle', width: 48 }), mk('txt')];
+  const res = preparePaste(src, emptyConfig(), { offsetPx: 16, crossTemplate: false });
+  assert.deepStrictEqual(res.elements.map((e) => e.kind), ['text']);
+  assert.strictEqual(res.skippedNavMusic, 2);
+});
+
+const rev2Config = (elements: CanvasElement[] = []): TemplateConfigV1 =>
+  ({
+    version: 1,
+    layoutMode: 'blocks',
+    renderRevision: 2,
+    blocks: [{ id: 'blk_1', kind: 'custom', label: 'Bagian', height: { mode: 'auto' }, elements }],
+  }) as unknown as TemplateConfigV1;
+
+test('D3 preparePaste: a second menu and a fourth music button are skipped', () => {
+  const nav = mk('nav', { kind: 'navMenu', navItems: [{ blockId: 'x', label: 'X' }] });
+  assert.strictEqual(preparePaste([nav], rev2Config([mk('old', { kind: 'navMenu' })]), { offsetPx: 16, crossTemplate: false }).skippedNavMusic, 1);
+  const first = preparePaste([nav], rev2Config(), { offsetPx: 16, crossTemplate: false });
+  assert.strictEqual(first.elements.length, 1);
+  assert.strictEqual(first.skippedNavMusic, 0);
+  const twoNavs = preparePaste([nav, mk('nav2', { kind: 'navMenu' })], rev2Config(), { offsetPx: 16, crossTemplate: false });
+  assert.strictEqual(twoNavs.elements.length, 1);
+  assert.strictEqual(twoNavs.skippedNavMusic, 1);
+  const existing = [mk('a', { kind: 'musicToggle' }), mk('b', { kind: 'musicToggle' })];
+  const toggles = [mk('c', { kind: 'musicToggle' }), mk('d', { kind: 'musicToggle' })];
+  const res = preparePaste(toggles, rev2Config(existing), { offsetPx: 16, crossTemplate: false });
+  assert.strictEqual(res.elements.length, 1);
+  assert.strictEqual(res.skippedNavMusic, 1);
+});
+
+test('D3 preparePaste: a cross-template menu is pasted without items, counted in skippedLinks', () => {
+  const nav = mk('nav', { kind: 'navMenu', navItems: [{ blockId: 'x', label: 'X' }], navBgColor: '#112233' });
+  const cross = preparePaste([nav], rev2Config(), { offsetPx: 16, crossTemplate: true });
+  assert.deepStrictEqual(cross.elements[0]!.navItems, []);
+  assert.strictEqual(cross.elements[0]!.navBgColor, '#112233');
+  assert.strictEqual(cross.skippedLinks, 1);
+  assert.strictEqual(nav.navItems!.length, 1);
+  const same = preparePaste([nav], rev2Config(), { offsetPx: 16, crossTemplate: false });
+  assert.deepStrictEqual(same.elements[0]!.navItems, [{ blockId: 'x', label: 'X' }]);
+  assert.strictEqual(same.skippedLinks, 0);
+});
+
+test('D3 clipboard keeps menu and music button kinds when parsing', () => {
+  const raw = serializeClipboardElements([mk('n', { kind: 'navMenu' }), mk('m', { kind: 'musicToggle' })]);
+  assert.deepStrictEqual(parseClipboardElements(raw).map((e) => e.kind), ['navMenu', 'musicToggle']);
+});
