@@ -140,7 +140,12 @@ describe('Event media uploads through Blob', () => {
     await expect(requestTicket({ slot: 'nope' })).rejects.toBeInstanceOf(
       BadRequestException,
     );
-    rows.push({ id: 'x', eventId: EVENT, slot: 'bg-music', url: 'media/x.mp3' });
+    rows.push({
+      id: 'x',
+      eventId: EVENT,
+      slot: 'bg-music',
+      url: 'media/x.mp3',
+    });
     await expect(requestTicket()).rejects.toBeInstanceOf(ConflictException);
     expect(storage.createClientUploadToken).not.toHaveBeenCalled();
   });
