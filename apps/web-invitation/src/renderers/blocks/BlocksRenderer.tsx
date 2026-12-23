@@ -12,7 +12,7 @@ import { BlockBackground, type ResolvedVideoAsset } from './BlockBackground';
 import { ElementMotion } from './ElementMotion';
 import { InteractiveElement } from './InteractiveElement';
 import { PopupSheet } from './PopupSheet';
-import { COVER_EXIT_MS, interactionLabel } from './interaction-handlers';
+import { interactionLabel, runCoverOpen } from './interaction-handlers';
 import { coverHasOpener } from './cover-opener';
 import type { NormalizedInteraction } from '../../utils/config-normalizer';
 import { rotatedBounds, type SnapGuide } from './snap-math';
@@ -158,6 +158,8 @@ export interface BlocksRendererProps {
   /** 2 = run Gerak animations; 1 (default) renders no motion. */
   renderRevision?: 1 | 2;
   onOpenCover(): void;
+  /** Runs synchronously in the click that opens the cover, before the exit transition (Fase D3). */
+  onOpenCoverStart?(): void;
   /** `openCover` runs the cover exit transition, then `onOpenCover`. */
   renderElement(el: NormalizedBlockElement, openCover: () => void): React.ReactNode;
   /** Widget elements (`kind: 'widget'`); receives the element so widgets can read their settings. */
@@ -528,6 +530,7 @@ export function BlocksRenderer(props: BlocksRendererProps) {
     blocks,
     isOpened,
     onOpenCover,
+    onOpenCoverStart,
     themeBackground,
     isPreview,
     scrollToBlockId,
@@ -542,12 +545,8 @@ export function BlocksRenderer(props: BlocksRendererProps) {
   const [exiting, setExiting] = useState(false);
 
   const openCover = useCallback(() => {
-    setExiting(true);
-    setTimeout(() => {
-      onOpenCover();
-      setExiting(false);
-    }, COVER_EXIT_MS);
-  }, [onOpenCover]);
+    runCoverOpen({ start: onOpenCoverStart, setExiting, opened: onOpenCover });
+  }, [onOpenCover, onOpenCoverStart]);
 
   useEffect(() => {
     if (!scrollToBlockId) return;

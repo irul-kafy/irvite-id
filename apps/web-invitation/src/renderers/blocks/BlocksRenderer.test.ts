@@ -1545,3 +1545,71 @@ describe('widget style (Fase E2)', () => {
     assert.doesNotMatch(styled, /gt-ws/);
   });
 });
+
+describe('built-in music button (pinned before the Fase D3 refactor)', () => {
+  const FAB =
+    '<audio src="/templates/lagu.mp3" loop="" preload="none" aria-hidden="true"></audio>' +
+    '<button id="gt-music-fab" class="gt-fab" type="button" aria-label="Putar musik" title="Putar musik">' +
+    '<svg class="gt-fab__icon" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+    '<circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.3"></circle>' +
+    '<path d="M10 8.5l6 3.5-6 3.5V8.5z" fill="currentColor"></path></svg></button>';
+  const song = { slot: 'music', src: '/templates/lagu.mp3', order: 0, mimeType: 'audio/mpeg' };
+  const page = (config: unknown, withSong: unknown[], extra: Record<string, unknown> = {}) =>
+    render({
+      data: { event: baseEvent, template: { themeCode: 'GENERIC', config, assets: [...assets, ...withSong] }, media: [] },
+      isPreview: true,
+      previewFocus: 'page',
+      ...extra,
+    });
+
+  it('ends the opened page with the audio and the button, in every layout', () => {
+    for (const config of [legacyConfig, blocksConfig([coverBlock]), { ...blocksConfig([coverBlock]), renderRevision: 2 }]) {
+      const html = page(config, [song]);
+      assert.ok(html.endsWith(FAB), html.slice(-900));
+      assert.equal(html.replace(FAB, ''), page(config, []));
+    }
+  });
+
+  it('renders nothing for an empty source or while the cover is closed', () => {
+    assert.doesNotMatch(page(legacyConfig, [{ ...song, src: '' }]), /<audio|gt-music-fab/);
+    const closed = render({
+      data: { event: baseEvent, template: { themeCode: 'GENERIC', config: blocksConfig([coverBlock]), assets: [song] }, media: [] },
+    });
+    assert.doesNotMatch(closed, /<audio|gt-music-fab/);
+  });
+});
+
+describe('music before opening (Fase D3)', () => {
+  const song = { slot: 'music', src: '/templates/lagu.mp3', order: 0, mimeType: 'audio/mpeg' };
+  const page = (extra: Record<string, unknown>, blocks: unknown[] = [coverBlock], props: Record<string, unknown> = {}) =>
+    render({
+      data: {
+        event: baseEvent,
+        template: { themeCode: 'GENERIC', config: { ...blocksConfig(blocks), renderRevision: 2, ...extra }, assets: [song] },
+        media: [],
+      },
+      ...props,
+    });
+  const autoplay = { music: { autoplayOnOpen: true } };
+  const audios = (html: string) => (html.match(/<audio/g) ?? []).length;
+
+  it('autoplay mounts the audio while the cover is closed, without the button', () => {
+    const html = page(autoplay);
+    assert.equal(audios(html), 1);
+    assert.doesNotMatch(html, /gt-music-fab/);
+    assert.equal(audios(page({})), 0);
+  });
+
+  it('a music action on the cover mounts it too', () => {
+    const cover = { ...coverBlock, elements: [textEl('m', { interaction: { action: 'music', musicMode: 'toggle' } })] };
+    const html = page({}, [cover]);
+    assert.equal(audios(html), 1);
+    assert.match(html, /aria-label="Putar atau jeda musik"/);
+  });
+
+  it('an opened page has one audio and the built-in button', () => {
+    const html = page(autoplay, [coverBlock], { isPreview: true, previewFocus: 'page' });
+    assert.equal(audios(html), 1);
+    assert.match(html, /gt-music-fab/);
+  });
+});

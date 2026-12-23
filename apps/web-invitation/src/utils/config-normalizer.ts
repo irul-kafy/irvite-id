@@ -8,6 +8,7 @@ import type {
   CanvasWidgetKey,
   GalleryAspect,
   GalleryLayout,
+  MusicMode,
   StudioBlockKind,
 } from "../preview/preview-types";
 import { isOrnamentLibraryKey } from "../renderers/blocks/ornament-library";
@@ -275,7 +276,8 @@ export interface NormalizedCanvasElement {
 
 export type InteractionAction =
   | 'openInvitation' | 'jumpToBlock' | 'openLink' | 'whatsapp' | 'maps' | 'copyText' | 'zoomPhoto' | 'addToCalendar'
-  | 'openPopup' | 'toggleElements';
+  | 'openPopup' | 'toggleElements' | 'music';
+export type { MusicMode };
 export type PressStyle = 'none' | 'shrink' | 'brighten' | 'shadow';
 export type PressEffect = 'none' | 'shake' | 'pulse' | 'spin' | 'bounce';
 export interface NormalizedInteraction {
@@ -288,6 +290,7 @@ export interface NormalizedInteraction {
   message?: string;
   query?: string;
   text?: string;
+  musicMode?: MusicMode;
   press?: PressStyle;
   pressEffect?: PressEffect;
 }
@@ -343,6 +346,8 @@ export interface NormalizedTemplateConfig {
   animatedLayers?: NormalizedAnimatedLayerConfig[];
   canvasElements?: NormalizedCanvasElement[];
   sampleData?: NormalizedTemplateSampleData;
+  /** Revision 2 blocks only (Fase D3); present only when autoplay is on. */
+  music?: { autoplayOnOpen: true };
 }
 
 function clampNum(val: unknown, min: number, max: number, fallback: number): number {
@@ -538,8 +543,9 @@ function normalizeBlockOverlay(val: unknown): BlockBackground["overlay"] {
 
 const INTERACTION_ACTIONS: readonly InteractionAction[] = [
   "openInvitation", "jumpToBlock", "openLink", "whatsapp", "maps", "copyText", "zoomPhoto", "addToCalendar",
-  "openPopup", "toggleElements",
+  "openPopup", "toggleElements", "music",
 ];
+const MUSIC_MODES: readonly MusicMode[] = ["play", "pause", "toggle"];
 const PRESS_STYLES: readonly PressStyle[] = ["none", "shrink", "brighten", "shadow"];
 const PRESS_EFFECTS: readonly PressEffect[] = ["none", "shake", "pulse", "spin", "bounce"];
 const PHONE_RAW_PATTERN = /^[0-9+()\-\s]{6,25}$/;
@@ -556,7 +562,7 @@ function optStrWhole(val: unknown, max: number): string | undefined {
 }
 
 /** Never throws: anything invalid for this element kind yields undefined (no interaction). */
-export function normalizeInteraction(raw: unknown, kind: string): NormalizedInteraction | undefined {
+export function normalizeInteraction(raw: unknown, kind: string, revision: 1 | 2 = 2): NormalizedInteraction | undefined {
   // Video has its own play control: a wrapper around it would nest interactive elements.
   if (!isRecord(raw) || kind === "widget" || kind === "video") return undefined;
   const action = optOneOf(raw.action, INTERACTION_ACTIONS);
@@ -596,6 +602,10 @@ export function normalizeInteraction(raw: unknown, kind: string): NormalizedInte
     const text = optStrWhole(raw.text, 500);
     if (!text || !text.trim()) return undefined;
     out.text = text;
+  } else if (action === "music") {
+    const musicMode = optOneOf(raw.musicMode, MUSIC_MODES);
+    if (!musicMode || revision !== 2) return undefined;
+    out.musicMode = musicMode;
   }
   const press = optOneOf(raw.press, PRESS_STYLES);
   if (press) out.press = press;
@@ -604,8 +614,8 @@ export function normalizeInteraction(raw: unknown, kind: string): NormalizedInte
   return out;
 }
 
-function interactionField(raw: unknown, kind: string): { interaction?: NormalizedInteraction } {
-  const interaction = normalizeInteraction(raw, kind);
+function interactionField(raw: unknown, kind: string, revision: 1 | 2): { interaction?: NormalizedInteraction } {
+  const interaction = normalizeInteraction(raw, kind, revision);
   return interaction ? { interaction } : {};
 }
 
@@ -701,7 +711,7 @@ function normalizeBlockElement(
     videoMode: optOneOf(item.videoMode, ["autoplay", "tap"] as const),
     videoFit: optOneOf(item.videoFit, ["cover", "contain"] as const),
     buttonAction: oneOf(item.buttonAction, ["open-cover", "scroll-rsvp", "scroll-map", "none"] as const, "none"),
-    ...interactionField(item.interaction, kind),
+    ...interactionField(item.interaction, kind, revision),
     ...(revision === 2 && item.startHidden === true ? { startHidden: true } : {}),
     fontFamily: oneOf(item.fontFamily, ["heading", "body", "INTER", "PLAYFAIR_DISPLAY", "LORA", "MONTSERRAT"] as const, "body"),
     fontSizePx: clampNum(item.fontSizePx, fontSizeLimits(revision).min, fontSizeLimits(revision).max, 16),
@@ -1082,6 +1092,9 @@ export function normalizeConfig(rawConfig: unknown): NormalizedTemplateConfig {
   if (rawConfig.layoutMode === "blocks" && Array.isArray(rawConfig.blocks)) {
     config.layoutMode = "blocks";
     config.blocks = normalizeBlocks(rawConfig.blocks, config.renderRevision);
+    if (config.renderRevision === 2 && isRecord(rawConfig.music) && rawConfig.music.autoplayOnOpen === true) {
+      config.music = { autoplayOnOpen: true };
+    }
   }
 
   return config;

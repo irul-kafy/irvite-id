@@ -749,3 +749,42 @@ test('Fase E2 normalizer: widgetStyle', async (t) => {
     assert.deepStrictEqual(first(cfg({ widgetKey: 'rsvpQr', widgetStyle: full })).widgetStyle, full);
   });
 });
+
+test('Fase D3: music options and the music action', async (t) => {
+  const cfg = (extra: Record<string, unknown>, interaction?: unknown) => ({
+    version: 1,
+    layoutMode: 'blocks',
+    renderRevision: 2,
+    blocks: [{ id: 'cv', kind: 'cover', elements: [{ id: 'a', kind: 'text', text: 'x', interaction }] }],
+    ...extra,
+  });
+  const autoplay = { music: { autoplayOnOpen: true } };
+
+  await t.test('autoplayOnOpen survives only as true, on revision 2 blocks', () => {
+    assert.deepStrictEqual(normalizeConfig(cfg(autoplay)).music, { autoplayOnOpen: true });
+    for (const raw of [
+      cfg({ music: { autoplayOnOpen: false } }),
+      cfg({ music: { autoplayOnOpen: 'yes' } }),
+      cfg({ music: null }),
+      cfg({ ...autoplay, renderRevision: 1 }),
+      cfg({ ...autoplay, layoutMode: 'legacy' }),
+    ]) {
+      assert.ok(!('music' in normalizeConfig(raw)));
+    }
+  });
+
+  await t.test('music action needs a known mode and revision 2', () => {
+    const read = (extra: Record<string, unknown>, i: unknown) => normalizeConfig(cfg(extra, i)).blocks![0].elements[0].interaction;
+    assert.deepStrictEqual(read({}, { action: 'music', musicMode: 'toggle', press: 'shrink' }), {
+      action: 'music', musicMode: 'toggle', press: 'shrink',
+    });
+    assert.strictEqual(read({}, { action: 'music', musicMode: 'stop' }), undefined);
+    assert.strictEqual(read({}, { action: 'music' }), undefined);
+    assert.strictEqual(read({ renderRevision: 1 }, { action: 'music', musicMode: 'play' }), undefined);
+  });
+
+  await t.test('is idempotent', () => {
+    const once = normalizeConfig(cfg(autoplay, { action: 'music', musicMode: 'play' }));
+    assert.deepStrictEqual(normalizeConfig(once), once);
+  });
+});

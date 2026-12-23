@@ -35,6 +35,8 @@ export interface TemplateConfigV1 {
   /** 1 = original rendering, 2 = fixed rendering. Missing means 1. */
   renderRevision?: 1 | 2;
   blocks?: StudioBlock[];
+  /** Fase D3: music options, revision 2 blocks only. Absent means autoplay off. */
+  music?: { autoplayOnOpen?: boolean };
 }
 
 // ── Blocks mode (mirror of web-admin studio-blocks.ts) ──
@@ -137,7 +139,10 @@ export type InteractionAction =
   | 'zoomPhoto'
   | 'addToCalendar'
   | 'openPopup'
-  | 'toggleElements';
+  | 'toggleElements'
+  | 'music';
+/** Fase D3: what a `music` action does to the background music. */
+export type MusicMode = 'play' | 'pause' | 'toggle';
 export type PressStyle = 'none' | 'shrink' | 'brighten' | 'shadow';
 export type PressEffect = 'none' | 'shake' | 'pulse' | 'spin' | 'bounce';
 
@@ -148,6 +153,8 @@ export interface ElementInteraction {
   popupBlockId?: string;
   /** toggleElements: ids of the elements to show/hide (1 to 10). */
   targetIds?: string[];
+  /** music: required (Fase D3). */
+  musicMode?: MusicMode;
   url?: string;
   phone?: string;
   message?: string;
