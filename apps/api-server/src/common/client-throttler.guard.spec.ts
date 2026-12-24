@@ -129,6 +129,15 @@ describe('ClientThrottlerGuard', () => {
     await login({ email: 'b@x.id' }).expect(201);
   });
 
+  it('tells the visitor in Indonesian to wait, without framework names', async () => {
+    await login({ email: 'a@x.id' }).expect(201);
+    await login({ email: 'a@x.id' }).expect(201);
+    const blocked = await login({ email: 'a@x.id' }).expect(429);
+    expect((blocked.body as { message: string }).message).toBe(
+      'Terlalu banyak percobaan. Tunggu 1 menit, lalu coba lagi.',
+    );
+  });
+
   it('survives a missing or non-string account field', async () => {
     await login({}).expect(201);
     await login({ email: { $gt: '' } }).expect(201);

@@ -51,6 +51,10 @@ export function clientAddress(
  */
 @Injectable()
 export class ClientThrottlerGuard extends ThrottlerGuard {
+  /** Shown to visitors as is; every limit in this app lasts 60 seconds. */
+  protected errorMessage =
+    'Terlalu banyak percobaan. Tunggu 1 menit, lalu coba lagi.';
+
   protected async getTracker(
     req: Record<string, any>,
     context?: ExecutionContext,
