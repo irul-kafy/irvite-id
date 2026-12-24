@@ -12,7 +12,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { Roles } from './../src/auth/decorators/roles.decorator';
 import { Role } from '@prisma/client';
 import { CurrentUser } from './../src/auth/decorators/current-user.decorator';
-import { AuthenticatedUser } from './../src/auth/types/authenticated-user.type';
+import type { AuthenticatedUser } from './../src/auth/types/authenticated-user.type';
 
 import { PrismaService } from './../src/database/prisma.service';
 

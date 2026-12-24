@@ -19,7 +19,7 @@ describe('PrismaService.ensureSchemaCompatibility', () => {
 
   it('runs only read-only queries and never executes DDL or DELETE on startup', async () => {
     const executedRawQueries: string[] = [];
-    jest.spyOn(service, '$queryRawUnsafe').mockImplementation(async (sql: string, ..._params: unknown[]) => {
+    jest.spyOn(service, '$queryRawUnsafe').mockImplementation((async (sql: string, ..._params: unknown[]) => {
       executedRawQueries.push(sql);
       if (sql.includes('SELECT DATABASE()')) {
         return [{ db: 'test_db' }] as never;
@@ -53,7 +53,7 @@ describe('PrismaService.ensureSchemaCompatibility', () => {
         ] as never;
       }
       return [] as never;
-    });
+    }) as never);
 
     const executeRawUnsafeSpy = jest.spyOn(service, '$executeRawUnsafe').mockResolvedValue(0 as never);
 
@@ -76,7 +76,7 @@ describe('PrismaService.ensureSchemaCompatibility', () => {
   });
 
   it('logs a clear warning when essential tables or columns are missing', async () => {
-    jest.spyOn(service, '$queryRawUnsafe').mockImplementation(async (sql: string, ..._params: unknown[]) => {
+    jest.spyOn(service, '$queryRawUnsafe').mockImplementation((async (sql: string, ..._params: unknown[]) => {
       if (sql.includes('SELECT DATABASE()')) {
         return [{ db: 'test_db' }] as never;
       }
@@ -104,7 +104,7 @@ describe('PrismaService.ensureSchemaCompatibility', () => {
         ] as never;
       }
       return [] as never;
-    });
+    }) as never);
 
     await service.onModuleInit();
 
@@ -119,7 +119,7 @@ describe('PrismaService.ensureSchemaCompatibility', () => {
   });
 
   it('logs an advisory warning when orders.event_id is NOT NULL', async () => {
-    jest.spyOn(service, '$queryRawUnsafe').mockImplementation(async (sql: string, ..._params: unknown[]) => {
+    jest.spyOn(service, '$queryRawUnsafe').mockImplementation((async (sql: string, ..._params: unknown[]) => {
       if (sql.includes('SELECT DATABASE()')) {
         return [{ db: 'test_db' }] as never;
       }
@@ -152,7 +152,7 @@ describe('PrismaService.ensureSchemaCompatibility', () => {
         ] as never;
       }
       return [] as never;
-    });
+    }) as never);
 
     await service.onModuleInit();
 

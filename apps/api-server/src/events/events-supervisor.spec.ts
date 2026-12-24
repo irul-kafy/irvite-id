@@ -318,7 +318,7 @@ describe('Supervisor (ADMIN) Event Assignment & Isolation', () => {
       const list = await staffService.findAll({
         page: 1,
         limit: 20,
-        role: 'all',
+        role: 'ALL',
       });
       expect(list.data[0]?.assignedEventCount).toBe(3);
       expect(list.data[1]?.assignedEventCount).toBe(2);

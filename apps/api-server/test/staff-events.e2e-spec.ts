@@ -130,26 +130,26 @@ describe('StaffEvents (e2e)', () => {
         .expect(403);
     });
 
-    it('POST /events/:eventId/staff should return 404 for foreign ADMIN', () => {
+    it('POST /events/:eventId/staff should return 403 for foreign ADMIN', () => {
       return request(app.getHttpServer())
         .post(`/events/${testEventId}/staff`)
         .set('Authorization', `Bearer ${adminForeignToken}`)
         .send({ userId: staffUserId })
-        .expect(404);
+        .expect(403);
     });
 
-    it('GET /events/:eventId/staff should return 404 for foreign ADMIN', () => {
+    it('GET /events/:eventId/staff should return 403 for foreign ADMIN', () => {
       return request(app.getHttpServer())
         .get(`/events/${testEventId}/staff`)
         .set('Authorization', `Bearer ${adminForeignToken}`)
-        .expect(404);
+        .expect(403);
     });
 
-    it('DELETE /events/:eventId/staff/:userId should return 404 for foreign ADMIN', () => {
+    it('DELETE /events/:eventId/staff/:userId should return 403 for foreign ADMIN', () => {
       return request(app.getHttpServer())
         .delete(`/events/${testEventId}/staff/${staffUserId}`)
         .set('Authorization', `Bearer ${adminForeignToken}`)
-        .expect(404);
+        .expect(403);
     });
 
     it('DELETE /events/:eventId/staff/:userId should return 403 for STAFF', () => {

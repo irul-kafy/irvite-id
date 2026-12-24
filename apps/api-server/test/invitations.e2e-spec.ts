@@ -295,7 +295,7 @@ describe('InvitationsController (e2e)', () => {
       const inv = await prisma.invitation.findUnique({
         where: { id: invitationA1Id },
       });
-      expect(inv.status).toBe('PENDING'); // Unchanged
+      expect(inv?.status).toBe('PENDING'); // Unchanged
     });
 
     it('GET wrong Event parent (Same-admin) -> 404', () => {
@@ -356,11 +356,11 @@ describe('InvitationsController (e2e)', () => {
       const inv = await prisma.invitation.findUnique({
         where: { id: invitationA1Id },
       });
-      expect(inv.eventId).toBe(eventA1Id);
-      expect(inv.guestId).toBe(guestA1Id);
-      expect(inv.uniqueCode).not.toBe('hacked-code');
-      expect(inv.status).toBe('PENDING');
-      expect(inv.rsvpPax).toBeNull();
+      expect(inv?.eventId).toBe(eventA1Id);
+      expect(inv?.guestId).toBe(guestA1Id);
+      expect(inv?.uniqueCode).not.toBe('hacked-code');
+      expect(inv?.status).toBe('PENDING');
+      expect(inv?.rsvpPax).toBeNull();
     });
   });
 

@@ -91,7 +91,6 @@ describe('Media API (e2e)', () => {
       role: superAdmin.role,
     });
     admin1Token = jwtService.sign({ sub: admin1.id, role: admin1.role });
-    admin2Token = jwtService.sign({ sub: admin2.id, role: admin2.role });
     staffToken = jwtService.sign({ sub: staff.id, role: staff.role });
 
     // Setup Events

@@ -116,7 +116,7 @@ describe('Template package lifecycle (disposable database)', () => {
       .expect(400);
     await upload(tokens.SUPER_ADMIN, {
       ...base,
-      themeCode: 'IVORY_GARDEN',
+      themeCode: 'AETHERIA',
     }).expect(400);
     await upload(
       tokens.SUPER_ADMIN,
