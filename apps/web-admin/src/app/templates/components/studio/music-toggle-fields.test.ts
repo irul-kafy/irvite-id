@@ -6,6 +6,7 @@ import { createBlock, type StudioBlock } from '../../utils/studio-blocks';
 import { preparePaste } from '../../utils/studio-clipboard';
 import type { CanvasElement, TemplateConfigV1, ThemeColors } from '../../utils/template-studio-model';
 import { MusicToggleFields, duplicateLimitMessage, planStudioPaste } from './music-toggle-fields';
+import { ElementTabBody } from '../studio-element-inspector';
 import { SelectionToolbar } from './selection-toolbar';
 import { ChipRow, ColorBox, Seg, Slider, Toggle } from './inspector-controls';
 
@@ -206,6 +207,18 @@ test('size slider is disabled with an explanation on a locked music button', () 
   assert.match(size(true).html, /Tombol terkunci\. Buka kuncinya di panel Lapisan/);
   assert.strictEqual(size(false).slider?.props.disabled, false);
   assert.doesNotMatch(size(false).html, /Tombol terkunci/);
+});
+
+test('size slider follows "Kunci tampilan" in the top bar', () => {
+  const config = cfg([blk('c', 'cover'), blk('b1', 'custom')]);
+  const tree = MusicToggleFields({ element: toggleEl(), config, tab: 'gaya', onPatch: () => {}, layoutLocked: true });
+  assert.strictEqual(findByType(tree, Slider).find((s) => s.props.label === 'Ukuran')?.props.disabled, true);
+  assert.match(renderToStaticMarkup(tree as React.ReactElement), /Tampilan terkunci\. Buka kunci di bilah atas/);
+  // Wired through the inspector body, not only the field itself.
+  const body = renderToStaticMarkup(
+    React.createElement(ElementTabBody, { element: toggleEl(), tab: 'gaya', onPatch: () => {}, config, layoutLocked: true }),
+  );
+  assert.match(body, /Tampilan terkunci\. Buka kunci di bilah atas/);
 });
 
 test('duplicateLimitMessage explains the music button limit and stays silent otherwise', () => {

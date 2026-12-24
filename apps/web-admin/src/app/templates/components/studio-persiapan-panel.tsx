@@ -95,12 +95,14 @@ export function StudioPersiapanPanel({
     },
   ];
 
+  // Each group says where to fix it.
+  const withHelp = (texts: string[], help: string) => texts.map((text) => ({ text, help }));
   const warnings = [
-    ...eventDetailsWarnings(snapshot.config),
-    ...interactionWarnings(snapshot.config),
-    ...popupWarnings(snapshot.config),
-    ...musicWarnings(snapshot.config, hasMusic),
-    ...navWarnings(snapshot.config),
+    ...withHelp(eventDetailsWarnings(snapshot.config), 'Tambah atau tampilkan widget Detail Acara di salah satu bagian.'),
+    ...withHelp(interactionWarnings(snapshot.config), 'Periksa aksi klik pada elemen di kanvas.'),
+    ...withHelp(popupWarnings(snapshot.config), 'Periksa aksi klik pada elemen di kanvas.'),
+    ...withHelp(musicWarnings(snapshot.config, hasMusic), 'Unggah lagu di panel Aset, atau hapus tombol dan aksi musiknya.'),
+    ...withHelp(navWarnings(snapshot.config), 'Klik menu di kanvas, lalu perbaiki itemnya di tab Isi.'),
   ];
 
   const allChecks = [...foundationChecks, ...visualChecks];
@@ -196,14 +198,14 @@ export function StudioPersiapanPanel({
         <div className="irv-prep-group">
           <div className="irv-prep-group__label">Perlu Dicek (tidak menghalangi penerbitan)</div>
           <div className="irv-prep-list" role="status">
-            {warnings.map((warning) => (
-              <div key={warning} className="irv-prep-row">
+            {warnings.map(({ text, help }) => (
+              <div key={text} className="irv-prep-row">
                 <div className="irv-prep-row__status" aria-hidden="true">
                   <span className="irv-prep-row__dot" />
                 </div>
                 <div className="irv-prep-row__content">
-                  <strong>{warning}</strong>
-                  <span>Periksa aksi klik pada elemen di kanvas.</span>
+                  <strong>{text}</strong>
+                  <span>{help}</span>
                 </div>
               </div>
             ))}

@@ -503,6 +503,8 @@ export class NavItemDto {
 
   @IsString()
   @Length(1, 24)
+  // Only spaces would leave an empty button, which the invitation then drops.
+  @Matches(/\S/)
   label!: string;
 
   @IsOptional()

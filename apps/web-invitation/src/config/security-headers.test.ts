@@ -6,15 +6,22 @@ import {
   buildOrnamentLibraryHeaders,
 } from '../../next.config.mjs';
 
-function matchesNextRouteSource(sourcePattern: string, pathname: string): boolean {
-  if (sourcePattern === '/preview/template') {
-    return pathname === '/preview/template';
-  }
-  // Convert '/((?!preview/template$).*)' to anchored RegExp matching pathname without leading slash
-  const inner = sourcePattern.startsWith('/') ? sourcePattern.slice(1) : sourcePattern;
-  const regex = new RegExp(`^${inner}$`);
-  const stripped = pathname.startsWith('/') ? pathname.slice(1) : pathname;
-  return regex.test(stripped);
+type Rule = ReturnType<typeof buildSecurityHeaders>[number] & {
+  has?: Array<{ key: string; value: string }>;
+  missing?: Array<{ key: string; value: string }>;
+};
+
+/** Rules Next applies to a request: source pattern plus the `has` / `missing` query conditions. */
+function matchingRules(rules: Rule[], request: string): Rule[] {
+  const url = new URL(request, 'https://irvite.test');
+  const queryMatches = (q: { key: string; value: string }) =>
+    new RegExp(`^${q.value}$`).test(url.searchParams.get(q.key) ?? '');
+  return rules.filter((rule) => {
+    const source = new RegExp(`^${rule.source.replace(/:slug/g, '[^/]+')}$`);
+    if (!source.test(url.pathname)) return false;
+    if (rule.has && !rule.has.every(queryMatches)) return false;
+    return !(rule.missing && rule.missing.some(queryMatches));
+  });
 }
 
 describe('P0 web-invitation security headers (CSP frame-ancestors & X-Frame-Options)', () => {
@@ -25,9 +32,7 @@ describe('P0 web-invitation security headers (CSP frame-ancestors & X-Frame-Opti
       STUDIO_ADMIN_ORIGIN: 'https://admin.irvite.id/',
     });
 
-    const previewMatched = rules.filter((r) =>
-      matchesNextRouteSource(r.source, '/preview/template'),
-    );
+    const previewMatched = matchingRules(rules, '/preview/template');
     assert.equal(previewMatched.length, 1);
 
     const headers = previewMatched[0].headers;
@@ -52,15 +57,41 @@ describe('P0 web-invitation security headers (CSP frame-ancestors & X-Frame-Opti
       '/e/reza-amira',
       '/templates',
       '/templates/royal-velvet/demo',
+      '/templates/royal-velvet/demo?admin=true',
+      '/templates/royal-velvet/demo?embed=false',
+      '/templates/royal-velvet/demo?embed=truex',
+      '/templates/royal-velvet/demo/lain?embed=true',
+      '/i/guest-code-123?embed=true',
       '/preview/other',
       '/akun',
     ]) {
-      const matched = rules.filter((r) => matchesNextRouteSource(r.source, publicPath));
+      const matched = matchingRules(rules, publicPath);
       assert.equal(matched.length, 1, `Expected exactly 1 rule for ${publicPath}`);
       const xfo = matched[0].headers.find((h) => h.key === 'X-Frame-Options');
       assert.ok(xfo, `Expected X-Frame-Options on ${publicPath}`);
       assert.equal(xfo.value, 'DENY');
     }
+  });
+
+  it('lets only the admin frame the embedded demo of the catalog preview', () => {
+    const rules = buildSecurityHeaders({
+      NODE_ENV: 'production',
+      VERCEL: '1',
+      STUDIO_ADMIN_ORIGIN: 'https://admin.irvite.id',
+    });
+    for (const request of ['/templates/royal-velvet/demo?embed=true', '/templates/aetheria/demo?embed=1']) {
+      const matched = matchingRules(rules, request);
+      assert.equal(matched.length, 1, request);
+      const value = (key: string) => matched[0].headers.find((h) => h.key === key)?.value;
+      assert.equal(value('Content-Security-Policy'), "frame-ancestors 'self' https://admin.irvite.id");
+      assert.equal(value('X-Frame-Options'), undefined);
+    }
+    // Without a configured admin nobody may frame it.
+    const closed = matchingRules(
+      buildSecurityHeaders({ NODE_ENV: 'production', VERCEL: '1' }),
+      '/templates/aetheria/demo?embed=true',
+    );
+    assert.equal(closed[0].headers.find((h) => h.key === 'Content-Security-Policy')?.value, "frame-ancestors 'none'");
   });
 
   it('fails closed to frame-ancestors none in production when STUDIO_ADMIN_ORIGIN is empty or contains wildcard', () => {

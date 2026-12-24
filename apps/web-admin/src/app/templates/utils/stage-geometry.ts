@@ -35,6 +35,8 @@ export interface ToolbarPlacementOptions {
   frameH: number;
   toolbarH: number;
   gap: number;
+  /** How far the selection handles (the rotate knob) stick out above the element, in iframe px. */
+  reachAbove?: number;
 }
 
 /**
@@ -50,7 +52,7 @@ export function toolbarPlacement(
   if (rect.x + rect.width <= 0 || rect.x >= o.frameW) return null;
   const left = o.offsetX + (rect.x + rect.width / 2) * o.scale;
   const topEdge = o.offsetY + rect.y * o.scale;
-  const above = topEdge - o.gap - o.toolbarH;
+  const above = topEdge - Math.max(o.gap, o.reachAbove ? o.reachAbove * o.scale + 2 : 0) - o.toolbarH;
   if (above >= o.offsetY) return { left, top: above, below: false };
   const belowTop = o.offsetY + (rect.y + rect.height) * o.scale + o.gap;
   if (belowTop + o.toolbarH <= o.offsetY + o.frameH * o.scale) return { left, top: belowTop, below: true };

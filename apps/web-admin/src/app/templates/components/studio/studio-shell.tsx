@@ -25,6 +25,7 @@ import { BlockInspector, type BlockInspectorTab } from './block-inspector';
 import { PanelAssets } from './panel-assets';
 import { useImageAssets, type StudioImageAsset } from './use-image-assets';
 import { useVideoAssets, type StudioVideoAsset } from './use-video-assets';
+import { useMusicAsset } from './use-music-asset';
 import { videoElementFromAsset } from '../../utils/video-poster';
 import { usePreviewBridge } from './use-preview-bridge';
 import { referencedVideoOrders, selectPreviewAssets } from '../../utils/preview-assets';
@@ -159,6 +160,8 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
     persistence,
     onUnauthorized: () => router.push('/login'),
   });
+
+  const musicAsset = useMusicAsset({ initialAssets: initialData?.assets, persistence });
 
   // Only what the preview can show, within its 150 MB message guard (otherwise it freezes).
   const previewSelection = useMemo(
@@ -621,6 +624,21 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
     videoAssets.removeVideo(video.order, inUse);
   };
 
+  const musicIsLive = persistence.versionSource.published !== null;
+  const handleRemoveMusic = () => {
+    if (
+      !musicAsset.music?.unsaved &&
+      !window.confirm(
+        musicIsLive
+          ? 'Hapus lagu? Lagu langsung hilang, juga dari template yang sudah tayang.'
+          : 'Hapus lagu dari template ini?',
+      )
+    ) {
+      return;
+    }
+    musicAsset.removeMusic();
+  };
+
   const handlePickVideo = (video: StudioVideoAsset) => {
     if (pickVideoForReplace && selectedBlock && selectedElement) {
       if (selectedElement.videoAssetOrder !== video.order) {
@@ -732,7 +750,11 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
           pickVideoForReplace={pickVideoForReplace}
           replacingVideoOrder={selectedElement?.videoAssetOrder}
           onRemoveVideo={handleRemoveVideo}
-          hasMusic={hasMusic}
+          music={musicAsset.music}
+          musicBusy={musicAsset.checking || persistence.saving}
+          musicIsLive={musicIsLive}
+          onUploadMusic={(file) => void musicAsset.setMusic(file)}
+          onRemoveMusic={handleRemoveMusic}
           autoplayOnOpen={Boolean(snapshot.config.music?.autoplayOnOpen)}
           onAutoplayChange={(on) => dispatch({ type: 'updateConfig', recipe: (c) => setAutoplayOnOpen(c, on) })}
           renderRevision={snapshot.config.renderRevision ?? 1}

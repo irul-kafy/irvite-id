@@ -19,6 +19,15 @@ test('toolbar sits above the element, centered horizontally', () => {
   assert.deepStrictEqual(p, { left: 4.5 + 200 * 0.5, top: 4.5 + 400 * 0.5 - 8 - 40, below: false });
 });
 
+test('toolbar above an element leaves the rotate knob free to grab', () => {
+  // The knob starts 27 frame px above the element's box, so the toolbar has to end higher than that.
+  for (const scale of [0.5, 0.73, 1, 1.5]) {
+    const p = toolbarPlacement({ x: 100, y: 400, width: 200, height: 60 }, { ...OPTS, scale, reachAbove: 27 });
+    assert.ok(p && !p.below);
+    assert.ok(p.top + OPTS.toolbarH <= OPTS.offsetY + (400 - 27) * scale, `covers the knob at ${scale}`);
+  }
+});
+
 test('toolbar goes below an element near the top', () => {
   const p = toolbarPlacement({ x: 0, y: 10, width: 100, height: 50 }, OPTS);
   assert.ok(p);

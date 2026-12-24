@@ -70,5 +70,10 @@ export function RenderTheme({
   ...props
 }: RendererProps & { themeCode?: string | null }) {
   const Renderer = getRenderer(themeCode);
+  // The studio canvas uses GenericTheme directly. A preview drawn here (demo, order form) has no studio around
+  // it, so its menu, music buttons and links must work instead of waiting to be selected.
+  if (Renderer === productionRenderers.GENERIC && props.isPreview) {
+    return React.createElement(GenericTheme, { ...props, interactionsLive: true });
+  }
   return React.createElement(Renderer, props);
 }

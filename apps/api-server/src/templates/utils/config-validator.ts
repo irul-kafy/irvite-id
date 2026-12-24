@@ -289,7 +289,7 @@ function validateNavMusicElement(
       typeof entry.blockId !== 'string' ||
       !INTERACTION_ID_REF.test(entry.blockId) ||
       typeof entry.label !== 'string' ||
-      entry.label.length < 1 ||
+      entry.label.trim().length < 1 ||
       entry.label.length > BLOCK_LIMITS.navLabelMax ||
       (entry.icon !== undefined &&
         !(NAV_ICON_KEYS as readonly unknown[]).includes(entry.icon))

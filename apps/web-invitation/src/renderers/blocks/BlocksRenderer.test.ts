@@ -25,12 +25,14 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 let GenericTheme: typeof import('../themes/generic').default;
+let RenderTheme: typeof import('../registry').RenderTheme;
 let BlocksRenderer: typeof import('./BlocksRenderer').BlocksRenderer;
 let resolveBindingText: typeof import('./bindings').resolveBindingText;
 let normalizeConfig: typeof import('../../utils/config-normalizer').normalizeConfig;
 
 before(async () => {
   GenericTheme = (await import('../themes/generic')).default;
+  RenderTheme = (await import('../registry')).RenderTheme;
   BlocksRenderer = (await import('./BlocksRenderer')).BlocksRenderer;
   resolveBindingText = (await import('./bindings')).resolveBindingText;
   normalizeConfig = (await import('../../utils/config-normalizer')).normalizeConfig;
@@ -1692,6 +1694,49 @@ describe('menu and music toggle (Fase D3)', () => {
     const html = page([cover]);
     assert.match(html, /gt-fixed-layer--over-cover/);
     assert.doesNotMatch(html, /data-element-id="m"[^>]* hidden=""/);
+  });
+
+  it('a toggle docked on the closed cover sits inside the cover dialog; page controls stay outside', () => {
+    const cover = { ...coverBlock, elements: [toggle('m', { musicDock: 'topLeft' })] };
+    const rest = two([nav(), toggle('p', { musicDock: 'topRight' })]).slice(1);
+    const html = page([cover, ...rest]);
+    assert.equal((html.match(/role="dialog"/g) ?? []).length, 1);
+    const dialog = html.slice(html.indexOf('role="dialog"'), html.indexOf('<main'));
+    assert.match(dialog, /gt-blocks-cover/);
+    assert.match(dialog, /data-element-id="m"/);
+    assert.match(dialog, /<button[^>]*gt-music-toggle/);
+    assert.doesNotMatch(dialog, /<nav|data-element-id="p"/);
+    const after = html.slice(html.indexOf('</main>'));
+    assert.match(after, /<nav/);
+    assert.match(after, /data-element-id="p"[^>]* hidden=""/);
+    assert.equal((html.match(/data-element-id="m"/g) ?? []).length, 1);
+
+    // Opened: no dialog left, one layer with everything.
+    const opened = page([cover, ...rest], { props: { isPreview: true, previewFocus: 'page', interactionsLive: true } });
+    assert.doesNotMatch(opened, /role="dialog"/);
+    assert.equal((opened.match(/class="gt-fixed-layer/g) ?? []).length, 1);
+    // Studio on the cover: still one layer, with each button once.
+    const studio = page([cover, ...rest], { props: { ...edit, previewFocus: 'cover' } });
+    assert.equal((studio.match(/class="gt-fixed-layer/g) ?? []).length, 1);
+    assert.equal((studio.match(/data-element-id="m"/g) ?? []).length, 1);
+  });
+
+  it('a preview without the studio around it behaves like the published page, not like the canvas', () => {
+    // No song and no usable item: the canvas shows a dimmed button and a placeholder, the page neither.
+    const blocks = two([nav({ navItems: [{ blockId: 'hilang', label: 'X' }] }), toggle('m')]);
+    const data = {
+      event: baseEvent,
+      template: { themeCode: 'GENERIC', config: { ...blocksConfig(blocks), renderRevision: 2 }, assets: [] },
+      media: [],
+    };
+    const html = renderToStaticMarkup(
+      React.createElement(RenderTheme, { themeCode: 'GENERIC', data, uniqueCode: '', isPreview: true, mode: 'PUBLIC' } as never),
+    );
+    assert.match(html, /Satu/);
+    assert.doesNotMatch(html, /gt-music-toggle|Menu kosong/);
+    const studio = page(blocks, { noSong: true, props: edit });
+    assert.match(studio, /gt-music-toggle--dim/);
+    assert.match(studio, /Menu kosong/);
   });
 
   it('without a song the toggle is absent for guests and dimmed in the studio', () => {

@@ -6,6 +6,7 @@ import { ASSET_DRAG_TYPE } from '../../utils/studio-drop';
 import { IMAGE_UPLOAD_TYPES, type StudioImageAsset } from './use-image-assets';
 import { VIDEO_UPLOAD_TYPES } from '../../utils/video-poster';
 import type { StudioVideoAsset } from './use-video-assets';
+import { MUSIC_ACCEPT, type StudioMusicAsset } from './use-music-asset';
 
 export { ASSET_DRAG_TYPE };
 
@@ -24,6 +25,23 @@ export function BlobImage({ blob, alt, className }: { blob: Blob; alt: string; c
   }, [blob]);
   // eslint-disable-next-line @next/next/no-img-element -- local blob preview, next/image cannot load it
   return <img ref={ref} alt={alt} className={className} draggable={false} />;
+}
+
+/** Player for a Blob, so the admin hears the song before saving. Same object URL rule as BlobImage. */
+function BlobAudio({ blob, label }: { blob: Blob; label: string }) {
+  const ref = useRef<HTMLAudioElement>(null);
+  useEffect(() => {
+    const audio = ref.current;
+    if (!audio) return;
+    const url = URL.createObjectURL(blob);
+    audio.src = url;
+    return () => {
+      audio.pause();
+      audio.removeAttribute('src');
+      URL.revokeObjectURL(url);
+    };
+  }, [blob]);
+  return <audio ref={ref} controls preload="metadata" aria-label={label} className="sx-music-player" />;
 }
 
 /** "Unggah foto" button: a hidden file input that hands one file to `onFile`. */
@@ -143,7 +161,13 @@ interface PanelAssetsProps {
   /** Removes a video (and its poster); omitted = no remove buttons. */
   onRemoveVideo?: (video: StudioVideoAsset) => void;
   /** Fase D3: template music status and autoplay-on-open option (rev 2 only). */
-  hasMusic?: boolean;
+  music?: StudioMusicAsset | null;
+  /** The picked song is being checked, or a save is running. */
+  musicBusy?: boolean;
+  /** Edit mode with a published version: that version plays the same song. */
+  musicIsLive?: boolean;
+  onUploadMusic?: (file: File) => void;
+  onRemoveMusic?: () => void;
   autoplayOnOpen?: boolean;
   onAutoplayChange?: (on: boolean) => void;
   renderRevision?: 1 | 2;
@@ -169,11 +193,16 @@ export function PanelAssets({
   pickVideoForReplace = false,
   replacingVideoOrder,
   onRemoveVideo,
-  hasMusic = false,
+  music = null,
+  musicBusy = false,
+  musicIsLive = false,
+  onUploadMusic,
+  onRemoveMusic,
   autoplayOnOpen = false,
   onAutoplayChange,
   renderRevision = 2,
 }: PanelAssetsProps) {
+  const hasMusic = music !== null;
   const full = images.length >= BLOCK_LIMITS.maxImageAssets;
   const videosFull = videoLimitReached || videos.length >= BLOCK_LIMITS.maxVideoAssets;
   const videoTile = (video: StudioVideoAsset) => {
@@ -286,8 +315,34 @@ export function PanelAssets({
       <div className="sx-label">Musik</div>
       <div className="sx-music-box">
         <div className={`sx-music-status${hasMusic ? ' is-ready' : ''}`}>
-          {hasMusic ? 'Lagu terpasang' : 'Belum ada lagu'}
+          {!music ? 'Belum ada lagu' : music.unsaved ? 'Lagu baru, belum disimpan' : 'Lagu terpasang'}
         </div>
+        {music?.name && <div className="sx-music-name" title={music.name}>{music.name}</div>}
+        {music && <BlobAudio blob={music.blob} label="Dengarkan lagu template" />}
+        {onUploadMusic && (
+          <div className="sx-music-actions">
+            <UploadPhotoButton
+              onFile={onUploadMusic}
+              busy={musicBusy}
+              busyLabel="Tunggu…"
+              label={hasMusic ? 'Ganti lagu' : 'Unggah lagu'}
+              accept={MUSIC_ACCEPT}
+            />
+            {hasMusic && onRemoveMusic && (
+              <button type="button" className="sx-btn sx-btn--ghost" disabled={musicBusy} onClick={onRemoveMusic}>
+                {music?.unsaved ? 'Batalkan' : 'Hapus lagu'}
+              </button>
+            )}
+          </div>
+        )}
+        <div className="sx-upload-note">MP3, maksimal 10 MB</div>
+        {music?.unsaved && (
+          <div className="sx-hint">
+            {musicIsLive
+              ? 'Pilih “Simpan draft” di menu ⋯ untuk memasangnya. Template yang sudah tayang langsung ikut memakai lagu ini.'
+              : 'Pilih “Simpan draft” di menu ⋯ kanan atas untuk memasangnya ke template.'}
+          </div>
+        )}
         {renderRevision === 2 && (
           <>
             <label className={`sx-music-autoplay${!hasMusic && !autoplayOnOpen ? ' is-disabled' : ''}`}>

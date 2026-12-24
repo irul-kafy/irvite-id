@@ -87,6 +87,8 @@ export const BINDING_DATA_LABELS: Record<CanvasBindingKey, string> = {
 export type ElementPatchFn = (patch: Partial<CanvasElement>, mergeKey?: string) => void;
 
 interface ElementTabBodyProps {
+  /** "Kunci tampilan" is on: sizes cannot change. */
+  layoutLocked?: boolean;
   element: CanvasElement;
   tab: 'isi' | 'gaya' | 'gerak';
   onPatch: ElementPatchFn;
@@ -216,7 +218,7 @@ export function PhotoStyleFields({
 }
 
 /** Isi / Gaya / Gerak fields of the blocks studio element inspector. */
-export function ElementTabBody({ element, tab, onPatch, images = [], videos = [], uploading = false, onUploadImage, onPhotoReplaced, photoNaturalSize = null, elementStillExists, config }: ElementTabBodyProps) {
+export function ElementTabBody({ element, tab, onPatch, images = [], videos = [], uploading = false, onUploadImage, onPhotoReplaced, photoNaturalSize = null, elementStillExists, config, layoutLocked = false }: ElementTabBodyProps) {
   // Revision 2 blocks templates edit clicks in the "Interaksi" section; older ones keep the legacy select.
   const interactionsEditable = config?.renderRevision === 2;
   // "Gaya widget" (Fase E2) replaces the generic text colour on data widgets of revision 2 templates.
@@ -507,7 +509,7 @@ export function ElementTabBody({ element, tab, onPatch, images = [], videos = []
 
             {isNavMenu && config && <NavMenuFields element={element} config={config} tab="gaya" onPatch={onPatch} />}
 
-            {isMusicToggle && config && <MusicToggleFields element={element} config={config} tab="gaya" onPatch={onPatch} />}
+            {isMusicToggle && config && <MusicToggleFields element={element} config={config} tab="gaya" onPatch={onPatch} layoutLocked={layoutLocked} />}
 
             {element.kind === 'button' && (
               <div className="studio-field">
@@ -984,6 +986,7 @@ export function BlocksElementInspector({ block, blockLabel, element, tab, onTabC
             onPhotoReplaced={onPhotoReplaced}
             photoNaturalSize={photoNaturalSize}
             config={config}
+            layoutLocked={layoutLocked}
             elementStillExists={elementExists ? () => elementExists(block.id, element.id) : undefined}
             onPatch={(patch, mergeKey) =>
               dispatch({ type: 'updateElement', blockId: block.id, elementId: element.id, patch, mergeKey })

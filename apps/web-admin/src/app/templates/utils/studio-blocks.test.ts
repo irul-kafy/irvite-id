@@ -815,7 +815,7 @@ test('D3 validateBlocks: Indonesian messages for each rule', () => {
   assert.ok(validateBlocks(inCover).includes('Menu "Menu" tidak boleh berada di sampul'));
   assert.deepStrictEqual(validateBlocks({ ...rev2, blocks: rev2.blocks!.map((b, i) => (i === 0 ? { ...b, elements: [d3Toggle('t1')] } : b)) }), []);
   assert.ok(validateBlocks(flow(rev2, d3Nav('n1', { navItems: Array.from({ length: 9 }, () => ({ blockId: 'x', label: 'X' })) }))).includes('Menu "Menu" maksimal 8 item'));
-  for (const bad of [{ blockId: 'a b', label: 'X' }, { blockId: 'x', label: '' }, { blockId: 'x', label: 'y'.repeat(25) }, { blockId: 'x', label: 'X', icon: 'star' }]) {
+  for (const bad of [{ blockId: 'a b', label: 'X' }, { blockId: 'x', label: '' }, { blockId: 'x', label: '   ' }, { blockId: 'x', label: 'y'.repeat(25) }, { blockId: 'x', label: 'X', icon: 'star' }]) {
     assert.ok(validateBlocks(flow(rev2, d3Nav('n1', { navItems: [bad as never] }))).includes('Ada item pada menu "Menu" yang tidak valid'));
   }
   assert.ok(validateBlocks(flow(rev2, d3Nav('n1', { navFontSize: 19 }))).some((m) => m.includes('Ukuran huruf menu')));

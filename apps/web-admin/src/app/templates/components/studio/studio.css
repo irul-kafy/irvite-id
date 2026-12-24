@@ -104,11 +104,13 @@
   flex-shrink: 0;
 }
 
+/* A fixed column: the save status changes length, and the buttons beside it must not move under the pointer. */
 .sx-doc {
   display: flex;
   flex-direction: column;
   line-height: 1.2;
   min-width: 0;
+  width: 300px;
 }
 
 .sx-doc__name {
@@ -141,6 +143,8 @@
   display: flex;
   align-items: center;
   gap: 5px;
+  white-space: nowrap;
+  overflow: hidden;
 }
 
 .sx-doc__status i {
@@ -1760,6 +1764,41 @@
   }
 }
 
+/* The header must keep every button reachable: first the title column gives way, then the labels of
+   the two switches (still read by screen readers) and the logo. */
+@media (max-width: 1279.98px) {
+  .sx-doc {
+    width: 160px;
+  }
+}
+
+@media (max-width: 1139.98px) {
+  .sx-top {
+    gap: 8px;
+  }
+
+  .sx-top .sx-brand {
+    display: none;
+  }
+
+  .sx-top__center {
+    gap: 4px;
+  }
+
+  .sx-top .sx-lock-btn {
+    position: relative;
+  }
+
+  .sx-top .sx-lock-btn span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 /* Very narrow: drop the inspector column so the stage stays usable. Keep in sync with INSPECTOR_MIN_WIDTH_QUERY. */
 @media (max-width: 899.98px) {
   .sx-body {
@@ -2438,6 +2477,25 @@
 
 .sx-music-status.is-ready {
   color: var(--sx-green);
+}
+
+.sx-music-name {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--sx-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sx-music-player {
+  width: 100%;
+  height: 36px;
+}
+
+.sx-music-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .sx-music-autoplay {

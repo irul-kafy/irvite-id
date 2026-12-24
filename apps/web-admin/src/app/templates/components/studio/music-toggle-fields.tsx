@@ -29,8 +29,11 @@ interface MusicToggleFieldsProps {
   config: TemplateConfigV1;
   tab: 'isi' | 'gaya';
   onPatch: PatchFn;
+  /** "Kunci tampilan" in the top bar: no size changes for any element. */
+  layoutLocked?: boolean;
 }
 
+const LAYOUT_LOCKED_SIZE_HINT = 'Tampilan terkunci. Buka kunci di bilah atas untuk mengubah ukuran.';
 const LOCKED_SIZE_HINT = 'Tombol terkunci. Buka kuncinya di panel Lapisan untuk mengubah ukuran.';
 
 /**
@@ -50,7 +53,7 @@ export function duplicateLimitMessage(
 }
 
 /** Inspector fields for the `musicToggle` element (Fase D3). Hook-free. */
-export function MusicToggleFields({ element, config, tab, onPatch }: MusicToggleFieldsProps) {
+export function MusicToggleFields({ element, config, tab, onPatch, layoutLocked = false }: MusicToggleFieldsProps) {
   if (tab === 'isi') {
     return (
       <div className="sx-hint">
@@ -87,10 +90,12 @@ export function MusicToggleFields({ element, config, tab, onPatch }: MusicToggle
         max={MUSIC_LIMITS.sizeMax}
         step={1}
         unit=" px"
-        disabled={Boolean(element.locked)}
+        disabled={layoutLocked || Boolean(element.locked)}
         onChange={(width) => onPatch({ width }, `mt-size-${id}`)}
       />
-      {element.locked && <p className="sx-ix-help">{LOCKED_SIZE_HINT}</p>}
+      {(layoutLocked || element.locked) && (
+        <p className="sx-ix-help">{layoutLocked ? LAYOUT_LOCKED_SIZE_HINT : LOCKED_SIZE_HINT}</p>
+      )}
 
       <Toggle
         label="Warna ikon"

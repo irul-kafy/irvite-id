@@ -1,4 +1,5 @@
 import type { AnchorY, CanvasElementKind } from '../../preview/preview-types';
+import { MUSIC_TOGGLE_LIMITS } from '../../utils/config-normalizer';
 
 export const MIN_ELEMENT_WIDTH_PX = 8;
 export const MAX_ELEMENT_WIDTH_PX = 600;
@@ -69,6 +70,13 @@ export function handlesFor(mode: ResizeMode): HandleId[] {
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/** Width range of a resize while it is dragged; a music button is a button size (24 to 96 px). */
+export function widthLimitsOf(kind: CanvasElementKind): { minW: number; maxW: number } {
+  if (kind === 'musicToggle') return { minW: MUSIC_TOGGLE_LIMITS.sizeMin, maxW: MUSIC_TOGGLE_LIMITS.sizeMax };
+  return { minW: MIN_ELEMENT_WIDTH_PX, maxW: MAX_ELEMENT_WIDTH_PX };
+}
+
 /** Round to 1 px and avoid -0 (matters for strict equality). */
 const r1 = (v: number) => Math.round(v) + 0;
 

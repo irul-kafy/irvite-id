@@ -19,6 +19,7 @@ import {
   resizeModeOf,
   textScaleFactor,
   visualHandle,
+  widthLimitsOf,
   type HandleId,
   type Rect,
 } from './drag-math';
@@ -30,6 +31,7 @@ import {
   measureElementHeights,
   resolveMovingElements,
 } from './group-drag';
+import { swallowNextClick } from './swallow-next-click';
 /** Frame width in design px (see `BLOCK_LIMITS.refWidth`). */
 const FRAME_WIDTH_PX = BLOCK_LIMITS.refWidth;
 /** Pointer travel (client px) below which a press counts as a click, not a drag. */
@@ -201,6 +203,7 @@ export function InteractiveBlockElementBox({
       window.removeEventListener('pointermove', handleMove);
       window.removeEventListener('pointerup', handleUp);
       window.removeEventListener('pointercancel', handleUp);
+      if (moved) swallowNextClick(window);
       if (!moved || !latest || !onTransformElement || (latest.focalX === baseFocal.focalX && latest.focalY === baseFocal.focalY)) {
         setLiveFocal(null);
         return;
@@ -245,6 +248,7 @@ export function InteractiveBlockElementBox({
     const start = { clientX: e.clientX, clientY: e.clientY };
     const resizeMode = resizeModeOf(element.kind);
     const isText = resizeMode === 'text';
+    const widthLimits = widthLimitsOf(element.kind);
     // Rendered heights (design px): text and other auto-height elements have no heightPx.
     const measuredHeights = measureElementHeights(rootRef.current?.closest('[data-block-id]'), scale);
     const ownMeasured = rootRef.current && scale > 0 ? rootRef.current.offsetHeight / scale : 0;
@@ -321,7 +325,7 @@ export function InteractiveBlockElementBox({
       const handle = visualHandle(mode, Boolean(element.flipX), Boolean(element.flipY));
       const isCorner = handle.length === 2;
       const keepRatio = isText ? true : resizeMode === 'box' ? !ev.shiftKey : false;
-      let next = applyResizeBox(base, handle, { dx: dxC, dy: dyC }, scale, { keepRatio });
+      let next = applyResizeBox(base, handle, { dx: dxC, dy: dyC }, scale, { keepRatio, ...widthLimits });
       let textFactor: number | undefined;
       if (isText && isCorner) {
         const raw = textScaleFactor(base, next);
@@ -336,6 +340,7 @@ export function InteractiveBlockElementBox({
         const snapped = snapResizeRect(base, next, handle, siblings, frame, {
           disabled: ev.altKey,
           keepRatio: resizeMode === 'box' && keepRatio,
+          ...widthLimits,
         });
         next = {
           x: snapped.rect.x,
@@ -370,6 +375,7 @@ export function InteractiveBlockElementBox({
         }
         return;
       }
+      swallowNextClick(window);
       if (!latest) return;
 
       if (mode === 'move' && movingElements.length > 1 && onTransformElements) {

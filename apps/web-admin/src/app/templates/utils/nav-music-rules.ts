@@ -119,7 +119,7 @@ function isValidNavItem(item: unknown): boolean {
     typeof r.blockId === 'string' &&
     BLOCK_ID_PATTERN.test(r.blockId) &&
     typeof r.label === 'string' &&
-    r.label.length >= 1 &&
+    r.label.trim().length >= 1 &&
     r.label.length <= NAV_LIMITS.maxLabel &&
     (r.icon === undefined || (NAV_ICONS as readonly unknown[]).includes(r.icon))
   );
