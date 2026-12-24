@@ -4,6 +4,16 @@ import { Role } from 'database';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 import { PrismaService } from '../database/prisma.service';
 import { ActivityLogsService } from './activity-logs.service';
+import { PRICING_MASTER_LOG_ACTION } from '../orders/packages';
+import {
+  CLIENT_REVIEW_DELETED_ACTION,
+  CLIENT_REVIEW_UPSERT_ACTION,
+  TESTIMONIAL_FALLBACK_ACTION,
+} from '../showcase/showcase-stories.service';
+import {
+  SHOWCASE_ASSET_FALLBACK_ACTION,
+  SHOWCASE_FALLBACK_LOG_ACTION,
+} from '../showcase/showcase.service';
 
 describe('ActivityLogsService', () => {
   let service: ActivityLogsService;
@@ -167,6 +177,24 @@ describe('ActivityLogsService', () => {
       expect(prisma.activityLog.deleteMany).toHaveBeenCalledWith({
         where: { id: { in: ['log-0', 'log-1'] } },
       });
+    });
+
+    it('never picks rows that hold app data instead of history', async () => {
+      prisma.activityLog.findMany.mockResolvedValue([]);
+      await service.cleanupOldLogs();
+
+      const [[args]] = prisma.activityLog.findMany.mock.calls as [
+        [{ where: { action: { notIn: string[] } } }],
+      ];
+      const kept = [
+        CLIENT_REVIEW_DELETED_ACTION,
+        CLIENT_REVIEW_UPSERT_ACTION,
+        SHOWCASE_FALLBACK_LOG_ACTION,
+        PRICING_MASTER_LOG_ACTION,
+        SHOWCASE_ASSET_FALLBACK_ACTION,
+        TESTIMONIAL_FALLBACK_ACTION,
+      ];
+      expect([...args.where.action.notIn].sort()).toEqual(kept.sort());
     });
 
     it('repeats until a batch is not full', async () => {
