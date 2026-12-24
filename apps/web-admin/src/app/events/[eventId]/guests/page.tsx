@@ -2268,6 +2268,7 @@ export default function GuestListPage({
           <div
             style={{
               backgroundColor: '#ffffff',
+              color: '#0f172a',
               borderRadius: '16px',
               maxWidth: '560px',
               width: '100%',

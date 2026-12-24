@@ -1761,7 +1761,7 @@ export default function EventDetailPage({
                   padding: '0.625rem 0.75rem',
                   borderRadius: '6px',
                   border: '1px solid var(--admin-border, #cbd5e1)',
-                  background: 'var(--admin-surface-raised, #f8fafc)',
+                  background: 'var(--admin-surface-raised, var(--admin-bg))',
                   color: 'var(--text-primary)',
                   fontSize: '0.875rem',
                 }}

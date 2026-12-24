@@ -725,6 +725,7 @@ export function TemplateContentEditor({
           <div
             style={{
               background: '#fff',
+              color: '#0f172a',
               borderRadius: 'var(--radius-lg, 12px)',
               padding: '1.75rem',
               maxWidth: '480px',
@@ -732,10 +733,10 @@ export function TemplateContentEditor({
               boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)',
             }}
           >
-            <h3 style={{ fontSize: '1.125rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>
+            <h3 style={{ fontSize: '1.125rem', fontWeight: 700, color: '#0f172a', marginBottom: '0.5rem' }}>
               Kosongkan Konten Template?
             </h3>
-            <p className="text-sm text-secondary" style={{ marginBottom: '1.25rem', lineHeight: 1.5 }}>
+            <p className="text-sm" style={{ color: '#475569', marginBottom: '1.25rem', lineHeight: 1.5 }}>
               Tindakan ini akan mengosongkan seluruh data isian konten template (nama mempelai, jadwal acara, teks doa, dan rekening hadiah). Media foto dan audio tidak akan terhapus.
               <br /><br />
               Tindakan ini diperlukan jika Anda ingin beralih ke template lain pada acara DRAFT.

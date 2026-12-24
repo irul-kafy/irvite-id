@@ -173,6 +173,7 @@ function StoryPhotoCropModalInner({
           width: '100%',
           maxWidth: '540px',
           background: '#ffffff',
+          color: '#0f172a',
           borderRadius: '16px',
           padding: '1.25rem',
           boxShadow: '0 24px 60px rgba(0, 0, 0, 0.25)',

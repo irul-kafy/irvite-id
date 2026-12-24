@@ -839,7 +839,7 @@ export function QrisStandeeDisplay({
                     gap: '1rem',
                     padding: '0.875rem',
                     borderRadius: '10px',
-                    background: 'var(--admin-surface-raised, #f8fafc)',
+                    background: 'var(--admin-surface-raised, var(--admin-bg))',
                     border: '1px solid var(--admin-border)',
                   }}
                 >
@@ -905,7 +905,7 @@ export function QrisStandeeDisplay({
                     textAlign: 'center',
                     borderRadius: '10px',
                     border: '1px dashed var(--admin-border)',
-                    background: 'var(--admin-surface-raised, #f8fafc)',
+                    background: 'var(--admin-surface-raised, var(--admin-bg))',
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '0.65rem', color: '#64748b' }} aria-hidden="true">

@@ -465,10 +465,10 @@ export default function MasterPricingPage() {
                 background: 'transparent',
                 border: 'none',
                 borderBottom: selected
-                  ? '3px solid #111814'
+                  ? '3px solid var(--admin-brand)'
                   : '3px solid transparent',
                 marginBottom: '-2px',
-                color: selected ? '#111814' : '#64748b',
+                color: selected ? 'var(--admin-brand)' : '#64748b',
                 fontWeight: 600,
                 fontSize: '0.875rem',
                 cursor: 'pointer',
@@ -827,6 +827,7 @@ export default function MasterPricingPage() {
                           flexDirection: 'column',
                           gap: '0.65rem',
                           background: isActive ? '#fff' : '#f8fafc',
+                          color: '#0f172a',
                           opacity: isActive ? 1 : 0.82,
                         }}
                       >
@@ -1303,6 +1304,7 @@ export default function MasterPricingPage() {
                           flexDirection: 'column',
                           gap: '0.65rem',
                           background: isCardActive ? '#fff' : '#f8fafc',
+                          color: '#0f172a',
                           opacity: isCardActive ? 1 : 0.82,
                         }}
                       >
