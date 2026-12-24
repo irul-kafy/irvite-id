@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, use, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import './monitor.css';
+import { liveBlockedMessage } from './live-error';
 
 interface LiveEventSummary {
   id: string;
@@ -265,6 +266,7 @@ export default function LiveAttendanceMonitorPage({
   const [copiedScript, setCopiedScript] = useState(false);
 
   const lastKnownCheckInIdRef = useRef<string | null>(null);
+  const blockedRef = useRef(false);
 
   const loadLiveData = useCallback(async (isInitial = false) => {
     try {
@@ -281,9 +283,14 @@ export default function LiveAttendanceMonitorPage({
       }
 
       if (!res.ok) {
-        throw new Error('Gagal memuat live data kehadiran.');
+        const body = await res.json().catch(() => null);
+        const blocked = liveBlockedMessage(res.status, body?.message);
+        // Polling cannot fix this, so wait for the user to press "Coba Lagi".
+        if (isInitial) blockedRef.current = blocked !== null;
+        throw new Error(blocked ?? 'Gagal memuat live data kehadiran.');
       }
 
+      blockedRef.current = false;
       const result: LiveAttendanceData = await res.json();
       setData(result);
       setNowTs(Date.now());
@@ -319,6 +326,7 @@ export default function LiveAttendanceMonitorPage({
     }, 0);
 
     const interval = setInterval(() => {
+      if (blockedRef.current) return;
       // Don't poll if browser tab is hidden
       if (document.visibilityState === 'visible') {
         void loadLiveData(false);
