@@ -254,9 +254,10 @@ export default function ClientAccountPage() {
               ) : (
                 <div style={{ display: 'grid', gap: '0.75rem' }}>
                   {drafts.map((draft) => {
-                    const href = draft.templateSlug.startsWith('custom-')
-                      ? `/templates/custom/${draft.templateSlug.replace(/^custom-/, '')}?customize=1`
-                      : `/templates/${draft.templateSlug}/demo?customize=1`;
+                    const studio = draft.templateSlug.startsWith('custom-')
+                      ? `/templates/custom/${draft.templateSlug.replace(/^custom-/, '')}`
+                      : `/templates/${draft.templateSlug}/demo`;
+                    const href = `${studio}?customize=1&draft=${encodeURIComponent(draft.id)}`;
                     return (
                       <div
                         key={draft.id}
@@ -264,13 +265,16 @@ export default function ClientAccountPage() {
                           display: 'flex',
                           justifyContent: 'space-between',
                           alignItems: 'center',
-                          gap: '1rem',
+                          flexWrap: 'wrap',
+                          gap: '0.75rem 1rem',
+                          minWidth: 0,
                           padding: '0.85rem 1rem',
                           borderRadius: '12px',
                           border: '1px solid #e2e8f0',
                         }}
                       >
-                        <div>
+                        {/* Theme codes have no spaces: let them break instead of widening the card */}
+                        <div style={{ flex: '1 1 11rem', minWidth: 0, overflowWrap: 'anywhere' }}>
                           <strong style={{ display: 'block', color: '#19382C' }}>{draft.title}</strong>
                           <span style={{ fontSize: '0.78rem', color: '#64748b' }}>
                             Tema {draft.themeCode} • Diperbarui {new Date(draft.updatedAt).toLocaleDateString('id-ID')}

@@ -24,7 +24,7 @@ function extractBearer(authHeader?: string): string | undefined {
   return scheme?.toLowerCase() === 'bearer' ? token : undefined;
 }
 
-@Controller('client-auth')
+@Controller(['api/v1/client-auth', 'client-auth'])
 @Public()
 export class ClientAuthController {
   constructor(private readonly clientAuthService: ClientAuthService) {}
@@ -73,6 +73,17 @@ export class ClientAuthController {
       extractBearer(authHeader),
     );
     return this.clientAuthService.saveDraft(payload.sub, dto);
+  }
+
+  @Get('drafts/:id')
+  async getDraft(
+    @Headers('authorization') authHeader: string | undefined,
+    @Param('id') id: string,
+  ) {
+    const payload = await this.clientAuthService.verifyClientToken(
+      extractBearer(authHeader),
+    );
+    return this.clientAuthService.getDraft(payload.sub, id);
   }
 
   @Delete('drafts/:id')

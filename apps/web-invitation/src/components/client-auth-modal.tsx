@@ -244,7 +244,7 @@ export function ClientAuthModal({
             className="irv-auth-google-fallback"
             onClick={() =>
               setError(
-                'Login Google aktif setelah NEXT_PUBLIC_GOOGLE_CLIENT_ID dikonfigurasi. Gunakan No. HP & Kata Sandi untuk masuk.',
+                'Login Google belum tersedia. Gunakan No. HP & Kata Sandi untuk masuk.',
               )
             }
           >
