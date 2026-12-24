@@ -31,6 +31,7 @@ import {
   measureElementHeights,
   resolveMovingElements,
 } from './group-drag';
+import { swallowNextClick } from './swallow-next-click';
 /** Frame width in design px (see `BLOCK_LIMITS.refWidth`). */
 const FRAME_WIDTH_PX = BLOCK_LIMITS.refWidth;
 /** Pointer travel (client px) below which a press counts as a click, not a drag. */
@@ -202,6 +203,7 @@ export function InteractiveBlockElementBox({
       window.removeEventListener('pointermove', handleMove);
       window.removeEventListener('pointerup', handleUp);
       window.removeEventListener('pointercancel', handleUp);
+      if (moved) swallowNextClick(window);
       if (!moved || !latest || !onTransformElement || (latest.focalX === baseFocal.focalX && latest.focalY === baseFocal.focalY)) {
         setLiveFocal(null);
         return;
@@ -373,6 +375,7 @@ export function InteractiveBlockElementBox({
         }
         return;
       }
+      swallowNextClick(window);
       if (!latest) return;
 
       if (mode === 'move' && movingElements.length > 1 && onTransformElements) {
