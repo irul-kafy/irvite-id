@@ -22,6 +22,20 @@ test('upload middleware resolves patched multer (GHSA-q7qp-rjg7-q26m)', () => {
   assert.ok(major > 2 || (major === 2 && minor >= 5), 'multer must be >= 2.5.0');
 });
 
+test('ExcelJS resolves patched unzipper (GHSA-2756-j7rr-9464) and still reads what it writes', async () => {
+  // Present and patched: an override that drops the package would break every guest import.
+  const excelRequire = createRequire(require.resolve('exceljs'));
+  const [major, minor, patch] = excelRequire('unzipper/package.json').version.split('.').map(Number);
+  assert.ok(major > 0 || minor > 12 || (minor === 12 && patch >= 5), 'unzipper must be >= 0.12.5');
+
+  const ExcelJS = require('exceljs');
+  const workbook = new ExcelJS.Workbook();
+  workbook.addWorksheet('Tamu').addRows([['Nama', 'Kursi'], ['Ayu', 2]]);
+  const loaded = new ExcelJS.Workbook();
+  await loaded.xlsx.load(await workbook.xlsx.writeBuffer());
+  assert.equal(loaded.getWorksheet('Tamu').getCell('A2').value, 'Ayu');
+});
+
 test('coverage YAML preserves supported scalars, lists, aliases, and extended configuration', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'irvite-tooling-config-'));
   try {
