@@ -28,6 +28,25 @@ function IconWA({ style }: { style?: React.CSSProperties }) {
   );
 }
 
+function IconAccount() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="17"
+      height="17"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21a8 8 0 0 1 16 0" />
+    </svg>
+  );
+}
+
 export function LandingNavbar({
   currentPath,
   className = '',
@@ -68,7 +87,7 @@ export function LandingNavbar({
     };
   }, [mobileMenuOpen]);
 
-  const waCtaId = isTemplatesPage ? 'cat-nav-wa-cta' : 'nav-wa-cta';
+  const accountCtaId = isTemplatesPage ? 'cat-nav-account-cta' : 'nav-account-cta';
   const ctaClass = isTemplatesPage ? 'nav-cta cat-nav__cta' : 'nav-cta';
 
   return (
@@ -315,28 +334,10 @@ export function LandingNavbar({
           )}
 
           <div className="nav-actions">
-            {contactUrl ? (
-              <a
-                id={waCtaId}
-                href={contactUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={ctaClass}
-              >
-                <IconWA style={{ width: 17, height: 17, flex: '0 0 auto' }} />
-                <span>Konsultasi</span>
-              </a>
-            ) : (
-              <span
-                id={waCtaId}
-                className={ctaClass}
-                style={{ opacity: 0.5, cursor: 'not-allowed' }}
-                title="Kontak belum dikonfigurasi"
-              >
-                <IconWA style={{ width: 17, height: 17, flex: '0 0 auto' }} />
-                <span>Konsultasi</span>
-              </span>
-            )}
+            <Link id={accountCtaId} href="/akun" className={ctaClass}>
+              <IconAccount />
+              <span>Akun Saya</span>
+            </Link>
 
             {/* Mobile Hamburger Toggle Button */}
             <button
@@ -430,7 +431,7 @@ export function LandingNavbar({
                 </li>
                 <li>
                   <Link
-                    href="/#cara-kerja"
+                    href="/undangan#cara-kerja"
                     className="mobile-nav-drawer__link"
                     onClick={() => setMobileMenuOpen(false)}
                   >
@@ -442,7 +443,7 @@ export function LandingNavbar({
                 </li>
                 <li>
                   <Link
-                    href="/#paket"
+                    href="/undangan#paket"
                     className="mobile-nav-drawer__link"
                     onClick={() => setMobileMenuOpen(false)}
                   >
