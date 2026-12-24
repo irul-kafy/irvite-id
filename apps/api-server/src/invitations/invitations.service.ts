@@ -555,7 +555,6 @@ export class InvitationsService {
         eventDate: invitation.event.eventDate,
         locationDetails: invitation.event.locationDetails,
         content: publicContent,
-        packageCode: invitation.event.order?.packageCode ?? null,
         qrCheckInEnabled: isOrderQrCheckInEnabled(invitation.event.order),
       },
       template: invitation.event.template
