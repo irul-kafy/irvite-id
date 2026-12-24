@@ -1502,7 +1502,10 @@ export class EventsService {
     return sanitized;
   }
 
-  async createPublicDraft(dto: CreatePublicDraftDto) {
+  async createPublicDraft(
+    dto: CreatePublicDraftDto,
+    clientAccountId: string | null = null,
+  ) {
     let normalizedThemeCode = (dto.themeCode || '')
       .trim()
       .toUpperCase()
@@ -1677,6 +1680,7 @@ export class EventsService {
           data: {
             eventId: createdEvent.id,
             referenceCode,
+            clientAccountId,
             clientName: clientNameClean,
             clientWhatsapp: clientWaClean,
             packageCode: pricingSnapshot.packageCode,

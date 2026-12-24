@@ -1385,6 +1385,39 @@ describe('EventsService', () => {
       );
     });
 
+    it('links the order to the client account it is given', async () => {
+      await service.createPublicDraft(
+        {
+          themeCode: 'IVORY_GARDEN',
+          clientName: 'Romeo',
+          clientWhatsapp: '081234567890',
+          content: {},
+        },
+        'client-1',
+      );
+
+      const orderCreateMock = (prisma.order as unknown as { create: jest.Mock })
+        .create;
+      expect(orderCreateMock).toHaveBeenLastCalledWith({
+        data: expect.objectContaining({ clientAccountId: 'client-1' }),
+      });
+    });
+
+    it('never takes the client account from the order form', async () => {
+      await service.createPublicDraft({
+        themeCode: 'IVORY_GARDEN',
+        content: {},
+        clientAccountId: 'somebody-else',
+      } as never);
+
+      const orderCreateMock = (prisma.order as unknown as { create: jest.Mock })
+        .create;
+      const [{ data }] = orderCreateMock.mock.calls.at(-1) as [
+        { data: Record<string, unknown> },
+      ];
+      expect(data.clientAccountId).toBeNull();
+    });
+
     it('computes server-side price and snapshot for preset packages and CUSTOM options, ignoring any client price tamper', async () => {
       const tamperedDto = {
         themeCode: 'IVORY_GARDEN',

@@ -56,6 +56,14 @@ export class ClientAuthController {
     return this.clientAuthService.getProfile(payload.sub);
   }
 
+  @Get('orders')
+  async listOrders(@Headers('authorization') authHeader?: string) {
+    const payload = await this.clientAuthService.verifyClientToken(
+      extractBearer(authHeader),
+    );
+    return this.clientAuthService.listOrders(payload.sub);
+  }
+
   @Get('drafts')
   async listDrafts(@Headers('authorization') authHeader?: string) {
     const payload = await this.clientAuthService.verifyClientToken(

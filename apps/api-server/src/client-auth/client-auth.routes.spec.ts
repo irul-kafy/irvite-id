@@ -19,6 +19,7 @@ describe('client-auth routes', () => {
     saveDraft: jest.fn().mockResolvedValue({}),
     getDraft: jest.fn().mockResolvedValue({}),
     deleteDraft: jest.fn().mockResolvedValue({ deleted: true }),
+    listOrders: jest.fn().mockResolvedValue([]),
   };
 
   beforeAll(async () => {
@@ -43,6 +44,7 @@ describe('client-auth routes', () => {
     ['post', 'drafts', 201],
     ['get', 'drafts/draft-1', 200],
     ['delete', 'drafts/draft-1', 200],
+    ['get', 'orders', 200],
   ] as const;
 
   describe.each(['/api/v1/client-auth', '/client-auth'])('under %s', (base) => {
