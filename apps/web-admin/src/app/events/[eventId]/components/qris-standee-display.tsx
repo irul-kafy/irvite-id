@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { fetchAllEventMedia } from './media-manager';
 import { deleteMediaItem, type MediaItem } from './media-slot-card';
+import { uploadEventMedia } from './upload-event-media';
 import { escapeHtml } from '../../../../utils/escape-html';
 
 export type StandeeSizeKey = 'A5' | 'A6' | '5R';
@@ -634,21 +635,12 @@ export function QrisStandeeDisplay({
         });
       }
 
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('type', 'PHOTO');
-      formData.append('slot', 'qris');
-      formData.append('order', '0');
-
-      const res = await fetch(`/api/events/${eventId}/media`, {
-        method: 'POST',
-        body: formData,
+      await uploadEventMedia(eventId, {
+        file,
+        type: 'PHOTO',
+        slot: 'qris',
+        order: 0,
       });
-
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.message || 'Gagal mengunggah gambar barcode QRIS');
-      }
 
       setSuccessMessage(
         'Barcode QRIS berhasil disimpan! Otomatis tampil di Undangan Digital & Pajangan Meja.',

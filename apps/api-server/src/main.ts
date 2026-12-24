@@ -11,8 +11,10 @@ async function bootstrap() {
   }
   const app = await NestFactory.create(AppModule);
   app.enableCors();
-  app.use(json({ limit: '15mb' }));
-  app.use(urlencoded({ extended: true, limit: '15mb' }));
+  // Vercel refuses request bodies over 4.5 MB, so a higher limit here would only work
+  // locally. Bigger files go straight to Blob storage.
+  app.use(json({ limit: '4mb' }));
+  app.use(urlencoded({ extended: true, limit: '4mb' }));
   app.enableShutdownHooks();
   app.useGlobalPipes(
     new ValidationPipe({

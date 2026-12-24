@@ -21,6 +21,9 @@ const { GET: mediaListGet, POST: mediaUploadPost } = require('./[eventId]/media/
 const { GET: mediaFileGet } = require('./[eventId]/media/[mediaId]/file/route');
 const { PATCH: mediaPatch, DELETE: mediaDelete } = require('./[eventId]/media/[mediaId]/route');
 
+const { POST: uploadTicketPost } = require('./[eventId]/media/upload-ticket/route');
+const { POST: registerPost } = require('./[eventId]/media/register/route');
+
 (Module.prototype as any).require = origRequire;
 
 const eventId = '11111111-1111-4111-8111-111111111111';
@@ -77,6 +80,47 @@ test('Media BFF routes', async (t) => {
     assert.equal(res.status, 201);
     const body = await res.json();
     assert.equal(body.slot, 'hero');
+  });
+
+  const jsonRequest = (step: string, body: string, headers: Record<string, string> = {}) =>
+    new Request(`http://localhost/api/events/${eventId}/media/${step}`, {
+      method: 'POST',
+      headers: { origin: expectedOrigin, 'content-type': 'application/json', ...headers },
+      body,
+    });
+
+  await t.test('large upload steps forward their JSON with the token', async () => {
+    for (const [step, handler] of [
+      ['upload-ticket', uploadTicketPost],
+      ['register', registerPost],
+    ] as const) {
+      t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+        assert.equal(url, `http://api.internal:3000/events/${eventId}/media/${step}`);
+        assert.equal(init.method, 'POST');
+        assert.equal(new Headers(init.headers).get('Authorization'), 'Bearer mock-token');
+        assert.equal(init.body, '{"ticket":"t"}');
+        return Response.json({ message: 'Slot penuh' }, { status: 409 });
+      });
+      const res = await handler(jsonRequest(step, '{"ticket":"t"}'), context);
+      assert.equal(res.status, 409);
+      assert.equal((await res.json()).message, 'Slot penuh');
+    }
+  });
+
+  await t.test('large upload steps refuse bad requests before calling the API', async () => {
+    const upstream = t.mock.method(globalThis, 'fetch', async () => {
+      throw new Error('must not be called');
+    });
+    const cases: Array<[Request, unknown, number]> = [
+      [jsonRequest('register', '{}', { origin: 'https://evil.example' }), context, 403],
+      [jsonRequest('register', '{}', { 'content-type': 'text/plain' }), context, 415],
+      [jsonRequest('register', 'x'.repeat(9000)), context, 413],
+      [jsonRequest('register', '{}'), { params: Promise.resolve({ eventId: '../x' }) }, 400],
+    ];
+    for (const [req, ctx, status] of cases) {
+      assert.equal((await registerPost(req, ctx)).status, status);
+    }
+    assert.equal(upstream.mock.callCount(), 0);
   });
 
   await t.test('POST upload rejects forbidden Origin with 403', async () => {

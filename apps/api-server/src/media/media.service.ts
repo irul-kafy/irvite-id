@@ -3,17 +3,32 @@ import {
   NotFoundException,
   BadRequestException,
   ConflictException,
+  HttpException,
   PayloadTooLargeException,
+  ServiceUnavailableException,
   Logger,
   StreamableFile,
 } from '@nestjs/common';
 import * as path from 'path';
 import { PrismaService } from '../database/prisma.service';
-import { MediaStorageService } from './media-storage.service';
+import {
+  MediaStorageService,
+  StoredObjectNotFoundError,
+} from './media-storage.service';
 import { CreateMediaDto, SLOT_REGEX } from './dto/create-media.dto';
 import { UpdateMediaDto } from './dto/update-media.dto';
 import { Role, MediaType, Prisma } from 'database';
-import { detectSignature } from './media-signature';
+import { detectSignature, type SignatureResult } from './media-signature';
+import type { MediaUploadTicketDto } from './dto/media-upload.dto';
+import {
+  MEDIA_UPLOAD_TICKET_ERROR,
+  MEDIA_UPLOAD_TICKET_TTL_MS,
+  MIN_MEDIA_TICKET_SECRET_LENGTH,
+  mediaExtension,
+  mediaIdFromStorageKey,
+  signMediaUploadTicket,
+  verifyMediaUploadTicket,
+} from './media-upload-ticket';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { TYPE_SIZE_LIMITS } from './media.constants';
 import {
@@ -184,23 +199,15 @@ export class MediaService {
     }
   }
 
-  async create(
-    eventId: string,
-    dto: CreateMediaDto,
-    file: Express.Multer.File,
-    currentUserId: string,
-    role: Role,
-  ) {
-    const event = await this.assertEventAccessible(
-      eventId,
-      currentUserId,
-      role,
-    );
-
-    if (file.size === 0) {
-      throw new BadRequestException('File is empty');
-    }
-
+  /** Slot rules of the event's template: known slot, right type, size and free space. */
+  private async resolveUploadSlot(
+    event: {
+      id: string;
+      template: { themeCode: string; renderer: string } | null;
+    },
+    dto: Pick<CreateMediaDto, 'slot' | 'type'>,
+    size: number,
+  ): Promise<string> {
     // Normalize and validate slot
     const slot = dto.slot && dto.slot.trim() ? dto.slot.trim() : 'general';
     if (!SLOT_REGEX.test(slot)) {
@@ -226,7 +233,7 @@ export class MediaService {
           );
         }
 
-        if (slotDef.maxSizeBytes && file.size > slotDef.maxSizeBytes) {
+        if (slotDef.maxSizeBytes && size > slotDef.maxSizeBytes) {
           throw new PayloadTooLargeException(
             `File exceeds size limit for slot '${slot}'`,
           );
@@ -234,7 +241,7 @@ export class MediaService {
 
         if (!slotDef.multiple) {
           const existingCount = await this.prisma.media.count({
-            where: { eventId, slot },
+            where: { eventId: event.id, slot },
           });
           if (existingCount > 0) {
             throw new ConflictException(
@@ -244,7 +251,7 @@ export class MediaService {
         } else {
           if (slotDef.maxItems !== undefined) {
             const existingCount = await this.prisma.media.count({
-              where: { eventId, slot },
+              where: { eventId: event.id, slot },
             });
             if (existingCount >= slotDef.maxItems) {
               throw new BadRequestException(
@@ -262,49 +269,189 @@ export class MediaService {
       }
     }
 
-    const typeResult = detectSignature(file.buffer);
-    if (!typeResult) {
+    return slot;
+  }
+
+  /** The first bytes decide what the file is, never its name or declared type. */
+  private assertFileMatchesType(
+    header: Buffer,
+    type: MediaType,
+    size: number,
+  ): SignatureResult {
+    const signature = detectSignature(header);
+    if (!signature) {
       throw new BadRequestException('Unknown or unsupported file signature');
     }
-
-    const { extension, mime: signatureMime } = typeResult;
-
-    let allowedExt = false;
-    let limit = 0;
-
-    switch (dto.type) {
-      case MediaType.PHOTO:
-      case MediaType.THUMBNAIL:
-        if (['image/jpeg', 'image/png', 'image/webp'].includes(signatureMime)) {
-          allowedExt = true;
-          limit = TYPE_SIZE_LIMITS.PHOTO;
-        }
-        break;
-      case MediaType.VIDEO:
-        if (signatureMime === 'video/mp4') {
-          allowedExt = true;
-          limit = TYPE_SIZE_LIMITS.VIDEO;
-        }
-        break;
-      case MediaType.AUDIO:
-        if (signatureMime === 'audio/mpeg') {
-          allowedExt = true;
-          limit = TYPE_SIZE_LIMITS.AUDIO;
-        }
-        break;
-    }
-
-    if (!allowedExt) {
+    if (!mediaExtension(type, signature.mime)) {
       throw new BadRequestException(
-        `File signature ${signatureMime} does not match requested MediaType ${dto.type}`,
+        `File signature ${signature.mime} does not match requested MediaType ${type}`,
       );
     }
+    if (size > TYPE_SIZE_LIMITS[type]) {
+      throw new PayloadTooLargeException(`File exceeds size limit for ${type}`);
+    }
+    return signature;
+  }
 
-    if (file.size > limit) {
+  private uploadTicketSecret(): string {
+    const secret = process.env.TEMPLATE_UPLOAD_TICKET_SECRET?.trim() ?? '';
+    if (secret.length < MIN_MEDIA_TICKET_SECRET_LENGTH) {
+      this.logger.error(
+        `TEMPLATE_UPLOAD_TICKET_SECRET is missing or shorter than ${MIN_MEDIA_TICKET_SECRET_LENGTH} characters; large media uploads are refused`,
+      );
+      throw new ServiceUnavailableException(
+        'Unggahan file besar belum tersedia. Hubungi pengelola sistem.',
+      );
+    }
+    return secret;
+  }
+
+  /** `direct` means: no Blob storage here, send the file in the request as usual. */
+  async createUploadTicket(
+    eventId: string,
+    dto: MediaUploadTicketDto,
+    currentUserId: string,
+    role: Role,
+  ): Promise<
+    | { mode: 'direct' }
+    | { mode: 'blob'; storageKey: string; clientToken: string; ticket: string }
+  > {
+    const event = await this.assertEventAccessible(
+      eventId,
+      currentUserId,
+      role,
+    );
+    if (!this.storageService.blobEnabled) return { mode: 'direct' };
+    const secret = this.uploadTicketSecret();
+
+    const contentType = dto.contentType.trim().toLowerCase();
+    const extension = mediaExtension(dto.type, contentType);
+    if (!extension) {
+      throw new BadRequestException(
+        `File type ${contentType} does not match requested MediaType ${dto.type}`,
+      );
+    }
+    if (dto.size > TYPE_SIZE_LIMITS[dto.type]) {
       throw new PayloadTooLargeException(
         `File exceeds size limit for ${dto.type}`,
       );
     }
+    const slot = await this.resolveUploadSlot(event, dto, dto.size);
+
+    const storageKey = this.storageService.generateKey(extension);
+    const clientToken = await this.storageService.createClientUploadToken(
+      storageKey,
+      contentType,
+      TYPE_SIZE_LIMITS[dto.type],
+    );
+    const ticket = signMediaUploadTicket(
+      {
+        storageKey,
+        eventId,
+        slot,
+        type: dto.type,
+        order: dto.order ?? 0,
+        contentType,
+        exp: Date.now() + MEDIA_UPLOAD_TICKET_TTL_MS,
+      },
+      secret,
+    );
+    return { mode: 'blob', storageKey, clientToken, ticket };
+  }
+
+  async registerUpload(
+    eventId: string,
+    ticket: string,
+    currentUserId: string,
+    role: Role,
+  ) {
+    const event = await this.assertEventAccessible(
+      eventId,
+      currentUserId,
+      role,
+    );
+    const claims = verifyMediaUploadTicket(ticket, this.uploadTicketSecret());
+    if (claims.eventId !== eventId) {
+      throw new BadRequestException(MEDIA_UPLOAD_TICKET_ERROR);
+    }
+    const id = mediaIdFromStorageKey(claims.storageKey);
+    const findRegistered = () =>
+      this.prisma.media.findFirst({
+        where: { id, eventId },
+        select: this.safeSelect(),
+      });
+
+    // Sent again after the answer got lost: the file is already in the event.
+    const registered = await findRegistered();
+    if (registered) return registered;
+
+    try {
+      const size = await this.storageService.getStoredSize(claims.storageKey);
+      const header = await this.storageService.readFirstBytes(
+        claims.storageKey,
+        64,
+      );
+      if (size === 0) throw new BadRequestException('File is empty');
+      const signature = this.assertFileMatchesType(header, claims.type, size);
+      if (signature.mime !== claims.contentType) {
+        throw new BadRequestException(
+          'Uploaded file content does not match its declared type',
+        );
+      }
+      const slot = await this.resolveUploadSlot(event, claims, size);
+      return await this.prisma.media.create({
+        data: {
+          id,
+          eventId,
+          slot,
+          url: claims.storageKey,
+          type: claims.type,
+          order: claims.order,
+        },
+        select: this.safeSelect(),
+      });
+    } catch (error) {
+      // The same ticket sent twice at once: the other request stored the row, and its
+      // file must stay.
+      const winner = await findRegistered();
+      if (winner) return winner;
+      if (error instanceof StoredObjectNotFoundError) {
+        throw new BadRequestException(
+          'File belum sampai di penyimpanan. Silakan unggah ulang.',
+        );
+      }
+      // Only a refused file is removed. After an outage the same ticket can be retried.
+      if (error instanceof HttpException && error.getStatus() < 500) {
+        await this.storageService.deleteFile(claims.storageKey);
+      }
+      throw error;
+    }
+  }
+
+  async create(
+    eventId: string,
+    dto: CreateMediaDto,
+    file: Express.Multer.File,
+    currentUserId: string,
+    role: Role,
+  ) {
+    const event = await this.assertEventAccessible(
+      eventId,
+      currentUserId,
+      role,
+    );
+
+    if (file.size === 0) {
+      throw new BadRequestException('File is empty');
+    }
+
+    const slot = await this.resolveUploadSlot(event, dto, file.size);
+
+    const { extension } = this.assertFileMatchesType(
+      file.buffer,
+      dto.type,
+      file.size,
+    );
 
     const key = this.storageService.generateKey(extension);
 

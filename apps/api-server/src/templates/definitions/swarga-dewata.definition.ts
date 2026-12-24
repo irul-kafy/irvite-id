@@ -217,6 +217,15 @@ export const SWARGA_DEWATA_DEFINITION: TemplateDefinition = {
       maxSizeBytes: 5 * 1024 * 1024,
     },
     {
+      key: 'story',
+      label: 'Foto Kisah Kasih (Story Window)',
+      mediaType: 'PHOTO',
+      required: false,
+      multiple: false,
+      maxItems: 1,
+      maxSizeBytes: 5 * 1024 * 1024,
+    },
+    {
       key: 'gallery',
       label: 'Mozaik Galeri Swarga Dewata',
       mediaType: 'PHOTO',

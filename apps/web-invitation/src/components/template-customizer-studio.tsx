@@ -22,6 +22,7 @@ import {
   parsePackageCodeParam,
   savePackageSelectionToSession,
 } from '../customizer/template-customizer';
+import { fitPhotosToBudget } from '../customizer/photo-budget';
 import {
   ACTIVE_PRICE_TIER,
   AKRILIK_QRIS,
@@ -85,43 +86,52 @@ type ActiveCropperState = {
 
 const MAX_IMAGE_FILE_SIZE_BYTES = 25 * 1024 * 1024; // 25 MB per photo
 
+function shrinkDataUrl(
+  source: string,
+  maxDimension: number,
+  quality: number,
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onerror = () => reject(new Error('Format gambar tidak didukung'));
+    img.onload = () => {
+      let { width, height } = img;
+      if (width > maxDimension || height > maxDimension) {
+        if (width >= height) {
+          height = Math.round((height * maxDimension) / width);
+          width = maxDimension;
+        } else {
+          width = Math.round((width * maxDimension) / height);
+          height = maxDimension;
+        }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(source);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, width, height);
+      resolve(canvas.toDataURL('image/jpeg', quality));
+    };
+    img.src = source;
+  });
+}
+
 async function compressImageToDataUrl(
   file: File,
   maxDimension = 900,
   quality = 0.72,
 ): Promise<string> {
-  return new Promise((resolve, reject) => {
+  const source = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('Gagal membaca file gambar'));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('Format gambar tidak didukung'));
-      img.onload = () => {
-        let { width, height } = img;
-        if (width > maxDimension || height > maxDimension) {
-          if (width >= height) {
-            height = Math.round((height * maxDimension) / width);
-            width = maxDimension;
-          } else {
-            width = Math.round((width * maxDimension) / height);
-            height = maxDimension;
-          }
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          resolve(String(reader.result));
-          return;
-        }
-        ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', quality));
-      };
-      img.src = String(reader.result);
-    };
+    reader.onload = () => resolve(String(reader.result));
     reader.readAsDataURL(file);
   });
+  return shrinkDataUrl(source, maxDimension, quality);
 }
 
 export function TemplateCustomizerStudio({
@@ -735,7 +745,7 @@ export function TemplateCustomizerStudio({
     setSubmitting(true);
     setSubmitError(null);
 
-    const payload = buildDraftSubmissionPayload({
+    const draft = buildDraftSubmissionPayload({
       themeCode,
       clientName,
       clientWhatsapp,
@@ -744,6 +754,10 @@ export function TemplateCustomizerStudio({
       options: packageOptions,
       state,
     });
+    const payload = {
+      ...draft,
+      photos: await fitPhotosToBudget(draft.photos, shrinkDataUrl),
+    };
 
     const submittedPhotosCount = payload.photos.length;
     let referenceCode = `IRV-${Math.random().toString(16).substring(2, 8).toUpperCase()}`;
@@ -758,7 +772,7 @@ export function TemplateCustomizerStudio({
         body: JSON.stringify(payload),
       });
 
-      // Fallback retry without photos if payload size exceeds an un-restarted server's body limit
+      // Photos must never cost the client their order: if the server refuses, send it without them
       if (!res.ok && payload.photos.length > 0) {
         usedPhotoFallbackRetry = true;
         res = await fetch('/api-proxy/events/public/draft', {
