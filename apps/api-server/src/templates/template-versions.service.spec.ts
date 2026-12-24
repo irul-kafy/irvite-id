@@ -477,8 +477,8 @@ describe('TemplateVersionsService (P0 Foundation)', () => {
     prisma.templateVersion.aggregate.mockImplementation(async () => ({
       _max: { versionNo: Math.max(...Array.from(usedNumbers)) },
     }));
-    prisma.templateVersion.count.mockImplementation(
-      async () => usedNumbers.size - 1,
+    prisma.templateVersion.count.mockImplementation(() =>
+      Promise.resolve(usedNumbers.size - 1),
     );
     prisma.templateVersion.create.mockImplementation(
       async ({ data }: { data: { versionNo: number; templateId: string } }) => {
@@ -503,7 +503,9 @@ describe('TemplateVersionsService (P0 Foundation)', () => {
     expect(created[0].value.versionNo).toBe(2);
     expect(refused).toHaveLength(1);
     expect(refused[0].reason).toBeInstanceOf(ConflictException);
-    expect(refused[0].reason.getResponse()).toMatchObject({
+    expect(
+      (refused[0].reason as ConflictException).getResponse(),
+    ).toMatchObject({
       code: 'VERSION_CONFLICT',
     });
     expect(prisma.templateVersion.create).toHaveBeenCalledTimes(2);

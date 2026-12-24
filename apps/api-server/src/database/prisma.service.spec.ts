@@ -168,9 +168,10 @@ describe('PrismaService.ensureSchemaCompatibility', () => {
       const query = jest
         .spyOn(service, '$queryRawUnsafe')
         .mockResolvedValue([] as never);
+      const connect = jest.spyOn(service, '$connect');
       await service.onModuleInit();
       expect(query).not.toHaveBeenCalled();
-      expect(service.$connect).toHaveBeenCalled();
+      expect(connect).toHaveBeenCalled();
     } finally {
       if (vercel === undefined) delete process.env.VERCEL;
       else process.env.VERCEL = vercel;
@@ -191,9 +192,7 @@ describe('withServerlessPoolDefaults', () => {
     expect(withServerlessPoolDefaults(base, vercel)).toBe(
       `${base}?connection_limit=5&pool_timeout=20&connect_timeout=10`,
     );
-    expect(
-      withServerlessPoolDefaults(`${base}?sslaccept=strict`, vercel),
-    ).toBe(
+    expect(withServerlessPoolDefaults(`${base}?sslaccept=strict`, vercel)).toBe(
       `${base}?sslaccept=strict&connection_limit=5&pool_timeout=20&connect_timeout=10`,
     );
   });

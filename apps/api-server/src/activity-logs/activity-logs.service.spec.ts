@@ -159,8 +159,10 @@ describe('ActivityLogsService', () => {
       const res = await service.cleanupOldLogs(180);
 
       expect(res).toMatchObject({ deletedCount: 2, done: true });
-      const where = prisma.activityLog.findMany.mock.calls[0][0].where;
-      const cutoff = (where.createdAt.lt as Date).getTime();
+      const [[args]] = prisma.activityLog.findMany.mock.calls as [
+        [{ where: { createdAt: { lt: Date } } }],
+      ];
+      const cutoff = args.where.createdAt.lt.getTime();
       expect(Math.abs(before - 180 * 86_400_000 - cutoff)).toBeLessThan(5000);
       expect(prisma.activityLog.deleteMany).toHaveBeenCalledWith({
         where: { id: { in: ['log-0', 'log-1'] } },

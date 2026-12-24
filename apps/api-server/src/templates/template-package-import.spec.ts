@@ -121,7 +121,9 @@ describe('TemplatesService package import', () => {
     });
 
     it('uses the stable id and the default isolation level', async () => {
-      const create = jest.fn(({ data }) => Promise.resolve(data));
+      const create = jest.fn(({ data }: { data: { id: string } }) =>
+        Promise.resolve(data),
+      );
       const tx = {
         template: { findFirst: jest.fn().mockResolvedValue(null), create },
         templateAsset: { createMany: jest.fn() },
@@ -142,10 +144,12 @@ describe('TemplatesService package import', () => {
 
     it('falls back to a random id when a renamed template still owns it', async () => {
       const stable = packageTemplateId('IMPORTED_GARDEN');
-      const create = jest.fn(({ data }) => Promise.resolve(data));
+      const create = jest.fn(({ data }: { data: { id: string } }) =>
+        Promise.resolve(data),
+      );
       const tx = {
         template: {
-          findFirst: jest.fn(({ where }) =>
+          findFirst: jest.fn(({ where }: { where: { id?: string } }) =>
             Promise.resolve(where.id === stable ? { id: stable } : null),
           ),
           create,

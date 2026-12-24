@@ -937,7 +937,10 @@ describe('OrdersService', () => {
       prisma.event.updateMany.mockResolvedValue({ count: 1 });
 
       const result = await service.expireEventsCron();
-      const expiredWhere = prisma.event.findMany.mock.calls[0][0].where;
+      const [[query]] = prisma.event.findMany.mock.calls as [
+        [{ where: { status: string } }],
+      ];
+      const expiredWhere = query.where;
 
       expect(result.archivedCount).toBe(1);
       expect(result.eventIds).toContain('evt-expired-1');
