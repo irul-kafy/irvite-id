@@ -255,11 +255,32 @@ export class ClientAuthService {
     return this.sanitizeAccount(account);
   }
 
+  // Without the contents: drafts carry photos, and all of them in one reply would
+  // pass Vercel's 4.5 MB limit. getDraft returns one with everything.
   async listDrafts(clientId: string) {
     return this.prisma.clientDraft.findMany({
       where: { clientAccountId: clientId },
       orderBy: { updatedAt: 'desc' },
+      select: {
+        id: true,
+        baseTemplateId: true,
+        templateSlug: true,
+        title: true,
+        themeCode: true,
+        createdAt: true,
+        updatedAt: true,
+      },
     });
+  }
+
+  async getDraft(clientId: string, draftId: string) {
+    const draft = await this.prisma.clientDraft.findFirst({
+      where: { id: draftId, clientAccountId: clientId },
+    });
+    if (!draft) {
+      throw new NotFoundException('Draft tidak ditemukan.');
+    }
+    return draft;
   }
 
   async saveDraft(clientId: string, dto: SaveClientDraftDto) {

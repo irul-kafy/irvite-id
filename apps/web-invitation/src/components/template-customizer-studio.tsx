@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { RenderTheme, type RendererData } from '../renderers/registry';
 import {
@@ -23,6 +23,7 @@ import {
   savePackageSelectionToSession,
 } from '../customizer/template-customizer';
 import { fitPhotosToBudget } from '../customizer/photo-budget';
+import { packDraftState, restoreDraftState } from '../customizer/client-draft';
 import {
   ACTIVE_PRICE_TIER,
   AKRILIK_QRIS,
@@ -274,6 +275,38 @@ export function TemplateCustomizerStudio({
   const [pendingAuthAction, setPendingAuthAction] = useState<'customize' | 'order' | 'save-draft' | null>(null);
   const [savingDraft, setSavingDraft] = useState(false);
   const [draftNotice, setDraftNotice] = useState<string | null>(null);
+  // The saved draft being edited: saving again updates it instead of adding one.
+  const draftIdRef = useRef<string | null>(null);
+  const [loadingDraft, setLoadingDraft] = useState(false);
+
+  // "Lanjut Edit" on the account page opens the studio with ?draft=<id>
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('draft');
+    if (!id) return;
+    let active = true;
+    const load = async () => {
+      setLoadingDraft(true);
+      try {
+        const res = await fetch(`/api/client-auth/drafts/${encodeURIComponent(id)}`, {
+          cache: 'no-store',
+        });
+        if (!res.ok) throw new Error('Draft tidak bisa dibuka.');
+        const draft = await res.json();
+        if (draft.templateSlug !== templateSlug) throw new Error('Draft template lain.');
+        if (!active) return;
+        draftIdRef.current = draft.id;
+        setState(restoreDraftState(defaultState, draft.customData));
+      } catch {
+        if (active) setDraftNotice('Draft tidak bisa dibuka. Masuk ke akun lalu coba lagi.');
+      } finally {
+        if (active) setLoadingDraft(false);
+      }
+    };
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [templateSlug, defaultState]);
 
   useEffect(() => {
     fetch('/api/client-auth/me')
@@ -294,17 +327,24 @@ export function TemplateCustomizerStudio({
         state.partnerOneName && state.partnerTwoName
           ? `${state.partnerOneName} & ${state.partnerTwoName}`
           : templateDisplayName;
-      const res = await fetch('/api/client-auth/drafts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          templateSlug,
-          title,
-          themeCode,
-          customData: state as unknown as Record<string, unknown>,
-        }),
-      });
+      const customData = await packDraftState(state, shrinkDataUrl);
+      const send = (id: string | null) =>
+        fetch('/api/client-auth/drafts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...(id ? { id } : {}),
+            templateSlug,
+            title,
+            themeCode,
+            customData,
+          }),
+        });
+      let res = await send(draftIdRef.current);
+      // Deleted in another tab: keep the work by saving it as a new draft
+      if (res.status === 404 && draftIdRef.current) res = await send(null);
       if (!res.ok) throw new Error('Gagal menyimpan draft.');
+      draftIdRef.current = (await res.json()).id ?? null;
       setDraftNotice('Draft tersimpan ke akun Anda.');
       setTimeout(() => setDraftNotice(null), 3500);
     } catch {
@@ -958,7 +998,7 @@ export function TemplateCustomizerStudio({
                 <button
                   type="button"
                   className="irv-studio-btn irv-studio-btn--customize"
-                  disabled={savingDraft}
+                  disabled={savingDraft || loadingDraft}
                   onClick={() => void handleSaveClientDraft()}
                 >
                   <span className="irv-studio-btn__label-full">{savingDraft ? 'Menyimpan...' : 'Simpan Draft'}</span>
@@ -3343,9 +3383,11 @@ export function TemplateCustomizerStudio({
         <div
           style={{
             position: 'fixed',
-            bottom: '1rem',
+            // above the drawer, and clear of its bottom button
+            bottom: '5.5rem',
             right: '1rem',
-            zIndex: 1150,
+            maxWidth: 'calc(100vw - 2rem)',
+            zIndex: 10010,
             background: '#19382C',
             color: '#FFFFFF',
             padding: '0.65rem 1rem',

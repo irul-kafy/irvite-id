@@ -1,7 +1,8 @@
 .irv-auth-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 1200;
+  /* above the studio drawer (9985) and its dialogs (9999) */
+  z-index: 10000;
   background: rgba(12, 20, 17, 0.62);
   backdrop-filter: blur(6px);
   display: flex;
