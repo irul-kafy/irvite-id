@@ -22,6 +22,17 @@ export interface RecordActivityLogParams {
 const CLEANUP_BATCH_SIZE = 1000;
 const CLEANUP_TIME_BUDGET_MS = 40_000;
 
+// Rows with these actions are not history: showcase and pricing keep their data
+// in activity_logs when their own table is empty or missing. Never purge them.
+const STORED_DATA_ACTIONS = [
+  'HERO_SHOWCASE_CONFIG',
+  'SHOWCASE_ASSET_FALLBACK',
+  'SHOWCASE_TESTIMONIALS_CONFIG',
+  'CLIENT_REVIEW_UPSERT',
+  'CLIENT_REVIEW_DELETED',
+  'PRICING_MASTER_CONFIG',
+];
+
 @Injectable()
 export class ActivityLogsService {
   private readonly logger = new Logger(ActivityLogsService.name);
@@ -158,7 +169,10 @@ export class ActivityLogsService {
     let done = false;
     while (!done && Date.now() < deadline) {
       const batch = await this.prisma.activityLog.findMany({
-        where: { createdAt: { lt: cutoffDate } },
+        where: {
+          createdAt: { lt: cutoffDate },
+          action: { notIn: STORED_DATA_ACTIONS },
+        },
         select: { id: true },
         take: CLEANUP_BATCH_SIZE,
       });
