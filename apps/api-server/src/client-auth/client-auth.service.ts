@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
   ServiceUnavailableException,
   UnauthorizedException,
@@ -47,6 +48,8 @@ export function normalizeIndonesianPhone(raw: string): string {
 
 @Injectable()
 export class ClientAuthService {
+  private readonly logger = new Logger(ClientAuthService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
@@ -243,6 +246,47 @@ export class ClientAuthService {
     } catch {
       throw new UnauthorizedException('Sesi klien tidak valid atau kedaluwarsa.');
     }
+  }
+
+  /**
+   * The active client behind a token, or null. For public actions that work
+   * without an account, so it never fails them.
+   */
+  async findActiveClientId(token?: string): Promise<string | null> {
+    if (!token) return null;
+    try {
+      const { sub } = await this.verifyClientToken(token);
+      return (await this.getProfile(sub)).id;
+    } catch (error) {
+      if (!(error instanceof UnauthorizedException)) {
+        this.logger.warn(
+          `Client account lookup failed: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+      return null;
+    }
+  }
+
+  // Only what the client may see: no notes, phone numbers or event contents.
+  async listOrders(clientId: string) {
+    const orders = await this.prisma.order.findMany({
+      where: { clientAccountId: clientId },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+      select: {
+        referenceCode: true,
+        packageCode: true,
+        priceAmount: true,
+        status: true,
+        createdAt: true,
+        event: { select: { title: true } },
+      },
+    });
+    return orders.map(({ event, ...order }) => ({
+      ...order,
+      // Public orders name their event "... (Draf Klien #IRV-…)" for the admin.
+      title: event?.title.replace(/\s*\(Draf Klien #[^)]*\)\s*$/, '') ?? null,
+    }));
   }
 
   async getProfile(clientId: string) {

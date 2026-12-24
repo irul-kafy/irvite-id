@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ClientAuthModal, type ClientProfile } from '@/components/client-auth-modal';
 import { DraftDeleteButton, deleteClientDraft } from '@/components/draft-delete-button';
+import { ClientOrdersSection } from '@/components/client-orders-section';
 
 interface ClientDraftItem {
   id: string;
@@ -301,6 +302,9 @@ export default function ClientAccountPage() {
                 </div>
               )}
             </section>
+
+            {/* Keyed so another account never sees the previous list */}
+            <ClientOrdersSection key={client.id} />
           </div>
         )}
       </div>
