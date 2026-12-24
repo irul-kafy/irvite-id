@@ -11,6 +11,8 @@ import type { CanvasElement, ThemeColors } from '../../utils/template-studio-mod
 
 const TOOLBAR_H = 38;
 const TOOLBAR_GAP = 10;
+/** Top of the rotate knob above its element (`.gt-blk-handle--rotate` in web-invitation). */
+const ROTATE_KNOB_REACH = 27;
 
 const FONT_OPTIONS: ReadonlyArray<{ id: NonNullable<CanvasElement['fontFamily']>; label: string }> = [
   { id: 'heading', label: 'Huruf judul' },
@@ -104,6 +106,7 @@ export function SelectionToolbar({
     frameH: frame.h,
     toolbarH: TOOLBAR_H,
     gap: TOOLBAR_GAP,
+    reachAbove: ROTATE_KNOB_REACH,
   });
   if (!place) return null;
 
