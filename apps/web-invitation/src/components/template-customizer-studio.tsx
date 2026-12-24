@@ -54,6 +54,7 @@ import {
   type ImageCropperResult,
 } from './image-cropper-modal';
 import { ClientAuthModal, type ClientProfile } from './client-auth-modal';
+import { fillContactFromAccount } from './client-contact';
 
 interface TemplateCustomizerStudioProps {
   themeCode: string;
@@ -314,6 +315,7 @@ export function TemplateCustomizerStudio({
       .then((data) => {
         if (data?.client) {
           setClientAccount(data.client);
+          fillContactFromAccount(data.client, setClientName, setClientWhatsapp);
         }
       })
       .catch(() => undefined);
@@ -3412,8 +3414,7 @@ export function TemplateCustomizerStudio({
         onAuthenticated={(client) => {
           setClientAccount(client);
           setAuthModalOpen(false);
-          if (!clientName && client.name) setClientName(client.name);
-          if (!clientWhatsapp && client.phone) setClientWhatsapp(client.phone);
+          fillContactFromAccount(client, setClientName, setClientWhatsapp);
           const action = pendingAuthAction;
           setPendingAuthAction(null);
           if (action === 'customize') {
