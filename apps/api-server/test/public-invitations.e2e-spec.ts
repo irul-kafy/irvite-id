@@ -821,7 +821,7 @@ describe('PublicInvitationsController (e2e)', () => {
             status: 'VALID',
             scannedAt: new Date(),
             scannedPax: 1,
-            scannedById: admin.id,
+            scannedById: admin!.id,
           },
         });
         await request(app.getHttpServer())
@@ -831,7 +831,7 @@ describe('PublicInvitationsController (e2e)', () => {
         const check = await prisma.attendance.findUnique({
           where: { id: att.id },
         });
-        expect(check.status).toBe('VALID'); // Unchanged
+        expect(check?.status).toBe('VALID'); // Unchanged
         await prisma.attendance.delete({ where: { id: att.id } });
       });
       it('should reject NO with null pax (if sent explicitly as null instead of undefined)', async () => {

@@ -305,7 +305,7 @@ describe('GuestsController (e2e)', () => {
 
       // Verify relationship unchanged
       const guest = await prisma.guest.findUnique({ where: { id: guestA1Id } });
-      expect(guest.eventId).toBe(eventA1Id);
+      expect(guest?.eventId).toBe(eventA1Id);
     });
   });
 

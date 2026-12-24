@@ -33,6 +33,14 @@ describe('OrdersService', () => {
       create: jest.Mock;
       update: jest.Mock;
     };
+    masterPricingConfig: {
+      findFirst: jest.Mock;
+      create: jest.Mock;
+    };
+    activityLog: {
+      findFirst: jest.Mock;
+      create: jest.Mock;
+    };
     guest: {
       count: jest.Mock;
     };

@@ -288,12 +288,14 @@ describe('AttendanceService - Offline Snapshot & Sync', () => {
             type: 'CHECK_IN' as const,
             code: '',
             pax: 1,
+            clientTimestamp: new Date().toISOString(),
           },
           {
             opId: 'op-transient-err',
             type: 'CHECK_IN' as const,
             code: 'VALID-CODE-1',
             pax: 1,
+            clientTimestamp: new Date().toISOString(),
           },
         ],
       };
