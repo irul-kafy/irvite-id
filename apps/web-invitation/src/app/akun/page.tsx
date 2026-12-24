@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ClientAuthModal, type ClientProfile } from '@/components/client-auth-modal';
+import { DraftDeleteButton, deleteClientDraft } from '@/components/draft-delete-button';
 
 interface ClientDraftItem {
   id: string;
@@ -73,12 +74,9 @@ export default function ClientAccountPage() {
   };
 
   const handleDeleteDraft = async (id: string) => {
-    const res = await fetch(`/api/client-auth/drafts/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-    });
-    if (res.ok) {
-      setDrafts((prev) => prev.filter((d) => d.id !== id));
-    }
+    const deleted = await deleteClientDraft(id);
+    if (deleted) setDrafts((prev) => prev.filter((d) => d.id !== id));
+    return deleted;
   };
 
   return (
@@ -280,7 +278,7 @@ export default function ClientAccountPage() {
                             Tema {draft.themeCode} • Diperbarui {new Date(draft.updatedAt).toLocaleDateString('id-ID')}
                           </span>
                         </div>
-                        <div style={{ display: 'flex', gap: '0.5rem' }}>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>
                           <Link
                             href={href}
                             style={{
@@ -295,22 +293,7 @@ export default function ClientAccountPage() {
                           >
                             Lanjut Edit
                           </Link>
-                          <button
-                            type="button"
-                            onClick={() => void handleDeleteDraft(draft.id)}
-                            style={{
-                              padding: '0.48rem 0.75rem',
-                              borderRadius: '8px',
-                              border: '1px solid #fecaca',
-                              background: '#fef2f2',
-                              color: '#b91c1c',
-                              fontSize: '0.8rem',
-                              fontWeight: 600,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            Hapus
-                          </button>
+                          <DraftDeleteButton title={draft.title} onDelete={() => handleDeleteDraft(draft.id)} />
                         </div>
                       </div>
                     );
