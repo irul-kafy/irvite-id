@@ -370,7 +370,12 @@ describe('PublicInvitationsController (e2e)', () => {
           // 3. Assert Guest shape EXACTLY
           // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
           const guestKeys = Object.keys(res.body.guest).sort();
-          expect(guestKeys).toEqual(['customGreeting', 'maxPax', 'name']);
+          expect(guestKeys).toEqual([
+            'customGreeting',
+            'maxPax',
+            'name',
+            'tableNumber',
+          ]);
           expect(res.body.guest.name).toBe('TEST_PUB_GUEST_A');
           expect(res.body.guest.customGreeting).toBe('Hello A');
           expect(res.body.guest.maxPax).toBe(2);
@@ -383,6 +388,7 @@ describe('PublicInvitationsController (e2e)', () => {
             'description',
             'eventDate',
             'locationDetails',
+            'qrCheckInEnabled',
             'title',
           ]);
           expect(res.body.event.title).toBe('Published Event');
@@ -418,11 +424,13 @@ describe('PublicInvitationsController (e2e)', () => {
           });
         });
 
-      // Verify no DB mutations occurred
+      // Opening the invitation is recorded, and nothing else changes
       const invAfter = await prisma.invitation.findUnique({
         where: { uniqueCode: publishedCodeA },
       });
-      expect(invAfter?.status).toBe('PENDING');
+      expect(invAfter?.status).toBe('OPENED');
+      expect(invAfter?.openCount).toBeGreaterThan(0);
+      expect(invAfter?.rsvpPax).toBeNull();
     });
 
     it('GET Event with Template -> 200 (Exact Template shape)', () => {

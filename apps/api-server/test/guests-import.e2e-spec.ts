@@ -453,8 +453,8 @@ describe('GuestsImportController (e2e)', () => {
       expect(resSkip.body.importedCount).toBe(0);
       expect(resSkip.body.results[0].status).toBe('SKIPPED_DUPLICATE');
 
-      // 2. Send duplicate with importAnyway = true -> IMPORTED
-      const resForce = await request(app.getHttpServer())
+      // 2. A registered phone number is refused even with importAnyway
+      const resPhone = await request(app.getHttpServer())
         .post(`/events/${eventAId}/guests/import/confirm`)
         .set('Authorization', `Bearer ${adminAToken}`)
         .send({
@@ -463,6 +463,25 @@ describe('GuestsImportController (e2e)', () => {
               sourceRow: 1,
               name: 'E2E_IMP_Confirm1',
               phoneNumber: '081234567810',
+              importAnyway: true,
+            },
+          ],
+        })
+        .expect(201);
+
+      expect(resPhone.body.importedCount).toBe(0);
+      expect(resPhone.body.results[0].status).toBe('SKIPPED_DUPLICATE');
+
+      // 3. Same name with another number and importAnyway = true -> IMPORTED
+      const resForce = await request(app.getHttpServer())
+        .post(`/events/${eventAId}/guests/import/confirm`)
+        .set('Authorization', `Bearer ${adminAToken}`)
+        .send({
+          rows: [
+            {
+              sourceRow: 1,
+              name: 'E2E_IMP_Confirm1',
+              phoneNumber: '081234567819',
               importAnyway: true,
             },
           ],
@@ -509,7 +528,7 @@ describe('GuestsImportController (e2e)', () => {
       );
     });
 
-    it('should validate category boundary at confirm: 50 valid, 51 invalid (INVALID_CATEGORY)', async () => {
+    it('should accept a listed category and refuse an unlisted one (INVALID_CATEGORY)', async () => {
       const res = await request(app.getHttpServer())
         .post(`/events/${eventAId}/guests/import/confirm`)
         .set('Authorization', `Bearer ${adminAToken}`)
@@ -518,12 +537,12 @@ describe('GuestsImportController (e2e)', () => {
             {
               sourceRow: 1,
               name: 'E2E_IMP_CatValid',
-              category: 'X'.repeat(50),
+              category: 'FAMILY_BRIDE',
             },
             {
               sourceRow: 2,
               name: 'E2E_IMP_CatInvalid',
-              category: 'Y'.repeat(51),
+              category: 'Y'.repeat(50),
             },
           ],
         })
@@ -539,11 +558,11 @@ describe('GuestsImportController (e2e)', () => {
 
   it('should roll back and not leave orphan Guest when Invitation creation fails', async () => {
     const invitationsService = app.get<InvitationsService>(InvitationsService);
-    jest
+    // A code that is already taken makes every invitation insert fail.
+    const taken = await prisma.invitation.findFirstOrThrow();
+    const spy = jest
       .spyOn(invitationsService, 'generateSecureCode')
-      .mockImplementationOnce(() => {
-        throw new Error('Simulated invitation creation error');
-      });
+      .mockReturnValue(taken.uniqueCode);
 
     const res = await request(app.getHttpServer())
       .post(`/events/${eventAId}/guests/import/confirm`)
@@ -559,6 +578,7 @@ describe('GuestsImportController (e2e)', () => {
         ],
       })
       .expect(201);
+    spy.mockRestore();
 
     expect(res.body.failedCount).toBe(1);
     expect(res.body.results[0].status).toBe('FAILED');

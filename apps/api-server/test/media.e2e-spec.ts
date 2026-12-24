@@ -19,6 +19,7 @@ describe('Media API (e2e)', () => {
 
   let superAdminToken: string;
   let admin1Token: string;
+  let admin2Token: string;
   let staffToken: string;
 
   let admin1Id: string;

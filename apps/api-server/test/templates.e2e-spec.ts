@@ -8,7 +8,10 @@ import { PrismaService } from '../src/database/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import { Role } from 'database';
 import * as argon2 from 'argon2';
-import { syncTemplateIdentities } from '../src/templates/sync-templates';
+import {
+  BUILT_IN_THEME_CODES,
+  syncTemplateIdentities,
+} from '../src/templates/sync-templates';
 
 describe('TemplatesController (e2e)', () => {
   let app: INestApplication<App>;
@@ -264,7 +267,7 @@ describe('TemplatesController (e2e)', () => {
 
     it('should return 409 Conflict if attempting to delete built-in AVAILABLE template', async () => {
       const builtIn = await prisma.template.findFirst({
-        where: { themeCode: 'IVORY_GARDEN' },
+        where: { themeCode: 'AETHERIA' },
       });
       expect(builtIn).not.toBeNull();
 
@@ -290,7 +293,7 @@ describe('TemplatesController (e2e)', () => {
       const builtInArchivedFixture = await prisma.template.create({
         data: {
           name: 'E2E Built-in Archived Mock',
-          themeCode: 'SERENE_GARDEN',
+          themeCode: 'SEKAR_KEDATON',
           status: 'ARCHIVED',
         },
       });
@@ -435,21 +438,12 @@ describe('TemplatesController (e2e)', () => {
       });
       expect(checkRecreated).toBeNull();
 
-      // Verify all 5 built-in templates are still present
-      const builtInCount = await prisma.template.count({
-        where: {
-          themeCode: {
-            in: [
-              'IVORY_GARDEN',
-              'SERENE_GARDEN',
-              'SUNDA_PUSPA',
-              'CLASSIC_LETTER',
-              'VELVET_LETTER',
-            ],
-          },
-        },
+      // Verify every built-in template is still present
+      const builtIns = await prisma.template.findMany({
+        where: { themeCode: { in: [...BUILT_IN_THEME_CODES] } },
+        distinct: ['themeCode'],
       });
-      expect(builtInCount).toBe(5);
+      expect(builtIns).toHaveLength(BUILT_IN_THEME_CODES.size);
     });
   });
 });
