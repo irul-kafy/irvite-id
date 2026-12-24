@@ -32,6 +32,11 @@ import {
   saveMasterPricingConfigToPrisma,
 } from './packages';
 
+const EXPIRE_BATCH_SIZE = 200;
+const EXPIRE_MAX_BATCHES = 20;
+/** Ids kept in the audit entry and the cron answer; the count is always complete. */
+const EXPIRE_LOGGED_IDS = 100;
+
 const BASE_ORDER_SELECT = {
   id: true,
   eventId: true,
@@ -743,65 +748,50 @@ export class OrdersService {
     // 2) OR activeUntil is null and eventDate <= now - 30 days
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 
-    const expiredEvents = await this.prisma.event.findMany({
-      where: {
-        status: 'PUBLISHED',
-        OR: [
-          {
-            activeUntil: {
-              not: null,
-              lte: now,
-            },
-          },
-          {
-            activeUntil: null,
-            eventDate: {
-              lte: thirtyDaysAgo,
-            },
-          },
-        ],
-      },
-      select: {
-        id: true,
-        slug: true,
-        title: true,
-        activeUntil: true,
-        eventDate: true,
-      },
-    });
+    const expired: Prisma.EventWhereInput = {
+      status: 'PUBLISHED',
+      OR: [
+        { activeUntil: { not: null, lte: now } },
+        { activeUntil: null, eventDate: { lte: thirtyDaysAgo } },
+      ],
+    };
 
-    if (expiredEvents.length === 0) {
-      return {
-        archivedCount: 0,
-        eventIds: [],
-        timestamp: now.toISOString(),
-      };
+    const eventIds: string[] = [];
+    let archivedCount = 0;
+    for (let batch = 0; batch < EXPIRE_MAX_BATCHES; batch += 1) {
+      const expiredEvents = await this.prisma.event.findMany({
+        where: expired,
+        select: { id: true },
+        take: EXPIRE_BATCH_SIZE,
+      });
+      if (expiredEvents.length === 0) break;
+
+      // The condition is repeated on purpose: an event whose active period was
+      // extended after the read above must stay published.
+      const { count } = await this.prisma.event.updateMany({
+        where: { ...expired, id: { in: expiredEvents.map((e) => e.id) } },
+        data: { status: 'ARCHIVED' },
+      });
+      archivedCount += count;
+      eventIds.push(...expiredEvents.map((e) => e.id));
+      if (expiredEvents.length < EXPIRE_BATCH_SIZE) break;
     }
 
-    const ids = expiredEvents.map((e) => e.id);
-
-    await this.prisma.event.updateMany({
-      where: {
-        id: { in: ids },
-      },
-      data: {
-        status: 'ARCHIVED',
-      },
-    });
-
-    await recordActivitySafely(this.activityLogs, {
-      action: 'CRON_EXPIRE_EVENTS',
-      entityType: 'Event',
-      entityId: 'SYSTEM',
-      metadata: {
-        archivedCount: ids.length,
-        eventIds: ids,
-      },
-    });
+    if (archivedCount > 0) {
+      await recordActivitySafely(this.activityLogs, {
+        action: 'CRON_EXPIRE_EVENTS',
+        entityType: 'Event',
+        entityId: 'SYSTEM',
+        metadata: {
+          archivedCount,
+          eventIds: eventIds.slice(0, EXPIRE_LOGGED_IDS),
+        },
+      });
+    }
 
     return {
-      archivedCount: ids.length,
-      eventIds: ids,
+      archivedCount,
+      eventIds: eventIds.slice(0, EXPIRE_LOGGED_IDS),
       timestamp: now.toISOString(),
     };
   }

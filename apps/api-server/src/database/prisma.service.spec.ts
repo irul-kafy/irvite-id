@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { PrismaService } from './prisma.service';
+import { PrismaService, withServerlessPoolDefaults } from './prisma.service';
 
 describe('PrismaService.ensureSchemaCompatibility', () => {
   let service: PrismaService;
@@ -159,5 +159,53 @@ describe('PrismaService.ensureSchemaCompatibility', () => {
     expect(warnSpy).toHaveBeenCalledWith(
       expect.stringContaining('Column "orders.event_id" is NOT NULL'),
     );
+  });
+
+  it('skips the schema scan on Vercel, where it would delay every cold start', async () => {
+    const vercel = process.env.VERCEL;
+    process.env.VERCEL = '1';
+    try {
+      const query = jest
+        .spyOn(service, '$queryRawUnsafe')
+        .mockResolvedValue([] as never);
+      const connect = jest.spyOn(service, '$connect');
+      await service.onModuleInit();
+      expect(query).not.toHaveBeenCalled();
+      expect(connect).toHaveBeenCalled();
+    } finally {
+      if (vercel === undefined) delete process.env.VERCEL;
+      else process.env.VERCEL = vercel;
+    }
+  });
+});
+
+describe('withServerlessPoolDefaults', () => {
+  const vercel = { VERCEL: '1' };
+  const base = 'mysql://u:p%40ss@db.example:4000/app';
+
+  it('leaves the url alone outside Vercel or without a url', () => {
+    expect(withServerlessPoolDefaults(base, {})).toBeUndefined();
+    expect(withServerlessPoolDefaults(undefined, vercel)).toBeUndefined();
+  });
+
+  it('adds the defaults and keeps credentials and other parameters', () => {
+    expect(withServerlessPoolDefaults(base, vercel)).toBe(
+      `${base}?connection_limit=5&pool_timeout=20&connect_timeout=10`,
+    );
+    expect(withServerlessPoolDefaults(`${base}?sslaccept=strict`, vercel)).toBe(
+      `${base}?sslaccept=strict&connection_limit=5&pool_timeout=20&connect_timeout=10`,
+    );
+  });
+
+  it('never overrides a value set in DATABASE_URL', () => {
+    expect(
+      withServerlessPoolDefaults(`${base}?connection_limit=3`, vercel),
+    ).toBe(`${base}?connection_limit=3&pool_timeout=20&connect_timeout=10`);
+    expect(
+      withServerlessPoolDefaults(
+        `${base}?connect_timeout=5&pool_timeout=9&connection_limit=3`,
+        vercel,
+      ),
+    ).toBeUndefined();
   });
 });

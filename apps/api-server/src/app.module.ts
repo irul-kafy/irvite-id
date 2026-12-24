@@ -5,7 +5,7 @@ import {
   RequestMethod,
 } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { ThrottlerModule, ThrottlerGuard, seconds } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { join } from 'path';
 import { AppController } from './app.controller';
@@ -33,6 +33,10 @@ import { ShowcaseModule } from './showcase/showcase.module';
 import { ClientAuthModule } from './client-auth/client-auth.module';
 import { validateEnvironment } from './common/validate-environment';
 import { AllExceptionsFilter } from './common/all-exceptions.filter';
+import {
+  ClientThrottlerGuard,
+  THROTTLERS,
+} from './common/client-throttler.guard';
 import { RequestIdMiddleware } from './common/request-id.middleware';
 
 @Module({
@@ -65,13 +69,7 @@ import { RequestIdMiddleware } from './common/request-id.middleware';
     TicketingModule,
     ShowcaseModule,
     ClientAuthModule,
-    ThrottlerModule.forRoot([
-      {
-        name: 'default',
-        ttl: seconds(60),
-        limit: 300,
-      },
-    ]),
+    ThrottlerModule.forRoot(THROTTLERS),
   ],
   controllers: [AppController],
   providers: [
@@ -80,13 +78,15 @@ import { RequestIdMiddleware } from './common/request-id.middleware';
       provide: APP_FILTER,
       useClass: AllExceptionsFilter,
     },
-    {
-      provide: APP_GUARD,
-      useClass: ThrottlerGuard,
-    },
+    // Order matters: the throttler counts signed-in staff per user, so the token
+    // has to be checked first.
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: ClientThrottlerGuard,
     },
     {
       provide: APP_GUARD,

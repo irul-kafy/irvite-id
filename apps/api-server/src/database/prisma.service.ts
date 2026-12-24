@@ -6,6 +6,32 @@ import {
 } from '@nestjs/common';
 import { PrismaClient } from 'database';
 
+/** Applied on Vercel only, and only for parameters DATABASE_URL does not set itself. */
+const SERVERLESS_POOL_DEFAULTS = {
+  connection_limit: '5',
+  pool_timeout: '20',
+  connect_timeout: '10',
+} as const;
+
+/**
+ * Prisma sizes its pool from the CPU count, which says little on a serverless
+ * instance. A fixed, small pool keeps many instances within the database limit, and
+ * a longer wait lets a burst queue up instead of failing.
+ * Returns undefined when Prisma should read DATABASE_URL on its own.
+ */
+export function withServerlessPoolDefaults(
+  url: string | undefined,
+  env: Record<string, string | undefined> = process.env,
+): string | undefined {
+  if (!env.VERCEL || !url) return undefined;
+  const missing = Object.entries(SERVERLESS_POOL_DEFAULTS).filter(
+    ([name]) => !new RegExp(`[?&]${name}=`).test(url),
+  );
+  if (missing.length === 0) return undefined;
+  const query = missing.map(([name, value]) => `${name}=${value}`).join('&');
+  return `${url}${url.includes('?') ? '&' : '?'}${query}`;
+}
+
 @Injectable()
 export class PrismaService
   extends PrismaClient
@@ -13,9 +39,18 @@ export class PrismaService
 {
   private readonly logger = new Logger(PrismaService.name);
 
+  constructor() {
+    const url = withServerlessPoolDefaults(process.env.DATABASE_URL);
+    super(url ? { datasources: { db: { url } } } : undefined);
+  }
+
   async onModuleInit() {
     await this.$connect();
-    await this.ensureSchemaCompatibility();
+    // The check scans information_schema, which is slow on TiDB. On Vercel it would
+    // run before the first request of every new instance, so it is skipped there.
+    if (!process.env.VERCEL) {
+      await this.ensureSchemaCompatibility();
+    }
     this.logger.log('PrismaService connected to database.');
   }
 

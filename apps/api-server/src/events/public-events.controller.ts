@@ -26,7 +26,9 @@ export class PublicEventsController {
   }
 
   @Public()
-  @Throttle({ default: { limit: 60, ttl: seconds(60) } })
+  // One link shared by every guest, and all page loads come from the web app's
+  // server address, so this limit has to fit a whole guest list opening at once.
+  @Throttle({ default: { limit: 600, ttl: seconds(60) } })
   @Get(':slug')
   @Header('Cache-Control', 'no-store')
   async resolvePublicEvent(@Param('slug') slug: string) {
@@ -38,7 +40,7 @@ export class PublicEventsController {
   }
 
   @Public()
-  @Throttle({ default: { limit: 60, ttl: seconds(60) } })
+  @Throttle({ default: { limit: 600, ttl: seconds(60) } })
   @Get(':slug/wishes')
   @Header('Cache-Control', 'no-store')
   async getPublicWishes(@Param('slug') slug: string) {
@@ -46,7 +48,7 @@ export class PublicEventsController {
   }
 
   @Public()
-  @Throttle({ default: { limit: 15, ttl: seconds(60) } })
+  @Throttle({ default: { limit: 60, ttl: seconds(60) } })
   @Post(':slug/wishes')
   @Header('Cache-Control', 'no-store')
   async createPublicWish(

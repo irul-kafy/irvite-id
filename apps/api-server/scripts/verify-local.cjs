@@ -22,6 +22,8 @@ async function main() {
     DATABASE_URL: target.toString(),
     E2E_DATABASE_URL: target.toString(),
     MEDIA_STORAGE_PATH: storage,
+    // Tests stay on local disk. Set to empty (not deleted) so .env cannot bring it back.
+    BLOB_READ_WRITE_TOKEN: '',
   };
   let created = false;
   try {

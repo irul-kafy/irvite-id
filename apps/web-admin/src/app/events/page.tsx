@@ -4,6 +4,9 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getCanonicalPublicEventUrl } from '@/utils/url';
 import { PUBLIC_TICKETING_EVENTS, type PublicTicketingEvent, type PublicTicketTier } from '@/lib/ticketing-store';
+import { isTicketingEnabled } from '@/utils/feature-flags';
+
+const TICKETING_ENABLED = isTicketingEnabled();
 
 type EventData = {
   id: string;
@@ -154,7 +157,9 @@ export default function EventsPage() {
         setError('');
         const [adminRes, tktRes, meRes] = await Promise.all([
           fetch(`/api/events?page=${page}&limit=10&filter=${filter}`, { signal: controller.signal, cache: 'no-store' }),
-          fetch('/api/ticketing', { signal: controller.signal, cache: 'no-store' }).catch(() => null),
+          TICKETING_ENABLED
+            ? fetch('/api/ticketing', { signal: controller.signal, cache: 'no-store' }).catch(() => null)
+            : null,
           fetch('/api/auth/me', { signal: controller.signal, cache: 'no-store' }).catch(() => null),
         ]);
 
@@ -306,7 +311,9 @@ export default function EventsPage() {
           <h1 className="admin-page__title">Events</h1>
           <p className="admin-page__subtitle">
             {isAdmin
-              ? 'Kelola seluruh acara undangan pernikahan dan tiket event publik client IRVITE.'
+              ? TICKETING_ENABLED
+                ? 'Kelola seluruh acara undangan pernikahan dan tiket event publik client IRVITE.'
+                : 'Kelola seluruh acara undangan pernikahan client IRVITE.'
               : 'Pilih acara yang ditugaskan untuk membuka scanner QR kehadiran.'}
           </p>
         </div>
@@ -386,13 +393,15 @@ export default function EventsPage() {
             >
               Undangan Pernikahan ({total})
             </button>
-            <button
-              type="button"
-              className={`btn btn-sm ${eventCategoryTab === 'tickets' ? 'btn-primary' : 'btn-secondary'}`}
-              onClick={() => setEventCategoryTab('tickets')}
-            >
-              Tiket Event &amp; Konser ({ticketingEvents.length})
-            </button>
+            {TICKETING_ENABLED && (
+              <button
+                type="button"
+                className={`btn btn-sm ${eventCategoryTab === 'tickets' ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => setEventCategoryTab('tickets')}
+              >
+                Tiket Event &amp; Konser ({ticketingEvents.length})
+              </button>
+            )}
           </div>
 
           {eventCategoryTab === 'wedding' && (

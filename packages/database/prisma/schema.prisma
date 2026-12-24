@@ -160,6 +160,7 @@ model Event {
 
   @@index([userId])
   @@index([templateVersionId])
+  @@index([status, activeUntil])
   @@map("events")
 }
 
@@ -326,7 +327,7 @@ model Order {
   clientAccount ClientAccount? @relation(fields: [clientAccountId], references: [id], onDelete: SetNull)
 
   @@index([status])
-  @@index([referenceCode])
+  @@index([createdAt])
   @@index([clientAccountId])
   @@map("orders")
 }
@@ -385,6 +386,8 @@ model ActivityLog {
   @@index([eventId, createdAt])
   @@index([actorUserId, createdAt])
   @@index([action])
+  @@index([action, entityType, entityId])
+  @@index([createdAt])
   @@map("activity_logs")
 }
 
@@ -448,7 +451,6 @@ model TicketOrder {
 
   @@index([eventId])
   @@index([buyerEmail])
-  @@index([orderCode])
   @@map("ticket_orders")
 }
 
@@ -473,7 +475,6 @@ model IssuedTicket {
 
   @@index([eventId])
   @@index([orderId])
-  @@index([ticketCode])
   @@map("issued_tickets")
 }
 

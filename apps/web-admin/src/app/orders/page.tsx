@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { TableSkeleton } from '@/components/table-skeleton';
 import { EmptyState } from '@/components/empty-state';
 import { PUBLIC_TICKETING_ORDERS, type TicketOrderRecord } from '@/lib/ticketing-store';
+import { isTicketingEnabled } from '@/utils/feature-flags';
 import {
   AKRILIK_QRIS,
   ALL_ORDER_PACKAGE_CODES,
@@ -32,6 +33,8 @@ import {
   type OrderPricingOptionsInput,
   type SuperAdminPricingOverride,
 } from 'pricing';
+
+const TICKETING_ENABLED = isTicketingEnabled();
 
 export interface OrderOptionsSnapshot {
   input?: OrderPricingOptionsInput;
@@ -223,7 +226,9 @@ export default function OrdersPage() {
 
       const [res, tktRes] = await Promise.all([
         fetch(`/api/orders?${query.toString()}`),
-        fetch('/api/ticketing?mode=summary', { cache: 'no-store' }).catch(() => null),
+        TICKETING_ENABLED
+          ? fetch('/api/ticketing?mode=summary', { cache: 'no-store' }).catch(() => null)
+          : null,
       ]);
 
       if (tktRes && tktRes.ok) {
@@ -649,13 +654,15 @@ export default function OrdersPage() {
         >
           Pesanan Undangan Pernikahan ({counts.TOTAL ?? orders.length})
         </button>
-        <button
-          type="button"
-          className={`btn btn-sm ${orderCategoryTab === 'tickets' ? 'btn-primary' : 'btn-secondary'}`}
-          onClick={() => setOrderCategoryTab('tickets')}
-        >
-          Pesanan Tiket Event ({ticketOrders.length})
-        </button>
+        {TICKETING_ENABLED && (
+          <button
+            type="button"
+            className={`btn btn-sm ${orderCategoryTab === 'tickets' ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={() => setOrderCategoryTab('tickets')}
+          >
+            Pesanan Tiket Event ({ticketOrders.length})
+          </button>
+        )}
       </div>
 
       {actionSuccess && (

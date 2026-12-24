@@ -224,4 +224,34 @@ describe('Template package lifecycle (disposable database)', () => {
       .expect(200);
     await request(app.getHttpServer()).get(assetPath).expect(404);
   });
+
+  it('lets exactly one of several simultaneous imports win', async () => {
+    const manifest = {
+      ...base,
+      name: 'E2E Race',
+      themeCode: `E2E_RACE_${Date.now()}`,
+    };
+    const results = await Promise.all(
+      Array.from({ length: 6 }, () => upload(tokens.SUPER_ADMIN, manifest)),
+    );
+    const rows = await prisma.template.findMany({
+      where: { themeCode: manifest.themeCode },
+      include: { assets: true },
+    });
+    templates.push(...rows.map((row) => row.id));
+    expect(results.map((res) => res.status).sort()).toEqual([
+      201, 409, 409, 409, 409, 409,
+    ]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].assets).toHaveLength(1);
+
+    // A row renamed directly in the database keeps the id but frees the themeCode.
+    await prisma.template.update({
+      where: { id: rows[0].id },
+      data: { themeCode: `${manifest.themeCode}_OLD` },
+    });
+    const second = await upload(tokens.SUPER_ADMIN, manifest).expect(201);
+    templates.push(second.body.id as string);
+    expect(second.body.id).not.toBe(rows[0].id);
+  });
 });
