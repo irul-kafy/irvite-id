@@ -34,6 +34,7 @@ export default function AdminGlobalError({ error, reset }: GlobalErrorProps) {
           width: '100%',
           maxWidth: '520px',
           background: '#ffffff',
+          color: '#0f172a',
           border: '1px solid rgba(25, 56, 44, 0.12)',
           borderRadius: '18px',
           padding: '2rem',

@@ -739,7 +739,7 @@ export default function TemplateCatalogPage() {
                                 ? '#16a34a'
                                 : dynamicTpl.status === 'ARCHIVED'
                                   ? '#64748b'
-                                  : '#eab308',
+                                  : '#a16207',
                             color: '#ffffff',
                             fontSize: '0.7rem',
                             padding: '0.15rem 0.4rem',

@@ -1034,6 +1034,7 @@ export default function EventsPage() {
           <div
             style={{
               background: '#ffffff',
+              color: '#0f172a',
               borderRadius: '16px',
               maxWidth: '680px',
               width: '100%',

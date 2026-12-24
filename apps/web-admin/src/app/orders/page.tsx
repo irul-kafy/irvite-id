@@ -909,8 +909,8 @@ export default function OrdersPage() {
                     borderRadius: '6px',
                     fontSize: '0.8125rem',
                     fontWeight: 600,
-                    border: selectedStatus === tab.key ? '1px solid var(--admin-brand, #111814)' : '1px solid transparent',
-                    background: selectedStatus === tab.key ? 'var(--admin-brand, #111814)' : '#f8fafc',
+                    border: selectedStatus === tab.key ? '1px solid #111814' : '1px solid transparent',
+                    background: selectedStatus === tab.key ? '#111814' : '#f8fafc',
                     color: selectedStatus === tab.key ? '#fff' : '#64748b',
                     cursor: 'pointer',
                     whiteSpace: 'nowrap',
@@ -1292,7 +1292,7 @@ export default function OrdersPage() {
             if (e.target === e.currentTarget && !submitting) setStatusModalOrder(null);
           }}
         >
-          <div style={{ background: '#fff', borderRadius: '12px', padding: '1.5rem', width: '100%', maxWidth: '500px', maxHeight: '92vh', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }}>
+          <div style={{ background: '#fff', color: '#0f172a', borderRadius: '12px', padding: '1.5rem', width: '100%', maxWidth: '500px', maxHeight: '92vh', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }}>
             <h3 id="order-status-modal-title" style={{ margin: '0 0 0.35rem', fontSize: '1.125rem', fontWeight: 700, color: '#111814' }}>
               Ubah Status Pesanan ({statusModalOrder.referenceCode})
             </h3>
@@ -1436,7 +1436,7 @@ export default function OrdersPage() {
             if (e.target === e.currentTarget && !submitting) setPricingModalOrder(null);
           }}
         >
-          <div style={{ background: '#fff', borderRadius: '12px', padding: '1.5rem', width: '100%', maxWidth: '660px', maxHeight: '92vh', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }}>
+          <div style={{ background: '#fff', color: '#0f172a', borderRadius: '12px', padding: '1.5rem', width: '100%', maxWidth: '660px', maxHeight: '92vh', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem', marginBottom: '0.5rem' }}>
               <div>
                 <h3 id="order-pricing-modal-title" style={{ margin: 0, fontSize: '1.125rem', fontWeight: 700, color: '#111814' }}>

@@ -455,6 +455,7 @@ export function WishesModerationTab({ eventId }: WishesModerationTabProps) {
           <div
             style={{
               background: '#ffffff',
+              color: '#0f172a',
               borderRadius: '16px',
               maxWidth: '460px',
               width: '100%',
