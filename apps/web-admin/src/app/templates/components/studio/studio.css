@@ -32,6 +32,31 @@
   --studio-accent-hover: #11271e;
   --studio-accent-text: #ffffff;
 
+  /* The studio is always light: the admin theme's dark colours stay out of its forms. */
+  --admin-brand: var(--sx-green);
+  --admin-brand-hover: var(--sx-green-2);
+  --admin-bg: var(--sx-ivory);
+  --admin-surface: #ffffff;
+  --admin-surface-hover: var(--sx-line-2);
+  --admin-surface-raised: #ffffff;
+  --admin-surface-inset: var(--sx-ivory);
+  --admin-border: rgba(25, 56, 44, 0.16);
+  --admin-border-strong: rgba(25, 56, 44, 0.3);
+  --admin-text: var(--sx-ink);
+  --admin-text-secondary: var(--sx-muted);
+  --admin-text-muted: var(--sx-muted);
+  --text-primary: var(--sx-ink);
+  --text-secondary: var(--sx-muted);
+  --text-tertiary: var(--sx-muted-2);
+  --status-success: #059669;
+  --status-success-bg: #ecfdf5;
+  --status-warning: #d97706;
+  --status-warning-bg: #fffbeb;
+  --status-danger: #dc2626;
+  --status-danger-bg: #fef2f2;
+  --status-info: #2563eb;
+  --status-info-bg: #eff6ff;
+
   position: fixed;
   inset: 0;
   z-index: 40;
@@ -388,6 +413,7 @@
 
 .sx-event-data {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
@@ -415,8 +441,30 @@
   color: var(--sx-green);
 }
 
+/* The form is made for a wide page: one column here, without the card around it. */
 .sx-event-data .grid-2 {
   grid-template-columns: minmax(0, 1fr);
+}
+
+.sx-event-data > div > .card {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.sx-event-data > div > .card > .card-header {
+  padding: 0 0 10px;
+}
+
+.sx-event-data > div > .card > .card-body {
+  padding: 14px 0 0;
+}
+
+.sx-studio .sx-event-data .btn-primary {
+  background: var(--sx-green);
+  color: #ffffff;
 }
 
 .sx-rail {

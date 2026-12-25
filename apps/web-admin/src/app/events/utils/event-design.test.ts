@@ -90,7 +90,7 @@ test('the version label tells a draft from the live design', () => {
   const published = { id: 'p', versionNo: 2 };
   assert.equal(
     designVersionLabel({ draft: { id: 'd', versionNo: 3, updatedAt: '' }, published }),
-    'Draf versi 3 · belum ditayangkan',
+    'Draf versi 3',
   );
   assert.equal(designVersionLabel({ draft: null, published }), 'Sesuai versi tayang 2');
 });

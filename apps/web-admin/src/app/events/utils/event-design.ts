@@ -102,7 +102,7 @@ export function publishedMessage(versionNo: number, eventStatus: string): string
 
 /** Small top-bar status. */
 export function designVersionLabel({ draft, published }: EditingSource): string {
-  if (draft) return `Draf versi ${draft.versionNo} · belum ditayangkan`;
+  if (draft) return `Draf versi ${draft.versionNo}`;
   return published ? `Sesuai versi tayang ${published.versionNo}` : 'Belum ada versi tayang';
 }
 
