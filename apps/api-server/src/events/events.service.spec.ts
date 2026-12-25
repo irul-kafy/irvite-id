@@ -751,6 +751,32 @@ describe('EventsService', () => {
       expect(res.mediaBySlot.gallery).toHaveLength(1);
     });
 
+    it.each([
+      [
+        'an order note with the client contact',
+        '[PENGAJUAN KLIEN #IRV-ABC123]\nPemesan: Ratih\nWhatsApp: 081200000001\nCatatan Klien: tolong cepat',
+        null,
+      ],
+      ['a normal description', 'Wedding celebration', 'Wedding celebration'],
+    ])('sends guests %s as expected', async (_label, description, expected) => {
+      (prisma.event.findUnique as jest.Mock).mockResolvedValue({
+        id: 'event-1',
+        title: 'Sarah & Michael',
+        description,
+        eventDate: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000),
+        content: null,
+        slug: 'sarah-michael-2026',
+        status: 'PUBLISHED',
+        template: { themeCode: 'IVORY_GARDEN', config: { version: 1 } },
+      });
+      (prisma.media.findMany as jest.Mock).mockResolvedValue([]);
+
+      const res = await service.resolvePublic('sarah-michael-2026');
+
+      expect(res.event.description).toBe(expected);
+      expect(JSON.stringify(res)).not.toContain('081200000001');
+    });
+
     it('should fail closed (content null) when persisted content is malformed', async () => {
       const futureDate = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
       (prisma.event.findUnique as jest.Mock).mockResolvedValue({

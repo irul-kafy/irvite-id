@@ -54,6 +54,17 @@ export function stripPublicDraftTag(title: string | null | undefined): string {
 }
 
 /**
+ * The description guests may see. Orders store an internal note there with the
+ * client's name and WhatsApp number, which must not reach a public response.
+ */
+export function publicEventDescription(
+  description: string | null | undefined,
+): string | null {
+  if (!description || /\[PENGAJUAN KLIEN\s*#/i.test(description)) return null;
+  return description;
+}
+
+/**
  * Single-line text from the unauthenticated public draft: drop HTML angle
  * brackets and control characters (defense in depth against stored XSS in
  * admin print views), then trim.
@@ -930,7 +941,7 @@ export class EventsService {
     return {
       event: {
         title: stripPublicDraftTag(event.title) || event.title,
-        description: event.description,
+        description: publicEventDescription(event.description),
         eventDate: event.eventDate,
         locationDetails: event.locationDetails,
         slug: event.slug,

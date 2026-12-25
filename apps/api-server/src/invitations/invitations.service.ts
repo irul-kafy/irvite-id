@@ -20,7 +20,10 @@ import { PublicInvitationAccessService } from './public-invitation-access.servic
 import { resolvePublicTemplate } from '../event-designs/active-design';
 import { validateEventContent } from '../templates/definitions';
 import { mapRsvpStatus } from './public-invitation-rsvp';
-import { stripPublicDraftTag } from '../events/events.service';
+import {
+  publicEventDescription,
+  stripPublicDraftTag,
+} from '../events/events.service';
 import { isBotUserAgent } from './crawler-detector';
 import { isOrderQrCheckInEnabled } from '../orders/packages';
 
@@ -559,7 +562,7 @@ export class InvitationsService {
       event: {
         title:
           stripPublicDraftTag(invitation.event.title) || invitation.event.title,
-        description: invitation.event.description,
+        description: publicEventDescription(invitation.event.description),
         eventDate: invitation.event.eventDate,
         locationDetails: invitation.event.locationDetails,
         content: publicContent,

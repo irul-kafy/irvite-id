@@ -282,6 +282,40 @@ describe('InvitationsService', () => {
       expect(res.event.content).toMatchObject({ partnerOneName: 'Amira' });
     });
 
+    it('never sends the order note with the client contact to a guest', async () => {
+      mockPublicAccessService.getEligibleContext.mockResolvedValue({
+        invitationId: 'inv-1',
+        eventId: 'event-1',
+        eventDate: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000),
+      });
+
+      mockPrisma.invitation.findUnique.mockResolvedValue({
+        customMessage: 'Welcome!',
+        status: 'OPENED',
+        rsvpPax: null,
+        guest: { name: 'Budi', customGreeting: null, maxPax: 1 },
+        event: {
+          title: 'Aditya & Citra',
+          description:
+            '[PENGAJUAN KLIEN #IRV-ABC123]\nPemesan: Ratih\nWhatsApp: 081200000001',
+          eventDate: new Date('2026-10-15'),
+          locationDetails: 'Grand Ballroom',
+          content: {
+            malformedField: 'bad',
+            __proto__: { poisoned: true },
+          },
+          template: { themeCode: 'IVORY_GARDEN', config: { version: 1 } },
+        },
+      });
+
+      mockPrisma.media.findMany.mockResolvedValue([]);
+
+      const res = await service.resolvePublic('test-code-1234');
+
+      expect(res.event.description).toBeNull();
+      expect(JSON.stringify(res)).not.toContain('081200000001');
+    });
+
     it('fails closed (content null) when persisted invitation event content is malformed', async () => {
       mockPublicAccessService.getEligibleContext.mockResolvedValue({
         invitationId: 'inv-1',
