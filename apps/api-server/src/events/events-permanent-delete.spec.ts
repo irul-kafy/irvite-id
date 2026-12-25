@@ -466,8 +466,8 @@ describe('EventsService - Permanent Event Delete & Lifecycle Safety', () => {
       mockTx.eventDesignVersion.deleteMany.mockImplementation(step('versions'));
       mockTx.eventDesignAsset.deleteMany.mockImplementation(step('files'));
       mockTx.event.delete.mockImplementation(step('event'));
-      (mediaStorage.deleteFile as jest.Mock).mockImplementation(
-        (key: string) => step(`unlink ${key}`)(),
+      (mediaStorage.deleteFile as jest.Mock).mockImplementation((key: string) =>
+        step(`unlink ${key}`)(),
       );
       (prisma.templateAsset.findMany as jest.Mock).mockResolvedValue([
         { storageKey: 'media/bersama.png' },
