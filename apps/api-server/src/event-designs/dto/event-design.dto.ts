@@ -75,3 +75,8 @@ export class SaveDesignDraftDto {
   @IsISO8601()
   expectedUpdatedAt!: string;
 }
+
+export class PublishDesignDto {
+  @IsISO8601()
+  expectedUpdatedAt!: string;
+}

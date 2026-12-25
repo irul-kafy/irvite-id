@@ -23,9 +23,11 @@ import {
 import { TemplateStudioV2Guard } from '../templates/guards/template-studio-v2.guard';
 import {
   CreateDesignDraftDto,
+  PublishDesignDto,
   SaveDesignDraftDto,
 } from './dto/event-design.dto';
 import { EventDesignDraftsService } from './event-design-drafts.service';
+import { EventDesignPublishService } from './event-design-publish.service';
 import { EventDesignsService } from './event-designs.service';
 
 export const EVENT_DESIGN_PATHS = [
@@ -39,6 +41,7 @@ export class EventDesignsController {
   constructor(
     private readonly designs: EventDesignsService,
     private readonly drafts: EventDesignDraftsService,
+    private readonly publishing: EventDesignPublishService,
   ) {}
 
   @Get()
@@ -75,6 +78,16 @@ export class EventDesignsController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.drafts.saveDraft(eventId, dto, user);
+  }
+
+  @Post('draft/publish')
+  @UseGuards(TemplateStudioV2Guard)
+  publish(
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Body() dto: PublishDesignDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.publishing.publish(eventId, dto, user);
   }
 
   @Get('assets/:assetId/file')

@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from 'database';
@@ -16,6 +17,7 @@ import {
 } from '../templates/template-package';
 import { assertDesignConfigValid } from '../templates/utils/assert-design-config';
 import { assertDesignEditable, findAccessibleEvent } from './design-access';
+import { removeUnusedAssets } from './design-cleanup';
 import {
   asVersionConflict,
   expectDraft,
@@ -41,6 +43,7 @@ import {
   parseDesignAssets,
   type DesignAssetRef,
 } from './event-design-copy';
+import { deleteUnreferencedFiles } from './shared-files';
 
 const UNKNOWN_ASSET =
   'Ada berkas desain yang tidak dikenal. Muat ulang lalu unggah lagi.';
@@ -68,6 +71,8 @@ function assertAssetPositions(assets: readonly DesignAssetRef[]): void {
 
 @Injectable()
 export class EventDesignDraftsService {
+  private readonly logger = new Logger(EventDesignDraftsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: MediaStorageService,
@@ -86,7 +91,7 @@ export class EventDesignDraftsService {
       select: { id: true },
     });
 
-    const { version, source } = await this.prisma
+    const { version, source, unusedKeys } = await this.prisma
       .$transaction(async (tx) => {
         const templateId = event.templateId;
         if (!hasDesign && templateId) await lockTemplateRow(tx, templateId);
@@ -131,12 +136,22 @@ export class EventDesignDraftsService {
                 status: 'DRAFT',
               },
             });
-        return { version: saved, source: from };
+        return {
+          version: saved,
+          source: from,
+          unusedKeys: await removeUnusedAssets(tx, eventId, rows, new Date()),
+        };
       }, DESIGN_COPY_TX_OPTIONS)
       .catch((error: unknown) => {
         throw asVersionConflict(error);
       });
 
+    await deleteUnreferencedFiles(
+      this.prisma,
+      this.storage,
+      unusedKeys,
+      this.logger,
+    );
     const restored = dto.from === 'version';
     await recordActivitySafely(this.activityLogs, {
       actorUserId: user.id,

@@ -169,7 +169,11 @@ describe('reading an event design', () => {
       end: jest.fn(),
       req: { method: 'HEAD' },
     };
-    const controller = new EventDesignsController(service, {} as never);
+    const controller = new EventDesignsController(
+      service,
+      {} as never,
+      {} as never,
+    );
     await controller.getAssetFile(EVENT, uuid(1), OWNER, 'bytes=0-9', response);
     expect(headers['cache-control']).toMatch(/^private/);
     expect(headers['content-range']).toBe('bytes 0-9/100');
