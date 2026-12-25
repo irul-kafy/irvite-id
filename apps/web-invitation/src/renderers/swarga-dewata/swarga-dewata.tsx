@@ -10,6 +10,7 @@ import { AddToCalendarButton } from '../../components/calendar';
 import { QrisGiftCard } from '../../components/qris';
 import { CountdownSection } from '../shared/sections';
 import { getCanonicalInvitationUrl } from '../../utils/url';
+import { parseTargetEpoch, withEventOffset } from '../datetime-formatter';
 import {
   shouldRenderRsvpAndQr,
   shouldRenderCheckInQr,
@@ -48,7 +49,7 @@ const TIMEZONE_LABELS: Record<string, string> = {
 };
 
 function formatIndonesianDate(isoString: string, timeZone: string): string {
-  const parsed = new Date(isoString);
+  const parsed = new Date(withEventOffset(isoString, timeZone));
   if (Number.isNaN(parsed.getTime())) {
     return 'Minggu, 18 Oktober 2026';
   }
@@ -72,7 +73,7 @@ function formatTimeRange(
 ): string {
   const tzLabel = TIMEZONE_LABELS[timeZone] || 'WITA';
   const parseTime = (iso: string): string | null => {
-    const d = new Date(iso);
+    const d = new Date(withEventOffset(iso, timeZone));
     if (Number.isNaN(d.getTime())) return null;
     try {
       return new Intl.DateTimeFormat('id-ID', {
@@ -561,7 +562,10 @@ export function SwargaDewataRenderer({
 
             {/* Dewasa Ayu Countdown */}
             <CountdownSection
-              datetime={primaryCeremony?.startDateTime || data?.event?.eventDate || '2026-10-18T08:00:00+08:00'}
+              epoch={parseTargetEpoch(
+                primaryCeremony?.startDateTime || data?.event?.eventDate || '2026-10-18T08:00:00+08:00',
+                content.timeZone,
+              )}
               labels={['Rahina (Hari)', 'Dauh (Jam)', 'Menit', 'Detik']}
               className={styles.countdownGrid}
               itemClassName={`${styles.pradaCard} ${styles.countdownBox}`}

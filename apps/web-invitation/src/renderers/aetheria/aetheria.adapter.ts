@@ -1,3 +1,4 @@
+import { eventDatePart, withEventOffset } from '../datetime-formatter';
 import type { PublicMediaDescriptor } from '../../types/public-invitation';
 import type { RendererData } from '../registry';
 import {
@@ -72,10 +73,7 @@ export function adaptAetheriaData(
     typeof payload.event.eventDate === 'string' && payload.event.eventDate.trim()
       ? payload.event.eventDate.trim()
       : '';
-  const fallbackDatePart =
-    rawEventDateStr && !isNaN(Date.parse(rawEventDateStr))
-      ? new Date(rawEventDateStr).toISOString().split('T')[0]
-      : '2027-06-20';
+  const fallbackDatePart = eventDatePart(rawEventDateStr, timeZone) || '2027-06-20';
   const fallbackLocation =
     typeof payload.event.locationDetails === 'string' &&
     payload.event.locationDetails.trim()
@@ -211,7 +209,10 @@ export function adaptAetheriaData(
       ? ((rawCeremonies[0] as Record<string, unknown>).startDateTime as string).trim()
       : '';
 
-  const eventDate = firstCeremonyStart || payload.event.eventDate || '2027-06-20T16:00:00+07:00';
+  const eventDate = withEventOffset(
+    firstCeremonyStart || payload.event.eventDate || '2027-06-20T16:00:00+07:00',
+    timeZone,
+  );
   const dateLabel =
     !isNaN(Date.parse(eventDate))
       ? new Date(eventDate)

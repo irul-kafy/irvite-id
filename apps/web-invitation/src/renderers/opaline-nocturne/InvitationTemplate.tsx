@@ -122,6 +122,7 @@ export default function InvitationTemplate({
             <Events
               events={data.events}
               locale={data.event.locale}
+              timeZone={data.event.timeZone}
               onOpenMaps={callbacks?.onOpenMaps}
             />
           )}

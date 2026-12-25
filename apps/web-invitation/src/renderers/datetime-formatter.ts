@@ -22,6 +22,30 @@ const TIME_ZONE_LABELS: Record<string, string> = {
   'Asia/Jayapura': 'WIT',
 };
 
+const TIME_ZONE_OFFSET_HOURS: Record<string, number> = {
+  'Asia/Jakarta': 7,
+  'Asia/Makassar': 8,
+  'Asia/Jayapura': 9,
+};
+
+const LOCAL_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/;
+const DATE_TIME_WITH_OFFSET = /T.*(?:Z|[+-]\d{2}:?\d{2})$/i;
+
+function offsetHours(timeZone?: string | null): number {
+  return (timeZone && TIME_ZONE_OFFSET_HOURS[timeZone]) || 7;
+}
+
+/**
+ * Orders store a ceremony time without an offset: the clock at the event. Date.parse would read it as
+ * the clock of the phone (or of the server), so give it the offset of the event first.
+ */
+export function withEventOffset(value: string, timeZone?: string | null): string {
+  const trimmed = value.trim();
+  if (!LOCAL_DATE_TIME.test(trimmed)) return trimmed;
+  const withSeconds = trimmed.length === 16 ? `${trimmed}:00` : trimmed;
+  return `${withSeconds}+0${offsetHours(timeZone)}:00`;
+}
+
 const MONTH_NAMES_ID = [
   'Januari',
   'Februari',
@@ -58,7 +82,15 @@ export function parseEventLocalDateTime(
 ): FormattedEventDateTime | null {
   if (!dateTimeStr || typeof dateTimeStr !== 'string') return null;
 
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/.exec(dateTimeStr.trim());
+  // An instant (UTC or with an offset) becomes the clock at the event
+  let local = dateTimeStr.trim();
+  if (DATE_TIME_WITH_OFFSET.test(local)) {
+    const epoch = Date.parse(local);
+    if (!Number.isFinite(epoch)) return null;
+    local = new Date(epoch + offsetHours(timeZone) * 3600000).toISOString();
+  }
+
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/.exec(local);
   if (!match) return null;
 
   const year = parseInt(match[1], 10);
@@ -96,6 +128,14 @@ export function parseEventLocalDateTime(
     formattedTime,
     fullFormatted,
   };
+}
+
+/** The calendar day at the event as YYYY-MM-DD; empty when the value is not a date. */
+export function eventDatePart(value: string | null | undefined, timeZone?: string | null): string {
+  const parsed = parseEventLocalDateTime(value, timeZone);
+  if (!parsed) return /^\d{4}-\d{2}-\d{2}$/.exec(value?.trim() ?? '')?.[0] ?? '';
+  const pad = (n: number) => n.toString().padStart(2, '0');
+  return `${parsed.year}-${pad(parsed.month)}-${pad(parsed.day)}`;
 }
 
 export function formatCeremonyDate(dateTimeStr: string | null | undefined, timeZone?: string | null): string {
@@ -149,15 +189,6 @@ export function formatCeremonyTimeRange(
 
 export function parseTargetEpoch(dateTimeStr: string | null | undefined, timeZone?: string | null): number | null {
   if (!dateTimeStr || typeof dateTimeStr !== 'string') return null;
-  const trimmed = dateTimeStr.trim();
-  if (/[Z+-]\d{2}(?::?\d{2})?$/i.test(trimmed)) {
-    const epoch = Date.parse(trimmed);
-    return Number.isFinite(epoch) ? epoch : null;
-  }
-  const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?)/.exec(trimmed);
-  if (!match) return null;
-  const offset = timeZone === 'Asia/Makassar' ? '+08:00' : timeZone === 'Asia/Jayapura' ? '+09:00' : '+07:00';
-  const isoWithOffset = `${match[1].length === 16 ? match[1] + ':00' : match[1]}${offset}`;
-  const epoch = Date.parse(isoWithOffset);
+  const epoch = Date.parse(withEventOffset(dateTimeStr, timeZone));
   return Number.isFinite(epoch) ? epoch : null;
 }
