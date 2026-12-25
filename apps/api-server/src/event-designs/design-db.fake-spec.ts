@@ -247,6 +247,8 @@ export function makeDesignDb() {
     template: {
       findUnique: async ({ where }: Row) =>
         state.templates.find((t) => t.id === where.id) ?? null,
+      findMany: async ({ where }: Row) =>
+        state.templates.filter((t) => matches(t, where)),
     },
     templateVersion: {
       findUnique: async ({ where }: Row) =>

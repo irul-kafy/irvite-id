@@ -42,6 +42,9 @@ describe('MediaService - Media Slots', () => {
               findFirst: jest.fn(),
               update: jest.fn(),
             },
+            eventDesignVersion: {
+              findFirst: jest.fn().mockResolvedValue(null),
+            },
             media: {
               create: jest.fn(),
               findFirst: jest.fn(),
@@ -100,6 +103,28 @@ describe('MediaService - Media Slots', () => {
         }),
       );
       expect(res.slot).toBe('general');
+    });
+
+    it('follows the studio slots for an own design without a template', async () => {
+      (prisma.event.findFirst as jest.Mock).mockResolvedValue({
+        id: 'event-1',
+        template: null,
+      });
+      (prisma.eventDesignVersion.findFirst as jest.Mock).mockResolvedValue({
+        id: 'v1',
+      });
+      (prisma.media.count as jest.Mock).mockResolvedValue(0);
+      (prisma.media.create as jest.Mock).mockResolvedValue({ id: 'media-1' });
+      const upload = (slot: string) =>
+        service.create(
+          'event-1',
+          { type: MediaType.PHOTO, slot },
+          mockFile,
+          'user-1',
+          Role.ADMIN,
+        );
+      await expect(upload('hero')).resolves.toBeDefined();
+      await expect(upload('bukan-slot')).rejects.toThrow(BadRequestException);
     });
 
     it('accepts valid declared kebab-case slot for IVORY_GARDEN (hero)', async () => {

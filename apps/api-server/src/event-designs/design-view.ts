@@ -18,13 +18,24 @@ export interface DesignVersionView {
   assets: DesignAssetView[];
 }
 
+/** Where a design comes from; without a name the template was deleted. */
+export interface DesignSourceView {
+  kind: 'template' | 'blank' | 'none';
+  templateId: string | null;
+  templateName: string | null;
+}
+
 export interface EventDesignView {
   eventStatus: string;
   /** Null when the design can be edited. */
   lock: DesignLock | null;
-  origin: { templateId: string | null; templateName: string | null };
+  /** Of what guests see now. */
+  origin: DesignSourceView;
   published: DesignVersionView | null;
-  draft: (DesignVersionView & { changed: boolean }) | null;
+  draft:
+    (DesignVersionView & { changed: boolean; source: DesignSourceView }) | null;
+  /** The first copy of the draft, else of the live version; null when it started from nothing. */
+  originDesign: Pick<DesignVersionView, 'config' | 'assets'> | null;
   /** What guests see while an older event has no design of its own yet. */
   legacy: { config: unknown; assets: DesignAssetView[] } | null;
 }

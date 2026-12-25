@@ -39,8 +39,11 @@ export const DESIGN_COPY_TX_OPTIONS = {
 export async function lockTemplateRow(
   tx: Prisma.TransactionClient,
   templateId: string,
-): Promise<void> {
-  await tx.$queryRaw`SELECT id FROM templates WHERE id = ${templateId} FOR UPDATE`;
+): Promise<{ exists: boolean }> {
+  const rows = await tx.$queryRaw<
+    unknown[]
+  >`SELECT id FROM templates WHERE id = ${templateId} FOR UPDATE`;
+  return { exists: rows.length > 0 };
 }
 
 /** The design without the sample data that only the template preview needs. */

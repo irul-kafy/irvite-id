@@ -16,7 +16,7 @@ const DESIGN_EVENT_SELECT = {
   status: true,
   templateId: true,
   templateVersionId: true,
-  template: { select: { name: true, renderer: true } },
+  template: { select: { name: true, themeCode: true, renderer: true } },
 } as const;
 
 export type DesignEvent = Prisma.EventGetPayload<{

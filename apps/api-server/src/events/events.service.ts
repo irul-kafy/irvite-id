@@ -42,6 +42,11 @@ import {
 import { deleteUnreferencedFiles } from '../event-designs/shared-files';
 import { resolvePublicTemplate } from '../event-designs/active-design';
 import {
+  assertEventPublishable,
+  contentTemplateOf,
+  OWN_DESIGN_TEMPLATE,
+} from '../event-designs/own-design';
+import {
   CLIENT_KEY_VERSION,
   generateClientPortalKey,
 } from '../client-portal/client-portal.service';
@@ -463,6 +468,9 @@ export class EventsService {
       clientKey,
       clientPortalEnabled,
       qrCheckInEnabled: isOrderQrCheckInEnabled(orderWithOpts),
+      usesOwnDesign:
+        event.templateId === null &&
+        (await contentTemplateOf(this.prisma, event)) !== null,
     };
   }
 
@@ -647,6 +655,14 @@ export class EventsService {
       }
     }
 
+    if (
+      updateEventDto.status === 'PUBLISHED' &&
+      existingEvent.status !== 'PUBLISHED' &&
+      nextTemplateVersionId === undefined
+    ) {
+      await assertEventPublishable(this.prisma, existingEvent);
+    }
+
     const {
       content,
       clientPortalEnabled,
@@ -679,7 +695,12 @@ export class EventsService {
       if (content === null) {
         dataToUpdate.content = Prisma.DbNull;
       } else {
-        const validatedContent = validateEventContent(content, activeTemplate);
+        const validatedContent = validateEventContent(
+          content,
+          nextTemplateVersionId === undefined
+            ? await contentTemplateOf(this.prisma, existingEvent)
+            : activeTemplate,
+        );
         const incomingContentObj =
           content && typeof content === 'object' && !Array.isArray(content)
             ? (content as Record<string, unknown>)
@@ -757,12 +778,15 @@ export class EventsService {
       templateChanged && activeTemplate?.renderer === 'GENERIC'
         ? updateEventDto.templateId
         : undefined;
-    const leavesStudioTemplate =
-      templateChanged && existingEvent.template?.renderer === 'GENERIC';
+    // An event without a template can have a design of its own.
+    const leavesStudioDesign =
+      templateChanged &&
+      (!existingEvent.template ||
+        existingEvent.template.renderer === 'GENERIC');
 
     try {
       let updatedEvent: Prisma.EventGetPayload<typeof updateArgs>;
-      if (newStudioTemplateId || leavesStudioTemplate) {
+      if (newStudioTemplateId || leavesStudioDesign) {
         let oldFiles: string[] = [];
         updatedEvent = await this.prisma.$transaction(async (tx) => {
           if (newStudioTemplateId) {
@@ -913,16 +937,6 @@ export class EventsService {
       mediaBySlot[m.slot].push(m);
     }
 
-    let publicContent: Record<string, unknown> | null = null;
-    if (event.content) {
-      try {
-        publicContent = validateEventContent(event.content, event.template);
-      } catch {
-        // Fail closed: do not expose malformed or unvalidated content publicly
-        publicContent = null;
-      }
-    }
-
     const [template, wishesCount, wishesList] = await Promise.all([
       resolvePublicTemplate(this.prisma, this.logger, event),
       this.prisma.wish.count({ where: { eventId: event.id } }),
@@ -933,6 +947,19 @@ export class EventsService {
         select: { id: true, name: true, message: true, createdAt: true },
       }),
     ]);
+
+    let publicContent: Record<string, unknown> | null = null;
+    if (event.content) {
+      try {
+        publicContent = validateEventContent(
+          event.content,
+          event.template ?? (template && OWN_DESIGN_TEMPLATE),
+        );
+      } catch {
+        // Fail closed: do not expose malformed or unvalidated content publicly
+        publicContent = null;
+      }
+    }
 
     const safeWishesList = Array.isArray(wishesList) ? wishesList : [];
     const safeWishesCount =

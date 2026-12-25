@@ -18,6 +18,7 @@ import * as crypto from 'crypto';
 
 import { PublicInvitationAccessService } from './public-invitation-access.service';
 import { resolvePublicTemplate } from '../event-designs/active-design';
+import { OWN_DESIGN_TEMPLATE } from '../event-designs/own-design';
 import { validateEventContent } from '../templates/definitions';
 import { mapRsvpStatus } from './public-invitation-rsvp';
 import {
@@ -514,19 +515,6 @@ export class InvitationsService {
 
     const canRespond = new Date() < context.eventDate;
 
-    let publicContent: Record<string, unknown> | null = null;
-    if (invitation.event.content) {
-      try {
-        publicContent = validateEventContent(
-          invitation.event.content,
-          invitation.event.template,
-        );
-      } catch {
-        // Fail closed: do not expose malformed or unvalidated content publicly
-        publicContent = null;
-      }
-    }
-
     const [template, wishesCount, wishesList] = await Promise.all([
       resolvePublicTemplate(this.prisma, this.logger, {
         ...invitation.event,
@@ -544,6 +532,19 @@ export class InvitationsService {
           })
         : Promise.resolve([]),
     ]);
+
+    let publicContent: Record<string, unknown> | null = null;
+    if (invitation.event.content) {
+      try {
+        publicContent = validateEventContent(
+          invitation.event.content,
+          invitation.event.template ?? (template && OWN_DESIGN_TEMPLATE),
+        );
+      } catch {
+        // Fail closed: do not expose malformed or unvalidated content publicly
+        publicContent = null;
+      }
+    }
 
     const safeWishesList = Array.isArray(wishesList) ? wishesList : [];
     const safeWishesCount =

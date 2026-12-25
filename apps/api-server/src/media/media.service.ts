@@ -32,6 +32,7 @@ import {
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { TYPE_SIZE_LIMITS } from './media.constants';
 import { resolveTemplateDefinition } from '../templates/definitions';
+import { contentTemplateOf } from '../event-designs/own-design';
 
 @Injectable()
 export class MediaService {
@@ -205,7 +206,9 @@ export class MediaService {
       );
     }
 
-    const definition = resolveTemplateDefinition(event.template);
+    const definition = resolveTemplateDefinition(
+      await contentTemplateOf(this.prisma, event),
+    );
 
     if (definition) {
       if (slot !== 'general') {
@@ -585,7 +588,9 @@ export class MediaService {
       }
 
       if (newSlot !== currentMedia.slot) {
-        const definition = resolveTemplateDefinition(event.template);
+        const definition = resolveTemplateDefinition(
+          await contentTemplateOf(this.prisma, event),
+        );
         if (definition) {
           if (newSlot !== 'general') {
             const slotDef = definition.mediaSlots.find(

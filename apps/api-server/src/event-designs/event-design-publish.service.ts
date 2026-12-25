@@ -15,11 +15,13 @@ import {
   lockDesignVersions,
   lockEditableEvent,
   nextUpdatedAt,
+  versionConflict,
 } from './design-rows';
 import { versionView, type DesignVersionView } from './design-view';
 import type { PublishDesignDto } from './dto/event-design.dto';
 import {
   DESIGN_COPY_TX_OPTIONS,
+  lockTemplateRow,
   type DesignAssetRef,
 } from './event-design-copy';
 import { deleteUnreferencedFiles } from './shared-files';
@@ -49,11 +51,27 @@ export class EventDesignPublishService {
     const event = await findAccessibleEvent(this.prisma, eventId, user);
     assertDesignEditable(event);
 
+    // Another template than the event has now: its row is locked before the event row.
+    const pending = await this.prisma.eventDesignVersion.findFirst({
+      where: { eventId, status: 'DRAFT' },
+      select: { sourceTemplateId: true },
+    });
+    const newTemplateId =
+      pending?.sourceTemplateId !== event.templateId
+        ? (pending?.sourceTemplateId ?? null)
+        : null;
+
     const { version, unusedKeys } = await this.prisma
       .$transaction(async (tx) => {
+        const newTemplate = newTemplateId
+          ? await lockTemplateRow(tx, newTemplateId)
+          : null;
         await lockEditableEvent(tx, event);
         const rows = await lockDesignVersions(tx, eventId);
         const draft = expectDraft(rows, dto.expectedUpdatedAt);
+        if (draft.sourceTemplateId !== (pending?.sourceTemplateId ?? null)) {
+          throw versionConflict(undefined, draft);
+        }
         const config = await lockDesignConfig(tx, draft.id);
         assertDesignConfigValid(config);
         this.assertFilesPresent(config, draft.assets);
@@ -71,6 +89,17 @@ export class EventDesignPublishService {
             updatedAt: nextUpdatedAt(draft.updatedAt, now),
           },
         });
+        if (draft.sourceTemplateId !== event.templateId) {
+          // Null for a design from nothing, or when the template was deleted meanwhile.
+          const templateId = newTemplate?.exists ? newTemplateId : null;
+          await tx.event.update({
+            where: { id: eventId },
+            data: {
+              templateId,
+              templateVersionId: templateId && draft.sourceTemplateVersionId,
+            },
+          });
+        }
         const pruned = versionsToPrune(
           rows.map((row) => {
             if (row.id === draft.id) {

@@ -1,5 +1,6 @@
 import { Prisma } from 'database';
 import { parseDesignAssets } from './event-design-copy';
+import { OWN_DESIGN_TEMPLATE } from './own-design';
 
 export interface PublicTemplate {
   themeCode: string;
@@ -90,10 +91,11 @@ export async function resolvePublicTemplate(
   event: EventWithTemplate,
 ): Promise<PublicTemplate | null> {
   const { template } = event;
-  if (!template) return null;
-  if (template.renderer !== 'GENERIC') return templateDesign(event, template);
+  if (template && template.renderer !== 'GENERIC') {
+    return templateDesign(event, template);
+  }
   const design = await findPublishedDesign(prisma, logger, event.id);
-  if (!design) return templateDesign(event, template);
+  if (!design) return template ? templateDesign(event, template) : null;
 
   const mimeTypes = new Map(
     design.event.designAssets.map((asset) => [asset.id, asset.mimeType]),
@@ -114,7 +116,7 @@ export async function resolvePublicTemplate(
     })
     .sort((a, b) => a.slot.localeCompare(b.slot) || a.order - b.order);
   return {
-    themeCode: template.themeCode,
+    themeCode: (template ?? OWN_DESIGN_TEMPLATE).themeCode,
     config: design.config,
     ...(assets.length > 0 ? { assets } : {}),
   };

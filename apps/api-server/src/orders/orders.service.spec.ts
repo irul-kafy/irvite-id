@@ -19,6 +19,7 @@ import { resetMasterPricingCacheForTests } from '../../test/test-utils';
 describe('OrdersService', () => {
   let service: OrdersService;
   let prisma: {
+    eventDesignVersion: { findFirst: jest.Mock };
     event: {
       findUnique: jest.Mock;
       findMany: jest.Mock;
@@ -76,6 +77,7 @@ describe('OrdersService', () => {
   beforeEach(async () => {
     resetMasterPricingCacheForTests();
     prisma = {
+      eventDesignVersion: { findFirst: jest.fn().mockResolvedValue(null) },
       event: {
         findUnique: jest.fn(),
         findMany: jest.fn(),
@@ -450,6 +452,24 @@ describe('OrdersService', () => {
         where: { id: mockOrder.eventId },
         data: { status: 'PUBLISHED' },
       });
+    });
+
+    it('does not go LIVE while the design of the event is still a draft', async () => {
+      prisma.order.findFirst.mockResolvedValue({
+        ...mockOrder,
+        status: OrderStatus.PAID,
+        event: { ...mockEvent, status: 'DRAFT', templateId: null },
+      });
+      prisma.eventDesignVersion.findFirst.mockImplementation(
+        ({ where }: { where: { status: string } }) =>
+          Promise.resolve(where.status === 'DRAFT' ? { id: 'v1' } : null),
+      );
+
+      await expect(
+        service.updateOrder('ord-123', { status: OrderStatus.LIVE }),
+      ).rejects.toThrow('Tayangkan desain undangan dulu.');
+      expect(prisma.event.update).not.toHaveBeenCalled();
+      expect(prisma.order.update).not.toHaveBeenCalled();
     });
 
     it('rejects invalid status transition with BadRequestException', async () => {

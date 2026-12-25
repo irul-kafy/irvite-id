@@ -64,6 +64,14 @@ export class EventDesignsController {
     return this.designs.getDesign(eventId, user);
   }
 
+  @Get('definition')
+  getDefinition(
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.designs.getDefinition(eventId, user);
+  }
+
   @Get('versions')
   listVersions(
     @Param('eventId', ParseUUIDPipe) eventId: string,
