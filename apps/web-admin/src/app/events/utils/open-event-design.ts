@@ -1,35 +1,6 @@
 import type { StudioShellProps } from '../../templates/components/studio/studio-shell';
-import type { StudioAssetItem } from '../../templates/components/studio/use-studio-assets';
-import type { TemplateConfigV1 } from '../../templates/utils/template-studio-model';
 import { userFacingError } from '../../templates/utils/user-facing-error';
-import { designErrorMessage, eventDesignUrl } from './event-design';
-
-export type DesignLock = 'ARCHIVED' | 'CODED_TEMPLATE' | 'NO_TEMPLATE';
-
-export interface DesignVersionView {
-  id: string;
-  versionNo: number;
-  updatedAt: string;
-  publishedAt: string | null;
-  config: TemplateConfigV1;
-  assets: StudioAssetItem[];
-}
-
-/** GET /events/:id/design */
-export interface EventDesignView {
-  eventStatus: string;
-  lock: DesignLock | null;
-  origin: { templateId: string | null; templateName: string | null };
-  published: DesignVersionView | null;
-  draft: (DesignVersionView & { changed: boolean }) | null;
-  legacy: { config: TemplateConfigV1 | null; assets: StudioAssetItem[] } | null;
-}
-
-export const DESIGN_LOCK_MESSAGES: Record<DesignLock, string> = {
-  ARCHIVED: 'Acara ini diarsipkan. Pulihkan dulu untuk mengedit desainnya.',
-  CODED_TEMPLATE: 'Template ini tidak bisa diedit di studio.',
-  NO_TEMPLATE: 'Acara ini belum memakai template studio.',
-};
+import { DESIGN_LOCK_MESSAGES, designErrorMessage, eventDesignUrl, type EventDesignView } from './event-design';
 
 export const STUDIO_OFF_MESSAGE = 'Studio sedang dimatikan. Hubungi admin teknis untuk menyalakannya.';
 const LOAD_FAILED = 'Desain gagal dimuat. Muat ulang halaman.';

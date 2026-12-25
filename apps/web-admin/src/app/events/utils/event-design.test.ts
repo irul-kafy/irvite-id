@@ -4,15 +4,20 @@ import type { LocalAssetBlob } from '../../templates/components/studio/use-studi
 import type { AutosaveApi } from '../../templates/utils/autosave';
 import type { TemplateConfigV1 } from '../../templates/utils/template-studio-model';
 import { VERSION_CONFLICT_MESSAGE } from '../../templates/utils/studio-versions';
+import { createPresetConfig, getPresetIds } from '../../templates/utils/template-studio-model';
+import { loadLiveDesign } from './load-live-design';
 import {
   assetListChanged,
   currentAssetList,
   designErrorMessage,
+  designSummary,
   designVersionLabel,
   draftAssetList,
   planDesignSave,
   publishedMessage,
+  restoreDesignVersion,
   runDesignSave,
+  type EventDesignView,
 } from './event-design';
 
 const blob = new Blob(['x']);
@@ -185,4 +190,98 @@ test('a refused publish says the draft is safe and why it failed', async (t) => 
   });
   assert.deepEqual(result, { ok: false, conflict: false, message: `Draf tersimpan, tetapi belum tayang. ${reason}` });
   assert.equal(saved, 1);
+});
+
+const version = (versionNo: number, extra = {}) => ({
+  id: `v${versionNo}`,
+  versionNo,
+  updatedAt: `t${versionNo}`,
+  publishedAt: '2026-12-25T07:10:00.000Z',
+  config: createPresetConfig(getPresetIds()[0]),
+  assets: [],
+  ...extra,
+});
+const view = (extra: Partial<EventDesignView> = {}): EventDesignView => ({
+  eventStatus: 'PUBLISHED',
+  lock: null,
+  origin: { templateId: 't', templateName: 'Senja Danau' },
+  published: version(3),
+  draft: null,
+  legacy: null,
+  ...extra,
+});
+
+test('the design tab says where the design comes from and what guests see', () => {
+  assert.deepEqual(designSummary(view()), {
+    origin: 'Asal: Senja Danau (template studio)',
+    live: 'Tayang: versi 3 · 25 Des 2026, 14.10',
+    draft: null,
+    canEdit: true,
+    notice: null,
+  });
+  assert.equal(
+    designSummary(view({ draft: { ...version(4), changed: true } })).draft,
+    'Draf: ada perubahan yang belum ditayangkan',
+  );
+  assert.equal(designSummary(view({ draft: { ...version(4), changed: false } })).draft, null);
+});
+
+test('an event that still follows its template says so', () => {
+  const summary = designSummary(view({ published: null, legacy: { config: null, assets: [] } }));
+  assert.equal(summary.live, 'Tayang: desain asli template');
+  assert.equal(summary.canEdit, true);
+});
+
+test('coded, deleted and archived origins cannot be edited', () => {
+  const coded = designSummary(view({ lock: 'CODED_TEMPLATE', published: null, origin: { templateId: 't', templateName: 'Ivory' } }));
+  assert.equal(coded.origin, 'Asal: Ivory (template bawaan)');
+  assert.equal(coded.canEdit, false);
+  assert.equal(coded.notice, 'Template ini tidak bisa diedit di studio.');
+  const none = { templateId: null, templateName: null };
+  assert.equal(designSummary(view({ lock: 'NO_TEMPLATE', origin: none })).origin, 'Asal: template sudah dihapus');
+  assert.equal(
+    designSummary(view({ lock: 'NO_TEMPLATE', origin: none, published: null })).origin,
+    'Asal: belum memilih template',
+  );
+  assert.equal(designSummary(view({ lock: 'ARCHIVED' })).canEdit, false);
+});
+
+test('restoring copies an old version into the draft', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const draft = { ...version(4), changed: true };
+  const ok = fakeApi([{ status: 201, data: { id: 'd' } }]);
+  assert.deepEqual(await restoreDesignVersion('e', { id: 'v1', versionNo: 1 }, draft, ok.api), {
+    ok: true,
+    message: 'Versi 1 disalin ke draf. Periksa di studio, lalu tayangkan.',
+  });
+  assert.deepEqual(ok.calls, [
+    {
+      url: '/api/events/e/design/draft',
+      method: 'POST',
+      body: { from: 'version', versionId: 'v1', expectedUpdatedAt: 't4' },
+    },
+  ]);
+  const withoutDraft = fakeApi([{ status: 201 }]);
+  await restoreDesignVersion('e', { id: 'v1', versionNo: 1 }, null, withoutDraft.api);
+  assert.deepEqual(withoutDraft.calls[0].body, { from: 'version', versionId: 'v1' });
+  const conflict = fakeApi([{ status: 409, data: { code: 'VERSION_CONFLICT' } }]);
+  assert.deepEqual(await restoreDesignVersion('e', { id: 'v1', versionNo: 1 }, draft, conflict.api), {
+    ok: false,
+    message: 'Draf desain ini baru saja diubah di tab atau perangkat lain. Periksa lagi, lalu ulangi.',
+  });
+});
+
+test('the live preview shows the published files, or those of the template for an older event', async () => {
+  const asset = { id: 'a1', slot: 'music' as const, order: 0, mimeType: 'audio/mpeg' };
+  const urls: string[] = [];
+  const fetchFn = async (url: string) => {
+    urls.push(url);
+    return new Response(new Blob(['x'], { type: 'audio/mpeg' }));
+  };
+  const own = await loadLiveDesign('e', view({ published: version(3, { assets: [asset] }) }), fetchFn);
+  assert.deepEqual(own?.assets.map((a) => a.slot), ['music']);
+  assert.deepEqual(own?.snapshot.config, version(3).config, 'shown as stored, not upgraded by the studio');
+  await loadLiveDesign('e', view({ published: null, legacy: { config: version(1).config, assets: [asset] } }), fetchFn);
+  assert.deepEqual(urls, ['/api/events/e/design/assets/a1/file', '/api/template-assets/a1']);
+  assert.equal(await loadLiveDesign('e', view({ published: null }), fetchFn), null);
 });

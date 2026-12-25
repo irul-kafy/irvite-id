@@ -48,6 +48,9 @@ export function getActionBadgeInfo(action: string): {
   border: string;
 } {
   const upper = (action || '').toUpperCase();
+  if (upper.startsWith('EVENT_DESIGN_')) {
+    return { label: 'Desain Undangan', bg: '#fdf8ec', color: '#7c5e10', border: '#ecdcb0' };
+  }
   if (upper.includes('LOGIN_SUCCESS')) {
     return { label: 'Login Sukses', bg: '#ecfdf5', color: '#065f46', border: '#a7f3d0' };
   }

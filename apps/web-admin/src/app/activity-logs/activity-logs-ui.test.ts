@@ -25,6 +25,9 @@ test('Activity Logs UI Helpers', async (t) => {
     assert.strictEqual(getActionBadgeInfo('ORDER_CREATE').label, 'Pesanan');
     assert.strictEqual(getActionBadgeInfo('GUEST_DELETE').label, 'Hapus / Batal');
     assert.strictEqual(getActionBadgeInfo('EVENT_UPDATE').label, 'Pembaruan');
+    assert.strictEqual(getActionBadgeInfo('EVENT_DESIGN_DRAFT_CREATE').label, 'Desain Undangan');
+    assert.strictEqual(getActionBadgeInfo('EVENT_DESIGN_RESTORE').label, 'Desain Undangan');
+    assert.strictEqual(getActionBadgeInfo('EVENT_DESIGN_PUBLISH').label, 'Desain Undangan');
   });
 });
 
