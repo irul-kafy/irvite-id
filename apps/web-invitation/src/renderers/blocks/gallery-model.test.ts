@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  defaultGalleryMedia,
   aspectOptionsFor,
   effectiveAspect,
   galleryMediaPhotos,
@@ -248,5 +249,26 @@ describe('gallerySettings', () => {
     assert.equal(s.intervalSec, 7);
     assert.equal(s.showTitle, false);
     assert.equal(s.title, 'Momen Kami');
+  });
+});
+
+describe('defaultGalleryMedia', () => {
+  it('shows photos and videos, but never the main photo or the QRIS code', () => {
+    const item = (slot: string, type: 'PHOTO' | 'VIDEO' | 'AUDIO') => ({ slot, type, src: `/${slot}` });
+    const media = [
+      item('hero', 'PHOTO'),
+      item('qris', 'PHOTO'),
+      item('gallery', 'PHOTO'),
+      item('gallery', 'VIDEO'),
+      item('bg-music', 'AUDIO'),
+    ];
+    assert.deepEqual(
+      defaultGalleryMedia(media).map((m) => [m.slot, m.type]),
+      [
+        ['gallery', 'PHOTO'],
+        ['gallery', 'VIDEO'],
+      ],
+    );
+    assert.deepEqual(defaultGalleryMedia(undefined), []);
   });
 });
