@@ -1,8 +1,13 @@
 import type { StudioShellProps } from '../../templates/components/studio/studio-shell';
 import { userFacingError } from '../../templates/utils/user-facing-error';
-import { DESIGN_LOCK_MESSAGES, designErrorMessage, eventDesignUrl, type EventDesignView } from './event-design';
+import {
+  DESIGN_LOCK_MESSAGES,
+  designErrorMessage,
+  eventDesignUrl,
+  STUDIO_OFF_MESSAGE,
+  type EventDesignView,
+} from './event-design';
 
-export const STUDIO_OFF_MESSAGE = 'Studio sedang dimatikan. Hubungi admin teknis untuk menyalakannya.';
 const LOAD_FAILED = 'Desain gagal dimuat. Muat ulang halaman.';
 
 export type OpenedDesign =

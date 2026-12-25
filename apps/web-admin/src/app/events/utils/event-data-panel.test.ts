@@ -4,7 +4,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { StudioPanel } from '../../templates/components/studio/studio-rail';
 import { ContentSaveBar } from '../[eventId]/components/template-content-editor';
-import { EventDataPanel } from '../[eventId]/design/event-data-panel';
+import { contentKey, EventDataPanel } from '../[eventId]/design/event-data-panel';
 import { formatDateTime } from './event-design';
 
 const noop = () => undefined;
@@ -25,6 +25,14 @@ test('the data panel says when guests see the data and where the date is changed
   assert.match(html, /14 Feb 2027, 10\.00/);
   assert.match(html, /Gedung Serbaguna, Bandung/);
   assert.match(html, /<a href="\/events\/e%201\/edit" target="_blank"[^>]*>Ubah tanggal dan lokasi/);
+});
+
+test('what the form saved and what the server then sends back count as the same content', () => {
+  assert.equal(
+    contentKey({ _schemaVersion: 1, partnerTwoName: 'Dimas', partnerOneName: 'Rani', quote: '' }),
+    contentKey({ partnerOneName: 'Rani', partnerTwoName: 'Dimas' }),
+  );
+  assert.notEqual(contentKey({ partnerOneName: 'Rani' }), contentKey({ partnerOneName: 'Rina' }));
 });
 
 test('the save button reads "Simpan data" in the studio and keeps its label in the Konten tab', () => {

@@ -111,6 +111,13 @@ export class EventDesignDraftsService {
           if (dto.from === 'current') throw versionConflict(undefined, draft);
           expectDraft(rows, dto.expectedUpdatedAt);
         }
+        if (
+          dto.from === 'current' &&
+          dto.expectedPublishedId &&
+          dto.expectedPublishedId !== from.id
+        ) {
+          throw versionConflict();
+        }
 
         const content = {
           config: (await lockDesignConfig(

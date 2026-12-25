@@ -14,6 +14,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { AnyFilesInterceptor } from '@nestjs/platform-express';
+import { SkipThrottle } from '@nestjs/throttler';
 import { Role } from 'database';
 import type { Response } from 'express';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -127,6 +128,7 @@ export class EventDesignsController {
       : this.uploads.registerFiles(eventId, assets, files, user);
   }
 
+  @SkipThrottle()
   @Get('assets/:assetId/file')
   @Header('X-Content-Type-Options', 'nosniff')
   async getAssetFile(

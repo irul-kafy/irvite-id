@@ -83,6 +83,18 @@ describe('unused files of an event design', () => {
     await expect(run(db)).resolves.toEqual([]);
   });
 
+  it('keeps a file that was in use until this request', async () => {
+    const db = makeDesignDb();
+    db.addAsset(1);
+    db.addVersion(1, 'DRAFT', {
+      assets: [{ slot: 'image', order: 0, assetId: uuid(1) }],
+    });
+    const before = db.state.versions.map((row) => ({ ...row }));
+    db.state.versions[0].assets = [];
+    await expect(run(db, before as never)).resolves.toEqual([]);
+    expect(db.state.assets).toHaveLength(1);
+  });
+
   it('keeps a fresh upload', async () => {
     const db = makeDesignDb();
     db.addAsset(1, 'image', { createdAt: ago(0.5) });

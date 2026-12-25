@@ -156,6 +156,14 @@ describe('reading an event design', () => {
     );
   });
 
+  it('does not rate limit files: one design can hold dozens', () => {
+    const handler = Object.getOwnPropertyDescriptor(
+      EventDesignsController.prototype,
+      'getAssetFile',
+    )!.value as object;
+    expect(Reflect.getMetadata('THROTTLER:SKIPdefault', handler)).toBe(true);
+  });
+
   it('sends files with a private cache and honours Range', async () => {
     const { service, addAsset } = setup();
     addAsset(1);

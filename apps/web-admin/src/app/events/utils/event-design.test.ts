@@ -17,6 +17,7 @@ import {
   publishedMessage,
   restoreDesignVersion,
   runDesignSave,
+  STUDIO_OFF_MESSAGE,
   type EventDesignView,
 } from './event-design';
 
@@ -148,6 +149,26 @@ test('a full save creates the draft, stores config with the uploaded ids, then p
     null,
   ]);
   assert.deepEqual(saved, [[ref('music', 0, 'm2')]]);
+});
+
+test('a new draft names the live version this tab opened', async () => {
+  const { api, calls } = fakeApi([{ data: { id: 'd1', versionNo: 5, updatedAt: 't1' } }]);
+  await runDesignSave({
+    eventId: 'e',
+    steps: ['createDraft'],
+    config,
+    assets: [],
+    draft: null,
+    publishedId: 'v4',
+    api,
+    onDraft: () => {},
+    onSaved: () => {},
+  });
+  assert.deepEqual(calls[0].body, { from: 'current', expectedPublishedId: 'v4' });
+});
+
+test('a switched-off studio is named instead of "try again"', () => {
+  assert.equal(designErrorMessage('Template Studio V2 belum diaktifkan.', 'Coba lagi.'), STUDIO_OFF_MESSAGE);
 });
 
 test('a conflict at any step stops the save', async () => {

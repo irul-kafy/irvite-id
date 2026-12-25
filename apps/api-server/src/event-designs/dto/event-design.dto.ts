@@ -46,6 +46,11 @@ export class CreateDesignDraftDto {
   @IsOptional()
   @IsISO8601()
   expectedUpdatedAt?: string;
+
+  /** With 'current': the live version the caller has open, so a newer one is not overwritten. */
+  @IsOptional()
+  @IsUUID()
+  expectedPublishedId?: string;
 }
 
 export class DesignAssetRefDto {

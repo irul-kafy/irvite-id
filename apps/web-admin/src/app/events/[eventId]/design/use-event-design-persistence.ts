@@ -153,6 +153,7 @@ export function useEventDesignPersistence({
             config,
             assets: latest.assetList,
             draft: versionSourceRef.current.draft,
+            publishedId: versionSourceRef.current.published?.id,
             api: callApi,
             onDraft: (draft) => {
               if (mountedRef.current) setVersionSource({ ...versionSourceRef.current, draft });
@@ -195,6 +196,7 @@ export function useEventDesignPersistence({
         config,
         assets: assetList,
         draft,
+        publishedId: published?.id,
         api: callApi,
         uploadAssets: async () => {
           let assets = previewAssets;

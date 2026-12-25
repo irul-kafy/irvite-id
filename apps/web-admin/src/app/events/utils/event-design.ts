@@ -122,10 +122,13 @@ export function formatDateTime(iso: string, timeZone = 'Asia/Jakarta'): string {
   }
 }
 
+export const STUDIO_OFF_MESSAGE = 'Studio sedang dimatikan. Hubungi admin teknis untuk menyalakannya.';
+
 /** How the design API starts the messages it writes for the user. */
 const DESIGN_API_MESSAGE = /^(Desain|Acara ini|Template ini|Ada berkas|Ada dua berkas|Total berkas|Posisi berkas|Versi desain) /;
 
 export function designErrorMessage(raw: unknown, fallback: string): string {
+  if (raw === 'Template Studio V2 belum diaktifkan.') return STUDIO_OFF_MESSAGE;
   return typeof raw === 'string' && DESIGN_API_MESSAGE.test(raw) ? raw : friendlyPackageError(raw, fallback);
 }
 
@@ -135,6 +138,8 @@ export interface DesignSaveRequest {
   config: TemplateConfigV1;
   assets: readonly DesignAssetRef[];
   draft: EditingDraft | null;
+  /** The live version this tab opened; a new draft is refused when another one is live by now. */
+  publishedId?: string;
   api: AutosaveApi;
   /** Stores the new files; resolves to the asset list with their ids. */
   uploadAssets?: () => Promise<DesignAssetRef[]>;
@@ -168,7 +173,10 @@ export async function runDesignSave(request: DesignSaveRequest): Promise<DesignS
       continue;
     }
     if (step === 'createDraft') {
-      const res = await api(eventDesignUrl(eventId, '/draft'), 'POST', { from: 'current' });
+      const res = await api(eventDesignUrl(eventId, '/draft'), 'POST', {
+        from: 'current',
+        ...(request.publishedId ? { expectedPublishedId: request.publishedId } : {}),
+      });
       if (!res.ok) return refused(step, res, 'Gagal membuat draf desain. Coba lagi.');
       draft = { id: String(res.data.id), versionNo: Number(res.data.versionNo), updatedAt: String(res.data.updatedAt) };
       request.onDraft(draft);

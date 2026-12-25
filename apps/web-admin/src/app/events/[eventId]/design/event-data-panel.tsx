@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { TemplateContentEditor } from '../components/template-content-editor';
+import { normalizeEditableContent, TemplateContentEditor } from '../components/template-content-editor';
 import { formatDateTime } from '../../utils/event-design';
 import type { EventDetail } from '../../utils/load-event-preview-data';
 
@@ -12,7 +12,8 @@ interface EventDataPanelProps {
   onDirtyChange: (dirty: boolean) => void;
 }
 
-const contentKey = (content: EventDetail['content']) => JSON.stringify(content ?? {});
+/** Equal for what the form saved and for what the server then sends back. */
+export const contentKey = (content: EventDetail['content']) => JSON.stringify(normalizeEditableContent(content));
 
 /** The Data panel of the studio when the design of one event is open: the event's own data. */
 export function EventDataPanel({ eventId, detail, onSaved, onDirtyChange }: EventDataPanelProps) {

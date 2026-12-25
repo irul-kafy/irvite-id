@@ -143,6 +143,25 @@ describe('starting a draft', () => {
     expect(state.versions).toHaveLength(2);
   });
 
+  it('refuses a tab that opened an older live version', async () => {
+    const { service, addVersion, state } = setup();
+    addVersion(3, 'ARCHIVED');
+    addVersion(4, 'PUBLISHED');
+    const from = (n: number) =>
+      service.createDraft(
+        EVENT,
+        {
+          from: 'current',
+          expectedPublishedId: state.versions.find((v) => v.versionNo === n)!
+            .id,
+        },
+        OWNER,
+      );
+    await expect(from(3)).rejects.toEqual(conflict());
+    expect(state.versions).toHaveLength(2);
+    await expect(from(4)).resolves.toMatchObject({ versionNo: 5 });
+  });
+
   it('turns a lost race into a conflict', async () => {
     const { service, live, prisma } = setup();
     live();

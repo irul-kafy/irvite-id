@@ -29,8 +29,8 @@ export function versionsToPrune(rows: DesignRow[]): string[] {
  * Deletes the file rows no version uses and returns their storage keys, to check with
  * `deleteUnreferencedFiles` after the commit. Nothing records when a file fell out of
  * use, so it must be old itself and every version must have been untouched for a day
- * before this request (`rowsBefore`): then it has been unused for at least that long and
- * no open studio tab still expects it.
+ * before this request (`rowsBefore`), none of them using it: then it has been unused for
+ * at least that long and no open studio tab still expects it.
  */
 export async function removeUnusedAssets(
   tx: Prisma.TransactionClient,
@@ -40,10 +40,9 @@ export async function removeUnusedAssets(
 ): Promise<string[]> {
   const limit = now.getTime() - UNUSED_FILE_AGE_MS;
   if (rowsBefore.some((row) => row.updatedAt.getTime() > limit)) return [];
+  const rows = [...rowsBefore, ...(await lockDesignVersions(tx, eventId))];
   const used = new Set(
-    (await lockDesignVersions(tx, eventId)).flatMap((row) =>
-      row.assets.map((asset) => asset.assetId),
-    ),
+    rows.flatMap((row) => row.assets.map((asset) => asset.assetId)),
   );
   const unused = (await lockDesignAssets(tx, eventId)).filter(
     (asset) => !used.has(asset.id) && asset.createdAt.getTime() <= limit,
