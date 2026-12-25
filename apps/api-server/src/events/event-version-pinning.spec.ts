@@ -35,7 +35,14 @@ describe('P0 Event Template Version Pinning', () => {
     // Stateful in-memory DB store simulating templates, template_versions, events, invitations
     const templates = new Map<
       string,
-      { id: string; name: string; themeCode: string; status: string; config: unknown }
+      {
+        id: string;
+        name: string;
+        themeCode: string;
+        renderer: string;
+        status: string;
+        config: unknown;
+      }
     >([
       [
         'tpl-1',
@@ -43,6 +50,7 @@ describe('P0 Event Template Version Pinning', () => {
           id: 'tpl-1',
           name: 'Royal Emerald',
           themeCode: 'GENERIC',
+          renderer: 'GENERIC',
           status: 'AVAILABLE',
           config: configV1,
         },
@@ -95,6 +103,7 @@ describe('P0 Event Template Version Pinning', () => {
       }
     >();
 
+    const designs: Array<{ eventId: string; config: unknown; assets: unknown }> = [];
     let eventSeq = 1;
     const prismaMock: Record<string, unknown> = {
       template: {
@@ -126,7 +135,23 @@ describe('P0 Event Template Version Pinning', () => {
           },
         ),
       },
+      $queryRaw: jest.fn(async () => []),
+      eventDesignVersion: {
+        findFirst: jest.fn(
+          async ({ where }: { where: { eventId: string } }) => {
+            const design = designs.find((d) => d.eventId === where.eventId);
+            return design ? { ...design, event: { designAssets: [] } } : null;
+          },
+        ),
+        create: jest.fn(async ({ data }: { data: (typeof designs)[number] }) => {
+          designs.push(data);
+          return data;
+        }),
+      },
       templateVersion: {
+        findMany: jest.fn(async ({ where }: { where: { id: { in: string[] } } }) =>
+          versions.filter((v) => where.id.in.includes(v.id)),
+        ),
         findFirst: jest.fn(
           async ({
             where,
@@ -312,6 +337,10 @@ describe('P0 Event Template Version Pinning', () => {
     });
     const draftEvent = events.get('evt-2')!;
     expect(draftEvent.templateVersionId).toBe('tv-v1');
+    expect(designs).toMatchObject([
+      { eventId: 'evt-1', config: configV1 },
+      { eventId: 'evt-2', config: configV1 },
+    ]);
 
     // 3. Publish v2 as SUPER_ADMIN
     await versionsService.publishVersion('tpl-1', 'tv-v2', {}, {

@@ -71,7 +71,9 @@ function makeTicket(
 
 function makeHarness() {
   const tx = {
+    $queryRaw: jest.fn().mockResolvedValue([]),
     template: {
+      findUnique: jest.fn().mockResolvedValue({ renderer: 'CODED' }),
       findFirst: jest.fn().mockResolvedValue(null),
       create: jest.fn().mockResolvedValue({
         id: 'new-tpl-1',
@@ -102,6 +104,7 @@ function makeHarness() {
       findMany: jest.fn().mockResolvedValue([]),
       findUnique: jest.fn().mockResolvedValue(null),
     },
+    eventDesignAsset: { findMany: jest.fn().mockResolvedValue([]) },
     $transaction: jest.fn().mockImplementation((cb) => cb(tx)),
   };
   let keyCounter = 0;

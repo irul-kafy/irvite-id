@@ -63,7 +63,8 @@ import {
   type OpenPopup,
 } from '../blocks/interaction-handlers';
 import { FOCUSABLE_SELECTOR, focusAfterToggle } from '../blocks/popup-sheet';
-import { galleryMediaPhotos, galleryPhotosFor, gallerySettings } from '../blocks/gallery-model';
+import { defaultGalleryMedia, galleryMediaPhotos, galleryPhotosFor, gallerySettings } from '../blocks/gallery-model';
+import { readGiftAccounts } from '../blocks/gift-accounts';
 import { LazyVideo } from '../blocks/LazyVideo';
 import { fontWeightCss, textStyleCss } from '../blocks/text-style';
 import { resolveWidgetStyle, widgetStyleProps, type WidgetStyleContext } from '../blocks/widget-style';
@@ -851,16 +852,7 @@ export default function GenericTheme({
   };
 
   const rawContent = (event.content || {}) as Record<string, unknown>;
-  const rawGiftAccounts = Array.isArray(rawContent.giftAccounts)
-    ? (rawContent.giftAccounts as Array<Record<string, unknown>>)
-    : [];
-  const customGiftAccounts = rawGiftAccounts
-    .filter((a) => typeof a.bankName === 'string' && a.bankName.trim() && typeof a.accountNumber === 'string' && a.accountNumber.trim())
-    .map((a) => ({
-      bankName: String(a.bankName).trim(),
-      accountNumber: String(a.accountNumber).trim(),
-      accountName: String(a.accountName || a.owner || 'Nama Pemilik').trim(),
-    }));
+  const customGiftAccounts = readGiftAccounts(rawContent.giftAccounts);
   const qrisDescSlot = mediaBySlot?.qris?.[0] || media?.find((m) => m.slot === 'qris');
   const qrisGiftUrl = resolveMediaSrc(qrisDescSlot?.src);
   const partnerOneName = typeof rawContent.partnerOneName === 'string' ? rawContent.partnerOneName.trim() : '';
@@ -1412,8 +1404,7 @@ export default function GenericTheme({
     ) : null;
 
   const renderGallery = () => {
-    const galleryItems =
-      media?.filter((m) => m.type === 'PHOTO' || m.type === 'VIDEO') ?? [];
+    const galleryItems = defaultGalleryMedia(media);
     if (galleryItems.length === 0 && !isPreview) return null;
     return (
       <section className="gt-gallery-wrapper">

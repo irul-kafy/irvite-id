@@ -193,6 +193,14 @@ test('Client Personalization Studio & Draft Submission Contract', async (t) => {
       'Opaline Nocturne must have exactly 5 photo slots (no story photo slot)',
     );
 
+    // Studio templates carry any theme code: only the slots the server stores for them
+    const studioSlots = getTemplatePhotoSlotsConfig('SENJA_DANAU');
+    assert.deepEqual(
+      studioSlots.map((s) => [s.slot, s.maxItems]),
+      [['hero', 1], ['gallery', 6]],
+      'Studio templates must offer hero and gallery only',
+    );
+
     // Verify slugs and aliases with hyphens map accurately
     assert.deepEqual(
       getTemplatePhotoSlotsConfig('ranah-cinta').map((s) => s.slot),

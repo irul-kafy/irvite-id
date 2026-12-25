@@ -22,6 +22,10 @@ test('normalizeConfig', async (t) => {
     assert.ok(config.sections.every((section) => Number.isSafeInteger(section.order)));
     assert.strictEqual(new Set(config.sections.map((section) => section.order)).size, 9);
   });
+  await t.test('no config looks the same as an empty version 1 config (design copies store the latter)', () => {
+    assert.deepStrictEqual(normalizeConfig({ version: 1 }), normalizeConfig(null));
+  });
+
   await t.test('should return default v1 config for null', () => {
     const config = normalizeConfig(null);
     assert.strictEqual(config.version, 1);

@@ -31,10 +31,7 @@ import {
 } from './media-upload-ticket';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { TYPE_SIZE_LIMITS } from './media.constants';
-import {
-  GENERIC_TEMPLATE_DEFINITION,
-  getTemplateDefinition,
-} from '../templates/definitions';
+import { resolveTemplateDefinition } from '../templates/definitions';
 
 @Injectable()
 export class MediaService {
@@ -44,14 +41,6 @@ export class MediaService {
     private readonly prisma: PrismaService,
     private readonly storageService: MediaStorageService,
   ) {}
-
-  private resolveTemplateDefinition(
-    template?: { themeCode: string; renderer: string } | null,
-  ) {
-    return template?.renderer === 'GENERIC'
-      ? GENERIC_TEMPLATE_DEFINITION
-      : getTemplateDefinition(template?.themeCode);
-  }
 
   private async assertEventAccessible(
     eventId: string,
@@ -216,7 +205,7 @@ export class MediaService {
       );
     }
 
-    const definition = this.resolveTemplateDefinition(event.template);
+    const definition = resolveTemplateDefinition(event.template);
 
     if (definition) {
       if (slot !== 'general') {
@@ -596,7 +585,7 @@ export class MediaService {
       }
 
       if (newSlot !== currentMedia.slot) {
-        const definition = this.resolveTemplateDefinition(event.template);
+        const definition = resolveTemplateDefinition(event.template);
         if (definition) {
           if (newSlot !== 'general') {
             const slotDef = definition.mediaSlots.find(

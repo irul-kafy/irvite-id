@@ -14,10 +14,7 @@ import { UpdateTemplateDto } from './dto/update-template.dto';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { validateTemplateConfig } from './utils/config-validator';
 import { assertBlocksAllowed } from './utils/studio-feature-flag';
-import {
-  GENERIC_TEMPLATE_DEFINITION,
-  getTemplateDefinition,
-} from './definitions';
+import { resolveTemplateDefinition } from './definitions';
 import { TEMPLATE_STATUS } from './template-status';
 import {
   APPROVED_TEMPLATE_SEEDS,
@@ -25,11 +22,15 @@ import {
   syncTemplateIdentities,
 } from './sync-templates';
 import { Prisma } from 'database';
-import { BlobNotFoundError } from '@vercel/blob';
 import {
   MediaStorageService,
   StoredObjectNotFoundError,
 } from '../media/media-storage.service';
+import {
+  isObjectNotFoundError,
+  openStoredAsset,
+  type StoredAssetFile,
+} from '../media/stored-asset-file';
 import { detectSignature } from '../media/media-signature';
 import {
   assertManifestAssetDeclarationsMatch,
@@ -54,6 +55,15 @@ import {
 } from './package-template-id';
 import { parseStagedAssetRefs, type StagedAssetRef } from './staged-assets';
 import { mapWithConcurrency } from './utils/map-with-concurrency';
+import {
+  copyDesignForUncopiedEvents,
+  DESIGN_COPY_TX_OPTIONS,
+  lockTemplateRow,
+} from '../event-designs/event-design-copy';
+import {
+  deleteUnreferencedFiles,
+  findReferencedKeys,
+} from '../event-designs/shared-files';
 
 const TOTAL_ASSET_BYTES_MESSAGE = 'template assets exceed 150 MB in total';
 const UPLOAD_UNAVAILABLE_MESSAGE = 'Upload is temporarily unavailable';
@@ -98,23 +108,6 @@ function isStorageKeyUniqueViolation(error: unknown): boolean {
       typeof entry === 'string' &&
       (entry.includes('storage_key') || entry === 'storageKey'),
   );
-}
-
-function isObjectNotFoundError(error: unknown): boolean {
-  if (
-    error instanceof StoredObjectNotFoundError ||
-    error instanceof BlobNotFoundError
-  ) {
-    return true;
-  }
-  if (
-    error &&
-    typeof error === 'object' &&
-    (error as { name?: unknown }).name === 'BlobNotFoundError'
-  ) {
-    return true;
-  }
-  return false;
 }
 
 function assetByteLimit(slot: TemplateAssetSlot, mimeType: string): number {
@@ -350,41 +343,16 @@ export class TemplatesService implements OnModuleInit {
     return secret;
   }
 
-  /** Storage keys among `keys` that a TemplateAsset row already references (any template). */
-  private async findRegisteredKeys(keys: string[]): Promise<Set<string>> {
-    if (keys.length === 0) return new Set();
-    const rows = await this.prisma.templateAsset.findMany({
-      where: { storageKey: { in: keys } },
-      select: { storageKey: true },
-    });
-    const wanted = new Set(keys);
-    return new Set(
-      rows
-        .map((row) => row.storageKey)
-        .filter((key): key is string => wanted.has(key)),
-    );
-  }
-
   /**
-   * Deletes keys created by this request, skipping any key a stored asset references
-   * (for example one registered by a concurrent request). If the check itself fails,
-   * nothing is deleted: an orphan is cheaper than a broken live asset.
+   * Deletes stored files, skipping any key a template or an invitation references
+   * (for example one registered by a concurrent request).
    */
-  private async deleteUnregisteredKeys(keys: string[]): Promise<void> {
-    if (keys.length === 0) return;
-    let registered: Set<string>;
-    try {
-      registered = await this.findRegisteredKeys(keys);
-    } catch (error) {
-      this.logger.warn(
-        `Skipped cleanup of ${keys.length} staged upload(s): ${(error as Error)?.message ?? 'unknown error'}`,
-      );
-      return;
-    }
-    await Promise.allSettled(
-      keys
-        .filter((key) => !registered.has(key))
-        .map((key) => this.storage.deleteFile(key)),
+  private deleteUnregisteredKeys(keys: string[]): Promise<void> {
+    return deleteUnreferencedFiles(
+      this.prisma,
+      this.storage,
+      keys,
+      this.logger,
     );
   }
 
@@ -454,7 +422,7 @@ export class TemplatesService implements OnModuleInit {
 
     // A ticket whose key is already registered is a replay: refuse it and never delete
     // that key, because it belongs to a stored asset.
-    const registeredKeys = await this.findRegisteredKeys(stagedKeys);
+    const registeredKeys = await findReferencedKeys(this.prisma, stagedKeys);
     if (registeredKeys.size > 0 && firstError === undefined) {
       firstError = new BadRequestException(UPLOAD_TICKET_ERROR);
     }
@@ -669,62 +637,33 @@ export class TemplatesService implements OnModuleInit {
     if (!asset) {
       throw new NotFoundException('Template asset not found');
     }
-    await this.prisma.templateAsset.delete({ where: { id: asset.id } });
-    if (asset.slot === 'thumbnail') {
-      await this.prisma.template.update({
-        where: { id: templateId },
-        data: { previewImageUrl: null },
-      });
-    }
-    await this.storage.deleteFile(asset.storageKey).catch(() => undefined);
+    await this.prisma.$transaction(async (tx) => {
+      await lockTemplateRow(tx, templateId);
+      // Existing invitations keep the design they were ordered with
+      await copyDesignForUncopiedEvents(tx, templateId);
+      await tx.templateAsset.delete({ where: { id: asset.id } });
+      if (asset.slot === 'thumbnail') {
+        await tx.template.update({
+          where: { id: templateId },
+          data: { previewImageUrl: null },
+        });
+      }
+    }, DESIGN_COPY_TX_OPTIONS);
+    await this.deleteUnregisteredKeys([asset.storageKey]);
     return { deleted: true, id: asset.id };
   }
 
-  async getAssetFile(assetId: string): Promise<
-    | { storageKey: string; mimeType: string; redirectUrl: string }
-    | {
-        storageKey: string;
-        size: number;
-        mimeType: string;
-        createStream: (range?: {
-          start: number;
-          end: number;
-        }) => ReturnType<MediaStorageService['createReadStream']>;
-      }
-  > {
+  async getAssetFile(assetId: string): Promise<StoredAssetFile> {
     const asset = await this.prisma.templateAsset.findUnique({
       where: { id: assetId },
       select: { storageKey: true, mimeType: true },
     });
     if (!asset) throw new NotFoundException('Template asset not found');
-    const { storageKey } = asset;
-
-    if (this.storage.blobEnabled) {
-      let redirectUrl: string;
-      try {
-        redirectUrl = await this.storage.publicUrl(storageKey);
-      } catch (error) {
-        if (isObjectNotFoundError(error)) {
-          throw new NotFoundException('Template asset file not found');
-        }
-        throw error;
-      }
-      return {
-        storageKey,
-        mimeType: asset.mimeType,
-        redirectUrl,
-      };
-    }
-
-    const stat = await this.storage.getFileStat(storageKey).catch(() => null);
-    if (!stat) throw new NotFoundException('Template asset file not found');
-    return {
-      storageKey,
-      size: stat.size,
-      mimeType: asset.mimeType,
-      createStream: (range?: { start: number; end: number }) =>
-        this.storage.createReadStream(storageKey, range),
-    };
+    return openStoredAsset(
+      this.storage,
+      asset,
+      'Template asset file not found',
+    );
   }
 
   /**
@@ -1012,6 +951,9 @@ export class TemplatesService implements OnModuleInit {
       }
 
       const updated = await this.prisma.$transaction(async (tx) => {
+        await lockTemplateRow(tx, templateId);
+        // Existing invitations keep the design they were ordered with
+        await copyDesignForUncopiedEvents(tx, templateId);
         for (const asset of prepared) {
           const existing = await tx.templateAsset.findUnique({
             where: {
@@ -1056,11 +998,9 @@ export class TemplatesService implements OnModuleInit {
             },
           },
         });
-      });
+      }, DESIGN_COPY_TX_OPTIONS);
 
-      await Promise.allSettled(
-        oldKeysToDelete.map((key) => this.storage.deleteFile(key)),
-      );
+      await this.deleteUnregisteredKeys(oldKeysToDelete);
       return updated;
     } catch (error) {
       await Promise.allSettled(
@@ -1171,17 +1111,10 @@ export class TemplatesService implements OnModuleInit {
         await tx.template.delete({ where: { id } });
       });
 
-      if (this.storage && template.assets.length > 0) {
-        const cleanup = await Promise.allSettled(
-          template.assets.map((asset) =>
-            this.storage.deleteFile(asset.storageKey),
-          ),
+      if (this.storage) {
+        await this.deleteUnregisteredKeys(
+          template.assets.map((asset) => asset.storageKey),
         );
-        if (cleanup.some((result) => result.status === 'rejected')) {
-          this.logger.error(
-            `One or more asset files for template ${id} could not be removed`,
-          );
-        }
       }
 
       return {
@@ -1219,10 +1152,7 @@ export class TemplatesService implements OnModuleInit {
       throw new NotFoundException(`Template with ID ${id} not found`);
     }
 
-    const definition =
-      template.renderer === 'GENERIC'
-        ? GENERIC_TEMPLATE_DEFINITION
-        : getTemplateDefinition(template.themeCode);
+    const definition = resolveTemplateDefinition(template);
     if (!definition) {
       throw new NotFoundException(
         `No structured definition found for template theme "${template.themeCode}"`,

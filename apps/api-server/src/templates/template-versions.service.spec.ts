@@ -49,6 +49,7 @@ describe('TemplateVersionsService (P0 Foundation)', () => {
       updateMany: jest.Mock;
     };
     $transaction: jest.Mock;
+    $queryRaw: jest.Mock;
   };
   let activityLogs: { record: jest.Mock };
 
@@ -68,6 +69,7 @@ describe('TemplateVersionsService (P0 Foundation)', () => {
         updateMany: jest.fn(),
       },
       $transaction: jest.fn(async (cb: (tx: typeof prisma) => unknown) => cb(prisma)),
+      $queryRaw: jest.fn().mockResolvedValue([]),
     };
     activityLogs = { record: jest.fn() };
     service = new TemplateVersionsService(
@@ -374,6 +376,53 @@ describe('TemplateVersionsService (P0 Foundation)', () => {
     expect(rolled.changelog).toBe('Rollback to v1');
     expect(prisma.templateVersion.update).not.toHaveBeenCalled();
   });
+
+  it.each(['publishVersion', 'rollbackToVersion'] as const)(
+    '%s locks the template row before touching its versions, like a studio order does',
+    async (method) => {
+      const locked: string[] = [];
+      prisma.$queryRaw.mockImplementation(
+        async (sql: TemplateStringsArray, id: string) => {
+          locked.push(`${sql.join('?')} ${id}`);
+          return [];
+        },
+      );
+      prisma.templateVersion.findFirst.mockResolvedValue({
+        id: 'tv-2',
+        templateId: 'tpl-1',
+        versionNo: 2,
+        status:
+          method === 'publishVersion'
+            ? TemplateVersionStatus.DRAFT
+            : TemplateVersionStatus.ARCHIVED,
+        config: makeValidConfig('#19382C'),
+      });
+      const lockedAt: number[] = [];
+      const track = (value: unknown) => async () => {
+        lockedAt.push(locked.length);
+        return value;
+      };
+      prisma.templateVersion.aggregate.mockImplementation(
+        track({ _max: { versionNo: 2 } }),
+      );
+      prisma.templateVersion.updateMany.mockImplementation(track({ count: 1 }));
+      prisma.templateVersion.update.mockImplementation(track({ id: 'tv-2' }));
+      prisma.templateVersion.create.mockImplementation(track({ id: 'tv-3' }));
+
+      await service[method](
+        'tpl-1',
+        'tv-2',
+        {},
+        { id: 'sa-1', email: 'sa@irvite.id', role: Role.SUPER_ADMIN },
+      );
+
+      expect(locked).toEqual([
+        expect.stringMatching(/FROM templates WHERE id = \? FOR UPDATE tpl-1/),
+      ]);
+      expect(lockedAt.length).toBeGreaterThan(0);
+      expect(lockedAt.every((n) => n === 1)).toBe(true);
+    },
+  );
 
   it('race test: concurrent saveDraft calls with identical expectedUpdatedAt allow only one winner and reject loser with 409', async () => {
     const initialStamp = new Date('2026-12-06T12:00:00.000Z');

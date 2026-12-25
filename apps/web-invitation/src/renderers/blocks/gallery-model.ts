@@ -123,6 +123,16 @@ export function galleryMediaPhotos<T extends MediaItem>(
 }
 
 /**
+ * Media for the gallery section without a chosen layout: every photo and video,
+ * except the main photo and the QRIS code, which have their own place.
+ */
+export function defaultGalleryMedia<T extends MediaItem>(media: readonly T[] | undefined): T[] {
+  return (media ?? []).filter(
+    (m) => (m.type === 'PHOTO' || m.type === 'VIDEO') && m.slot !== 'hero' && m.slot !== 'qris',
+  );
+}
+
+/**
  * Photos to show. Preview: template sample images by order (unresolvable dropped).
  * Real invitation: the event's gallery photos (`galleryMediaPhotos`) through `/api-proxy`.
  */

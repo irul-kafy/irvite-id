@@ -14,7 +14,6 @@ import {
   Res,
   Header,
   Headers,
-  HttpStatus,
   ForbiddenException,
 } from '@nestjs/common';
 import { AnyFilesInterceptor } from '@nestjs/platform-express';
@@ -30,10 +29,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { Role } from 'database';
-import {
-  parseSingleByteRange,
-  RangeNotSatisfiableError,
-} from '../media/media-stream-range';
+import { sendStoredAsset } from '../media/stored-asset-file';
 import { isJsonMediaType, UploadSizeGuard } from './guards/upload-size.guard';
 
 // Multer counts files and fields together as parts.
@@ -110,50 +106,7 @@ export class TemplatesController {
       throw error;
     }
 
-    if ('redirectUrl' in asset) {
-      response.setHeader('Cache-Control', 'public, max-age=86400');
-      response.setHeader('Location', asset.redirectUrl);
-      response.status(HttpStatus.FOUND);
-      return response.end();
-    }
-
-    response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-    response.setHeader('Accept-Ranges', 'bytes');
-
-    let range: { start: number; end: number } | null;
-    try {
-      range = parseSingleByteRange(rangeHeader, asset.size);
-    } catch (error) {
-      if (error instanceof RangeNotSatisfiableError) {
-        // An error answer must not be cached as the immutable asset.
-        response.setHeader('Cache-Control', 'no-store');
-        response.setHeader('Content-Range', `bytes */${asset.size}`);
-        response.status(HttpStatus.REQUESTED_RANGE_NOT_SATISFIABLE);
-        return response.end();
-      }
-      throw error;
-    }
-
-    response.type(asset.mimeType);
-    if (range) {
-      response.status(HttpStatus.PARTIAL_CONTENT);
-      response.setHeader(
-        'Content-Range',
-        `bytes ${range.start}-${range.end}/${asset.size}`,
-      );
-      response.setHeader('Content-Length', String(range.end - range.start + 1));
-    } else {
-      response.status(HttpStatus.OK);
-      response.setHeader('Content-Length', String(asset.size));
-    }
-    // Express routes HEAD to this GET handler: headers only, no file opened.
-    if (response.req?.method === 'HEAD') return response.end();
-
-    const stream = asset.createStream(range ?? undefined);
-    stream.once('error', () => response.destroy());
-    // An aborted request (e.g. Safari seeking) must release the descriptor.
-    response.once('close', () => stream.destroy());
-    return stream.pipe(response);
+    return sendStoredAsset(response, asset, rangeHeader);
   }
 
   @Roles(Role.SUPER_ADMIN, Role.ADMIN, Role.TEMPLATE_EDITOR)

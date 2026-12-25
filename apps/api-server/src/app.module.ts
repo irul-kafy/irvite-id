@@ -14,6 +14,7 @@ import { AuthModule } from './auth/auth.module';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 import { RolesGuard } from './auth/guards/roles.guard';
 import { DatabaseModule } from './database/database.module';
+import { EventDesignsModule } from './event-designs/event-designs.module';
 import { EventsModule } from './events/events.module';
 import { GuestsModule } from './guests/guests.module';
 import { InvitationsModule } from './invitations/invitations.module';
@@ -55,6 +56,7 @@ import { RequestIdMiddleware } from './common/request-id.middleware';
     UsersModule,
     TemplatesModule,
     EventsModule,
+    EventDesignsModule,
     GuestsModule,
     InvitationsModule,
     AttendanceModule,

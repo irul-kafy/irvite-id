@@ -17,9 +17,13 @@ import { Role, Prisma, InvitationStatus } from 'database';
 import * as crypto from 'crypto';
 
 import { PublicInvitationAccessService } from './public-invitation-access.service';
+import { resolvePublicTemplate } from '../event-designs/active-design';
 import { validateEventContent } from '../templates/definitions';
 import { mapRsvpStatus } from './public-invitation-rsvp';
-import { stripPublicDraftTag } from '../events/events.service';
+import {
+  publicEventDescription,
+  stripPublicDraftTag,
+} from '../events/events.service';
 import { isBotUserAgent } from './crawler-detector';
 import { isOrderQrCheckInEnabled } from '../orders/packages';
 
@@ -322,6 +326,7 @@ export class InvitationsService {
         } | null;
         template: {
           themeCode: string;
+          renderer?: string;
           config: unknown;
           assets?: Array<{
             id: string;
@@ -373,6 +378,7 @@ export class InvitationsService {
               template: {
                 select: {
                   themeCode: true,
+                  renderer: true,
                   config: true,
                   assets: {
                     select: {
@@ -426,6 +432,7 @@ export class InvitationsService {
                 template: {
                   select: {
                     themeCode: true,
+                    renderer: true,
                     config: true,
                     assets: {
                       select: {
@@ -512,7 +519,7 @@ export class InvitationsService {
       try {
         publicContent = validateEventContent(
           invitation.event.content,
-          invitation.event.template?.themeCode,
+          invitation.event.template,
         );
       } catch {
         // Fail closed: do not expose malformed or unvalidated content publicly
@@ -520,7 +527,11 @@ export class InvitationsService {
       }
     }
 
-    const [wishesCount, wishesList] = await Promise.all([
+    const [template, wishesCount, wishesList] = await Promise.all([
+      resolvePublicTemplate(this.prisma, this.logger, {
+        ...invitation.event,
+        id: context.eventId,
+      }),
       this.prisma.wish
         ? this.prisma.wish.count({ where: { eventId: context.eventId } })
         : Promise.resolve(0),
@@ -551,32 +562,13 @@ export class InvitationsService {
       event: {
         title:
           stripPublicDraftTag(invitation.event.title) || invitation.event.title,
-        description: invitation.event.description,
+        description: publicEventDescription(invitation.event.description),
         eventDate: invitation.event.eventDate,
         locationDetails: invitation.event.locationDetails,
         content: publicContent,
         qrCheckInEnabled: isOrderQrCheckInEnabled(invitation.event.order),
       },
-      template: invitation.event.template
-        ? {
-            themeCode: invitation.event.template.themeCode,
-            config:
-              invitation.event.templateVersionId !== null &&
-              invitation.event.templateVersionId !== undefined
-                ? (invitation.event.templateVersion?.config ?? null)
-                : invitation.event.template.config,
-            ...(invitation.event.template.assets?.length
-              ? {
-                  assets: invitation.event.template.assets.map((asset) => ({
-                    slot: asset.slot,
-                    mimeType: asset.mimeType,
-                    order: asset.order,
-                    src: `/templates/assets/${asset.id}/file`,
-                  })),
-                }
-              : {}),
-          }
-        : null,
+      template,
       media: mediaDescriptors,
       mediaBySlot,
       rsvp: {

@@ -566,15 +566,19 @@ const builtInDefinitions: Record<string, TemplateDefinition> = {
 
 const customDefinitions: Record<string, TemplateDefinition> = {};
 
+/** Every studio template (renderer GENERIC) takes the same content: Aetheria's fields and limits. */
 export const GENERIC_TEMPLATE_DEFINITION: TemplateDefinition = {
   themeCode: 'GENERIC',
   schemaVersion: 1,
-  contentFields: [],
+  contentFields: AETHERIA_DEFINITION.contentFields.map((field) =>
+    // Empty means Asia/Jakarta
+    field.key === 'timeZone' ? { ...field, required: false } : field,
+  ),
   mediaSlots: [
     {
       key: 'hero',
       label: 'Foto Utama',
-      mediaType: 'THUMBNAIL',
+      mediaType: 'PHOTO',
       multiple: false,
       maxItems: 1,
       maxSizeBytes: 5 * 1024 * 1024,
@@ -584,7 +588,15 @@ export const GENERIC_TEMPLATE_DEFINITION: TemplateDefinition = {
       label: 'Galeri Foto',
       mediaType: 'PHOTO',
       multiple: true,
-      maxItems: 6,
+      maxItems: 24,
+      maxSizeBytes: 5 * 1024 * 1024,
+    },
+    {
+      key: 'qris',
+      label: 'Barcode QRIS Amplop Digital (Opsional)',
+      mediaType: 'PHOTO',
+      multiple: false,
+      maxItems: 1,
       maxSizeBytes: 5 * 1024 * 1024,
     },
     {
@@ -604,6 +616,22 @@ export function getTemplateDefinition(
   if (!themeCode) return undefined;
   const upper = themeCode.trim().toUpperCase();
   return customDefinitions[upper] || builtInDefinitions[upper];
+}
+
+export type TemplateRef = { themeCode: string; renderer?: string | null };
+
+/**
+ * The definition an event's content and media follow. Studio templates carry any
+ * theme code, so the renderer decides for them; coded templates go by theme code.
+ */
+export function resolveTemplateDefinition(
+  template: TemplateRef | string | null | undefined,
+): TemplateDefinition | undefined {
+  if (!template) return undefined;
+  if (typeof template === 'string') return getTemplateDefinition(template);
+  return template.renderer === 'GENERIC'
+    ? GENERIC_TEMPLATE_DEFINITION
+    : getTemplateDefinition(template.themeCode);
 }
 
 export function hasTemplateDefinition(
