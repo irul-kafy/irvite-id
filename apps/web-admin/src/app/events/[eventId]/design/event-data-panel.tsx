@@ -48,6 +48,7 @@ export function EventDataPanel({ eventId, detail, onSaved, onDirtyChange }: Even
         key={form.round}
         eventId={eventId}
         templateId={detail.templateId}
+        usesOwnDesign={detail.usesOwnDesign}
         initialContent={detail.content}
         saveLabel="Simpan data"
         onDirtyChange={(next) => {

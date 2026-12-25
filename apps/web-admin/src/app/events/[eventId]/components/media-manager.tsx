@@ -2,10 +2,13 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { MediaSlotCard, MediaSlotDefinition, MediaItem } from './media-slot-card';
+import { contentDefinitionUrl } from '../../utils/event-design';
 
 interface MediaManagerProps {
   eventId: string;
   templateId?: string | null;
+  /** The event has no template but a design of its own. */
+  usesOwnDesign?: boolean;
 }
 
 /**
@@ -35,7 +38,8 @@ export async function fetchAllEventMedia(eventId: string): Promise<MediaItem[]> 
   return allMedia;
 }
 
-export function MediaManager({ eventId, templateId }: MediaManagerProps) {
+export function MediaManager({ eventId, templateId, usesOwnDesign }: MediaManagerProps) {
+  const definitionUrl = contentDefinitionUrl(eventId, templateId, usesOwnDesign);
   const [slots, setSlots] = useState<MediaSlotDefinition[]>([]);
   const [mediaList, setMediaList] = useState<MediaItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -44,14 +48,14 @@ export function MediaManager({ eventId, templateId }: MediaManagerProps) {
 
   // Load slots from template definition
   const loadDefinition = useCallback(async () => {
-    if (!templateId) {
+    if (!definitionUrl) {
       setSlots([]);
       setUnsupported(false);
       return;
     }
 
     try {
-      const res = await fetch(`/api/templates/${templateId}/definition`);
+      const res = await fetch(definitionUrl);
       if (res.status === 404) {
         setUnsupported(true);
         return;
@@ -65,7 +69,7 @@ export function MediaManager({ eventId, templateId }: MediaManagerProps) {
     } catch (err: unknown) {
       setErrorMessage(err instanceof Error ? err.message : 'Kesalahan memuat slot media');
     }
-  }, [templateId]);
+  }, [definitionUrl]);
 
   // Load all media records with pagination
   const loadMedia = useCallback(async () => {
@@ -95,7 +99,7 @@ export function MediaManager({ eventId, templateId }: MediaManagerProps) {
     };
   }, [loadDefinition, loadMedia]);
 
-  if (!templateId) {
+  if (!definitionUrl) {
     return (
       <div className="card">
         <div className="card-body" style={{ textAlign: 'center', padding: '3rem 1.5rem' }}>

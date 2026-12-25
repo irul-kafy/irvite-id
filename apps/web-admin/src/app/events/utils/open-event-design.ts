@@ -36,6 +36,12 @@ export async function openEventDesign(eventId: string, fetchFn: FetchFn): Promis
     const flags = flagRes.ok ? ((await flagRes.json()) as { templateStudioV2?: boolean }) : {};
     if (!flags.templateStudioV2) return { status: 'refused', message: STUDIO_OFF_MESSAGE };
 
+    if (!view.published && !view.draft && !view.legacy) {
+      return {
+        status: 'refused',
+        message: 'Acara ini belum punya desain. Pilih dulu lewat Ganti desain di tab Desain.',
+      };
+    }
     if (!view.published && !view.draft) {
       const created = await fetchFn(eventDesignUrl(eventId, '/draft'), {
         method: 'POST',

@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { ContentFieldDefinition, ContentFieldRenderer } from './content-field-renderer';
 import { GiftAccountsEditor, GiftAccountItem } from './gift-accounts-editor';
 import { RepeaterEditor } from './repeater-editor';
+import { contentDefinitionUrl } from '../../utils/event-design';
 
 interface TemplateDefinitionResponse {
   templateId: string;
@@ -16,6 +17,8 @@ interface TemplateDefinitionResponse {
 interface TemplateContentEditorProps {
   eventId: string;
   templateId?: string | null;
+  /** The event has no template but a design of its own. */
+  usesOwnDesign?: boolean;
   initialContent?: Record<string, unknown> | null;
   onContentSaved?: (savedContent: Record<string, unknown> | null) => void;
   /** Set in the studio: this label on the save button, and only the form without the tab's header. */
@@ -217,13 +220,15 @@ export function ContentSaveBar({ dirty, saving, onSave, saveLabel = 'Simpan Kont
 export function TemplateContentEditor({
   eventId,
   templateId,
+  usesOwnDesign,
   initialContent,
   onContentSaved,
   saveLabel,
   onDirtyChange,
 }: TemplateContentEditorProps) {
+  const definitionUrl = contentDefinitionUrl(eventId, templateId, usesOwnDesign);
   const [definition, setDefinition] = useState<TemplateDefinitionResponse | null>(null);
-  const [loadingDef, setLoadingDef] = useState(Boolean(templateId));
+  const [loadingDef, setLoadingDef] = useState(Boolean(definitionUrl));
   const [unsupportedTemplate, setUnsupportedTemplate] = useState(false);
   const [defError, setDefError] = useState<string | null>(null);
 
@@ -238,9 +243,9 @@ export function TemplateContentEditor({
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Fetch definition when templateId changes
+  // Fetch the definition when the event's template changes
   useEffect(() => {
-    if (!templateId) return;
+    if (!definitionUrl) return;
 
     let isMounted = true;
     const fetchDef = async () => {
@@ -249,7 +254,7 @@ export function TemplateContentEditor({
       setUnsupportedTemplate(false);
 
       try {
-        const res = await fetch(`/api/templates/${templateId}/definition`);
+        const res = await fetch(definitionUrl);
         if (!isMounted) return;
         if (res.status === 404) {
           setUnsupportedTemplate(true);
@@ -275,7 +280,7 @@ export function TemplateContentEditor({
     return () => {
       isMounted = false;
     };
-  }, [templateId]);
+  }, [definitionUrl]);
 
   // Handle individual field updates
   const handleFieldChange = useCallback((key: string, val: unknown) => {
@@ -385,7 +390,7 @@ export function TemplateContentEditor({
   };
 
   // Early returns for template state
-  if (!templateId) {
+  if (!definitionUrl) {
     return (
       <div className="card">
         <div className="card-body" style={{ textAlign: 'center', padding: '3rem 1.5rem' }}>

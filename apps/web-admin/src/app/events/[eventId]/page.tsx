@@ -79,6 +79,7 @@ interface EventData {
   id: string;
   userId: string;
   templateId?: string | null;
+  usesOwnDesign?: boolean;
   title: string;
   slug: string;
   canonicalUrl?: string | null;
@@ -894,7 +895,11 @@ export default function EventDetailPage({
                     Template Digunakan
                   </span>
                   <div className="mt-1" style={{ color: 'var(--text-primary)', fontWeight: 500, fontSize: '0.9375rem' }}>
-                    {templateName || (event.templateId ? 'Template Kustom' : 'Tema Standar (Default)')}
+                    {templateName || (event.templateId
+                      ? 'Template Kustom'
+                      : event.usesOwnDesign
+                        ? 'Desain sendiri (tanpa template)'
+                        : 'Tema Standar (Default)')}
                   </div>
                 </div>
 
@@ -1608,13 +1613,19 @@ export default function EventDetailPage({
       )}
 
       {/* TAB 1B: DESIGN OF THIS EVENT */}
-      {activeTab === 'design' && <EventDesignTab eventId={event.id} />}
+      {activeTab === 'design' && (
+        <EventDesignTab
+          eventId={event.id}
+          onChanged={() => setEvent((prev) => (prev ? { ...prev, usesOwnDesign: !prev.templateId } : prev))}
+        />
+      )}
 
       {/* TAB 2: TEMPLATE CONTENT */}
       {activeTab === 'content' && (
         <TemplateContentEditor
           eventId={event.id}
           templateId={event.templateId}
+          usesOwnDesign={event.usesOwnDesign}
           initialContent={event.content}
           onContentSaved={(saved) => {
             setEvent((prev) => (prev ? { ...prev, content: saved } : prev));
@@ -1627,6 +1638,7 @@ export default function EventDetailPage({
         <MediaManager
           eventId={event.id}
           templateId={event.templateId}
+          usesOwnDesign={event.usesOwnDesign}
         />
       )}
 
@@ -1653,7 +1665,7 @@ export default function EventDetailPage({
           status={event.status}
           slug={event.slug}
           canonicalUrl={event.canonicalUrl}
-          hasTemplate={Boolean(event.templateId)}
+          hasTemplate={Boolean(event.templateId || event.usesOwnDesign)}
           hasContent={Boolean(event.content && Object.keys(event.content).length > 0)}
         />
       )}

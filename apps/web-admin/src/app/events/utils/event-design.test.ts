@@ -7,6 +7,8 @@ import { VERSION_CONFLICT_MESSAGE } from '../../templates/utils/studio-versions'
 import { createPresetConfig, getPresetIds } from '../../templates/utils/template-studio-model';
 import { loadLiveDesign } from './load-live-design';
 import {
+  changeDesign,
+  contentDefinitionUrl,
   assetListChanged,
   currentAssetList,
   designErrorMessage,
@@ -19,6 +21,8 @@ import {
   runDesignSave,
   STUDIO_OFF_MESSAGE,
   type EventDesignView,
+  studioTemplates,
+  type DesignSourceView,
 } from './event-design';
 
 const blob = new Blob(['x']);
@@ -222,12 +226,17 @@ const version = (versionNo: number, extra = {}) => ({
   assets: [],
   ...extra,
 });
+const SENJA: DesignSourceView = { kind: 'template', templateId: 't', templateName: 'Senja Danau' };
+const BLANK: DesignSourceView = { kind: 'blank', templateId: null, templateName: null };
+const NONE: DesignSourceView = { ...BLANK, kind: 'none' };
+const draftOf = (source: DesignSourceView, changed = true) => ({ ...version(4), changed, source });
 const view = (extra: Partial<EventDesignView> = {}): EventDesignView => ({
   eventStatus: 'PUBLISHED',
   lock: null,
-  origin: { templateId: 't', templateName: 'Senja Danau' },
+  origin: SENJA,
   published: version(3),
   draft: null,
+  originDesign: null,
   legacy: null,
   ...extra,
 });
@@ -238,13 +247,14 @@ test('the design tab says where the design comes from and what guests see', () =
     live: 'Tayang: versi 3 · 25 Des 2026, 14.10',
     draft: null,
     canEdit: true,
+    canChange: true,
     notice: null,
   });
   assert.equal(
-    designSummary(view({ draft: { ...version(4), changed: true } })).draft,
+    designSummary(view({ draft: draftOf(SENJA) })).draft,
     'Draf: ada perubahan yang belum ditayangkan',
   );
-  assert.equal(designSummary(view({ draft: { ...version(4), changed: false } })).draft, null);
+  assert.equal(designSummary(view({ draft: draftOf(SENJA, false) })).draft, null);
 });
 
 test('an event that still follows its template says so', () => {
@@ -253,23 +263,88 @@ test('an event that still follows its template says so', () => {
   assert.equal(summary.canEdit, true);
 });
 
-test('coded, deleted and archived origins cannot be edited', () => {
-  const coded = designSummary(view({ lock: 'CODED_TEMPLATE', published: null, origin: { templateId: 't', templateName: 'Ivory' } }));
+test('coded templates and archived events cannot be edited', () => {
+  const coded = designSummary(view({ lock: 'CODED_TEMPLATE', published: null, origin: { ...SENJA, templateName: 'Ivory' } }));
   assert.equal(coded.origin, 'Asal: Ivory (template bawaan)');
   assert.equal(coded.canEdit, false);
+  assert.equal(coded.canChange, false);
   assert.equal(coded.notice, 'Template ini tidak bisa diedit di studio.');
-  const none = { templateId: null, templateName: null };
-  assert.equal(designSummary(view({ lock: 'NO_TEMPLATE', origin: none })).origin, 'Asal: template sudah dihapus');
-  assert.equal(
-    designSummary(view({ lock: 'NO_TEMPLATE', origin: none, published: null })).origin,
-    'Asal: belum memilih template',
-  );
   assert.equal(designSummary(view({ lock: 'ARCHIVED' })).canEdit, false);
+});
+
+test('a design from nothing, a deleted template and an event without a design are told apart', () => {
+  const origin = (source: DesignSourceView) => designSummary(view({ origin: source })).origin;
+  assert.equal(origin(BLANK), 'Asal: mulai dari kosong');
+  assert.equal(origin({ ...SENJA, templateName: null }), 'Asal: template sudah dihapus');
+  const none = designSummary(view({ origin: NONE, published: null }));
+  assert.deepEqual(none, {
+    origin: 'Asal: belum memilih template',
+    live: 'Tayang: belum ada desain',
+    draft: null,
+    canEdit: false,
+    canChange: true,
+    notice: 'Pilih template studio atau mulai dari kosong lewat Ganti desain.',
+  });
+  assert.equal(designSummary(view({ origin: NONE, published: null, draft: draftOf(BLANK) })).canEdit, true);
+});
+
+test('a draft from somewhere else is named', () => {
+  const draft = (source: DesignSourceView) => designSummary(view({ draft: draftOf(source) })).draft;
+  assert.equal(draft({ ...SENJA, templateId: 'k', templateName: 'Kebun Pagi' }), 'Draf: desain baru dari Kebun Pagi, belum ditayangkan');
+  assert.equal(draft(BLANK), 'Draf: desain baru dari kosong, belum ditayangkan');
+  assert.equal(draft({ ...SENJA, templateId: 'x', templateName: null }), 'Draf: desain baru, belum ditayangkan');
+});
+
+test('only available studio templates are offered', () => {
+  const row = { id: 'a', name: 'Senja', renderer: 'GENERIC', status: 'AVAILABLE', previewImageUrl: '/templates/assets/11111111-1111-4111-8111-111111111111/file' };
+  assert.deepEqual(
+    studioTemplates([row, { ...row, id: 'b', status: 'HIDDEN' }, { ...row, id: 'c', renderer: 'CODED' }, { ...row, id: 'd', previewImageUrl: null }]),
+    [
+      { id: 'a', name: 'Senja', image: '/api/template-assets/11111111-1111-4111-8111-111111111111' },
+      { id: 'd', name: 'Senja', image: null },
+    ],
+  );
+});
+
+test('changing the design only fills the draft', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const template = { kind: 'template', id: 'k', name: 'Kebun Pagi' } as const;
+  const ok = fakeApi([{ status: 201 }, { status: 201 }]);
+  assert.deepEqual(await changeDesign('e', template, draftOf(SENJA), ok.api), {
+    ok: true,
+    message: 'Kebun Pagi sudah masuk ke draf. Tamu tetap melihat desain lama sampai draf ini ditayangkan.',
+  });
+  assert.equal(
+    (await changeDesign('e', { kind: 'blank' }, null, ok.api)).message,
+    'Desain kosong sudah masuk ke draf. Tamu tetap melihat desain lama sampai draf ini ditayangkan.',
+  );
+  assert.deepEqual(ok.calls[0], {
+    url: '/api/events/e/design/draft',
+    method: 'POST',
+    body: { from: 'template', templateId: 'k', expectedUpdatedAt: 't4' },
+  });
+  const blank = ok.calls[1].body as { from: string; config: { blocks: unknown[]; renderRevision: number } };
+  assert.equal(blank.from, 'blank');
+  assert.equal(blank.config.renderRevision, 2);
+  assert.ok(blank.config.blocks.length > 0);
+  assert.equal('expectedUpdatedAt' in blank, false);
+
+  const message = async (status: number, data: Record<string, unknown>) =>
+    (await changeDesign('e', template, null, fakeApi([{ status, data }]).api)).message;
+  assert.match(await message(409, { code: 'VERSION_CONFLICT' }), /baru saja diubah di tab/);
+  assert.equal(await message(400, { message: 'Template ini tidak tersedia.' }), 'Template ini tidak tersedia.');
+  assert.equal(await message(500, { message: 'Internal server error' }), 'Desain gagal diganti. Coba lagi.');
+});
+
+test('an event without a template takes its content fields from its own design', () => {
+  assert.equal(contentDefinitionUrl('e', 't', false), '/api/templates/t/definition');
+  assert.equal(contentDefinitionUrl('e', null, true), '/api/events/e/design/definition');
+  assert.equal(contentDefinitionUrl('e', null, false), null);
 });
 
 test('restoring copies an old version into the draft', async (t) => {
   t.mock.method(console, 'error', () => {});
-  const draft = { ...version(4), changed: true };
+  const draft = draftOf(SENJA);
   const ok = fakeApi([{ status: 201, data: { id: 'd' } }]);
   assert.deepEqual(await restoreDesignVersion('e', { id: 'v1', versionNo: 1 }, draft, ok.api), {
     ok: true,

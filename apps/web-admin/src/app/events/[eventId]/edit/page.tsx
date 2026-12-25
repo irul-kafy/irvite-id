@@ -61,6 +61,7 @@ export default function EditEventPage({
   const [copied, setCopied] = useState(false);
   const [templates, setTemplates] = useState<TemplateOption[]>([]);
   const [initialTemplateId, setInitialTemplateId] = useState('');
+  const [usesOwnDesign, setUsesOwnDesign] = useState(false);
 
   const [formData, setFormData] = useState({
     title: '',
@@ -104,6 +105,7 @@ export default function EditEventPage({
 
         const loadedTplId = eventData.templateId || '';
         setInitialTemplateId(loadedTplId);
+        setUsesOwnDesign(eventData.usesOwnDesign === true);
 
         setFormData({
           title: eventData.title || '',
@@ -551,7 +553,7 @@ export default function EditEventPage({
                 value={formData.templateId}
                 onChange={(e) => setFormData({ ...formData, templateId: e.target.value })}
               >
-                <option value="">-- Gunakan Template Standar (Default) --</option>
+                <option value="">{usesOwnDesign ? '-- Desain sendiri (tanpa template) --' : '-- Gunakan Template Standar (Default) --'}</option>
                 {selectableTemplates.map((tpl) => (
                   <option key={tpl.id} value={tpl.id}>
                     {tpl.name} {tpl.themeCode ? `(${tpl.themeCode})` : ''}{tpl.status && tpl.status !== 'AVAILABLE' ? ` [${tpl.status} - Saat ini digunakan]` : ''}
