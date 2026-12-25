@@ -180,7 +180,7 @@ F1 menjadi syarat F2, dan F2 menjadi syarat F3. F4 hanya butuh F1.
 1. User mencadangkan database, lalu menjalankan migrasi F1. Migrasi hanya menambah dua tabel, jadi kode lama tetap berjalan.
 2. Setelah migrasi terbukti berhasil, PR F1 di-merge. **Urutan ini wajib**, karena `main` langsung tayang dan build tidak menjalankan migrasi.
 3. F2, F3, dan F4 tidak butuh migrasi baru.
-4. Kalau kode harus dikembalikan, tabel baru dibiarkan. Acara dari template kembali memakai versi template yang dikunci. Setelah F2, desain yang sudah diedit tidak tampil selama kode lama aktif, tetapi datanya tetap ada.
+4. Kalau kode harus dikembalikan, tabel baru dibiarkan. Selama kode lama aktif, foto template studio tidak boleh diganti atau dihapus dan template acara tidak boleh diganti, karena kode lama menghapus berkas tanpa memeriksa salinan milik acara. Acara dari template kembali memakai versi template yang dikunci. Setelah F2, desain yang sudah diedit tidak tampil selama kode lama aktif, tetapi datanya tetap ada.
 
 Claude tidak menyentuh database production. Perintah lengkap diberikan saat F1 siap.
 
