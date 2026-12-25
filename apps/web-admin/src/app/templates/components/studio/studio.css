@@ -1117,7 +1117,9 @@
   vertical-align: 1px;
 }
 
+/* inline-block: the words after the mark may start on the next line instead of running under the buttons. */
 .sx-blist__mark {
+  display: inline-block;
   margin-right: 6px;
   padding: 0 6px;
   border-radius: 999px;

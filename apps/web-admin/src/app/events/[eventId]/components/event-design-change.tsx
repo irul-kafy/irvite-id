@@ -31,7 +31,7 @@ const PICTURE: React.CSSProperties = {
   placeItems: 'center',
   textAlign: 'center',
   borderRadius: 'var(--radius-sm)',
-  background: 'var(--admin-surface-inset)',
+  background: 'var(--admin-surface-hover)',
 };
 
 interface EventDesignChangeProps {
@@ -120,7 +120,14 @@ export function EventDesignChange({ eventId, view, onChanged }: EventDesignChang
             style={{ margin: 0, color: message.ok ? 'var(--status-success)' : 'var(--status-danger)' }}
           >
             {message.text}{' '}
-            {message.ok && <Link href={`/events/${encodeURIComponent(eventId)}/design`}>Buka di studio</Link>}
+            {message.ok && (
+              <Link
+                href={`/events/${encodeURIComponent(eventId)}/design`}
+                style={{ textDecoration: 'underline', fontWeight: 600 }}
+              >
+                Buka di studio
+              </Link>
+            )}
           </p>
         )}
         {loadFailed && (
