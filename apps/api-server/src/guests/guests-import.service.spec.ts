@@ -37,9 +37,19 @@ describe('GuestsImportService', () => {
       invitationCreateMany?: jest.Mock;
     } = {},
   ) => ({
-    $queryRaw: jest.fn().mockResolvedValue([{ id: 'order-1' }]),
+    // The locked guest read returns one row per guest; the other raw query is
+    // the order lock.
+    $queryRaw: jest.fn().mockImplementation((sql: TemplateStringsArray) =>
+      Promise.resolve(
+        sql.join('?').includes('FROM guests')
+          ? Array.from({ length: overrides.existingCount ?? 0 }, (_, i) => ({
+              id: `g-${i}`,
+            }))
+          : [{ id: 'order-1' }],
+      ),
+    ),
     guest: {
-      count: jest.fn().mockResolvedValue(overrides.existingCount ?? 0),
+      count: jest.fn(),
       createMany:
         overrides.guestCreateMany ??
         jest
@@ -591,15 +601,17 @@ describe('GuestsImportService', () => {
       ).rejects.toThrow(/Impor melebihi batas kapasitas tamu/);
 
       expect(txs).toHaveLength(1); // no per-row fallback for a quota failure
-      expect(txs[0].$queryRaw).toHaveBeenCalledTimes(1);
-      expect(txs[0].guest.count).toHaveBeenCalledWith({
-        where: { eventId: 'ev-1' },
-      });
-      expect(txs[0].guest.createMany).not.toHaveBeenCalled();
-      // the lock is taken before the recount and the insert
-      expect(txs[0].$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
-        txs[0].guest.count.mock.invocationCallOrder[0],
+      // the lock is taken before the recount, and the recount is a locking read
+      const statements = txs[0].$queryRaw.mock.calls.map(
+        ([sql]: [TemplateStringsArray]) => sql.join('?'),
       );
+      expect(statements).toEqual([
+        expect.stringMatching(/FROM orders .*FOR UPDATE$/s),
+        expect.stringMatching(/FROM guests .*FOR UPDATE$/s),
+      ]);
+      // A plain count would read the snapshot from before the lock on TiDB.
+      expect(txs[0].guest.count).not.toHaveBeenCalled();
+      expect(txs[0].guest.createMany).not.toHaveBeenCalled();
     });
 
     it('allows a chunk that fits exactly under the lock and skips the lock when the package has no cap', async () => {
@@ -617,7 +629,7 @@ describe('GuestsImportService', () => {
         rows: buildRows(10),
       });
       expect(ok.importedCount).toBe(10);
-      expect(txs[0].$queryRaw).toHaveBeenCalledTimes(1);
+      expect(txs[0].$queryRaw).toHaveBeenCalledTimes(2);
 
       mockPrisma.order.findUnique.mockResolvedValue(null);
       txs.length = 0;
