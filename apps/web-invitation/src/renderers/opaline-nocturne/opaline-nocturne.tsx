@@ -4,7 +4,8 @@ import React from 'react';
 import type { RendererProps } from '../registry';
 import InvitationTemplate from './InvitationTemplate';
 import { adaptOpalineNocturneData } from './opaline-nocturne.adapter';
-import type { Guest, RsvpSubmission } from './types';
+import { withSentWishes } from './sent-wishes';
+import type { Guest, RsvpSubmission, Wish } from './types';
 import {
   shouldRenderSereneGuest,
   shouldRenderRsvpAndQr,
@@ -42,13 +43,7 @@ export default function OpalineNocturneRenderer({
       }
     : undefined;
 
-  const [localWishes, setLocalWishes] = React.useState(
-    invitationData.wishes.items,
-  );
-
-  React.useEffect(() => {
-    setLocalWishes(invitationData.wishes.items);
-  }, [invitationData.wishes.items]);
+  const [sentWishes, setSentWishes] = React.useState<Wish[]>([]);
 
   const handleWishSubmit = async (value: { name: string; message: string }) => {
     let res: Response | null = null;
@@ -84,7 +79,7 @@ export default function OpalineNocturneRenderer({
       dateLabel: 'Baru saja',
     };
 
-    setLocalWishes((prev) => [newWish, ...prev]);
+    setSentWishes((prev) => [newWish, ...prev]);
   };
 
   const features = {
@@ -139,7 +134,7 @@ export default function OpalineNocturneRenderer({
         ...invitationData,
         wishes: {
           ...invitationData.wishes,
-          items: localWishes,
+          items: withSentWishes(sentWishes, invitationData.wishes.items),
         },
         features,
       }}
