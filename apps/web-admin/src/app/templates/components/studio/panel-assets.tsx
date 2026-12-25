@@ -162,6 +162,8 @@ interface PanelAssetsProps {
   onRemoveVideo?: (video: StudioVideoAsset) => void;
   /** Fase D3: template music status and autoplay-on-open option (rev 2 only). */
   music?: StudioMusicAsset | null;
+  /** Shown above the song, such as how it differs from the original design. */
+  musicNote?: React.ReactNode;
   /** The picked song is being checked, or a save is running. */
   musicBusy?: boolean;
   /** Edit mode with a published version: that version plays the same song. */
@@ -196,6 +198,7 @@ export function PanelAssets({
   replacingVideoOrder,
   onRemoveVideo,
   music = null,
+  musicNote,
   musicBusy = false,
   musicIsLive = false,
   forEvent = false,
@@ -316,6 +319,7 @@ export function PanelAssets({
       )}
 
       <div className="sx-label">Musik</div>
+      {musicNote}
       <div className="sx-music-box">
         <div className={`sx-music-status${hasMusic ? ' is-ready' : ''}`}>
           {!music ? 'Belum ada lagu' : music.unsaved ? 'Lagu baru, belum disimpan' : 'Lagu terpasang'}

@@ -10,6 +10,7 @@ import {
   ago,
   EVENT,
   makeDesignDb,
+  OTHER_TEMPLATE,
   OWNER,
   STRANGER,
   TEMPLATE,
@@ -168,6 +169,71 @@ describe('publishing an event design', () => {
     addVersion(4, 'DRAFT', { config: VALID_CONFIG });
     state.events[0].status = 'ARCHIVED';
     await expect(publish()).rejects.toThrow(ConflictException);
+  });
+
+  const change = (sourceTemplateId: string | null) => ({
+    config: VALID_CONFIG,
+    originVersionId: null,
+    sourceTemplateId,
+    sourceTemplateVersionId: sourceTemplateId && 'other-2',
+  });
+
+  it('moves the event to the template the new design comes from', async () => {
+    const { publish, addVersion, state, locks } = setup();
+    addVersion(3, 'PUBLISHED');
+    addVersion(4, 'DRAFT', change(OTHER_TEMPLATE));
+    await publish();
+    expect(state.events[0]).toMatchObject({
+      templateId: OTHER_TEMPLATE,
+      templateVersionId: 'other-2',
+    });
+    expect(locks.slice(0, 2)).toEqual([`template:${OTHER_TEMPLATE}`, 'event']);
+    expect(state.events[1].templateId).toBe(TEMPLATE);
+  });
+
+  it('leaves the event without a template after a design from nothing', async () => {
+    const { publish, addVersion, state } = setup();
+    addVersion(3, 'PUBLISHED');
+    addVersion(4, 'DRAFT', change(null));
+    await publish();
+    expect(state.events[0]).toMatchObject({
+      templateId: null,
+      templateVersionId: null,
+    });
+  });
+
+  it('publishes a design whose template was deleted meanwhile', async () => {
+    const { publish, addVersion, state, statuses } = setup();
+    addVersion(3, 'PUBLISHED');
+    addVersion(4, 'DRAFT', change(OTHER_TEMPLATE));
+    state.templates.pop();
+    await publish();
+    expect(statuses()).toEqual(['3:ARCHIVED', '4:PUBLISHED']);
+    expect(state.events[0]).toMatchObject({
+      templateId: null,
+      templateVersionId: null,
+    });
+  });
+
+  it('does not touch the event when the template stays the same', async () => {
+    const { publish, addVersion, state, locks } = setup();
+    addVersion(3, 'PUBLISHED');
+    addVersion(4, 'DRAFT', { config: VALID_CONFIG });
+    const before = { ...state.events[0] };
+    await publish();
+    expect(state.events[0]).toEqual(before);
+    expect(locks.some((lock) => lock.startsWith('template'))).toBe(false);
+  });
+
+  it('works for an event that never had a template', async () => {
+    const { publish, addVersion, state, statuses } = setup();
+    Object.assign(state.events[0], {
+      templateId: null,
+      templateVersionId: null,
+    });
+    addVersion(1, 'DRAFT', change(null));
+    await publish();
+    expect(statuses()).toEqual(['1:PUBLISHED']);
   });
 
   it('needs the studio switch', () => {

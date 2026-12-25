@@ -11,6 +11,7 @@ type Row = Record<string, any>;
 export const EVENT = 'e0000000-0000-4000-8000-000000000001';
 export const OTHER_EVENT = 'e0000000-0000-4000-8000-000000000002';
 export const TEMPLATE = '70000000-0000-4000-8000-000000000001';
+export const OTHER_TEMPLATE = '70000000-0000-4000-8000-000000000002';
 export const OWNER: AuthenticatedUser = {
   id: 'owner',
   email: 'owner@test',
@@ -87,12 +88,24 @@ export function makeDesignDb() {
         name: 'Senja Danau',
         themeCode: 'SENJA_DANAU',
         renderer: 'GENERIC',
+        status: 'AVAILABLE',
         config: { version: 1, from: 'template' },
+      },
+      {
+        id: OTHER_TEMPLATE,
+        name: 'Kebun Pagi',
+        themeCode: 'KEBUN_PAGI',
+        renderer: 'GENERIC',
+        status: 'AVAILABLE',
+        config: { version: 1, from: 'other' },
       },
     ] as Row[],
     templateVersions: [
       {
         id: 'tv1',
+        templateId: TEMPLATE,
+        versionNo: 1,
+        status: 'PUBLISHED',
         config: { version: 1, from: 'pinned', sampleData: { a: 1 } },
       },
     ] as Row[],
@@ -153,7 +166,9 @@ export function makeDesignDb() {
     const sql = strings.join('?').replace(/\s+/g, ' ');
     if (!sql.includes('FOR UPDATE')) throw new Error(`unlocked read: ${sql}`);
     if (sql.includes('FROM templates')) {
-      locks.push('template');
+      if (!locks.includes(`template:${values[0]}`)) {
+        locks.push(`template:${values[0]}`);
+      }
       return state.templates.filter((t) => t.id === values[0]);
     }
     if (sql.includes('FROM events')) {
@@ -199,6 +214,13 @@ export function makeDesignDb() {
           created_at: a.createdAt,
         }));
     }
+    if (sql.includes('FROM template_versions')) {
+      return state.templateVersions
+        .filter((v) => v.templateId === values[0] && v.status === 'PUBLISHED')
+        .sort((a, b) => b.versionNo - a.versionNo)
+        .slice(0, 1)
+        .map((v) => ({ id: v.id, config: JSON.stringify(v.config) }));
+    }
     if (sql.includes('FROM template_assets')) {
       return state.templateAssets
         .filter((a) => a.templateId === values[0])
@@ -216,10 +238,17 @@ export function makeDesignDb() {
     event: {
       findFirst: async ({ where }: Row) =>
         eventView(state.events.find((e) => matches(e, where))) ?? null,
+      update: async ({ where, data }: Row) => {
+        const row = state.events.find((e) => matches(e, where))!;
+        Object.assign(row, data);
+        return { ...row };
+      },
     },
     template: {
       findUnique: async ({ where }: Row) =>
         state.templates.find((t) => t.id === where.id) ?? null,
+      findMany: async ({ where }: Row) =>
+        state.templates.filter((t) => matches(t, where)),
     },
     templateVersion: {
       findUnique: async ({ where }: Row) =>
@@ -233,6 +262,7 @@ export function makeDesignDb() {
     $queryRaw: queryRaw,
     $transaction: async (run: (tx: any) => Promise<unknown>) => {
       const saved = {
+        events: state.events.map((r) => ({ ...r })),
         versions: state.versions.map((r) => ({ ...r })),
         assets: state.assets.map((r) => ({ ...r })),
       };

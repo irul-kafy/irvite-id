@@ -251,6 +251,40 @@ describe('InvitationsService', () => {
       expect(res.mediaBySlot?.gallery).toHaveLength(1);
     });
 
+    it('keeps the couple data of an own design without a template', async () => {
+      const content = { partnerOneName: 'Amira', partnerTwoName: 'Reza' };
+      mockPublicAccessService.getEligibleContext.mockResolvedValue({
+        invitationId: 'inv-1',
+        eventId: 'event-1',
+        eventDate: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000),
+      });
+      mockPrisma.invitation.findUnique.mockResolvedValue({
+        customMessage: null,
+        status: 'OPENED',
+        rsvpPax: null,
+        guest: { name: 'Budi', customGreeting: null, maxPax: 1 },
+        event: {
+          title: 'Amira & Reza',
+          description: null,
+          eventDate: new Date('2026-10-15'),
+          locationDetails: null,
+          content,
+          template: null,
+        },
+      });
+      mockPrisma.media.findMany.mockResolvedValue([]);
+      mockPrisma.eventDesignVersion.findFirst.mockResolvedValueOnce({
+        config: { version: 1 },
+        assets: [],
+        event: { designAssets: [] },
+      });
+
+      const res = await service.resolvePublic('test-code-1234');
+
+      expect(res.template?.themeCode).toBe('GENERIC');
+      expect(res.event.content).toMatchObject(content);
+    });
+
     it('keeps the couple data of a studio template', async () => {
       mockPublicAccessService.getEligibleContext.mockResolvedValue({
         invitationId: 'inv-1',

@@ -4,12 +4,11 @@ import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 import { EVENT_STATUS } from '../events/event-status';
 
 /** Why the design of an event cannot be edited in the studio. */
-export type DesignLock = 'ARCHIVED' | 'CODED_TEMPLATE' | 'NO_TEMPLATE';
+export type DesignLock = 'ARCHIVED' | 'CODED_TEMPLATE';
 
 const LOCK_MESSAGES: Record<DesignLock, string> = {
   ARCHIVED: 'Acara ini diarsipkan. Pulihkan dulu untuk mengedit desainnya.',
   CODED_TEMPLATE: 'Template ini tidak bisa diedit di studio.',
-  NO_TEMPLATE: 'Acara ini belum memakai template studio.',
 };
 
 const DESIGN_EVENT_SELECT = {
@@ -17,7 +16,7 @@ const DESIGN_EVENT_SELECT = {
   status: true,
   templateId: true,
   templateVersionId: true,
-  template: { select: { name: true, renderer: true } },
+  template: { select: { name: true, themeCode: true, renderer: true } },
 } as const;
 
 export type DesignEvent = Prisma.EventGetPayload<{
@@ -43,8 +42,10 @@ export async function findAccessibleEvent(
 
 export function designLock(event: DesignEvent): DesignLock | null {
   if (event.status === EVENT_STATUS.ARCHIVED) return 'ARCHIVED';
-  if (!event.template) return 'NO_TEMPLATE';
-  return event.template.renderer === 'GENERIC' ? null : 'CODED_TEMPLATE';
+  // Without a template the event can still have a design of its own.
+  return event.template && event.template.renderer !== 'GENERIC'
+    ? 'CODED_TEMPLATE'
+    : null;
 }
 
 export function assertDesignEditable(event: DesignEvent): void {

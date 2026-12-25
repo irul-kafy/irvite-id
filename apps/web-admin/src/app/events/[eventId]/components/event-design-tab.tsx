@@ -7,16 +7,20 @@ import { DraftPreviewFrame } from '../../../templates/components/studio/draft-pr
 import { designSummary, eventDesignUrl, type EventDesignView } from '../../utils/event-design';
 import { loadLiveDesign, type LiveDesign } from '../../utils/load-live-design';
 import { useEventPreviewData } from '../design/use-event-preview-data';
+import { EventDesignChange } from './event-design-change';
 import { EventDesignHistory } from './event-design-history';
 
 const LOAD_FAILED = 'Desain gagal dimuat. Muat ulang halaman.';
 
-/** The design of one event: what guests see now, whether a draft waits, and earlier versions. */
-export function EventDesignTab({ eventId }: { eventId: string }) {
+/**
+ * The design of one event: what guests see now, whether a draft waits, and earlier versions.
+ * `onChanged` runs when the draft got another design.
+ */
+export function EventDesignTab({ eventId, onChanged }: { eventId: string; onChanged?: () => void }) {
   const [view, setView] = useState<EventDesignView | null>(null);
   const [live, setLive] = useState<{ id: string | undefined; design: LiveDesign | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [showHistory, setShowHistory] = useState(false);
+  const [open, setOpen] = useState<'change' | 'history' | null>(null);
   const [round, setRound] = useState(0);
   const [frameReady, setFrameReady] = useState(false);
   const { previewEvent } = useEventPreviewData(eventId);
@@ -43,6 +47,7 @@ export function EventDesignTab({ eventId }: { eventId: string }) {
 
   const showFrame = useCallback(() => setFrameReady(true), []);
   const reload = useCallback(() => setRound((n) => n + 1), []);
+  const toggle = (panel: 'change' | 'history') => setOpen((current) => (current === panel ? null : panel));
 
   if (error) {
     return (
@@ -92,12 +97,22 @@ export function EventDesignTab({ eventId }: { eventId: string }) {
                   Edit desain
                 </Link>
               )}
+              {summary.canChange && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  aria-expanded={open === 'change'}
+                  onClick={() => toggle('change')}
+                >
+                  Ganti desain
+                </button>
+              )}
               {(summary.canEdit || view.published) && (
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
-                  aria-expanded={showHistory}
-                  onClick={() => setShowHistory((open) => !open)}
+                  aria-expanded={open === 'history'}
+                  onClick={() => toggle('history')}
                 >
                   Riwayat
                 </button>
@@ -105,7 +120,17 @@ export function EventDesignTab({ eventId }: { eventId: string }) {
             </div>
           </div>
         </div>
-        {showHistory && <EventDesignHistory eventId={eventId} view={view} onChanged={reload} />}
+        {open === 'change' && (
+          <EventDesignChange
+            eventId={eventId}
+            view={view}
+            onChanged={(ok) => {
+              reload();
+              if (ok) onChanged?.();
+            }}
+          />
+        )}
+        {open === 'history' && <EventDesignHistory eventId={eventId} view={view} onChanged={reload} />}
       </div>
 
       {(view.published || view.legacy) && (

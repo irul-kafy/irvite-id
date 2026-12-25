@@ -115,6 +115,29 @@ describe('resolvePublicTemplate', () => {
     ).rejects.toThrow('down');
   });
 
+  it('shows the own design of an event without a template', async () => {
+    const event = { id: 'event-1', template: null };
+    const prisma = makePrisma({
+      config: { version: 1, from: 'design' },
+      assets: [{ slot: 'image', order: 0, assetId: A1 }],
+      event: { designAssets: [{ id: A1, mimeType: 'image/png' }] },
+    });
+    await expect(resolvePublicTemplate(prisma, logger, event)).resolves.toEqual(
+      {
+        themeCode: 'GENERIC',
+        config: { version: 1, from: 'design' },
+        assets: [
+          {
+            slot: 'image',
+            mimeType: 'image/png',
+            order: 0,
+            src: `/events/public/design-assets/${A1}/file`,
+          },
+        ],
+      },
+    );
+  });
+
   it('leaves out empty assets and handles an event without a template', async () => {
     const event = makeEvent('CODED');
     event.template.assets = [];

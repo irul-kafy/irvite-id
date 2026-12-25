@@ -12,6 +12,7 @@ import { TEMPLATE_PACKAGE_LIMITS } from '../templates/template-package';
 import {
   EVENT,
   makeDesignDb,
+  OTHER_TEMPLATE,
   OWNER,
   STRANGER,
   TEMPLATE,
@@ -106,7 +107,7 @@ describe('starting a draft', () => {
       [1, 'PUBLISHED'],
       [2, 'DRAFT'],
     ]);
-    expect(locks.slice(0, 2)).toEqual(['template', 'event']);
+    expect(locks.slice(0, 2)).toEqual([`template:${TEMPLATE}`, 'event']);
   });
 
   it('locks no template when the event already has a design', async () => {
@@ -114,7 +115,7 @@ describe('starting a draft', () => {
     live();
     await service.createDraft(EVENT, { from: 'current' }, OWNER);
     expect(locks[0]).toBe('event');
-    expect(locks).not.toContain('template');
+    expect(locks.some((lock) => lock.startsWith('template'))).toBe(false);
   });
 
   it('stops when the event moved to another template in between', async () => {
@@ -237,18 +238,30 @@ describe('starting a draft', () => {
     }
   });
 
-  it('accepts only the ways of starting that exist today', async () => {
-    for (const from of ['origin', 'template', 'blank', undefined]) {
-      await expect(validate(CreateDesignDraftDto, { from })).rejects.toThrow(
+  it('accepts each way of starting with exactly what it needs', async () => {
+    const accepted = [
+      { from: 'current' },
+      { from: 'origin' },
+      { from: 'version', versionId: uuid(1) },
+      { from: 'template', templateId: OTHER_TEMPLATE },
+      { from: 'blank', config: VALID_CONFIG },
+    ];
+    for (const body of accepted) {
+      await expect(validate(CreateDesignDraftDto, body)).resolves.toBeDefined();
+    }
+    const refused = [
+      {},
+      { from: 'template' },
+      { from: 'version' },
+      { from: 'blank' },
+      { from: 'blank', config: { version: 1 } },
+      { from: 'something' },
+    ];
+    for (const body of refused) {
+      await expect(validate(CreateDesignDraftDto, body)).rejects.toThrow(
         BadRequestException,
       );
     }
-    await expect(
-      validate(CreateDesignDraftDto, { from: 'version' }),
-    ).rejects.toThrow(BadRequestException);
-    await expect(
-      validate(CreateDesignDraftDto, { from: 'current' }),
-    ).resolves.toBeDefined();
   });
 
   it('is refused for a locked design and for strangers', async () => {
@@ -278,6 +291,244 @@ describe('starting a draft', () => {
         ) ?? [];
       expect(guards).toContain(TemplateStudioV2Guard);
     }
+  });
+});
+
+describe('changing the design', () => {
+  const change = (extra = {}) =>
+    ({ from: 'template', templateId: OTHER_TEMPLATE, ...extra }) as never;
+  const blank = (extra = {}) =>
+    ({
+      from: 'blank',
+      config: { ...VALID_CONFIG, sampleData: { a: 1 } },
+      ...extra,
+    }) as never;
+
+  function withTemplateFiles() {
+    const db = setup();
+    db.state.templateAssets.push(
+      ...[
+        ['image', 0, 'media/tpl-foto'],
+        ['music', 0, 'media/tpl-lagu'],
+        ['thumbnail', 0, 'media/tpl-thumb'],
+      ].map(([slot, order, storageKey]) => ({
+        templateId: OTHER_TEMPLATE,
+        slot,
+        order,
+        storageKey,
+        mimeType: 'image/png',
+      })),
+    );
+    db.state.templateVersions.push(
+      ...[1, 2, 3].map((versionNo) => ({
+        id: `other-${versionNo}`,
+        templateId: OTHER_TEMPLATE,
+        versionNo,
+        status: versionNo === 3 ? 'DRAFT' : 'PUBLISHED',
+        config: { version: 1, no: versionNo, sampleData: { a: 1 } },
+      })),
+    );
+    return db;
+  }
+
+  it('fills the draft from another template and leaves the live version alone', async () => {
+    const { service, live, state, activityLogs } = withTemplateFiles();
+    const before = { ...live() };
+    const view = await service.createDraft(EVENT, change(), OWNER);
+    expect(state.versions.map((v) => [v.versionNo, v.status])).toEqual([
+      [3, 'PUBLISHED'],
+      [4, 'ARCHIVED'],
+      [5, 'DRAFT'],
+    ]);
+    const [published, copy, draft] = state.versions;
+    expect(published).toEqual(before);
+    expect(copy).toMatchObject({
+      config: { version: 1, no: 2 },
+      originVersionId: copy.id,
+      publishedAt: null,
+    });
+    expect(draft).toMatchObject({
+      config: { version: 1, no: 2 },
+      assets: copy.assets,
+      originVersionId: copy.id,
+      sourceTemplateId: OTHER_TEMPLATE,
+      sourceTemplateVersionId: 'other-2',
+    });
+    expect(copy.config).not.toHaveProperty('sampleData');
+    expect(view.assets.map((a) => a.slot)).toEqual(['image', 'music']);
+    expect(state.events[0].templateId).toBe(TEMPLATE);
+    expect(activityLogs.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'EVENT_DESIGN_CHANGE',
+        metadata: { versionNo: 5, templateId: OTHER_TEMPLATE },
+      }),
+    );
+  });
+
+  it('uses the files the event already has instead of adding them twice', async () => {
+    const { service, live, state, addAsset } = withTemplateFiles();
+    addAsset(1, 'image', { storageKey: 'media/tpl-foto' });
+    live();
+    await service.createDraft(EVENT, change(), OWNER);
+    expect(state.assets.map((a) => a.storageKey).sort()).toEqual([
+      'media/tpl-foto',
+      'media/tpl-lagu',
+    ]);
+    const draft = state.versions.find((v) => v.status === 'DRAFT')!;
+    expect(draft.assets).toContainEqual({
+      slot: 'image',
+      order: 0,
+      assetId: uuid(1),
+    });
+  });
+
+  it('replaces an unpublished draft only when it is the expected one, and drops its first copy', async () => {
+    const { service, live, state } = withTemplateFiles();
+    live();
+    const first = await service.createDraft(EVENT, change(), OWNER);
+    await expect(service.createDraft(EVENT, change(), OWNER)).rejects.toEqual(
+      conflict(),
+    );
+    const second = await service.createDraft(
+      EVENT,
+      change({ expectedUpdatedAt: first.updatedAt }),
+      OWNER,
+    );
+    expect(second).toMatchObject({ id: first.id, versionNo: first.versionNo });
+    expect(state.versions.map((v) => v.status).sort()).toEqual([
+      'ARCHIVED',
+      'DRAFT',
+      'PUBLISHED',
+    ]);
+    const draft = state.versions.find((v) => v.status === 'DRAFT')!;
+    expect(state.versions.map((v) => v.id)).toContain(draft.originVersionId);
+  });
+
+  it('starts from nothing: no origin, no source, no files', async () => {
+    const { service, live, state } = setup();
+    live();
+    await service.createDraft(EVENT, blank(), OWNER);
+    expect(state.versions).toHaveLength(2);
+    expect(state.versions[1]).toMatchObject({
+      versionNo: 4,
+      status: 'DRAFT',
+      config: VALID_CONFIG,
+      assets: [],
+      originVersionId: null,
+      sourceTemplateId: null,
+      sourceTemplateVersionId: null,
+    });
+    expect(state.versions[1].config).not.toHaveProperty('sampleData');
+  });
+
+  it('checks a blank design like any other', async () => {
+    const { service, live, state } = setup();
+    live();
+    await expect(
+      service.createDraft(EVENT, blank({ config: { version: 1 } }), OWNER),
+    ).rejects.toThrow(BadRequestException);
+    expect(state.versions).toHaveLength(1);
+  });
+
+  it('goes back to the first copy of the draft, else of the live version', async () => {
+    const { service, addVersion, draft, state } = setup();
+    addVersion(1, 'ARCHIVED');
+    addVersion(2, 'ARCHIVED', { originVersionId: 'v2', publishedAt: null });
+    addVersion(3, 'PUBLISHED');
+    const reset = await service.createDraft(EVENT, { from: 'origin' }, OWNER);
+    expect(reset.config).toMatchObject({ no: 1 });
+    state.versions = state.versions.filter((v) => v.status !== 'DRAFT');
+    const open = draft({ originVersionId: 'v2' });
+    const again = await service.createDraft(
+      EVENT,
+      { from: 'origin', expectedUpdatedAt: open.updatedAt.toISOString() },
+      OWNER,
+    );
+    expect(again.config).toMatchObject({ no: 2 });
+  });
+
+  it('has nothing to go back to for a design started from nothing', async () => {
+    const { service, live } = setup();
+    live({ originVersionId: null, sourceTemplateId: null });
+    await expect(
+      service.createDraft(EVENT, { from: 'origin' }, OWNER),
+    ).rejects.toThrow(NotFoundException);
+  });
+
+  it('works for an event without a template', async () => {
+    for (const [body, statuses] of [
+      [blank(), ['1:DRAFT']],
+      [change(), ['1:ARCHIVED', '2:DRAFT']],
+    ] as const) {
+      const { service, state } = withTemplateFiles();
+      Object.assign(state.events[0], {
+        templateId: null,
+        templateVersionId: null,
+      });
+      await service.createDraft(EVENT, body, OWNER);
+      expect(state.versions.map((v) => `${v.versionNo}:${v.status}`)).toEqual(
+        statuses,
+      );
+    }
+  });
+
+  it('keeps what guests of an older event see by copying it first', async () => {
+    const { service, state, locks } = withTemplateFiles();
+    await service.createDraft(EVENT, change(), OWNER);
+    expect(
+      state.versions.map((v) => [v.versionNo, v.status, v.sourceTemplateId]),
+    ).toEqual([
+      [1, 'PUBLISHED', TEMPLATE],
+      [2, 'ARCHIVED', OTHER_TEMPLATE],
+      [3, 'DRAFT', OTHER_TEMPLATE],
+    ]);
+    expect(state.versions[0].config).toMatchObject({ from: 'pinned' });
+    expect(locks.slice(0, 3)).toEqual([
+      `template:${TEMPLATE}`,
+      `template:${OTHER_TEMPLATE}`,
+      'event',
+    ]);
+  });
+
+  it('offers only studio templates that are available', async () => {
+    const { service, live, state } = withTemplateFiles();
+    live();
+    for (const wrong of [
+      { renderer: 'CODED' },
+      { status: 'HIDDEN' },
+      { id: 'gone' },
+    ]) {
+      const template = state.templates[1];
+      const before = { ...template };
+      Object.assign(template, wrong);
+      await expect(service.createDraft(EVENT, change(), OWNER)).rejects.toThrow(
+        'Template ini tidak tersedia.',
+      );
+      Object.assign(template, before);
+    }
+    expect(state.versions).toHaveLength(1);
+    expect(state.assets).toHaveLength(0);
+  });
+
+  it('is refused for a coded template, an archived event and a stranger', async () => {
+    const { service, live, state } = withTemplateFiles();
+    live();
+    for (const body of [change(), blank()]) {
+      await expect(service.createDraft(EVENT, body, STRANGER)).rejects.toThrow(
+        NotFoundException,
+      );
+      state.templates[0].renderer = 'CODED';
+      await expect(service.createDraft(EVENT, body, OWNER)).rejects.toThrow(
+        ConflictException,
+      );
+      state.templates[0].renderer = 'GENERIC';
+      state.events[0].status = 'ARCHIVED';
+      await expect(service.createDraft(EVENT, body, OWNER)).rejects.toThrow(
+        ConflictException,
+      );
+      state.events[0].status = 'PUBLISHED';
+    }
+    expect(state.versions).toHaveLength(1);
   });
 });
 

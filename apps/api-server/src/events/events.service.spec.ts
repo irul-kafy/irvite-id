@@ -1920,6 +1920,96 @@ describe('EventsService', () => {
       expect(deleteFile).not.toHaveBeenCalled();
     });
 
+    describe('without a template', () => {
+      const event = {
+        id: 'ev-1',
+        title: 'T',
+        slug: 's',
+        status: 'DRAFT',
+        eventDate: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000),
+        templateId: null,
+        content: null,
+        template: null,
+      };
+      const content = { partnerOneName: 'Amira', partnerTwoName: 'Reza' };
+      const designs = (...statuses: string[]) =>
+        (prisma.eventDesignVersion.findFirst as jest.Mock).mockImplementation(
+          ({ where }: { where: { status?: string } }) =>
+            Promise.resolve(
+              statuses.some((s) => !where.status || s === where.status)
+                ? {
+                    id: 'v1',
+                    config: { version: 1 },
+                    assets: [],
+                    event: { designAssets: [] },
+                  }
+                : null,
+            ),
+        );
+      const update = (dto: object) => {
+        (prisma.event.findFirst as jest.Mock).mockResolvedValue(event);
+        (prisma.media.count as jest.Mock).mockResolvedValue(0);
+        return service.update('ev-1', 'admin-1', Role.SUPER_ADMIN, dto);
+      };
+
+      it('accepts content once the event has a design of its own', async () => {
+        await expect(update({ content })).rejects.toThrow(BadRequestException);
+        designs('DRAFT');
+        await update({ content });
+        expect(
+          (prisma.event.update as jest.Mock).mock.calls[0][0].data.content,
+        ).toMatchObject(content);
+      });
+
+      it('goes live only after its design does', async () => {
+        designs('DRAFT');
+        await expect(update({ status: 'PUBLISHED' })).rejects.toThrow(
+          new ConflictException('Tayangkan desain undangan dulu.'),
+        );
+        expect(prisma.event.update).not.toHaveBeenCalled();
+        designs('DRAFT', 'PUBLISHED');
+        await update({ status: 'PUBLISHED' });
+        designs();
+        await update({ status: 'PUBLISHED' });
+        expect(prisma.event.update).toHaveBeenCalledTimes(2);
+      });
+
+      it('drops its own design when it moves to a coded template', async () => {
+        await update({ templateId: coded.id });
+        expect(steps).toEqual(['event', 'remove design']);
+      });
+
+      it('tells the admin whether the event has a design of its own', async () => {
+        (prisma.event.findFirst as jest.Mock).mockResolvedValue(event);
+        const find = () => service.findOne('ev-1', 'a', Role.SUPER_ADMIN);
+        expect((await find()).usesOwnDesign).toBe(false);
+        designs('DRAFT');
+        expect((await find()).usesOwnDesign).toBe(true);
+        (prisma.event.findFirst as jest.Mock).mockResolvedValue({
+          ...event,
+          templateId: studio.id,
+        });
+        expect((await find()).usesOwnDesign).toBe(false);
+      });
+
+      it('shows guests its design together with its content', async () => {
+        (prisma.event.findUnique as jest.Mock).mockResolvedValue({
+          ...event,
+          status: 'PUBLISHED',
+          content,
+        });
+        (prisma.media.findMany as jest.Mock).mockResolvedValue([]);
+        designs('DRAFT');
+        const before = await service.resolvePublic('s');
+        expect(before.template).toBeNull();
+        expect(before.event.content).toBeNull();
+        designs('PUBLISHED');
+        const after = await service.resolvePublic('s');
+        expect(after.template?.themeCode).toBe('GENERIC');
+        expect(after.event.content).toMatchObject(content);
+      });
+    });
+
     it('changing between coded templates touches no design', async () => {
       await changeTemplate({ ...coded, id: 'tpl-x' }, coded.id);
       expect(steps).toEqual(['event']);

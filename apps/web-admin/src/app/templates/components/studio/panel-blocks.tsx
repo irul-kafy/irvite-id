@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { BLOCK_KIND_LABELS, BLOCK_LIMITS, blockListOrder, eventDetailsOptional, type StudioBlock, type StudioBlockKind } from '../../utils/studio-blocks';
 import { addBlockAllowed, type StudioAction } from '../../utils/studio-reducer';
 import type { TemplateConfigV1 } from '../../utils/template-studio-model';
+import type { OriginChanges } from '../../utils/origin-diff';
 import { blockLabel } from './studio-panels';
 
 const ADDABLE_KINDS: readonly StudioBlockKind[] = [
@@ -31,9 +32,28 @@ interface PanelBlocksProps {
   selectedBlockId: string | null;
   dispatch: (action: StudioAction) => void;
   onSelectBlock: (blockId: string) => void;
+  /** The design this one started from: marks what differs and puts parts back. */
+  origin?: { changes: OriginChanges; disabled: boolean; onReset: (blockId: string) => void };
 }
 
-export function PanelBlocks({ config, blocks, selectedBlockId, dispatch, onSelectBlock }: PanelBlocksProps) {
+function ResetButton({ label, disabled, onClick }: { label: string; disabled: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className="sx-blist__ic"
+      disabled={disabled}
+      title="Kembalikan ke desain asal"
+      aria-label={`Kembalikan ${label} ke desain asal`}
+      onClick={onClick}
+    >
+      <svg {...ICON}>
+        <path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8M3 3v5h5" />
+      </svg>
+    </button>
+  );
+}
+
+export function PanelBlocks({ config, blocks, selectedBlockId, dispatch, onSelectBlock, origin }: PanelBlocksProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
@@ -61,6 +81,8 @@ export function PanelBlocks({ config, blocks, selectedBlockId, dispatch, onSelec
           const dupBlocked = full || (isPopup && popupsFull);
           const label = blockLabel(block);
           const on = block.id === selectedBlockId;
+          const changed = origin?.changes.blocks.has(block.id) ?? false;
+          const mark = changed ? 'Diubah' : origin?.changes.added.has(block.id) ? 'Baru' : null;
           const classes = ['sx-blist__row'];
           if (on) classes.push('on');
           if (isPopup) classes.push('is-popup');
@@ -108,10 +130,14 @@ export function PanelBlocks({ config, blocks, selectedBlockId, dispatch, onSelec
                   {label}
                 </b>
                 <small>
+                  {mark && <span className="sx-blist__mark">{mark}</span>}
                   {block.hidden ? 'Disembunyikan · ' : ''}
                   {block.elements.length} elemen
                 </small>
               </button>
+              {origin && changed && (
+                <ResetButton label={label} disabled={origin.disabled} onClick={() => origin.onReset(block.id)} />
+              )}
               <button
                 type="button"
                 className="sx-blist__ic"
@@ -177,6 +203,22 @@ export function PanelBlocks({ config, blocks, selectedBlockId, dispatch, onSelec
           );
         })}
       </ul>
+
+      {origin && origin.changes.removed.length > 0 && (
+        <>
+          <div className="sx-label">Dihapus dari desain ini</div>
+          <ul className="sx-blist" aria-label="Bagian desain asal yang dihapus">
+            {origin.changes.removed.map((block) => (
+              <li key={block.id} className="sx-blist__row is-removed">
+                <span className="sx-blist__name">
+                  <b>{blockLabel(block)}</b>
+                </span>
+                <ResetButton label={blockLabel(block)} disabled={origin.disabled} onClick={() => origin.onReset(block.id)} />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
       <div className="sx-addblock">
         <button

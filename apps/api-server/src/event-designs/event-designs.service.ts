@@ -7,13 +7,20 @@ import {
   openStoredAsset,
   type StoredAssetFile,
 } from '../media/stored-asset-file';
+import { resolveTemplateDefinition } from '../templates/definitions';
 import {
   designLock,
   findAccessibleEvent,
   type DesignEvent,
 } from './design-access';
-import { sameDesign, versionView, type EventDesignView } from './design-view';
+import {
+  sameDesign,
+  versionView,
+  type DesignSourceView,
+  type EventDesignView,
+} from './design-view';
 import { parseDesignAssets } from './event-design-copy';
+import { contentTemplateOf } from './own-design';
 
 const ASSET_NOT_FOUND = 'Design asset not found';
 
@@ -59,6 +66,26 @@ export class EventDesignsService {
     const draft = versions.find(
       (v) => v.status === TemplateVersionStatus.DRAFT,
     );
+    const originId = (draft ?? live)?.originVersionId;
+    const [originVersion, templateNames] = await Promise.all([
+      originId
+        ? this.prisma.eventDesignVersion.findFirst({
+            where: { id: originId, eventId },
+          })
+        : null,
+      this.templateNames(event, [
+        live?.sourceTemplateId,
+        draft?.sourceTemplateId,
+      ]),
+    ]);
+    const source = (
+      templateId: string | null,
+      empty: 'blank' | 'none',
+    ): DesignSourceView => ({
+      kind: templateId ? 'template' : empty,
+      templateId,
+      templateName: (templateId && templateNames.get(templateId)) || null,
+    });
     const content = (version: { config: unknown; assets: unknown }) => ({
       config: version.config,
       assets: parseDesignAssets(version.assets),
@@ -66,18 +93,62 @@ export class EventDesignsService {
     return {
       eventStatus: event.status,
       lock: designLock(event),
-      origin: {
-        templateId: event.templateId,
-        templateName: event.template?.name ?? null,
-      },
+      origin: live
+        ? source(live.sourceTemplateId, 'blank')
+        : source(event.templateId, 'none'),
       published: live ? versionView(live, files) : null,
       draft: draft
         ? {
             ...versionView(draft, files),
             changed: !live || !sameDesign(content(draft), content(live)),
+            source: source(draft.sourceTemplateId, 'blank'),
+          }
+        : null,
+      originDesign: originVersion
+        ? {
+            config: originVersion.config,
+            assets: versionView(originVersion, files).assets,
           }
         : null,
       legacy: live ? null : await this.legacyDesign(event),
+    };
+  }
+
+  private async templateNames(
+    event: DesignEvent,
+    ids: Array<string | null | undefined>,
+  ): Promise<Map<string, string>> {
+    const names = new Map<string, string>();
+    if (event.templateId && event.template) {
+      names.set(event.templateId, event.template.name);
+    }
+    const others = ids.flatMap((id) => (id && !names.has(id) ? [id] : []));
+    if (others.length > 0) {
+      const templates = await this.prisma.template.findMany({
+        where: { id: { in: others } },
+        select: { id: true, name: true },
+      });
+      for (const { id, name } of templates) names.set(id, name);
+    }
+    return names;
+  }
+
+  /** The content fields and photo slots of an event, also of one without a template. */
+  async getDefinition(eventId: string, user: AuthenticatedUser) {
+    const event = await findAccessibleEvent(this.prisma, eventId, user);
+    const definition = resolveTemplateDefinition(
+      await contentTemplateOf(this.prisma, event),
+    );
+    if (!definition) {
+      throw new NotFoundException('Acara ini belum punya desain.');
+    }
+    const { themeCode, schemaVersion, contentFields, mediaSlots } = definition;
+    return {
+      templateId: event.templateId,
+      themeCode,
+      schemaVersion,
+      contentFields,
+      mediaSlots,
     };
   }
 

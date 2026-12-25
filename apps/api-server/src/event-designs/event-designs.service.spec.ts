@@ -5,9 +5,11 @@ import { ROLES_KEY } from '../auth/decorators/roles.decorator';
 import {
   EVENT,
   makeDesignDb,
+  OTHER_TEMPLATE,
   OWNER,
   STRANGER,
   SUPER,
+  TEMPLATE,
   uuid,
 } from './design-db.fake-spec';
 import { sameDesign } from './design-view';
@@ -73,7 +75,8 @@ describe('reading an event design', () => {
     expect((await service.getDesign(EVENT, OWNER)).lock).toBe('ARCHIVED');
     state.events[0].status = 'DRAFT';
     state.events[0].templateId = null;
-    expect((await service.getDesign(EVENT, OWNER)).lock).toBe('NO_TEMPLATE');
+    // Can start from nothing or pick a studio template.
+    expect((await service.getDesign(EVENT, OWNER)).lock).toBeNull();
   });
 
   it('keeps an archived event readable', async () => {
@@ -108,6 +111,85 @@ describe('reading an event design', () => {
     expect(view.legacy).toMatchObject({ config: { from: 'pinned' } });
     expect(view.legacy?.assets.map((a) => a.id)).toEqual(['ta1']);
     expect(state.versions).toHaveLength(0);
+  });
+
+  it('names where the live design and the draft come from', async () => {
+    const { service, state, addVersion } = setup();
+    const from = (sourceTemplateId: string | null) => ({ sourceTemplateId });
+    const kinds = async () => {
+      const { origin, draft } = await service.getDesign(EVENT, OWNER);
+      return [origin, draft?.source];
+    };
+    const senja = {
+      kind: 'template',
+      templateId: TEMPLATE,
+      templateName: 'Senja Danau',
+    };
+    const blank = { kind: 'blank', templateId: null, templateName: null };
+    expect(await kinds()).toEqual([senja, undefined]);
+
+    addVersion(3, 'PUBLISHED');
+    addVersion(4, 'DRAFT', from(OTHER_TEMPLATE));
+    expect(await kinds()).toEqual([
+      senja,
+      {
+        kind: 'template',
+        templateId: OTHER_TEMPLATE,
+        templateName: 'Kebun Pagi',
+      },
+    ]);
+
+    state.templates.pop();
+    Object.assign(state.versions[0], from(null));
+    state.events[0].templateId = null;
+    expect(await kinds()).toEqual([
+      blank,
+      { kind: 'template', templateId: OTHER_TEMPLATE, templateName: null },
+    ]);
+
+    state.versions = [];
+    expect(await kinds()).toEqual([{ ...blank, kind: 'none' }, undefined]);
+  });
+
+  it('sends the first copy to compare with: of the draft, else of the live version', async () => {
+    const { service, addVersion, addAsset, state } = setup();
+    addAsset(1);
+    const assets = [{ slot: 'image', order: 0, assetId: uuid(1) }];
+    addVersion(1, 'ARCHIVED', { assets });
+    addVersion(2, 'ARCHIVED', { publishedAt: null, originVersionId: 'v2' });
+    addVersion(3, 'PUBLISHED');
+    const live = await service.getDesign(EVENT, OWNER);
+    expect(live.originDesign).toEqual({
+      config: { version: 1, no: 1 },
+      assets: [{ id: uuid(1), slot: 'image', order: 0, mimeType: 'image/png' }],
+    });
+
+    addVersion(4, 'DRAFT', { originVersionId: 'v2' });
+    const draft = await service.getDesign(EVENT, OWNER);
+    expect(draft.originDesign?.config).toEqual({ version: 1, no: 2 });
+
+    state.versions[3].originVersionId = null;
+    expect((await service.getDesign(EVENT, OWNER)).originDesign).toBeNull();
+  });
+
+  it('gives the content fields of the design the event uses', async () => {
+    const { service, state, addVersion } = setup();
+    await expect(service.getDefinition(EVENT, STRANGER)).rejects.toThrow(
+      NotFoundException,
+    );
+    const studio = await service.getDefinition(EVENT, OWNER);
+    expect(studio).toMatchObject({ templateId: TEMPLATE });
+    expect(studio.contentFields.map((f) => f.key)).toContain('partnerOneName');
+
+    state.events[0].templateId = null;
+    await expect(service.getDefinition(EVENT, OWNER)).rejects.toThrow(
+      NotFoundException,
+    );
+    addVersion(1, 'DRAFT');
+    expect(await service.getDefinition(EVENT, OWNER)).toEqual({
+      ...studio,
+      templateId: null,
+    });
   });
 
   it('compares designs by content, not by key or list order', () => {

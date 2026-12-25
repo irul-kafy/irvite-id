@@ -25,6 +25,7 @@ export interface EventDetail {
   eventDate: string;
   locationDetails?: string | null;
   templateId?: string | null;
+  usesOwnDesign?: boolean;
   content?: Record<string, unknown> | null;
 }
 

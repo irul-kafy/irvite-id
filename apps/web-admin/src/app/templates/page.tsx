@@ -12,14 +12,8 @@ import {
   isBuiltInCatalogTemplate,
 } from './utils/catalog-registry';
 import { getCanonicalTemplateDemoUrl, getTrustedInvitationOrigin } from '../../utils/url';
+import { getImportedPreviewSrc } from './utils/imported-preview-src';
 import './template-studio.css';
-
-function getImportedPreviewSrc(previewImageUrl?: string | null): string | null {
-  if (!previewImageUrl) return null;
-  const match = previewImageUrl.match(/^\/templates\/assets\/([0-9a-f-]{36})\/file$/i);
-  if (match) return `/api/template-assets/${match[1]}`;
-  return previewImageUrl;
-}
 
 export default function TemplateCatalogPage() {
   const router = useRouter();

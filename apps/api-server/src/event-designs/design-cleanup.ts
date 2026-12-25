@@ -10,17 +10,25 @@ export const DESIGN_HISTORY_LIMIT = 5;
 
 const UNUSED_FILE_AGE_MS = 24 * 60 * 60 * 1000;
 
-/** Ids of the versions that fall out of the history. Drafts and first copies in use stay. */
+/**
+ * Ids of the versions to delete: those that fall out of the history, and first copies that
+ * were never live. Drafts, the live version and first copies still in use stay.
+ */
 export function versionsToPrune(rows: DesignRow[]): string[] {
   const history = rows
     .filter((row) => row.publishedAt && row.status !== 'DRAFT')
     .sort((a, b) => b.versionNo - a.versionNo);
-  const old = history.slice(DESIGN_HISTORY_LIMIT);
-  const oldIds = new Set(old.map((row) => row.id));
+  const spare = [
+    ...history.slice(DESIGN_HISTORY_LIMIT),
+    ...rows.filter((row) => !row.publishedAt && row.status === 'ARCHIVED'),
+  ];
+  const spareIds = new Set(spare.map((row) => row.id));
   const origins = new Set(
-    rows.filter((row) => !oldIds.has(row.id)).map((row) => row.originVersionId),
+    rows
+      .filter((row) => !spareIds.has(row.id))
+      .map((row) => row.originVersionId),
   );
-  return old
+  return spare
     .filter((row) => row.status !== 'PUBLISHED' && !origins.has(row.id))
     .map((row) => row.id);
 }

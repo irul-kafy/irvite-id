@@ -18,6 +18,7 @@ import {
 import { PrismaService } from '../database/prisma.service';
 import { ActivityLogsService } from '../activity-logs/activity-logs.service';
 import { recordActivitySafely } from '../common/safe-activity-log';
+import { assertEventPublishable } from '../event-designs/own-design';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { OrderQueryDto } from './dto/order-query.dto';
 import { UpdateOrderDto } from './dto/update-order.dto';
@@ -537,6 +538,7 @@ export class OrdersService {
         order.eventId &&
         order.event.status !== 'PUBLISHED'
       ) {
+        await assertEventPublishable(this.prisma, order.event);
         await this.prisma.event.update({
           where: { id: order.eventId },
           data: { status: 'PUBLISHED' },

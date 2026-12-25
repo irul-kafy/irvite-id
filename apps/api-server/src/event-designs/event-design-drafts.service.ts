@@ -17,7 +17,7 @@ import {
 } from '../templates/template-package';
 import { assertDesignConfigValid } from '../templates/utils/assert-design-config';
 import { assertDesignEditable, findAccessibleEvent } from './design-access';
-import { removeUnusedAssets } from './design-cleanup';
+import { removeUnusedAssets, versionsToPrune } from './design-cleanup';
 import {
   asVersionConflict,
   expectDraft,
@@ -27,6 +27,7 @@ import {
   lockEditableEvent,
   nextUpdatedAt,
   versionConflict,
+  type DesignContentRow,
   type DesignRow,
 } from './design-rows';
 import { sameAssets, versionView, type DesignVersionView } from './design-view';
@@ -39,11 +40,13 @@ import {
 import {
   copyTemplateDesignToEvent,
   DESIGN_COPY_TX_OPTIONS,
+  designConfig,
   lockTemplateRow,
   parseDesignAssets,
   type DesignAssetRef,
 } from './event-design-copy';
 import { deleteUnreferencedFiles } from './shared-files';
+import { addTemplateFirstCopy } from './template-first-copy';
 
 const UNKNOWN_ASSET =
   'Ada berkas desain yang tidak dikenal. Muat ulang lalu unggah lagi.';
@@ -69,6 +72,14 @@ function assertAssetPositions(assets: readonly DesignAssetRef[]): void {
   }
 }
 
+const DRAFT_ACTIONS: Record<CreateDesignDraftDto['from'], string> = {
+  current: 'EVENT_DESIGN_DRAFT_CREATE',
+  origin: 'EVENT_DESIGN_RESTORE',
+  version: 'EVENT_DESIGN_RESTORE',
+  template: 'EVENT_DESIGN_CHANGE',
+  blank: 'EVENT_DESIGN_CHANGE',
+};
+
 @Injectable()
 export class EventDesignDraftsService {
   private readonly logger = new Logger(EventDesignDraftsService.name);
@@ -86,20 +97,28 @@ export class EventDesignDraftsService {
   ): Promise<DesignVersionView> {
     const event = await findAccessibleEvent(this.prisma, eventId, user);
     assertDesignEditable(event);
+    if (dto.from === 'blank') assertDesignConfigValid(dto.config);
     const hasDesign = await this.prisma.eventDesignVersion.findFirst({
       where: { eventId },
       select: { id: true },
     });
+    const templateToCopy = hasDesign ? null : event.templateId;
 
-    const { version, source, unusedKeys } = await this.prisma
+    const { version, fromVersionNo, unusedKeys } = await this.prisma
       .$transaction(async (tx) => {
-        const templateId = event.templateId;
-        if (!hasDesign && templateId) await lockTemplateRow(tx, templateId);
+        // Always in the same order, so two events that swap templates cannot deadlock.
+        const templateIds = [
+          templateToCopy,
+          dto.from === 'template' ? dto.templateId : null,
+        ].flatMap((id) => id ?? []);
+        for (const id of [...new Set(templateIds)].sort()) {
+          await lockTemplateRow(tx, id);
+        }
         await lockEditableEvent(tx, event);
-        if (!hasDesign && templateId) {
+        if (templateToCopy) {
           await copyTemplateDesignToEvent(tx, {
             eventId,
-            templateId,
+            templateId: templateToCopy,
             templateVersionId: event.templateVersionId,
             createdBy: user.id,
           });
@@ -114,20 +133,37 @@ export class EventDesignDraftsService {
         if (
           dto.from === 'current' &&
           dto.expectedPublishedId &&
-          dto.expectedPublishedId !== from.id
+          dto.expectedPublishedId !== from?.id
         ) {
           throw versionConflict();
         }
 
+        let versionNo = Math.max(0, ...rows.map((row) => row.versionNo)) + 1;
+        let source: DesignContentRow;
+        if (from) {
+          source = { ...from, config: await lockDesignConfig(tx, from.id) };
+        } else if (dto.from === 'template') {
+          source = await addTemplateFirstCopy(tx, {
+            eventId,
+            templateId: dto.templateId as string,
+            versionNo: versionNo++,
+            createdBy: user.id,
+          });
+        } else {
+          source = {
+            config: designConfig(dto.config),
+            assets: [],
+            originVersionId: null,
+            sourceTemplateId: null,
+            sourceTemplateVersionId: null,
+          };
+        }
         const content = {
-          config: (await lockDesignConfig(
-            tx,
-            from.id,
-          )) as Prisma.InputJsonValue,
-          assets: from.assets as unknown as Prisma.InputJsonValue,
-          originVersionId: from.originVersionId,
-          sourceTemplateId: from.sourceTemplateId,
-          sourceTemplateVersionId: from.sourceTemplateVersionId,
+          config: source.config as Prisma.InputJsonValue,
+          assets: source.assets as unknown as Prisma.InputJsonValue,
+          originVersionId: source.originVersionId,
+          sourceTemplateId: source.sourceTemplateId,
+          sourceTemplateVersionId: source.sourceTemplateVersionId,
           createdBy: user.id,
         };
         const saved = draft
@@ -136,16 +172,20 @@ export class EventDesignDraftsService {
               data: { ...content, updatedAt: nextUpdatedAt(draft.updatedAt) },
             })
           : await tx.eventDesignVersion.create({
-              data: {
-                ...content,
-                eventId,
-                versionNo: Math.max(...rows.map((row) => row.versionNo)) + 1,
-                status: 'DRAFT',
-              },
+              data: { ...content, eventId, versionNo, status: 'DRAFT' },
             });
+        // The first copy of the draft that was replaced may have no use left.
+        if (draft) {
+          const pruned = versionsToPrune(await lockDesignVersions(tx, eventId));
+          if (pruned.length > 0) {
+            await tx.eventDesignVersion.deleteMany({
+              where: { id: { in: pruned } },
+            });
+          }
+        }
         return {
           version: saved,
-          source: from,
+          fromVersionNo: from?.versionNo,
           unusedKeys: await removeUnusedAssets(tx, eventId, rows, new Date()),
         };
       }, DESIGN_COPY_TX_OPTIONS)
@@ -159,27 +199,37 @@ export class EventDesignDraftsService {
       unusedKeys,
       this.logger,
     );
-    const restored = dto.from === 'version';
     await recordActivitySafely(this.activityLogs, {
       actorUserId: user.id,
       actorRole: user.role,
-      action: restored ? 'EVENT_DESIGN_RESTORE' : 'EVENT_DESIGN_DRAFT_CREATE',
+      action: DRAFT_ACTIONS[dto.from],
       entityType: 'event_design',
       entityId: version.id,
       eventId,
       metadata: {
         versionNo: version.versionNo,
-        fromVersionNo: source.versionNo,
+        ...(fromVersionNo === undefined
+          ? { templateId: version.sourceTemplateId }
+          : { fromVersionNo }),
       },
     });
     return this.view(eventId, version);
   }
 
-  private findSource(rows: DesignRow[], dto: CreateDesignDraftDto): DesignRow {
-    const source =
-      dto.from === 'version'
-        ? rows.find((row) => row.id === dto.versionId && row.publishedAt)
-        : rows.find((row) => row.status === 'PUBLISHED');
+  /** The version of this event to start from; null for a template or an empty design. */
+  private findSource(
+    rows: DesignRow[],
+    dto: CreateDesignDraftDto,
+  ): DesignRow | null {
+    if (dto.from === 'template' || dto.from === 'blank') return null;
+    const live = rows.find((row) => row.status === 'PUBLISHED');
+    let source = live;
+    if (dto.from === 'version') {
+      source = rows.find((row) => row.id === dto.versionId && row.publishedAt);
+    } else if (dto.from === 'origin') {
+      const open = rows.find((row) => row.status === 'DRAFT') ?? live;
+      source = rows.find((row) => row.id === open?.originVersionId);
+    }
     if (!source) throw new NotFoundException('Versi desain tidak ditemukan.');
     return source;
   }
@@ -200,8 +250,7 @@ export class EventDesignDraftsService {
     assertAssetPositions(assets);
     await this.assertAssetBudget(eventId, assets);
 
-    const config: Record<string, unknown> = { ...dto.config };
-    delete config.sampleData;
+    const config = designConfig(dto.config);
     const version = await this.prisma
       .$transaction(async (tx) => {
         await lockEditableEvent(tx, event);
@@ -220,7 +269,7 @@ export class EventDesignDraftsService {
         return tx.eventDesignVersion.update({
           where: { id: draft.id },
           data: {
-            config: config as Prisma.InputJsonValue,
+            config,
             assets,
             updatedAt: nextUpdatedAt(draft.updatedAt),
           },

@@ -8,7 +8,7 @@ export interface DesignAssetRef {
   assetId: string;
 }
 
-interface TemplateAssetRow {
+export interface TemplateAssetRow {
   slot: string;
   order: number;
   storage_key: string;
@@ -39,18 +39,32 @@ export const DESIGN_COPY_TX_OPTIONS = {
 export async function lockTemplateRow(
   tx: Prisma.TransactionClient,
   templateId: string,
-): Promise<void> {
-  await tx.$queryRaw`SELECT id FROM templates WHERE id = ${templateId} FOR UPDATE`;
+): Promise<{ exists: boolean }> {
+  const rows = await tx.$queryRaw<
+    unknown[]
+  >`SELECT id FROM templates WHERE id = ${templateId} FOR UPDATE`;
+  return { exists: rows.length > 0 };
 }
 
 /** The design without the sample data that only the template preview needs. */
-function designConfig(config: unknown): Prisma.InputJsonObject {
+export function designConfig(config: unknown): Prisma.InputJsonObject {
   if (!config || typeof config !== 'object' || Array.isArray(config)) {
     return { version: 1 };
   }
   const design = { ...(config as Record<string, unknown>) };
   delete design.sampleData;
   return design as Prisma.InputJsonObject;
+}
+
+/** Every file of a template that belongs to its design. */
+export async function lockTemplateFiles(
+  tx: Prisma.TransactionClient,
+  templateId: string,
+): Promise<TemplateAssetRow[]> {
+  const files = await tx.$queryRaw<
+    TemplateAssetRow[]
+  >`SELECT slot, \`order\`, storage_key, mime_type FROM template_assets WHERE template_id = ${templateId} FOR UPDATE`;
+  return files.filter((file) => file.slot !== 'thumbnail');
 }
 
 async function copyDesign(
@@ -65,11 +79,7 @@ async function copyDesign(
     select: { id: true, config: true },
   });
   const configs = new Map(versions.map((v) => [v.id, v.config]));
-  const files = (
-    await tx.$queryRaw<
-      TemplateAssetRow[]
-    >`SELECT slot, \`order\`, storage_key, mime_type FROM template_assets WHERE template_id = ${templateId} FOR UPDATE`
-  ).filter((file) => file.slot !== 'thumbnail');
+  const files = await lockTemplateFiles(tx, templateId);
 
   for (const target of targets) {
     const assets = files.map((file) => ({ id: randomUUID(), file }));

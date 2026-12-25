@@ -29,6 +29,9 @@ describe('MediaService', () => {
           provide: PrismaService,
           useValue: {
             event: { findFirst: jest.fn(), update: jest.fn() },
+            eventDesignVersion: {
+              findFirst: jest.fn().mockResolvedValue(null),
+            },
             media: {
               create: jest.fn(),
               findFirst: jest.fn(),

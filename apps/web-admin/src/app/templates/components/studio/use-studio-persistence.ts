@@ -654,4 +654,13 @@ export function useStudioPersistence({
   };
 }
 
-export type StudioPersistence = ReturnType<typeof useStudioPersistence>;
+/** The files of a design as they are now, saved or not, and a way to swap one. */
+export interface DesignFiles {
+  /** `slot:order` (see assetKey) to an id of the file there. */
+  ids: ReadonlyMap<string, string>;
+  put: (asset: LocalAssetBlob) => void;
+  drop: (slot: StudioAssetSlot, order: number) => void;
+}
+
+/** `designFiles`: only for the design of an event, which has an origin to go back to. */
+export type StudioPersistence = ReturnType<typeof useStudioPersistence> & { designFiles?: DesignFiles };

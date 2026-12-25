@@ -34,13 +34,33 @@ export const DESIGN_ASSET_SLOTS: readonly DesignAssetSlot[] = [
   'videoPoster',
 ];
 
+const DRAFT_SOURCES = [
+  'current',
+  'origin',
+  'version',
+  'template',
+  'blank',
+] as const;
+
 export class CreateDesignDraftDto {
-  @IsIn(['current', 'version'])
-  from!: 'current' | 'version';
+  @IsIn(DRAFT_SOURCES)
+  from!: (typeof DRAFT_SOURCES)[number];
 
   @ValidateIf((dto: CreateDesignDraftDto) => dto.from === 'version')
   @IsUUID()
   versionId?: string;
+
+  @ValidateIf((dto: CreateDesignDraftDto) => dto.from === 'template')
+  @IsUUID()
+  templateId?: string;
+
+  /** With 'blank': the empty design of the studio that asks. */
+  @ValidateIf((dto: CreateDesignDraftDto) => dto.from === 'blank')
+  @IsDefined()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => TemplateConfigDto)
+  config?: TemplateConfigDto;
 
   /** Required when a draft exists: its content is replaced. */
   @IsOptional()

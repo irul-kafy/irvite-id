@@ -6,13 +6,15 @@ import { useStudioAssets, type StudioAssetSlot } from '../../../templates/compon
 import { useStudioNotices, useUnsavedWarning } from '../../../templates/components/studio/use-studio-notices';
 import {
   callApi,
+  type DesignFiles,
   type StudioPersistence,
   type StudioPersistenceOptions,
 } from '../../../templates/components/studio/use-studio-persistence';
 import { AssetUploadUnauthorizedError, stagedCacheFrom, type StagedUploadCache } from '../../../templates/utils/asset-upload';
 import { decideAutosave, displayAutosaveStatus } from '../../../templates/utils/autosave';
-import { markAssetsStored } from '../../../templates/utils/load-stored-assets';
+import { assetKey, markAssetsStored } from '../../../templates/utils/load-stored-assets';
 import { configSizeError, packageAssetTotalError } from '../../../templates/utils/package-assets';
+import { blobRevision } from '../../../templates/utils/preview-assets';
 import { studioEndpoints } from '../../../templates/utils/studio-target';
 import type { EditingSource } from '../../../templates/utils/studio-versions';
 import {
@@ -77,7 +79,7 @@ export function useEventDesignPersistence({
   }, []);
   const stagedCacheRef = useRef<StagedUploadCache | null>(null);
   const { errorMessage, setErrorMessage, toastMessage, showToast } = useStudioNotices();
-  const { previewAssets, removedKeys, upsertLocalAsset, upsertSavedAsset, dropAsset, markStored } = useStudioAssets({
+  const { previewAssets, removedKeys, upsertLocalAsset, upsertSavedAsset, putAsset, dropAsset, markStored } = useStudioAssets({
     initialAssets,
     assetFile: endpoints.assetFile,
     setErrorMessage,
@@ -89,6 +91,19 @@ export function useEventDesignPersistence({
     [savedAssets, previewAssets, removedKeys],
   );
   const hasDirtyAssets = previewAssets.some((a) => a.dirty);
+  const designFiles = useMemo<DesignFiles>(
+    () => ({
+      ids: new Map([
+        ...assetList.map((a): [string, string] => [assetKey(a.slot, a.order), a.assetId]),
+        ...previewAssets
+          .filter((a) => a.dirty)
+          .map((a): [string, string] => [assetKey(a.slot, a.order), `belum-tersimpan-${blobRevision(a.blob)}`]),
+      ]),
+      put: putAsset,
+      drop: dropAsset,
+    }),
+    [assetList, previewAssets, putAsset, dropAsset],
+  );
   const listChanged = assetListChanged(savedAssets, assetList);
   const designDirty = isEditorDirty(initialSnapshot, currentSnapshot) || listChanged;
   const dirty = designDirty || hasDirtyAssets;
@@ -247,6 +262,7 @@ export function useEventDesignPersistence({
     upsertLocalAsset,
     upsertSavedAsset,
     removeLocalAsset,
+    designFiles,
     errorMessage,
     setErrorMessage,
     toastMessage,

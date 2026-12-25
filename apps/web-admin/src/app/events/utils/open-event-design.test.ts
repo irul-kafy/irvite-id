@@ -14,7 +14,8 @@ const version = (id: string, versionNo: number, extra = {}) => ({
 const view = (extra = {}) => ({
   eventStatus: 'PUBLISHED',
   lock: null,
-  origin: { templateId: 't', templateName: 'Senja' },
+  origin: { kind: 'template', templateId: 't', templateName: 'Senja' },
+  originDesign: null,
   published: null,
   draft: null,
   legacy: null,
@@ -88,7 +89,7 @@ test('a locked event, the studio switch and a foreign event are refused in plain
   };
   assert.match(await refused({ [DESIGN]: { body: view({ lock: 'ARCHIVED' }) } }), /diarsipkan/);
   assert.match(await refused({ [DESIGN]: { body: view({ lock: 'CODED_TEMPLATE' }) } }), /tidak bisa diedit di studio/);
-  assert.match(await refused({ [DESIGN]: { body: view({ lock: 'NO_TEMPLATE' }) } }), /belum memakai template studio/);
+  assert.match(await refused({ ...ON, [DESIGN]: { body: view() } }), /belum punya desain.*Ganti desain/);
   assert.match(await refused({ [DESIGN]: { status: 404 } }), /tidak ditemukan/);
   assert.match(await refused({ [DESIGN]: { status: 500 } }), /gagal dimuat/);
   assert.match(
@@ -107,4 +108,18 @@ test('a lost session goes to the login page, a lost connection says so', async (
   });
   assert.ok(offline.status === 'refused');
   assert.match(offline.message, /Koneksi/);
+});
+
+test('the studio also gets the design this one started from', async () => {
+  const source = { kind: 'template', templateId: 'k', templateName: 'Kebun Pagi' };
+  const originDesign = { config: { from: 'awal' }, assets: [] };
+  const open = async (extra: object) => {
+    const { fetchFn } = server({ ...ON, [DESIGN]: { body: view({ published: version('p', 1), ...extra }) } });
+    const opened = await openEventDesign('e1', fetchFn);
+    assert.ok(opened.status === 'ok');
+    return opened.initialData.origin;
+  };
+  assert.deepEqual(await open({ originDesign }), { name: 'Senja', ...originDesign });
+  assert.deepEqual(await open({ originDesign, draft: version('d', 2, { changed: true, source }) }), { name: 'Kebun Pagi', ...originDesign });
+  assert.equal(await open({}), null);
 });
