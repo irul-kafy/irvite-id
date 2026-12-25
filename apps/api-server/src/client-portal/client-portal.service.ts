@@ -21,6 +21,7 @@ import { parseOrThrowGuestCategory } from '../guests/utils/guest-category';
 import { normalizePhoneNumber } from '../guests/utils/phone-normalizer';
 import { resolveOrderMaxGuests } from '../orders/packages';
 import {
+  countQuotaGuestsLocked,
   GUEST_WRITE_TX_OPTIONS,
   lockEventOrderRow,
 } from '../guests/utils/guest-quota-lock';
@@ -493,20 +494,18 @@ export class ClientPortalService {
       resolveOrderMaxGuests(eventOrder) ?? MAX_PORTAL_GUESTS_PER_EVENT;
 
     const quotaExceededMessage = `Batas maksimum kuota hingga ${maxAllowedGuests} undangan (1 undangan bisa untuk keluarga) telah tercapai.`;
-    const countQuotaGuests = (db: Pick<Prisma.TransactionClient, 'guest'>) =>
-      db.guest.count({
-        where: {
-          eventId,
-          isWalkIn: false,
-          category: { not: 'CREW_VENDOR' },
-        },
-      });
 
     // Early rejection keeps the original error precedence (quota before phone checks);
     // for capped events the authoritative recount runs under the order lock below.
     if (
       category !== 'CREW_VENDOR' &&
-      (await countQuotaGuests(this.prisma)) >= maxAllowedGuests
+      (await this.prisma.guest.count({
+        where: {
+          eventId,
+          isWalkIn: false,
+          category: { not: 'CREW_VENDOR' },
+        },
+      })) >= maxAllowedGuests
     ) {
       throw new BadRequestException(quotaExceededMessage);
     }
@@ -567,7 +566,7 @@ export class ClientPortalService {
         // (admin add, import) so concurrent adds cannot overshoot the quota.
         guest = await this.prisma.$transaction(async (tx) => {
           await lockEventOrderRow(tx, eventId);
-          if ((await countQuotaGuests(tx)) >= maxAllowedGuests) {
+          if ((await countQuotaGuestsLocked(tx, eventId)) >= maxAllowedGuests) {
             throw new BadRequestException(quotaExceededMessage);
           }
           return createGuest(tx);

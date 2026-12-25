@@ -26,6 +26,7 @@ import { ConfirmImportDto } from './dto/confirm-import.dto';
 import { ImportReportDto } from './dto/import-report.dto';
 import { resolveOrderMaxGuests } from '../orders/packages';
 import {
+  countAllGuestsLocked,
   GUEST_WRITE_TX_OPTIONS,
   lockEventOrderRow,
 } from './utils/guest-quota-lock';
@@ -559,7 +560,7 @@ export class GuestsImportService {
       return;
     }
     await lockEventOrderRow(tx, eventId);
-    const current = await tx.guest.count({ where: { eventId } });
+    const current = await countAllGuestsLocked(tx, eventId);
     if (current + adding > maxGuests) {
       throw new BadRequestException(
         `Impor melebihi batas kapasitas tamu paket acara ini (${maxGuests} tamu). Silakan upgrade kapasitas paket atau kurangi jumlah baris impor.`,

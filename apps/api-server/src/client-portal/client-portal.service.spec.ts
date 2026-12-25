@@ -50,6 +50,16 @@ describe('ClientPortalService', () => {
   };
   let mockTx: { $queryRaw: jest.Mock; guest: unknown };
 
+  /** Rows the locked guest read returns; every other raw query is the order lock. */
+  const setLockedGuestCount = (count: number) =>
+    mockTx.$queryRaw.mockImplementation((sql: TemplateStringsArray) =>
+      Promise.resolve(
+        sql.join('?').includes('FROM guests')
+          ? Array.from({ length: count }, (_, i) => ({ id: `g-${i}` }))
+          : [{ id: 'order-1' }],
+      ),
+    );
+
   const mockCreatedAt = new Date('2026-06-01T10:00:00.000Z');
   const storedClientKey = 'a1b2c3d4e5f60718293a4b5c';
   const mockEvent = {
@@ -94,11 +104,9 @@ describe('ClientPortalService', () => {
       },
       $transaction: jest.fn(),
     };
-    // Transaction client shares the guest mocks and records the order row lock.
-    mockTx = {
-      $queryRaw: jest.fn().mockResolvedValue([{ id: 'order-1' }]),
-      guest: prisma.guest,
-    };
+    // Transaction client shares the guest mocks and records the locking queries.
+    mockTx = { $queryRaw: jest.fn(), guest: prisma.guest };
+    setLockedGuestCount(0);
     prisma.$transaction.mockImplementation((cb: (tx: unknown) => unknown) =>
       Promise.resolve(cb(mockTx)),
     );
@@ -656,6 +664,7 @@ describe('ClientPortalService', () => {
         },
       });
       prisma.guest.count.mockResolvedValue(49);
+      setLockedGuestCount(49);
       prisma.guest.create.mockResolvedValue({
         id: 'g-50',
         name: 'Tamu ke-50',
@@ -685,15 +694,19 @@ describe('ClientPortalService', () => {
         timeout: 30000,
         maxWait: 5000,
       });
-      expect(mockTx.$queryRaw).toHaveBeenCalledTimes(1);
-      const lockOrder = mockTx.$queryRaw.mock.invocationCallOrder[0];
-      const lastCount =
-        prisma.guest.count.mock.invocationCallOrder[
-          prisma.guest.count.mock.invocationCallOrder.length - 1
-        ];
-      const createOrder = prisma.guest.create.mock.invocationCallOrder[0];
-      expect(lockOrder).toBeLessThan(lastCount);
-      expect(lastCount).toBeLessThan(createOrder);
+      const statements = mockTx.$queryRaw.mock.calls.map(
+        ([sql]: [TemplateStringsArray]) => sql.join('?'),
+      );
+      expect(statements).toEqual([
+        expect.stringMatching(/FROM orders .*FOR UPDATE$/s),
+        expect.stringMatching(/FROM guests .*FOR UPDATE$/s),
+      ]);
+      // Only the early check may use a plain count: inside the transaction it
+      // would read the snapshot from before the lock on TiDB.
+      expect(prisma.guest.count).toHaveBeenCalledTimes(1);
+      expect(mockTx.$queryRaw.mock.invocationCallOrder[1]).toBeLessThan(
+        prisma.guest.create.mock.invocationCallOrder[0],
+      );
     });
 
     it('rejects when the recount under the lock shows the quota was filled by a concurrent writer, without inserting', async () => {
@@ -705,7 +718,8 @@ describe('ClientPortalService', () => {
         },
       });
       // Early check sees a free slot; the locked recount sees the slot taken.
-      prisma.guest.count.mockResolvedValueOnce(49).mockResolvedValueOnce(50);
+      prisma.guest.count.mockResolvedValue(49);
+      setLockedGuestCount(50);
 
       await expect(
         service.addGuest(mockEvent.id, storedClientKey, {
@@ -714,7 +728,7 @@ describe('ClientPortalService', () => {
       ).rejects.toThrow(
         /hingga 50 undangan \(1 undangan bisa untuk keluarga\)/,
       );
-      expect(mockTx.$queryRaw).toHaveBeenCalledTimes(1);
+      expect(mockTx.$queryRaw).toHaveBeenCalledTimes(2);
       expect(prisma.guest.create).not.toHaveBeenCalled();
       expect(prisma.invitation.create).not.toHaveBeenCalled();
     });
