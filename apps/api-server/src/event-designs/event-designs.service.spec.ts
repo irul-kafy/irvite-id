@@ -73,7 +73,8 @@ describe('reading an event design', () => {
     expect((await service.getDesign(EVENT, OWNER)).lock).toBe('ARCHIVED');
     state.events[0].status = 'DRAFT';
     state.events[0].templateId = null;
-    expect((await service.getDesign(EVENT, OWNER)).lock).toBe('NO_TEMPLATE');
+    // Can start from nothing or pick a studio template.
+    expect((await service.getDesign(EVENT, OWNER)).lock).toBeNull();
   });
 
   it('keeps an archived event readable', async () => {

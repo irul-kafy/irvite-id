@@ -40,6 +40,15 @@ describe('history of an event design', () => {
     ).toEqual(['v2']);
   });
 
+  it('drops a first copy that was never live once nothing points to it', () => {
+    const copy = row(3, { publishedAt: null, originVersionId: 'v3' });
+    const live = row(2, { status: 'PUBLISHED' });
+    expect(
+      versionsToPrune([live, copy, draft(4, { originVersionId: 'v3' })]),
+    ).toEqual([]);
+    expect(versionsToPrune([live, copy, draft(4)])).toEqual(['v3']);
+  });
+
   it('never prunes a draft', () => {
     const rows = [draft(1), ...[2, 3, 4, 5, 6, 7].map((n) => row(n))];
     expect(versionsToPrune(rows)).toEqual(['v2']);

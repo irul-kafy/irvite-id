@@ -18,6 +18,15 @@ export interface DesignRow {
   publishedAt: Date | null;
 }
 
+/** What a new draft starts with. */
+export interface DesignContentRow {
+  config: unknown;
+  assets: DesignAssetRef[];
+  originVersionId: string | null;
+  sourceTemplateId: string | null;
+  sourceTemplateVersionId: string | null;
+}
+
 export interface DesignAssetRow {
   id: string;
   slot: string;
@@ -26,7 +35,7 @@ export interface DesignAssetRow {
 }
 
 /** MariaDB returns JSON columns of a raw query as text, TiDB as a value. */
-function parseJson(value: unknown): unknown {
+export function parseJson(value: unknown): unknown {
   return typeof value === 'string' ? (JSON.parse(value) as unknown) : value;
 }
 
