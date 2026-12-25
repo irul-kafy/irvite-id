@@ -1615,6 +1615,107 @@ describe('EventsService', () => {
     });
   });
 
+  describe('orders from a studio template', () => {
+    it('keeps the couple names, the gift account and the photos', async () => {
+      const png =
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+      const dataUrl = `data:image/png;base64,${png}`;
+      (prisma.template.findFirst as jest.Mock).mockResolvedValue({
+        id: 'tpl-studio',
+        name: 'Senja Danau',
+        themeCode: 'SENJA_DANAU',
+        renderer: 'GENERIC',
+        status: 'AVAILABLE',
+      });
+      (prisma.user.findFirst as jest.Mock).mockResolvedValue({ id: 'admin-1' });
+      (prisma.event.create as jest.Mock).mockResolvedValue({
+        id: 'ev-studio',
+        slug: 'amira-reza-abc123',
+        title: 'Pernikahan Amira & Reza',
+        status: 'DRAFT',
+      });
+      (prisma.order.create as jest.Mock).mockResolvedValue({ id: 'ord-1' });
+      const storage = (
+        service as unknown as {
+          mediaStorageService: { generateKey: jest.Mock };
+        }
+      ).mediaStorageService;
+      storage.generateKey = jest.fn().mockReturnValue('media/foto.png');
+      (prisma.media.create as jest.Mock).mockResolvedValue({ id: 'media-1' });
+
+      const res = await service.createPublicDraft({
+        themeCode: 'SENJA_DANAU',
+        clientName: 'Amira',
+        clientWhatsapp: '081234567890',
+        content: {
+          partnerOneName: 'Amira',
+          partnerTwoName: 'Reza',
+          giftAccounts: [
+            { bankName: 'BCA', accountNumber: '123', accountHolder: 'Amira' },
+          ],
+        },
+        photos: [
+          { slot: 'hero', dataUrl, order: 0 },
+          { slot: 'gallery', dataUrl, order: 0 },
+          { slot: 'bride', dataUrl, order: 0 },
+        ],
+      });
+
+      const data = (prisma.event.create as jest.Mock).mock.calls[0][0].data;
+      expect(data.content).toMatchObject({
+        partnerOneName: 'Amira',
+        partnerTwoName: 'Reza',
+        giftAccounts: [
+          { bankName: 'BCA', accountNumber: '123', accountHolder: 'Amira' },
+        ],
+      });
+      expect(data.slug).toMatch(/^amira-reza-/);
+      expect(data.title).toContain('Amira & Reza');
+      expect(
+        (prisma.media.create as jest.Mock).mock.calls.map(
+          ([arg]: [{ data: { slot: string } }]) => arg.data.slot,
+        ),
+      ).toEqual(['hero', 'gallery']);
+      expect(res.savedPhotosCount).toBe(2);
+    });
+
+    it('lets an admin save the couple data on a studio event', async () => {
+      (prisma.event.findFirst as jest.Mock).mockResolvedValue({
+        id: 'ev-studio',
+        title: 'Pernikahan',
+        status: 'DRAFT',
+        templateId: 'tpl-studio',
+        content: null,
+        template: { themeCode: 'SENJA_DANAU', renderer: 'GENERIC' },
+      });
+      (prisma.event.update as jest.Mock).mockResolvedValue({
+        id: 'ev-studio',
+        content: {},
+      });
+      await service.update('ev-studio', 'admin-1', Role.SUPER_ADMIN, {
+        content: { partnerOneName: 'Amira', partnerTwoName: 'Reza' },
+      });
+      expect(
+        (prisma.event.update as jest.Mock).mock.calls[0][0].data.content,
+      ).toMatchObject({ partnerOneName: 'Amira', partnerTwoName: 'Reza' });
+    });
+
+    it('shows the couple data on the public page', async () => {
+      (prisma.event.findUnique as jest.Mock).mockResolvedValue({
+        id: 'ev-studio',
+        title: 'Pernikahan',
+        status: 'PUBLISHED',
+        eventDate: new Date(Date.now() + 864000000),
+        slug: 'amira-reza',
+        content: { partnerOneName: 'Amira', partnerTwoName: 'Reza' },
+        template: { themeCode: 'SENJA_DANAU', renderer: 'GENERIC', config: null },
+      });
+      (prisma.media.findMany as jest.Mock).mockResolvedValue([]);
+      const res = await service.resolvePublic('amira-reza');
+      expect(res.event.content).toMatchObject({ partnerOneName: 'Amira' });
+    });
+  });
+
   describe('public draft content sanitizing (M5)', () => {
     type Sanitizer = (
       raw: Record<string, unknown>,

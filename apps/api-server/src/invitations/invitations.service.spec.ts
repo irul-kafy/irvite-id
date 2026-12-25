@@ -248,6 +248,37 @@ describe('InvitationsService', () => {
       expect(res.mediaBySlot?.gallery).toHaveLength(1);
     });
 
+    it('keeps the couple data of a studio template', async () => {
+      mockPublicAccessService.getEligibleContext.mockResolvedValue({
+        invitationId: 'inv-1',
+        eventId: 'event-1',
+        eventDate: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000),
+      });
+      mockPrisma.invitation.findUnique.mockResolvedValue({
+        customMessage: null,
+        status: 'OPENED',
+        rsvpPax: null,
+        guest: { name: 'Budi', customGreeting: null, maxPax: 1 },
+        event: {
+          title: 'Amira & Reza',
+          description: null,
+          eventDate: new Date('2026-10-15'),
+          locationDetails: null,
+          content: { partnerOneName: 'Amira', partnerTwoName: 'Reza' },
+          template: {
+            themeCode: 'SENJA_DANAU',
+            renderer: 'GENERIC',
+            config: { version: 1 },
+          },
+        },
+      });
+      mockPrisma.media.findMany.mockResolvedValue([]);
+
+      const res = await service.resolvePublic('test-code-1234');
+
+      expect(res.event.content).toMatchObject({ partnerOneName: 'Amira' });
+    });
+
     it('fails closed (content null) when persisted invitation event content is malformed', async () => {
       mockPublicAccessService.getEligibleContext.mockResolvedValue({
         invitationId: 'inv-1',

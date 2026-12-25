@@ -29,8 +29,9 @@ import { EventListQueryDto } from './dto/event-list-query.dto';
 import { WishListQueryDto } from './dto/wish-list-query.dto';
 import { Role, MediaType, Prisma, TemplateVersionStatus } from 'database';
 import {
-  getTemplateDefinition,
+  resolveTemplateDefinition,
   validateEventContent,
+  type TemplateRef,
 } from '../templates/definitions';
 import {
   CLIENT_KEY_VERSION,
@@ -102,7 +103,7 @@ export class EventsService {
   private async verifyTemplateExists(templateId: string) {
     const template = await this.prisma.template.findUnique({
       where: { id: templateId },
-      select: { id: true, themeCode: true, status: true },
+      select: { id: true, themeCode: true, renderer: true, status: true },
     });
     if (!template) {
       throw new NotFoundException(`Template with ID ${templateId} not found`);
@@ -129,7 +130,7 @@ export class EventsService {
     createEventDto: CreateEventDto,
     actorRole: Role = Role.ADMIN,
   ) {
-    let themeCode: string | null = null;
+    let contentTemplate: TemplateRef | null = null;
     let pinnedTemplateVersionId: string | null = null;
     if (createEventDto.templateId) {
       const template = await this.verifyTemplateExists(
@@ -140,7 +141,7 @@ export class EventsService {
           `Template is not available for new usage (status: ${template.status})`,
         );
       }
-      themeCode = template.themeCode;
+      contentTemplate = template;
       pinnedTemplateVersionId = await this.resolveLatestPublishedTemplateVersionId(
         createEventDto.templateId,
       );
@@ -169,7 +170,7 @@ export class EventsService {
       ownerUserId = targetSupervisor.id;
     }
 
-    const validatedContent = validateEventContent(content, themeCode);
+    const validatedContent = validateEventContent(content, contentTemplate);
     const contentWithClientKey =
       validatedContent &&
       typeof validatedContent === 'object' &&
@@ -528,6 +529,7 @@ export class EventsService {
         template: {
           select: {
             themeCode: true,
+            renderer: true,
           },
         },
       },
@@ -549,7 +551,7 @@ export class EventsService {
       );
     }
 
-    let activeThemeCode = existingEvent.template?.themeCode ?? null;
+    let activeTemplate: TemplateRef | null = existingEvent.template;
     let nextTemplateVersionId: string | null | undefined = undefined;
 
     // Template change rule
@@ -595,12 +597,12 @@ export class EventsService {
             `Template is not available for new usage (status: ${newTemplate.status})`,
           );
         }
-        activeThemeCode = newTemplate.themeCode;
+        activeTemplate = newTemplate;
         nextTemplateVersionId = await this.resolveLatestPublishedTemplateVersionId(
           updateEventDto.templateId,
         );
       } else {
-        activeThemeCode = null;
+        activeTemplate = null;
         nextTemplateVersionId = null;
       }
     }
@@ -637,7 +639,7 @@ export class EventsService {
       if (content === null) {
         dataToUpdate.content = Prisma.DbNull;
       } else {
-        const validatedContent = validateEventContent(content, activeThemeCode);
+        const validatedContent = validateEventContent(content, activeTemplate);
         const incomingContentObj =
           content && typeof content === 'object' && !Array.isArray(content)
             ? (content as Record<string, unknown>)
@@ -780,6 +782,7 @@ export class EventsService {
         template: {
           select: {
             themeCode: true,
+            renderer: true,
             config: true,
             assets: {
               select: { id: true, slot: true, mimeType: true, order: true },
@@ -836,10 +839,7 @@ export class EventsService {
     let publicContent: Record<string, unknown> | null = null;
     if (event.content) {
       try {
-        publicContent = validateEventContent(
-          event.content,
-          event.template?.themeCode,
-        );
+        publicContent = validateEventContent(event.content, event.template);
       } catch {
         // Fail closed: do not expose malformed or unvalidated content publicly
         publicContent = null;
@@ -1311,9 +1311,9 @@ export class EventsService {
 
   private sanitizeClientDraftContent(
     rawContent: Record<string, unknown> | undefined | null,
-    themeCode: string,
+    template: TemplateRef | string,
   ): Record<string, unknown> {
-    const definition = getTemplateDefinition(themeCode);
+    const definition = resolveTemplateDefinition(template);
     const raw =
       rawContent && typeof rawContent === 'object' && !Array.isArray(rawContent)
         ? rawContent
@@ -1519,7 +1519,13 @@ export class EventsService {
         themeCode: normalizedThemeCode,
         status: 'AVAILABLE',
       },
-      select: { id: true, name: true, themeCode: true, status: true },
+      select: {
+        id: true,
+        name: true,
+        themeCode: true,
+        renderer: true,
+        status: true,
+      },
     });
 
     if (!template) {
@@ -1548,12 +1554,9 @@ export class EventsService {
 
     const sanitizedContent = this.sanitizeClientDraftContent(
       dto.content,
-      template.themeCode,
+      template,
     );
-    const validatedContent = validateEventContent(
-      sanitizedContent,
-      template.themeCode,
-    );
+    const validatedContent = validateEventContent(sanitizedContent, template);
     const contentWithClientKey = {
       ...(validatedContent &&
       typeof validatedContent === 'object' &&
@@ -1713,7 +1716,7 @@ export class EventsService {
       : 0;
     let savedPhotosCount = 0;
     const slotCounts = new Map<string, number>();
-    const definition = getTemplateDefinition(template.themeCode);
+    const definition = resolveTemplateDefinition(template);
     if (definition && Array.isArray(dto.photos) && dto.photos.length > 0) {
       const photosToProcess = dto.photos.slice(0, PUBLIC_DRAFT_MAX_STORED_PHOTOS);
       for (let i = 0; i < photosToProcess.length; i++) {

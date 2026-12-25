@@ -14,10 +14,7 @@ import { UpdateTemplateDto } from './dto/update-template.dto';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { validateTemplateConfig } from './utils/config-validator';
 import { assertBlocksAllowed } from './utils/studio-feature-flag';
-import {
-  GENERIC_TEMPLATE_DEFINITION,
-  getTemplateDefinition,
-} from './definitions';
+import { resolveTemplateDefinition } from './definitions';
 import { TEMPLATE_STATUS } from './template-status';
 import {
   APPROVED_TEMPLATE_SEEDS,
@@ -1219,10 +1216,7 @@ export class TemplatesService implements OnModuleInit {
       throw new NotFoundException(`Template with ID ${id} not found`);
     }
 
-    const definition =
-      template.renderer === 'GENERIC'
-        ? GENERIC_TEMPLATE_DEFINITION
-        : getTemplateDefinition(template.themeCode);
+    const definition = resolveTemplateDefinition(template);
     if (!definition) {
       throw new NotFoundException(
         `No structured definition found for template theme "${template.themeCode}"`,

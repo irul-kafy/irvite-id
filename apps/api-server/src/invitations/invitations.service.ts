@@ -322,6 +322,7 @@ export class InvitationsService {
         } | null;
         template: {
           themeCode: string;
+          renderer?: string;
           config: unknown;
           assets?: Array<{
             id: string;
@@ -373,6 +374,7 @@ export class InvitationsService {
               template: {
                 select: {
                   themeCode: true,
+                  renderer: true,
                   config: true,
                   assets: {
                     select: {
@@ -426,6 +428,7 @@ export class InvitationsService {
                 template: {
                   select: {
                     themeCode: true,
+                    renderer: true,
                     config: true,
                     assets: {
                       select: {
@@ -512,7 +515,7 @@ export class InvitationsService {
       try {
         publicContent = validateEventContent(
           invitation.event.content,
-          invitation.event.template?.themeCode,
+          invitation.event.template,
         );
       } catch {
         // Fail closed: do not expose malformed or unvalidated content publicly

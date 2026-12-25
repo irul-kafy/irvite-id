@@ -524,7 +524,8 @@ export function getTemplatePhotoSlotsConfig(
     }
   }
 
-  return TEMPLATE_PHOTO_SLOT_SCHEMAS.AETHERIA;
+  // Studio templates carry any theme code; the server stores these slots for them.
+  return TEMPLATE_PHOTO_SLOT_SCHEMAS.GENERIC;
 }
 
 export function countSupportedUploadedPhotos(

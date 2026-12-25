@@ -1,6 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
 import { ContentFieldDefinition } from './template-definition.types';
-import { getTemplateDefinition } from './template-definition.registry';
+import {
+  resolveTemplateDefinition,
+  type TemplateRef,
+} from './template-definition.registry';
 
 export const GOOGLE_MAPS_URL =
   /^https:\/\/(?:(?:www\.)?google\.com\/maps(?:[/?#]|$)|maps\.google\.com(?:[/?#]|$)|maps\.app\.goo\.gl\/|goo\.gl\/maps(?:[/?#]|$))[^\s]*$/i;
@@ -182,7 +185,7 @@ function validateField(
  */
 export function validateEventContent(
   content: unknown,
-  themeCode: string | null | undefined,
+  template: TemplateRef | string | null | undefined,
 ): Record<string, unknown> | null {
   if (content === undefined || content === null) {
     return null;
@@ -234,7 +237,7 @@ export function validateEventContent(
     );
   }
 
-  const definition = getTemplateDefinition(themeCode);
+  const definition = resolveTemplateDefinition(template);
 
   if (!definition) {
     // Legacy or template without strict registered definition: only null / empty allowed
