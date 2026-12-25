@@ -109,6 +109,46 @@ model TemplateVersion {
   @@map("template_versions")
 }
 
+model EventDesignVersion {
+  id                      String                @id @default(uuid())
+  eventId                 String                @map("event_id")
+  versionNo               Int                   @map("version_no")
+  status                  TemplateVersionStatus @default(DRAFT)
+  config                  Json
+  // [{ slot, order, assetId }]: aset milik versi ini
+  assets                  Json
+  // Salinan awal dari template (tidak pernah diedit); kosong bila mulai dari kosong
+  originVersionId         String?               @map("origin_version_id")
+  sourceTemplateId        String?               @map("source_template_id")
+  sourceTemplateVersionId String?               @map("source_template_version_id")
+  createdBy               String?               @map("created_by")
+  changelog               String?               @db.Text
+  createdAt               DateTime              @default(now()) @map("created_at")
+  updatedAt               DateTime              @updatedAt @map("updated_at")
+  publishedAt             DateTime?             @map("published_at")
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, versionNo])
+  @@index([eventId, status])
+  @@map("event_design_versions")
+}
+
+model EventDesignAsset {
+  id         String   @id @default(uuid())
+  eventId    String   @map("event_id")
+  slot       String   @db.VarChar(50)
+  storageKey String   @map("storage_key")
+  mimeType   String   @map("mime_type") @db.VarChar(100)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, storageKey])
+  @@index([storageKey])
+  @@map("event_design_assets")
+}
+
 model TemplateAsset {
   id         String   @id @default(uuid())
   templateId String   @map("template_id")
@@ -157,6 +197,8 @@ model Event {
   ticketOrders   TicketOrder[]
   issuedTickets  IssuedTicket[]
   clientReview   ClientReview?
+  designVersions EventDesignVersion[]
+  designAssets   EventDesignAsset[]
 
   @@index([userId])
   @@index([templateVersionId])
