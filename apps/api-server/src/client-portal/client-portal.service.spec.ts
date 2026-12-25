@@ -836,5 +836,134 @@ describe('ClientPortalService', () => {
         }),
       ).rejects.toThrow(ConflictException);
     });
+
+    describe('quota when a guest leaves CREW_VENDOR', () => {
+      const cappedEvent = {
+        ...mockEvent,
+        order: {
+          packageCode: 'SACRED',
+          options: { entitlements: { maxGuests: 50 } },
+        },
+      };
+      const crewGuest = {
+        id: 'crew-1',
+        eventId: mockEvent.id,
+        category: 'CREW_VENDOR',
+        isWalkIn: false,
+      };
+
+      beforeEach(() => {
+        prisma.event.findUnique.mockResolvedValue(cappedEvent);
+        prisma.guest.findFirst.mockResolvedValue(crewGuest);
+        prisma.guest.update.mockResolvedValue({
+          id: 'crew-1',
+          name: 'Kru',
+          category: 'REGULAR',
+          phoneNumber: null,
+          email: null,
+          tableNumber: null,
+          maxPax: 1,
+          customGreeting: null,
+          createdAt: new Date(),
+          invitation: null,
+        });
+      });
+
+      it('rejects the category change when the quota is full, without updating', async () => {
+        setLockedGuestCount(50);
+
+        await expect(
+          service.updateGuest(mockEvent.id, 'crew-1', storedClientKey, {
+            category: 'REGULAR',
+          }),
+        ).rejects.toThrow(
+          'Batas maksimum kuota hingga 50 undangan (1 undangan bisa untuk keluarga) telah tercapai.',
+        );
+        expect(prisma.guest.update).not.toHaveBeenCalled();
+      });
+
+      it('takes the last slot by locking the order, counting, then updating in one transaction', async () => {
+        setLockedGuestCount(49);
+
+        const updated = await service.updateGuest(
+          mockEvent.id,
+          'crew-1',
+          storedClientKey,
+          { category: 'REGULAR' },
+        );
+
+        expect(updated.id).toBe('crew-1');
+        expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+        expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {
+          timeout: 30000,
+          maxWait: 5000,
+        });
+        const statements = mockTx.$queryRaw.mock.calls.map(
+          ([sql]: [TemplateStringsArray]) => sql.join('?'),
+        );
+        expect(statements).toEqual([
+          expect.stringMatching(/FROM orders .*FOR UPDATE$/s),
+          expect.stringMatching(/FROM guests .*FOR UPDATE$/s),
+        ]);
+        // A plain count would read the snapshot from before the lock on TiDB.
+        expect(prisma.guest.count).not.toHaveBeenCalled();
+        expect(mockTx.$queryRaw.mock.invocationCallOrder[1]).toBeLessThan(
+          prisma.guest.update.mock.invocationCallOrder[0],
+        );
+      });
+
+      it.each([
+        [
+          'other fields of a crew guest',
+          crewGuest,
+          { name: 'Kru Baru', tableNumber: 'A1' },
+        ],
+        [
+          'a crew guest saved with the same category',
+          crewGuest,
+          { name: 'Kru Baru', category: 'CREW_VENDOR' },
+        ],
+        [
+          'a guest that already uses the quota',
+          { ...crewGuest, category: 'REGULAR' },
+          { category: 'VIP' },
+        ],
+        [
+          'a walk-in crew guest',
+          { ...crewGuest, isWalkIn: true },
+          { category: 'REGULAR' },
+        ],
+      ])(
+        'still updates %s when the quota is full',
+        async (_label, current, dto) => {
+          prisma.guest.findFirst.mockResolvedValue(current);
+          setLockedGuestCount(50);
+
+          await service.updateGuest(
+            mockEvent.id,
+            'crew-1',
+            storedClientKey,
+            dto,
+          );
+
+          expect(prisma.guest.update).toHaveBeenCalledTimes(1);
+        },
+      );
+
+      it('applies the default portal cap of 2000 when the event has no order', async () => {
+        prisma.event.findUnique.mockResolvedValue({
+          ...mockEvent,
+          order: null,
+        });
+        setLockedGuestCount(2000);
+
+        await expect(
+          service.updateGuest(mockEvent.id, 'crew-1', storedClientKey, {
+            category: 'REGULAR',
+          }),
+        ).rejects.toThrow(/hingga 2000 undangan/);
+        expect(prisma.guest.update).not.toHaveBeenCalled();
+      });
+    });
   });
 });

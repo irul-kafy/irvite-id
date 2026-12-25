@@ -626,6 +626,7 @@ export class OrdersService {
           where: {
             eventId: order.eventId,
             isWalkIn: false,
+            category: { not: 'CREW_VENDOR' },
           },
         });
         if (nextMaxGuests < existingGuestCount) {
