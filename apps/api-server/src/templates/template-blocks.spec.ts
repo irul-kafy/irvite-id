@@ -678,6 +678,7 @@ describe('image slot through the service', () => {
     ({ fieldname: name, size: png.length, buffer: png }) as Express.Multer.File;
 
   const makeTx = () => ({
+    $queryRaw: jest.fn().mockResolvedValue([]),
     templateAsset: {
       findUnique: jest.fn().mockResolvedValue(null),
       delete: jest.fn(),
@@ -685,6 +686,7 @@ describe('image slot through the service', () => {
       createMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     template: {
+      findUnique: jest.fn().mockResolvedValue({ renderer: 'CODED' }),
       findFirst: jest.fn().mockResolvedValue(null),
       create: jest
         .fn()

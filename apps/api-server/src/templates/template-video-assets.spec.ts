@@ -38,12 +38,14 @@ type Stored = { slot: string; order: number; storageKey: string; size: number };
 
 const makeService = (stored: Stored[] = []) => {
   const tx = {
+    $queryRaw: jest.fn().mockResolvedValue([]),
     templateAsset: {
       findUnique: jest.fn().mockResolvedValue(null),
       delete: jest.fn(),
       create: jest.fn().mockResolvedValue({}),
     },
     template: {
+      findUnique: jest.fn().mockResolvedValue({ renderer: 'CODED' }),
       update: jest.fn().mockResolvedValue({ id: 't1', assets: [] }),
     },
   };
@@ -62,6 +64,7 @@ const makeService = (stored: Stored[] = []) => {
         })),
       ),
     },
+    eventDesignAsset: { findMany: jest.fn().mockResolvedValue([]) },
     $transaction: jest.fn().mockImplementation((cb) => cb(tx)),
   };
   const storage: any = {

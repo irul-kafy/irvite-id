@@ -26,6 +26,10 @@ describe('TemplatesService', () => {
     };
     templateAsset: {
       deleteMany: jest.Mock;
+      findMany: jest.Mock;
+    };
+    eventDesignAsset: {
+      findMany: jest.Mock;
     };
     templateVersion: {
       deleteMany: jest.Mock;
@@ -45,6 +49,10 @@ describe('TemplatesService', () => {
     },
     templateAsset: {
       deleteMany: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
+    eventDesignAsset: {
+      findMany: jest.fn().mockResolvedValue([]),
     },
     templateVersion: {
       deleteMany: jest.fn(),
