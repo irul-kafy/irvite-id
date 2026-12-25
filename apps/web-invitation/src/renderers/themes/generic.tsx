@@ -761,6 +761,7 @@ export default function GenericTheme({
   uniqueCode = '',
   canonicalUrl,
   isPreview = false,
+  realData = false,
   previewFocus,
   mode,
   selectedLayerId = null,
@@ -789,6 +790,8 @@ export default function GenericTheme({
   uniqueCode?: string;
   canonicalUrl?: string | null;
   isPreview?: boolean;
+  /** Preview of one event's design: `data` is that event, so nothing falls back to sample content. */
+  realData?: boolean;
   previewFocus?: 'cover' | 'page';
   mode?: 'PUBLIC' | 'PERSONAL' | 'PERSONALIZED';
   selectedLayerId?: string | null;
@@ -858,7 +861,7 @@ export default function GenericTheme({
   const partnerOneName = typeof rawContent.partnerOneName === 'string' ? rawContent.partnerOneName.trim() : '';
   const partnerTwoName = typeof rawContent.partnerTwoName === 'string' ? rawContent.partnerTwoName.trim() : '';
   const cleanedEventTitle = cleanInvitationEventTitle(event.title, event.title);
-  const sampleData = isPreview ? config.sampleData : undefined;
+  const sampleData = isPreview && !realData ? config.sampleData : undefined;
   const displayCoupleTitle =
     partnerOneName && partnerTwoName
       ? `${partnerOneName} & ${partnerTwoName}`
@@ -1420,6 +1423,7 @@ export default function GenericTheme({
   const renderLayoutGallery = (el: NormalizedCanvasElement) => {
     const photos = galleryPhotosFor({
       isPreview,
+      realData,
       mediaPhotos: galleryMediaPhotos(media, mediaBySlot),
       sampleImageOrders: el.sampleImageOrders,
       resolveImageAsset,

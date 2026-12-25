@@ -14,6 +14,7 @@
  * - JWT tokens or credentials
  */
 
+import { parsePreviewEvent, type PreviewEventData } from './preview-event-data';
 import type { TemplateConfigV1 } from './preview-types';
 
 /** The only accepted message type. */
@@ -39,6 +40,8 @@ export interface PreviewMessagePayload {
   scrollToBlockId?: string | null;
   /** `rev`: the studio's revision of the file; changes when the file is replaced. */
   assets?: Array<{ slot: PreviewAssetSlot; order: number; blob: Blob; rev?: string }>;
+  /** The event whose design is open; without it the preview shows the sample couple. */
+  event?: PreviewEventData;
 }
 
 export type PreviewAssetSlot = 'thumbnail' | 'background' | 'ornament' | 'music' | 'image' | 'video' | 'videoPoster';
@@ -176,6 +179,9 @@ export function parsePreviewMessage(data: unknown): PreviewMessage | null {
     config: config as TemplateConfigV1,
     assets: p.assets as PreviewMessagePayload['assets'],
   };
+
+  const event = p.event === undefined ? null : parsePreviewEvent(p.event);
+  if (event) payloadOut.event = event;
 
   // Editor UI state: copy only well-formed values; anything else is ignored.
   if (p.previewFocus === 'cover' || p.previewFocus === 'page') {
