@@ -127,7 +127,14 @@
   max-width: 26vw;
 }
 
-.sx-doc__name:hover {
+.sx-doc__name--fixed {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sx-doc__name:not(.sx-doc__name--fixed):hover {
   border-color: var(--sx-line);
 }
 

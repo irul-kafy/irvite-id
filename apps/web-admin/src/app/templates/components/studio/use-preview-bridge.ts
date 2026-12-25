@@ -6,6 +6,7 @@ import { fontSizeRange } from '../../utils/text-style';
 import type { AnchorY } from '../../utils/studio-blocks';
 import { blobRevision } from '../../utils/preview-assets';
 import type { ShortcutEvent } from '../../utils/studio-shortcuts';
+import type { PreviewEventData } from '../../../events/utils/load-event-preview-data';
 
 export type PreviewAssetSlot = 'thumbnail' | 'background' | 'ornament' | 'image' | 'music' | 'video' | 'videoPoster';
 
@@ -44,6 +45,8 @@ export interface PreviewBridgeOptions {
   scrollToBlockId: string | null;
   scrollToSectionId?: string | null;
   assets: PreviewBridgeAsset[];
+  /** The event whose design is shown; without it the preview shows the sample couple. */
+  event?: PreviewEventData;
   onBlockSelected?: (blockId: string) => void;
   onElementTransform?: (blockId: string, elementId: string, patch: ElementTransformPatch) => void;
   onElementsTransform?: (
@@ -235,6 +238,7 @@ export interface BridgeMessageInput {
   scrollToBlockId: string | null;
   scrollToSectionId: string | null;
   assets: PreviewBridgeAsset[];
+  event?: PreviewEventData;
 }
 
 /**
@@ -257,6 +261,7 @@ export function buildBridgeMessage(input: BridgeMessageInput) {
       selectedBlockId: input.selectedBlockId,
       scrollToBlockId: input.scrollToBlockId,
       assets: input.assets.map(({ slot, order, blob }) => ({ slot, order, blob, rev: blobRevision(blob) })),
+      ...(input.event ? { event: input.event } : {}),
     },
   };
 }
@@ -281,6 +286,7 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
     scrollToBlockId,
     scrollToSectionId = null,
     assets,
+    event,
   } = opts;
 
   const [status, setStatus] = useState<PreviewStatus>('loading');
@@ -309,6 +315,7 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
           scrollToBlockId,
           scrollToSectionId,
           assets,
+          event,
         }),
         origin,
       );
@@ -329,6 +336,7 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
     selectedBlockId,
     scrollToBlockId,
     assets,
+    event,
   ]);
 
   useEffect(() => {

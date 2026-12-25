@@ -166,6 +166,8 @@ interface PanelAssetsProps {
   musicBusy?: boolean;
   /** Edit mode with a published version: that version plays the same song. */
   musicIsLive?: boolean;
+  /** The design of one event: nothing changes for guests before it is published. */
+  forEvent?: boolean;
   onUploadMusic?: (file: File) => void;
   onRemoveMusic?: () => void;
   autoplayOnOpen?: boolean;
@@ -196,6 +198,7 @@ export function PanelAssets({
   music = null,
   musicBusy = false,
   musicIsLive = false,
+  forEvent = false,
   onUploadMusic,
   onRemoveMusic,
   autoplayOnOpen = false,
@@ -293,7 +296,7 @@ export function PanelAssets({
         Video <span className="sx-count">{videos.length}/{BLOCK_LIMITS.maxVideoAssets}</span>
       </div>
       <UploadVideoButton onFile={(file) => onUploadVideo?.(file)} busy={videoUploading} progressPercent={videoUploadPercent} disabled={videosFull || !onUploadVideo} />
-      <div className="sx-upload-note">{videosFull ? 'Maksimal 3 video per template.' : 'MP4 atau WebM, maksimal 30 MB'}</div>
+      <div className="sx-upload-note">{videosFull ? `Maksimal 3 video per ${forEvent ? 'undangan' : 'template'}.` : 'MP4 atau WebM, maksimal 30 MB'}</div>
       {pickVideoForReplace && videos.length > 0 && (
         <div className="sx-hint">
           Klik video untuk <b>mengganti video terpilih</b>.
@@ -309,7 +312,7 @@ export function PanelAssets({
       {ornaments.length > 0 ? (
         <div className="sx-assets">{ornaments.map(tile)}</div>
       ) : (
-        <div className="sx-placeholder">Belum ada hiasan di template ini.</div>
+        <div className="sx-placeholder">Belum ada hiasan di {forEvent ? 'desain' : 'template'} ini.</div>
       )}
 
       <div className="sx-label">Musik</div>
@@ -318,7 +321,7 @@ export function PanelAssets({
           {!music ? 'Belum ada lagu' : music.unsaved ? 'Lagu baru, belum disimpan' : 'Lagu terpasang'}
         </div>
         {music?.name && <div className="sx-music-name" title={music.name}>{music.name}</div>}
-        {music && <BlobAudio blob={music.blob} label="Dengarkan lagu template" />}
+        {music && <BlobAudio blob={music.blob} label={forEvent ? 'Dengarkan lagu undangan' : 'Dengarkan lagu template'} />}
         {onUploadMusic && (
           <div className="sx-music-actions">
             <UploadPhotoButton
@@ -338,7 +341,9 @@ export function PanelAssets({
         <div className="sx-upload-note">MP3, maksimal 10 MB</div>
         {music?.unsaved && (
           <div className="sx-hint">
-            {musicIsLive
+            {forEvent
+              ? 'Pilih “Simpan draf” untuk menyimpannya. Tamu mendengarnya setelah desain ditayangkan.'
+              : musicIsLive
               ? 'Pilih “Simpan draft” di menu ⋯ untuk memasangnya. Template yang sudah tayang langsung ikut memakai lagu ini.'
               : 'Pilih “Simpan draft” di menu ⋯ kanan atas untuk memasangnya ke template.'}
           </div>

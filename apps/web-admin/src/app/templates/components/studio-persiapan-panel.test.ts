@@ -7,7 +7,7 @@ import { createBlock, type StudioBlock } from '../utils/studio-blocks';
 import { createElementPreset } from '../utils/element-presets';
 import { createEditorSnapshot, createPresetConfig, getPresetIds } from '../utils/template-studio-model';
 
-const render = (renderRevision?: 1 | 2, extraBlocks: StudioBlock[] = []) => {
+const render = (renderRevision?: 1 | 2, extraBlocks: StudioBlock[] = [], forEvent = false) => {
   const cfg = createPresetConfig(getPresetIds()[0]);
   const config = {
     ...cfg,
@@ -24,6 +24,7 @@ const render = (renderRevision?: 1 | 2, extraBlocks: StudioBlock[] = []) => {
       onJumpToTab: () => undefined,
       onSave: () => undefined,
       saving: false,
+      forEvent,
     }),
   );
 };
@@ -47,4 +48,12 @@ test('StudioPersiapanPanel tells where to fix a menu and a music button', () => 
   const helpAfter = (title: string) => html.split(`<strong>${title}</strong><span>`)[1]?.split('</span>')[0];
   assert.strictEqual(helpAfter('Menu kosong'), 'Klik menu di kanvas, lalu perbaiki itemnya di tab Isi.');
   assert.strictEqual(helpAfter('Tombol musik tidak punya lagu'), 'Unggah lagu di panel Aset, atau hapus tombol dan aksi musiknya.');
+});
+
+test('StudioPersiapanPanel of an event leaves out what only the catalog needs', () => {
+  const html = render(2, [], true);
+  assert.doesNotMatch(html, /Kategori Template|Contoh Mempelai|katalog|Template/);
+  assert.match(html, /sebelum menayangkan desain/);
+  assert.match(html, />Simpan draf<\/button>/);
+  assert.match(render(2), /Kategori Template/);
 });

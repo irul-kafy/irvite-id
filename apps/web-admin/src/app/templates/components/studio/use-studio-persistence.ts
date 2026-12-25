@@ -22,10 +22,6 @@ import {
 import { compressImageForUpload } from '../../utils/image-compression';
 import {
   assetKey,
-  loadStoredAssets,
-  markAssetsStored,
-  mergeLoadedAssets,
-  pruneRemovedKeys,
   storedAssetIdToDelete,
 } from '../../utils/load-stored-assets';
 import { userFacingError } from '../../utils/user-facing-error';
@@ -34,7 +30,6 @@ import {
   configSizeError,
   friendlyPackageError,
   packageAssetTotalError,
-  planAssetUploads,
   remapConfigAssetOrders,
 } from '../../utils/package-assets';
 import {
@@ -46,18 +41,11 @@ import {
   stageAssets,
 } from '../../utils/asset-upload';
 import {
-  AUTOSAVE_DELAY_MS,
   autosaveConfigDirty,
-  autosaveOutcome,
-  createAutosaveScheduler,
   decideAutosave,
   displayAutosaveStatus,
   runAutosaveDraft,
-  shouldArmAutosave,
-  shouldFlushOnUnmount,
   snapshotAfterAutosave,
-  type AutosaveOutcome,
-  type AutosaveScheduler,
   type AutosaveState,
 } from '../../utils/autosave';
 import type { TemplateConfigV1 } from '../../utils/template-studio-model';
@@ -235,7 +223,7 @@ export function useStudioPersistence({
       upsertLocalAsset('thumbnail', 0, processed, file.name);
       showToast('Thumbnail katalog diperbarui.');
     },
-    [upsertLocalAsset, showToast],
+    [upsertLocalAsset, setErrorMessage, showToast],
   );
 
   const handleUseBgAsThumbnail = useCallback(() => {
@@ -246,7 +234,7 @@ export function useStudioPersistence({
     }
     upsertLocalAsset('thumbnail', 0, bg.blob, 'thumbnail-from-bg.webp');
     showToast('Foto latar disalin menjadi thumbnail katalog.');
-  }, [previewAssets, upsertLocalAsset, showToast]);
+  }, [previewAssets, upsertLocalAsset, setErrorMessage, showToast]);
 
   // ── Autosave (edit mode, draft config only; never uploads assets, renames or publishes) ──
   const latestRef = useRef({ snapshot: currentSnapshot, previewAssets });

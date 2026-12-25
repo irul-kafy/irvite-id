@@ -13,6 +13,8 @@ interface StudioPersiapanPanelProps {
   onJumpToTab: (tab: 'data' | 'media' | 'tambah' | 'gaya') => void;
   onSave: () => void;
   saving: boolean;
+  /** The design of one event: without the checks only the catalog needs. */
+  forEvent?: boolean;
 }
 
 export function StudioPersiapanPanel({
@@ -23,11 +25,12 @@ export function StudioPersiapanPanel({
   onJumpToTab,
   onSave,
   saving,
+  forEvent = false,
 }: StudioPersiapanPanelProps) {
   const sample = snapshot.config.sampleData ?? {};
   const enabledSections = snapshot.config.sections.filter((s) => s.enabled);
 
-  const foundationChecks = [
+  const catalogChecks = [
     {
       id: 'identity',
       title: 'Nama & Kategori Template',
@@ -45,6 +48,9 @@ export function StudioPersiapanPanel({
           : 'Memakai judul bawaan template',
       tab: 'data' as const,
     },
+  ];
+  const foundationChecks = [
+    ...(forEvent ? [] : catalogChecks),
     {
       id: 'sections',
       title: 'Susunan Seksi Undangan',
@@ -187,7 +193,11 @@ export function StudioPersiapanPanel({
         <div className="irv-prep-hero__copy">
           <span className="irv-prep-hero__eyebrow">Ringkasan Studio</span>
           <strong>{doneCount} dari {allChecks.length} elemen siap</strong>
-          <p>Lengkapi detail utama sebelum menerbitkan template ke katalog.</p>
+          <p>
+            {forEvent
+              ? 'Lengkapi detail utama sebelum menayangkan desain.'
+              : 'Lengkapi detail utama sebelum menerbitkan template ke katalog.'}
+          </p>
         </div>
       </div>
 
@@ -219,7 +229,13 @@ export function StudioPersiapanPanel({
         onClick={onSave}
         disabled={saving}
       >
-        {saving ? 'Menyimpan Template...' : 'Simpan Perubahan Template'}
+        {forEvent
+          ? saving
+            ? 'Menyimpan…'
+            : 'Simpan draf'
+          : saving
+            ? 'Menyimpan Template...'
+            : 'Simpan Perubahan Template'}
       </button>
     </div>
   );

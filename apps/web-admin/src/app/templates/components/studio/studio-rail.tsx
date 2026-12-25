@@ -100,6 +100,13 @@ export const RAIL_PANEL_HEADINGS: Record<StudioRailTab, { title: string; hint: s
   riwayat: { title: 'Riwayat', hint: 'Kembali ke perubahan sebelumnya' },
 };
 
+/** The same panels when the design of one event is open. */
+const EVENT_PANEL_HINTS: Partial<Record<StudioRailTab, string>> = {
+  persiapan: 'Cek kesiapan desain sebelum ditayangkan',
+  aset: 'Foto, ornamen, video dan musik desain ini',
+  data: 'Nama, tanggal dan isi undangan acara ini',
+};
+
 interface StudioRailProps {
   active: StudioRailTab;
   onChange: (tab: StudioRailTab) => void;
@@ -131,16 +138,17 @@ export function StudioRail({ active, onChange, persiapanBadge }: StudioRailProps
 
 interface StudioPanelProps {
   tab: StudioRailTab;
+  forEvent?: boolean;
   children: React.ReactNode;
 }
 
-export function StudioPanel({ tab, children }: StudioPanelProps) {
+export function StudioPanel({ tab, forEvent = false, children }: StudioPanelProps) {
   const heading = RAIL_PANEL_HEADINGS[tab];
   return (
     <aside className="sx-panel" aria-label={heading.title}>
       <div className="sx-panel__h">
         <h3>{heading.title}</h3>
-        <p>{heading.hint}</p>
+        <p>{(forEvent && EVENT_PANEL_HINTS[tab]) || heading.hint}</p>
       </div>
       <div className="sx-panel__b">{children}</div>
     </aside>

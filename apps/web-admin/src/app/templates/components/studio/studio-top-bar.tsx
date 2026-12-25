@@ -14,6 +14,8 @@ export const SAVE_STATUS_LABELS: Record<StudioSaveStatus, string> = {
 interface StudioTopBarProps {
   mode: 'create' | 'edit';
   templateId?: string;
+  /** The design of one event: its title is fixed here and the catalog actions are gone. */
+  forEvent?: boolean;
   name: string;
   onRename: (name: string) => void;
   saveStatus: StudioSaveStatus;
@@ -133,6 +135,7 @@ export function StudioTopBar(props: StudioTopBarProps) {
   const {
     mode,
     templateId,
+    forEvent = false,
     name,
     onRename,
     saveStatus,
@@ -193,7 +196,7 @@ export function StudioTopBar(props: StudioTopBarProps) {
 
   return (
     <header className="sx-top">
-      <button type="button" className="sx-top__back" onClick={onBack} title="Kembali" aria-label="Kembali ke katalog">
+      <button type="button" className="sx-top__back" onClick={onBack} title="Kembali" aria-label={forEvent ? 'Kembali ke acara' : 'Kembali ke katalog'}>
         <Svg size={18}>
           <path d="M15 18l-6-6 6-6" />
         </Svg>
@@ -202,7 +205,13 @@ export function StudioTopBar(props: StudioTopBarProps) {
         i
       </div>
       <div className="sx-doc">
-        <NameField name={name} onRename={onRename} />
+        {forEvent ? (
+          <span className="sx-doc__name sx-doc__name--fixed" title={name}>
+            {name}
+          </span>
+        ) : (
+          <NameField name={name} onRename={onRename} />
+        )}
         <span className={`sx-doc__status sx-doc__status--${status.modifier}`} role="status" title={status.label}>
           <i />
           <span className="sx-doc__status-text">{status.label}</span>
@@ -291,7 +300,11 @@ export function StudioTopBar(props: StudioTopBarProps) {
       </div>
 
       <div className="sx-top__right">
-        {previewHref ? (
+        {forEvent ? (
+          <button type="button" className="sx-btn sx-btn--ghost" onClick={onSaveDraft} disabled={saveDisabled} title={blockedTitle}>
+            Simpan draf
+          </button>
+        ) : previewHref ? (
           <a className="sx-btn sx-btn--ghost" href={previewHref} target="_blank" rel="noopener noreferrer">
             <Svg size={15}>
               <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
@@ -311,88 +324,90 @@ export function StudioTopBar(props: StudioTopBarProps) {
           </span>
         )}
         <div className="sx-publish">
-          {isSuperAdmin ? (
+          {forEvent || isSuperAdmin ? (
             <button type="button" className="sx-btn sx-btn--primary" onClick={onPublish} disabled={saveDisabled} title={blockedTitle}>
-              Tayangkan
+              {forEvent ? 'Tayangkan desain' : 'Tayangkan'}
             </button>
           ) : (
             <button type="button" className="sx-btn sx-btn--primary" onClick={onSaveDraft} disabled={saveDisabled} title={blockedTitle}>
               Simpan draft
             </button>
           )}
-          {!menuOpen && <ValidationList errors={validationErrors} className="sx-publish__errors" />}
+          {(forEvent || !menuOpen) && <ValidationList errors={validationErrors} className="sx-publish__errors" />}
         </div>
-        <div className="sx-menu" ref={menuRef}>
-          <button
-            type="button"
-            className="sx-icon-btn"
-            title="Lainnya"
-            aria-label="Menu lainnya"
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            onClick={() => onMenuOpenChange(!menuOpen)}
-          >
-            <Svg fill="currentColor">
-              <circle cx="5" cy="12" r="1.8" />
-              <circle cx="12" cy="12" r="1.8" />
-              <circle cx="19" cy="12" r="1.8" />
-            </Svg>
-          </button>
-          {menuOpen && (
-            <div className="sx-menu__pop" role="menu">
-              <button
-                type="button"
-                role="menuitem"
-                disabled={saveDisabled}
-                title={blockedTitle}
-                onClick={() => {
-                  onMenuOpenChange(false);
-                  onSaveDraft();
-                }}
-              >
-                {saving ? 'Menyimpan…' : 'Simpan draft'}
-              </button>
-              <ValidationList errors={validationErrors} className="sx-menu__errors" />
-              {mode === 'edit' && (
+        {!forEvent && (
+          <div className="sx-menu" ref={menuRef}>
+            <button
+              type="button"
+              className="sx-icon-btn"
+              title="Lainnya"
+              aria-label="Menu lainnya"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              onClick={() => onMenuOpenChange(!menuOpen)}
+            >
+              <Svg fill="currentColor">
+                <circle cx="5" cy="12" r="1.8" />
+                <circle cx="12" cy="12" r="1.8" />
+                <circle cx="19" cy="12" r="1.8" />
+              </Svg>
+            </button>
+            {menuOpen && (
+              <div className="sx-menu__pop" role="menu">
                 <button
                   type="button"
                   role="menuitem"
-                  disabled={saving}
+                  disabled={saveDisabled}
+                  title={blockedTitle}
                   onClick={() => {
                     onMenuOpenChange(false);
-                    onDuplicate();
+                    onSaveDraft();
                   }}
                 >
-                  Duplikat
+                  {saving ? 'Menyimpan…' : 'Simpan draft'}
                 </button>
-              )}
-              {onSwitchToImport && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    onMenuOpenChange(false);
-                    onSwitchToImport();
-                  }}
-                >
-                  Impor paket ZIP
-                </button>
-              )}
-              {mode === 'create' && (
-                <div className="sx-menu__field">
-                  <label htmlFor="template-code-input">Kode template</label>
-                  <input
-                    id="template-code-input"
-                    value={themeCode}
-                    onChange={(e) => onThemeCodeChange(e.target.value.toUpperCase())}
-                    placeholder="Kosongkan untuk dibuat otomatis dari nama"
-                    maxLength={60}
-                  />
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+                <ValidationList errors={validationErrors} className="sx-menu__errors" />
+                {mode === 'edit' && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={saving}
+                    onClick={() => {
+                      onMenuOpenChange(false);
+                      onDuplicate();
+                    }}
+                  >
+                    Duplikat
+                  </button>
+                )}
+                {onSwitchToImport && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      onMenuOpenChange(false);
+                      onSwitchToImport();
+                    }}
+                  >
+                    Impor paket ZIP
+                  </button>
+                )}
+                {mode === 'create' && (
+                  <div className="sx-menu__field">
+                    <label htmlFor="template-code-input">Kode template</label>
+                    <input
+                      id="template-code-input"
+                      value={themeCode}
+                      onChange={(e) => onThemeCodeChange(e.target.value.toUpperCase())}
+                      placeholder="Kosongkan untuk dibuat otomatis dari nama"
+                      maxLength={60}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </header>
   );

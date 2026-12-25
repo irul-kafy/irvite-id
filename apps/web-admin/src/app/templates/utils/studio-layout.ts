@@ -38,5 +38,5 @@ export function isStudioRoute(pathname: string): boolean {
   if (!pathname) return false;
   const path = pathname.replace(/\/+$/, '');
   if (path === '/templates/create') return true;
-  return /^\/templates\/[^/]+\/edit$/.test(path);
+  return /^\/templates\/[^/]+\/edit$/.test(path) || /^\/events\/[^/]+\/design$/.test(path);
 }

@@ -104,10 +104,13 @@ export function useStudioAssets({ initialAssets, assetFile, setErrorMessage, sho
     [putAsset],
   );
 
-  /** Takes an asset out of the studio only; what happens to the stored copy is the caller's decision. */
+  /**
+   * Takes an asset out of the studio only; what happens to the stored copy is the caller's decision.
+   * `keepStored`: only the local file goes, the stored one at that place is not marked removed.
+   */
   const dropAsset = useCallback(
-    (slot: StudioAssetSlot, order: number) => {
-      setRemovedKeys(new Set(removedRef.current).add(assetKey(slot, order)));
+    (slot: StudioAssetSlot, order: number, keepStored = false) => {
+      if (!keepStored) setRemovedKeys(new Set(removedRef.current).add(assetKey(slot, order)));
       setPreviewAssets((prev) => prev.filter((a) => !(a.slot === slot && a.order === order)));
     },
     [setRemovedKeys],
