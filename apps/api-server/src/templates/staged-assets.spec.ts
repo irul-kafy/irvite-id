@@ -10,6 +10,7 @@ import {
 import { BlobNotFoundError } from '@vercel/blob';
 import { parseStagedAssetRefs } from './staged-assets';
 import { signUploadTicket } from './upload-tickets';
+import { prepareStagedAssets } from './staged-asset-upload';
 import { TemplatesService } from './templates.service';
 import { TemplatesController } from './templates.controller';
 import { UploadSizeGuard } from './guards/upload-size.guard';
@@ -1218,6 +1219,65 @@ describe('staged-assets (Task 2)', () => {
       ).rejects.toThrow('No asset files uploaded');
 
       expect(storage.deleteFile).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('event-bound tickets', () => {
+    const EVENT_ID = 'aaaaaaaa-0000-4000-8000-000000000001';
+
+    it('cannot be registered in a template or in a new package', async () => {
+      const { service, tx, storage } = makeHarness();
+      const refs = JSON.stringify([
+        {
+          fieldName: 'asset_0',
+          slot: 'video',
+          order: 0,
+          ticket: makeTicket({ eventId: EVENT_ID }),
+        },
+      ]);
+      await expect(
+        service.replaceAssetsStaged(TEMPLATE_ID, refs),
+      ).rejects.toThrow('upload ticket is invalid or expired');
+      await expect(
+        service.importPackageStaged(
+          makeManifest({ videos: ['assets/video-0.mp4'] }),
+          refs,
+        ),
+      ).rejects.toThrow('upload ticket is invalid or expired');
+      expect(tx.templateAsset.create).not.toHaveBeenCalled();
+      expect(tx.template.create).not.toHaveBeenCalled();
+      expect(storage.copyObject).not.toHaveBeenCalled();
+    });
+
+    it('are accepted for their own event and refused for another one', async () => {
+      const { prisma, storage } = makeHarness();
+      const deps = {
+        prisma,
+        storage,
+        logger: { warn: jest.fn(), error: jest.fn() },
+      };
+      const refs = parseStagedAssetRefs(
+        JSON.stringify([
+          {
+            fieldName: 'asset_0',
+            slot: 'video',
+            order: 0,
+            ticket: makeTicket({ eventId: EVENT_ID }),
+          },
+        ]),
+      );
+      const { prepared } = await prepareStagedAssets(deps, refs, {
+        templateId: null,
+        eventId: EVENT_ID,
+      });
+      expect(prepared).toHaveLength(1);
+      expect(prepared[0]).toMatchObject({ slot: 'video', fromTicket: true });
+      await expect(
+        prepareStagedAssets(deps, refs, {
+          templateId: null,
+          eventId: 'aaaaaaaa-0000-4000-8000-000000000002',
+        }),
+      ).rejects.toThrow('upload ticket is invalid or expired');
     });
   });
 });
