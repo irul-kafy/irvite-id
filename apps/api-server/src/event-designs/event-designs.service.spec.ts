@@ -173,6 +173,7 @@ describe('reading an event design', () => {
       service,
       {} as never,
       {} as never,
+      {} as never,
     );
     await controller.getAssetFile(EVENT, uuid(1), OWNER, 'bytes=0-9', response);
     expect(headers['cache-control']).toMatch(/^private/);

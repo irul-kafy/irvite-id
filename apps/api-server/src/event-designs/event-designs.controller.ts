@@ -9,8 +9,11 @@ import {
   Patch,
   Post,
   Res,
+  UploadedFiles,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { AnyFilesInterceptor } from '@nestjs/platform-express';
 import { Role } from 'database';
 import type { Response } from 'express';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -23,9 +26,16 @@ import {
 import { TemplateStudioV2Guard } from '../templates/guards/template-studio-v2.guard';
 import {
   CreateDesignDraftDto,
+  DesignUploadTicketsDto,
   PublishDesignDto,
   SaveDesignDraftDto,
 } from './dto/event-design.dto';
+import {
+  isJsonMediaType,
+  UploadSizeGuard,
+} from '../templates/guards/upload-size.guard';
+import { ASSET_UPLOAD_LIMITS } from '../templates/templates.controller';
+import { EventDesignUploadsService } from './event-design-uploads.service';
 import { EventDesignDraftsService } from './event-design-drafts.service';
 import { EventDesignPublishService } from './event-design-publish.service';
 import { EventDesignsService } from './event-designs.service';
@@ -42,6 +52,7 @@ export class EventDesignsController {
     private readonly designs: EventDesignsService,
     private readonly drafts: EventDesignDraftsService,
     private readonly publishing: EventDesignPublishService,
+    private readonly uploads: EventDesignUploadsService,
   ) {}
 
   @Get()
@@ -88,6 +99,32 @@ export class EventDesignsController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.publishing.publish(eventId, dto, user);
+  }
+
+  @Post('uploads/tickets')
+  @UseGuards(TemplateStudioV2Guard)
+  issueTickets(
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Body() dto: DesignUploadTicketsDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.uploads.issueTickets(eventId, dto, user);
+  }
+
+  /** JSON registers files sent to the file store; multipart carries the files. */
+  @Post('assets')
+  @UseGuards(TemplateStudioV2Guard, UploadSizeGuard)
+  @UseInterceptors(AnyFilesInterceptor({ limits: { ...ASSET_UPLOAD_LIMITS } }))
+  uploadAssets(
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Body('assets') assets: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @UploadedFiles() files: Express.Multer.File[] = [],
+    @Headers('content-type') contentType?: string,
+  ) {
+    return isJsonMediaType(contentType)
+      ? this.uploads.registerStaged(eventId, assets, user)
+      : this.uploads.registerFiles(eventId, assets, files, user);
   }
 
   @Get('assets/:assetId/file')

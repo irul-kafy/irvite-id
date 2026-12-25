@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsDefined,
   IsIn,
@@ -14,6 +15,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { UploadTicketFileDto } from '../../templates/dto/upload-tickets.dto';
 import { TemplateConfigDto } from '../../templates/dto/template-config.dto';
 import {
   TEMPLATE_PACKAGE_LIMITS,
@@ -79,4 +81,13 @@ export class SaveDesignDraftDto {
 export class PublishDesignDto {
   @IsISO8601()
   expectedUpdatedAt!: string;
+}
+
+export class DesignUploadTicketsDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(TEMPLATE_PACKAGE_LIMITS.files)
+  @ValidateNested({ each: true })
+  @Type(() => UploadTicketFileDto)
+  files!: UploadTicketFileDto[];
 }

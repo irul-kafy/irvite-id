@@ -3,6 +3,7 @@ import { DatabaseModule } from '../database/database.module';
 import { MediaModule } from '../media/media.module';
 import { EventDesignDraftsService } from './event-design-drafts.service';
 import { EventDesignPublishService } from './event-design-publish.service';
+import { EventDesignUploadsService } from './event-design-uploads.service';
 import { EventDesignsController } from './event-designs.controller';
 import { EventDesignsService } from './event-designs.service';
 import { PublicDesignAssetsController } from './public-design-assets.controller';
@@ -16,6 +17,7 @@ import { PublicDesignAssetsService } from './public-design-assets.service';
     EventDesignsService,
     EventDesignDraftsService,
     EventDesignPublishService,
+    EventDesignUploadsService,
   ],
 })
 export class EventDesignsModule {}
