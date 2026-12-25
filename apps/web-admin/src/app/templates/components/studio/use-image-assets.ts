@@ -7,7 +7,9 @@ import { convertHeicToJpeg, isHeicFile } from '../../utils/heic';
 import { friendlyPackageError, packageAssetTotalError } from '../../utils/package-assets';
 import { AssetUploadUnauthorizedError, stageAssets } from '../../utils/asset-upload';
 import { userFacingError } from '../../utils/user-facing-error';
-import type { LocalAssetBlob, StudioAssetItem, StudioPersistence } from './use-studio-persistence';
+import type { StudioEndpoints } from '../../utils/studio-target';
+import type { LocalAssetBlob, StudioAssetItem } from './use-studio-assets';
+import type { StudioPersistence } from './use-studio-persistence';
 
 export const IMAGE_UPLOAD_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
 export const IMAGE_UPLOAD_MAX_BYTES = 5 * 1024 * 1024;
@@ -49,8 +51,7 @@ export function imageSourceError(file: { name: string; type: string; size: numbe
 }
 
 interface UseImageAssetsOptions {
-  mode: 'create' | 'edit';
-  templateId?: string;
+  endpoints: StudioEndpoints;
   initialAssets?: StudioAssetItem[];
   persistence: Pick<
     StudioPersistence,
@@ -69,11 +70,11 @@ function pick(assets: LocalAssetBlob[], slot: 'image' | 'ornament'): StudioImage
 }
 
 /**
- * Template `image` and `ornament` assets for the Aset panel and the Latar picker.
+ * The design's `image` and `ornament` assets for the Aset panel and the Latar picker.
  * Edit mode uploads a photo right away (slot `image`); create mode keeps the blob locally,
  * the preview gets it through `assets`, and the package save uploads it.
  */
-export function useImageAssets({ mode, templateId, initialAssets, persistence, onUnauthorized }: UseImageAssetsOptions) {
+export function useImageAssets({ endpoints, initialAssets, persistence, onUnauthorized }: UseImageAssetsOptions) {
   const { previewAssets, upsertLocalAsset, upsertSavedAsset, setErrorMessage, showToast } = persistence;
   const [uploading, setUploading] = useState(false);
   const busyRef = useRef(false);
@@ -126,7 +127,8 @@ export function useImageAssets({ mode, templateId, initialAssets, persistence, o
         }
         const name = nameForBlob(source.name || `image_${order}`, blob.type);
 
-        if (mode !== 'edit' || !templateId) {
+        const uploadUrl = endpoints.assets;
+        if (!uploadUrl) {
           upsertLocalAsset('image', order, blob, name);
           const totalWarning = packageAssetTotalError([
             ...previewAssets.filter((a) => !(a.slot === 'image' && a.order === order)),
@@ -139,11 +141,11 @@ export function useImageAssets({ mode, templateId, initialAssets, persistence, o
 
         const staged = await stageAssets(
           [{ fieldName: 'asset_0', slot: 'image', order, blob, name }],
-          { templateId },
+          { endpoints },
         );
         let res: Response;
         if (staged.mode === 'blob') {
-          res = await fetch(`/api/templates/${encodeURIComponent(templateId)}/assets`, {
+          res = await fetch(uploadUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ assets: JSON.stringify(staged.refs) }),
@@ -152,7 +154,7 @@ export function useImageAssets({ mode, templateId, initialAssets, persistence, o
           const form = new FormData();
           form.append('asset_0', blob, name);
           form.append('assets', JSON.stringify([{ fieldName: 'asset_0', slot: 'image', order }]));
-          res = await fetch(`/api/templates/${encodeURIComponent(templateId)}/assets`, {
+          res = await fetch(uploadUrl, {
             method: 'POST',
             body: form,
           });
@@ -190,7 +192,7 @@ export function useImageAssets({ mode, templateId, initialAssets, persistence, o
         setUploading(false);
       }
     },
-    [mode, templateId, usedImageOrders, previewAssets, upsertLocalAsset, upsertSavedAsset, setErrorMessage, showToast, onUnauthorized],
+    [endpoints, usedImageOrders, previewAssets, upsertLocalAsset, upsertSavedAsset, setErrorMessage, showToast, onUnauthorized],
   );
 
   return { images, ornaments, uploading, uploadImage };

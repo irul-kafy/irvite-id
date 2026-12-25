@@ -4,7 +4,8 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { sniffContentType } from '../../utils/asset-upload';
 import { packageAssetTotalError } from '../../utils/package-assets';
 import { PREVIEW_ASSET_LIMITS } from '../../utils/preview-assets';
-import type { LocalAssetBlob, StudioAssetItem, StudioPersistence } from './use-studio-persistence';
+import type { LocalAssetBlob, StudioAssetItem } from './use-studio-assets';
+import type { StudioPersistence } from './use-studio-persistence';
 
 export const MUSIC_TYPE_MESSAGE = 'Format lagu tidak didukung. Gunakan file MP3.';
 export const MUSIC_SIZE_MESSAGE = 'Ukuran lagu maksimal 10 MB.';

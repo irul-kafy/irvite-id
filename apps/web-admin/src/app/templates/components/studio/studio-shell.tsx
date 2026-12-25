@@ -37,7 +37,9 @@ import { canAddKind, seedNavItems, setAutoplayOnOpen, targetBlockFor } from '../
 import { duplicateLimitMessage, planStudioPaste } from './music-toggle-fields';
 import { PanelBlocks } from './panel-blocks';
 import { SelectionToolbar } from './selection-toolbar';
-import { useStudioPersistence, type StudioAssetItem } from './use-studio-persistence';
+import type { StudioAssetItem } from './use-studio-assets';
+import { useStudioPersistence } from './use-studio-persistence';
+import { studioEndpoints, type StudioTarget } from '../../utils/studio-target';
 import type { EditingSource } from '../../utils/studio-versions';
 import './studio.css';
 
@@ -131,9 +133,11 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
     }, 50);
   }, []);
 
+  const [target] = useState<StudioTarget>(() => ({ kind: 'template', templateId: mode === 'edit' ? templateId : undefined }));
+  const [endpoints] = useState(() => studioEndpoints(target));
   const persistence = useStudioPersistence({
     mode,
-    templateId,
+    target,
     isSuperAdmin,
     initialThemeCode: initialData?.themeCode,
     initialAssets: initialData?.assets,
@@ -146,16 +150,14 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   });
 
   const imageAssets = useImageAssets({
-    mode,
-    templateId,
+    endpoints,
     initialAssets: initialData?.assets,
     persistence,
     onUnauthorized: () => router.push('/login'),
   });
 
   const videoAssets = useVideoAssets({
-    mode,
-    templateId,
+    endpoints,
     initialAssets: initialData?.assets,
     persistence,
     onUnauthorized: () => router.push('/login'),
