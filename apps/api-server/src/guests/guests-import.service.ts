@@ -26,7 +26,7 @@ import { ConfirmImportDto } from './dto/confirm-import.dto';
 import { ImportReportDto } from './dto/import-report.dto';
 import { resolveOrderMaxGuests } from '../orders/packages';
 import {
-  countAllGuestsLocked,
+  countQuotaGuestsLocked,
   GUEST_WRITE_TX_OPTIONS,
   lockEventOrderRow,
 } from './utils/guest-quota-lock';
@@ -124,7 +124,7 @@ export class GuestsImportService {
 
   private async getExistingGuests(
     eventId: string,
-  ): Promise<ExistingGuestInfo[]> {
+  ): Promise<(ExistingGuestInfo & { category: string; isWalkIn: boolean })[]> {
     return this.prisma.guest.findMany({
       where: { eventId },
       select: {
@@ -132,6 +132,8 @@ export class GuestsImportService {
         name: true,
         phoneNumber: true,
         email: true,
+        category: true,
+        isWalkIn: true,
       },
     });
   }
@@ -320,11 +322,11 @@ export class GuestsImportService {
       select: { packageCode: true, options: true },
     });
     const maxGuests = resolveOrderMaxGuests(eventOrder);
-    if (maxGuests !== null && existingGuests.length >= maxGuests) {
-      throw new BadRequestException(
-        `Batas kapasitas tamu undangan untuk paket acara ini (${maxGuests} tamu) telah tercapai. Silakan upgrade kapasitas paket terlebih dahulu.`,
-      );
-    }
+    // Same rule as the manual add: walk-ins and crew do not use the quota.
+    const existingQuotaCount = existingGuests.filter(
+      (g) => !g.isWalkIn && g.category !== 'CREW_VENDOR',
+    ).length;
+    let pendingQuotaCount = 0;
     const normalizedRowsForDup = dto.rows.map((r) => {
       const pNorm = r.phoneNumber ? normalizePhoneNumber(r.phoneNumber) : null;
       return {
@@ -481,13 +483,18 @@ export class GuestsImportService {
       // 7. Check package maxGuests entitlement before inserting. This is a
       // fast pre-check on the snapshot; the authoritative check runs under the
       // order row lock inside each insert transaction.
-      if (
-        maxGuests !== null &&
-        existingGuests.length + pending.length >= maxGuests
-      ) {
-        throw new BadRequestException(
-          `Impor melebihi batas kapasitas tamu paket acara ini (${maxGuests} tamu). Silakan upgrade kapasitas paket atau kurangi jumlah baris impor.`,
-        );
+      if (cleanCategory !== 'CREW_VENDOR') {
+        if (
+          maxGuests !== null &&
+          existingQuotaCount + pendingQuotaCount >= maxGuests
+        ) {
+          throw new BadRequestException(
+            existingQuotaCount >= maxGuests
+              ? `Batas kapasitas tamu undangan untuk paket acara ini (${maxGuests} tamu) telah tercapai. Silakan upgrade kapasitas paket terlebih dahulu.`
+              : `Impor melebihi batas kapasitas tamu paket acara ini (${maxGuests} tamu). Silakan upgrade kapasitas paket atau kurangi jumlah baris impor.`,
+          );
+        }
+        pendingQuotaCount++;
       }
 
       // 8. Queue the row. The result item keeps its place in source order and
@@ -546,21 +553,27 @@ export class GuestsImportService {
   }
 
   /**
-   * Re-counts the event's guests under the order row lock and rejects when
-   * adding `adding` more would pass the package cap. No-op when the package has
-   * no cap (no order row to lock either).
+   * Re-counts the guests that use the quota under the order row lock and
+   * rejects when adding `rows` would pass the package cap. No-op when the
+   * package has no cap (no order row to lock either).
    */
   private async assertImportCapacityUnderLock(
     tx: Prisma.TransactionClient,
     eventId: string,
     maxGuests: number | null,
-    adding: number,
+    rows: PendingImportRow[],
   ): Promise<void> {
     if (maxGuests === null) {
       return;
     }
+    // Crew-only chunks take the lock too: inserting next to a writer that holds
+    // locks on the event's guests can deadlock.
     await lockEventOrderRow(tx, eventId);
-    const current = await countAllGuestsLocked(tx, eventId);
+    const adding = rows.filter((r) => r.cleanCategory !== 'CREW_VENDOR').length;
+    if (adding === 0) {
+      return;
+    }
+    const current = await countQuotaGuestsLocked(tx, eventId);
     if (current + adding > maxGuests) {
       throw new BadRequestException(
         `Impor melebihi batas kapasitas tamu paket acara ini (${maxGuests} tamu). Silakan upgrade kapasitas paket atau kurangi jumlah baris impor.`,
@@ -589,12 +602,7 @@ export class GuestsImportService {
 
     try {
       await this.prisma.$transaction(async (tx) => {
-        await this.assertImportCapacityUnderLock(
-          tx,
-          eventId,
-          maxGuests,
-          chunk.length,
-        );
+        await this.assertImportCapacityUnderLock(tx, eventId, maxGuests, chunk);
         await tx.guest.createMany({
           data: chunk.map((p, idx) => ({
             id: guestIds[idx],
@@ -637,7 +645,7 @@ export class GuestsImportService {
     for (const p of chunk) {
       try {
         const txResult = await this.prisma.$transaction(async (tx) => {
-          await this.assertImportCapacityUnderLock(tx, eventId, maxGuests, 1);
+          await this.assertImportCapacityUnderLock(tx, eventId, maxGuests, [p]);
           const guest = await tx.guest.create({
             data: {
               eventId,

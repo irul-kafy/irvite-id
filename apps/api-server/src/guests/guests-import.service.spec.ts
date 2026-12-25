@@ -639,6 +639,136 @@ describe('GuestsImportService', () => {
       expect(txs[0].$queryRaw).not.toHaveBeenCalled();
       expect(txs[0].guest.count).not.toHaveBeenCalled();
     });
+
+    describe('crew and walk-ins do not use the quota', () => {
+      const existing = (n: number, over: Record<string, unknown> = {}) =>
+        Array.from({ length: n }, (_, i) => ({
+          id: `${JSON.stringify(over)}-${i}`,
+          name: `Lama ${JSON.stringify(over)} ${i}`,
+          phoneNumber: null,
+          email: null,
+          category: 'REGULAR',
+          isWalkIn: false,
+          ...over,
+        }));
+      const crewRows = (n: number) =>
+        Array.from({ length: n }, (_, i) => ({
+          sourceRow: 500 + i,
+          name: `Kru ${i + 1}`,
+          category: 'VENDOR',
+        }));
+      let txs: any[];
+
+      const setUp = (guests: unknown[], lockedQuotaCount: number) => {
+        mockPrisma.guest.findMany.mockResolvedValue(guests);
+        mockPrisma.$transaction.mockImplementation(async (cb: any) => {
+          const tx = makeTx({ existingCount: lockedQuotaCount });
+          txs.push(tx);
+          return cb(tx);
+        });
+      };
+
+      beforeEach(() => {
+        txs = [];
+        mockPrisma.order.findUnique.mockResolvedValue({
+          packageCode: 'SACRED',
+          options: { entitlements: { maxGuests: 50 } },
+        });
+      });
+
+      it('fills the slots left by regular guests, whatever the number of crew and walk-ins', async () => {
+        setUp(
+          [
+            ...existing(45),
+            ...existing(5, { category: 'CREW_VENDOR' }),
+            ...existing(3, { isWalkIn: true }),
+          ],
+          45,
+        );
+
+        const res = await service.confirmImport('ev-1', 'u-1', Role.ADMIN, {
+          rows: buildRows(5),
+        });
+
+        expect(res.importedCount).toBe(5);
+        const statements = txs[0].$queryRaw.mock.calls.map(
+          ([sql]: [TemplateStringsArray]) => sql.join('?'),
+        );
+        expect(statements).toEqual([
+          expect.stringMatching(/FROM orders .*FOR UPDATE$/s),
+          expect.stringMatching(
+            /FROM guests .*is_walk_in = false AND category <> 'CREW_VENDOR' FOR UPDATE$/s,
+          ),
+        ]);
+      });
+
+      it('imports crew rows when the quota is full', async () => {
+        setUp(existing(50), 50);
+
+        const res = await service.confirmImport('ev-1', 'u-1', Role.ADMIN, {
+          rows: crewRows(3),
+        });
+
+        expect(res.importedCount).toBe(3);
+        // Still queues behind other guest writers, but has nothing to count.
+        const statements = txs[0].$queryRaw.mock.calls.map(
+          ([sql]: [TemplateStringsArray]) => sql.join('?'),
+        );
+        expect(statements).toEqual([
+          expect.stringMatching(/FROM orders .*FOR UPDATE$/s),
+        ]);
+      });
+
+      it('counts only the regular rows of a mixed file', async () => {
+        setUp(existing(48), 48);
+
+        const res = await service.confirmImport('ev-1', 'u-1', Role.ADMIN, {
+          rows: [...crewRows(4), ...buildRows(2)],
+        });
+
+        expect(res.importedCount).toBe(6);
+      });
+
+      it('rejects a mixed file with one regular row too many, without inserting', async () => {
+        setUp(existing(48), 48);
+
+        await expect(
+          service.confirmImport('ev-1', 'u-1', Role.ADMIN, {
+            rows: [...crewRows(4), ...buildRows(3)],
+          }),
+        ).rejects.toThrow(/Impor melebihi batas kapasitas tamu/);
+        expect(txs).toHaveLength(0);
+      });
+
+      it('rejects a regular row with the quota-reached message when the quota is already full', async () => {
+        setUp(existing(50), 50);
+
+        await expect(
+          service.confirmImport('ev-1', 'u-1', Role.ADMIN, {
+            rows: buildRows(1),
+          }),
+        ).rejects.toThrow(
+          'Batas kapasitas tamu undangan untuk paket acara ini (50 tamu) telah tercapai. Silakan upgrade kapasitas paket terlebih dahulu.',
+        );
+        expect(txs).toHaveLength(0);
+      });
+
+      it('still imports crew one by one when their chunk fails at a full quota', async () => {
+        mockPrisma.guest.findMany.mockResolvedValue(existing(50));
+        mockPrisma.$transaction
+          .mockRejectedValueOnce(new Error('chunk failed'))
+          .mockImplementation(async (cb: any) =>
+            cb(makeTx({ existingCount: 50 })),
+          );
+
+        const res = await service.confirmImport('ev-1', 'u-1', Role.ADMIN, {
+          rows: crewRows(2),
+        });
+
+        expect(res.importedCount).toBe(2);
+        expect(res.failedCount).toBe(0);
+      });
+    });
   });
 
   describe('getTemplateBuffer', () => {

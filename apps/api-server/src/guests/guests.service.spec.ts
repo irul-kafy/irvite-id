@@ -453,5 +453,140 @@ describe('GuestsService', () => {
       expect(created.id).toBe('guest-401');
       expect(mockPrisma.guest.create).toHaveBeenCalledTimes(1);
     });
+
+    describe('quota when a guest leaves CREW_VENDOR', () => {
+      const cappedOrder = {
+        packageCode: 'SACRED',
+        options: { entitlements: { maxGuests: 50 } },
+      };
+
+      beforeEach(() => {
+        mockPrisma.event.findFirst.mockResolvedValue({ id: 'event-id' });
+        mockPrisma.order.findUnique.mockResolvedValue(cappedOrder);
+        mockPrisma.guest.findFirst.mockResolvedValue({
+          category: 'CREW_VENDOR',
+          isWalkIn: false,
+        });
+        mockPrisma.guest.update.mockResolvedValue({ id: 'crew-1' });
+      });
+
+      it('rejects the category change when the quota is full, without updating', async () => {
+        setLockedGuestCount(50);
+
+        await expect(
+          service.update('event-id', 'crew-1', 'user-id', Role.ADMIN, {
+            category: 'REGULAR',
+          }),
+        ).rejects.toThrow(
+          'Batas kapasitas tamu undangan untuk paket acara ini (50 tamu) telah tercapai. Silakan upgrade kapasitas paket terlebih dahulu.',
+        );
+        expect(mockPrisma.guest.update).not.toHaveBeenCalled();
+      });
+
+      it('takes the last slot by locking the order, counting, then updating in one transaction', async () => {
+        setLockedGuestCount(49);
+
+        const updated = await service.update(
+          'event-id',
+          'crew-1',
+          'user-id',
+          Role.ADMIN,
+          { category: 'VIP' },
+        );
+
+        expect(updated.id).toBe('crew-1');
+        expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+        expect(mockPrisma.$transaction).toHaveBeenCalledWith(
+          expect.any(Function),
+          { timeout: 30000, maxWait: 5000 },
+        );
+        const statements = mockTx.$queryRaw.mock.calls.map(
+          ([sql]: [TemplateStringsArray]) => sql.join('?'),
+        );
+        expect(statements).toEqual([
+          expect.stringMatching(/FROM orders .*FOR UPDATE$/s),
+          expect.stringMatching(/FROM guests .*FOR UPDATE$/s),
+        ]);
+        // A plain count would read the snapshot from before the lock on TiDB.
+        expect(mockPrisma.guest.count).not.toHaveBeenCalled();
+        expect(mockTx.$queryRaw.mock.invocationCallOrder[1]).toBeLessThan(
+          mockPrisma.guest.update.mock.invocationCallOrder[0],
+        );
+        expect(mockPrisma.guest.update).toHaveBeenCalledWith({
+          where: { id: 'crew-1', eventId: 'event-id' },
+          data: { category: 'VIP' },
+          select: expect.any(Object),
+        });
+      });
+
+      it.each([
+        [
+          'other fields of a crew guest',
+          { category: 'CREW_VENDOR', isWalkIn: false },
+          { name: 'Kru Baru', tableNumber: 'A1' },
+        ],
+        [
+          'a crew guest saved with the same category',
+          { category: 'CREW_VENDOR', isWalkIn: false },
+          { name: 'Kru Baru', category: 'CREW_VENDOR' },
+        ],
+        [
+          'a guest that already uses the quota',
+          { category: 'REGULAR', isWalkIn: false },
+          { category: 'VIP' },
+        ],
+        [
+          'a walk-in crew guest',
+          { category: 'CREW_VENDOR', isWalkIn: true },
+          { category: 'REGULAR' },
+        ],
+      ])(
+        'still updates %s when the quota is full',
+        async (_label, current, dto) => {
+          mockPrisma.guest.findFirst.mockResolvedValue(current);
+          setLockedGuestCount(50);
+
+          await service.update(
+            'event-id',
+            'crew-1',
+            'user-id',
+            Role.ADMIN,
+            dto,
+          );
+
+          expect(mockPrisma.guest.update).toHaveBeenCalledTimes(1);
+        },
+      );
+
+      it('does not limit the change for an uncapped package', async () => {
+        mockPrisma.order.findUnique.mockResolvedValue({
+          packageCode: 'GOLD',
+          options: null,
+        });
+        setLockedGuestCount(400);
+
+        await service.update('event-id', 'crew-1', 'user-id', Role.ADMIN, {
+          category: 'REGULAR',
+        });
+
+        expect(mockPrisma.guest.update).toHaveBeenCalledTimes(1);
+      });
+
+      it('maps a guest deleted before the locked update to NotFoundException', async () => {
+        setLockedGuestCount(1);
+        mockPrisma.guest.update.mockRejectedValue(
+          new Prisma.PrismaClientKnownRequestError('gone', {
+            code: 'P2025',
+            clientVersion: 'x',
+          }),
+        );
+
+        await expect(
+          service.update('event-id', 'crew-1', 'user-id', Role.ADMIN, {
+            category: 'REGULAR',
+          }),
+        ).rejects.toThrow(NotFoundException);
+      });
+    });
   });
 });

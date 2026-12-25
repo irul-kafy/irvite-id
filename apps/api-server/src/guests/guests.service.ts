@@ -180,9 +180,7 @@ export class GuestsService {
         await lockEventOrderRow(tx, eventId);
         const currentGuestCount = await countQuotaGuestsLocked(tx, eventId);
         if (currentGuestCount >= quotaLimit) {
-          throw new BadRequestException(
-            `Batas kapasitas tamu undangan untuk paket acara ini (${quotaLimit} tamu) telah tercapai. Silakan upgrade kapasitas paket terlebih dahulu.`,
-          );
+          throw new BadRequestException(this.quotaExceededMessage(quotaLimit));
         }
         return tx.guest.create({
           data,
@@ -290,6 +288,10 @@ export class GuestsService {
     if (updateGuestDto.category !== undefined) {
       data.category = parseOrThrowGuestCategory(updateGuestDto.category);
     }
+    const quotaLimit =
+      data.category !== undefined && data.category !== 'CREW_VENDOR'
+        ? await this.quotaLimitForLeavingCrew(eventId, id)
+        : null;
     if (updateGuestDto.maxPax !== undefined) {
       data.maxPax = updateGuestDto.maxPax;
     }
@@ -297,8 +299,8 @@ export class GuestsService {
       data.tableNumber = updateGuestDto.tableNumber;
     }
 
-    try {
-      return await this.prisma.guest.update({
+    const updateGuest = (db: Pick<Prisma.TransactionClient, 'guest'>) =>
+      db.guest.update({
         where: {
           id,
           eventId,
@@ -306,6 +308,18 @@ export class GuestsService {
         data,
         select: this.safeGuestSelect(),
       });
+
+    try {
+      if (quotaLimit === null) {
+        return await updateGuest(this.prisma);
+      }
+      return await this.prisma.$transaction(async (tx) => {
+        await lockEventOrderRow(tx, eventId);
+        if ((await countQuotaGuestsLocked(tx, eventId)) >= quotaLimit) {
+          throw new BadRequestException(this.quotaExceededMessage(quotaLimit));
+        }
+        return updateGuest(tx);
+      }, GUEST_WRITE_TX_OPTIONS);
     } catch (error: unknown) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         if (error.code === 'P2025') {
@@ -319,6 +333,34 @@ export class GuestsService {
       }
       throw error;
     }
+  }
+
+  /**
+   * The package cap to enforce when a guest is moved to a category that uses
+   * the quota, or null when the move takes no new slot: the guest already uses
+   * the quota, is a walk-in, or the package has no cap. An unknown guest also
+   * returns null and is reported by the update itself.
+   */
+  private async quotaLimitForLeavingCrew(
+    eventId: string,
+    guestId: string,
+  ): Promise<number | null> {
+    const current = await this.prisma.guest.findFirst({
+      where: { id: guestId, eventId },
+      select: { category: true, isWalkIn: true },
+    });
+    if (current?.category !== 'CREW_VENDOR' || current.isWalkIn) {
+      return null;
+    }
+    const eventOrder = await this.prisma.order.findUnique({
+      where: { eventId },
+      select: { packageCode: true, options: true },
+    });
+    return resolveOrderMaxGuests(eventOrder);
+  }
+
+  private quotaExceededMessage(quotaLimit: number): string {
+    return `Batas kapasitas tamu undangan untuk paket acara ini (${quotaLimit} tamu) telah tercapai. Silakan upgrade kapasitas paket terlebih dahulu.`;
   }
 
   private safeGuestSelect(): Prisma.GuestSelect {

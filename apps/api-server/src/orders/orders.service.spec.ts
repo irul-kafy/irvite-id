@@ -616,6 +616,33 @@ describe('OrdersService', () => {
       expect(prisma.order.update).not.toHaveBeenCalled();
     });
 
+    it('does not count crew guests when lowering the package capacity', async () => {
+      prisma.order.findFirst.mockResolvedValue({
+        ...mockOrder,
+        packageCode: 'SIGNATURE',
+        priceAmount: 499_000,
+        options: {
+          computedTotal: 499_000,
+          entitlements: { maxGuests: 300 },
+        },
+      });
+      // 50 regular guests plus 5 crew; SACRED allows 50.
+      prisma.guest.count.mockImplementation(
+        ({ where }: { where: { category?: { not?: string } } }) =>
+          Promise.resolve(where.category?.not === 'CREW_VENDOR' ? 50 : 55),
+      );
+      prisma.order.update.mockImplementation(
+        ({ data }: { data: Record<string, unknown> }) => ({
+          ...mockOrder,
+          ...data,
+        }),
+      );
+
+      await service.updateOrder('ord-123', { packageCode: 'SACRED' });
+
+      expect(prisma.order.update).toHaveBeenCalledTimes(1);
+    });
+
     it('enforces role access: rejects STAFF in updateOrder and restricts OrdersController endpoints to SUPER_ADMIN and ADMIN', async () => {
       await expect(
         service.updateOrder(
