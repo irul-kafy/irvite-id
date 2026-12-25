@@ -31,11 +31,21 @@ describe('GuestsService', () => {
     $transaction: jest.fn(),
   };
 
-  // Transaction client: shares the guest mocks and records the row lock query.
+  // Transaction client: shares the guest mocks and records the locking queries.
   const mockTx = {
     $queryRaw: jest.fn(),
     guest: mockPrisma.guest,
   };
+
+  /** Rows the locked guest read returns; every other raw query is the order lock. */
+  const setLockedGuestCount = (count: number) =>
+    mockTx.$queryRaw.mockImplementation((sql: TemplateStringsArray) =>
+      Promise.resolve(
+        sql.join('?').includes('FROM guests')
+          ? Array.from({ length: count }, (_, i) => ({ id: `g-${i}` }))
+          : [{ id: 'order-1' }],
+      ),
+    );
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -50,7 +60,7 @@ describe('GuestsService', () => {
     prisma = module.get<PrismaService>(PrismaService);
 
     jest.clearAllMocks();
-    mockTx.$queryRaw.mockResolvedValue([{ id: 'order-1' }]);
+    setLockedGuestCount(0);
     mockPrisma.$transaction.mockImplementation(async (cb: any) => cb(mockTx));
   });
 
@@ -301,7 +311,7 @@ describe('GuestsService', () => {
           entitlements: { maxGuests: 50 },
         },
       });
-      mockPrisma.guest.count.mockResolvedValue(50);
+      setLockedGuestCount(50);
 
       await expect(
         service.create('event-id', 'user-id', Role.ADMIN, {
@@ -335,7 +345,7 @@ describe('GuestsService', () => {
         packageCode: 'SACRED',
         options: { entitlements: { maxGuests: 50 } },
       });
-      mockPrisma.guest.count.mockResolvedValue(49);
+      setLockedGuestCount(49);
       mockPrisma.guest.create.mockResolvedValue({ id: 'guest-50' });
 
       const created = await service.create('event-id', 'user-id', Role.ADMIN, {
@@ -348,13 +358,18 @@ describe('GuestsService', () => {
         timeout: 30000,
         maxWait: 5000,
       });
-      expect(mockTx.$queryRaw).toHaveBeenCalledTimes(1);
-      const order = [
-        mockTx.$queryRaw.mock.invocationCallOrder[0],
-        mockPrisma.guest.count.mock.invocationCallOrder[0],
+      const statements = mockTx.$queryRaw.mock.calls.map(
+        ([sql]: [TemplateStringsArray]) => sql.join('?'),
+      );
+      expect(statements).toEqual([
+        expect.stringMatching(/FROM orders .*FOR UPDATE$/s),
+        expect.stringMatching(/FROM guests .*FOR UPDATE$/s),
+      ]);
+      // A plain count would read the snapshot from before the lock on TiDB.
+      expect(mockPrisma.guest.count).not.toHaveBeenCalled();
+      expect(mockTx.$queryRaw.mock.invocationCallOrder[1]).toBeLessThan(
         mockPrisma.guest.create.mock.invocationCallOrder[0],
-      ];
-      expect(order).toEqual([...order].sort((a, b) => a - b));
+      );
     });
 
     it('rejects an over-limit add when the recount under the lock shows the quota is full, without inserting', async () => {
@@ -363,14 +378,14 @@ describe('GuestsService', () => {
         packageCode: 'SACRED',
         options: { entitlements: { maxGuests: 50 } },
       });
-      mockPrisma.guest.count.mockResolvedValue(50);
+      setLockedGuestCount(50);
 
       await expect(
         service.create('event-id', 'user-id', Role.ADMIN, { name: 'Tamu 51' }),
       ).rejects.toThrow(
         'Batas kapasitas tamu undangan untuk paket acara ini (50 tamu) telah tercapai. Silakan upgrade kapasitas paket terlebih dahulu.',
       );
-      expect(mockTx.$queryRaw).toHaveBeenCalledTimes(1);
+      expect(mockTx.$queryRaw).toHaveBeenCalledTimes(2);
       expect(mockPrisma.guest.create).not.toHaveBeenCalled();
     });
 
@@ -402,7 +417,7 @@ describe('GuestsService', () => {
         packageCode: 'SACRED',
         options: { entitlements: { maxGuests: 50 } },
       });
-      mockPrisma.guest.count.mockResolvedValue(1);
+      setLockedGuestCount(1);
       mockPrisma.guest.create.mockRejectedValue(
         new Prisma.PrismaClientKnownRequestError('dup', {
           code: 'P2002',

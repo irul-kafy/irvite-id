@@ -16,6 +16,7 @@ import { parseOrThrowGuestCategory } from './utils/guest-category';
 import { normalizePhoneNumber } from './utils/phone-normalizer';
 import { resolveOrderMaxGuests } from '../orders/packages';
 import {
+  countQuotaGuestsLocked,
   GUEST_WRITE_TX_OPTIONS,
   lockEventOrderRow,
 } from './utils/guest-quota-lock';
@@ -177,13 +178,7 @@ export class GuestsService {
       }
       return await this.prisma.$transaction(async (tx) => {
         await lockEventOrderRow(tx, eventId);
-        const currentGuestCount = await tx.guest.count({
-          where: {
-            eventId,
-            isWalkIn: false,
-            category: { not: 'CREW_VENDOR' },
-          },
-        });
+        const currentGuestCount = await countQuotaGuestsLocked(tx, eventId);
         if (currentGuestCount >= quotaLimit) {
           throw new BadRequestException(
             `Batas kapasitas tamu undangan untuk paket acara ini (${quotaLimit} tamu) telah tercapai. Silakan upgrade kapasitas paket terlebih dahulu.`,
