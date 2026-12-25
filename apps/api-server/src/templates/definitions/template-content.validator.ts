@@ -202,6 +202,7 @@ export function validateEventContent(
     'integrations',
     'clientPortalEnabled',
     'clientKey',
+    'clientKeyVersion',
     '_mediaFallback',
     'clientDraftSubmission',
   ]);

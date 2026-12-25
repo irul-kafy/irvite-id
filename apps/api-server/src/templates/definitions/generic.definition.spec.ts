@@ -60,4 +60,25 @@ describe('content of studio (GENERIC) templates', () => {
       ),
     );
   });
+
+  it.each(['AETHERIA', { themeCode: 'SENJA_DANAU', renderer: 'GENERIC' }])(
+    'keeps the content of an event that also stores its portal key (%p)',
+    (template) => {
+      const content = {
+        partnerOneName: 'Kirana',
+        partnerTwoName: 'Bayu',
+        timeZone: 'Asia/Jakarta',
+        openingText: 'Halo',
+        closingMessage: 'Terima kasih',
+        ceremonies: [],
+      };
+      const result = validateEventContent(
+        { ...content, clientKey: 'kunci', clientKeyVersion: 2 },
+        template,
+      );
+      expect(result).toMatchObject({ partnerOneName: 'Kirana' });
+      expect(result).not.toHaveProperty('clientKey');
+      expect(result).not.toHaveProperty('clientKeyVersion');
+    },
+  );
 });
