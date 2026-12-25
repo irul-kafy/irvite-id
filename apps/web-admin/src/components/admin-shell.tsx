@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { applyTheme, getCurrentTheme } from '../utils/apply-theme';
 import { isTicketingEnabled } from '../utils/feature-flags';
+import { buildBreadcrumbs } from '../lib/breadcrumb';
 import { NotificationBell } from './notification-bell';
 
 // ── SVG Icons ──────────────────────────────────────────────────────────────────
@@ -267,23 +268,6 @@ const NAV_ITEMS: readonly NavItem[] = [
   },
 ];
 
-// ── Breadcrumb helper ──────────────────────────────────────────────────────────
-
-function useBreadcrumb(pathname: string) {
-  const segments = pathname.split('/').filter(Boolean);
-  const crumbs = segments.map((seg, i) => {
-    const href = '/' + segments.slice(0, i + 1).join('/');
-    const isUuid = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(seg);
-    let label =
-      seg.charAt(0).toUpperCase() + seg.slice(1).replace(/-/g, ' ');
-    if (isUuid) {
-      label = `ID: ${seg.slice(0, 8)}…`;
-    }
-    return { label, href };
-  });
-  return crumbs;
-}
-
 // ── Persistent Auth Session Cache ─────────────────────────────────────────────
 // Keeps the navigation items stable across route transitions so they don't flicker or re-render.
 
@@ -365,7 +349,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     return () => clearTimeout(timer);
   }, [pathname]);
 
-  const breadcrumbs = useBreadcrumb(pathname);
+  const breadcrumbs = buildBreadcrumbs(pathname);
 
   // Restore cached auth immediately on mount, then revalidate in background
   useEffect(() => {
@@ -636,22 +620,24 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                 </Link>
                 {breadcrumbs
                   .filter((crumb) => crumb.href !== '/dashboard')
-                  .map((crumb, i, arr) => (
-                    <span key={crumb.href} className="flex-center" style={{ gap: '0.375rem' }}>
+                  .map(({ label, href }, i, arr) => (
+                    <span key={`${i}-${label}`} className="flex-center" style={{ gap: '0.375rem' }}>
                       <span className="admin-header__breadcrumb-sep" aria-hidden="true">/</span>
                       {i === arr.length - 1 ? (
                         <span className="admin-header__breadcrumb-item admin-header__breadcrumb-item--active">
-                          {crumb.label}
+                          {label}
                         </span>
+                      ) : href === null ? (
+                        <span className="admin-header__breadcrumb-item">{label}</span>
                       ) : (
                         <Link
-                          href={crumb.href}
+                          href={href}
                           prefetch={true}
                           className="admin-header__breadcrumb-item"
-                          onClick={(e) => handleNavClick(e, crumb.href)}
-                          onMouseEnter={() => handleWarmRoute(crumb.href)}
+                          onClick={(e) => handleNavClick(e, href)}
+                          onMouseEnter={() => handleWarmRoute(href)}
                         >
-                          {crumb.label}
+                          {label}
                         </Link>
                       )}
                     </span>
