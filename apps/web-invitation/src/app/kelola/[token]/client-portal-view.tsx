@@ -13,6 +13,7 @@ import {
   type PublicBroadcastTone,
 } from '@/utils/whatsapp-share';
 import { WhatsAppAutoSenderModal } from './whatsapp-auto-sender-modal';
+import { formatCeremonyDate } from '../../../renderers/datetime-formatter';
 import {
   PortalReviewModal,
   type PortalReviewStateData,
@@ -711,19 +712,8 @@ export function ClientPortalView({
   };
 
   // Format event date
-  const eventDateFormatted = useMemo(() => {
-    try {
-      const d = new Date(event.eventDate);
-      return d.toLocaleDateString('id-ID', {
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      });
-    } catch {
-      return event.eventDate;
-    }
-  }, [event.eventDate]);
+  // The portal does not get the event's zone; WIB gives the same day for WITA and WIT mornings
+  const eventDateFormatted = formatCeremonyDate(event.eventDate, 'Asia/Jakarta') || event.eventDate;
 
   return (
     <div className="portal-root">
