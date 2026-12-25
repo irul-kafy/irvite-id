@@ -12,6 +12,15 @@ test('resolveTemplateAssetSrc', async (t) => {
     );
   });
 
+  await t.test('prefixes the files of an event design, and nothing else under /events', () => {
+    assert.strictEqual(
+      resolveTemplateAssetSrc(`/events/public/design-assets/${UUID}/file`),
+      `/api-proxy/events/public/design-assets/${UUID}/file`,
+    );
+    assert.strictEqual(resolveTemplateAssetSrc('/events/public/design-assets/bukan-uuid/file'), undefined);
+    assert.strictEqual(resolveTemplateAssetSrc(`/events/public/lain/${UUID}/file`), undefined);
+  });
+
   await t.test('leaves already proxied srcs unchanged', () => {
     const src = `/api-proxy/templates/assets/${UUID}/file`;
     assert.strictEqual(resolveTemplateAssetSrc(src), src);

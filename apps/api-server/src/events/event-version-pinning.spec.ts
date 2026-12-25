@@ -103,7 +103,7 @@ describe('P0 Event Template Version Pinning', () => {
       }
     >();
 
-    const designs: Array<{ eventId: string; config: unknown }> = [];
+    const designs: Array<{ eventId: string; config: unknown; assets: unknown }> = [];
     let eventSeq = 1;
     const prismaMock: Record<string, unknown> = {
       template: {
@@ -138,8 +138,10 @@ describe('P0 Event Template Version Pinning', () => {
       $queryRaw: jest.fn(async () => []),
       eventDesignVersion: {
         findFirst: jest.fn(
-          async ({ where }: { where: { eventId: string } }) =>
-            designs.find((d) => d.eventId === where.eventId) ?? null,
+          async ({ where }: { where: { eventId: string } }) => {
+            const design = designs.find((d) => d.eventId === where.eventId);
+            return design ? { ...design, event: { designAssets: [] } } : null;
+          },
         ),
         create: jest.fn(async ({ data }: { data: (typeof designs)[number] }) => {
           designs.push(data);

@@ -22,11 +22,15 @@ import {
   syncTemplateIdentities,
 } from './sync-templates';
 import { Prisma } from 'database';
-import { BlobNotFoundError } from '@vercel/blob';
 import {
   MediaStorageService,
   StoredObjectNotFoundError,
 } from '../media/media-storage.service';
+import {
+  isObjectNotFoundError,
+  openStoredAsset,
+  type StoredAssetFile,
+} from '../media/stored-asset-file';
 import { detectSignature } from '../media/media-signature';
 import {
   assertManifestAssetDeclarationsMatch,
@@ -104,23 +108,6 @@ function isStorageKeyUniqueViolation(error: unknown): boolean {
       typeof entry === 'string' &&
       (entry.includes('storage_key') || entry === 'storageKey'),
   );
-}
-
-function isObjectNotFoundError(error: unknown): boolean {
-  if (
-    error instanceof StoredObjectNotFoundError ||
-    error instanceof BlobNotFoundError
-  ) {
-    return true;
-  }
-  if (
-    error &&
-    typeof error === 'object' &&
-    (error as { name?: unknown }).name === 'BlobNotFoundError'
-  ) {
-    return true;
-  }
-  return false;
 }
 
 function assetByteLimit(slot: TemplateAssetSlot, mimeType: string): number {
@@ -666,51 +653,17 @@ export class TemplatesService implements OnModuleInit {
     return { deleted: true, id: asset.id };
   }
 
-  async getAssetFile(assetId: string): Promise<
-    | { storageKey: string; mimeType: string; redirectUrl: string }
-    | {
-        storageKey: string;
-        size: number;
-        mimeType: string;
-        createStream: (range?: {
-          start: number;
-          end: number;
-        }) => ReturnType<MediaStorageService['createReadStream']>;
-      }
-  > {
+  async getAssetFile(assetId: string): Promise<StoredAssetFile> {
     const asset = await this.prisma.templateAsset.findUnique({
       where: { id: assetId },
       select: { storageKey: true, mimeType: true },
     });
     if (!asset) throw new NotFoundException('Template asset not found');
-    const { storageKey } = asset;
-
-    if (this.storage.blobEnabled) {
-      let redirectUrl: string;
-      try {
-        redirectUrl = await this.storage.publicUrl(storageKey);
-      } catch (error) {
-        if (isObjectNotFoundError(error)) {
-          throw new NotFoundException('Template asset file not found');
-        }
-        throw error;
-      }
-      return {
-        storageKey,
-        mimeType: asset.mimeType,
-        redirectUrl,
-      };
-    }
-
-    const stat = await this.storage.getFileStat(storageKey).catch(() => null);
-    if (!stat) throw new NotFoundException('Template asset file not found');
-    return {
-      storageKey,
-      size: stat.size,
-      mimeType: asset.mimeType,
-      createStream: (range?: { start: number; end: number }) =>
-        this.storage.createReadStream(storageKey, range),
-    };
+    return openStoredAsset(
+      this.storage,
+      asset,
+      'Template asset file not found',
+    );
   }
 
   /**

@@ -40,6 +40,7 @@ import {
   removeEventDesign,
 } from '../event-designs/event-design-copy';
 import { deleteUnreferencedFiles } from '../event-designs/shared-files';
+import { resolvePublicTemplate } from '../event-designs/active-design';
 import {
   CLIENT_KEY_VERSION,
   generateClientPortalKey,
@@ -911,7 +912,8 @@ export class EventsService {
       }
     }
 
-    const [wishesCount, wishesList] = await Promise.all([
+    const [template, wishesCount, wishesList] = await Promise.all([
+      resolvePublicTemplate(this.prisma, this.logger, event),
       this.prisma.wish.count({ where: { eventId: event.id } }),
       this.prisma.wish.findMany({
         where: { eventId: event.id },
@@ -934,26 +936,7 @@ export class EventsService {
         slug: event.slug,
         content: publicContent,
       },
-      template: event.template
-        ? {
-            themeCode: event.template.themeCode,
-            config:
-              event.templateVersionId !== null &&
-              event.templateVersionId !== undefined
-                ? (event.templateVersion?.config ?? null)
-                : event.template.config,
-            ...(event.template.assets?.length
-              ? {
-                  assets: event.template.assets.map((asset) => ({
-                    slot: asset.slot,
-                    mimeType: asset.mimeType,
-                    order: asset.order,
-                    src: `/templates/assets/${asset.id}/file`,
-                  })),
-                }
-              : {}),
-          }
-        : null,
+      template,
       media: mediaDescriptors,
       mediaBySlot,
       wishes: {

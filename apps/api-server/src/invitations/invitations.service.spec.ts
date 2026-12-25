@@ -32,6 +32,9 @@ describe('InvitationsService', () => {
     media: {
       findMany: jest.fn(),
     },
+    eventDesignVersion: {
+      findFirst: jest.fn().mockResolvedValue(null),
+    },
   };
 
   const mockPublicAccessService = {
