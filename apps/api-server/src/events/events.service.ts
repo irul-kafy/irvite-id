@@ -1254,6 +1254,8 @@ export class EventsService {
     });
     const mediaUrls = eventMedias.map((m) => m.url);
 
+    let designFiles: string[] = [];
+
     // Step 2: Atomic bottom-up database deletion in transaction
     const deletedCounts = await this.prisma.$transaction(async (tx) => {
       // 1. attendance_check_ins
@@ -1312,7 +1314,10 @@ export class EventsService {
         data: { eventId: null },
       });
 
-      // 11. event
+      // 11. event design (config versions and references to shared files)
+      designFiles = await removeEventDesign(tx, id);
+
+      // 12. event
       await tx.event.delete({
         where: { id },
       });
@@ -1343,6 +1348,13 @@ export class EventsService {
         mediaCleanupWarnings.push(msg);
       }
     }
+    // Templates and other events may still use the design's files
+    await deleteUnreferencedFiles(
+      this.prisma,
+      this.mediaStorageService,
+      designFiles,
+      this.logger,
+    );
 
     return {
       status: 'success',

@@ -32,6 +32,9 @@ describe('EventsService - Permanent Event Delete & Lifecycle Safety', () => {
     wish: { deleteMany: jest.fn() },
     offlineSyncOp: { deleteMany: jest.fn() },
     activityLog: { updateMany: jest.fn(), deleteMany: jest.fn() },
+    $queryRaw: jest.fn(),
+    eventDesignVersion: { deleteMany: jest.fn() },
+    eventDesignAsset: { deleteMany: jest.fn() },
     event: { delete: jest.fn() },
   };
 
@@ -48,6 +51,9 @@ describe('EventsService - Permanent Event Delete & Lifecycle Safety', () => {
     mockTx.wish.deleteMany.mockResolvedValue({ count: 1 });
     mockTx.offlineSyncOp.deleteMany.mockResolvedValue({ count: 1 });
     mockTx.activityLog.updateMany.mockResolvedValue({ count: 1 });
+    mockTx.$queryRaw.mockResolvedValue([]);
+    mockTx.eventDesignVersion.deleteMany.mockResolvedValue({ count: 0 });
+    mockTx.eventDesignAsset.deleteMany.mockResolvedValue({ count: 0 });
     mockTx.event.delete.mockResolvedValue({ id: 'archived-event-1' });
 
     const module: TestingModule = await Test.createTestingModule({
@@ -71,6 +77,8 @@ describe('EventsService - Permanent Event Delete & Lifecycle Safety', () => {
             template: {
               count: jest.fn().mockResolvedValue(5),
             },
+            templateAsset: { findMany: jest.fn().mockResolvedValue([]) },
+            eventDesignAsset: { findMany: jest.fn().mockResolvedValue([]) },
             $transaction: jest.fn(
               async (cb: (tx: typeof mockTx) => Promise<unknown>) =>
                 await cb(mockTx),
@@ -429,6 +437,56 @@ describe('EventsService - Permanent Event Delete & Lifecycle Safety', () => {
       expect(res.data.warnings?.[0]).toContain(
         'EPERM: operation not permitted',
       );
+    });
+  });
+
+  describe('Design copy cleanup', () => {
+    beforeEach(() => {
+      (prisma.event.findFirst as jest.Mock).mockResolvedValue({
+        id: 'ev-studio',
+        title: 'Studio Event',
+        status: EVENT_STATUS.ARCHIVED,
+      });
+      (prisma.media.findMany as jest.Mock).mockResolvedValue([]);
+      mockTx.$queryRaw.mockResolvedValue([
+        { storage_key: 'media/sendiri.png' },
+        { storage_key: 'media/bersama.png' },
+      ]);
+    });
+
+    const remove = () =>
+      service.permanentDelete('ev-studio', 'admin-id', Role.ADMIN);
+
+    it('removes the design before the event and only the files nobody else uses', async () => {
+      const steps: string[] = [];
+      const step = (name: string) => () => {
+        steps.push(name);
+        return Promise.resolve({ count: 1 });
+      };
+      mockTx.eventDesignVersion.deleteMany.mockImplementation(step('versions'));
+      mockTx.eventDesignAsset.deleteMany.mockImplementation(step('files'));
+      mockTx.event.delete.mockImplementation(step('event'));
+      (mediaStorage.deleteFile as jest.Mock).mockImplementation(
+        (key: string) => step(`unlink ${key}`)(),
+      );
+      (prisma.templateAsset.findMany as jest.Mock).mockResolvedValue([
+        { storageKey: 'media/bersama.png' },
+      ]);
+
+      await remove();
+
+      expect(steps).toEqual([
+        'versions',
+        'files',
+        'event',
+        'unlink media/sendiri.png',
+      ]);
+    });
+
+    it('deletes no file when the transaction fails', async () => {
+      mockTx.event.delete.mockRejectedValue(new Error('rolled back'));
+      await expect(remove()).rejects.toThrow('rolled back');
+      expect(mediaStorage.deleteFile).not.toHaveBeenCalled();
     });
   });
 
