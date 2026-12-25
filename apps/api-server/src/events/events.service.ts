@@ -34,6 +34,13 @@ import {
   type TemplateRef,
 } from '../templates/definitions';
 import {
+  copyTemplateDesignToEvent,
+  DESIGN_COPY_TX_OPTIONS,
+  lockTemplateRow,
+  removeEventDesign,
+} from '../event-designs/event-design-copy';
+import { deleteUnreferencedFiles } from '../event-designs/shared-files';
+import {
   CLIENT_KEY_VERSION,
   generateClientPortalKey,
 } from '../client-portal/client-portal.service';
@@ -188,21 +195,42 @@ export class EventsService {
         ? new Date(eventData.activeUntil)
         : new Date(eventDateParsed.getTime() + 180 * 24 * 60 * 60 * 1000);
 
+    const newEventData: Prisma.EventUncheckedCreateInput = {
+      ...eventData,
+      ...(createEventDto.templateId
+        ? { templateVersionId: pinnedTemplateVersionId }
+        : {}),
+      eventDate: eventDateParsed,
+      activeUntil: activeUntilParsed,
+      content: contentWithClientKey as Prisma.InputJsonValue,
+      userId: ownerUserId,
+    };
+    const studioTemplateId =
+      contentTemplate?.renderer === 'GENERIC'
+        ? createEventDto.templateId
+        : undefined;
+
     try {
-      const newEvent = await this.prisma.event.create({
-        data: {
-          ...eventData,
-          ...(createEventDto.templateId
-            ? { templateVersionId: pinnedTemplateVersionId }
-            : {}),
-          eventDate: eventDateParsed,
-          activeUntil: activeUntilParsed,
-          content: contentWithClientKey as Prisma.InputJsonValue,
-          userId: ownerUserId,
-        },
-        select: this.selectSafeEvent(),
-      });
-      return newEvent;
+      if (!studioTemplateId) {
+        return await this.prisma.event.create({
+          data: newEventData,
+          select: this.selectSafeEvent(),
+        });
+      }
+      return await this.prisma.$transaction(async (tx) => {
+        await lockTemplateRow(tx, studioTemplateId);
+        const newEvent = await tx.event.create({
+          data: newEventData,
+          select: this.selectSafeEvent(),
+        });
+        await copyTemplateDesignToEvent(tx, {
+          eventId: newEvent.id,
+          templateId: studioTemplateId,
+          templateVersionId: pinnedTemplateVersionId,
+          createdBy: userId,
+        });
+        return newEvent;
+      }, DESIGN_COPY_TX_OPTIONS);
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -707,12 +735,49 @@ export class EventsService {
       }
     }
 
+    const updateArgs = {
+      where: { id: existingEvent.id },
+      data: dataToUpdate,
+      select: this.selectSafeEvent(),
+    };
+    const templateChanged = nextTemplateVersionId !== undefined;
+    const newStudioTemplateId =
+      templateChanged && activeTemplate?.renderer === 'GENERIC'
+        ? updateEventDto.templateId
+        : undefined;
+    const leavesStudioTemplate =
+      templateChanged && existingEvent.template?.renderer === 'GENERIC';
+
     try {
-      const updatedEvent = await this.prisma.event.update({
-        where: { id: existingEvent.id },
-        data: dataToUpdate,
-        select: this.selectSafeEvent(),
-      });
+      let updatedEvent: Prisma.EventGetPayload<typeof updateArgs>;
+      if (newStudioTemplateId || leavesStudioTemplate) {
+        let oldFiles: string[] = [];
+        updatedEvent = await this.prisma.$transaction(async (tx) => {
+          if (newStudioTemplateId) {
+            await lockTemplateRow(tx, newStudioTemplateId);
+          }
+          // Locks the event row before its design is replaced
+          const updated = await tx.event.update(updateArgs);
+          oldFiles = await removeEventDesign(tx, existingEvent.id);
+          if (newStudioTemplateId) {
+            await copyTemplateDesignToEvent(tx, {
+              eventId: existingEvent.id,
+              templateId: newStudioTemplateId,
+              templateVersionId: nextTemplateVersionId ?? null,
+              createdBy: userId,
+            });
+          }
+          return updated;
+        }, DESIGN_COPY_TX_OPTIONS);
+        await deleteUnreferencedFiles(
+          this.prisma,
+          this.mediaStorageService,
+          oldFiles,
+          this.logger,
+        );
+      } else {
+        updatedEvent = await this.prisma.event.update(updateArgs);
+      }
 
       const updatedContent =
         updatedEvent.content &&
@@ -1660,8 +1725,13 @@ export class EventsService {
       title: string;
       status: string;
     };
+    const isStudioTemplate = template.renderer === 'GENERIC';
+    const draftTxOptions = isStudioTemplate
+      ? DESIGN_COPY_TX_OPTIONS
+      : undefined;
     try {
       newEvent = await this.prisma.$transaction(async (tx) => {
+        if (isStudioTemplate) await lockTemplateRow(tx, template.id);
         const createdEvent = await tx.event.create({
           data: {
             userId: adminUser.id,
@@ -1696,8 +1766,16 @@ export class EventsService {
           },
         });
 
+        if (isStudioTemplate) {
+          await copyTemplateDesignToEvent(tx, {
+            eventId: createdEvent.id,
+            templateId: template.id,
+            templateVersionId: pinnedTemplateVersionId,
+          });
+        }
+
         return createdEvent;
-      });
+      }, draftTxOptions);
     } catch (txErr) {
       this.logger.error(
         `Failed to create atomic public draft event+order (${referenceCode}): ${txErr instanceof Error ? txErr.message : String(txErr)}`,

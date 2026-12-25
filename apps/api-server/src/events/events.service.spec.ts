@@ -46,7 +46,20 @@ describe('EventsService', () => {
             },
             templateVersion: {
               findFirst: jest.fn().mockResolvedValue(null),
+              findMany: jest.fn().mockResolvedValue([]),
             },
+            templateAsset: { findMany: jest.fn().mockResolvedValue([]) },
+            eventDesignVersion: {
+              findFirst: jest.fn().mockResolvedValue(null),
+              create: jest.fn().mockResolvedValue({}),
+              deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+            },
+            eventDesignAsset: {
+              createMany: jest.fn().mockResolvedValue({}),
+              findMany: jest.fn().mockResolvedValue([]),
+              deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+            },
+            $queryRaw: jest.fn().mockResolvedValue([]),
             user: {
               findFirst: jest.fn(),
             },
@@ -1627,6 +1640,10 @@ describe('EventsService', () => {
         renderer: 'GENERIC',
         status: 'AVAILABLE',
       });
+      (prisma.template.findUnique as jest.Mock).mockResolvedValue({
+        renderer: 'GENERIC',
+        config: { version: 1 },
+      });
       (prisma.user.findFirst as jest.Mock).mockResolvedValue({ id: 'admin-1' });
       (prisma.event.create as jest.Mock).mockResolvedValue({
         id: 'ev-studio',
@@ -1708,11 +1725,179 @@ describe('EventsService', () => {
         eventDate: new Date(Date.now() + 864000000),
         slug: 'amira-reza',
         content: { partnerOneName: 'Amira', partnerTwoName: 'Reza' },
-        template: { themeCode: 'SENJA_DANAU', renderer: 'GENERIC', config: null },
+        template: {
+          themeCode: 'SENJA_DANAU',
+          renderer: 'GENERIC',
+          config: null,
+        },
       });
       (prisma.media.findMany as jest.Mock).mockResolvedValue([]);
       const res = await service.resolvePublic('amira-reza');
       expect(res.event.content).toMatchObject({ partnerOneName: 'Amira' });
+    });
+  });
+
+  describe('design copy of studio events', () => {
+    const studio = {
+      id: 'tpl-studio',
+      name: 'Senja Danau',
+      themeCode: 'SENJA_DANAU',
+      renderer: 'GENERIC',
+      status: 'AVAILABLE',
+      config: { version: 1 },
+    };
+    const coded = {
+      id: 'tpl-coded',
+      name: 'Aetheria',
+      themeCode: 'AETHERIA',
+      renderer: 'CODED',
+      status: 'AVAILABLE',
+      config: null,
+    };
+    let steps: string[];
+    let deleteFile: jest.Mock;
+
+    beforeEach(() => {
+      steps = [];
+      deleteFile = jest.fn().mockResolvedValue(undefined);
+      (
+        service as unknown as {
+          mediaStorageService: { deleteFile: jest.Mock };
+        }
+      ).mediaStorageService.deleteFile = deleteFile;
+      const byId = ({ where }: { where: { id: string } }) =>
+        Promise.resolve([studio, coded].find((t) => t.id === where.id) ?? null);
+      (prisma.template.findUnique as jest.Mock).mockImplementation(byId);
+      (prisma.$queryRaw as jest.Mock).mockImplementation(
+        (strings: TemplateStringsArray, id: string) => {
+          const sql = strings.join('?');
+          if (sql.includes('FROM templates')) steps.push(`lock ${id}`);
+          return Promise.resolve(
+            sql.includes('FROM event_design_assets')
+              ? [{ storage_key: 'media/lama.png' }]
+              : [],
+          );
+        },
+      );
+      const step = (name: string, result: unknown) => () => {
+        steps.push(name);
+        return Promise.resolve(result);
+      };
+      const event = { id: 'ev-1', slug: 's', title: 'T', status: 'DRAFT' };
+      (prisma.event.create as jest.Mock).mockImplementation(
+        step('event', event),
+      );
+      (prisma.event.update as jest.Mock).mockImplementation(
+        step('event', { ...event, content: null }),
+      );
+      (prisma.order.create as jest.Mock).mockImplementation(
+        step('order', { id: 'ord-1' }),
+      );
+      (prisma.eventDesignVersion.create as jest.Mock).mockImplementation(
+        step('copy', {}),
+      );
+      (prisma.eventDesignVersion.deleteMany as jest.Mock).mockImplementation(
+        step('remove design', { count: 1 }),
+      );
+    });
+
+    const dto = { title: 'T', slug: 's', eventDate: '2027-01-01' };
+
+    it('create locks the template, then creates the event and its copy together', async () => {
+      await service.create('admin-1', { ...dto, templateId: studio.id });
+      expect(steps).toEqual(['lock tpl-studio', 'event', 'copy']);
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(
+        (prisma.eventDesignVersion.create as jest.Mock).mock.calls[0][0].data,
+      ).toMatchObject({ eventId: 'ev-1', createdBy: 'admin-1' });
+    });
+
+    it('create keeps the old path for a coded template', async () => {
+      await service.create('admin-1', { ...dto, templateId: coded.id });
+      expect(steps).toEqual(['event']);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.$queryRaw).not.toHaveBeenCalled();
+    });
+
+    const order = {
+      themeCode: 'SENJA_DANAU',
+      clientName: 'Amira',
+      clientWhatsapp: '081234567890',
+      content: { partnerOneName: 'Amira', partnerTwoName: 'Reza' },
+    };
+
+    it('an order copies the design inside its own transaction', async () => {
+      (prisma.template.findFirst as jest.Mock).mockResolvedValue(studio);
+      (prisma.user.findFirst as jest.Mock).mockResolvedValue({ id: 'a' });
+      await service.createPublicDraft(order);
+      expect(steps).toEqual(['lock tpl-studio', 'event', 'order', 'copy']);
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    });
+
+    it('an order fails as a whole when the copy fails', async () => {
+      (prisma.template.findFirst as jest.Mock).mockResolvedValue(studio);
+      (prisma.user.findFirst as jest.Mock).mockResolvedValue({ id: 'a' });
+      let committed = false;
+      (prisma.$transaction as jest.Mock).mockImplementation(
+        async (run: (tx: PrismaService) => Promise<unknown>) => {
+          const result = await run(prisma);
+          committed = true;
+          return result;
+        },
+      );
+      (prisma.eventDesignVersion.create as jest.Mock).mockRejectedValue(
+        new Error('copy failed'),
+      );
+      await expect(service.createPublicDraft(order)).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(committed).toBe(false);
+    });
+
+    const changeTemplate = (from: typeof coded, to: string | null) => {
+      (prisma.event.findFirst as jest.Mock).mockResolvedValue({
+        id: 'ev-1',
+        title: 'T',
+        status: 'DRAFT',
+        templateId: from.id,
+        content: null,
+        template: { themeCode: from.themeCode, renderer: from.renderer },
+      });
+      (prisma.media.count as jest.Mock).mockResolvedValue(0);
+      return service.update('ev-1', 'admin-1', Role.SUPER_ADMIN, {
+        templateId: to,
+      } as Parameters<typeof service.update>[3]);
+    };
+
+    it('changing to another studio template replaces the design and frees its files', async () => {
+      const other = { ...studio, id: 'tpl-lain' };
+      await changeTemplate(other as unknown as typeof coded, studio.id);
+      expect(steps).toEqual([
+        'lock tpl-studio',
+        'event',
+        'remove design',
+        'copy',
+      ]);
+      expect(deleteFile.mock.calls).toEqual([['media/lama.png']]);
+    });
+
+    it('changing to a coded template only removes the design', async () => {
+      await changeTemplate(studio as unknown as typeof coded, coded.id);
+      expect(steps).toEqual(['event', 'remove design']);
+    });
+
+    it('keeps a file that another invitation shares', async () => {
+      (prisma.eventDesignAsset.findMany as jest.Mock).mockResolvedValue([
+        { storageKey: 'media/lama.png' },
+      ]);
+      await changeTemplate(studio as unknown as typeof coded, coded.id);
+      expect(deleteFile).not.toHaveBeenCalled();
+    });
+
+    it('changing between coded templates touches no design', async () => {
+      await changeTemplate({ ...coded, id: 'tpl-x' }, coded.id);
+      expect(steps).toEqual(['event']);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
     });
   });
 
