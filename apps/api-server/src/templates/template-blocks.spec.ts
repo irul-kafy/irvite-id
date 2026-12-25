@@ -851,6 +851,7 @@ describe('studio saves blocks through template versions', () => {
         }),
       },
       template: { update: jest.fn().mockResolvedValue({ id: 't1' }) },
+      $queryRaw: jest.fn().mockResolvedValue([]),
     };
     prisma.$transaction = jest.fn((cb: (tx: any) => unknown) =>
       Promise.resolve(cb(prisma)),

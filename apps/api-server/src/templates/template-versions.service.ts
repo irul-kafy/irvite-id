@@ -24,6 +24,7 @@ import type {
   RollbackTemplateVersionDto,
   SaveDraftVersionDto,
 } from './dto/template-version.dto';
+import { lockTemplateRow } from '../event-designs/event-design-copy';
 
 /** Autosave coalescing window for the draft-save activity-log row. */
 const DRAFT_SAVE_LOG_WINDOW_MS = 10 * 60 * 1000;
@@ -454,6 +455,8 @@ export class TemplateVersionsService {
 
     const now = new Date();
     const published = await this.prisma.$transaction(async (tx) => {
+      // Same order as a studio order: template row first, then its versions.
+      await lockTemplateRow(tx, templateId);
       await tx.templateVersion.updateMany({
         where: {
           templateId,
@@ -534,6 +537,8 @@ export class TemplateVersionsService {
 
     const now = new Date();
     const rolledBack = await this.prisma.$transaction(async (tx) => {
+      // Same order as a studio order: template row first, then its versions.
+      await lockTemplateRow(tx, templateId);
       const maxVersionAgg = await tx.templateVersion.aggregate({
         where: { templateId },
         _max: { versionNo: true },
