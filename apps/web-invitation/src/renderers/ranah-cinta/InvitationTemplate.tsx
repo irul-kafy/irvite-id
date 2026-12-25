@@ -193,14 +193,24 @@ export default function InvitationTemplate({
     }).format(dateObj)
     : data.event.dateLabel || '';
 
-  const dayNumber = isValidDate ? String(dateObj.getDate()) : '22';
+  const dayNumber = isValidDate
+    ? new Intl.DateTimeFormat('id-ID', {
+      day: 'numeric',
+      timeZone: data.event.timeZone || 'Asia/Jakarta',
+    }).format(dateObj)
+    : '22';
   const monthName = isValidDate
     ? new Intl.DateTimeFormat('id-ID', {
       month: 'long',
       timeZone: data.event.timeZone || 'Asia/Jakarta',
     }).format(dateObj)
     : 'November';
-  const yearNumber = isValidDate ? String(dateObj.getFullYear()) : '2026';
+  const yearNumber = isValidDate
+    ? new Intl.DateTimeFormat('id-ID', {
+      year: 'numeric',
+      timeZone: data.event.timeZone || 'Asia/Jakarta',
+    }).format(dateObj)
+    : '2026';
 
   // Prevent background scrolling while cover is present
   useEffect(() => {

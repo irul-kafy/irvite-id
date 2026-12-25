@@ -33,7 +33,7 @@ import { QrisGiftCard } from '../../components/qris';
 import { WishesSection } from '../../components/wishes/WishesSection';
 import { cleanInvitationEventTitle } from '../adapter-utils';
 import { resolveTemplateAssetSrc } from '../blocks/template-asset-src';
-import { formatCeremonyTime, parseTargetEpoch } from '../datetime-formatter';
+import { eventDatePart, formatCeremonyTime, parseTargetEpoch } from '../datetime-formatter';
 import { resolveBindingText as resolveBoundText } from '../blocks/bindings';
 import {
   BlocksRenderer,
@@ -101,13 +101,18 @@ interface GiftEntry {
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
-function formatEventDate(eventDate: string): string {
-  return new Date(eventDate).toLocaleDateString('id-ID', {
+/** The day at the event, so a time before 07:00 does not show the UTC day before it. */
+function formatEventDate(
+  eventDate: string,
+  timeZone: string | null,
+  options: Intl.DateTimeFormatOptions = { weekday: 'long' },
+): string {
+  return new Date(eventDatePart(eventDate, timeZone) || eventDate).toLocaleDateString('id-ID', {
     timeZone: 'UTC',
-    weekday: 'long',
     year: 'numeric',
     month: 'long',
     day: 'numeric',
+    ...options,
   });
 }
 
@@ -485,6 +490,7 @@ function GiftSection({
 function CoverScreen({
   title,
   eventDate,
+  timeZone,
   guestName,
   onOpen,
   bgSrc,
@@ -508,6 +514,7 @@ function CoverScreen({
 }: {
   title: string;
   eventDate: string;
+  timeZone: string | null;
   guestName?: string;
   onOpen: () => void;
   bgSrc?: string;
@@ -530,12 +537,7 @@ function CoverScreen({
   renderCanvasNode?: (el: NormalizedCanvasElement, onOpenCover: () => void) => React.ReactNode;
 }) {
   const [exiting, setExiting] = useState(false);
-  const formattedDate = new Date(eventDate).toLocaleDateString('id-ID', {
-    timeZone: 'UTC',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
+  const formattedDate = formatEventDate(eventDate, timeZone, {});
 
   const handleOpen = () => {
     setExiting(true);
@@ -855,6 +857,7 @@ export default function GenericTheme({
   };
 
   const rawContent = (event.content || {}) as Record<string, unknown>;
+  const eventTimeZone = typeof rawContent.timeZone === 'string' ? rawContent.timeZone : null;
   const customGiftAccounts = readGiftAccounts(rawContent.giftAccounts);
   const qrisDescSlot = mediaBySlot?.qris?.[0] || media?.find((m) => m.slot === 'qris');
   const qrisGiftUrl = resolveMediaSrc(qrisDescSlot?.src);
@@ -880,7 +883,7 @@ export default function GenericTheme({
     sampleData?.closingText ||
     undefined;
 
-  const dateString = sampleData?.eventDateLabel?.trim() || formatEventDate(event.eventDate);
+  const dateString = sampleData?.eventDateLabel?.trim() || formatEventDate(event.eventDate, eventTimeZone);
 
   const headingFontClass = FONT_MAP[config.typography.headingFont] || '';
   const bodyFontClass = FONT_MAP[config.typography.bodyFont] || '';
@@ -1097,7 +1100,7 @@ export default function GenericTheme({
     eventDate: dateString,
     eventTime: formatCeremonyTime(
       ceremonyText('startDateTime') || null,
-      typeof rawContent.timeZone === 'string' ? rawContent.timeZone : null,
+      eventTimeZone,
     ),
     locationName: ceremonyText('venue') || sampleData?.locationLabel || '',
     locationAddress: ceremonyText('address') || event.locationDetails || '',
@@ -1115,12 +1118,11 @@ export default function GenericTheme({
       fallback: () => resolveMediaSrc(heroSlotPhoto?.src) || resolveTemplateAsset(templateBackground?.src),
     });
 
-  const interactionTimeZone = typeof rawContent.timeZone === 'string' ? rawContent.timeZone : null;
-  const ceremonyStartEpoch = parseTargetEpoch(ceremonyText('startDateTime') || null, interactionTimeZone);
-  const ceremonyEndEpoch = parseTargetEpoch(ceremonyText('endDateTime') || null, interactionTimeZone);
+  const ceremonyStartEpoch = parseTargetEpoch(ceremonyText('startDateTime') || null, eventTimeZone);
+  const ceremonyEndEpoch = parseTargetEpoch(ceremonyText('endDateTime') || null, eventTimeZone);
   const interactionEvent: InteractionEventInfo = {
     title: displayCoupleTitle,
-    ...interactionEventDates(ceremonyStartEpoch, ceremonyEndEpoch, event.eventDate),
+    ...interactionEventDates(ceremonyStartEpoch, ceremonyEndEpoch, eventDatePart(event.eventDate, eventTimeZone) || event.eventDate),
     location: [bindingContext.locationName, bindingContext.locationAddress].filter(Boolean).join(', '),
   };
 
@@ -1794,6 +1796,7 @@ export default function GenericTheme({
         <CoverScreen
           title={displayCoupleTitle}
           eventDate={event.eventDate}
+          timeZone={eventTimeZone}
           guestName={resolveCoverGuestName(effectiveMode, guest?.name) || effectiveDisplayGuest?.name}
           onOpen={handleOpen}
           bgSrc={bgResolvedSrc}

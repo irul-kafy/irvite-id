@@ -8,6 +8,7 @@ import { AddToCalendarButton } from '../../components/calendar';
 import { QrisGiftCard } from '../../components/qris';
 import { CountdownSection } from '../shared/sections';
 import { getCanonicalInvitationUrl } from '../../utils/url';
+import { formatCeremonyDate, formatCeremonyTime, parseTargetEpoch } from '../datetime-formatter';
 import {
   shouldRenderRsvpAndQr,
   shouldRenderCheckInQr,
@@ -188,6 +189,7 @@ export function RoyalVelvetRenderer({
               day: 'numeric',
               month: 'short',
               year: 'numeric',
+              timeZone: 'Asia/Jakarta',
             })
             : 'Baru saja'),
       }))
@@ -212,6 +214,7 @@ export function RoyalVelvetRenderer({
                 day: 'numeric',
                 month: 'short',
                 year: 'numeric',
+                timeZone: 'Asia/Jakarta',
               })
               : 'Baru saja'),
         })),
@@ -293,33 +296,11 @@ export function RoyalVelvetRenderer({
     }
   };
 
-  const formatTanggalIndo = (isoStr: string) => {
-    const d = new Date(isoStr);
-    if (isNaN(d.getTime())) return isoStr;
-    const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-    const months = [
-      'Januari',
-      'Februari',
-      'Maret',
-      'April',
-      'Mei',
-      'Juni',
-      'Juli',
-      'Agustus',
-      'September',
-      'Oktober',
-      'November',
-      'Desember',
-    ];
-    return `${days[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
-  };
+  const formatTanggalIndo = (isoStr: string) => formatCeremonyDate(isoStr, content.timeZone) || isoStr;
 
   const formatJamIndo = (isoStr: string) => {
-    const d = new Date(isoStr);
-    if (isNaN(d.getTime())) return '';
-    const hh = d.getHours() < 10 ? `0${d.getHours()}` : d.getHours();
-    const mm = d.getMinutes() < 10 ? `0${d.getMinutes()}` : d.getMinutes();
-    return `Pukul ${hh}.${mm} WIB – Selesai`;
+    const time = formatCeremonyTime(isoStr, content.timeZone);
+    return time ? `Pukul ${time.replace(':', '.')} – Selesai` : '';
   };
 
   return (
@@ -694,7 +675,7 @@ export function RoyalVelvetRenderer({
 
             {/* Countdown Timer (Hari, Jam, Menit, Detik) */}
             <CountdownSection
-              datetime={primaryCeremonyDate}
+              epoch={parseTargetEpoch(primaryCeremonyDate, content.timeZone)}
               className={styles.countdownGrid}
               itemClassName={styles.countdownBox}
               numberClassName={styles.countdownNum}

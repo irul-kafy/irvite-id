@@ -5,10 +5,12 @@ import s from "../InvitationTemplate.module.css";
 export function Events({
   events,
   locale,
+  timeZone,
   onOpenMaps,
 }: {
   events: WeddingEvent[];
   locale: string;
+  timeZone: string;
   onOpenMaps?: NonNullable<InvitationTemplateProps["callbacks"]>["onOpenMaps"];
 }) {
   return (
@@ -87,6 +89,7 @@ export function Events({
                     venue: event.venue,
                     address: event.address,
                     description: `Pernikahan - ${event.title}`,
+                    timeZone,
                   }}
                   theme="opaline-nocturne"
                 />

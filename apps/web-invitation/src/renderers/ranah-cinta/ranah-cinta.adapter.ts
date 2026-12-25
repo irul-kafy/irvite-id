@@ -1,3 +1,4 @@
+import { eventDatePart, withEventOffset } from '../datetime-formatter';
 import type { RendererData } from '../registry';
 import {
   cleanInvitationEventTitle,
@@ -71,10 +72,7 @@ export function adaptRanahCintaData(
     typeof payload.event.eventDate === 'string' && payload.event.eventDate.trim()
       ? payload.event.eventDate.trim()
       : '';
-  const fallbackDatePart =
-    rawEventDateStr && !isNaN(Date.parse(rawEventDateStr))
-      ? new Date(rawEventDateStr).toISOString().split('T')[0]
-      : '2026-11-22';
+  const fallbackDatePart = eventDatePart(rawEventDateStr, timeZone) || '2026-11-22';
   const fallbackLocation =
     typeof payload.event.locationDetails === 'string' &&
     payload.event.locationDetails.trim()
@@ -181,7 +179,10 @@ export function adaptRanahCintaData(
       ? ((rawCeremonies[0] as Record<string, unknown>).startDateTime as string).trim()
       : '';
 
-  const rawEventDate = firstCeremonyStart || payload.event.eventDate || '2026-11-22T08:00:00+07:00';
+  const rawEventDate = withEventOffset(
+    firstCeremonyStart || payload.event.eventDate || '2026-11-22T08:00:00+07:00',
+    timeZone,
+  );
   const dateLabel =
     !isNaN(Date.parse(rawEventDate))
       ? new Date(rawEventDate).toLocaleDateString('id-ID', {
