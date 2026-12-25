@@ -8,6 +8,6 @@ export function assertDesignConfigValid(config: unknown): void {
   if (!config || typeof config !== 'object' || Array.isArray(config)) {
     throw new BadRequestException('Konfigurasi versi template tidak valid.');
   }
-  assertBlocksAllowed(config as TemplateConfigDto);
+  assertBlocksAllowed(config);
   validateTemplateConfig(config as TemplateConfigDto);
 }

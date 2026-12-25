@@ -42,3 +42,11 @@ test('every other /api route and the protected pages still go through the proxy'
     assert.equal(proxied(path), true, path);
   }
 });
+
+test('the event design upload route is outside the proxy matcher, its neighbours are not', () => {
+  const base = '/api/events/0b0e8a52-7c1e-4f55-9b0a-6f5f1d1f2a3b/design';
+  assert.equal(proxied(`${base}/assets`), false);
+  for (const path of [base, `${base}/draft`, `${base}/uploads/tickets`, `${base}/assets/x/file`]) {
+    assert.equal(proxied(path), true, path);
+  }
+});

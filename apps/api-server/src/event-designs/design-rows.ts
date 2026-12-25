@@ -51,10 +51,7 @@ export async function lockEditableEvent(
   event: DesignEvent,
 ): Promise<void> {
   const locked = await lockEventRow(tx, event.id);
-  assertDesignEditable({
-    ...event,
-    status: locked.status as DesignEvent['status'],
-  });
+  assertDesignEditable({ ...event, status: locked.status });
   if (locked.templateId !== event.templateId) {
     throw versionConflict('Template acara ini baru saja diganti.');
   }

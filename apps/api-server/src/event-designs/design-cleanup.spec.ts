@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unsafe-return */
 import { removeUnusedAssets, versionsToPrune } from './design-cleanup';
 import { ago, EVENT, makeDesignDb, uuid } from './design-db.fake-spec';
 import { lockDesignVersions, type DesignRow } from './design-rows';
