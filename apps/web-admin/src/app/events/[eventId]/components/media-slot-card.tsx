@@ -300,7 +300,7 @@ export function MediaSlotCard({
             <span className="badge badge--info text-xs font-mono">{slot.key}</span>
           </div>
           <p className="text-xs text-muted" style={{ margin: '0.25rem 0 0 0' }}>
-            Tipe: {slot.mediaType} &bull; Batas: {maxMb} MiB {isMultiple ? `&bull; Maks: ${maxItems} item` : ''}
+            Tipe: {slot.mediaType} &bull; Batas: {maxMb} MiB {isMultiple ? `• Maks: ${maxItems} item` : ''}
           </p>
         </div>
 
