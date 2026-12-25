@@ -10,7 +10,10 @@ import {
   findReferencedKeys,
 } from '../event-designs/shared-files';
 import { detectSignature } from '../media/media-signature';
-import type { MediaStorageService } from '../media/media-storage.service';
+import {
+  StoredObjectNotFoundError,
+  type MediaStorageService,
+} from '../media/media-storage.service';
 import { isObjectNotFoundError } from '../media/stored-asset-file';
 import type { UploadTicketFileDto } from './dto/upload-tickets.dto';
 import type { StagedAssetRef } from './staged-assets';
@@ -462,4 +465,25 @@ export function prepareUploadedFiles(
       size: file.size,
     };
   });
+}
+
+/** Sizes of stored files. A file that is definitely gone holds no bytes. */
+export async function storedFileSizes(
+  storage: Pick<MediaStorageService, 'getStoredSize'>,
+  keys: string[],
+): Promise<number[]> {
+  try {
+    return await Promise.all(
+      keys.map((key) =>
+        storage.getStoredSize(key).catch((error: unknown) => {
+          if (error instanceof StoredObjectNotFoundError) return 0;
+          throw error;
+        }),
+      ),
+    );
+  } catch {
+    throw new ServiceUnavailableException(
+      'could not verify stored asset sizes',
+    );
+  }
 }

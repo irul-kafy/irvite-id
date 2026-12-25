@@ -5,7 +5,6 @@ import {
   ConflictException,
   Logger,
   PayloadTooLargeException,
-  ServiceUnavailableException,
   OnModuleInit,
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
@@ -22,10 +21,7 @@ import {
   syncTemplateIdentities,
 } from './sync-templates';
 import { Prisma } from 'database';
-import {
-  MediaStorageService,
-  StoredObjectNotFoundError,
-} from '../media/media-storage.service';
+import { MediaStorageService } from '../media/media-storage.service';
 import {
   openStoredAsset,
   type StoredAssetFile,
@@ -55,6 +51,7 @@ import {
   prepareStagedAssets,
   prepareUploadedFiles,
   requireUploadTicketSecret,
+  storedFileSizes,
   type PreparedAsset,
   type UploadDeps,
 } from './staged-asset-upload';
@@ -469,22 +466,10 @@ export class TemplatesService implements OnModuleInit {
       );
     }
 
-    let keptSizes: number[];
-    try {
-      keptSizes = await Promise.all(
-        kept.map((asset) =>
-          this.storage.getStoredSize(asset.storageKey).catch((error) => {
-            // A file that is definitely gone holds no bytes; it must not block uploads forever.
-            if (error instanceof StoredObjectNotFoundError) return 0;
-            throw error;
-          }),
-        ),
-      );
-    } catch {
-      throw new ServiceUnavailableException(
-        'could not verify stored asset sizes',
-      );
-    }
+    const keptSizes = await storedFileSizes(
+      this.storage,
+      kept.map((asset) => asset.storageKey),
+    );
     const total =
       keptSizes.reduce((sum, size) => sum + size, 0) +
       incoming.reduce((sum, asset) => sum + asset.size, 0);

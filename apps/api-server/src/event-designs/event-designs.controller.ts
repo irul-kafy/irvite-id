@@ -1,11 +1,15 @@
 import {
+  Body,
   Controller,
   Get,
   Header,
   Headers,
   Param,
   ParseUUIDPipe,
+  Patch,
+  Post,
   Res,
+  UseGuards,
 } from '@nestjs/common';
 import { Role } from 'database';
 import type { Response } from 'express';
@@ -16,6 +20,12 @@ import {
   sendStoredAsset,
   type StoredAssetFile,
 } from '../media/stored-asset-file';
+import { TemplateStudioV2Guard } from '../templates/guards/template-studio-v2.guard';
+import {
+  CreateDesignDraftDto,
+  SaveDesignDraftDto,
+} from './dto/event-design.dto';
+import { EventDesignDraftsService } from './event-design-drafts.service';
 import { EventDesignsService } from './event-designs.service';
 
 export const EVENT_DESIGN_PATHS = [
@@ -26,7 +36,10 @@ export const EVENT_DESIGN_PATHS = [
 @Roles(Role.SUPER_ADMIN, Role.ADMIN)
 @Controller(EVENT_DESIGN_PATHS)
 export class EventDesignsController {
-  constructor(private readonly designs: EventDesignsService) {}
+  constructor(
+    private readonly designs: EventDesignsService,
+    private readonly drafts: EventDesignDraftsService,
+  ) {}
 
   @Get()
   getDesign(
@@ -42,6 +55,26 @@ export class EventDesignsController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.designs.listVersions(eventId, user);
+  }
+
+  @Post('draft')
+  @UseGuards(TemplateStudioV2Guard)
+  createDraft(
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Body() dto: CreateDesignDraftDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.drafts.createDraft(eventId, dto, user);
+  }
+
+  @Patch('draft')
+  @UseGuards(TemplateStudioV2Guard)
+  saveDraft(
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Body() dto: SaveDesignDraftDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.drafts.saveDraft(eventId, dto, user);
   }
 
   @Get('assets/:assetId/file')

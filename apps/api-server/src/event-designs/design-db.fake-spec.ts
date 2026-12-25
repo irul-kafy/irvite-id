@@ -32,6 +32,24 @@ export const ago = (days: number) => new Date(Date.now() - days * DAY);
 export const uuid = (n: number) =>
   `a0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
+/** The smallest design the config validator accepts. */
+export const VALID_CONFIG = {
+  version: 1,
+  theme: {
+    primaryColor: '#1B4D3E',
+    secondaryColor: '#C5A365',
+    backgroundColor: '#F3F6F4',
+    textColor: '#1E293B',
+  },
+  typography: { headingFont: 'PLAYFAIR_DISPLAY', bodyFont: 'INTER' },
+  sections: ['hero', 'eventDetails', 'rsvp', 'closing'].map((id, order) => ({
+    id,
+    enabled: true,
+    order,
+    variant: 'default',
+  })),
+};
+
 function matches(row: Row, where: Row = {}): boolean {
   return Object.entries(where).every(([key, want]) => {
     if (want === undefined) return true;

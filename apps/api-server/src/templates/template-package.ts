@@ -32,6 +32,15 @@ export type TemplateAssetSlot =
   | 'video'
   | 'videoPoster';
 
+/** The last position a slot has. */
+export function maxAssetOrder(slot: TemplateAssetSlot): number {
+  if (slot === 'image') return 23;
+  if (slot === 'ornament') return 7;
+  return slot === 'video' || slot === 'videoPoster'
+    ? TEMPLATE_PACKAGE_LIMITS.maxVideos - 1
+    : 0;
+}
+
 export interface TemplatePackageManifest {
   schemaVersion: 1;
   name: string;

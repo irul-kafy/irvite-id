@@ -1,0 +1,77 @@
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsDefined,
+  IsIn,
+  IsInt,
+  IsISO8601,
+  IsObject,
+  IsOptional,
+  IsUUID,
+  Max,
+  Min,
+  ValidateIf,
+  ValidateNested,
+} from 'class-validator';
+import { TemplateConfigDto } from '../../templates/dto/template-config.dto';
+import {
+  TEMPLATE_PACKAGE_LIMITS,
+  type TemplateAssetSlot,
+} from '../../templates/template-package';
+
+/** The catalog thumbnail belongs to a template, never to an event. */
+export type DesignAssetSlot = Exclude<TemplateAssetSlot, 'thumbnail'>;
+
+export const DESIGN_ASSET_SLOTS: readonly DesignAssetSlot[] = [
+  'background',
+  'ornament',
+  'image',
+  'music',
+  'video',
+  'videoPoster',
+];
+
+export class CreateDesignDraftDto {
+  @IsIn(['current', 'version'])
+  from!: 'current' | 'version';
+
+  @ValidateIf((dto: CreateDesignDraftDto) => dto.from === 'version')
+  @IsUUID()
+  versionId?: string;
+
+  /** Required when a draft exists: its content is replaced. */
+  @IsOptional()
+  @IsISO8601()
+  expectedUpdatedAt?: string;
+}
+
+export class DesignAssetRefDto {
+  @IsIn(DESIGN_ASSET_SLOTS)
+  slot!: string;
+
+  @IsInt()
+  @Min(0)
+  @Max(23)
+  order!: number;
+
+  @IsUUID()
+  assetId!: string;
+}
+
+export class SaveDesignDraftDto {
+  @IsDefined()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => TemplateConfigDto)
+  config!: TemplateConfigDto;
+
+  @IsArray()
+  @ArrayMaxSize(TEMPLATE_PACKAGE_LIMITS.files)
+  @ValidateNested({ each: true })
+  @Type(() => DesignAssetRefDto)
+  assets!: DesignAssetRefDto[];
+
+  @IsISO8601()
+  expectedUpdatedAt!: string;
+}
