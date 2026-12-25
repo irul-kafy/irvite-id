@@ -76,9 +76,23 @@ test('Landing Page & Customizer Lecturer Revisions Contract', async (t) => {
       'landing-navbar.css must style .mobile-menu-btn',
     );
     assert.ok(
-      /@media\s*\([^)]*720px[^)]*\)\s*\{[\s\S]*?\.mobile-menu-btn\s*\{[\s\S]*?display:\s*inline-flex;/m.test(navbarCss),
-      'landing-navbar.css must display hamburger button on mobile screens (<= 720px)',
+      /@media \(max-width: 1040px\) \{\s*\.site-nav-group > nav \{\s*display: none;\s*\}\s*\.mobile-menu-btn \{\s*display: inline-flex;/.test(navbarCss),
+      'below 1040px the links no longer fit: the hamburger button must replace them',
     );
+  });
+
+  await t.test('6. The top button opens the account page; WhatsApp consultation stays inside the menu', () => {
+    const accountLinks = navbar.match(/href="\/akun"/g) ?? [];
+    assert.strictEqual(accountLinks.length, 1, 'one always-visible account button, no duplicate menu rows');
+    assert.ok(/<Link id=\{accountCtaId\} href="\/akun" className=\{ctaClass\}>/.test(navbar));
+    assert.ok(!navbar.includes('<span>Konsultasi</span>'), 'the top consultation button is removed');
+    assert.ok(navbar.includes('<span>Konsultasi via WhatsApp</span>'), 'the menu keeps the WhatsApp button');
+  });
+
+  await t.test('7. Section links from the catalog point to the page that has those sections', () => {
+    assert.ok(!navbar.includes('href="/#'), 'the home page has no #cara-kerja or #paket section');
+    assert.strictEqual((navbar.match(/href="\/undangan#cara-kerja"/g) ?? []).length, 2);
+    assert.strictEqual((navbar.match(/href="\/undangan#paket"/g) ?? []).length, 2);
   });
 });
 

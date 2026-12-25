@@ -141,7 +141,7 @@ html.dark .cat-nav {
   border-bottom-color: rgba(255, 255, 255, 0.08);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 720px) {
   .cat-nav {
     height: 64px;
     margin: 0;

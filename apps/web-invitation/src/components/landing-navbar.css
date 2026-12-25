@@ -242,11 +242,23 @@ html.dark .mobile-nav-drawer__catalog-cta {
 }
 
 /* ── Responsive Mobile Visibility ── */
-@media (max-width: 720px) {
+@media (max-width: 1040px) {
+  .site-nav-group > nav {
+    display: none;
+  }
+
   .mobile-menu-btn {
     display: inline-flex;
   }
 
+  .nav-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 720px) {
   .mobile-nav-backdrop,
   .mobile-nav-drawer {
     top: 64px;
@@ -254,10 +266,6 @@ html.dark .mobile-nav-drawer__catalog-cta {
 
   .mobile-nav-drawer {
     max-height: calc(100vh - 64px);
-  }
-
-  .nav-actions {
-    gap: 8px;
   }
 }
 
