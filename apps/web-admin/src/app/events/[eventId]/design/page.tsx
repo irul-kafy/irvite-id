@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { StudioShell } from '../../../templates/components/studio/studio-shell';
 import '../../../templates/template-studio.css';
 import { openEventDesign, type OpenedDesign } from '../../utils/open-event-design';
+import { useUnsavedWarning } from '../../../templates/components/studio/use-studio-notices';
+import { EventDataPanel } from './event-data-panel';
 import { useEventDesignPersistence } from './use-event-design-persistence';
 import { useEventPreviewData } from './use-event-preview-data';
 
@@ -12,7 +14,9 @@ export default function EventDesignPage({ params }: { params: Promise<{ eventId:
   const { eventId } = use(params);
   const router = useRouter();
   const [design, setDesign] = useState<OpenedDesign | null>(null);
-  const { detail, previewEvent, failed } = useEventPreviewData(eventId);
+  const [dataDirty, setDataDirty] = useState(false);
+  useUnsavedWarning(dataDirty);
+  const { detail, previewEvent, failed, setContent } = useEventPreviewData(eventId);
 
   useEffect(() => {
     let left = false;
@@ -50,9 +54,18 @@ export default function EventDesignPage({ params }: { params: Promise<{ eventId:
     );
   }
 
-  if (design?.status !== 'ok' || !event) {
+  if (design?.status !== 'ok' || !event || !detail) {
     return <div className="studio-page studio-loading">Memuat desain undangan…</div>;
   }
 
-  return <StudioShell mode="edit" event={event} previewEvent={previewEvent} initialData={design.initialData} />;
+  return (
+    <StudioShell
+      mode="edit"
+      event={event}
+      previewEvent={previewEvent}
+      dataPanel={<EventDataPanel eventId={eventId} detail={detail} onSaved={setContent} onDirtyChange={setDataDirty} />}
+      dataDirty={dataDirty}
+      initialData={design.initialData}
+    />
+  );
 }

@@ -79,6 +79,22 @@ export function designVersionLabel({ draft, published }: EditingSource): string 
   return published ? `Sesuai versi tayang ${published.versionNo}` : 'Belum ada versi tayang';
 }
 
+/** "25 Des 2026, 14.10" */
+export function formatDateTime(iso: string, timeZone = 'Asia/Jakarta'): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '-';
+  const format = (zone: string) => {
+    const part = (options: Intl.DateTimeFormatOptions) =>
+      new Intl.DateTimeFormat('id-ID', { ...options, timeZone: zone }).format(date);
+    return `${part({ day: 'numeric', month: 'short', year: 'numeric' })}, ${part({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`;
+  };
+  try {
+    return format(timeZone);
+  } catch {
+    return format('Asia/Jakarta');
+  }
+}
+
 /** How the design API starts the messages it writes for the user. */
 const DESIGN_API_MESSAGE = /^(Desain|Acara ini|Template ini|Ada berkas|Ada dua berkas|Total berkas|Posisi berkas|Versi desain) /;
 

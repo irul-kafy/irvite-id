@@ -381,6 +381,44 @@
   min-height: 0;
 }
 
+/* The event's data form needs more room than the other panels. */
+.sx-body--form {
+  grid-template-columns: 72px 380px minmax(0, 1fr) 320px;
+}
+
+.sx-event-data {
+  display: grid;
+  gap: 14px;
+}
+
+.sx-event-data__facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.sx-event-data__facts dt {
+  color: var(--sx-muted);
+}
+
+.sx-event-data__facts dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.sx-event-data__link {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--sx-green);
+}
+
+.sx-event-data .grid-2 {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .sx-rail {
   background: var(--sx-panel);
   border-right: 1px solid var(--sx-line);
@@ -1768,6 +1806,10 @@
 @media (max-width: 1180px) {
   .sx-body {
     grid-template-columns: 72px 220px minmax(0, 1fr) 260px;
+  }
+
+  .sx-body--form {
+    grid-template-columns: 72px 320px minmax(0, 1fr) 260px;
   }
 }
 

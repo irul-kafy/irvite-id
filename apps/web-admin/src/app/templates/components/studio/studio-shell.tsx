@@ -60,6 +60,10 @@ export interface StudioShellProps {
   event?: StudioEvent;
   /** The event's own data and photos, shown in the preview. */
   previewEvent?: PreviewEventData;
+  /** The event's data form, in place of the sample data. */
+  dataPanel?: React.ReactNode;
+  /** Something typed in that form is not saved yet. */
+  dataDirty?: boolean;
   initialData?: {
     name: string;
     themeCode: string;
@@ -109,6 +113,8 @@ export function StudioShell({
   onSwitchToImport,
   event,
   previewEvent,
+  dataPanel,
+  dataDirty = false,
   initialData,
 }: StudioShellProps) {
   const router = useRouter();
@@ -592,7 +598,7 @@ export function StudioShell({
   };
 
   const handleBack = () => {
-    if (persistence.dirty && !window.confirm('Ada perubahan belum disimpan. Yakin ingin keluar?')) return;
+    if ((persistence.dirty || dataDirty) && !window.confirm('Ada perubahan belum disimpan. Yakin ingin keluar?')) return;
     router.push(event ? `/events/${encodeURIComponent(event.id)}?tab=design` : '/templates');
   };
 
@@ -858,9 +864,11 @@ export function StudioShell({
         validationErrors={validationErrors}
       />
 
-      <div className="sx-body">
+      <div className={`sx-body${dataPanel && railTab === 'data' ? ' sx-body--form' : ''}`}>
         <StudioRail active={railTab} onChange={setRailTab} />
-        <StudioPanel tab={railTab} forEvent={Boolean(event)}>{panelBody}</StudioPanel>
+        <StudioPanel tab={railTab} forEvent={Boolean(event)} dataPanel={dataPanel}>
+          {panelBody}
+        </StudioPanel>
 
         <div className="sx-stage-col">
           {showLegacyBanner && (

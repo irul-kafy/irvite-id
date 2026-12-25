@@ -18,12 +18,13 @@ export interface PreviewEventData {
   media: PreviewEventMedia[];
 }
 
-/** The part of GET /events/:id the preview shows. */
+/** The part of GET /events/:id the studio uses. */
 export interface EventDetail {
   title: string;
   description?: string | null;
   eventDate: string;
   locationDetails?: string | null;
+  templateId?: string | null;
   content?: Record<string, unknown> | null;
 }
 

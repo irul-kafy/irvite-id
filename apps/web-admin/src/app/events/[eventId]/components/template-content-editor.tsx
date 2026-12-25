@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { ContentFieldDefinition, ContentFieldRenderer } from './content-field-renderer';
 import { GiftAccountsEditor, GiftAccountItem } from './gift-accounts-editor';
 import { RepeaterEditor } from './repeater-editor';
@@ -18,6 +18,9 @@ interface TemplateContentEditorProps {
   templateId?: string | null;
   initialContent?: Record<string, unknown> | null;
   onContentSaved?: (savedContent: Record<string, unknown> | null) => void;
+  /** Set in the studio: this label on the save button, and only the form without the tab's header. */
+  saveLabel?: string;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 /**
@@ -157,11 +160,67 @@ export function normalizeEditableContent(
   return result;
 }
 
+interface ContentSaveBarProps {
+  dirty: boolean;
+  saving: boolean;
+  onSave: () => void;
+  saveLabel?: string;
+}
+
+/** Stays in view at the bottom of the form. */
+export function ContentSaveBar({ dirty, saving, onSave, saveLabel = 'Simpan Konten' }: ContentSaveBarProps) {
+  return (
+    <div
+      style={{
+        position: 'sticky',
+        bottom: '1.5rem',
+        padding: '1rem 1.5rem',
+        borderRadius: 'var(--radius-md)',
+        background: 'var(--admin-card-bg, #ffffff)',
+        border: '1px solid var(--admin-border)',
+        boxShadow: '0 4px 20px rgba(0, 0, 0, 0.08)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        zIndex: 10,
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <span
+          style={{
+            width: 10,
+            height: 10,
+            borderRadius: '50%',
+            background: dirty ? 'var(--warning, #f59e0b)' : 'var(--success, #10b981)',
+            display: 'inline-block',
+          }}
+        />
+        <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+          {dirty ? 'Ada perubahan konten yang belum disimpan' : 'Semua perubahan tersimpan'}
+        </span>
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          disabled={!dirty || saving}
+          onClick={onSave}
+        >
+          {saving ? 'Menyimpan...' : saveLabel}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function TemplateContentEditor({
   eventId,
   templateId,
   initialContent,
   onContentSaved,
+  saveLabel,
+  onDirtyChange,
 }: TemplateContentEditorProps) {
   const [definition, setDefinition] = useState<TemplateDefinitionResponse | null>(null);
   const [loadingDef, setLoadingDef] = useState(Boolean(templateId));
@@ -243,6 +302,14 @@ export function TemplateContentEditor({
     return JSON.stringify(cleanPayload) !== savedSnapshot;
   }, [cleanPayload, savedSnapshot]);
 
+  const onDirtyChangeRef = useRef(onDirtyChange);
+  useEffect(() => {
+    onDirtyChangeRef.current = onDirtyChange;
+  });
+  useEffect(() => {
+    onDirtyChangeRef.current?.(isDirty);
+  }, [isDirty]);
+
   // Save content handler
   const handleSave = async () => {
     setSaving(true);
@@ -270,7 +337,7 @@ export function TemplateContentEditor({
       const normalizedUpdated = normalizeEditableContent(updated);
       setSavedSnapshot(JSON.stringify(normalizedUpdated));
       setContent(normalizedUpdated);
-      setSaveSuccessMsg('Konten template berhasil disimpan.');
+      setSaveSuccessMsg(saveLabel ? 'Data acara tersimpan.' : 'Konten template berhasil disimpan.');
       if (onContentSaved) onContentSaved(normalizedUpdated);
     } catch (err: unknown) {
       setErrorMessage(
@@ -395,50 +462,52 @@ export function TemplateContentEditor({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       {/* Header & Feedback */}
-      <div className="flex-between" style={{ alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-            <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-              Editor Konten Template ({definition.themeCode})
-            </h2>
-            <span className="badge badge--primary">Versi Skema: {definition.schemaVersion}</span>
+      {!saveLabel && (
+        <div className="flex-between" style={{ alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
+              <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
+                Editor Konten Template ({definition.themeCode})
+              </h2>
+              <span className="badge badge--primary">Versi Skema: {definition.schemaVersion}</span>
+            </div>
+            <p className="text-sm text-muted" style={{ margin: 0 }}>
+              Lengkapi data spesifik pasangan dan rangkaian acara sesuai tata letak baku template yang dipilih.
+            </p>
           </div>
-          <p className="text-sm text-muted" style={{ margin: 0 }}>
-            Lengkapi data spesifik pasangan dan rangkaian acara sesuai tata letak baku template yang dipilih.
-          </p>
-        </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            style={{ color: 'var(--danger)', border: '1px solid var(--danger)' }}
-            onClick={() => setShowClearConfirm(true)}
-            id="btn-clear-template-content"
-          >
-            Kosongkan Konten Template
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              style={{ color: 'var(--danger)', border: '1px solid var(--danger)' }}
+              onClick={() => setShowClearConfirm(true)}
+              id="btn-clear-template-content"
+            >
+              Kosongkan Konten Template
+            </button>
 
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={!isDirty || saving}
-            onClick={handleSave}
-            id="btn-save-template-content"
-          >
-            {saving ? (
-              <span className="flex-center gap-2">
-                <span className="spinner" style={{ width: 14, height: 14 }} />
-                Menyimpan...
-              </span>
-            ) : isDirty ? (
-              'Simpan Konten Template *'
-            ) : (
-              'Tersimpan'
-            )}
-          </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={!isDirty || saving}
+              onClick={handleSave}
+              id="btn-save-template-content"
+            >
+              {saving ? (
+                <span className="flex-center gap-2">
+                  <span className="spinner" style={{ width: 14, height: 14 }} />
+                  Menyimpan...
+                </span>
+              ) : isDirty ? (
+                'Simpan Konten Template *'
+              ) : (
+                'Tersimpan'
+              )}
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {saveSuccessMsg && (
         <div
@@ -666,48 +735,7 @@ export function TemplateContentEditor({
         </div>
       )}
 
-      {/* Save bar dock */}
-      <div
-        style={{
-          position: 'sticky',
-          bottom: '1.5rem',
-          padding: '1rem 1.5rem',
-          borderRadius: 'var(--radius-md)',
-          background: 'var(--admin-card-bg, #ffffff)',
-          border: '1px solid var(--admin-border)',
-          boxShadow: '0 4px 20px rgba(0, 0, 0, 0.08)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          zIndex: 10,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <span
-            style={{
-              width: 10,
-              height: 10,
-              borderRadius: '50%',
-              background: isDirty ? 'var(--warning, #f59e0b)' : 'var(--success, #10b981)',
-              display: 'inline-block',
-            }}
-          />
-          <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-            {isDirty ? 'Ada perubahan konten yang belum disimpan' : 'Semua perubahan tersimpan'}
-          </span>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            disabled={!isDirty || saving}
-            onClick={handleSave}
-          >
-            {saving ? 'Menyimpan...' : 'Simpan Konten'}
-          </button>
-        </div>
-      </div>
+      <ContentSaveBar dirty={isDirty} saving={saving} onSave={handleSave} saveLabel={saveLabel} />
 
       {/* Confirmation Modal for Clearing Content */}
       {showClearConfirm && (

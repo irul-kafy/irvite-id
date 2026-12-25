@@ -139,10 +139,12 @@ export function StudioRail({ active, onChange, persiapanBadge }: StudioRailProps
 interface StudioPanelProps {
   tab: StudioRailTab;
   forEvent?: boolean;
-  children: React.ReactNode;
+  /** Replaces the Data panel. Always mounted, so what is typed there survives a look at another panel. */
+  dataPanel?: React.ReactNode;
+  children?: React.ReactNode;
 }
 
-export function StudioPanel({ tab, forEvent = false, children }: StudioPanelProps) {
+export function StudioPanel({ tab, forEvent = false, dataPanel, children }: StudioPanelProps) {
   const heading = RAIL_PANEL_HEADINGS[tab];
   return (
     <aside className="sx-panel" aria-label={heading.title}>
@@ -150,7 +152,10 @@ export function StudioPanel({ tab, forEvent = false, children }: StudioPanelProp
         <h3>{heading.title}</h3>
         <p>{(forEvent && EVENT_PANEL_HINTS[tab]) || heading.hint}</p>
       </div>
-      <div className="sx-panel__b">{children}</div>
+      <div className="sx-panel__b">
+        {dataPanel && <div hidden={tab !== 'data'}>{dataPanel}</div>}
+        {children}
+      </div>
     </aside>
   );
 }
