@@ -451,6 +451,27 @@ export class ClientPortalService {
     return normalized.phoneNumber;
   }
 
+  private async resolvePortalQuota(eventId: string, event: object) {
+    const { order } = event as {
+      order?: { packageCode?: string | null; options?: unknown } | null;
+    };
+    const eventOrder =
+      order !== undefined
+        ? order
+        : await this.prisma.order.findUnique({
+            where: { eventId },
+            select: { packageCode: true, options: true },
+          });
+    const maxAllowedGuests =
+      resolveOrderMaxGuests(eventOrder) ?? MAX_PORTAL_GUESTS_PER_EVENT;
+
+    return {
+      eventOrder,
+      maxAllowedGuests,
+      quotaExceededMessage: `Batas maksimum kuota hingga ${maxAllowedGuests} undangan (1 undangan bisa untuk keluarga) telah tercapai.`,
+    };
+  }
+
   async addGuest(
     eventId: string,
     key: string | undefined,
@@ -475,25 +496,8 @@ export class ClientPortalService {
 
     const category = parseOrThrowGuestCategory(dto.category);
 
-    const eventOrder =
-      (
-        event as {
-          order?: { packageCode?: string | null; options?: unknown } | null;
-        }
-      ).order !== undefined
-        ? (
-            event as {
-              order?: { packageCode?: string | null; options?: unknown } | null;
-            }
-          ).order
-        : await this.prisma.order.findUnique({
-            where: { eventId },
-            select: { packageCode: true, options: true },
-          });
-    const maxAllowedGuests =
-      resolveOrderMaxGuests(eventOrder) ?? MAX_PORTAL_GUESTS_PER_EVENT;
-
-    const quotaExceededMessage = `Batas maksimum kuota hingga ${maxAllowedGuests} undangan (1 undangan bisa untuk keluarga) telah tercapai.`;
+    const { eventOrder, maxAllowedGuests, quotaExceededMessage } =
+      await this.resolvePortalQuota(eventId, event);
 
     // Early rejection keeps the original error precedence (quota before phone checks);
     // for capped events the authoritative recount runs under the order lock below.
@@ -685,30 +689,53 @@ export class ClientPortalService {
       } | null;
     };
     try {
-      updated = await this.prisma.guest.update({
-        where: { id: guestId },
-        data,
-        select: {
-          id: true,
-          name: true,
-          category: true,
-          phoneNumber: true,
-          email: true,
-          tableNumber: true,
-          maxPax: true,
-          customGreeting: true,
-          createdAt: true,
-          invitation: {
-            select: {
-              id: true,
-              uniqueCode: true,
-              status: true,
-              rsvpPax: true,
-              updatedAt: true,
+      const updateGuest = (db: Pick<Prisma.TransactionClient, 'guest'>) =>
+        db.guest.update({
+          where: { id: guestId },
+          data,
+          select: {
+            id: true,
+            name: true,
+            category: true,
+            phoneNumber: true,
+            email: true,
+            tableNumber: true,
+            maxPax: true,
+            customGreeting: true,
+            createdAt: true,
+            invitation: {
+              select: {
+                id: true,
+                uniqueCode: true,
+                status: true,
+                rsvpPax: true,
+                updatedAt: true,
+              },
             },
           },
-        },
-      });
+        });
+
+      // A crew guest does not use the quota, so moving one to another category
+      // takes a new slot. Walk-ins are never counted.
+      const takesQuotaSlot =
+        existing.category === 'CREW_VENDOR' &&
+        !existing.isWalkIn &&
+        data.category !== undefined &&
+        data.category !== 'CREW_VENDOR';
+
+      if (!takesQuotaSlot) {
+        updated = await updateGuest(this.prisma);
+      } else {
+        const { maxAllowedGuests, quotaExceededMessage } =
+          await this.resolvePortalQuota(eventId, event);
+        updated = await this.prisma.$transaction(async (tx) => {
+          await lockEventOrderRow(tx, eventId);
+          if ((await countQuotaGuestsLocked(tx, eventId)) >= maxAllowedGuests) {
+            throw new BadRequestException(quotaExceededMessage);
+          }
+          return updateGuest(tx);
+        }, GUEST_WRITE_TX_OPTIONS);
+      }
     } catch (err: unknown) {
       if (
         err instanceof Prisma.PrismaClientKnownRequestError &&

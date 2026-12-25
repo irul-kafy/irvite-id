@@ -1,9 +1,5 @@
 import { Prisma } from 'database';
-import {
-  countAllGuestsLocked,
-  countQuotaGuestsLocked,
-  lockEventOrderRow,
-} from './guest-quota-lock';
+import { countQuotaGuestsLocked, lockEventOrderRow } from './guest-quota-lock';
 
 describe('guest quota lock', () => {
   const makeTx = (rows: { id: string }[]) => {
@@ -40,15 +36,6 @@ describe('guest quota lock', () => {
     await expect(countQuotaGuestsLocked(tx, 'ev-1')).resolves.toBe(2);
     expect(sentQuery($queryRaw)).toEqual({
       sql: "SELECT id FROM guests WHERE event_id = ? AND is_walk_in = false AND category <> 'CREW_VENDOR' FOR UPDATE",
-      values: ['ev-1'],
-    });
-  });
-
-  it('counts every guest of the event with a locking read', async () => {
-    const { tx, $queryRaw } = makeTx([{ id: 'g-1' }]);
-    await expect(countAllGuestsLocked(tx, 'ev-1')).resolves.toBe(1);
-    expect(sentQuery($queryRaw)).toEqual({
-      sql: 'SELECT id FROM guests WHERE event_id = ? FOR UPDATE',
       values: ['ev-1'],
     });
   });

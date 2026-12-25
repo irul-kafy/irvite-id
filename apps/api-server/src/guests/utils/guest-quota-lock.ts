@@ -16,7 +16,7 @@ export const GUEST_WRITE_TX_OPTIONS = {
  * The package guest quota is "count the guests, then insert". Two concurrent
  * writers (manual add plus an import, or two imports) could both read the same
  * count and both insert. Locking the order row first serialises them. The
- * recount that follows must use one of the locked counts below, not
+ * recount that follows must use `countQuotaGuestsLocked`, not
  * `tx.guest.count`, to see the other writer's committed rows.
  *
  * Table and column names come from `Order` in schema.prisma
@@ -50,19 +50,5 @@ export async function countQuotaGuestsLocked(
   const rows = await tx.$queryRaw<
     { id: string }[]
   >`SELECT id FROM guests WHERE event_id = ${eventId} AND is_walk_in = false AND category <> 'CREW_VENDOR' FOR UPDATE`;
-  return rows.length;
-}
-
-/**
- * Counts every guest of the event, reading the latest committed rows. Same
- * reason and same calling order as `countQuotaGuestsLocked`.
- */
-export async function countAllGuestsLocked(
-  tx: Prisma.TransactionClient,
-  eventId: string,
-): Promise<number> {
-  const rows = await tx.$queryRaw<
-    { id: string }[]
-  >`SELECT id FROM guests WHERE event_id = ${eventId} FOR UPDATE`;
   return rows.length;
 }
