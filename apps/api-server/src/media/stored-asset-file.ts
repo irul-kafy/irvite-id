@@ -76,15 +76,19 @@ export function sendStoredAsset(
   response: Response,
   asset: StoredAssetFile,
   rangeHeader: string | undefined,
+  visibility: 'public' | 'private' = 'public',
 ): unknown {
   if ('redirectUrl' in asset) {
-    response.setHeader('Cache-Control', 'public, max-age=86400');
+    response.setHeader('Cache-Control', `${visibility}, max-age=86400`);
     response.setHeader('Location', asset.redirectUrl);
     response.status(HttpStatus.FOUND);
     return response.end();
   }
 
-  response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  response.setHeader(
+    'Cache-Control',
+    `${visibility}, max-age=31536000, immutable`,
+  );
   response.setHeader('Accept-Ranges', 'bytes');
 
   let range: { start: number; end: number } | null;
