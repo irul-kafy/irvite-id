@@ -26,3 +26,8 @@ test('invitation distribution page warns when event is DRAFT and provides one-cl
   assert.match(source, /id="btn-publish-event-from-invitations"/);
   assert.match(source, /status: 'PUBLISHED'/);
 });
+
+test('archiving or restoring the event reloads the design tab, whose buttons depend on it', () => {
+  const source = readFileSync(path.join(__dirname, '../[eventId]/page.tsx'), 'utf8');
+  assert.match(source, /<EventDesignTab\s+key=\{event\.status === 'ARCHIVED' \? 'archived' : 'open'\}/);
+});

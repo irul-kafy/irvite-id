@@ -1615,6 +1615,7 @@ export default function EventDetailPage({
       {/* TAB 1B: DESIGN OF THIS EVENT */}
       {activeTab === 'design' && (
         <EventDesignTab
+          key={event.status === 'ARCHIVED' ? 'archived' : 'open'}
           eventId={event.id}
           onChanged={() => setEvent((prev) => (prev ? { ...prev, usesOwnDesign: !prev.templateId } : prev))}
         />
