@@ -109,3 +109,17 @@ test('a lost session goes to the login page, a lost connection says so', async (
   assert.ok(offline.status === 'refused');
   assert.match(offline.message, /Koneksi/);
 });
+
+test('the studio also gets the design this one started from', async () => {
+  const source = { kind: 'template', templateId: 'k', templateName: 'Kebun Pagi' };
+  const originDesign = { config: { from: 'awal' }, assets: [] };
+  const open = async (extra: object) => {
+    const { fetchFn } = server({ ...ON, [DESIGN]: { body: view({ published: version('p', 1), ...extra }) } });
+    const opened = await openEventDesign('e1', fetchFn);
+    assert.ok(opened.status === 'ok');
+    return opened.initialData.origin;
+  };
+  assert.deepEqual(await open({ originDesign }), { name: 'Senja', ...originDesign });
+  assert.deepEqual(await open({ originDesign, draft: version('d', 2, { changed: true, source }) }), { name: 'Kebun Pagi', ...originDesign });
+  assert.equal(await open({}), null);
+});

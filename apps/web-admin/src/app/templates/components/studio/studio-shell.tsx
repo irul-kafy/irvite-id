@@ -36,7 +36,9 @@ import { createPendingDrop, parseDropPayload } from '../../utils/studio-drop';
 import { canAddKind, seedNavItems, setAutoplayOnOpen, targetBlockFor } from '../../utils/nav-music';
 import { duplicateLimitMessage, planStudioPaste } from './music-toggle-fields';
 import { PanelBlocks } from './panel-blocks';
+import { OriginNote, OriginSummary } from './origin-changes';
 import { SelectionToolbar } from './selection-toolbar';
+import { useOriginReset, type StudioOrigin } from './use-origin-reset';
 import type { StudioAssetItem } from './use-studio-assets';
 import { useStudioPersistence, type StudioPersistence, type StudioPersistenceOptions } from './use-studio-persistence';
 import { studioEndpoints, type StudioTarget } from '../../utils/studio-target';
@@ -72,6 +74,8 @@ export interface StudioShellProps {
     assets?: StudioAssetItem[];
     /** Edit mode: `config` above is this draft's config when a draft exists. */
     versions?: EditingSource;
+    /** What this design started from; without it nothing is marked or put back. */
+    origin?: StudioOrigin | null;
   };
 }
 
@@ -177,6 +181,15 @@ export function StudioShell({
     onInvalidThemeCode: revealThemeCode,
     initialVersions: initialData?.versions,
     initialStatus: initialData?.status,
+  });
+
+  const originReset = useOriginReset({
+    origin: initialData?.origin,
+    opened: initial.editing.config,
+    state,
+    dispatch,
+    persistence,
+    assetFile: endpoints.assetFile,
   });
 
   const imageAssets = useImageAssets({
@@ -728,13 +741,31 @@ export function StudioShell({
       break;
     case 'bagian':
       panelBody = (
-        <PanelBlocks
-          config={snapshot.config}
-          blocks={blocks}
-          selectedBlockId={selectedBlockId}
-          dispatch={dispatch}
-          onSelectBlock={handleSelectBlockFromRail}
-        />
+        <>
+          {originReset && (
+            <OriginSummary
+              changes={originReset.changes}
+              disabled={originReset.disabled}
+              onReset={() => originReset.reset({ kind: 'all' })}
+            />
+          )}
+          <PanelBlocks
+            config={snapshot.config}
+            blocks={blocks}
+            selectedBlockId={selectedBlockId}
+            dispatch={dispatch}
+            onSelectBlock={handleSelectBlockFromRail}
+            origin={
+              originReset
+                ? {
+                    changes: originReset.changes,
+                    disabled: originReset.disabled,
+                    onReset: (id) => originReset.reset({ kind: 'block', id }),
+                  }
+                : undefined
+            }
+          />
+        </>
       );
       break;
     case 'tambah':
@@ -786,6 +817,16 @@ export function StudioShell({
           replacingVideoOrder={selectedElement?.videoAssetOrder}
           onRemoveVideo={handleRemoveVideo}
           music={musicAsset.music}
+          musicNote={
+            originReset?.changes.music ? (
+              <OriginNote
+                text="Lagu berbeda dari desain asal."
+                label="Kembalikan lagu"
+                disabled={originReset.disabled}
+                onReset={() => originReset.reset({ kind: 'music' })}
+              />
+            ) : null
+          }
           musicBusy={musicAsset.checking || persistence.saving}
           musicIsLive={musicIsLive}
           forEvent={Boolean(event)}
@@ -798,7 +839,19 @@ export function StudioShell({
       );
       break;
     case 'gaya':
-      panelBody = <GayaPanel config={snapshot.config} dispatch={dispatch} disabled={persistence.saving} />;
+      panelBody = (
+        <>
+          {originReset?.changes.style && (
+            <OriginNote
+              text="Gaya berbeda dari desain asal."
+              label="Kembalikan gaya"
+              disabled={originReset.disabled}
+              onReset={() => originReset.reset({ kind: 'style' })}
+            />
+          )}
+          <GayaPanel config={snapshot.config} dispatch={dispatch} disabled={persistence.saving} />
+        </>
+      );
       break;
     case 'data':
       panelBody = event ? null : (

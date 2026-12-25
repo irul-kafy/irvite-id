@@ -66,3 +66,44 @@ test('PanelBlocks rev 1 keeps disabled buttons', async () => {
     assert.match(html, /title="Detail Acara tidak bisa disembunyikan"/);
   }
 });
+
+const renderWith = async (origin?: object) => {
+  const { PanelBlocks } = await import('./panel-blocks');
+  const config = configOf(2);
+  return renderToStaticMarkup(
+    React.createElement(PanelBlocks, {
+      config,
+      blocks: config.blocks as StudioBlock[],
+      selectedBlockId: null,
+      dispatch: () => {},
+      onSelectBlock: () => {},
+      ...(origin ? { origin } : {}),
+    } as React.ComponentProps<typeof PanelBlocks>),
+  );
+};
+const NO_CHANGES = { blocks: new Set(), added: new Set(), removed: [], style: false, music: false, any: false };
+
+test('a changed part is marked and can go back; a new one is only marked', async () => {
+  const html = await renderWith({
+    changes: { ...NO_CHANGES, blocks: new Set(['cover']), added: new Set(['ev']), any: true },
+    disabled: false,
+    onReset: () => {},
+  });
+  assert.equal(html.match(/>Diubah</g)?.length, 1);
+  assert.equal(html.match(/>Baru</g)?.length, 1);
+  assert.match(html, /aria-label="Kembalikan Sampul ke desain asal"/);
+  assert.doesNotMatch(html, /aria-label="Kembalikan Detail Acara ke desain asal"/);
+});
+
+test('a deleted part of the origin is listed with its own button', async () => {
+  const removed = [{ id: 'g', kind: 'gallery', label: 'Galeri Kami', height: { mode: 'auto' }, elements: [] }];
+  const html = await renderWith({ changes: { ...NO_CHANGES, removed, any: true }, disabled: false, onReset: () => {} });
+  assert.match(html, /Dihapus dari desain ini/);
+  assert.match(html, /aria-label="Kembalikan Galeri Kami ke desain asal"/);
+});
+
+test('without an origin, or without changes, there is nothing to put back', async () => {
+  for (const html of [await renderWith(), await renderWith({ changes: NO_CHANGES, disabled: false, onReset: () => {} })]) {
+    assert.doesNotMatch(html, /Diubah|Baru<|Kembalikan/);
+  }
+});

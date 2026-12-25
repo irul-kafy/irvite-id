@@ -74,6 +74,10 @@ export async function openEventDesign(eventId: string, fetchFn: FetchFn): Promis
           draft: draft ? { id: draft.id, versionNo: draft.versionNo, updatedAt: draft.updatedAt } : null,
           published: published ? { id: published.id, versionNo: published.versionNo } : null,
         },
+        origin: view.originDesign && {
+          name: (draft?.source ?? view.origin).templateName,
+          ...view.originDesign,
+        },
       },
     };
   } catch (error) {

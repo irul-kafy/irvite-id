@@ -128,6 +128,8 @@ export function useStudioAssets({ initialAssets, assetFile, setErrorMessage, sho
     storedAssetsStatusRef,
     upsertLocalAsset,
     upsertSavedAsset,
+    /** Puts a file back exactly as it was held, saved or not. */
+    putAsset,
     dropAsset,
     markStored,
   };
