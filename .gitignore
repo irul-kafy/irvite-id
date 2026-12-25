@@ -30,6 +30,7 @@ temp/
 
 # Runtime uploads / private storage
 uploads/
+!apps/*/src/**/uploads/
 storage/
 # Database backup files only
 *.dump
