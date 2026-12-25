@@ -1,0 +1,138 @@
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { ActivityLogsService } from '../activity-logs/activity-logs.service';
+import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
+import { recordActivitySafely } from '../common/safe-activity-log';
+import { PrismaService } from '../database/prisma.service';
+import { MediaStorageService } from '../media/media-storage.service';
+import { assertDesignConfigValid } from '../templates/utils/assert-design-config';
+import { configAssetRefs, type ConfigAssetRef } from './config-asset-refs';
+import { assertDesignEditable, findAccessibleEvent } from './design-access';
+import { removeUnusedAssets, versionsToPrune } from './design-cleanup';
+import {
+  asVersionConflict,
+  expectDraft,
+  lockDesignConfig,
+  lockDesignVersions,
+  lockEditableEvent,
+  nextUpdatedAt,
+} from './design-rows';
+import { versionView, type DesignVersionView } from './design-view';
+import type { PublishDesignDto } from './dto/event-design.dto';
+import {
+  DESIGN_COPY_TX_OPTIONS,
+  type DesignAssetRef,
+} from './event-design-copy';
+import { deleteUnreferencedFiles } from './shared-files';
+
+const FILE_NAMES: Record<ConfigAssetRef['slot'], string> = {
+  image: 'foto',
+  ornament: 'ornamen',
+  video: 'video',
+};
+
+@Injectable()
+export class EventDesignPublishService {
+  private readonly logger = new Logger(EventDesignPublishService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: MediaStorageService,
+    private readonly activityLogs: ActivityLogsService,
+  ) {}
+
+  /** Guests see the draft from the next page load on. */
+  async publish(
+    eventId: string,
+    dto: PublishDesignDto,
+    user: AuthenticatedUser,
+  ): Promise<DesignVersionView & { eventStatus: string }> {
+    const event = await findAccessibleEvent(this.prisma, eventId, user);
+    assertDesignEditable(event);
+
+    const { version, unusedKeys } = await this.prisma
+      .$transaction(async (tx) => {
+        await lockEditableEvent(tx, event);
+        const rows = await lockDesignVersions(tx, eventId);
+        const draft = expectDraft(rows, dto.expectedUpdatedAt);
+        const config = await lockDesignConfig(tx, draft.id);
+        assertDesignConfigValid(config);
+        this.assertFilesPresent(config, draft.assets);
+
+        const now = new Date();
+        await tx.eventDesignVersion.updateMany({
+          where: { eventId, status: 'PUBLISHED' },
+          data: { status: 'ARCHIVED' },
+        });
+        const published = await tx.eventDesignVersion.update({
+          where: { id: draft.id },
+          data: {
+            status: 'PUBLISHED',
+            publishedAt: now,
+            updatedAt: nextUpdatedAt(draft.updatedAt, now),
+          },
+        });
+        const pruned = versionsToPrune(
+          rows.map((row) => {
+            if (row.id === draft.id) {
+              return { ...row, status: 'PUBLISHED', publishedAt: now };
+            }
+            return row.status === 'PUBLISHED'
+              ? { ...row, status: 'ARCHIVED' }
+              : row;
+          }),
+        );
+        if (pruned.length > 0) {
+          await tx.eventDesignVersion.deleteMany({
+            where: { id: { in: pruned } },
+          });
+        }
+        return {
+          version: published,
+          unusedKeys: await removeUnusedAssets(tx, eventId, rows, now),
+        };
+      }, DESIGN_COPY_TX_OPTIONS)
+      .catch((error: unknown) => {
+        throw asVersionConflict(error);
+      });
+
+    await deleteUnreferencedFiles(
+      this.prisma,
+      this.storage,
+      unusedKeys,
+      this.logger,
+    );
+    await recordActivitySafely(this.activityLogs, {
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: 'EVENT_DESIGN_PUBLISH',
+      entityType: 'event_design',
+      entityId: version.id,
+      eventId,
+      metadata: { versionNo: version.versionNo },
+    });
+    const files = await this.prisma.eventDesignAsset.findMany({
+      where: { eventId },
+      select: { id: true, mimeType: true },
+    });
+    return { ...versionView(version, files), eventStatus: event.status };
+  }
+
+  /** A design whose file is missing would show guests an empty spot. */
+  assertFilesPresent(
+    config: unknown,
+    assets: readonly Pick<DesignAssetRef, 'slot' | 'order'>[],
+  ): void {
+    const present = new Set(
+      assets.map(({ slot, order }) => `${slot}:${order}`),
+    );
+    const missing = configAssetRefs(config).find(
+      ({ slot, order }) => !present.has(`${slot}:${order}`),
+    );
+    if (missing) {
+      const name = `${FILE_NAMES[missing.slot]} nomor ${missing.order + 1}`;
+      throw new BadRequestException(
+        `Desain memakai ${name}, tapi berkasnya tidak ada. Unggah berkasnya atau hapus elemennya dulu.`,
+      );
+    }
+  }
+}

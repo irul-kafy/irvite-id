@@ -1,10 +1,8 @@
 import { PublicMediaDescriptor } from '../types/public-invitation';
+import { eventMediaSrc } from '../utils/media-src';
 
 export default function MediaGallery({ media }: { media: PublicMediaDescriptor[] }) {
   if (!media || media.length === 0) return null;
-
-  // Prefix with proxy path for Next.js rewrites
-  const resolveSrc = (src: string) => `/api-proxy${src}`;
 
   const thumbnails = media.filter((m) => m.type === 'THUMBNAIL');
   const photos = media.filter((m) => m.type === 'PHOTO');
@@ -19,7 +17,7 @@ export default function MediaGallery({ media }: { media: PublicMediaDescriptor[]
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
               key={m.src}
-              src={resolveSrc(m.src)}
+              src={eventMediaSrc(m.src)}
               alt="Hero Thumbnail"
               className="max-w-full h-auto rounded shadow-lg"
             />
@@ -33,7 +31,7 @@ export default function MediaGallery({ media }: { media: PublicMediaDescriptor[]
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
               key={m.src}
-              src={resolveSrc(m.src)}
+              src={eventMediaSrc(m.src)}
               alt="Gallery Photo"
               className="w-full h-auto object-cover rounded shadow"
             />
@@ -50,7 +48,7 @@ export default function MediaGallery({ media }: { media: PublicMediaDescriptor[]
               preload="metadata"
               className="w-full max-w-2xl mx-auto rounded shadow-md"
             >
-              <source src={resolveSrc(m.src)} type="video/mp4" />
+              <source src={eventMediaSrc(m.src)} type="video/mp4" />
               Your browser does not support the video tag.
             </video>
           ))}
@@ -66,7 +64,7 @@ export default function MediaGallery({ media }: { media: PublicMediaDescriptor[]
               preload="metadata"
               className="w-full max-w-md mx-auto block"
             >
-              <source src={resolveSrc(m.src)} type="audio/mpeg" />
+              <source src={eventMediaSrc(m.src)} type="audio/mpeg" />
               Your browser does not support the audio element.
             </audio>
           ))}

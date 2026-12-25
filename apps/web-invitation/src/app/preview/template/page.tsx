@@ -21,6 +21,7 @@ import type {
 } from '../../../renderers/blocks/BlocksRenderer';
 import type { PublicInvitationResponse } from '../../../types/public-invitation';
 import { reusePreviewAssetUrls, type PreviewAssetUrlCache } from '../../../preview/preview-asset-urls';
+import { applyPreviewEvent } from '../../../preview/preview-event-data';
 import './preview.css';
 
 // Trusted admin origin — resolved at build time from env, with safe production fallback.
@@ -69,6 +70,8 @@ export default function PreviewTemplatePage() {
   // The preview renders from sample data + injected config
   const sampleData = buildPreviewData();
   const [previewData, setPreviewData] = useState<PublicInvitationResponse>(sampleData);
+  /** The studio sent an event: its data is shown instead of the sample couple. */
+  const [realData, setRealData] = useState<boolean>(false);
   const [previewFocus, setPreviewFocus] = useState<'cover' | 'page'>('cover');
   const [replayNonce, setReplayNonce] = useState<number>(0);
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
@@ -82,6 +85,7 @@ export default function PreviewTemplatePage() {
   // Ref for source-window verification — iframe parent is window.parent
   const expectedSourceRef = useRef<WindowProxy | null>(null);
   const assetUrlsRef = useRef<PreviewAssetUrlCache>(new Map());
+  const eventUrlsRef = useRef<PreviewAssetUrlCache>(new Map());
 
   const handleMessage = useCallback(
     (event: MessageEvent) => {
@@ -122,9 +126,20 @@ export default function PreviewTemplatePage() {
         (url) => URL.revokeObjectURL(url),
       );
       assetUrlsRef.current = cache;
+      const previewEvent = msg.payload.event;
+      const eventMedia = reusePreviewAssetUrls(
+        eventUrlsRef.current,
+        previewEvent?.media ?? [],
+        (blob) => URL.createObjectURL(blob),
+        (url) => URL.revokeObjectURL(url),
+      );
+      eventUrlsRef.current = eventMedia.cache;
+      setRealData(Boolean(previewEvent));
 
       setPreviewData({
-        ...sampleData,
+        ...(previewEvent
+          ? applyPreviewEvent(sampleData, previewEvent, eventMedia.assets.map((asset) => asset.src))
+          : sampleData),
         template: {
           themeCode: 'GENERIC',
           config: safeConfig as unknown as Record<string, unknown>,
@@ -186,6 +201,8 @@ export default function PreviewTemplatePage() {
       window.removeEventListener('message', handleMessage);
       for (const url of assetUrlsRef.current.values()) URL.revokeObjectURL(url);
       assetUrlsRef.current = new Map();
+      for (const url of eventUrlsRef.current.values()) URL.revokeObjectURL(url);
+      eventUrlsRef.current = new Map();
     };
   }, [handleMessage]);
 
@@ -384,6 +401,7 @@ export default function PreviewTemplatePage() {
               data={previewData}
               uniqueCode={PREVIEW_UNIQUE_CODE}
               isPreview={true}
+              realData={realData}
               previewFocus={previewFocus}
               selectedLayerId={selectedLayerId}
               selectedLayerIds={selectedLayerIds}

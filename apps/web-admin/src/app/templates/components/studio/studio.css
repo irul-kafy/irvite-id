@@ -32,6 +32,31 @@
   --studio-accent-hover: #11271e;
   --studio-accent-text: #ffffff;
 
+  /* The studio is always light: the admin theme's dark colours stay out of its forms. */
+  --admin-brand: var(--sx-green);
+  --admin-brand-hover: var(--sx-green-2);
+  --admin-bg: var(--sx-ivory);
+  --admin-surface: #ffffff;
+  --admin-surface-hover: var(--sx-line-2);
+  --admin-surface-raised: #ffffff;
+  --admin-surface-inset: var(--sx-ivory);
+  --admin-border: rgba(25, 56, 44, 0.16);
+  --admin-border-strong: rgba(25, 56, 44, 0.3);
+  --admin-text: var(--sx-ink);
+  --admin-text-secondary: var(--sx-muted);
+  --admin-text-muted: var(--sx-muted);
+  --text-primary: var(--sx-ink);
+  --text-secondary: var(--sx-muted);
+  --text-tertiary: var(--sx-muted-2);
+  --status-success: #059669;
+  --status-success-bg: #ecfdf5;
+  --status-warning: #d97706;
+  --status-warning-bg: #fffbeb;
+  --status-danger: #dc2626;
+  --status-danger-bg: #fef2f2;
+  --status-info: #2563eb;
+  --status-info-bg: #eff6ff;
+
   position: fixed;
   inset: 0;
   z-index: 40;
@@ -127,7 +152,14 @@
   max-width: 26vw;
 }
 
-.sx-doc__name:hover {
+.sx-doc__name--fixed {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sx-doc__name:not(.sx-doc__name--fixed):hover {
   border-color: var(--sx-line);
 }
 
@@ -372,6 +404,67 @@
   display: grid;
   grid-template-columns: 72px 300px minmax(0, 1fr) 320px;
   min-height: 0;
+}
+
+/* The event's data form needs more room than the other panels. */
+.sx-body--form {
+  grid-template-columns: 72px 380px minmax(0, 1fr) 320px;
+}
+
+.sx-event-data {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.sx-event-data__facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.sx-event-data__facts dt {
+  color: var(--sx-muted);
+}
+
+.sx-event-data__facts dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.sx-event-data__link {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--sx-green);
+}
+
+/* The form is made for a wide page: one column here, without the card around it. */
+.sx-event-data .grid-2 {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.sx-event-data > div > .card {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.sx-event-data > div > .card > .card-header {
+  padding: 0 0 10px;
+}
+
+.sx-event-data > div > .card > .card-body {
+  padding: 14px 0 0;
+}
+
+.sx-studio .sx-event-data .btn-primary {
+  background: var(--sx-green);
+  color: #ffffff;
 }
 
 .sx-rail {
@@ -1761,6 +1854,10 @@
 @media (max-width: 1180px) {
   .sx-body {
     grid-template-columns: 72px 220px minmax(0, 1fr) 260px;
+  }
+
+  .sx-body--form {
+    grid-template-columns: 72px 320px minmax(0, 1fr) 260px;
   }
 }
 

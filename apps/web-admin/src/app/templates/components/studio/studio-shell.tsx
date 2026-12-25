@@ -37,15 +37,33 @@ import { canAddKind, seedNavItems, setAutoplayOnOpen, targetBlockFor } from '../
 import { duplicateLimitMessage, planStudioPaste } from './music-toggle-fields';
 import { PanelBlocks } from './panel-blocks';
 import { SelectionToolbar } from './selection-toolbar';
-import { useStudioPersistence, type StudioAssetItem } from './use-studio-persistence';
+import type { StudioAssetItem } from './use-studio-assets';
+import { useStudioPersistence, type StudioPersistence, type StudioPersistenceOptions } from './use-studio-persistence';
+import { studioEndpoints, type StudioTarget } from '../../utils/studio-target';
 import type { EditingSource } from '../../utils/studio-versions';
+import type { PreviewEventData } from '../../../events/utils/load-event-preview-data';
 import './studio.css';
+
+/** The studio edits the design of this event instead of a catalog template. */
+export interface StudioEvent {
+  id: string;
+  title: string;
+  /** Saves into the event's design. A hook, so it stays the same for as long as the studio is open. */
+  usePersistence: (options: StudioPersistenceOptions) => StudioPersistence;
+}
 
 export interface StudioShellProps {
   mode: 'create' | 'edit';
   templateId?: string;
   userRole?: string;
   onSwitchToImport?: () => void;
+  event?: StudioEvent;
+  /** The event's own data and photos, shown in the preview. */
+  previewEvent?: PreviewEventData;
+  /** The event's data form, in place of the sample data. */
+  dataPanel?: React.ReactNode;
+  /** Something typed in that form is not saved yet. */
+  dataDirty?: boolean;
   initialData?: {
     name: string;
     themeCode: string;
@@ -73,6 +91,7 @@ function withOrnamentOrder(kind: ElementPresetKind, ornamentOrders: readonly num
 }
 
 export const LEGACY_CONVERTED_BANNER = 'Template ini diubah ke format bagian bebas. Simpan untuk menerapkan.';
+export const LEGACY_CONVERTED_EVENT_BANNER = 'Desain ini diubah ke format bagian bebas. Simpan draf untuk menerapkan.';
 
 function isEditableTarget(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
@@ -87,7 +106,17 @@ function isInLayersPanel(target: EventTarget | null): boolean {
   return Boolean(el && typeof el.closest === 'function' && el.closest('.sx-layers'));
 }
 
-export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwitchToImport, initialData }: StudioShellProps) {
+export function StudioShell({
+  mode,
+  templateId,
+  userRole = 'SUPER_ADMIN',
+  onSwitchToImport,
+  event,
+  previewEvent,
+  dataPanel,
+  dataDirty = false,
+  initialData,
+}: StudioShellProps) {
   const router = useRouter();
   const isSuperAdmin = userRole === 'SUPER_ADMIN';
 
@@ -108,7 +137,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   // Rendered heights (design px) the preview measured for selected elements (auto-height text).
   const [measuredHeights, setMeasuredHeights] = useState<ReadonlyMap<string, number>>(() => new Map());
   // Clipboard source id: asset orders only make sense inside the template they were copied from.
-  const [clipboardScope] = useState(() => templateId ?? `baru_${newId('el')}`);
+  const [clipboardScope] = useState(() => (event ? `acara_${event.id}` : (templateId ?? `baru_${newId('el')}`)));
   // Consecutive pastes step further away so they do not stack exactly on top of each other.
   const pasteCountRef = useRef(0);
   const [assetDragging, setAssetDragging] = useState(false);
@@ -131,9 +160,14 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
     }, 50);
   }, []);
 
-  const persistence = useStudioPersistence({
+  const [target] = useState<StudioTarget>(() =>
+    event ? { kind: 'event', eventId: event.id } : { kind: 'template', templateId: mode === 'edit' ? templateId : undefined },
+  );
+  const [endpoints] = useState(() => studioEndpoints(target));
+  const [usePersistence] = useState(() => event?.usePersistence ?? useStudioPersistence);
+  const persistence = usePersistence({
     mode,
-    templateId,
+    target,
     isSuperAdmin,
     initialThemeCode: initialData?.themeCode,
     initialAssets: initialData?.assets,
@@ -146,22 +180,24 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   });
 
   const imageAssets = useImageAssets({
-    mode,
-    templateId,
+    endpoints,
     initialAssets: initialData?.assets,
     persistence,
     onUnauthorized: () => router.push('/login'),
   });
 
   const videoAssets = useVideoAssets({
-    mode,
-    templateId,
+    endpoints,
     initialAssets: initialData?.assets,
     persistence,
     onUnauthorized: () => router.push('/login'),
   });
 
-  const musicAsset = useMusicAsset({ initialAssets: initialData?.assets, persistence });
+  const musicAsset = useMusicAsset({
+    initialAssets: initialData?.assets,
+    persistence,
+    savedHint: event ? 'Pilih “Simpan draf” supaya tersimpan.' : undefined,
+  });
 
   // Only what the preview can show, within its 150 MB message guard (otherwise it freezes).
   const previewSelection = useMemo(
@@ -391,6 +427,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
     interactionsLive: tryMode,
     scrollToBlockId,
     assets: previewSelection.assets,
+    event: previewEvent,
     onBlockSelected: (blockId) => dispatch({ type: 'selectBlock', blockId }),
     onElementTransform: (blockId, elementId, patch) =>
       dispatch(previewTransformAction(blockId, elementId, patch)),
@@ -561,8 +598,8 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
   };
 
   const handleBack = () => {
-    if (persistence.dirty && !window.confirm('Ada perubahan belum disimpan. Yakin ingin keluar?')) return;
-    router.push('/templates');
+    if ((persistence.dirty || dataDirty) && !window.confirm('Ada perubahan belum disimpan. Yakin ingin keluar?')) return;
+    router.push(event ? `/events/${encodeURIComponent(event.id)}?tab=design` : '/templates');
   };
 
   // Save/publish stays disabled while the editor state would be refused (validateBlocks included).
@@ -620,22 +657,19 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
 
   const handleRemoveVideo = (video: StudioVideoAsset) => {
     const inUse = referencedVideoOrders(snapshot.config).has(video.order);
-    if (!inUse && !window.confirm(`Hapus Video ${video.order + 1}? Video dan sampulnya akan dihapus dari template.`)) return;
+    if (!inUse && !window.confirm(`Hapus Video ${video.order + 1}? Video dan sampulnya akan dihapus dari ${event ? 'desain ini' : 'template'}.`)) return;
     videoAssets.removeVideo(video.order, inUse);
   };
 
   const musicIsLive = persistence.versionSource.published !== null;
+  const removeMusicQuestion = () => {
+    if (event) return 'Hapus lagu dari desain ini? Undangan yang tayang berubah setelah desain ditayangkan.';
+    return musicIsLive
+      ? 'Hapus lagu? Lagu langsung hilang, juga dari template yang sudah tayang.'
+      : 'Hapus lagu dari template ini?';
+  };
   const handleRemoveMusic = () => {
-    if (
-      !musicAsset.music?.unsaved &&
-      !window.confirm(
-        musicIsLive
-          ? 'Hapus lagu? Lagu langsung hilang, juga dari template yang sudah tayang.'
-          : 'Hapus lagu dari template ini?',
-      )
-    ) {
-      return;
-    }
+    if (!musicAsset.music?.unsaved && !window.confirm(removeMusicQuestion())) return;
     musicAsset.removeMusic();
   };
 
@@ -688,6 +722,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
           onJumpToTab={(tab) => setRailTab(tab === 'media' ? 'aset' : tab)}
           onSave={() => void persistence.handleSave()}
           saving={persistence.saving}
+          forEvent={Boolean(event)}
         />
       );
       break;
@@ -753,6 +788,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
           music={musicAsset.music}
           musicBusy={musicAsset.checking || persistence.saving}
           musicIsLive={musicIsLive}
+          forEvent={Boolean(event)}
           onUploadMusic={(file) => void musicAsset.setMusic(file)}
           onRemoveMusic={handleRemoveMusic}
           autoplayOnOpen={Boolean(snapshot.config.music?.autoplayOnOpen)}
@@ -765,7 +801,7 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
       panelBody = <GayaPanel config={snapshot.config} dispatch={dispatch} disabled={persistence.saving} />;
       break;
     case 'data':
-      panelBody = (
+      panelBody = event ? null : (
         <DataPanel
           config={snapshot.config}
           dispatch={dispatch}
@@ -794,7 +830,8 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
       <StudioTopBar
         mode={mode}
         templateId={templateId}
-        name={snapshot.name}
+        name={event?.title ?? snapshot.name}
+        forEvent={Boolean(event)}
         onRename={(name) => dispatch({ type: 'rename', name })}
         saveStatus={saveStatus}
         autosave={persistence.autosave}
@@ -827,14 +864,16 @@ export function StudioShell({ mode, templateId, userRole = 'SUPER_ADMIN', onSwit
         validationErrors={validationErrors}
       />
 
-      <div className="sx-body">
+      <div className={`sx-body${dataPanel && railTab === 'data' ? ' sx-body--form' : ''}`}>
         <StudioRail active={railTab} onChange={setRailTab} />
-        <StudioPanel tab={railTab}>{panelBody}</StudioPanel>
+        <StudioPanel tab={railTab} forEvent={Boolean(event)} dataPanel={dataPanel}>
+          {panelBody}
+        </StudioPanel>
 
         <div className="sx-stage-col">
           {showLegacyBanner && (
             <div className="sx-banner" role="note">
-              {LEGACY_CONVERTED_BANNER}
+              {event ? LEGACY_CONVERTED_EVENT_BANNER : LEGACY_CONVERTED_BANNER}
             </div>
           )}
           {tryMode && (

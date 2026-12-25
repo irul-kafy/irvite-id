@@ -4,7 +4,8 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { sniffContentType } from '../../utils/asset-upload';
 import { packageAssetTotalError } from '../../utils/package-assets';
 import { PREVIEW_ASSET_LIMITS } from '../../utils/preview-assets';
-import type { LocalAssetBlob, StudioAssetItem, StudioPersistence } from './use-studio-persistence';
+import type { LocalAssetBlob, StudioAssetItem } from './use-studio-assets';
+import type { StudioPersistence } from './use-studio-persistence';
 
 export const MUSIC_TYPE_MESSAGE = 'Format lagu tidak didukung. Gunakan file MP3.';
 export const MUSIC_SIZE_MESSAGE = 'Ukuran lagu maksimal 10 MB.';
@@ -35,6 +36,8 @@ const isMusic = (a: { slot: string; order: number }) => a.slot === 'music' && a.
 
 interface UseMusicAssetOptions {
   initialAssets?: StudioAssetItem[];
+  /** How a new song gets stored, shown right after it is picked. */
+  savedHint?: string;
   persistence: Pick<
     StudioPersistence,
     'previewAssets' | 'upsertLocalAsset' | 'upsertSavedAsset' | 'removeLocalAsset' | 'setErrorMessage' | 'showToast'
@@ -46,7 +49,11 @@ interface UseMusicAssetOptions {
  * a fixed place that the published template plays too. So a new song stays in the studio, where
  * it can be heard in the preview, until the template is saved.
  */
-export function useMusicAsset({ initialAssets, persistence }: UseMusicAssetOptions) {
+export function useMusicAsset({
+  initialAssets,
+  persistence,
+  savedHint = 'Pilih “Simpan draft” di menu ⋯ supaya tersimpan.',
+}: UseMusicAssetOptions) {
   const { previewAssets, upsertLocalAsset, upsertSavedAsset, removeLocalAsset, setErrorMessage, showToast } = persistence;
   const [checking, setChecking] = useState(false);
   const busyRef = useRef(false);
@@ -79,14 +86,14 @@ export function useMusicAsset({ initialAssets, persistence }: UseMusicAssetOptio
           replacedRef.current = current.id ? { ...current, id: current.id } : null;
         }
         upsertLocalAsset('music', 0, checked.blob, file.name || 'lagu.mp3');
-        showToast('Lagu dipasang. Pilih “Simpan draft” di menu ⋯ supaya tersimpan.');
+        showToast(`Lagu dipasang. ${savedHint}`);
         return true;
       } finally {
         busyRef.current = false;
         setChecking(false);
       }
     },
-    [current, previewAssets, upsertLocalAsset, setErrorMessage, showToast],
+    [current, previewAssets, savedHint, upsertLocalAsset, setErrorMessage, showToast],
   );
 
   /** Drops an unsaved song (the stored one returns), or deletes the stored song on the server. */

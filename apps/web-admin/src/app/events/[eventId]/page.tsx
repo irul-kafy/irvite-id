@@ -27,9 +27,12 @@ import { getPublicAvailabilityState } from '@/utils/event-availability';
 import { buildWhatsAppShareUrl } from '@/utils/whatsapp-share';
 import { TemplateContentEditor } from './components/template-content-editor';
 import { MediaManager } from './components/media-manager';
+import { EventDesignTab } from './components/event-design-tab';
 import { EventPreviewTab } from './components/event-preview-tab';
 import { QrisStandeeDisplay } from './components/qris-standee-display';
 import { WishesModerationTab } from './components/wishes-moderation-tab';
+
+type EventTab = 'overview' | 'design' | 'content' | 'media' | 'qris' | 'wishes' | 'preview';
 
 interface InvitationStatsSummary {
   totalInvitations: number;
@@ -240,6 +243,7 @@ export default function EventDetailPage({
   const [loadingStats, setLoadingStats] = useState(false);
   const [copiedLinkCode, setCopiedLinkCode] = useState<string | null>(null);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [canManageDesign, setCanManageDesign] = useState(false);
   const [supervisors, setSupervisors] = useState<SupervisorOption[]>([]);
   const [selectedSupervisorId, setSelectedSupervisorId] = useState('');
   const [savingSupervisor, setSavingSupervisor] = useState(false);
@@ -250,8 +254,9 @@ export default function EventDetailPage({
 
   // Pure URL-derived activeTab without state cascade
   const tabParam = searchParams.get('tab');
-  const activeTab: 'overview' | 'content' | 'media' | 'qris' | 'wishes' | 'preview' =
-    tabParam === 'content' ||
+  const activeTab: EventTab =
+    (tabParam === 'design' && canManageDesign) ||
+      tabParam === 'content' ||
       tabParam === 'media' ||
       tabParam === 'qris' ||
       tabParam === 'wishes' ||
@@ -280,6 +285,7 @@ export default function EventDetailPage({
           const meRes = await fetch('/api/auth/me', { cache: 'no-store' });
           if (meRes.ok) {
             const meData = await meRes.json().catch(() => null);
+            setCanManageDesign(['SUPER_ADMIN', 'ADMIN'].includes(meData?.user?.role));
             if (meData?.user?.role === 'SUPER_ADMIN') {
               setIsSuperAdmin(true);
               const supRes = await fetch('/api/staff/supervisors', { cache: 'no-store' });
@@ -462,9 +468,7 @@ export default function EventDetailPage({
     }
   };
 
-  const handleTabChange = (
-    tab: 'overview' | 'content' | 'media' | 'qris' | 'wishes' | 'preview',
-  ) => {
+  const handleTabChange = (tab: EventTab) => {
     router.replace(`/events/${eventId}?tab=${tab}`, { scroll: false });
   };
 
@@ -693,6 +697,18 @@ export default function EventDetailPage({
         >
           Ringkasan
         </button>
+        {canManageDesign && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'design'}
+            className={`btn btn-sm ${activeTab === 'design' ? 'btn-primary' : 'btn-ghost'}`}
+            onClick={() => handleTabChange('design')}
+            id="tab-design-btn"
+          >
+            Desain
+          </button>
+        )}
         <button
           type="button"
           role="tab"
@@ -1590,6 +1606,9 @@ export default function EventDetailPage({
           </div>
         </>
       )}
+
+      {/* TAB 1B: DESIGN OF THIS EVENT */}
+      {activeTab === 'design' && <EventDesignTab eventId={event.id} />}
 
       {/* TAB 2: TEMPLATE CONTENT */}
       {activeTab === 'content' && (

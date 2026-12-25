@@ -16,7 +16,9 @@ import {
   videoTotalError,
   videoUploadErrorMessage,
 } from '../../utils/video-poster';
-import type { LocalAssetBlob, StudioAssetItem, StudioPersistence } from './use-studio-persistence';
+import type { StudioEndpoints } from '../../utils/studio-target';
+import type { LocalAssetBlob, StudioAssetItem } from './use-studio-assets';
+import type { StudioPersistence } from './use-studio-persistence';
 
 export interface StudioVideoAsset {
   order: number;
@@ -33,8 +35,7 @@ export interface UploadedVideo {
 }
 
 interface UseVideoAssetsOptions {
-  mode: 'create' | 'edit';
-  templateId?: string;
+  endpoints: StudioEndpoints;
   initialAssets?: StudioAssetItem[];
   persistence: Pick<
     StudioPersistence,
@@ -66,7 +67,7 @@ function posterName(name: string, type: string): string {
  * because the package export pairs posters with videos by position. Edit mode uploads the
  * video and its poster right away in one request; create mode keeps both locally until save.
  */
-export function useVideoAssets({ mode, templateId, initialAssets, persistence, onUnauthorized }: UseVideoAssetsOptions) {
+export function useVideoAssets({ endpoints, initialAssets, persistence, onUnauthorized }: UseVideoAssetsOptions) {
   const { previewAssets, upsertLocalAsset, upsertSavedAsset, removeLocalAsset, setErrorMessage, showToast } = persistence;
   const [uploading, setUploading] = useState(false);
   const [uploadPercent, setUploadPercent] = useState<number | null>(null);
@@ -129,7 +130,8 @@ export function useVideoAssets({ mode, templateId, initialAssets, persistence, o
           return null;
         }
 
-        if (mode !== 'edit' || !templateId) {
+        const uploadUrl = endpoints.assets;
+        if (!uploadUrl) {
           upsertLocalAsset('video', order, file, name);
           upsertLocalAsset('videoPoster', order, poster, pName);
           claimedOrdersRef.current.add(order);
@@ -145,12 +147,12 @@ export function useVideoAssets({ mode, templateId, initialAssets, persistence, o
               { fieldName: 'asset_1', slot: 'videoPoster', order, blob: poster, name: pName },
             ],
             {
-              templateId,
+              endpoints,
               onByteProgress: (pct) => setUploadPercent(pct),
             },
           );
           if (staged.mode === 'blob') {
-            res = await fetch(`/api/templates/${encodeURIComponent(templateId)}/assets`, {
+            res = await fetch(uploadUrl, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ assets: JSON.stringify(staged.refs) }),
@@ -166,7 +168,7 @@ export function useVideoAssets({ mode, templateId, initialAssets, persistence, o
                 { fieldName: 'asset_1', slot: 'videoPoster', order },
               ]),
             );
-            res = await fetch(`/api/templates/${encodeURIComponent(templateId)}/assets`, {
+            res = await fetch(uploadUrl, {
               method: 'POST',
               body: form,
             });
@@ -215,7 +217,7 @@ export function useVideoAssets({ mode, templateId, initialAssets, persistence, o
         setUploadPercent(null);
       }
     },
-    [mode, templateId, usedVideoOrders, previewAssets, upsertLocalAsset, upsertSavedAsset, setErrorMessage, showToast, onUnauthorized],
+    [endpoints, usedVideoOrders, previewAssets, upsertLocalAsset, upsertSavedAsset, setErrorMessage, showToast, onUnauthorized],
   );
 
   /**

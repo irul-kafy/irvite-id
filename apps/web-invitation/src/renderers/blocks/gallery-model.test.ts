@@ -272,3 +272,17 @@ describe('defaultGalleryMedia', () => {
     assert.deepEqual(defaultGalleryMedia(undefined), []);
   });
 });
+
+describe('galleryPhotosFor with the event\'s own photos in the studio', () => {
+  const base = { isPreview: true, realData: true, sampleImageOrders: [2], resolveImageAsset: () => '/templates/sample.jpg' };
+
+  it('shows the event photos, not the samples, and leaves blob URLs alone', () => {
+    assert.deepEqual(galleryPhotosFor({ ...base, mediaPhotos: [{ src: 'blob:http://x/1' }] }), [
+      { src: 'blob:http://x/1', alt: 'Foto galeri 1' },
+    ]);
+  });
+
+  it('shows no sample when the event has no photos', () => {
+    assert.deepEqual(galleryPhotosFor({ ...base, mediaPhotos: [] }), []);
+  });
+});

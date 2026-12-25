@@ -14,10 +14,8 @@ import {
   type RecordActivityLogParams,
 } from '../activity-logs/activity-logs.service';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
-import { validateTemplateConfig } from './utils/config-validator';
-import { assertBlocksAllowed } from './utils/studio-feature-flag';
+import { assertDesignConfigValid } from './utils/assert-design-config';
 import type { PaginationQueryDto } from '../common/dto/pagination-query.dto';
-import type { TemplateConfigDto } from './dto/template-config.dto';
 import type {
   CreateDraftVersionDto,
   PublishTemplateVersionDto,
@@ -58,14 +56,6 @@ export class TemplateVersionsService {
   private getActorId(actor?: AuthenticatedUser): string | null {
     if (!actor) return null;
     return actor.id || null;
-  }
-
-  private assertStoredConfigValid(rawConfig: Prisma.JsonValue) {
-    if (!rawConfig || typeof rawConfig !== 'object' || Array.isArray(rawConfig)) {
-      throw new BadRequestException('Konfigurasi versi template tidak valid.');
-    }
-    assertBlocksAllowed(rawConfig as unknown as TemplateConfigDto);
-    validateTemplateConfig(rawConfig as unknown as TemplateConfigDto);
   }
 
   private async ensureTemplateExists(templateId: string) {
@@ -179,8 +169,8 @@ export class TemplateVersionsService {
       orderBy: { versionNo: 'desc' },
     });
 
-    const baseConfig =
-      latestPublished?.config ?? template.config ?? { version: 1 };
+    const baseConfig = latestPublished?.config ??
+      template.config ?? { version: 1 };
 
     const maxRetries = 3;
     let created: Awaited<
@@ -199,7 +189,10 @@ export class TemplateVersionsService {
       // and on every retry: a draft committed by a concurrent request either is visible here, or was
       // inserted after our max read and so took the same versionNo, which makes our insert fail
       // with P2002; the retry then sees it and answers 409.
-      await this.assertNoCurrentDraft(templateId, latestPublished?.versionNo ?? 0);
+      await this.assertNoCurrentDraft(
+        templateId,
+        latestPublished?.versionNo ?? 0,
+      );
 
       try {
         created = await this.prisma.templateVersion.create({
@@ -295,8 +288,7 @@ export class TemplateVersionsService {
       });
     }
 
-    assertBlocksAllowed(dto.config);
-    validateTemplateConfig(dto.config);
+    assertDesignConfigValid(dto.config);
 
     const nextUpdatedAt = new Date();
     const updateResult = await this.prisma.templateVersion.updateMany({
@@ -395,7 +387,7 @@ export class TemplateVersionsService {
       );
     }
 
-    this.assertStoredConfigValid(version.config);
+    assertDesignConfigValid(version.config);
 
     const updated = await this.prisma.templateVersion.update({
       where: { id: version.id },
@@ -451,7 +443,7 @@ export class TemplateVersionsService {
       );
     }
 
-    this.assertStoredConfigValid(version.config);
+    assertDesignConfigValid(version.config);
 
     const now = new Date();
     const published = await this.prisma.$transaction(async (tx) => {
@@ -533,7 +525,7 @@ export class TemplateVersionsService {
       );
     }
 
-    this.assertStoredConfigValid(target.config);
+    assertDesignConfigValid(target.config);
 
     const now = new Date();
     const rolledBack = await this.prisma.$transaction(async (tx) => {
@@ -564,8 +556,7 @@ export class TemplateVersionsService {
           createdBy: this.getActorId(actor),
           publishedAt: now,
           changelog:
-            dto?.changelog?.trim() ||
-            `Rollback to v${target.versionNo}`,
+            dto?.changelog?.trim() || `Rollback to v${target.versionNo}`,
         },
       });
 

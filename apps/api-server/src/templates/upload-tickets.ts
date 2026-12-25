@@ -10,9 +10,14 @@ export type UploadTicketClaims = {
   slot: TemplateAssetSlot;
   order: number;
   templateId: string | null;
+  /** Set only on tickets for one event's design. */
+  eventId?: string;
   contentType: string;
   exp: number;
 };
+
+/** What an upload belongs to: a template, an event, or (both null) a new template package. */
+export type AssetOwner = { templateId: string | null; eventId: string | null };
 
 const VALID_SLOTS = new Set<TemplateAssetSlot>([
   'thumbnail',
@@ -132,6 +137,8 @@ export function verifyUploadTicket(
     typeof record.order !== 'number' ||
     !Number.isSafeInteger(record.order) ||
     (record.templateId !== null && typeof record.templateId !== 'string') ||
+    (record.eventId !== undefined &&
+      (typeof record.eventId !== 'string' || !record.eventId)) ||
     typeof record.contentType !== 'string' ||
     !record.contentType ||
     typeof record.exp !== 'number' ||
@@ -146,7 +153,21 @@ export function verifyUploadTicket(
     slot: record.slot as TemplateAssetSlot,
     order: record.order,
     templateId: record.templateId,
+    ...(typeof record.eventId === 'string' ? { eventId: record.eventId } : {}),
     contentType: record.contentType,
     exp: record.exp,
   };
+}
+
+/** A ticket is valid only for the template, event or package it was issued for. */
+export function assertTicketOwner(
+  claims: UploadTicketClaims,
+  owner: AssetOwner,
+): void {
+  if (
+    claims.templateId !== owner.templateId ||
+    (claims.eventId ?? null) !== owner.eventId
+  ) {
+    throw new BadRequestException(UPLOAD_TICKET_ERROR);
+  }
 }

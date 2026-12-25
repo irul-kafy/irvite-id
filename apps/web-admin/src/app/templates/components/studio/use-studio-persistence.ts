@@ -22,10 +22,6 @@ import {
 import { compressImageForUpload } from '../../utils/image-compression';
 import {
   assetKey,
-  loadStoredAssets,
-  markAssetsStored,
-  mergeLoadedAssets,
-  pruneRemovedKeys,
   storedAssetIdToDelete,
 } from '../../utils/load-stored-assets';
 import { userFacingError } from '../../utils/user-facing-error';
@@ -34,7 +30,6 @@ import {
   configSizeError,
   friendlyPackageError,
   packageAssetTotalError,
-  planAssetUploads,
   remapConfigAssetOrders,
 } from '../../utils/package-assets';
 import {
@@ -46,50 +41,29 @@ import {
   stageAssets,
 } from '../../utils/asset-upload';
 import {
-  AUTOSAVE_DELAY_MS,
   autosaveConfigDirty,
-  autosaveOutcome,
-  createAutosaveScheduler,
   decideAutosave,
   displayAutosaveStatus,
   runAutosaveDraft,
-  shouldArmAutosave,
-  shouldFlushOnUnmount,
   snapshotAfterAutosave,
-  type AutosaveOutcome,
-  type AutosaveScheduler,
   type AutosaveState,
 } from '../../utils/autosave';
 import type { TemplateConfigV1 } from '../../utils/template-studio-model';
+import { studioEndpoints, type StudioTarget } from '../../utils/studio-target';
+import { uploadStudioAssets } from '../../utils/upload-studio-assets';
+import { UnauthorizedError, useDraftAutosave } from './use-draft-autosave';
+import { useStudioAssets, type LocalAssetBlob, type StudioAssetItem, type StudioAssetSlot } from './use-studio-assets';
+import { useStudioNotices, useUnsavedWarning } from './use-studio-notices';
 
-export type StudioAssetSlot = 'thumbnail' | 'background' | 'ornament' | 'image' | 'music' | 'video' | 'videoPoster';
-
-export interface StudioAssetItem {
-  id: string;
-  slot: StudioAssetSlot;
-  order: number;
-  mimeType: string;
-}
-
-export interface LocalAssetBlob {
-  id?: string;
-  slot: StudioAssetSlot;
-  order: number;
-  blob: Blob;
-  name?: string;
-  dirty?: boolean;
-}
-
-export interface StudioToast {
-  text: string;
-  type: 'success' | 'error';
-}
+export type { LocalAssetBlob, StudioAssetItem, StudioAssetSlot } from './use-studio-assets';
+export type { StudioToast } from './use-studio-notices';
 
 type AppRouter = ReturnType<typeof useRouter>;
 
 export interface StudioPersistenceOptions {
   mode: 'create' | 'edit';
-  templateId?: string;
+  /** What is edited; without an id the template is new. */
+  target: StudioTarget;
   isSuperAdmin: boolean;
   initialThemeCode?: string;
   initialAssets?: StudioAssetItem[];
@@ -108,15 +82,12 @@ export interface StudioPersistenceOptions {
 
 const NO_VERSIONS: EditingSource = { draft: null, published: null };
 
-/** 401 anywhere in a save sequence: the hook sends the user to /login. */
-class UnauthorizedError extends Error {}
-
 function versionsUrl(templateId: string, suffix = ''): string {
   return `/api/templates/${encodeURIComponent(templateId)}/versions${suffix}`;
 }
 
 /** JSON request for the save sequence; never throws on HTTP errors except 401. */
-async function callApi(
+export async function callApi(
   url: string,
   method: 'POST' | 'PATCH',
   body: unknown,
@@ -174,7 +145,7 @@ function prepareCreatePackage(
  */
 export function useStudioPersistence({
   mode,
-  templateId,
+  target,
   isSuperAdmin,
   initialThemeCode,
   initialAssets,
@@ -185,6 +156,7 @@ export function useStudioPersistence({
   initialVersions,
   initialStatus,
 }: StudioPersistenceOptions) {
+  const templateId = target.kind === 'template' ? target.templateId : undefined;
   const [versionSource, setVersionSourceState] = useState<EditingSource>(initialVersions ?? NO_VERSIONS);
   const [templateStatus, setTemplateStatus] = useState<string | undefined>(initialStatus);
   const [initialSnapshot, setInitialSnapshotState] = useState<EditorSnapshot>(initialSnapshotArg);
@@ -200,92 +172,31 @@ export function useStudioPersistence({
     setInitialSnapshotState(next);
   }, []);
   const [saving, setSaving] = useState(false);
-  const [previewAssets, setPreviewAssets] = useState<LocalAssetBlob[]>([]);
   const [newThemeCode, setNewThemeCode] = useState('');
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [toastMessage, setToastMessage] = useState<StudioToast | null>(null);
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
-  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stagedCacheRef = useRef<StagedUploadCache | null>(null);
+  const { errorMessage, setErrorMessage, toastMessage, showToast } = useStudioNotices();
+  const [endpoints] = useState(() => studioEndpoints(target));
+  const {
+    previewAssets,
+    setPreviewAssets,
+    removedKeys,
+    storedAssetsStatusRef,
+    upsertLocalAsset,
+    upsertSavedAsset,
+    dropAsset,
+    markStored,
+  } = useStudioAssets({ initialAssets, assetFile: endpoints.assetFile, setErrorMessage, showToast });
 
   const snapshotDirty = isEditorDirty(initialSnapshot, currentSnapshot);
   const dirty = snapshotDirty || previewAssets.some((a) => a.dirty);
 
-  useEffect(() => {
-    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (dirty) e.preventDefault();
-    };
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [dirty]);
-
-  useEffect(
-    () => () => {
-      if (toastTimer.current) clearTimeout(toastTimer.current);
-    },
-    [],
-  );
-
-  const showToast = useCallback((text: string, type: 'success' | 'error' = 'success') => {
-    setToastMessage({ text, type });
-    if (toastTimer.current) clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToastMessage(null), 3500);
-  }, []);
-
-  // Load existing assets as blobs so the preview can show them. One failed asset (e.g. a large
-  // video on a slow link) does not drop the others: it only raises a non-blocking toast.
-  // Duplicate copies what the preview holds, so it waits for every stored asset.
-  const storedAssetsStatusRef = useRef<'loading' | 'ready' | 'failed'>('loading');
-  useEffect(() => {
-    const controller = new AbortController();
-    const stored = initialAssets ?? [];
-    storedAssetsStatusRef.current = 'loading';
-    // Keep marks only for slots this list still holds (their DELETE may be pending).
-    removedWhileLoadingRef.current = pruneRemovedKeys(removedWhileLoadingRef.current, stored);
-    loadStoredAssets(stored, (url, init) => fetch(url, init), controller.signal).then(({ loaded, failed }) => {
-      if (controller.signal.aborted) return;
-      storedAssetsStatusRef.current = failed > 0 ? 'failed' : 'ready';
-      // Uploads made while loading win; assets removed while loading stay removed.
-      setPreviewAssets((prev) => mergeLoadedAssets(prev, loaded, removedWhileLoadingRef.current));
-      if (failed > 0 && loaded.length === 0) {
-        setErrorMessage('Aset preview belum dapat dimuat. Muat ulang halaman.');
-      } else if (failed > 0) {
-        showToast(
-          failed === 1
-            ? 'Satu aset gagal dimuat. Muat ulang halaman untuk mencoba lagi.'
-            : `${failed} aset gagal dimuat. Muat ulang halaman untuk mencoba lagi.`,
-          'error',
-        );
-      }
-    });
-    return () => controller.abort();
-  }, [initialAssets, showToast]);
-
-  // Positions removed by the user, so a stored copy that finishes loading later doesn't return.
-  const removedWhileLoadingRef = useRef<Set<string>>(new Set());
-
-  const upsertLocalAsset = useCallback((slot: StudioAssetSlot, order: number, blob: Blob, name?: string) => {
-    removedWhileLoadingRef.current.delete(assetKey(slot, order));
-    setPreviewAssets((prev) => [
-      ...prev.filter((a) => !(a.slot === slot && a.order === order)),
-      { slot, order, blob, name, dirty: true },
-    ]);
-  }, []);
-
-  /** Asset already stored on the server (edit-mode upload): shown in the preview, not re-uploaded on save. */
-  const upsertSavedAsset = useCallback((asset: { id: string; slot: StudioAssetSlot; order: number; blob: Blob; name?: string }) => {
-    removedWhileLoadingRef.current.delete(assetKey(asset.slot, asset.order));
-    setPreviewAssets((prev) => [
-      ...prev.filter((a) => !(a.slot === asset.slot && a.order === asset.order)),
-      { ...asset, dirty: false },
-    ]);
-  }, []);
+  useUnsavedWarning(dirty);
 
   const removeLocalAsset = useCallback(
     (slot: StudioAssetSlot, order: number) => {
       const targetId = storedAssetIdToDelete(previewAssets, initialAssets, slot, order);
-      removedWhileLoadingRef.current.add(assetKey(slot, order));
-      setPreviewAssets((prev) => prev.filter((a) => !(a.slot === slot && a.order === order)));
+      dropAsset(slot, order);
       if (mode === 'edit' && templateId && targetId) {
         const failed = () =>
           showToast('Aset belum terhapus di server. Muat ulang halaman lalu hapus lagi.', 'error');
@@ -298,7 +209,7 @@ export function useStudioPersistence({
           .catch(failed);
       }
     },
-    [previewAssets, initialAssets, mode, templateId, showToast],
+    [previewAssets, initialAssets, mode, templateId, dropAsset, showToast],
   );
 
   const handleThumbnailUpload = useCallback(
@@ -312,7 +223,7 @@ export function useStudioPersistence({
       upsertLocalAsset('thumbnail', 0, processed, file.name);
       showToast('Thumbnail katalog diperbarui.');
     },
-    [upsertLocalAsset, showToast],
+    [upsertLocalAsset, setErrorMessage, showToast],
   );
 
   const handleUseBgAsThumbnail = useCallback(() => {
@@ -323,157 +234,74 @@ export function useStudioPersistence({
     }
     upsertLocalAsset('thumbnail', 0, bg.blob, 'thumbnail-from-bg.webp');
     showToast('Foto latar disalin menjadi thumbnail katalog.');
-  }, [previewAssets, upsertLocalAsset, showToast]);
+  }, [previewAssets, upsertLocalAsset, setErrorMessage, showToast]);
 
   // ── Autosave (edit mode, draft config only; never uploads assets, renames or publishes) ──
-  const [autosaveState, setAutosaveStateRaw] = useState<AutosaveState>({ status: 'idle' });
-  const autosaveStateRef = useRef<AutosaveState>(autosaveState);
-  const savingRef = useRef(false);
-  const conflictRef = useRef(false);
-  const retryUsedRef = useRef(false);
-  const schedulerRef = useRef<AutosaveScheduler | null>(null);
-  // A save flushed on unmount still runs, but must not touch React state any more.
-  const mountedRef = useRef(true);
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
-  const setAutosaveState = useCallback((next: AutosaveState) => {
-    autosaveStateRef.current = next;
-    if (mountedRef.current) setAutosaveStateRaw(next);
-  }, []);
   const latestRef = useRef({ snapshot: currentSnapshot, previewAssets });
   useEffect(() => {
     latestRef.current = { snapshot: currentSnapshot, previewAssets };
   }, [currentSnapshot, previewAssets]);
 
-  const runAutosave = async () => {
-    if (mode !== 'edit' || !templateId) return;
-    const { snapshot, previewAssets: assets } = latestRef.current;
-    const base = initialSnapshotRef.current;
-    // The design only: the template name waits for the manual save.
-    const snapshotChanged = autosaveConfigDirty(base, snapshot);
-    const hasDirtyAssets = assets.some((a) => a.dirty);
-    const cheapSkip = savingRef.current || conflictRef.current || !snapshotChanged;
-    let config: TemplateConfigV1 | null = null;
-    let validationError: string | null = null;
-    let sizeError: string | null = null;
-    if (!cheapSkip && !hasDirtyAssets) {
-      const validation = validateEditorState(snapshot);
-      if (!validation.valid) {
-        validationError = validation.errors[0]?.message || 'Validasi gagal';
-      } else {
-        config = buildTemplatePayload(snapshot, 'edit', initialThemeCode || 'GENERIC').config;
-        sizeError = configSizeError(config);
-      }
-    }
-    const decision = decideAutosave({
-      mode,
-      saving: savingRef.current,
-      conflict: conflictRef.current,
-      snapshotChanged,
-      validationError,
-      sizeError,
-      hasDirtyAssets,
-    });
-    if (decision.action === 'blocked') {
-      setAutosaveState({ status: 'blocked', message: decision.reason });
-      return;
-    }
-    if (decision.action === 'skip' || !config) return;
-
-    setAutosaveState({ status: 'saving' });
-    const retried = retryUsedRef.current;
-    let outcome: AutosaveOutcome;
-    try {
-      const result = await runAutosaveDraft({
-        templateId,
-        config,
-        draft: versionSourceRef.current.draft,
-        api: callApi,
-        onDraft: (draft) => {
-          if (mountedRef.current) setVersionSource({ ...versionSourceRef.current, draft });
-        },
-      });
-      if (!result.ok && !result.conflict) console.error('[studio] autosave failed', result.message);
-      outcome = autosaveOutcome(result, retried);
-      if (result.ok && mountedRef.current) {
-        // Only the config this run sent counts as saved; the name and asset dirty flags stay as they are.
-        setInitialSnapshot(snapshotAfterAutosave(base, snapshot));
-        setLastSavedAt(Date.now());
-      }
-    } catch (err) {
-      if (!(err instanceof UnauthorizedError)) console.error('[studio] autosave failed', err);
-      outcome = autosaveOutcome(err instanceof UnauthorizedError ? { unauthorized: true } : { thrown: true }, retried);
-    }
-    if (outcome.conflict) {
-      // Same handling as the manual save: stop, never retry or overwrite the other tab's draft.
-      conflictRef.current = true;
-      schedulerRef.current?.cancel();
-    }
-    if (!mountedRef.current) return;
-    if (outcome.banner) setErrorMessage(outcome.banner);
-    setAutosaveState(outcome.state);
-    if (outcome.state.status === 'saved') retryUsedRef.current = false;
-    if (outcome.retryInMs !== null) {
-      retryUsedRef.current = true;
-      schedulerRef.current?.retryLater(
-        outcome.retryInMs,
-        () =>
-          mountedRef.current &&
-          autosaveStateRef.current.status === 'error' &&
-          !conflictRef.current &&
-          !savingRef.current,
-      );
-    }
-  };
-  const runAutosaveRef = useRef(runAutosave);
-  useEffect(() => {
-    runAutosaveRef.current = runAutosave;
-  });
-
-  const getScheduler = useCallback(() => {
-    if (!schedulerRef.current) {
-      schedulerRef.current = createAutosaveScheduler({
-        delayMs: AUTOSAVE_DELAY_MS,
-        run: () => runAutosaveRef.current(),
-      });
-    }
-    return schedulerRef.current;
-  }, []);
-  // Leaving the studio in-app (no beforeunload) with an edit still waiting: send it instead of dropping
-  // it. The run re-checks everything (assets, validation, size) and no longer updates React state.
-  useEffect(
-    () => () => {
-      const scheduler = schedulerRef.current;
-      if (!scheduler) return;
-      if (shouldFlushOnUnmount({ pending: true, saving: savingRef.current, conflict: conflictRef.current })) {
-        scheduler.flushPendingNow();
-      } else {
-        scheduler.cancel();
-      }
-    },
-    [],
-  );
-
-  // Edit stopped for 2 s → save the draft. Re-armed when a manual save ends with newer edits.
   // Opening the studio is not an edit: a legacy template converted on load is not saved until changed.
-  const openedSnapshotRef = useRef(currentSnapshot);
+  const [openedSnapshot] = useState(currentSnapshot);
   const configDirty = autosaveConfigDirty(initialSnapshot, currentSnapshot);
-  useEffect(() => {
-    const arm = shouldArmAutosave({
-      mode,
-      saving,
-      configDirty,
-      conflict: conflictRef.current,
-      isOpenedSnapshot: currentSnapshot === openedSnapshotRef.current,
-    });
-    if (!arm) return;
-    retryUsedRef.current = false;
-    getScheduler().touch();
-  }, [mode, saving, configDirty, currentSnapshot, getScheduler]);
+  const { autosaveState, setAutosaveState, savingRef, conflictRef, mountedRef, getScheduler } = useDraftAutosave({
+    enabled: mode === 'edit' && Boolean(templateId),
+    saving,
+    dirty: configDirty,
+    edited: currentSnapshot !== openedSnapshot,
+    trigger: currentSnapshot,
+    onBanner: setErrorMessage,
+    prepare: ({ saving: savingNow, conflict }) => {
+      const { snapshot, previewAssets: assets } = latestRef.current;
+      const base = initialSnapshotRef.current;
+      // The design only: the template name waits for the manual save.
+      const snapshotChanged = autosaveConfigDirty(base, snapshot);
+      const hasDirtyAssets = assets.some((a) => a.dirty);
+      const cheapSkip = savingNow || conflict || !snapshotChanged;
+      let config: TemplateConfigV1 | null = null;
+      let validationError: string | null = null;
+      let sizeError: string | null = null;
+      if (!cheapSkip && !hasDirtyAssets) {
+        const validation = validateEditorState(snapshot);
+        if (!validation.valid) {
+          validationError = validation.errors[0]?.message || 'Validasi gagal';
+        } else {
+          config = buildTemplatePayload(snapshot, 'edit', initialThemeCode || 'GENERIC').config;
+          sizeError = configSizeError(config);
+        }
+      }
+      const decision = decideAutosave({
+        mode,
+        saving: savingNow,
+        conflict,
+        snapshotChanged,
+        validationError,
+        sizeError,
+        hasDirtyAssets,
+      });
+      return {
+        decision,
+        send: async () => {
+          const result = await runAutosaveDraft({
+            templateId: templateId as string,
+            config: config as TemplateConfigV1,
+            draft: versionSourceRef.current.draft,
+            api: callApi,
+            onDraft: (draft) => {
+              if (mountedRef.current) setVersionSource({ ...versionSourceRef.current, draft });
+            },
+          });
+          if (result.ok && mountedRef.current) {
+            // Only the config this run sent counts as saved; the name and asset dirty flags stay as they are.
+            setInitialSnapshot(snapshotAfterAutosave(base, snapshot));
+            setLastSavedAt(Date.now());
+          }
+          return result;
+        },
+      };
+    },
+  });
 
   const handleSave = async (publishAfterSave = false) => {
     setErrorMessage(null);
@@ -654,62 +482,12 @@ export function useStudioPersistence({
             break;
           }
           case 'uploadAssets': {
-            const items = dirtyAssets.map((a, idx) => ({
-              fieldName: `asset_${idx}`,
-              slot: a.slot,
-              order: a.order,
-              blob: a.blob,
-              name: a.name || `${a.slot}_${a.order}`,
-            }));
-            const staged = await stageAssets(items, {
-              templateId,
+            await uploadStudioAssets(dirtyAssets, {
+              endpoints,
               cache: stagedCacheFrom(stagedCacheRef),
+              failure: 'Konfigurasi tersimpan, tetapi upload aset gagal.',
+              onStored: markStored,
             });
-            if (staged.mode === 'blob') {
-              const assetRes = await registerStaged(stagedCacheFrom(stagedCacheRef), () =>
-                fetch(`/api/templates/${templateId}/assets`, {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ assets: JSON.stringify(staged.refs) }),
-                }),
-              );
-              if (assetRes.status === 401) throw new UnauthorizedError();
-              if (!assetRes.ok) {
-                const errAsset = await assetRes.json().catch(() => ({}));
-                console.error('[studio] asset upload failed', errAsset.message);
-                throw new Error(
-                  `Konfigurasi tersimpan, tetapi upload aset gagal. ${friendlyPackageError(errAsset.message, '')}`.trim(),
-                );
-              }
-              const stored: unknown = await assetRes.json().catch(() => null);
-              setPreviewAssets((prev) => markAssetsStored(prev, dirtyAssets, stored));
-              break;
-            }
-            // Mode direct: one video (with its poster) per request, so each request fits the 36 MB asset route.
-            for (const batch of planAssetUploads(dirtyAssets)) {
-              const assetForm = new FormData();
-              const meta = batch.map((a, idx) => {
-                const fieldName = `asset_${idx}`;
-                assetForm.append(fieldName, a.blob, a.name || `${a.slot}_${a.order}`);
-                return { fieldName, slot: a.slot, order: a.order };
-              });
-              assetForm.append('assets', JSON.stringify(meta));
-              const assetRes = await fetch(`/api/templates/${templateId}/assets`, {
-                method: 'POST',
-                body: assetForm,
-              });
-              if (assetRes.status === 401) throw new UnauthorizedError();
-              if (!assetRes.ok) {
-                const errAsset = await assetRes.json().catch(() => ({}));
-                console.error('[studio] asset upload failed', errAsset.message);
-                throw new Error(
-                  `Konfigurasi tersimpan, tetapi upload aset gagal. ${friendlyPackageError(errAsset.message, '')}`.trim(),
-                );
-              }
-              // Stored now: a later failing request must not upload this batch again.
-              const stored: unknown = await assetRes.json().catch(() => null);
-              setPreviewAssets((prev) => markAssetsStored(prev, batch, stored));
-            }
             break;
           }
           case 'publishVersion': {
@@ -780,7 +558,7 @@ export function useStudioPersistence({
       const duplicateAssets: LocalAssetBlob[] = [
         ...previewAssets,
         ...(initialAssets ?? [])
-          .filter((a) => !loadedKeys.has(assetKey(a.slot, a.order)) && !removedWhileLoadingRef.current.has(assetKey(a.slot, a.order)))
+          .filter((a) => !loadedKeys.has(assetKey(a.slot, a.order)) && !removedKeys.has(assetKey(a.slot, a.order)))
           .map((a) => ({
             id: a.id,
             slot: a.slot,

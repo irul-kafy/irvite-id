@@ -6,6 +6,7 @@ import {
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import {
+  assertTicketOwner,
   signUploadTicket,
   verifyUploadTicket,
   type UploadTicketClaims,
@@ -62,6 +63,64 @@ describe('upload-tickets (Task 1)', () => {
           1_900_000_000_000,
         ),
       ).toThrow(new BadRequestException('upload ticket is invalid or expired'));
+    });
+  });
+
+  describe('owner of a ticket', () => {
+    const EVENT_A = 'aaaaaaaa-0000-4000-8000-000000000001';
+    const EVENT_B = 'aaaaaaaa-0000-4000-8000-000000000002';
+    const claims: UploadTicketClaims = {
+      storageKey: 'media/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.png',
+      slot: 'image',
+      order: 0,
+      templateId: null,
+      contentType: 'image/png',
+      exp: 2_000_000_000_000,
+    };
+    const verified = (extra: Partial<UploadTicketClaims>) =>
+      verifyUploadTicket(
+        signUploadTicket({ ...claims, ...extra }, TEST_SECRET),
+        TEST_SECRET,
+        1_900_000_000_000,
+      );
+    const refused = new BadRequestException(
+      'upload ticket is invalid or expired',
+    );
+
+    it('accepts an event ticket only for that event', () => {
+      const ticket = verified({ eventId: EVENT_A });
+      expect(ticket.eventId).toBe(EVENT_A);
+      expect(() =>
+        assertTicketOwner(ticket, { templateId: null, eventId: EVENT_A }),
+      ).not.toThrow();
+      for (const owner of [
+        { templateId: null, eventId: EVENT_B },
+        { templateId: TEMPLATE_ID, eventId: null },
+        { templateId: null, eventId: null },
+      ]) {
+        expect(() => assertTicketOwner(ticket, owner)).toThrow(refused);
+      }
+    });
+
+    it('refuses template and package tickets for an event', () => {
+      const owner = { templateId: null, eventId: EVENT_A };
+      expect(() =>
+        assertTicketOwner(verified({ templateId: TEMPLATE_ID }), owner),
+      ).toThrow(refused);
+      expect(() => assertTicketOwner(verified({}), owner)).toThrow(refused);
+    });
+
+    it('still accepts a ticket issued before tickets had an event', () => {
+      expect(() =>
+        assertTicketOwner(verified({ templateId: TEMPLATE_ID }), {
+          templateId: TEMPLATE_ID,
+          eventId: null,
+        }),
+      ).not.toThrow();
+    });
+
+    it('refuses a ticket whose event is not a text', () => {
+      expect(() => verified({ eventId: 5 as never })).toThrow(refused);
     });
   });
 

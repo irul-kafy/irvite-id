@@ -1,4 +1,5 @@
 import type { GalleryAspect, GalleryLayout } from '../../preview/preview-types';
+import { eventMediaSrc } from '../../utils/media-src';
 
 /** Pure helpers for the gallery widget (`widgetKey: 'gallery'` with a `galleryLayout`). */
 
@@ -134,21 +135,24 @@ export function defaultGalleryMedia<T extends MediaItem>(media: readonly T[] | u
 
 /**
  * Photos to show. Preview: template sample images by order (unresolvable dropped).
- * Real invitation: the event's gallery photos (`galleryMediaPhotos`) through `/api-proxy`.
+ * Real invitation, and the preview of one event's design (`realData`): the event's gallery
+ * photos (`galleryMediaPhotos`).
  */
 export function galleryPhotosFor({
   isPreview,
+  realData = false,
   mediaPhotos,
   sampleImageOrders,
   resolveImageAsset,
 }: {
   isPreview: boolean;
+  realData?: boolean;
   mediaPhotos: ReadonlyArray<{ src: string }>;
   sampleImageOrders: readonly number[] | undefined;
   resolveImageAsset(order: number): string | undefined;
 }): GalleryPhoto[] {
-  const srcs = isPreview
+  const srcs = isPreview && !realData
     ? (sampleImageOrders ?? []).map(resolveImageAsset).filter((src): src is string => Boolean(src))
-    : mediaPhotos.map((m) => `/api-proxy${m.src}`);
+    : mediaPhotos.map((m) => eventMediaSrc(m.src));
   return srcs.map((src, i) => ({ src, alt: `Foto galeri ${i + 1}` }));
 }

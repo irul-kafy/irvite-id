@@ -1,6 +1,7 @@
 import { put as vercelBlobPut } from '@vercel/blob/client';
 import type { PackageAssetSlot } from './template-package';
 import { friendlyPackageError } from './package-assets';
+import { normalizeTemplateId, studioEndpoints, type StudioEndpoints } from './studio-target';
 
 const MULTIPART_THRESHOLD_BYTES = 5 * 1024 * 1024;
 const MAX_CONCURRENT_UPLOADS = 3;
@@ -48,31 +49,25 @@ const TICKETS_FAILED_MESSAGE = 'Gagal menyiapkan unggahan aset. Coba simpan lagi
 const STORAGE_UPLOAD_FAILED_MESSAGE =
   'Unggahan ke penyimpanan gagal. Periksa koneksi lalu simpan lagi.';
 
-/** One rule for "no template" (package scope): undefined, empty or blank all mean none. */
-export function normalizeTemplateId(templateId: string | undefined): string | undefined {
-  const trimmed = templateId?.trim();
-  return trimmed ? trimmed : undefined;
-}
-
 /**
  * Tickets of files already put to Blob in this save session, so a retry after a network
- * failure does not upload them again. A ticket is bound to (templateId, slot, order), so
- * the cache is scoped by those too: a package upload (duplicate, templateId null) never
+ * failure does not upload them again. A ticket is bound to its owner (template or event), slot
+ * and order, so the cache is scoped by those too: a package upload (duplicate, templateId null) never
  * reuses a ticket bound to the edited template, and a renumbered image uploads again.
  */
 export class StagedUploadCache {
   private readonly byScope = new Map<string, Map<Blob, string>>();
 
-  private static scope(templateId: string | undefined, slot: PackageAssetSlot, order: number): string {
-    return `${normalizeTemplateId(templateId) ?? 'package'}|${slot}|${order}`;
+  private static scope(owner: string | undefined, slot: PackageAssetSlot, order: number): string {
+    return `${normalizeTemplateId(owner) ?? 'package'}|${slot}|${order}`;
   }
 
-  get(templateId: string | undefined, slot: PackageAssetSlot, order: number, blob: Blob): string | undefined {
-    return this.byScope.get(StagedUploadCache.scope(templateId, slot, order))?.get(blob);
+  get(owner: string | undefined, slot: PackageAssetSlot, order: number, blob: Blob): string | undefined {
+    return this.byScope.get(StagedUploadCache.scope(owner, slot, order))?.get(blob);
   }
 
-  set(templateId: string | undefined, slot: PackageAssetSlot, order: number, blob: Blob, ticket: string): void {
-    const key = StagedUploadCache.scope(templateId, slot, order);
+  set(owner: string | undefined, slot: PackageAssetSlot, order: number, blob: Blob, ticket: string): void {
+    const key = StagedUploadCache.scope(owner, slot, order);
     let entries = this.byScope.get(key);
     if (!entries) {
       entries = new Map();
@@ -207,7 +202,9 @@ async function inferContentType(item: UploadItem): Promise<string> {
 export async function stageAssets(
   items: readonly UploadItem[],
   opts: {
+    /** Shorthand for the endpoints of a template; without both, a package upload. */
     templateId?: string;
+    endpoints?: StudioEndpoints;
     onProgress?: (done: number, total: number) => void;
     onByteProgress?: (percent: number) => void;
     cache?: StagedUploadCache;
@@ -216,7 +213,7 @@ export async function stageAssets(
 ): Promise<StagedResult> {
   const fetchFn = opts.deps?.fetch ?? globalThis.fetch;
   const putFn = opts.deps?.put ?? vercelBlobPut;
-  const templateId = normalizeTemplateId(opts.templateId);
+  const endpoints = opts.endpoints ?? studioEndpoints({ kind: 'template', templateId: opts.templateId });
 
   const toUpload: Array<{ index: number; item: UploadItem; contentType: string }> = [];
   const cachedRefs = new Map<number, StagedRefJson>();
@@ -231,7 +228,7 @@ export async function stageAssets(
       });
       continue;
     }
-    const cachedTicket = opts.cache?.get(templateId, item.slot, item.order, item.blob);
+    const cachedTicket = opts.cache?.get(endpoints.scope, item.slot, item.order, item.blob);
     if (cachedTicket) {
       cachedRefs.set(index, {
         fieldName: item.fieldName,
@@ -246,11 +243,11 @@ export async function stageAssets(
 
   let ticketRes: Response;
   try {
-    ticketRes = await fetchFn('/api/templates/uploads/tickets', {
+    ticketRes = await fetchFn(endpoints.tickets, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        ...(templateId ? { templateId } : {}),
+        ...endpoints.ticketFields,
         files: toUpload.map(({ item, contentType }) => ({
           slot: item.slot,
           order: item.order,
@@ -352,7 +349,7 @@ export async function stageAssets(
           ticket: ticketInfo.ticket,
         };
         refs[index] = ref;
-        opts.cache?.set(templateId, item.slot, item.order, item.blob, ticketInfo.ticket);
+        opts.cache?.set(endpoints.scope, item.slot, item.order, item.blob, ticketInfo.ticket);
         completed += 1;
         opts.onProgress?.(completed, totalToUpload);
       }

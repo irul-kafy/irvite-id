@@ -115,3 +115,9 @@ test('pruneRemovedKeys keeps marks for slots the server still lists, drops the r
   assert.deepEqual([...pruneRemovedKeys(removed, stored)], [assetKey('video', 0)]);
   assert.equal(pruneRemovedKeys(removed, []).size, 0);
 });
+
+test('loadStoredAssets asks the given file address', async () => {
+  const urls: string[] = [];
+  await loadStoredAssets([asset('a', 0)], async (url) => { urls.push(url); return new Response(''); }, undefined, (id) => `/files/${id}`);
+  assert.deepEqual(urls, ['/files/a']);
+});

@@ -13,6 +13,7 @@ import {
   type UploadItem,
 } from './asset-upload';
 import { friendlyPackageError } from './package-assets';
+import { studioEndpoints } from './studio-target';
 
 function makeBlob(bytes: number, type = 'image/png'): Blob {
   return new Blob([new Uint8Array(bytes)], { type });
@@ -545,4 +546,33 @@ test('stagedCacheFrom creates the cache once and then reuses it', () => {
   assert.ok(first instanceof StagedUploadCache);
   assert.strictEqual(stagedCacheFrom(ref), first);
   assert.strictEqual(ref.current, first);
+});
+
+test('stageAssets for an event asks the event route and never reuses a template ticket', async () => {
+  const blob = makeBlob(10);
+  const cache = new StagedUploadCache();
+  cache.set('same-id', 'image', 0, blob, 'template-ticket');
+  const asked: Array<{ url: string; body: { templateId?: string; files: unknown[] } }> = [];
+  const result = await stageAssets([{ fieldName: 'asset_0', slot: 'image', order: 0, blob }], {
+    endpoints: studioEndpoints({ kind: 'event', eventId: 'same-id' }),
+    cache,
+    deps: {
+      fetch: (async (url: string, init: RequestInit) => {
+        asked.push({ url, body: JSON.parse(String(init.body)) });
+        return new Response(
+          JSON.stringify({ mode: 'blob', files: [{ storageKey: 'media/a.png', clientToken: 't', ticket: 'event-ticket' }] }),
+          { status: 201 },
+        );
+      }) as typeof fetch,
+      put: (async () => ({})) as never,
+    },
+  });
+  assert.strictEqual(asked[0].url, '/api/events/same-id/design/uploads/tickets');
+  assert.strictEqual(asked[0].body.files.length, 1);
+  assert.strictEqual(asked[0].body.templateId, undefined);
+  assert.deepStrictEqual(result, {
+    mode: 'blob',
+    refs: [{ fieldName: 'asset_0', slot: 'image', order: 0, ticket: 'event-ticket' }],
+  });
+  assert.strictEqual(cache.get('same-id', 'image', 0, blob), 'template-ticket');
 });

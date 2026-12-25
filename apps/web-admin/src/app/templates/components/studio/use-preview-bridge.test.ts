@@ -180,3 +180,22 @@ test('sanitizeTransformPatch clamps fontSizePx by revision', () => {
     { blockId: 'b1', transforms: [{ elementId: 'e1', patch: { fontSizePx: 72 } }] },
   );
 });
+
+test('the bridge message carries the event only when an event is edited', () => {
+  const base = {
+    snapshot: createEditorSnapshot('Uji', createPresetConfig(getPresetIds()[0])),
+    previewFocus: 'page' as const,
+    replayNonce: 0,
+    selectedBlockId: null,
+    selectedElementId: null,
+    selectedElementIds: [],
+    layoutLocked: false,
+    interactionsLive: false,
+    scrollToBlockId: null,
+    scrollToSectionId: null,
+    assets: [],
+  };
+  assert.strictEqual('event' in buildBridgeMessage(base).payload, false);
+  const event = { title: 'A', description: null, eventDate: '2027-01-01', locationDetails: null, content: {}, media: [] };
+  assert.strictEqual(buildBridgeMessage({ ...base, event }).payload.event, event);
+});

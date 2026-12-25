@@ -42,3 +42,10 @@ test('isStudioRoute matches only the create and edit studio pages', () => {
   assert.strictEqual(isStudioRoute('/events/create'), false);
   assert.strictEqual(isStudioRoute(''), false);
 });
+
+test('the design page of an event is a studio page', () => {
+  assert.strictEqual(isStudioRoute('/events/abc/design'), true);
+  assert.strictEqual(isStudioRoute('/events/abc/design/'), true);
+  assert.strictEqual(isStudioRoute('/events/abc'), false);
+  assert.strictEqual(isStudioRoute('/events/abc/design/x'), false);
+});

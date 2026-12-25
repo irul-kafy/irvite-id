@@ -1,4 +1,5 @@
-import type { LocalAssetBlob, StudioAssetItem } from '../components/studio/use-studio-persistence';
+import type { LocalAssetBlob, StudioAssetItem } from '../components/studio/use-studio-assets';
+import { templateAssetFile } from './studio-target';
 
 export interface StoredAssetsLoad {
   loaded: LocalAssetBlob[];
@@ -9,17 +10,18 @@ export interface StoredAssetsLoad {
 type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
 
 /**
- * Loads a template's stored assets as blobs for the studio preview. One failed asset
+ * Loads the stored assets of a design as blobs for the studio preview. One failed asset
  * (e.g. a large video on a slow link) does not drop the others.
  */
 export async function loadStoredAssets(
   assets: readonly StudioAssetItem[],
   fetchFn: FetchFn,
   signal?: AbortSignal,
+  assetFile: (id: string) => string = templateAssetFile,
 ): Promise<StoredAssetsLoad> {
   const results = await Promise.allSettled(
     assets.map(async (asset): Promise<LocalAssetBlob> => {
-      const response = await fetchFn(`/api/template-assets/${encodeURIComponent(asset.id)}`, { signal });
+      const response = await fetchFn(assetFile(asset.id), { signal });
       if (!response.ok) throw new Error(`asset ${asset.id} answered ${response.status}`);
       return { id: asset.id, slot: asset.slot, order: asset.order, blob: await response.blob(), dirty: false };
     }),

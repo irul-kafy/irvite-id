@@ -760,3 +760,31 @@ test('Fase D2: a Coba message carries startHidden, popups and both new actions t
   assert.equal(cover?.elements.find((e) => e.id === 'secret')?.startHidden, true);
   assert.equal(safe.blocks?.find((b) => b.id === 'b_pop')?.kind, 'popup');
 });
+
+// ── Event data (Fase F2) ─────────────────────────────────────────────────────
+
+const previewEvent = {
+  title: 'Budi & Sari',
+  description: null,
+  eventDate: '2027-02-14T02:00:00.000Z',
+  locationDetails: null,
+  content: {},
+  media: [],
+};
+
+test('a message without event data has no event', () => {
+  const parsed = parsePreviewMessage(validMessage());
+  assert.ok(parsed);
+  assert.equal('event' in parsed.payload, false);
+});
+
+test('event data comes along, and wrong event data never costs the design', () => {
+  const withEvent = (event: unknown) => {
+    const msg = validMessage() as { payload: Record<string, unknown> };
+    return parsePreviewMessage({ ...msg, payload: { ...msg.payload, event } });
+  };
+  assert.equal(withEvent(previewEvent)?.payload.event?.title, 'Budi & Sari');
+  const broken = withEvent({ ...previewEvent, eventDate: 'besok' });
+  assert.ok(broken, 'the design is still shown');
+  assert.equal(broken.payload.event, undefined);
+});
