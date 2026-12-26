@@ -1,8 +1,16 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
-import type { Prisma } from 'database';
+import type { OrderStatus, Prisma } from 'database';
 import { isActivated, isReadOnly } from './event-access';
 
 export type Content = Record<string, unknown>;
+
+export interface OwnedOrder {
+  id: string;
+  status: OrderStatus;
+  referenceCode: string;
+  packageCode: string;
+  priceAmount: number;
+}
 
 export interface OwnedEvent {
   id: string;
@@ -13,7 +21,7 @@ export interface OwnedEvent {
   eventDate: Date;
   activeUntil: Date | null;
   content: Content;
-  order: { id: string; status: string } | null;
+  order: OwnedOrder | null;
   isActivated: boolean;
 }
 
@@ -31,6 +39,10 @@ export function asContent(value: unknown): Content {
     ? { ...(parsed as Content) }
     : {};
 }
+
+/** Where the owner's browser gets a file, also while guests cannot see it yet. */
+export const ownerMediaSrc = (eventId: string, mediaId: string) =>
+  `/client/events/${eventId}/media/${mediaId}/file`;
 
 /** One answer for "not yours" and "not there", so ids cannot be probed. */
 export const notFound = () =>
@@ -60,8 +72,14 @@ export async function lockOwnedEvent(
   >`SELECT id, title, status, description, template_id, event_date, active_until, content FROM events WHERE id = ${eventId} AND client_account_id = ${clientId} FOR UPDATE`;
   if (!row) throw notFound();
   const [order] = await tx.$queryRaw<
-    { id: string; status: string }[]
-  >`SELECT id, status FROM orders WHERE event_id = ${eventId} FOR UPDATE`;
+    {
+      id: string;
+      status: OrderStatus;
+      reference_code: string;
+      package_code: string;
+      price_amount: number;
+    }[]
+  >`SELECT id, status, reference_code, package_code, price_amount FROM orders WHERE event_id = ${eventId} FOR UPDATE`;
   return {
     id: row.id,
     title: row.title,
@@ -71,7 +89,15 @@ export async function lockOwnedEvent(
     eventDate: row.event_date,
     activeUntil: row.active_until,
     content: asContent(row.content),
-    order: order ?? null,
+    order: order
+      ? {
+          id: order.id,
+          status: order.status,
+          referenceCode: order.reference_code,
+          packageCode: order.package_code,
+          priceAmount: Number(order.price_amount),
+        }
+      : null,
     isActivated: isActivated({ status: row.status, order }),
   };
 }

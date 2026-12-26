@@ -1,9 +1,13 @@
 import {
+  ArrayMaxSize,
+  ArrayNotEmpty,
+  IsArray,
   IsDateString,
   IsNotEmpty,
   IsObject,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
 } from 'class-validator';
 
@@ -35,4 +39,13 @@ export class ChangeTemplateDto {
   @IsNotEmpty()
   @MaxLength(80)
   themeCode: string;
+}
+
+export class OrderMediaDto {
+  /** Every file of one place, in the order guests should see them. */
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(100)
+  @IsUUID(undefined, { each: true })
+  mediaIds: string[];
 }

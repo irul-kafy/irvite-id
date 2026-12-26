@@ -21,7 +21,8 @@ import {
 } from './dto/create-public-draft.dto';
 import { assertDraftLimit } from './draft-limit';
 import { stripUnsafeTextChars } from './unsafe-text';
-import { CLIENT_DRAFT_NOTE } from './event-access';
+import { CLIENT_ACTOR, CLIENT_DRAFT_NOTE, eventScope } from './event-access';
+import { notFound, ownerMediaSrc } from './owned-event';
 import {
   EVENT_TEXT_LENGTH,
   firstCeremony,
@@ -79,6 +80,38 @@ export function publicEventDescription(
   if (!description || /\[PENGAJUAN KLIEN\s*[#\]]/i.test(description)) return null;
   return description;
 }
+
+/** What a guest page is made of. */
+const PUBLIC_VIEW_SELECT = {
+  id: true,
+  title: true,
+  description: true,
+  eventDate: true,
+  activeUntil: true,
+  locationDetails: true,
+  content: true,
+  status: true,
+  slug: true,
+  templateVersionId: true,
+  templateVersion: {
+    select: {
+      id: true,
+      versionNo: true,
+      config: true,
+    },
+  },
+  template: {
+    select: {
+      themeCode: true,
+      renderer: true,
+      config: true,
+      assets: {
+        select: { id: true, slot: true, mimeType: true, order: true },
+        orderBy: [{ slot: 'asc' }, { order: 'asc' }],
+      },
+    },
+  },
+} satisfies Prisma.EventSelect;
 
 @Injectable()
 export class EventsService {
@@ -890,36 +923,7 @@ export class EventsService {
 
     const event = await this.prisma.event.findUnique({
       where: { slug },
-      select: {
-        id: true,
-        title: true,
-        description: true,
-        eventDate: true,
-        activeUntil: true,
-        locationDetails: true,
-        content: true,
-        status: true,
-        slug: true,
-        templateVersionId: true,
-        templateVersion: {
-          select: {
-            id: true,
-            versionNo: true,
-            config: true,
-          },
-        },
-        template: {
-          select: {
-            themeCode: true,
-            renderer: true,
-            config: true,
-            assets: {
-              select: { id: true, slot: true, mimeType: true, order: true },
-              orderBy: [{ slot: 'asc' }, { order: 'asc' }],
-            },
-          },
-        },
-      },
+      select: PUBLIC_VIEW_SELECT,
     });
 
     if (!event) {
@@ -936,7 +940,28 @@ export class EventsService {
     if (isPublicInvitationExpired(event.eventDate, now, event.activeUntil)) {
       throw new NotFoundException('Event not found');
     }
+    return this.publicView(
+      event,
+      (mediaId) => `/events/public/${slug}/media/${mediaId}`,
+    );
+  }
 
+  /** The page guests will see, for its owner, also while it is a draft. */
+  async resolveOwnerPreview(eventId: string, clientId: string) {
+    const event = await this.prisma.event.findFirst({
+      where: eventScope(eventId, clientId, CLIENT_ACTOR),
+      select: PUBLIC_VIEW_SELECT,
+    });
+    if (!event) throw notFound();
+    return this.publicView(event, (mediaId) =>
+      ownerMediaSrc(event.id, mediaId),
+    );
+  }
+
+  private async publicView(
+    event: Prisma.EventGetPayload<{ select: typeof PUBLIC_VIEW_SELECT }>,
+    mediaSrc: (mediaId: string) => string,
+  ) {
     // Fetch public medias
     const medias = await this.prisma.media.findMany({
       where: { eventId: event.id },
@@ -954,7 +979,7 @@ export class EventsService {
       type: m.type,
       slot: m.slot,
       order: m.order,
-      src: `/events/public/${slug}/media/${m.id}`,
+      src: mediaSrc(m.id),
     }));
 
     const mediaBySlot: Record<string, typeof mediaDescriptors> = {};

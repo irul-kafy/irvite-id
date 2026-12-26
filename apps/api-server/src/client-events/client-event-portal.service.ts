@@ -17,14 +17,10 @@ import { whatActivationNeeds } from './activation-readiness';
 import { clientEventTitle } from './client-event-title';
 import { managePath, ORDER_FIELDS } from './client-events.service';
 import { contentGroupsOf } from './content-groups';
-import { asContent, notFound } from '../events/owned-event';
+import { asContent, notFound, ownerMediaSrc } from '../events/owned-event';
 
 const isFilled = (value: unknown) =>
   typeof value === 'string' && value.trim() !== '';
-
-/** Where the owner's browser gets a file, also while guests cannot see it yet. */
-export const ownerMediaSrc = (eventId: string, mediaId: string) =>
-  `/client/events/${eventId}/media/${mediaId}/file`;
 
 /** Everything the portal pages of one invitation show. */
 @Injectable()

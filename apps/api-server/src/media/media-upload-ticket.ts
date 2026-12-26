@@ -38,6 +38,18 @@ export function mediaExtension(
   return EXTENSIONS[type]?.[contentType];
 }
 
+const MIME_TYPES: Record<string, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  mp4: 'video/mp4',
+  mp3: 'audio/mpeg',
+};
+
+export const mediaMimeType = (storageKey: string): string | undefined =>
+  MIME_TYPES[storageKey.split('.').pop()?.toLowerCase() ?? ''];
+
 const STORAGE_KEY =
   /^media\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.[a-z0-9]+$/;
 

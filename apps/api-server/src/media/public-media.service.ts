@@ -2,6 +2,7 @@ import { Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { PublicInvitationAccessService } from '../invitations/public-invitation-access.service';
 import { isPublicInvitationExpired } from '../invitations/public-invitation-expiry';
+import { mediaMimeType } from './media-upload-ticket';
 
 @Injectable()
 export class PublicMediaService {
@@ -173,21 +174,8 @@ export class PublicMediaService {
   }
 
   private getMimeType(storageKey: string): string {
-    const extension = storageKey.split('.').pop()?.toLowerCase();
-    switch (extension) {
-      case 'jpg':
-      case 'jpeg':
-        return 'image/jpeg';
-      case 'png':
-        return 'image/png';
-      case 'webp':
-        return 'image/webp';
-      case 'mp4':
-        return 'video/mp4';
-      case 'mp3':
-        return 'audio/mpeg';
-      default:
-        throw new NotFoundException('Media not found');
-    }
+    const mimeType = mediaMimeType(storageKey);
+    if (!mimeType) throw new NotFoundException('Media not found');
+    return mimeType;
   }
 }
