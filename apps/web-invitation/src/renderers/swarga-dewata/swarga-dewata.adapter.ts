@@ -428,12 +428,9 @@ export function adaptSwargaDewataMedia(
   const storyPhotoUrl =
     normalizeMediaUrl(storyDesc?.src, isPreview) || DEFAULT_STORY_PHOTO;
 
-  const galleryPhotos =
-    galleryDescs.length > 0
-      ? galleryDescs
-          .map((d) => normalizeMediaUrl(d.src, isPreview))
-          .filter(Boolean)
-      : DEFAULT_GALLERY_PHOTOS;
+  const galleryPhotos = galleryDescs
+    .map((d) => normalizeMediaUrl(d.src, isPreview))
+    .filter(Boolean);
 
   const bgMusicUrl = normalizeMediaUrl(bgMusicDesc?.src, isPreview) || null;
   const qrisUrl = normalizeMediaUrl(qrisDesc?.src, isPreview) || null;
@@ -443,8 +440,9 @@ export function adaptSwargaDewataMedia(
     bridePhotoUrl,
     groomPhotoUrl,
     storyPhotoUrl,
+    // Only the demo shows sample photos: guests would take them for the couple's own.
     galleryPhotos:
-      galleryPhotos.length > 0 ? galleryPhotos : DEFAULT_GALLERY_PHOTOS,
+      galleryPhotos.length > 0 || !isPreview ? galleryPhotos : DEFAULT_GALLERY_PHOTOS,
     bgMusicUrl,
     qrisUrl,
   };

@@ -978,55 +978,59 @@ export function SwargaDewataRenderer({
         <div className={styles.tridatuRibbon} />
 
         {/* SECTION 05: GALERI SWARGA DEWATA & LIGHTBOX */}
-        <section id="galeri" className={styles.sectionWrap}>
-          <div className={styles.sectionHeader}>
-            <p className={styles.sectionEyebrow}>05 • Lukisan Cahaya</p>
-            <h2
-              className={`${styles.sectionTitle} ${styles.pradaShimmerText}`}
-            >
-              Mozaik Swarga Dewata
-            </h2>
-            <p className={styles.sectionSubtitle}>
-              Abadi dalam balutan tenun songket emas dan keagungan Payas Agung
-              Bali. Klik pada potret untuk memperbesar.
-            </p>
-          </div>
-
-          <div className={styles.galleryGrid}>
-            {media.galleryPhotos.map((photoUrl, idx) => {
-              const caption =
-                GALLERY_CAPTIONS[idx % GALLERY_CAPTIONS.length];
-              return (
-                <div
-                  key={`${photoUrl}-${idx}`}
-                  onClick={() => setLightboxIndex(idx)}
-                  className={styles.galleryCard}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setLightboxIndex(idx);
-                    }
-                  }}
+        {media.galleryPhotos.length > 0 && (
+          <>
+            <section id="galeri" className={styles.sectionWrap}>
+              <div className={styles.sectionHeader}>
+                <p className={styles.sectionEyebrow}>05 • Lukisan Cahaya</p>
+                <h2
+                  className={`${styles.sectionTitle} ${styles.pradaShimmerText}`}
                 >
-                  <div className={styles.galleryAspect}>
-                    <img
-                      src={photoUrl}
-                      alt={caption}
-                      className={styles.galleryImg}
-                    />
-                    <div className={styles.galleryHoverCaption}>
-                      <p className={styles.galleryCaptionText}>{caption}</p>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
+                  Mozaik Swarga Dewata
+                </h2>
+                <p className={styles.sectionSubtitle}>
+                  Abadi dalam balutan tenun songket emas dan keagungan Payas Agung
+                  Bali. Klik pada potret untuk memperbesar.
+                </p>
+              </div>
 
-        <div className={styles.tridatuRibbon} />
+              <div className={styles.galleryGrid}>
+                {media.galleryPhotos.map((photoUrl, idx) => {
+                  const caption =
+                    GALLERY_CAPTIONS[idx % GALLERY_CAPTIONS.length];
+                  return (
+                    <div
+                      key={`${photoUrl}-${idx}`}
+                      onClick={() => setLightboxIndex(idx)}
+                      className={styles.galleryCard}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setLightboxIndex(idx);
+                        }
+                      }}
+                    >
+                      <div className={styles.galleryAspect}>
+                        <img
+                          src={photoUrl}
+                          alt={caption}
+                          className={styles.galleryImg}
+                        />
+                        <div className={styles.galleryHoverCaption}>
+                          <p className={styles.galleryCaptionText}>{caption}</p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            <div className={styles.tridatuRibbon} />
+          </>
+        )}
 
         {/* SECTION 06: RSVP & GUEST QR */}
         {showRsvpAndQr && (
@@ -1233,19 +1237,15 @@ export function SwargaDewataRenderer({
           >
             Karya
           </button>
-          <button
-            type="button"
-            onClick={() =>
-              scrollToSection(
-                media.galleryPhotos && media.galleryPhotos.length > 0
-                  ? 'galeri'
-                  : 'kisah'
-              )
-            }
-            className={styles.bottomNavLink}
-          >
-            Galeri
-          </button>
+          {media.galleryPhotos.length > 0 && (
+            <button
+              type="button"
+              onClick={() => scrollToSection('galeri')}
+              className={styles.bottomNavLink}
+            >
+              Galeri
+            </button>
+          )}
           <button
             type="button"
             onClick={() => scrollToSection('wishes')}
