@@ -1,4 +1,4 @@
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, UnauthorizedException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types';
@@ -11,8 +11,10 @@ import { PublicEventsController } from './public-events.controller';
 describe('POST events/public/draft', () => {
   let app: INestApplication;
   const createPublicDraft = jest.fn().mockResolvedValue({ id: 'ev-1' });
-  const findActiveClientId = jest.fn((token?: string) =>
-    Promise.resolve(token === 'good' ? 'client-1' : null),
+  const resolveSession = jest.fn((token?: string) =>
+    token === 'good'
+      ? Promise.resolve({ id: 'client-1', name: 'Ratna' })
+      : Promise.reject(new UnauthorizedException()),
   );
 
   beforeAll(async () => {
@@ -20,7 +22,7 @@ describe('POST events/public/draft', () => {
       controllers: [PublicEventsController],
       providers: [
         { provide: EventsService, useValue: { createPublicDraft } },
-        { provide: ClientAuthService, useValue: { findActiveClientId } },
+        { provide: ClientAuthService, useValue: { resolveSession } },
       ],
     }).compile();
     app = moduleRef.createNestApplication();
@@ -49,12 +51,12 @@ describe('POST events/public/draft', () => {
     },
   );
 
-  it('takes the order without an account when nobody is signed in', async () => {
+  it('takes no order when nobody is signed in', async () => {
     await request(app.getHttpServer() as App)
       .post('/events/public/draft')
       .send({ themeCode: 'IVORY_GARDEN', clientAccountId: 'somebody-else' })
-      .expect(201);
+      .expect(401);
 
-    expect(createPublicDraft).toHaveBeenCalledWith(expect.anything(), null);
+    expect(createPublicDraft).not.toHaveBeenCalled();
   });
 });

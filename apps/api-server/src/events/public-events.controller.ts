@@ -6,11 +6,13 @@ import {
   Post,
   Param,
   Header,
-  Headers,
   NotFoundException,
 } from '@nestjs/common';
-import { ClientAuthService } from '../client-auth/client-auth.service';
-import { readClientTokenCookie } from '../client-auth/client-token-cookie';
+import {
+  ClientRoute,
+  CurrentClient,
+} from '../client-auth/client-session.guard';
+import type { ClientSession } from '../client-auth/client-session.guard';
 import { EventsService } from './events.service';
 import { CreatePublicDraftDto } from './dto/create-public-draft.dto';
 import { CreateWishDto } from './dto/create-wish.dto';
@@ -18,24 +20,17 @@ import { Public } from '../auth/decorators/public.decorator';
 
 @Controller(['api/v1/events/public', 'events/public'])
 export class PublicEventsController {
-  constructor(
-    private readonly eventsService: EventsService,
-    private readonly clientAuthService: ClientAuthService,
-  ) {}
+  constructor(private readonly eventsService: EventsService) {}
 
-  @Public()
+  @ClientRoute()
   @Throttle({ default: { limit: 15, ttl: seconds(60) } })
   @Post('draft')
   @Header('Cache-Control', 'no-store')
   async createPublicDraft(
+    @CurrentClient() client: ClientSession,
     @Body() dto: CreatePublicDraftDto,
-    @Headers('cookie') cookie?: string,
   ) {
-    // Ordering needs no account; a signed-in client gets the order in theirs.
-    const clientAccountId = await this.clientAuthService.findActiveClientId(
-      readClientTokenCookie(cookie),
-    );
-    return this.eventsService.createPublicDraft(dto, clientAccountId);
+    return this.eventsService.createPublicDraft(dto, client.id);
   }
 
   @Public()

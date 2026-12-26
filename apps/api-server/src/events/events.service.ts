@@ -18,6 +18,7 @@ import {
   CreatePublicDraftDto,
   PUBLIC_DRAFT_MAX_STORED_PHOTOS,
 } from './dto/create-public-draft.dto';
+import { assertDraftLimit } from './draft-limit';
 import {
   buildOrderPricingSnapshot,
   isOrderQrCheckInEnabled,
@@ -1600,10 +1601,7 @@ export class EventsService {
     return sanitized;
   }
 
-  async createPublicDraft(
-    dto: CreatePublicDraftDto,
-    clientAccountId: string | null = null,
-  ) {
+  async createPublicDraft(dto: CreatePublicDraftDto, clientAccountId: string) {
     let normalizedThemeCode = (dto.themeCode || '')
       .trim()
       .toUpperCase()
@@ -1764,10 +1762,12 @@ export class EventsService {
       : undefined;
     try {
       newEvent = await this.prisma.$transaction(async (tx) => {
+        await assertDraftLimit(tx, clientAccountId);
         if (isStudioTemplate) await lockTemplateRow(tx, template.id);
         const createdEvent = await tx.event.create({
           data: {
             userId: adminUser.id,
+            clientAccountId,
             templateId: template.id,
             templateVersionId: pinnedTemplateVersionId,
             title: `Pernikahan ${p1} & ${p2} (Draf Klien #${referenceCode})`,

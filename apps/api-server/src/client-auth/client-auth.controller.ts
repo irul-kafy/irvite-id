@@ -3,7 +3,8 @@ import {
   Controller,
   Delete,
   Get,
-  Headers,
+  HttpCode,
+  HttpStatus,
   Param,
   Post,
 } from '@nestjs/common';
@@ -11,23 +12,27 @@ import { Throttle, seconds } from '@nestjs/throttler';
 import { Public } from '../auth/decorators/public.decorator';
 import { ThrottleAccount } from '../common/client-throttler.guard';
 import { ClientAuthService } from './client-auth.service';
+import { ClientPasswordsService } from './client-passwords.service';
+import { ClientRoute, CurrentClient } from './client-session.guard';
+import type { ClientSession } from './client-session.guard';
 import {
   ClientGoogleDto,
   ClientLoginDto,
   ClientRegisterDto,
   SaveClientDraftDto,
 } from './dto/client-auth.dto';
-
-function extractBearer(authHeader?: string): string | undefined {
-  if (!authHeader) return undefined;
-  const [scheme, token] = authHeader.split(' ');
-  return scheme?.toLowerCase() === 'bearer' ? token : undefined;
-}
+import {
+  ChangeClientPasswordDto,
+  ResetClientPasswordDto,
+} from './dto/client-password.dto';
 
 @Controller(['api/v1/client-auth', 'client-auth'])
 @Public()
 export class ClientAuthController {
-  constructor(private readonly clientAuthService: ClientAuthService) {}
+  constructor(
+    private readonly clientAuthService: ClientAuthService,
+    private readonly passwords: ClientPasswordsService,
+  ) {}
 
   @Throttle({ default: { limit: 30, ttl: seconds(60) } })
   @Post('register')
@@ -48,60 +53,64 @@ export class ClientAuthController {
     return this.clientAuthService.loginWithGoogle(dto);
   }
 
+  @Throttle({ default: { limit: 60, ttl: seconds(60) } })
+  @Post('password-reset')
+  @HttpCode(HttpStatus.OK)
+  resetPassword(@Body() dto: ResetClientPasswordDto) {
+    return this.passwords.reset(dto.token, dto.newPassword);
+  }
+
+  @Throttle({ default: { limit: 10, ttl: seconds(60) } })
+  @ClientRoute()
+  @Post('password')
+  @HttpCode(HttpStatus.OK)
+  changePassword(
+    @CurrentClient() client: ClientSession,
+    @Body() dto: ChangeClientPasswordDto,
+  ) {
+    return this.passwords.change(
+      client.id,
+      dto.currentPassword,
+      dto.newPassword,
+    );
+  }
+
+  @ClientRoute()
   @Get('me')
-  async me(@Headers('authorization') authHeader?: string) {
-    const payload = await this.clientAuthService.verifyClientToken(
-      extractBearer(authHeader),
-    );
-    return this.clientAuthService.getProfile(payload.sub);
+  me(@CurrentClient() client: ClientSession) {
+    return this.clientAuthService.getProfile(client.id);
   }
 
+  @ClientRoute()
   @Get('orders')
-  async listOrders(@Headers('authorization') authHeader?: string) {
-    const payload = await this.clientAuthService.verifyClientToken(
-      extractBearer(authHeader),
-    );
-    return this.clientAuthService.listOrders(payload.sub);
+  listOrders(@CurrentClient() client: ClientSession) {
+    return this.clientAuthService.listOrders(client.id);
   }
 
+  @ClientRoute()
   @Get('drafts')
-  async listDrafts(@Headers('authorization') authHeader?: string) {
-    const payload = await this.clientAuthService.verifyClientToken(
-      extractBearer(authHeader),
-    );
-    return this.clientAuthService.listDrafts(payload.sub);
+  listDrafts(@CurrentClient() client: ClientSession) {
+    return this.clientAuthService.listDrafts(client.id);
   }
 
+  @ClientRoute()
   @Post('drafts')
-  async saveDraft(
-    @Headers('authorization') authHeader: string | undefined,
+  saveDraft(
+    @CurrentClient() client: ClientSession,
     @Body() dto: SaveClientDraftDto,
   ) {
-    const payload = await this.clientAuthService.verifyClientToken(
-      extractBearer(authHeader),
-    );
-    return this.clientAuthService.saveDraft(payload.sub, dto);
+    return this.clientAuthService.saveDraft(client.id, dto);
   }
 
+  @ClientRoute()
   @Get('drafts/:id')
-  async getDraft(
-    @Headers('authorization') authHeader: string | undefined,
-    @Param('id') id: string,
-  ) {
-    const payload = await this.clientAuthService.verifyClientToken(
-      extractBearer(authHeader),
-    );
-    return this.clientAuthService.getDraft(payload.sub, id);
+  getDraft(@CurrentClient() client: ClientSession, @Param('id') id: string) {
+    return this.clientAuthService.getDraft(client.id, id);
   }
 
+  @ClientRoute()
   @Delete('drafts/:id')
-  async deleteDraft(
-    @Headers('authorization') authHeader: string | undefined,
-    @Param('id') id: string,
-  ) {
-    const payload = await this.clientAuthService.verifyClientToken(
-      extractBearer(authHeader),
-    );
-    return this.clientAuthService.deleteDraft(payload.sub, id);
+  deleteDraft(@CurrentClient() client: ClientSession, @Param('id') id: string) {
+    return this.clientAuthService.deleteDraft(client.id, id);
   }
 }

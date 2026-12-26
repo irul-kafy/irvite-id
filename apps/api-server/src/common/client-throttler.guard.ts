@@ -1,9 +1,12 @@
+import { createHash } from 'crypto';
 import { ExecutionContext, Injectable, SetMetadata } from '@nestjs/common';
 import { ThrottlerGuard, seconds } from '@nestjs/throttler';
 import type { ThrottlerOptions } from '@nestjs/throttler';
 import type { Request } from 'express';
+import { readClientToken } from '../client-auth/client-token-cookie';
 
 const THROTTLE_ACCOUNT_KEY = 'throttleAccountField';
+const THROTTLE_CLIENT_KEY = 'throttleClientSession';
 
 /**
  * Marks a login route: attempts are counted per account named in this body field.
@@ -12,6 +15,13 @@ const THROTTLE_ACCOUNT_KEY = 'throttleAccountField';
  */
 export const ThrottleAccount = (field: string) =>
   SetMetadata(THROTTLE_ACCOUNT_KEY, field);
+
+/**
+ * Marks a route of signed-in clients: requests are counted per session, because
+ * they all come from the website's server address.
+ */
+export const ThrottleClientSession = () =>
+  SetMetadata(THROTTLE_CLIENT_KEY, true);
 
 /** Route params that name one public resource (an invitation, event or portal). */
 const RESOURCE_PARAMS = ['uniqueCode', 'slug', 'eventId'] as const;
@@ -45,6 +55,7 @@ export function clientAddress(
  * Rate limit with a fair counter key:
  * - signed-in staff: per user (requires JwtAuthGuard to run first);
  * - login routes: per address and account;
+ * - signed-in clients: per session;
  * - public invitation, event and portal routes: per address and resource, so guests
  *   of one wedding never use up the allowance of another;
  * - anything else: per address.
@@ -75,6 +86,19 @@ export class ClientThrottlerGuard extends ThrottlerGuard {
     if (field) {
       const body = request.body as Record<string, unknown> | undefined;
       return `${address}|account:${clean(body?.[field]) ?? '-'}`;
+    }
+
+    if (
+      context &&
+      this.reflector.get<boolean | undefined>(
+        THROTTLE_CLIENT_KEY,
+        context.getHandler(),
+      )
+    ) {
+      const token = readClientToken(request.headers);
+      if (token) {
+        return `client:${createHash('sha256').update(token).digest('hex')}`;
+      }
     }
 
     for (const param of RESOURCE_PARAMS) {

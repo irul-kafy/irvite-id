@@ -18,6 +18,7 @@ import {
   ClientThrottlerGuard,
   THROTTLERS,
   ThrottleAccount,
+  ThrottleClientSession,
   clientAddress,
 } from './client-throttler.guard';
 
@@ -52,6 +53,13 @@ class LimitedController {
   @Throttle({ default: { limit: 2, ttl: seconds(60) } })
   @Get('staff')
   staff() {
+    return {};
+  }
+
+  @Throttle({ default: { limit: 2, ttl: seconds(60) } })
+  @ThrottleClientSession()
+  @Get('client')
+  client() {
     return {};
   }
 
@@ -165,6 +173,23 @@ describe('ClientThrottlerGuard', () => {
     await asUser('u1').expect(200);
     await asUser('u1').expect(429);
     await asUser('u2').expect(200);
+  });
+
+  // Every client request comes from the website's server address.
+  it('counts clients per session, from the header or the cookie', async () => {
+    const asClient = (token: string) =>
+      get('/t/client', { authorization: `Bearer ${token}` });
+    await asClient('one').expect(200);
+    await asClient('one').expect(200);
+    await asClient('one').expect(429);
+    await get('/t/client', { cookie: 'irvite_client_token=one' }).expect(429);
+    await asClient('two').expect(200);
+  });
+
+  it('counts a client route without a session per address', async () => {
+    await get('/t/client').expect(200);
+    await get('/t/client').expect(200);
+    await get('/t/client').expect(429);
   });
 
   it('counts anonymous callers per real address', async () => {

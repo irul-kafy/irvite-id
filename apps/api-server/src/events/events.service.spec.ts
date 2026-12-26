@@ -1403,7 +1403,7 @@ describe('EventsService', () => {
           partnerOneName: 'Romeo',
           partnerTwoName: 'Juliet',
         },
-      });
+      }, 'client-1');
 
       const orderCreateMock = (prisma.order as unknown as { create: jest.Mock })
         .create;
@@ -1424,37 +1424,52 @@ describe('EventsService', () => {
       );
     });
 
-    it('links the order to the client account it is given', async () => {
+    it('gives the invitation and its order to the signed-in client', async () => {
       await service.createPublicDraft(
         {
           themeCode: 'IVORY_GARDEN',
           clientName: 'Romeo',
           clientWhatsapp: '081234567890',
           content: {},
-        },
+          clientAccountId: 'somebody-else',
+        } as never,
         'client-1',
       );
 
-      const orderCreateMock = (prisma.order as unknown as { create: jest.Mock })
-        .create;
-      expect(orderCreateMock).toHaveBeenLastCalledWith({
-        data: expect.objectContaining({ clientAccountId: 'client-1' }),
-      });
+      for (const create of [prisma.event.create, prisma.order.create]) {
+        expect(create as jest.Mock).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({ clientAccountId: 'client-1' }),
+          }),
+        );
+      }
     });
 
-    it('never takes the client account from the order form', async () => {
-      await service.createPublicDraft({
-        themeCode: 'IVORY_GARDEN',
-        content: {},
-        clientAccountId: 'somebody-else',
-      } as never);
-
-      const orderCreateMock = (prisma.order as unknown as { create: jest.Mock })
-        .create;
-      const [{ data }] = orderCreateMock.mock.calls.at(-1) as [
-        { data: Record<string, unknown> },
-      ];
-      expect(data.clientAccountId).toBeNull();
+    it('stores nothing when the client has too many inactive invitations', async () => {
+      (prisma.$queryRaw as jest.Mock).mockImplementation(
+        (sql: TemplateStringsArray) =>
+          Promise.resolve(
+            sql.join('?').includes('FROM events')
+              ? [1, 2, 3, 4, 5].map((id) => ({ id }))
+              : [],
+          ),
+      );
+      const refused = await service
+        .createPublicDraft(
+          {
+            themeCode: 'IVORY_GARDEN',
+            clientName: 'Romeo',
+            clientWhatsapp: '081234567890',
+            content: {},
+          },
+          'client-1',
+        )
+        .catch((error: unknown) => error);
+      expect(refused).toBeInstanceOf(BadRequestException);
+      expect((refused as BadRequestException).getResponse()).toMatchObject({
+        code: 'DRAFT_LIMIT',
+      });
+      expect(prisma.event.create).not.toHaveBeenCalled();
     });
 
     it('computes server-side price and snapshot for preset packages and CUSTOM options, ignoring any client price tamper', async () => {
@@ -1476,7 +1491,7 @@ describe('EventsService', () => {
         },
       };
 
-      await service.createPublicDraft(tamperedDto);
+      await service.createPublicDraft(tamperedDto, 'client-1');
 
       // SIGNATURE (499_000) + capacity upgrade 300->600 (449_000 - 299_000 = 150_000)
       // + 1 extra petugas (80_000) + (2+1=3 petugas * 2 extra hours * 15_000 = 90_000) = 819_000
@@ -1548,7 +1563,7 @@ describe('EventsService', () => {
             partnerOneName: 'Romeo',
             partnerTwoName: 'Juliet',
           },
-        }),
+        }, 'client-1'),
       ).rejects.toThrow(/Gagal menyimpan draf dan pesanan ke server/);
 
       // Because the transaction threw when order.create failed, no event was committed
@@ -1587,7 +1602,7 @@ describe('EventsService', () => {
             partnerOneName: 'Romeo',
             partnerTwoName: 'Juliet',
           },
-        });
+        }, 'client-1');
       } catch (err) {
         caughtError = err;
       }
@@ -1635,7 +1650,7 @@ describe('EventsService', () => {
           { slot: 'unknown-slot', dataUrl: validDataUrl, order: 0 },
           { slot: 'hero', dataUrl: 'data:image/png;base64,NOT_A_REAL_PNG', order: 0 },
         ],
-      });
+      }, 'client-1');
 
       expect(res.savedPhotosCount).toBe(1);
       expect(res.droppedPhotosCount).toBe(2);
@@ -1702,7 +1717,7 @@ describe('EventsService', () => {
           { slot: 'gallery', dataUrl, order: 0 },
           { slot: 'bride', dataUrl, order: 0 },
         ],
-      });
+      }, 'client-1');
 
       const data = (prisma.event.create as jest.Mock).mock.calls[0][0].data;
       expect(data.content).toMatchObject({
@@ -1855,7 +1870,7 @@ describe('EventsService', () => {
     it('an order copies the design inside its own transaction', async () => {
       (prisma.template.findFirst as jest.Mock).mockResolvedValue(studio);
       (prisma.user.findFirst as jest.Mock).mockResolvedValue({ id: 'a' });
-      await service.createPublicDraft(order);
+      await service.createPublicDraft(order, 'client-1');
       expect(steps).toEqual(['lock tpl-studio', 'event', 'order', 'copy']);
       expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     });
@@ -1874,7 +1889,7 @@ describe('EventsService', () => {
       (prisma.eventDesignVersion.create as jest.Mock).mockRejectedValue(
         new Error('copy failed'),
       );
-      await expect(service.createPublicDraft(order)).rejects.toThrow(
+      await expect(service.createPublicDraft(order, 'client-1')).rejects.toThrow(
         BadRequestException,
       );
       expect(committed).toBe(false);
