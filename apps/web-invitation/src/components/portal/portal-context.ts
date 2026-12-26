@@ -13,6 +13,18 @@ export interface Portal {
   /** What is typed in Isi data but not saved yet, by part. */
   drafts: Record<string, FormValues>;
   setDraft: (group: string, values: FormValues | null) => void;
+  /** Design currently being tried in Tampilan (never saved until Simpan is clicked). */
+  tryThemeCode: string | null;
+  setTryThemeCode: (code: string | null) => void;
+  /** Fullscreen preview overlay (used on mobile and by Lihat penuh). */
+  previewOpen: boolean;
+  setPreviewOpen: (open: boolean) => void;
+  /** Optional caption shown above the preview frame. */
+  previewNote: string | null;
+  setPreviewNote: (note: string | null) => void;
+  /** Highlights the preview caption in warning cream when sections don't carry over. */
+  previewWarn: boolean;
+  setPreviewWarn: (warn: boolean) => void;
 }
 
 export const PortalContext = createContext<Portal | null>(null);

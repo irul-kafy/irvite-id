@@ -73,15 +73,25 @@ describe('sendToPortal', () => {
 });
 
 describe('the menu', () => {
-  it('opens the guests page that already exists', () => {
-    const guests = portalMenu(portalEvent()).find(({ key }) => key === 'tamu');
+  it('lists Dasbor, Tampilan, Isi, Tamu, and Bantuan in order', () => {
+    const items = portalMenu(portalEvent());
+    assert.deepEqual(
+      items.map(({ key }) => key),
+      ['dasbor', 'tampilan', 'isi', 'tamu', 'bantuan'],
+    );
+    const isi = items.find(({ key }) => key === 'isi');
+    assert.equal(isi?.label, 'Isi');
+    assert.equal(isi?.href, '/undangan-saya/ev-1/data');
+    const tampilan = items.find(({ key }) => key === 'tampilan');
+    assert.deepEqual(tampilan?.covers, []);
+    const guests = items.find(({ key }) => key === 'tamu');
     assert.equal(guests?.href, '/kelola/ev-1~kunci');
   });
 
   it('leaves Tamu out when that page is switched off', () => {
     assert.deepEqual(
       portalMenu(portalEvent({ managePath: null })).map(({ key }) => key),
-      ['dasbor', 'tampilan', 'bantuan'],
+      ['dasbor', 'tampilan', 'isi', 'bantuan'],
     );
   });
 });
