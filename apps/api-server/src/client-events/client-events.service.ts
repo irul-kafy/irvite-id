@@ -3,7 +3,7 @@ import { PrismaService } from '../database/prisma.service';
 import { isPublicInvitationExpired } from '../invitations/public-invitation-expiry';
 import { clientEventTitle } from './client-event-title';
 
-const ORDER_FIELDS = {
+export const ORDER_FIELDS = {
   referenceCode: true,
   packageCode: true,
   priceAmount: true,
@@ -13,7 +13,7 @@ const ORDER_FIELDS = {
 const LIST_LIMIT = 100;
 
 /** The existing guest page of an invitation; its key only goes to the owner. */
-function managePath(eventId: string, content: unknown): string | null {
+export function managePath(eventId: string, content: unknown): string | null {
   if (!content || typeof content !== 'object' || Array.isArray(content)) {
     return null;
   }

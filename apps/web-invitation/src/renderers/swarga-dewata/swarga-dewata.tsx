@@ -111,12 +111,14 @@ export function SwargaDewataRenderer({
         data?.event?.title,
         data?.event?.eventDate,
         data?.event?.locationDetails,
+        isPreview,
       ),
     [
       data?.event?.content,
       data?.event?.title,
       data?.event?.eventDate,
       data?.event?.locationDetails,
+      isPreview,
     ],
   );
 
@@ -150,6 +152,7 @@ export function SwargaDewataRenderer({
   const customAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const primaryCeremony = content.ceremonies[0];
+  const hasGift = content.giftAccounts.length > 0 || Boolean(media.qrisUrl);
   const primaryDateDisplay = useMemo(
     () =>
       formatIndonesianDate(
@@ -474,7 +477,7 @@ export function SwargaDewataRenderer({
               {content.partnerOneName} &amp; {content.partnerTwoName}
             </h1>
             <p className={styles.gateSubtitle}>
-              {primaryDateDisplay} • {primaryCeremony?.venue || 'Puri Agung Ubud'}
+              {[primaryDateDisplay, primaryCeremony?.venue].filter(Boolean).join(' • ')}
             </p>
 
             <div className={styles.gateDivider}>
@@ -629,10 +632,14 @@ export function SwargaDewataRenderer({
               <h3 className={styles.coupleFullName}>
                 {content.partnerOneFullName}
               </h3>
-              <div className={styles.coupleCardDivider} />
-              <p className={styles.coupleParentsText}>
-                {content.partnerOneFamily}
-              </p>
+              {content.partnerOneFamily && (
+                <>
+                  <div className={styles.coupleCardDivider} />
+                  <p className={styles.coupleParentsText}>
+                    {content.partnerOneFamily}
+                  </p>
+                </>
+              )}
             </article>
 
             <div className={styles.coupleCenterEmblem}>
@@ -666,10 +673,14 @@ export function SwargaDewataRenderer({
               <h3 className={styles.coupleFullName}>
                 {content.partnerTwoFullName}
               </h3>
-              <div className={styles.coupleCardDivider} />
-              <p className={styles.coupleParentsText}>
-                {content.partnerTwoFamily}
-              </p>
+              {content.partnerTwoFamily && (
+                <>
+                  <div className={styles.coupleCardDivider} />
+                  <p className={styles.coupleParentsText}>
+                    {content.partnerTwoFamily}
+                  </p>
+                </>
+              )}
             </article>
           </div>
         </section>
@@ -831,11 +842,14 @@ export function SwargaDewataRenderer({
                     </div>
 
                     <h3 className={styles.ceremonyTitle}>{ceremony.title}</h3>
-                    <p className={styles.ceremonySub}>
-                      {idx === 0
-                        ? 'Penyucian Diri & Saksi Kehadapan Ida Sang Hyang Widhi Wasa'
-                        : 'Jamuan Malam Kehormatan & Tari Sekar Jagat Penyambutan'}
-                    </p>
+                    {/* What happens at a ceremony is known only for the demo couple. */}
+                    {isPreview && (
+                      <p className={styles.ceremonySub}>
+                        {idx === 0
+                          ? 'Penyucian Diri & Saksi Kehadapan Ida Sang Hyang Widhi Wasa'
+                          : 'Jamuan Malam Kehormatan & Tari Sekar Jagat Penyambutan'}
+                      </p>
+                    )}
 
                     <div className={styles.ceremonyMetaList}>
                       <div className={styles.ceremonyMetaItem}>
@@ -854,95 +868,107 @@ export function SwargaDewataRenderer({
                               content.timeZone,
                             )}
                           </p>
-                          <p className={styles.ceremonyMetaSecondary}>
-                            Dewasa Ayu Purnama Kapat
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className={styles.ceremonyMetaItem}>
-                        <span className={styles.ceremonyMetaIcon} aria-hidden="true">
-                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                            <circle cx="12" cy="12" r="10" />
-                            <polyline points="12 6 12 12 16 14" />
-                          </svg>
-                        </span>
-                        <div>
-                          <p className={styles.ceremonyMetaPrimary}>
-                            {formatTimeRange(
-                              ceremony.startDateTime,
-                              ceremony.endDateTime,
-                              content.timeZone,
-                            )}
-                          </p>
-                          <p className={styles.ceremonyMetaSecondary}>
-                            Waktu Indonesia (
-                            {TIMEZONE_LABELS[content.timeZone] || 'WITA'})
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className={styles.ceremonyMetaItem}>
-                        <span className={styles.ceremonyMetaIcon} aria-hidden="true">
-                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                            <circle cx="12" cy="10" r="3" />
-                          </svg>
-                        </span>
-                        <div>
-                          <p className={styles.ceremonyMetaPrimary}>
-                            {ceremony.venue}
-                          </p>
-                          {ceremony.address && (
+                          {isPreview && (
                             <p className={styles.ceremonyMetaSecondary}>
-                              {ceremony.address}
+                              Dewasa Ayu Purnama Kapat
                             </p>
                           )}
                         </div>
                       </div>
+
+                      {!ceremony.dateOnly && (
+                        <div className={styles.ceremonyMetaItem}>
+                          <span className={styles.ceremonyMetaIcon} aria-hidden="true">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                              <circle cx="12" cy="12" r="10" />
+                              <polyline points="12 6 12 12 16 14" />
+                            </svg>
+                          </span>
+                          <div>
+                            <p className={styles.ceremonyMetaPrimary}>
+                              {formatTimeRange(
+                                ceremony.startDateTime,
+                                ceremony.endDateTime,
+                                content.timeZone,
+                              )}
+                            </p>
+                            <p className={styles.ceremonyMetaSecondary}>
+                              Waktu Indonesia (
+                              {TIMEZONE_LABELS[content.timeZone] || 'WITA'})
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
+                      {(ceremony.venue || ceremony.address) && (
+                        <div className={styles.ceremonyMetaItem}>
+                          <span className={styles.ceremonyMetaIcon} aria-hidden="true">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                              <circle cx="12" cy="10" r="3" />
+                            </svg>
+                          </span>
+                          <div>
+                            <p className={styles.ceremonyMetaPrimary}>
+                              {ceremony.venue}
+                            </p>
+                            {ceremony.address && (
+                              <p className={styles.ceremonyMetaSecondary}>
+                                {ceremony.address}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     <div className={styles.ceremonyActions}>
-                      <a
-                        href={
-                          ceremony.mapsUrl ||
-                          `https://maps.google.com/?q=${encodeURIComponent(
-                            `${ceremony.venue} ${ceremony.address || ''}`,
-                          )}`
-                        }
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={styles.btnCeremonyMaps}
-                      >
-                        <span className={styles.ceremonyMapsIcon} aria-hidden="true">
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                            <circle cx="12" cy="10" r="3" />
-                          </svg>
-                        </span>
-                        <span>Petunjuk Lokasi (Google Maps)</span>
-                      </a>
-                      <AddToCalendarButton
-                        event={{
-                          title: `${ceremony.title} - ${content.partnerOneName} & ${content.partnerTwoName}`,
-                          startDateTime: ceremony.startDateTime,
-                          endDateTime: ceremony.endDateTime,
-                          venue: ceremony.venue,
-                          address: ceremony.address,
-                          description: `Karya Pawiwahan Agung ${content.partnerOneName} & ${content.partnerTwoName}. Matur Suksma atas doa restu Anda.`,
-                          url: canonicalUrl || undefined,
-                          timeZone: content.timeZone,
-                        }}
-                        theme="swarga-dewata"
-                      />
+                      {(ceremony.mapsUrl || ceremony.venue || ceremony.address) && (
+                        <a
+                          href={
+                            ceremony.mapsUrl ||
+                            `https://maps.google.com/?q=${encodeURIComponent(
+                              `${ceremony.venue} ${ceremony.address || ''}`,
+                            )}`
+                          }
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={styles.btnCeremonyMaps}
+                        >
+                          <span className={styles.ceremonyMapsIcon} aria-hidden="true">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                              <circle cx="12" cy="10" r="3" />
+                            </svg>
+                          </span>
+                          <span>Petunjuk Lokasi (Google Maps)</span>
+                        </a>
+                      )}
+                      {!ceremony.dateOnly && (
+                        <AddToCalendarButton
+                          event={{
+                            title: `${ceremony.title} - ${content.partnerOneName} & ${content.partnerTwoName}`,
+                            startDateTime: ceremony.startDateTime,
+                            endDateTime: ceremony.endDateTime,
+                            venue: ceremony.venue,
+                            address: ceremony.address,
+                            description: `Karya Pawiwahan Agung ${content.partnerOneName} & ${content.partnerTwoName}. Matur Suksma atas doa restu Anda.`,
+                            url: canonicalUrl || undefined,
+                            timeZone: content.timeZone,
+                          }}
+                          theme="swarga-dewata"
+                        />
+                      )}
                     </div>
                   </div>
 
-                  <p className={styles.ceremonyFooterNote}>
-                    {idx === 0
-                      ? '✦ Busana: Adat Madya / Payas Bali / Formal Sopan'
-                      : '✦ Dimeriahkan Gamelan Semar Pegulingan & Tari Legong Kraton'}
-                  </p>
+                  {isPreview && (
+                    <p className={styles.ceremonyFooterNote}>
+                      {idx === 0
+                        ? '✦ Busana: Adat Madya / Payas Bali / Formal Sopan'
+                        : '✦ Dimeriahkan Gamelan Semar Pegulingan & Tari Legong Kraton'}
+                    </p>
+                  )}
                 </article>
               );
             })}
@@ -1058,79 +1084,80 @@ export function SwargaDewataRenderer({
           </section>
         )}
 
-        <div className={styles.tridatuRibbon} />
-
         {/* SECTION 07: PRADA DANA KASIH (DIGITAL GIFT) - REKENING DI BAWAH DEKAT CLOSING */}
-        <section id="prada-dana" className={styles.sectionWrapNarrow}>
-          <div className={styles.sectionHeader}>
-            <p className={styles.sectionEyebrow}>07 • Tanda Kasih Kehormatan</p>
-            <h2
-              className={`${styles.sectionTitle} ${styles.pradaShimmerText}`}
-            >
-              {content.giftTitle}
-            </h2>
-            <p className={styles.sectionSubtitle}>{content.giftMessage}</p>
-          </div>
-
-          <div
-            className={styles.pradaDanaGrid}
-            style={
-              content.giftAccounts.length === 1
-                ? { maxWidth: '480px', margin: '0 auto' }
-                : undefined
-            }
-          >
-            {content.giftAccounts.map((acc, idx) => (
-              <div
-                key={`${acc.bankName}-${idx}`}
-                className={`${styles.pradaCard} ${styles.pradaDanaCard}`}
+        {hasGift && <div className={styles.tridatuRibbon} />}
+        {hasGift && (
+          <section id="prada-dana" className={styles.sectionWrapNarrow}>
+            <div className={styles.sectionHeader}>
+              <p className={styles.sectionEyebrow}>07 • Tanda Kasih Kehormatan</p>
+              <h2
+                className={`${styles.sectionTitle} ${styles.pradaShimmerText}`}
               >
-                <div className={`${styles.patraCorner} ${styles.patraTl}`} />
-                <div className={`${styles.patraCorner} ${styles.patraTr}`} />
-                <div className={`${styles.patraCorner} ${styles.patraBl}`} />
-                <div className={`${styles.patraCorner} ${styles.patraBr}`} />
+                {content.giftTitle}
+              </h2>
+              <p className={styles.sectionSubtitle}>{content.giftMessage}</p>
+            </div>
 
-                <div className={styles.pradaDanaHeader}>
-                  <div>
-                    <p className={styles.pradaDanaLabel}>Rekening Kehormatan</p>
-                    <h3 className={styles.pradaDanaBank}>{acc.bankName}</h3>
-                  </div>
-                  <div className={styles.pradaDanaChip} />
-                </div>
-
-                <div className={styles.pradaDanaBody}>
-                  <p className={styles.pradaDanaAccountLabel}>
-                    Nomor Rekening
-                  </p>
-                  <p className={styles.pradaDanaNumber}>{acc.accountNumber}</p>
-                  <p className={styles.pradaDanaHolder}>
-                    a.n. {acc.accountHolder}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => handleCopyAccount(acc.accountNumber, idx)}
-                  className={`${styles.pradaDanaCopyBtn} ${copiedAccountIdx === idx ? styles.pradaDanaCopyBtnCopied : ''
-                    }`}
-                  aria-label={`Salin nomor rekening ${acc.bankName}`}
+            <div
+              className={styles.pradaDanaGrid}
+              style={
+                content.giftAccounts.length === 1
+                  ? { maxWidth: '480px', margin: '0 auto' }
+                  : undefined
+              }
+            >
+              {content.giftAccounts.map((acc, idx) => (
+                <div
+                  key={`${acc.bankName}-${idx}`}
+                  className={`${styles.pradaCard} ${styles.pradaDanaCard}`}
                 >
-                  <span>
-                    {copiedAccountIdx === idx
-                      ? 'Nomor Rekening Tersalin'
-                      : 'Salin Nomor Rekening'}
-                  </span>
-                </button>
-              </div>
-            ))}
-          </div>
+                  <div className={`${styles.patraCorner} ${styles.patraTl}`} />
+                  <div className={`${styles.patraCorner} ${styles.patraTr}`} />
+                  <div className={`${styles.patraCorner} ${styles.patraBl}`} />
+                  <div className={`${styles.patraCorner} ${styles.patraBr}`} />
 
-          <QrisGiftCard
-            qrisUrl={media.qrisUrl}
-            coupleName={`${content.partnerOneName} & ${content.partnerTwoName}`}
-            theme="swarga-dewata"
-          />
-        </section>
+                  <div className={styles.pradaDanaHeader}>
+                    <div>
+                      <p className={styles.pradaDanaLabel}>Rekening Kehormatan</p>
+                      <h3 className={styles.pradaDanaBank}>{acc.bankName}</h3>
+                    </div>
+                    <div className={styles.pradaDanaChip} />
+                  </div>
+
+                  <div className={styles.pradaDanaBody}>
+                    <p className={styles.pradaDanaAccountLabel}>
+                      Nomor Rekening
+                    </p>
+                    <p className={styles.pradaDanaNumber}>{acc.accountNumber}</p>
+                    <p className={styles.pradaDanaHolder}>
+                      a.n. {acc.accountHolder}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleCopyAccount(acc.accountNumber, idx)}
+                    className={`${styles.pradaDanaCopyBtn} ${copiedAccountIdx === idx ? styles.pradaDanaCopyBtnCopied : ''
+                      }`}
+                    aria-label={`Salin nomor rekening ${acc.bankName}`}
+                  >
+                    <span>
+                      {copiedAccountIdx === idx
+                        ? 'Nomor Rekening Tersalin'
+                        : 'Salin Nomor Rekening'}
+                    </span>
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <QrisGiftCard
+              qrisUrl={media.qrisUrl}
+              coupleName={`${content.partnerOneName} & ${content.partnerTwoName}`}
+              theme="swarga-dewata"
+            />
+          </section>
+        )}
 
         <div className={styles.tridatuRibbon} />
 
@@ -1226,20 +1253,22 @@ export function SwargaDewataRenderer({
           >
             Doa
           </button>
-          <button
-            type="button"
-            onClick={() =>
-              scrollToSection(showRsvpAndQr ? 'rsvp' : 'prada-dana')
-            }
-            className={styles.bottomNavCta}
-          >
-            <span className={styles.navCtaLong}>
-              {showRsvpAndQr ? 'RSVP & QR' : 'Hadiah'}
-            </span>
-            <span className={styles.navCtaShort}>
-              {showRsvpAndQr ? 'RSVP' : 'Hadiah'}
-            </span>
-          </button>
+          {(showRsvpAndQr || hasGift) && (
+            <button
+              type="button"
+              onClick={() =>
+                scrollToSection(showRsvpAndQr ? 'rsvp' : 'prada-dana')
+              }
+              className={styles.bottomNavCta}
+            >
+              <span className={styles.navCtaLong}>
+                {showRsvpAndQr ? 'RSVP & QR' : 'Hadiah'}
+              </span>
+              <span className={styles.navCtaShort}>
+                {showRsvpAndQr ? 'RSVP' : 'Hadiah'}
+              </span>
+            </button>
+          )}
         </div>
       </nav>
 

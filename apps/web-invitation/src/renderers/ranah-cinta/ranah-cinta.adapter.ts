@@ -4,6 +4,7 @@ import {
   cleanInvitationEventTitle,
   extractCoupleNamesFromTitle,
 } from '../adapter-utils';
+import { BRIDE, CEREMONY_TITLE, GROOM, accountsWithNumber, ceremonyPlace, eventClock } from '../event-facts';
 import type { InvitationData, WeddingEvent, GiftAccount } from './types';
 
 const DEFAULT_ASSET_BASE = '/templates/ranah-cinta';
@@ -24,24 +25,26 @@ export function adaptRanahCintaData(
   const content = (payload.event.content || {}) as Record<string, unknown>;
   const timeZone = (typeof content.timeZone === 'string' && content.timeZone) || 'Asia/Jakarta';
   const extractedCouple = extractCoupleNamesFromTitle(payload.event.title);
+  /** Details of the demo couple are for the demo; on a real invitation a guest would take them for facts. */
+  const sample = (value: string, real = '') => (isPreview ? value : real);
 
   const partnerOneName =
     (typeof content.partnerOneName === 'string' && content.partnerOneName.trim()) ||
     extractedCouple?.[0] ||
-    'Salma';
+    sample('Salma', BRIDE);
   const partnerTwoName =
     (typeof content.partnerTwoName === 'string' && content.partnerTwoName.trim()) ||
     extractedCouple?.[1] ||
-    'Fadli';
+    sample('Fadli', GROOM);
   const partnerOneFullName =
     (typeof content.partnerOneFullName === 'string' && content.partnerOneFullName.trim()) ||
-    (partnerOneName === 'Salma' ? 'Salma Putri Maharani' : partnerOneName);
+    (isPreview && partnerOneName === 'Salma' ? 'Salma Putri Maharani' : partnerOneName);
   const partnerTwoFullName =
     (typeof content.partnerTwoFullName === 'string' && content.partnerTwoFullName.trim()) ||
-    (partnerTwoName === 'Fadli' ? 'Fadli Aditya Pratama' : partnerTwoName);
+    (isPreview && partnerTwoName === 'Fadli' ? 'Fadli Aditya Pratama' : partnerTwoName);
 
-  const partnerOneFamily = (typeof content.partnerOneFamily === 'string' && content.partnerOneFamily.trim()) || 'Putri dari Bapak Hendra Wijaya\ndan Ibu Ratna Puspita';
-  const partnerTwoFamily = (typeof content.partnerTwoFamily === 'string' && content.partnerTwoFamily.trim()) || 'Putra dari Bapak Bambang Pratama\ndan Ibu Dewi Lestari';
+  const partnerOneFamily = (typeof content.partnerOneFamily === 'string' && content.partnerOneFamily.trim()) || sample('Putri dari Bapak Hendra Wijaya\ndan Ibu Ratna Puspita');
+  const partnerTwoFamily = (typeof content.partnerTwoFamily === 'string' && content.partnerTwoFamily.trim()) || sample('Putra dari Bapak Bambang Pratama\ndan Ibu Dewi Lestari');
 
   const openingText =
     (typeof content.openingText === 'string' && content.openingText.trim()) ||
@@ -59,7 +62,7 @@ export function adaptRanahCintaData(
 
   const prayerSource =
     (typeof content.prayerSource === 'string' && content.prayerSource.trim()) ||
-    'Doa Pernikahan';
+    (typeof content.prayer === 'string' && content.prayer.trim() ? sample('Doa Pernikahan') : 'Doa Pernikahan');
 
   const closingMessage =
     (typeof content.closingMessage === 'string' && content.closingMessage.trim()) ||
@@ -83,14 +86,29 @@ export function adaptRanahCintaData(
   if (rawCeremonies.length > 0) {
     events = rawCeremonies.map((c: Record<string, unknown>, idx: number) => ({
       id: `event-${idx + 1}`,
-      title: (typeof c.title === 'string' && c.title.trim()) || (idx === 0 ? 'Akad Nikah' : 'Resepsi'),
+      title: (typeof c.title === 'string' && c.title.trim()) || sample(idx === 0 ? 'Akad Nikah' : 'Resepsi', CEREMONY_TITLE),
       date: (typeof c.startDateTime === 'string' && c.startDateTime.split('T')[0]) || fallbackDatePart,
-      startTime: (typeof c.startDateTime === 'string' && c.startDateTime.split('T')[1]?.substring(0, 5)) || '08:00',
+      startTime: (typeof c.startDateTime === 'string' && c.startDateTime.split('T')[1]?.substring(0, 5)) || sample('08:00'),
       endTime: (typeof c.endDateTime === 'string' && c.endDateTime.split('T')[1]?.substring(0, 5)) || undefined,
-      venue: (typeof c.venue === 'string' && c.venue.trim()) || fallbackLocation || 'Balairung Keluarga',
-      address: (typeof c.address === 'string' && c.address.trim()) || fallbackLocation || 'Padang, Sumatera Barat',
+      ...(isPreview
+        ? {
+            venue: (typeof c.venue === 'string' && c.venue.trim()) || fallbackLocation || 'Balairung Keluarga',
+            address: (typeof c.address === 'string' && c.address.trim()) || fallbackLocation || 'Padang, Sumatera Barat',
+          }
+        : ceremonyPlace(c, idx, fallbackLocation)),
       mapsUrl: typeof c.mapsUrl === 'string' && c.mapsUrl.startsWith('http') ? c.mapsUrl : undefined,
     }));
+  } else if (!isPreview) {
+    events = [
+      {
+        id: 'event-1',
+        title: CEREMONY_TITLE,
+        date: fallbackDatePart,
+        startTime: eventClock(rawEventDateStr, timeZone),
+        venue: fallbackLocation,
+        address: '',
+      },
+    ];
   } else {
     events = [
       {
@@ -119,13 +137,13 @@ export function adaptRanahCintaData(
   // Story
   const rawStory = Array.isArray(content.story) ? content.story : [];
   const story = rawStory.map((s: Record<string, unknown>, idx: number) => ({
-    year: (typeof s.year === 'string' && s.year.trim()) || String(2022 + idx),
+    year: (typeof s.year === 'string' && s.year.trim()) || sample(String(2022 + idx)),
     title: (typeof s.title === 'string' && s.title.trim()) || 'Kisah Kami',
     description: (typeof s.description === 'string' && s.description.trim()) || '',
   }));
 
   // Gift accounts
-  const rawAccounts = Array.isArray(content.giftAccounts) ? content.giftAccounts : [];
+  const rawAccounts = accountsWithNumber(content.giftAccounts);
   let accounts: GiftAccount[] = [];
 
   if (rawAccounts.length > 0) {

@@ -5,6 +5,7 @@ import { clampValue, computeCropLayout } from './photo-cropper-math';
 
 interface PhotoCropperProps {
   file: File;
+  title?: string;
   aspectRatio?: number;
   outputWidth?: number;
   outputHeight?: number;
@@ -15,6 +16,7 @@ interface PhotoCropperProps {
 
 export function PhotoCropper({
   file,
+  title = 'Atur & Crop Posisi Foto (16:10)',
   aspectRatio = 16 / 10,
   outputWidth = 1280,
   outputHeight = 800,
@@ -38,18 +40,13 @@ export function PhotoCropper({
   const [offset, setOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [dragging, setDragging] = useState<boolean>(false);
   const [rendering, setRendering] = useState<boolean>(false);
+  const [unreadable, setUnreadable] = useState<File | null>(null);
   const dragOrigin = useRef<{
     pointerX: number;
     pointerY: number;
     startX: number;
     startY: number;
   } | null>(null);
-
-  useEffect(() => {
-    return () => {
-      URL.revokeObjectURL(objectUrl);
-    };
-  }, [objectUrl]);
 
   useEffect(() => {
     const el = stageRef.current;
@@ -177,7 +174,7 @@ export function PhotoCropper({
       >
         <div>
           <strong style={{ display: 'block', fontSize: '0.82rem', color: '#17251e' }}>
-            Atur &amp; Crop Posisi Foto (16:10)
+            {title}
           </strong>
           <span style={{ fontSize: '0.74rem', color: '#51635a' }}>
             Geser foto atau atur zoom agar objek utama pas di bingkai kartu.
@@ -233,12 +230,18 @@ export function PhotoCropper({
             draggable={false}
             onLoad={(e) => {
               const target = e.currentTarget;
+              // Not in an effect cleanup: React runs that before the first load too.
+              URL.revokeObjectURL(objectUrl);
               if (target.naturalWidth && target.naturalHeight) {
                 setNaturalSize({
                   w: target.naturalWidth,
                   h: target.naturalHeight,
                 });
               }
+            }}
+            onError={() => {
+              URL.revokeObjectURL(objectUrl);
+              setUnreadable(file);
             }}
             style={{
               position: 'absolute',
@@ -297,6 +300,12 @@ export function PhotoCropper({
         </span>
       </div>
 
+      {unreadable === file ? (
+        <p role="alert" style={{ margin: 0, fontSize: '0.8rem', color: '#b42318' }}>
+          Foto ini tidak bisa dibaca. Pakai JPG atau PNG.
+        </p>
+      ) : null}
+
       <div
         style={{
           display: 'flex',
@@ -324,7 +333,7 @@ export function PhotoCropper({
         <button
           type="button"
           onClick={handleConfirm}
-          disabled={isDisabled}
+          disabled={isDisabled || unreadable === file}
           style={{
             border: 'none',
             background: '#1b4332',

@@ -114,7 +114,7 @@ test('Live Demo Fixtures & Gating Safety', async (t) => {
 
   await t.test('Swarga Dewata fixture adapts cleanly to Swarga Dewata schema', () => {
     const rawContent = SWARGA_DEWATA_DEMO_FIXTURE.event.content as Record<string, unknown>;
-    const adapted = adaptSwargaDewataContent(rawContent);
+    const adapted = adaptSwargaDewataContent(rawContent, undefined, null, null, true);
     assert.ok(adapted, 'Swarga Dewata content must adapt successfully');
     assert.equal(adapted.partnerOneName, 'Ayu');
     assert.equal(adapted.partnerTwoName, 'Bagus');
@@ -167,14 +167,14 @@ test('Live Demo Fixtures & Gating Safety', async (t) => {
     assert.equal(sekar.partnerOneName, 'Amila');
     assert.equal(sekar.partnerTwoName, 'Raiswa');
 
-    const royal = adaptRoyalVelvetContent(null, draftTitle, '2027-05-15T09:00:00+07:00', 'Grand Ballroom Jakarta');
+    const royal = adaptRoyalVelvetContent(null, draftTitle, '2027-05-15T09:00:00+07:00', 'Grand Ballroom Jakarta', false);
     assert.equal(royal.partnerOneName, 'Amila');
     assert.equal(royal.partnerTwoName, 'Raiswa');
     assert.equal(royal.partnerOneFullName, 'Amila');
     assert.equal(royal.partnerTwoFullName, 'Raiswa');
     assert.equal(royal.ceremonies[0].venue, 'Grand Ballroom Jakarta');
 
-    const swarga = adaptSwargaDewataContent(null, draftTitle, '2027-05-15T09:00:00+08:00', 'Puri Agung');
+    const swarga = adaptSwargaDewataContent(null, draftTitle, '2027-05-15T09:00:00+08:00', 'Puri Agung', false);
     assert.equal(swarga.partnerOneName, 'Amila');
     assert.equal(swarga.partnerTwoName, 'Raiswa');
     assert.equal(swarga.partnerOneFullName, 'Amila');

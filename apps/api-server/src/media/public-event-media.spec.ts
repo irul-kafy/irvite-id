@@ -112,6 +112,32 @@ describe('Public Event Media Security & Streaming', () => {
       expect(prisma.media.findFirst).not.toHaveBeenCalled();
     });
 
+    it('keeps photos open for the whole active period of the package', async () => {
+      const day = 24 * 60 * 60 * 1000;
+      (prisma.media.findFirst as jest.Mock).mockResolvedValue({
+        url: 'media/gallery-photo.jpg',
+      });
+      (prisma.event.findUnique as jest.Mock).mockResolvedValue({
+        id: 'evt-100',
+        status: 'PUBLISHED',
+        eventDate: new Date(Date.now() - 60 * day),
+        activeUntil: new Date(Date.now() + 30 * day),
+      });
+      await expect(
+        service.resolvePublicEventMedia(validSlug, validMediaId),
+      ).resolves.toMatchObject({ mimeType: 'image/jpeg' });
+
+      (prisma.event.findUnique as jest.Mock).mockResolvedValue({
+        id: 'evt-100',
+        status: 'PUBLISHED',
+        eventDate: new Date(Date.now() + 5 * day),
+        activeUntil: new Date(Date.now() - day),
+      });
+      await expect(
+        service.resolvePublicEventMedia(validSlug, validMediaId),
+      ).rejects.toThrow(NotFoundException);
+    });
+
     it('media belonging to different Event => unavailable (cross-event IDOR prevented)', async () => {
       const futureDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
       (prisma.event.findUnique as jest.Mock).mockResolvedValue({

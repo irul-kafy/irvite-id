@@ -3,6 +3,7 @@ import assert from 'node:assert';
 import {
   formatLogTimestamp,
   getActionBadgeInfo,
+  logActorName,
 } from './page';
 
 test('Activity Logs UI Helpers', async (t) => {
@@ -31,3 +32,12 @@ test('Activity Logs UI Helpers', async (t) => {
   });
 });
 
+
+test('Activity Logs name the client behind a change', async () => {
+  assert.strictEqual(logActorName({ actorUser: null, actorRole: null, metadata: { clientName: 'Rina' } }), 'Klien: Rina');
+  assert.strictEqual(logActorName({ actorUser: null, actorRole: null, metadata: null }), 'Sistem / Publik');
+  assert.strictEqual(logActorName({ actorUser: null, actorRole: 'STAFF', metadata: {} }), 'Sistem (STAFF)');
+  assert.strictEqual(getActionBadgeInfo('CLIENT_EVENT_CONTENT').label, 'Portal Klien');
+  // The older client actions keep their own badge.
+  assert.notStrictEqual(getActionBadgeInfo('CLIENT_LOGIN_FAILED').label, 'Portal Klien');
+});

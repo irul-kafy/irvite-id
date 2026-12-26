@@ -26,7 +26,7 @@ export function Couple({ couple }: { couple: InvitationData["couple"] }) {
             <div className={s.partnerInfo}>
               <span className={s.eyebrow}>{i ? "The groom" : "The bride"}</span>
               <h3>{p.name}</h3>
-              <p>{p.parents}</p>
+              {p.parents && <p>{p.parents}</p>}
               {p.social && safeUrl(p.social.url) && (
                 <a
                   className={s.textLink}

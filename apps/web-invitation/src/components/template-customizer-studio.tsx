@@ -24,6 +24,7 @@ import {
 } from '../customizer/template-customizer';
 import { fitPhotosToBudget } from '../customizer/photo-budget';
 import { packDraftState, restoreDraftState } from '../customizer/client-draft';
+import { saveInvitation, savesAsInvitation } from '../customizer/save-invitation';
 import { submitOrder } from '../customizer/submit-order';
 import {
   ACTIVE_PRICE_TIER,
@@ -336,6 +337,19 @@ export function TemplateCustomizerStudio({
   const handleSaveClientDraft = useCallback(async () => {
     setSavingDraft(true);
     setDraftNotice(null);
+    if (savesAsInvitation(templateSlug, draftIdRef.current)) {
+      const draft = buildDraftSubmissionPayload({ themeCode, clientName: '', clientWhatsapp: '', state, sample: defaultState });
+      const result = await saveInvitation({ ...draft, photos: await fitPhotosToBudget(draft.photos, shrinkDataUrl) });
+      if (result.kind === 'saved') {
+        // The invitation lives in the portal from here on; saving again here would make another one.
+        window.location.assign(`/undangan-saya/${result.id}?dari=demo${result.withPhotos ? '' : '&foto=belum'}`);
+        return;
+      }
+      setSavingDraft(false);
+      if (result.kind === 'signed-out') askToSignInAgain('save-draft');
+      else setDraftNotice(result.message);
+      return;
+    }
     try {
       const title =
         state.partnerOneName && state.partnerTwoName
@@ -370,7 +384,7 @@ export function TemplateCustomizerStudio({
     } finally {
       setSavingDraft(false);
     }
-  }, [state, templateDisplayName, templateSlug, themeCode, askToSignInAgain]);
+  }, [state, defaultState, templateDisplayName, templateSlug, themeCode, askToSignInAgain]);
 
   const requireClientAuth = useCallback(
     (action: PendingAuthAction, reason: string, onAllowed: () => void) => {
@@ -402,7 +416,7 @@ export function TemplateCustomizerStudio({
   const askToSave = () =>
     requireClientAuth(
       'save-draft',
-      'Masuk atau daftar gratis untuk menyimpan draft. Isian Anda tetap ada.',
+      'Masuk atau daftar gratis untuk menyimpan undangan. Isian Anda tetap ada.',
       () => void handleSaveClientDraft(),
     );
 
@@ -832,6 +846,7 @@ export function TemplateCustomizerStudio({
       packageCode: selectedPackageCode,
       options: packageOptions,
       state,
+      sample: defaultState,
     });
     const payload = {
       ...draft,
@@ -866,6 +881,7 @@ export function TemplateCustomizerStudio({
       options: packageOptions,
       saved: savedToServer,
       state,
+      sample: defaultState,
     });
     setSubmittedResult({
       referenceCode,
@@ -1022,7 +1038,7 @@ export function TemplateCustomizerStudio({
               disabled={savingDraft || loadingDraft}
               onClick={askToSave}
             >
-              <span className="irv-studio-btn__label-full">{savingDraft ? 'Menyimpan...' : 'Simpan Draft'}</span>
+              <span className="irv-studio-btn__label-full">{savingDraft ? 'Menyimpan...' : 'Simpan'}</span>
               <span className="irv-studio-btn__label-short">Simpan</span>
             </button>
 

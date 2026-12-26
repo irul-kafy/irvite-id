@@ -1,4 +1,5 @@
 import type { PublicMediaDescriptor } from '../../types/public-invitation';
+import { BRIDE, GROOM, accountsWithNumber } from '../event-facts';
 
 export interface SekarCeremonyItem {
   title: string;
@@ -58,9 +59,9 @@ export function adaptSekarKedatonContent(rawContent: unknown, eventTitle?: strin
     }
   }
 
-  // Graceful canonical defaults if still empty so invitation never renders empty
-  if (!p1) p1 = 'Laras';
-  if (!p2) p2 = 'Bagas';
+  // Never empty, and never the name of somebody else
+  if (!p1) p1 = BRIDE;
+  if (!p2) p2 = GROOM;
 
   const validTz = ['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura'] as const;
   const tz = typeof raw.timeZone === 'string' && (validTz as readonly string[]).includes(raw.timeZone)
@@ -105,8 +106,7 @@ export function adaptSekarKedatonContent(rawContent: unknown, eventTitle?: strin
   }
 
   if (Array.isArray(raw.giftAccounts)) {
-    res.giftAccounts = raw.giftAccounts
-      .filter((g: unknown): g is Record<string, unknown> => Boolean(g) && typeof g === 'object')
+    res.giftAccounts = accountsWithNumber(raw.giftAccounts)
       .slice(0, 3)
       .map((g: Record<string, unknown>) => ({
         bankName: typeof g.bankName === 'string' ? g.bankName : '',

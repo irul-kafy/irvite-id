@@ -29,8 +29,10 @@ export function endClientSession(response: NextResponse): NextResponse {
   return response;
 }
 
-const reply = (body: unknown, status: number) =>
-  NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+const reply = (body: unknown, status: number) => {
+  const init = { status, headers: { 'Cache-Control': 'no-store' } };
+  return status === 204 ? new NextResponse(null, init) : NextResponse.json(body, init);
+};
 
 /** Browsers name the page a request came from; another website may not send ours. */
 export function refuseOtherSites(request: NextRequest): NextResponse | null {
@@ -53,14 +55,14 @@ interface ApiAnswer {
 /** Calls the API; a network failure becomes a 502 with words for the visitor. */
 export async function callApi(
   path: string,
-  init: { method?: string; token?: string; body?: string } = {},
+  init: { method?: string; token?: string; body?: BodyInit; contentType?: string | null } = {},
 ): Promise<ApiAnswer> {
   try {
     const res = await fetch(`${getInternalApiBaseUrl()}/api/v1/${path}`, {
       method: init.method ?? 'GET',
       headers: {
         ...(init.token ? { Authorization: `Bearer ${init.token}` } : {}),
-        ...(init.body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(init.body === undefined ? {} : { 'Content-Type': init.contentType || 'application/json' }),
       },
       body: init.body,
       cache: 'no-store',
@@ -69,6 +71,16 @@ export async function callApi(
   } catch {
     return { status: 502, data: { message: 'Gagal menghubungi server.' } };
   }
+}
+
+/** Asks the API on behalf of the signed-in client while a page is drawn on the server. */
+export async function fetchAsClient<T>(
+  cookies: { get: (name: string) => { value: string } | undefined },
+  path: string,
+): Promise<{ status: number; data: T }> {
+  const token = cookies.get(TOKEN_COOKIE)?.value;
+  const { status, data } = token ? await callApi(path, { token }) : { status: 401, data: {} };
+  return { status, data: data as T };
 }
 
 /**
@@ -86,8 +98,14 @@ export async function forwardAsClient(
   const token = request.cookies.get(TOKEN_COOKIE)?.value;
   if (!token) return endClientSession(reply({ message: 'Silakan masuk terlebih dahulu.' }, 401));
 
-  const body = isRead ? undefined : await request.text();
-  const { status, data } = await callApi(path, { method: request.method, token, body: body || undefined });
+  // Bytes, not text: the body may be an uploaded photo.
+  const body = isRead ? null : await request.arrayBuffer();
+  const { status, data } = await callApi(path, {
+    method: request.method,
+    token,
+    body: body?.byteLength ? body : undefined,
+    contentType: request.headers.get('content-type'),
+  });
   const ok = status < 400;
   const response = reply(ok ? toBody(data) : data, status);
   if (status === 401) return endClientSession(response);

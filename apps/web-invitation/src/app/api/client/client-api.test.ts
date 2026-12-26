@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { NextRequest } from 'next/server';
-import { GET as clientGet } from './[...path]/route';
+import { DELETE, GET as clientGet, PATCH, POST, PUT } from './[...path]/route';
+import { fetchAsClient } from '@/utils/client-session';
 import { POST as login } from '../client-auth/login/route';
 import { POST as logout } from '../client-auth/logout/route';
 import { GET as me } from '../client-auth/me/route';
@@ -92,6 +93,77 @@ describe('/api/client', () => {
     const res = await list(['events'], req('/api/client/events', { flag: false }));
     assert.equal(res.cookies.get('irvite_client')?.value, '1');
     assert.equal(res.cookies.get('irvite_client')?.httpOnly, undefined);
+  });
+});
+
+describe('fetchAsClient', () => {
+  it('uses the session of the visitor and answers 401 without one', async () => {
+    const cookies = (value?: string) => ({ get: () => (value ? { value } : undefined) });
+    assert.equal((await fetchAsClient(cookies('abc'), 'client/events/ev-1/preview')).status, 200);
+    assert.equal(new Headers(calls[0].init.headers).get('authorization'), 'Bearer abc');
+    calls = [];
+    assert.equal((await fetchAsClient(cookies(), 'client/events/ev-1/preview')).status, 401);
+    assert.equal(calls.length, 0);
+  });
+});
+
+describe('/api/client changes', () => {
+  const change = (handler: typeof clientGet, method: string, init: RequestInit = {}, origin = SITE) =>
+    handler(
+      new NextRequest(`${SITE}/api/client/events/ev-1`, {
+        method,
+        headers: { host: 'irvite.test', origin, cookie: 'irvite_client_token=abc; irvite_client=1', ...init.headers },
+        body: init.body,
+      } as ConstructorParameters<typeof NextRequest>[1]),
+      { params: Promise.resolve({ path: ['events', 'ev-1'] }) },
+    );
+  const all = [[POST, 'POST'], [PATCH, 'PATCH'], [PUT, 'PUT'], [DELETE, 'DELETE']] as const;
+
+  it('passes every kind of change on with its body', async () => {
+    for (const [handler, method] of all) {
+      calls = [];
+      const body = JSON.stringify({ slug: 'rina-budi' });
+      const res = await change(handler, method, { body, headers: { 'content-type': 'application/json' } });
+      assert.equal(res.status, 200, method);
+      assert.equal(calls[0].init.method, method);
+      assert.equal(await new Response(calls[0].init.body).text(), body);
+      assert.equal(new Headers(calls[0].init.headers).get('content-type'), 'application/json');
+      assert.equal(new Headers(calls[0].init.headers).get('authorization'), 'Bearer abc');
+    }
+  });
+
+  it('refuses a change that comes from another website', async () => {
+    for (const [handler, method] of all) {
+      assert.equal((await change(handler, method, { body: '{}' }, 'https://lain.test')).status, 403, method);
+    }
+    assert.equal(calls.length, 0);
+  });
+
+  it('keeps an uploaded file byte for byte', async () => {
+    const bytes = new Uint8Array([0xff, 0xd8, 0x00, 0x80, 0xfe]);
+    const form = new FormData();
+    form.append('slot', 'gallery-1');
+    form.append('file', new File([bytes], 'foto.jpg', { type: 'image/jpeg' }));
+    const sent = new Request(SITE, { method: 'POST', body: form });
+    await change(POST, 'POST', {
+      body: await sent.arrayBuffer(),
+      headers: { 'content-type': sent.headers.get('content-type') ?? '' },
+    });
+    const got = await new Response(calls[0].init.body, { headers: calls[0].init.headers }).formData();
+    assert.equal(got.get('slot'), 'gallery-1');
+    assert.deepEqual(new Uint8Array(await (got.get('file') as File).arrayBuffer()), bytes);
+  });
+
+  it('answers a change that has nothing to say', async () => {
+    globalThis.fetch = (async () => new Response(null, { status: 204 })) as typeof fetch;
+    const res = await change(PATCH, 'PATCH', { body: '{}' });
+    assert.equal(res.status, 204);
+    assert.equal(await res.text(), '');
+  });
+
+  it('sends no body when there is none', async () => {
+    await change(DELETE, 'DELETE');
+    assert.equal(calls[0].init.body, undefined);
   });
 });
 

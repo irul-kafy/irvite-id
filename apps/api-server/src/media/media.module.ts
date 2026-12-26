@@ -16,6 +16,6 @@ import { InvitationsModule } from '../invitations/invitations.module';
     PublicEventMediaController,
   ],
   providers: [MediaService, MediaStorageService, PublicMediaService],
-  exports: [MediaStorageService],
+  exports: [MediaService, MediaStorageService],
 })
 export class MediaModule {}

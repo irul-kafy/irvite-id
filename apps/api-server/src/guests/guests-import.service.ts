@@ -24,11 +24,11 @@ import {
 } from './utils/guest-category';
 import { ConfirmImportDto } from './dto/confirm-import.dto';
 import { ImportReportDto } from './dto/import-report.dto';
-import { resolveOrderMaxGuests } from '../orders/packages';
+import { eventScope, resolveEventGuestLimit } from '../events/event-access';
 import {
   countQuotaGuestsLocked,
   GUEST_WRITE_TX_OPTIONS,
-  lockEventOrderRow,
+  lockEventRow,
 } from './utils/guest-quota-lock';
 
 const IMPORT_CHUNK_SIZE = 200;
@@ -100,26 +100,27 @@ export class GuestsImportService {
     eventId: string,
     currentUserId: string,
     role: Role,
-  ): Promise<void> {
+  ) {
     if (role === Role.STAFF) {
       throw new ForbiddenException(
         'Staff tidak memiliki izin untuk mengimpor data tamu.',
       );
     }
 
-    const where: Prisma.EventWhereInput =
-      role === Role.SUPER_ADMIN
-        ? { id: eventId }
-        : { id: eventId, userId: currentUserId };
-
     const event = await this.prisma.event.findFirst({
-      where,
-      select: { id: true },
+      where: eventScope(eventId, currentUserId, role),
+      select: {
+        id: true,
+        status: true,
+        description: true,
+        clientAccountId: true,
+      },
     });
 
     if (!event) {
       throw new NotFoundException('Event not found');
     }
+    return event;
   }
 
   private async getExistingGuests(
@@ -301,7 +302,11 @@ export class GuestsImportService {
     failedCount: number;
     results: ImportResultItem[];
   }> {
-    await this.assertEventAccessible(eventId, currentUserId, role);
+    const event = await this.assertEventAccessible(
+      eventId,
+      currentUserId,
+      role,
+    );
 
     if (!dto.rows || dto.rows.length === 0) {
       throw new BadRequestException(
@@ -319,9 +324,9 @@ export class GuestsImportService {
     const existingGuests = await this.getExistingGuests(eventId);
     const eventOrder = await this.prisma.order.findUnique({
       where: { eventId },
-      select: { packageCode: true, options: true },
+      select: { packageCode: true, options: true, status: true },
     });
-    const maxGuests = resolveOrderMaxGuests(eventOrder);
+    const maxGuests = resolveEventGuestLimit(event, eventOrder);
     // Same rule as the manual add: walk-ins and crew do not use the quota.
     const existingQuotaCount = existingGuests.filter(
       (g) => !g.isWalkIn && g.category !== 'CREW_VENDOR',
@@ -553,9 +558,9 @@ export class GuestsImportService {
   }
 
   /**
-   * Re-counts the guests that use the quota under the order row lock and
+   * Re-counts the guests that use the quota under the event row lock and
    * rejects when adding `rows` would pass the package cap. No-op when the
-   * package has no cap (no order row to lock either).
+   * event has no cap.
    */
   private async assertImportCapacityUnderLock(
     tx: Prisma.TransactionClient,
@@ -568,7 +573,7 @@ export class GuestsImportService {
     }
     // Crew-only chunks take the lock too: inserting next to a writer that holds
     // locks on the event's guests can deadlock.
-    await lockEventOrderRow(tx, eventId);
+    await lockEventRow(tx, eventId);
     const adding = rows.filter((r) => r.cleanCategory !== 'CREW_VENDOR').length;
     if (adding === 0) {
       return;

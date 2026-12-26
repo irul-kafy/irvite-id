@@ -10,6 +10,7 @@
     "test": "tsx --test \"src/**/*.test.ts\""
   },
   "dependencies": {
+    "@vercel/blob": "^3.0.1",
     "next": "^16.4.3",
     "pricing": "*",
     "qrcode.react": "^4.2.0",

@@ -7,6 +7,7 @@ import {
   galleryMediaPhotos,
   galleryPages,
   galleryPhotosFor,
+  heroPhotoOf,
   gallerySettings,
   isSlideLayout,
   perPage,
@@ -284,5 +285,19 @@ describe('galleryPhotosFor with the event\'s own photos in the studio', () => {
 
   it('shows no sample when the event has no photos', () => {
     assert.deepEqual(galleryPhotosFor({ ...base, mediaPhotos: [] }), []);
+  });
+});
+
+describe('heroPhotoOf', () => {
+  const m = (slot: string, type: string) => ({ slot, type, src: `/${slot}` });
+
+  it('never shows the WhatsApp picture on the invitation itself', () => {
+    assert.equal(heroPhotoOf([m('wa-preview', 'THUMBNAIL')], undefined), undefined);
+    assert.equal(heroPhotoOf([m('wa-preview', 'THUMBNAIL'), m('hero', 'PHOTO')], undefined)?.src, '/hero');
+  });
+
+  it('still takes the main photo, or a thumbnail without one', () => {
+    assert.equal(heroPhotoOf([m('cover', 'THUMBNAIL')], undefined)?.src, '/cover');
+    assert.equal(heroPhotoOf([], { hero: [m('hero', 'PHOTO')] })?.src, '/hero');
   });
 });

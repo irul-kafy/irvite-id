@@ -17,7 +17,13 @@ import {
 } from './media-storage.service';
 import { CreateMediaDto, SLOT_REGEX } from './dto/create-media.dto';
 import { UpdateMediaDto } from './dto/update-media.dto';
-import { Role, MediaType, Prisma } from 'database';
+import { MediaType, Prisma } from 'database';
+import {
+  CLIENT_ACTOR,
+  eventScope,
+  type ActorRole,
+} from '../events/event-access';
+import { assertWritable } from '../events/owned-event';
 import { detectSignature, type SignatureResult } from './media-signature';
 import type { MediaUploadTicketDto } from './dto/media-upload.dto';
 import {
@@ -31,7 +37,19 @@ import {
 } from './media-upload-ticket';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { TYPE_SIZE_LIMITS } from './media.constants';
-import { resolveTemplateDefinition } from '../templates/definitions';
+import {
+  resolveTemplateDefinition,
+  type MediaSlotDefinition,
+} from '../templates/definitions';
+import {
+  addClientMedia,
+  clientSlotOf,
+  explainFileError,
+  orderClientMedia,
+  type NewMedia,
+} from './client-media';
+import { mediaMimeType } from './media-upload-ticket';
+import { openStoredAsset, type StoredAssetFile } from './stored-asset-file';
 import { contentTemplateOf } from '../event-designs/own-design';
 
 @Injectable()
@@ -46,19 +64,15 @@ export class MediaService {
   private async assertEventAccessible(
     eventId: string,
     currentUserId: string,
-    role: Role,
+    role: ActorRole,
   ) {
-    // Same tenant scope as events/guests: only SUPER_ADMIN crosses owners;
-    // ADMIN may touch media of events they own (event.userId).
-    const where: Prisma.EventWhereInput =
-      role === Role.SUPER_ADMIN
-        ? { id: eventId }
-        : { id: eventId, userId: currentUserId };
-
     const event = await this.prisma.event.findFirst({
-      where,
+      where: eventScope(eventId, currentUserId, role),
       select: {
         id: true,
+        status: true,
+        eventDate: true,
+        activeUntil: true,
         template: {
           select: {
             themeCode: true,
@@ -75,7 +89,7 @@ export class MediaService {
     return event;
   }
 
-  private safeSelect(): Prisma.MediaSelect {
+  private safeSelect() {
     return {
       id: true,
       eventId: true,
@@ -83,7 +97,7 @@ export class MediaService {
       type: true,
       order: true,
       createdAt: true,
-    };
+    } satisfies Prisma.MediaSelect;
   }
 
   private async resolveFallbackBuffer(
@@ -127,7 +141,7 @@ export class MediaService {
     eventId: string,
     mediaId: string,
     userId: string,
-    role: Role,
+    role: ActorRole,
   ) {
     await this.assertEventAccessible(eventId, userId, role);
 
@@ -186,6 +200,84 @@ export class MediaService {
         throw new NotFoundException('Image not found');
       }
       throw error;
+    }
+  }
+
+  /** Any file of the event, for its owner; guests may not be able to see it yet. */
+  async openFile(
+    eventId: string,
+    mediaId: string,
+    actorId: string,
+    role: ActorRole,
+  ): Promise<StoredAssetFile> {
+    await this.assertEventAccessible(eventId, actorId, role);
+    const media = await this.prisma.media.findFirst({
+      where: { id: mediaId, eventId },
+      select: { url: true },
+    });
+    if (!media) throw new NotFoundException('Berkas tidak ditemukan.');
+    const file = {
+      storageKey: media.url,
+      mimeType: mediaMimeType(media.url) ?? 'application/octet-stream',
+    };
+    const open = () =>
+      openStoredAsset(this.storageService, file, 'Berkas tidak ditemukan.');
+    try {
+      return await open();
+    } catch (error) {
+      // Old invitations keep a copy in the database; finding it also restores the file.
+      if (
+        !(error instanceof NotFoundException) ||
+        !(await this.resolveFallbackBuffer(eventId, media.url))
+      ) {
+        throw error;
+      }
+      return open();
+    }
+  }
+
+  /** Puts files of a client in the given order. */
+  async reorder(
+    eventId: string,
+    mediaIds: string[],
+    clientId: string,
+  ): Promise<void> {
+    await this.prisma.$transaction((tx) =>
+      orderClientMedia(tx, eventId, clientId, mediaIds),
+    );
+  }
+
+  private async clientSlot(
+    event: Parameters<typeof contentTemplateOf>[1],
+    file: { slot?: string; type: MediaType; size: number },
+  ) {
+    return clientSlotOf(
+      file,
+      resolveTemplateDefinition(await contentTemplateOf(this.prisma, event)),
+    );
+  }
+
+  private async addForClient(
+    eventId: string,
+    clientId: string,
+    slot: MediaSlotDefinition,
+    file: NewMedia,
+  ) {
+    const { media, replaced } = await this.prisma.$transaction((tx) =>
+      addClientMedia(tx, eventId, clientId, slot, file, this.safeSelect()),
+    );
+    for (const key of replaced) await this.deleteStoredFile(key);
+    return media;
+  }
+
+  private async deleteStoredFile(key: string): Promise<void> {
+    try {
+      await this.storageService.deleteFile(key);
+    } catch (error: unknown) {
+      this.logger.error(
+        `Failed to delete physical media file ${key} after DB deletion`,
+        error instanceof Error ? error.stack : String(error),
+      );
     }
   }
 
@@ -285,6 +377,17 @@ export class MediaService {
     return signature;
   }
 
+  /** Runs a file check; a client gets its refusal in the words of the form. */
+  private checkFile<T>(role: ActorRole, type: MediaType, check: () => T): T {
+    try {
+      return check();
+    } catch (error) {
+      throw role === CLIENT_ACTOR
+        ? explainFileError(error, TYPE_SIZE_LIMITS[type])
+        : error;
+    }
+  }
+
   private uploadTicketSecret(): string {
     const secret = process.env.TEMPLATE_UPLOAD_TICKET_SECRET?.trim() ?? '';
     if (secret.length < MIN_MEDIA_TICKET_SECRET_LENGTH) {
@@ -303,7 +406,7 @@ export class MediaService {
     eventId: string,
     dto: MediaUploadTicketDto,
     currentUserId: string,
-    role: Role,
+    role: ActorRole,
   ): Promise<
     | { mode: 'direct' }
     | { mode: 'blob'; storageKey: string; clientToken: string; ticket: string }
@@ -313,22 +416,32 @@ export class MediaService {
       currentUserId,
       role,
     );
+    if (role === CLIENT_ACTOR) {
+      assertWritable(event);
+      await this.clientSlot(event, dto);
+    }
     if (!this.storageService.blobEnabled) return { mode: 'direct' };
     const secret = this.uploadTicketSecret();
 
     const contentType = dto.contentType.trim().toLowerCase();
-    const extension = mediaExtension(dto.type, contentType);
-    if (!extension) {
-      throw new BadRequestException(
-        `File type ${contentType} does not match requested MediaType ${dto.type}`,
-      );
-    }
-    if (dto.size > TYPE_SIZE_LIMITS[dto.type]) {
-      throw new PayloadTooLargeException(
-        `File exceeds size limit for ${dto.type}`,
-      );
-    }
-    const slot = await this.resolveUploadSlot(event, dto, dto.size);
+    const extension = this.checkFile(role, dto.type, () => {
+      const known = mediaExtension(dto.type, contentType);
+      if (!known) {
+        throw new BadRequestException(
+          `File type ${contentType} does not match requested MediaType ${dto.type}`,
+        );
+      }
+      if (dto.size > TYPE_SIZE_LIMITS[dto.type]) {
+        throw new PayloadTooLargeException(
+          `File exceeds size limit for ${dto.type}`,
+        );
+      }
+      return known;
+    });
+    const slot =
+      role === CLIENT_ACTOR
+        ? (await this.clientSlot(event, dto)).key
+        : await this.resolveUploadSlot(event, dto, dto.size);
 
     const storageKey = this.storageService.generateKey(extension);
     const clientToken = await this.storageService.createClientUploadToken(
@@ -355,7 +468,7 @@ export class MediaService {
     eventId: string,
     ticket: string,
     currentUserId: string,
-    role: Role,
+    role: ActorRole,
   ) {
     const event = await this.assertEventAccessible(
       eventId,
@@ -383,11 +496,21 @@ export class MediaService {
         claims.storageKey,
         64,
       );
-      if (size === 0) throw new BadRequestException('File is empty');
-      const signature = this.assertFileMatchesType(header, claims.type, size);
-      if (signature.mime !== claims.contentType) {
-        throw new BadRequestException(
-          'Uploaded file content does not match its declared type',
+      this.checkFile(role, claims.type, () => {
+        if (size === 0) throw new BadRequestException('File is empty');
+        const signature = this.assertFileMatchesType(header, claims.type, size);
+        if (signature.mime !== claims.contentType) {
+          throw new BadRequestException(
+            'Uploaded file content does not match its declared type',
+          );
+        }
+      });
+      if (role === CLIENT_ACTOR) {
+        return await this.addForClient(
+          eventId,
+          currentUserId,
+          await this.clientSlot(event, { ...claims, size }),
+          { id, slot: claims.slot, url: claims.storageKey, type: claims.type },
         );
       }
       const slot = await this.resolveUploadSlot(event, claims, size);
@@ -425,13 +548,17 @@ export class MediaService {
     dto: CreateMediaDto,
     file: Express.Multer.File,
     currentUserId: string,
-    role: Role,
+    role: ActorRole,
   ) {
     const event = await this.assertEventAccessible(
       eventId,
       currentUserId,
       role,
     );
+
+    if (role === CLIENT_ACTOR) {
+      return this.createForClient(event, dto, file, currentUserId);
+    }
 
     if (file.size === 0) {
       throw new BadRequestException('File is empty');
@@ -479,11 +606,39 @@ export class MediaService {
     }
   }
 
+  private async createForClient(
+    event: Awaited<ReturnType<MediaService['assertEventAccessible']>>,
+    dto: CreateMediaDto,
+    file: Express.Multer.File,
+    clientId: string,
+  ) {
+    assertWritable(event);
+    const role = CLIENT_ACTOR;
+    const { type } = dto;
+    const slot = await this.clientSlot(event, { ...dto, size: file.size });
+    const { extension } = this.checkFile(role, type, () =>
+      this.assertFileMatchesType(file.buffer, type, file.size),
+    );
+
+    const url = this.storageService.generateKey(extension);
+    await this.storageService.writeFile(url, file.buffer);
+    try {
+      return await this.addForClient(event.id, clientId, slot, {
+        slot: slot.key,
+        url,
+        type,
+      });
+    } catch (error) {
+      await this.deleteStoredFile(url);
+      throw error;
+    }
+  }
+
   async findAll(
     eventId: string,
     query: PaginationQueryDto,
     currentUserId: string,
-    role: Role,
+    role: ActorRole,
   ) {
     await this.assertEventAccessible(eventId, currentUserId, role);
 
@@ -524,7 +679,7 @@ export class MediaService {
     eventId: string,
     mediaId: string,
     currentUserId: string,
-    role: Role,
+    role: ActorRole,
   ) {
     await this.assertEventAccessible(eventId, currentUserId, role);
 
@@ -548,7 +703,7 @@ export class MediaService {
     mediaId: string,
     dto: UpdateMediaDto,
     currentUserId: string,
-    role: Role,
+    role: ActorRole,
   ) {
     const event = await this.assertEventAccessible(
       eventId,
@@ -672,9 +827,14 @@ export class MediaService {
     eventId: string,
     mediaId: string,
     currentUserId: string,
-    role: Role,
+    role: ActorRole,
   ) {
-    await this.assertEventAccessible(eventId, currentUserId, role);
+    const event = await this.assertEventAccessible(
+      eventId,
+      currentUserId,
+      role,
+    );
+    if (role === CLIENT_ACTOR) assertWritable(event);
 
     const media = await this.prisma.media.findFirst({
       where: {
@@ -709,13 +869,6 @@ export class MediaService {
     }
 
     // 2. AFTER DB delete succeeds, delete physical file
-    try {
-      await this.storageService.deleteFile(key);
-    } catch (error: unknown) {
-      this.logger.error(
-        `Failed to delete physical media file ${key} after DB deletion`,
-        error instanceof Error ? error.stack : String(error),
-      );
-    }
+    await this.deleteStoredFile(key);
   }
 }

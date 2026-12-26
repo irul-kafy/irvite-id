@@ -272,7 +272,7 @@ export default function SekarKedatonRenderer({
                 {content.partnerOneFullName && (
                   <p className={s.partnerFullName}>{content.partnerOneFullName}</p>
                 )}
-                <p className={s.parents}>{content.partnerOneFamily}</p>
+                {content.partnerOneFamily && <p className={s.parents}>{content.partnerOneFamily}</p>}
                 <Kawung />
               </article>
               {heroSrc && (
@@ -300,7 +300,7 @@ export default function SekarKedatonRenderer({
                 {content.partnerTwoFullName && (
                   <p className={s.partnerFullName}>{content.partnerTwoFullName}</p>
                 )}
-                <p className={s.parents}>{content.partnerTwoFamily}</p>
+                {content.partnerTwoFamily && <p className={s.parents}>{content.partnerTwoFamily}</p>}
                 <Kawung />
               </article>
             </div>

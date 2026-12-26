@@ -1026,6 +1026,38 @@ export function applyClientCustomizationToFixture(
 /**
  * Builds the schema-compliant payload for POST /events/public/draft according to the template's themeCode.
  */
+/**
+ * Empties every detail that is still the sample of the demo. On a real invitation a guest
+ * would believe it: go to that place, or send money to that account.
+ */
+function withoutSampleDetails(
+  state: ClientCustomizationState,
+  sample: ClientCustomizationState,
+): ClientCustomizationState {
+  const own = (value: string, sampleValue: string) =>
+    value.trim() === sampleValue.trim() ? '' : value;
+  const sampleNumbers = sample.giftAccounts.map((g) => g.accountNumber.trim());
+  return {
+    ...state,
+    partnerOneFullName: own(state.partnerOneFullName, sample.partnerOneFullName),
+    partnerTwoFullName: own(state.partnerTwoFullName, sample.partnerTwoFullName),
+    partnerOneFamily: own(state.partnerOneFamily, sample.partnerOneFamily),
+    partnerTwoFamily: own(state.partnerTwoFamily, sample.partnerTwoFamily),
+    // A ceremony at the sample place has no place yet, whatever its date says.
+    ceremonies: state.ceremonies.flatMap((c) => {
+      const isSample = (key: 'venue' | 'address' | 'mapsUrl') =>
+        sample.ceremonies.some((s) => (s[key] ?? '').trim() === (c[key] ?? '').trim());
+      const address = isSample('address') ? '' : c.address;
+      if (isSample('venue') && !address?.trim()) return [];
+      return [{ ...c, address, mapsUrl: isSample('mapsUrl') ? '' : c.mapsUrl }];
+    }),
+    giftAccounts: state.giftAccounts.filter((g) => !sampleNumbers.includes(g.accountNumber.trim())),
+    stories: state.stories.filter(
+      (s) => !sample.stories.some((t) => t.title === s.title && t.description === s.description),
+    ),
+  };
+}
+
 export function buildDraftSubmissionPayload(params: {
   themeCode: string;
   clientName: string;
@@ -1034,6 +1066,8 @@ export function buildDraftSubmissionPayload(params: {
   packageCode?: SelectablePackageCode | 'UNSELECTED';
   options?: OrderPricingOptionsInput;
   state: ClientCustomizationState;
+  /** What the demo started with: whatever is still the same is left out. */
+  sample?: ClientCustomizationState;
 }) {
   const {
     themeCode,
@@ -1042,8 +1076,9 @@ export function buildDraftSubmissionPayload(params: {
     clientNotes,
     packageCode,
     options,
-    state,
+    sample,
   } = params;
+  const state = sample ? withoutSampleDetails(params.state, sample) : params.state;
   const upperTheme = normalizeThemeKey(themeCode);
 
   const p1 = state.partnerOneName.trim() || 'Mempelai Wanita';
@@ -1093,8 +1128,8 @@ export function buildDraftSubmissionPayload(params: {
   const content: Record<string, unknown> = {
     partnerOneName: p1,
     partnerTwoName: p2,
-    partnerOneFullName: state.partnerOneFullName.trim() || p1,
-    partnerTwoFullName: state.partnerTwoFullName.trim() || p2,
+    partnerOneFullName: state.partnerOneFullName.trim() || (sample ? undefined : p1),
+    partnerTwoFullName: state.partnerTwoFullName.trim() || (sample ? undefined : p2),
     partnerOneFamily: state.partnerOneFamily.trim(),
     partnerTwoFamily: state.partnerTwoFamily.trim(),
     timeZone: state.timeZone,
@@ -1193,8 +1228,11 @@ export function buildDraftSubmissionPayload(params: {
       : state.timeZone === 'Asia/Jayapura'
         ? '+09:00'
         : '+07:00';
+  const chosenDay = params.state.ceremonies[0]?.startDateTime?.slice(0, 10) ?? '';
   const eventDate =
-    firstCeremony?.startDateTime &&
+    sample && !firstCeremony && /^\d{4}-\d{2}-\d{2}$/.test(chosenDay)
+      ? chosenDay
+      : firstCeremony?.startDateTime &&
       !isNaN(Date.parse(firstCeremony.startDateTime))
       ? `${firstCeremony.startDateTime.slice(0, 16)}:00${tzOffset}`
       : new Date(Date.now() + 90 * 86400000).toISOString();
@@ -1202,7 +1240,7 @@ export function buildDraftSubmissionPayload(params: {
   const locationDetails =
     [firstCeremony?.venue?.trim(), firstCeremony?.address?.trim()]
       .filter(Boolean)
-      .join(', ') || 'Lokasi Acara';
+      .join(', ') || (sample ? '' : 'Lokasi Acara');
 
   const resolvedPackageCode =
     packageCode && isSelectablePackageCode(packageCode)
@@ -1248,6 +1286,8 @@ export function buildWhatsappOrderUrl(params: {
   options?: OrderPricingOptionsInput;
   saved?: boolean;
   state: ClientCustomizationState;
+  /** As in buildDraftSubmissionPayload: a sample place is not the place of the wedding. */
+  sample?: ClientCustomizationState;
 }): string {
   const isSaved = params.saved !== false;
   const configuredPhone = params.adminPhone
@@ -1256,9 +1296,12 @@ export function buildWhatsappOrderUrl(params: {
 
   const p1 = params.state.partnerOneName.trim() || 'Mempelai Wanita';
   const p2 = params.state.partnerTwoName.trim() || 'Mempelai Pria';
-  const firstCeremony = params.state.ceremonies[0];
-  const dateStr = firstCeremony?.startDateTime
-    ? firstCeremony.startDateTime.replace('T', ' Pukul ')
+  const [firstCeremony] = (
+    params.sample ? withoutSampleDetails(params.state, params.sample) : params.state
+  ).ceremonies;
+  const start = (firstCeremony ?? params.state.ceremonies[0])?.startDateTime;
+  const dateStr = start
+    ? start.replace('T', ' Pukul ')
     : '-';
   const venueStr = firstCeremony?.venue || '-';
   const upperTheme = normalizeThemeKey(params.themeCode);

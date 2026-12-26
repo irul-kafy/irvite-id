@@ -96,7 +96,9 @@ export function resolveOgImageUrl(
       'bride',
     ];
 
-    let chosen = mediaList.find(
+    let chosen = mediaList.find((m) => m.slot === 'wa-preview');
+
+    chosen ??= mediaList.find(
       (m) =>
         m.slot &&
         preferredSlots.includes(m.slot.toLowerCase()) &&

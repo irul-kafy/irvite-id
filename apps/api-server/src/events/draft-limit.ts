@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import type { Prisma } from 'database';
 
-/** Invitations a client may keep before one of them is paid or cancelled. */
+/** Invitations of their own making a client may keep before one is paid or cancelled. */
 export const MAX_INACTIVE_EVENTS = 5;
 
 /**
@@ -16,7 +16,7 @@ export async function assertDraftLimit(
   await tx.$queryRaw`SELECT id FROM client_accounts WHERE id = ${clientAccountId} FOR UPDATE`;
   const inactive = await tx.$queryRaw<
     unknown[]
-  >`SELECT e.id FROM events e JOIN orders o ON o.event_id = e.id WHERE e.client_account_id = ${clientAccountId} AND e.status = 'DRAFT' AND o.status IN ('DRAFT', 'AWAITING_PAYMENT') FOR UPDATE`;
+  >`SELECT e.id FROM events e LEFT JOIN orders o ON o.event_id = e.id WHERE e.client_account_id = ${clientAccountId} AND e.status = 'DRAFT' AND e.description LIKE '[PENGAJUAN KLIEN%' AND (o.id IS NULL OR o.status IN ('DRAFT', 'AWAITING_PAYMENT')) FOR UPDATE`;
   if (inactive.length >= MAX_INACTIVE_EVENTS) {
     throw new BadRequestException({
       statusCode: 400,

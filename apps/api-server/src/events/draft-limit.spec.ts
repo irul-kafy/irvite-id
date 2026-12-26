@@ -40,4 +40,13 @@ describe('the limit of invitations that are not active yet', () => {
     expect(statements[0]).toMatch(/FROM client_accounts[\s\S]*FOR UPDATE/);
     expect(statements[1]).toMatch(/FROM events[\s\S]*FOR UPDATE/);
   });
+
+  it('counts drafts without an order, but not what the team made or a cancelled order', async () => {
+    const { tx, statements } = setup(0);
+    await assertDraftLimit(tx, 'client-1');
+    expect(statements[1]).toContain('LEFT JOIN orders');
+    expect(statements[1]).toContain('o.id IS NULL');
+    expect(statements[1]).toContain("e.description LIKE '[PENGAJUAN KLIEN%'");
+    expect(statements[1]).not.toContain('CANCELLED');
+  });
 });

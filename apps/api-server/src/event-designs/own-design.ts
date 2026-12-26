@@ -32,6 +32,17 @@ export async function contentTemplateOf(
     : null;
 }
 
+/** Whether guests would see a design: every template has one, an own design must be live. */
+export async function isDesignLive(
+  prisma: DesignReader,
+  event: { id: string; templateId: string | null },
+): Promise<boolean> {
+  return (
+    event.templateId !== null ||
+    hasDesign(prisma, { eventId: event.id, status: 'PUBLISHED' })
+  );
+}
+
 /** Guests of an event without a template would get an empty page until its design is live. */
 export async function assertEventPublishable(
   prisma: DesignReader,

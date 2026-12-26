@@ -431,6 +431,8 @@ export class OrdersService {
     });
 
     await recordActivitySafely(this.activityLogs, {
+      actorUserId: actor?.userId ?? actor?.id,
+      actorRole: actor?.role,
       action: 'ORDER_CREATE',
       entityType: 'Order',
       entityId: createdOrder.id,
@@ -725,6 +727,8 @@ export class OrdersService {
     });
 
     await recordActivitySafely(this.activityLogs, {
+      actorUserId: actor?.userId ?? actor?.id,
+      actorRole: actor?.role,
       action: 'ORDER_UPDATE',
       entityType: 'Order',
       entityId: updated.id,

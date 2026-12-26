@@ -50,7 +50,7 @@ describe('ClientPortalService', () => {
   };
   let mockTx: { $queryRaw: jest.Mock; guest: unknown };
 
-  /** Rows the locked guest read returns; every other raw query is the order lock. */
+  /** Rows the locked guest read returns; every other raw query is the event lock. */
   const setLockedGuestCount = (count: number) =>
     mockTx.$queryRaw.mockImplementation((sql: TemplateStringsArray) =>
       Promise.resolve(
@@ -655,7 +655,7 @@ describe('ClientPortalService', () => {
       expect(created.id).toBe('g-51');
     });
 
-    it('counts and inserts under the order row lock in one transaction when the event has a package quota (P20)', async () => {
+    it('counts and inserts under the event row lock in one transaction when the event has a package quota (P20)', async () => {
       prisma.event.findUnique.mockResolvedValue({
         ...mockEvent,
         order: {
@@ -698,7 +698,7 @@ describe('ClientPortalService', () => {
         ([sql]: [TemplateStringsArray]) => sql.join('?'),
       );
       expect(statements).toEqual([
-        expect.stringMatching(/FROM orders .*FOR UPDATE$/s),
+        expect.stringMatching(/FROM events .*FOR UPDATE$/s),
         expect.stringMatching(/FROM guests .*FOR UPDATE$/s),
       ]);
       // Only the early check may use a plain count: inside the transaction it
@@ -817,6 +817,40 @@ describe('ClientPortalService', () => {
       ).rejects.toThrow(ConflictException);
     });
 
+    it('keeps a draft writable after its estimated date', async () => {
+      const longAgo = new Date(Date.now() - 400 * 24 * 60 * 60 * 1000);
+      prisma.event.findUnique.mockResolvedValue({
+        ...mockEvent,
+        status: 'DRAFT',
+        eventDate: longAgo,
+        activeUntil: null,
+      });
+      await expect(
+        service.addGuest(mockEvent.id, storedClientKey, {
+          name: 'Tamu',
+          category: 'SALAH',
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('stops a trial invitation at 50 guests, whatever package was chosen', async () => {
+      prisma.event.findUnique.mockResolvedValue({
+        ...mockEvent,
+        status: 'DRAFT',
+        description: '[PENGAJUAN KLIEN #IRV-000001]',
+        clientAccountId: 'client-1',
+        order: {
+          status: 'AWAITING_PAYMENT',
+          packageCode: 'SIGNATURE',
+          options: { entitlements: { maxGuests: 300 } },
+        },
+      });
+      prisma.guest.count.mockResolvedValue(50);
+      await expect(
+        service.addGuest(mockEvent.id, storedClientKey, { name: 'Ke-51' }),
+      ).rejects.toThrow('Aktifkan undangan untuk menambah tamu.');
+    });
+
     it('validates Guest.category enum and blocks duplicate phone number per event in client portal', async () => {
       prisma.event.findUnique.mockResolvedValue(mockEvent);
 
@@ -882,7 +916,7 @@ describe('ClientPortalService', () => {
         expect(prisma.guest.update).not.toHaveBeenCalled();
       });
 
-      it('takes the last slot by locking the order, counting, then updating in one transaction', async () => {
+      it('takes the last slot by locking the event, counting, then updating in one transaction', async () => {
         setLockedGuestCount(49);
 
         const updated = await service.updateGuest(
@@ -902,7 +936,7 @@ describe('ClientPortalService', () => {
           ([sql]: [TemplateStringsArray]) => sql.join('?'),
         );
         expect(statements).toEqual([
-          expect.stringMatching(/FROM orders .*FOR UPDATE$/s),
+          expect.stringMatching(/FROM events .*FOR UPDATE$/s),
           expect.stringMatching(/FROM guests .*FOR UPDATE$/s),
         ]);
         // A plain count would read the snapshot from before the lock on TiDB.

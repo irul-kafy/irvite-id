@@ -5,6 +5,8 @@ export interface RoyalVelvetCeremonyItem {
   venue: string;
   address?: string;
   mapsUrl?: string;
+  /** The time is not known yet: show the date alone. */
+  dateOnly?: boolean;
 }
 
 export interface RoyalVelvetStoryItem {

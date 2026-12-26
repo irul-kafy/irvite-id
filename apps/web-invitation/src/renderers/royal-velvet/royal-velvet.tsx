@@ -74,12 +74,14 @@ export function RoyalVelvetRenderer({
         data.event?.title,
         data.event?.eventDate,
         data.event?.locationDetails,
+        isPreview,
       ),
     [
       data.event?.content,
       data.event?.title,
       data.event?.eventDate,
       data.event?.locationDetails,
+      isPreview,
     ],
   );
 
@@ -193,7 +195,9 @@ export function RoyalVelvetRenderer({
             })
             : 'Baru saja'),
       }))
-      : DEFAULT_WISHES;
+      : isPreview
+        ? DEFAULT_WISHES
+        : [];
 
   const [wishes, setWishes] = useState<WishItem[]>(initialWishItems);
   const [formName, setFormName] = useState(data.guest?.name || '');
@@ -571,10 +575,14 @@ export function RoyalVelvetRenderer({
                 <p className={styles.coupleFullnameTitle}>
                   {content.partnerOneFullName}
                 </p>
-                <div className={styles.goldDividerLine} />
-                <p className="text-sm text-[#D2C2B0] leading-relaxed">
-                  {content.partnerOneFamily}
-                </p>
+                {content.partnerOneFamily && (
+                  <>
+                    <div className={styles.goldDividerLine} />
+                    <p className="text-sm text-[#D2C2B0] leading-relaxed">
+                      {content.partnerOneFamily}
+                    </p>
+                  </>
+                )}
               </article>
 
               {/* The Groom */}
@@ -599,10 +607,14 @@ export function RoyalVelvetRenderer({
                 <p className={styles.coupleFullnameTitle}>
                   {content.partnerTwoFullName}
                 </p>
-                <div className={styles.goldDividerLine} />
-                <p className="text-sm text-[#D2C2B0] leading-relaxed">
-                  {content.partnerTwoFamily}
-                </p>
+                {content.partnerTwoFamily && (
+                  <>
+                    <div className={styles.goldDividerLine} />
+                    <p className="text-sm text-[#D2C2B0] leading-relaxed">
+                      {content.partnerTwoFamily}
+                    </p>
+                  </>
+                )}
               </article>
             </div>
           </div>
@@ -698,19 +710,21 @@ export function RoyalVelvetRenderer({
                       {formatTanggalIndo(cer.startDateTime)}
                     </p>
                     <p className="text-sm text-[#E5C88E] mb-5">
-                      {formatJamIndo(cer.startDateTime)}
+                      {cer.dateOnly ? '' : formatJamIndo(cer.startDateTime)}
                     </p>
 
-                    <div className="bg-[#14080B]/65 border border-[#E5C88E]/30 rounded-xl p-4 mb-6">
-                      <p className="font-serif text-lg font-bold text-white mb-1">
-                        {cer.venue}
-                      </p>
-                      {cer.address && (
-                        <p className="text-xs sm:text-sm text-[#D2C2B0] leading-relaxed">
-                          {cer.address}
+                    {(cer.venue || cer.address) && (
+                      <div className="bg-[#14080B]/65 border border-[#E5C88E]/30 rounded-xl p-4 mb-6">
+                        <p className="font-serif text-lg font-bold text-white mb-1">
+                          {cer.venue}
                         </p>
-                      )}
-                    </div>
+                        {cer.address && (
+                          <p className="text-xs sm:text-sm text-[#D2C2B0] leading-relaxed">
+                            {cer.address}
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mt-4">
@@ -728,19 +742,21 @@ export function RoyalVelvetRenderer({
                         <span>Buka Google Maps</span>
                       </a>
                     )}
-                    <AddToCalendarButton
-                      event={{
-                        title: `${cer.title} - ${content.partnerOneName} & ${content.partnerTwoName}`,
-                        startDateTime: cer.startDateTime,
-                        endDateTime: cer.endDateTime,
-                        venue: cer.venue,
-                        address: cer.address,
-                        description: `Pernikahan ${content.partnerOneName} & ${content.partnerTwoName}. Merupakan kehormatan bagi kami atas kehadiran dan doa restu Anda.`,
-                        url: canonicalUrl || undefined,
-                        timeZone: content.timeZone,
-                      }}
-                      theme="royal-velvet"
-                    />
+                    {!cer.dateOnly && (
+                      <AddToCalendarButton
+                        event={{
+                          title: `${cer.title} - ${content.partnerOneName} & ${content.partnerTwoName}`,
+                          startDateTime: cer.startDateTime,
+                          endDateTime: cer.endDateTime,
+                          venue: cer.venue,
+                          address: cer.address,
+                          description: `Pernikahan ${content.partnerOneName} & ${content.partnerTwoName}. Merupakan kehormatan bagi kami atas kehadiran dan doa restu Anda.`,
+                          url: canonicalUrl || undefined,
+                          timeZone: content.timeZone,
+                        }}
+                        theme="royal-velvet"
+                      />
+                    )}
                   </div>
                 </article>
               ))}

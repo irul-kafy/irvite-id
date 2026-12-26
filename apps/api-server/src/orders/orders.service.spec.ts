@@ -1082,6 +1082,31 @@ describe('OrdersService', () => {
       );
     });
 
+    it('says which admin changed an order', async () => {
+      const record = jest.fn().mockResolvedValue(undefined);
+      const svc = await buildWithRecord(record);
+      prisma.order.findFirst.mockResolvedValue({
+        ...mockOrder,
+        status: OrderStatus.AWAITING_PAYMENT,
+      });
+      prisma.event.update.mockResolvedValue({ ...mockEvent });
+      prisma.order.update.mockResolvedValue({ ...mockOrder });
+
+      await svc.updateOrder(
+        'ord-123',
+        { status: OrderStatus.PAID },
+        { id: 'admin-1', role: Role.SUPER_ADMIN },
+      );
+
+      expect(record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'ORDER_UPDATE',
+          actorUserId: 'admin-1',
+          actorRole: Role.SUPER_ADMIN,
+        }),
+      );
+    });
+
     it('expireEventsCron waits for the audit write and survives a failing logger', async () => {
       const record = jest.fn().mockRejectedValue(new Error('db down'));
       const svc = await buildWithRecord(record);

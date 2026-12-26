@@ -65,7 +65,7 @@ import {
   type OpenPopup,
 } from '../blocks/interaction-handlers';
 import { FOCUSABLE_SELECTOR, focusAfterToggle } from '../blocks/popup-sheet';
-import { defaultGalleryMedia, galleryMediaPhotos, galleryPhotosFor, gallerySettings } from '../blocks/gallery-model';
+import { defaultGalleryMedia, galleryMediaPhotos, galleryPhotosFor, gallerySettings, heroPhotoOf } from '../blocks/gallery-model';
 import { readGiftAccounts } from '../blocks/gift-accounts';
 import { LazyVideo } from '../blocks/LazyVideo';
 import { fontWeightCss, textStyleCss } from '../blocks/text-style';
@@ -917,7 +917,7 @@ export default function GenericTheme({
 
   // Extract audio and hero photo from media list / slots
   const audioMedia = media?.find((m) => m.type === 'AUDIO');
-  const heroSlotPhoto = mediaBySlot?.hero?.[0] || media?.find((m) => m.slot === 'hero' || m.type === 'THUMBNAIL');
+  const heroSlotPhoto = heroPhotoOf(media, mediaBySlot);
   const templateAssets = template?.assets ?? [];
   const templateBackground = templateAssets.find((asset) => asset.slot === 'background');
   const templateMusic = templateAssets.find((asset) => asset.slot === 'music');

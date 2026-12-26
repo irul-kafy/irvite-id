@@ -17,10 +17,21 @@ import { CreateEventDto } from './dto/create-event.dto';
 import {
   CreatePublicDraftDto,
   PUBLIC_DRAFT_MAX_STORED_PHOTOS,
+  type PublicDraftPhotoInput,
 } from './dto/create-public-draft.dto';
 import { assertDraftLimit } from './draft-limit';
+import { stripUnsafeTextChars } from './unsafe-text';
+import { CLIENT_ACTOR, CLIENT_DRAFT_NOTE, eventScope } from './event-access';
+import { notFound, ownerMediaSrc } from './owned-event';
+import {
+  EVENT_TEXT_LENGTH,
+  firstCeremony,
+  parseEventDate,
+} from './event-schedule';
+import type { CreateClientEventDto } from '../client-events/dto/create-client-event.dto';
 import {
   buildOrderPricingSnapshot,
+  calculateActiveUntil,
   isOrderQrCheckInEnabled,
   loadMasterPricingConfigFromPrisma,
 } from '../orders/packages';
@@ -66,19 +77,42 @@ export function stripPublicDraftTag(title: string | null | undefined): string {
 export function publicEventDescription(
   description: string | null | undefined,
 ): string | null {
-  if (!description || /\[PENGAJUAN KLIEN\s*#/i.test(description)) return null;
+  if (!description || /\[PENGAJUAN KLIEN\s*[#\]]/i.test(description))
+    return null;
   return description;
 }
 
-/**
- * Single-line text from the unauthenticated public draft: drop HTML angle
- * brackets and control characters (defense in depth against stored XSS in
- * admin print views), then trim.
- */
-// eslint-disable-next-line no-control-regex
-const UNSAFE_TEXT_CHARS = /[<>\u0000-\u001F\u007F]/g;
-const stripUnsafeTextChars = (value: string): string =>
-  value.replace(UNSAFE_TEXT_CHARS, '').trim();
+/** What a guest page is made of. */
+const PUBLIC_VIEW_SELECT = {
+  id: true,
+  title: true,
+  description: true,
+  eventDate: true,
+  activeUntil: true,
+  locationDetails: true,
+  content: true,
+  status: true,
+  slug: true,
+  templateVersionId: true,
+  templateVersion: {
+    select: {
+      id: true,
+      versionNo: true,
+      config: true,
+    },
+  },
+  template: {
+    select: {
+      themeCode: true,
+      renderer: true,
+      config: true,
+      assets: {
+        select: { id: true, slot: true, mimeType: true, order: true },
+        orderBy: [{ slot: 'asc' }, { order: 'asc' }],
+      },
+    },
+  },
+} satisfies Prisma.EventSelect;
 
 @Injectable()
 export class EventsService {
@@ -136,9 +170,7 @@ export class EventsService {
     return template;
   }
 
-  private async resolveLatestPublishedTemplateVersionId(
-    templateId: string,
-  ): Promise<string | null> {
+  async latestPublishedVersionId(templateId: string): Promise<string | null> {
     const latestVersion = await this.prisma.templateVersion.findFirst({
       where: {
         templateId,
@@ -167,7 +199,7 @@ export class EventsService {
         );
       }
       contentTemplate = template;
-      pinnedTemplateVersionId = await this.resolveLatestPublishedTemplateVersionId(
+      pinnedTemplateVersionId = await this.latestPublishedVersionId(
         createEventDto.templateId,
       );
     }
@@ -584,6 +616,8 @@ export class EventsService {
         title: true,
         status: true,
         templateId: true,
+        eventDate: true,
+        activeUntil: true,
         content: true,
         template: {
           select: {
@@ -591,6 +625,7 @@ export class EventsService {
             renderer: true,
           },
         },
+        order: { select: { packageCode: true } },
       },
     });
 
@@ -657,7 +692,7 @@ export class EventsService {
           );
         }
         activeTemplate = newTemplate;
-        nextTemplateVersionId = await this.resolveLatestPublishedTemplateVersionId(
+        nextTemplateVersionId = await this.latestPublishedVersionId(
           updateEventDto.templateId,
         );
       } else {
@@ -691,6 +726,20 @@ export class EventsService {
     }
     if (safeUpdateData.eventDate) {
       dataToUpdate.eventDate = new Date(safeUpdateData.eventDate);
+    }
+    // A draft made by a client has no active period until it is published.
+    if (
+      updateEventDto.status === 'PUBLISHED' &&
+      existingEvent.order &&
+      !existingEvent.activeUntil &&
+      !safeUpdateData.activeUntil
+    ) {
+      dataToUpdate.activeUntil = calculateActiveUntil(
+        safeUpdateData.eventDate
+          ? new Date(safeUpdateData.eventDate)
+          : existingEvent.eventDate,
+        existingEvent.order.packageCode,
+      );
     }
 
     const existingContentObj =
@@ -873,36 +922,7 @@ export class EventsService {
 
     const event = await this.prisma.event.findUnique({
       where: { slug },
-      select: {
-        id: true,
-        title: true,
-        description: true,
-        eventDate: true,
-        activeUntil: true,
-        locationDetails: true,
-        content: true,
-        status: true,
-        slug: true,
-        templateVersionId: true,
-        templateVersion: {
-          select: {
-            id: true,
-            versionNo: true,
-            config: true,
-          },
-        },
-        template: {
-          select: {
-            themeCode: true,
-            renderer: true,
-            config: true,
-            assets: {
-              select: { id: true, slot: true, mimeType: true, order: true },
-              orderBy: [{ slot: 'asc' }, { order: 'asc' }],
-            },
-          },
-        },
-      },
+      select: PUBLIC_VIEW_SELECT,
     });
 
     if (!event) {
@@ -919,7 +939,28 @@ export class EventsService {
     if (isPublicInvitationExpired(event.eventDate, now, event.activeUntil)) {
       throw new NotFoundException('Event not found');
     }
+    return this.publicView(
+      event,
+      (mediaId) => `/events/public/${slug}/media/${mediaId}`,
+    );
+  }
 
+  /** The page guests will see, for its owner, also while it is a draft. */
+  async resolveOwnerPreview(eventId: string, clientId: string) {
+    const event = await this.prisma.event.findFirst({
+      where: eventScope(eventId, clientId, CLIENT_ACTOR),
+      select: PUBLIC_VIEW_SELECT,
+    });
+    if (!event) throw notFound();
+    return this.publicView(event, (mediaId) =>
+      ownerMediaSrc(event.id, mediaId),
+    );
+  }
+
+  private async publicView(
+    event: Prisma.EventGetPayload<{ select: typeof PUBLIC_VIEW_SELECT }>,
+    mediaSrc: (mediaId: string) => string,
+  ) {
     // Fetch public medias
     const medias = await this.prisma.media.findMany({
       where: { eventId: event.id },
@@ -937,7 +978,7 @@ export class EventsService {
       type: m.type,
       slot: m.slot,
       order: m.order,
-      src: `/events/public/${slug}/media/${m.id}`,
+      src: mediaSrc(m.id),
     }));
 
     const mediaBySlot: Record<string, typeof mediaDescriptors> = {};
@@ -1611,8 +1652,12 @@ export class EventsService {
     return sanitized;
   }
 
-  async createPublicDraft(dto: CreatePublicDraftDto, clientAccountId: string) {
-    let normalizedThemeCode = (dto.themeCode || '')
+  /** The template and the validated content of an invitation a client makes. */
+  private async prepareClientDraft(
+    themeCode: string,
+    content: Record<string, unknown> | undefined,
+  ) {
+    let normalizedThemeCode = (themeCode || '')
       .trim()
       .toUpperCase()
       .replace(/-/g, '_');
@@ -1640,8 +1685,9 @@ export class EventsService {
       );
     }
 
-    const pinnedTemplateVersionId =
-      await this.resolveLatestPublishedTemplateVersionId(template.id);
+    const pinnedTemplateVersionId = await this.latestPublishedVersionId(
+      template.id,
+    );
 
     const adminUser =
       (await this.prisma.user.findFirst({
@@ -1658,10 +1704,7 @@ export class EventsService {
       throw new BadRequestException('Sistem belum memiliki akun Super Admin.');
     }
 
-    const sanitizedContent = this.sanitizeClientDraftContent(
-      dto.content,
-      template,
-    );
+    const sanitizedContent = this.sanitizeClientDraftContent(content, template);
     const validatedContent = validateEventContent(sanitizedContent, template);
     const contentWithClientKey = {
       ...(validatedContent &&
@@ -1684,162 +1727,128 @@ export class EventsService {
         ? sanitizedContent.partnerTwoName.trim()
         : 'Pasangan';
     const refHex = crypto.randomBytes(3).toString('hex').toUpperCase();
-    const referenceCode = `IRV-${refHex}`;
 
     const slugBase = `${p1}-${p2}`
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '')
       .slice(0, 40);
-    const slug = `${slugBase || 'undangan'}-${refHex.toLowerCase()}`;
 
-    const parsedDate =
-      dto.eventDate && !isNaN(Date.parse(dto.eventDate))
-        ? new Date(dto.eventDate)
-        : new Date(Date.now() + 90 * 86400000);
-
-    const clientNameClean = (dto.clientName || 'Klien IRVITE')
-      .trim()
-      .slice(0, 120);
-    const clientWaClean = (dto.clientWhatsapp || '-').trim().slice(0, 40);
-    const clientNotesClean = (dto.clientNotes || '').trim().slice(0, 1000);
-
-    const descriptionLines = [
-      `[PENGAJUAN KLIEN #${referenceCode}]`,
-      `Pemesan: ${clientNameClean}`,
-      `WhatsApp: ${clientWaClean}`,
-      `Template: ${template.name} (${template.themeCode})`,
-    ];
-    if (clientNotesClean) {
-      descriptionLines.push(`Catatan Klien: ${clientNotesClean}`);
-    }
-
-    const ceremoniesList = Array.isArray(sanitizedContent.ceremonies)
-      ? (sanitizedContent.ceremonies as Array<Record<string, unknown>>)
-      : [];
-    const firstVenue =
-      typeof ceremoniesList[0]?.venue === 'string'
-        ? ceremoniesList[0].venue
-        : '';
-    const firstAddress =
-      typeof ceremoniesList[0]?.address === 'string'
-        ? ceremoniesList[0].address
-        : '';
-    const resolvedLocation =
-      (dto.locationDetails && dto.locationDetails.trim()) ||
-      [firstVenue, firstAddress].filter(Boolean).join(', ') ||
-      'Lokasi Acara Klien';
-
-    const activeUntil = new Date(
-      parsedDate.getTime() + 180 * 24 * 60 * 60 * 1000,
-    );
-
-    let pricingSnapshot: ReturnType<typeof buildOrderPricingSnapshot>;
-    let masterConfig: Awaited<
-      ReturnType<typeof loadMasterPricingConfigFromPrisma>
-    >;
-    try {
-      masterConfig = await loadMasterPricingConfigFromPrisma(this.prisma, {
-        strict: true,
-      });
-    } catch (pricingLoadErr) {
-      throw new ServiceUnavailableException(
-        `Gagal memproses pesanan: konfigurasi harga master tidak dapat dibaca (${pricingLoadErr instanceof Error ? pricingLoadErr.message : String(pricingLoadErr)})`,
-      );
-    }
-    try {
-      pricingSnapshot = buildOrderPricingSnapshot(
-        dto.packageCode,
-        dto.options,
-        null,
-        masterConfig,
-      );
-    } catch (pricingErr) {
-      throw new BadRequestException(
-        `Konfigurasi paket tidak valid: ${pricingErr instanceof Error ? pricingErr.message : String(pricingErr)}`,
-      );
-    }
-
-    let newEvent: {
-      id: string;
-      slug: string;
-      title: string;
-      status: string;
+    return {
+      template,
+      templateVersionId: pinnedTemplateVersionId,
+      userId: adminUser.id,
+      content: contentWithClientKey,
+      title: `Pernikahan ${p1} & ${p2}`,
+      slug: `${slugBase || 'undangan'}-${refHex.toLowerCase()}`,
+      refHex,
     };
+  }
+
+  /**
+   * Stores the draft of a client, within their limit of inactive invitations.
+   * It has no active period yet: that starts when it is paid or published.
+   */
+  private async storeClientDraft(
+    draft: Awaited<ReturnType<EventsService['prepareClientDraft']>>,
+    details: {
+      clientAccountId: string;
+      title: string;
+      description: string;
+      eventDate: Date;
+      locationDetails: string | null;
+    },
+    order?: Omit<Prisma.OrderUncheckedCreateInput, 'eventId'>,
+  ) {
+    const { template, templateVersionId } = draft;
     const isStudioTemplate = template.renderer === 'GENERIC';
-    const draftTxOptions = isStudioTemplate
-      ? DESIGN_COPY_TX_OPTIONS
-      : undefined;
-    try {
-      newEvent = await this.prisma.$transaction(async (tx) => {
-        await assertDraftLimit(tx, clientAccountId);
+    return this.prisma.$transaction(
+      async (tx) => {
+        await assertDraftLimit(tx, details.clientAccountId);
         if (isStudioTemplate) await lockTemplateRow(tx, template.id);
         const createdEvent = await tx.event.create({
           data: {
-            userId: adminUser.id,
-            clientAccountId,
+            ...details,
+            userId: draft.userId,
             templateId: template.id,
-            templateVersionId: pinnedTemplateVersionId,
-            title: `Pernikahan ${p1} & ${p2} (Draf Klien #${referenceCode})`,
-            slug,
-            description: descriptionLines.join('\n'),
-            eventDate: parsedDate,
-            activeUntil,
-            locationDetails: resolvedLocation.slice(0, 255),
-            content: contentWithClientKey,
+            templateVersionId,
+            slug: draft.slug,
+            activeUntil: null,
+            content: draft.content,
             status: EVENT_STATUS.DRAFT,
           },
           select: this.selectSafeEvent(),
         });
-
-        await tx.order.create({
-          data: {
-            eventId: createdEvent.id,
-            referenceCode,
-            clientAccountId,
-            clientName: clientNameClean,
-            clientWhatsapp: clientWaClean,
-            packageCode: pricingSnapshot.packageCode,
-            priceAmount: pricingSnapshot.priceAmount,
-            pricingVersion: pricingSnapshot.pricingVersion,
-            options:
-              pricingSnapshot.options as unknown as Prisma.InputJsonValue,
-            status: 'DRAFT',
-            notes: clientNotesClean || null,
-          },
-        });
-
+        if (order) {
+          await tx.order.create({
+            data: { ...order, eventId: createdEvent.id },
+          });
+        }
         if (isStudioTemplate) {
           await copyTemplateDesignToEvent(tx, {
             eventId: createdEvent.id,
             templateId: template.id,
-            templateVersionId: pinnedTemplateVersionId,
+            templateVersionId,
           });
         }
-
         return createdEvent;
-      }, draftTxOptions);
-    } catch (txErr) {
-      if (txErr instanceof BadRequestException) {
-        throw txErr;
+      },
+      isStudioTemplate ? DESIGN_COPY_TX_OPTIONS : undefined,
+    );
+  }
+
+  /** An invitation without an order: the client fills it in first and orders later. */
+  async createClientInvitation(
+    dto: CreateClientEventDto,
+    clientAccountId: string,
+  ) {
+    const content: Record<string, unknown> = { ...dto.content };
+    for (const key of ['partnerOneName', 'partnerTwoName'] as const) {
+      const name = dto[key] ?? content[key];
+      if (typeof name !== 'string' || !stripUnsafeTextChars(name)) {
+        throw new BadRequestException('Isi nama kedua mempelai dulu.');
       }
-      this.logger.error(
-        `Failed to create atomic public draft event+order (${referenceCode}): ${txErr instanceof Error ? txErr.message : String(txErr)}`,
-      );
+      content[key] = name;
+    }
+    const draft = await this.prepareClientDraft(dto.themeCode, content);
+    if (draft.template.renderer === 'GENERIC') {
       throw new BadRequestException(
-        `Gagal menyimpan draf dan pesanan ke server: ${txErr instanceof Error ? txErr.message : 'Terjadi kesalahan transaksi database.'}`,
+        'Desain ini belum bisa dipakai di sini. Pilih desain lain.',
       );
     }
+    const schedule = firstCeremony(draft.content);
+    if (!schedule && !dto.eventDate) {
+      throw new BadRequestException('Isi tanggal acara dulu.');
+    }
+    const event = await this.storeClientDraft(draft, {
+      clientAccountId,
+      title: draft.title,
+      description: CLIENT_DRAFT_NOTE,
+      eventDate: schedule?.eventDate ?? parseEventDate(dto.eventDate ?? ''),
+      locationDetails:
+        schedule?.locationDetails ||
+        dto.locationDetails?.trim().slice(0, EVENT_TEXT_LENGTH) ||
+        null,
+    });
+    return {
+      id: event.id,
+      slug: event.slug,
+      ...(await this.saveDraftPhotos(event.id, draft.template, dto.photos)),
+    };
+  }
 
-    // Save optional compressed client preview photos into event media slots via MediaStorageService + Media table (no base64 in Event.content)
-    const submittedPhotosCount = Array.isArray(dto.photos)
-      ? dto.photos.length
-      : 0;
+  /** Stores the photos a client sent along, as far as the template has a place for them. */
+  private async saveDraftPhotos(
+    eventId: string,
+    template: TemplateRef,
+    photos: PublicDraftPhotoInput[] | undefined,
+  ) {
+    const submittedPhotosCount = Array.isArray(photos) ? photos.length : 0;
     let savedPhotosCount = 0;
     const slotCounts = new Map<string, number>();
     const definition = resolveTemplateDefinition(template);
-    if (definition && Array.isArray(dto.photos) && dto.photos.length > 0) {
-      const photosToProcess = dto.photos.slice(0, PUBLIC_DRAFT_MAX_STORED_PHOTOS);
+    if (definition && Array.isArray(photos) && photos.length > 0) {
+      const photosToProcess = photos.slice(0, PUBLIC_DRAFT_MAX_STORED_PHOTOS);
       for (let i = 0; i < photosToProcess.length; i++) {
         const photoInput = photosToProcess[i];
         if (
@@ -1893,7 +1902,7 @@ export class EventsService {
           await this.mediaStorageService.writeFile(key, buffer);
           await this.prisma.media.create({
             data: {
-              eventId: newEvent.id,
+              eventId: eventId,
               slot: slotKey,
               url: key,
               type: MediaType.PHOTO,
@@ -1907,7 +1916,7 @@ export class EventsService {
           savedPhotosCount++;
         } catch (err) {
           this.logger.warn(
-            `Failed to persist client draft photo for event ${newEvent.id}: ${err instanceof Error ? err.message : String(err)}`,
+            `Failed to persist client draft photo for event ${eventId}: ${err instanceof Error ? err.message : String(err)}`,
           );
         }
       }
@@ -1916,6 +1925,126 @@ export class EventsService {
     const droppedPhotosCount = Math.max(
       0,
       submittedPhotosCount - savedPhotosCount,
+    );
+    return { savedPhotosCount, droppedPhotosCount };
+  }
+
+  async createPublicDraft(dto: CreatePublicDraftDto, clientAccountId: string) {
+    const draft = await this.prepareClientDraft(dto.themeCode, dto.content);
+    const { template } = draft;
+    const sanitizedContent: Record<string, unknown> = draft.content;
+    const referenceCode = `IRV-${draft.refHex}`;
+
+    const parsedDate =
+      dto.eventDate && !isNaN(Date.parse(dto.eventDate))
+        ? new Date(dto.eventDate)
+        : new Date(Date.now() + 90 * 86400000);
+
+    const clientNameClean = (dto.clientName || 'Klien IRVITE')
+      .trim()
+      .slice(0, 120);
+    const clientWaClean = (dto.clientWhatsapp || '-').trim().slice(0, 40);
+    const clientNotesClean = (dto.clientNotes || '').trim().slice(0, 1000);
+
+    const descriptionLines = [
+      `[PENGAJUAN KLIEN #${referenceCode}]`,
+      `Pemesan: ${clientNameClean}`,
+      `WhatsApp: ${clientWaClean}`,
+      `Template: ${template.name} (${template.themeCode})`,
+    ];
+    if (clientNotesClean) {
+      descriptionLines.push(`Catatan Klien: ${clientNotesClean}`);
+    }
+
+    const ceremoniesList = Array.isArray(sanitizedContent.ceremonies)
+      ? (sanitizedContent.ceremonies as Array<Record<string, unknown>>)
+      : [];
+    const firstVenue =
+      typeof ceremoniesList[0]?.venue === 'string'
+        ? ceremoniesList[0].venue
+        : '';
+    const firstAddress =
+      typeof ceremoniesList[0]?.address === 'string'
+        ? ceremoniesList[0].address
+        : '';
+    const resolvedLocation =
+      (dto.locationDetails && dto.locationDetails.trim()) ||
+      [firstVenue, firstAddress].filter(Boolean).join(', ') ||
+      null;
+
+    let pricingSnapshot: ReturnType<typeof buildOrderPricingSnapshot>;
+    let masterConfig: Awaited<
+      ReturnType<typeof loadMasterPricingConfigFromPrisma>
+    >;
+    try {
+      masterConfig = await loadMasterPricingConfigFromPrisma(this.prisma, {
+        strict: true,
+      });
+    } catch (pricingLoadErr) {
+      throw new ServiceUnavailableException(
+        `Gagal memproses pesanan: konfigurasi harga master tidak dapat dibaca (${pricingLoadErr instanceof Error ? pricingLoadErr.message : String(pricingLoadErr)})`,
+      );
+    }
+    try {
+      pricingSnapshot = buildOrderPricingSnapshot(
+        dto.packageCode,
+        dto.options,
+        null,
+        masterConfig,
+      );
+    } catch (pricingErr) {
+      throw new BadRequestException(
+        `Konfigurasi paket tidak valid: ${pricingErr instanceof Error ? pricingErr.message : String(pricingErr)}`,
+      );
+    }
+
+    let newEvent: {
+      id: string;
+      slug: string;
+      title: string;
+      status: string;
+    };
+    try {
+      newEvent = await this.storeClientDraft(
+        draft,
+        {
+          clientAccountId,
+          title: `${draft.title} (Draf Klien #${referenceCode})`,
+          // The full notes are on the order.
+          description: descriptionLines.join('\n').slice(0, EVENT_TEXT_LENGTH),
+          eventDate: parsedDate,
+          locationDetails:
+            resolvedLocation?.slice(0, EVENT_TEXT_LENGTH) ?? null,
+        },
+        {
+          referenceCode,
+          clientAccountId,
+          clientName: clientNameClean,
+          clientWhatsapp: clientWaClean,
+          packageCode: pricingSnapshot.packageCode,
+          priceAmount: pricingSnapshot.priceAmount,
+          pricingVersion: pricingSnapshot.pricingVersion,
+          options: pricingSnapshot.options as unknown as Prisma.InputJsonValue,
+          status: 'DRAFT',
+          notes: clientNotesClean || null,
+        },
+      );
+    } catch (txErr) {
+      if (txErr instanceof BadRequestException) {
+        throw txErr;
+      }
+      this.logger.error(
+        `Failed to create atomic public draft event+order (${referenceCode}): ${txErr instanceof Error ? txErr.message : String(txErr)}`,
+      );
+      throw new BadRequestException(
+        `Gagal menyimpan draf dan pesanan ke server: ${txErr instanceof Error ? txErr.message : 'Terjadi kesalahan transaksi database.'}`,
+      );
+    }
+
+    const { savedPhotosCount, droppedPhotosCount } = await this.saveDraftPhotos(
+      newEvent.id,
+      template,
+      dto.photos,
     );
 
     return {

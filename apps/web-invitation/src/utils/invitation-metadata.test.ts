@@ -82,6 +82,17 @@ test('invitation-metadata: resolveOgImageUrl', async (t) => {
     );
   });
 
+  await t.test('prefers the picture the owner chose for WhatsApp', () => {
+    const mediaList = [
+      { slot: 'hero', src: '/events/public/a/media/hero', type: 'PHOTO' },
+      { slot: 'wa-preview', src: '/events/public/a/media/wa', type: 'PHOTO' },
+    ];
+    assert.equal(
+      resolveOgImageUrl(mediaList, 'aetheria', 'https://example.com'),
+      'https://example.com/api-proxy/events/public/a/media/wa',
+    );
+  });
+
   await t.test('skips audio and video even if in hero slot', () => {
     const mediaList = [
       { slot: 'hero', src: '/video.mp4', type: 'VIDEO' },

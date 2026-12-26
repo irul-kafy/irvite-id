@@ -1,5 +1,7 @@
 import type { PublicMediaDescriptor } from '../../types/public-invitation';
+import { BRIDE, CEREMONY_TITLE, GROOM, accountsWithNumber, ceremonyPlace, eventClock } from '../event-facts';
 import type {
+  RoyalVelvetCeremonyItem,
   RoyalVelvetContent,
   RoyalVelvetMedia,
   RoyalVelvetStoryItem,
@@ -47,16 +49,48 @@ function toShortNickname(rawName: string, fallback: string): string {
   return words[0];
 }
 
+/** The ceremonies as the couple filled them in, or one card with the date and place of the invitation. */
+function realCeremonies(
+  rows: unknown[],
+  eventDate: string,
+  eventLocation: string,
+  timeZone: string,
+): RoyalVelvetCeremonyItem[] {
+  const filled = rows.filter(
+    (row): row is Record<string, unknown> => Boolean(row) && typeof row === 'object',
+  );
+  const dateOnly = !eventClock(eventDate, timeZone);
+  if (filled.length === 0) {
+    return [
+      { title: CEREMONY_TITLE, startDateTime: eventDate, venue: eventLocation, dateOnly },
+    ];
+  }
+  return filled.map((row, index) => {
+    const start = asString(row.startDateTime, asString(row.dateTime));
+    return {
+      title: asString(row.title, CEREMONY_TITLE),
+      startDateTime: start || eventDate,
+      endDateTime: asString(row.endDateTime) || undefined,
+      ...ceremonyPlace(row, index, eventLocation),
+      mapsUrl: asString(row.mapsUrl) || undefined,
+      dateOnly: !start && dateOnly,
+    };
+  });
+}
+
 export function adaptRoyalVelvetContent(
-  rawContent?: unknown,
-  eventTitle?: string,
-  eventDate?: string | Date | null,
-  locationDetails?: string | null,
+  rawContent: unknown,
+  eventTitle: string | undefined,
+  eventDate: string | Date | null | undefined,
+  locationDetails: string | null | undefined,
+  isPreview: boolean,
 ): RoyalVelvetContent {
   const c =
     rawContent && typeof rawContent === 'object' && !Array.isArray(rawContent)
       ? (rawContent as Record<string, unknown>)
       : {};
+  /** Details of the demo couple are for the demo; on a real invitation a guest would take them for facts. */
+  const sample = (value: string, real = '') => (isPreview ? value : real);
 
   let rawP1 = asString(c.partnerOneName, '');
   let rawP2 = asString(c.partnerTwoName, '');
@@ -71,15 +105,15 @@ export function adaptRoyalVelvetContent(
     }
   }
 
-  if (!rawP1) rawP1 = 'Citra';
-  if (!rawP2) rawP2 = 'Galih';
+  if (!rawP1) rawP1 = sample('Citra', BRIDE);
+  if (!rawP2) rawP2 = sample('Galih', GROOM);
 
-  const partnerOneName = toShortNickname(rawP1, 'Citra');
-  const partnerTwoName = toShortNickname(rawP2, 'Galih');
+  const partnerOneName = toShortNickname(rawP1, rawP1);
+  const partnerTwoName = toShortNickname(rawP2, rawP2);
 
   const partnerOneFullName = asString(
     c.partnerOneFullName,
-    partnerOneName !== 'Citra'
+    !isPreview || partnerOneName !== 'Citra'
       ? rawP1
       : rawP1.length > partnerOneName.length
         ? rawP1
@@ -87,7 +121,7 @@ export function adaptRoyalVelvetContent(
   );
   const partnerTwoFullName = asString(
     c.partnerTwoFullName,
-    partnerTwoName !== 'Galih'
+    !isPreview || partnerTwoName !== 'Galih'
       ? rawP2
       : rawP2.length > partnerTwoName.length
         ? rawP2
@@ -98,14 +132,14 @@ export function adaptRoyalVelvetContent(
     c.partnerOneFamily,
     asString(
       c.partnerOneParents,
-      'Putri Pertama dari Bpk. Ir. H. Hendra Wijaya & Ibu Hj. Ratna Ningrum',
+      sample('Putri Pertama dari Bpk. Ir. H. Hendra Wijaya & Ibu Hj. Ratna Ningrum'),
     ),
   );
   const partnerTwoFamily = asString(
     c.partnerTwoFamily,
     asString(
       c.partnerTwoParents,
-      'Putra Kedua dari Bpk. Drs. H. Suryo Prakoso & Ibu Hj. Dewi Sartika',
+      sample('Putra Kedua dari Bpk. Drs. H. Suryo Prakoso & Ibu Hj. Dewi Sartika'),
     ),
   );
 
@@ -144,7 +178,10 @@ export function adaptRoyalVelvetContent(
     ),
   );
 
-  const prayerSource = asString(c.prayerSource, 'Surah Ar-Rum: 21');
+  const prayerSource = asString(
+    c.prayerSource,
+    asString(c.quote, asString(c.statement)) ? sample('Surah Ar-Rum: 21') : 'Surah Ar-Rum: 21',
+  );
 
   const closingMessage = asString(
     c.closingMessage,
@@ -166,8 +203,9 @@ export function adaptRoyalVelvetContent(
   const fallbackLocation = asString(locationDetails, '');
 
   const rawCeremonies = Array.isArray(c.ceremonies) ? c.ceremonies : [];
-  const ceremonies =
-    rawCeremonies.length > 0
+  const ceremonies = !isPreview
+    ? realCeremonies(rawCeremonies, rawEventDateIso, fallbackLocation, timeZone)
+    : rawCeremonies.length > 0
       ? rawCeremonies
           .filter(
             (item): item is Record<string, unknown> =>
@@ -241,8 +279,16 @@ export function adaptRoyalVelvetContent(
   );
 
   const rawGifts = Array.isArray(c.giftAccounts) ? c.giftAccounts : [];
-  const giftAccounts =
-    rawGifts.length > 0
+  const giftAccounts = !isPreview
+    ? accountsWithNumber(rawGifts).map((item) => ({
+        bankName: asString(item.bankName, 'Rekening'),
+        accountNumber: asString(item.accountNumber),
+        accountHolder: asString(
+          item.accountHolder,
+          asString(item.accountHolderName, `${partnerOneName} & ${partnerTwoName}`),
+        ),
+      }))
+    : rawGifts.length > 0
       ? rawGifts
           .filter(
             (item): item is Record<string, unknown> =>
@@ -282,15 +328,17 @@ export function adaptRoyalVelvetContent(
               Boolean(item) && typeof item === 'object',
           )
           .map((item) => ({
-            year: asString(item.year, asString(item.date, '2022')),
-            title: asString(item.title, 'Simfoni Pertemuan Pertama'),
+            year: asString(item.year, asString(item.date, sample('2022'))),
+            title: asString(item.title, sample('Simfoni Pertemuan Pertama', 'Kisah kami')),
             description: asString(
               item.description,
               asString(item.content, ''),
             ),
             date: asString(item.date, ''),
           }))
-      : [
+      : !isPreview
+        ? []
+        : [
           {
             year: '2022',
             title: 'Simfoni Pertemuan Pertama',

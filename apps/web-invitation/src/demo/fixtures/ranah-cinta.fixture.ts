@@ -4,7 +4,7 @@ export const RANAH_CINTA_DEMO_FIXTURE: RendererData = {
   event: {
     title: 'Pernikahan Salma & Fadli — Ranah Cinta',
     description: 'Undangan Pernikahan Adat Minangkabau Salma Putri Maharani & Fadli Aditya Pratama',
-    eventDate: '2026-11-22T08:00:00+07:00',
+    eventDate: '2027-11-21T08:00:00+07:00',
     locationDetails: 'Balairung Keluarga, Padang, Sumatera Barat',
     content: {
       _schemaVersion: 1,
@@ -26,16 +26,16 @@ export const RANAH_CINTA_DEMO_FIXTURE: RendererData = {
       ceremonies: [
         {
           title: 'Akad Nikah',
-          startDateTime: '2026-11-22T08:00',
-          endDateTime: '2026-11-22T10:00',
+          startDateTime: '2027-11-21T08:00',
+          endDateTime: '2027-11-21T10:00',
           venue: 'Balairung Keluarga',
           address: 'Padang, Sumatera Barat',
           mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Padang%2C+Sumatera+Barat',
         },
         {
           title: 'Resepsi',
-          startDateTime: '2026-11-22T11:00',
-          endDateTime: '2026-11-22T14:00',
+          startDateTime: '2027-11-21T11:00',
+          endDateTime: '2027-11-21T14:00',
           venue: 'Balairung Keluarga',
           address: 'Padang, Sumatera Barat',
           mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Padang%2C+Sumatera+Barat',

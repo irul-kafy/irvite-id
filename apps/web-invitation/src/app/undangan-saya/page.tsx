@@ -45,7 +45,7 @@ export default function MyInvitationsPage() {
       active="invitations"
       action={
         state.phase === 'ready' && state.events.length > 0 ? (
-          <Link href="/templates" className="ca-btn ca-btn--primary">
+          <Link href="/undangan-saya/baru" className="ca-btn ca-btn--primary">
             Buat undangan
           </Link>
         ) : null

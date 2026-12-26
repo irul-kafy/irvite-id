@@ -45,11 +45,13 @@ function InvitationCard({ item }: { item: ClientEventItem }) {
       {item.isLive && item.activeUntil ? (
         <p className="ca-card__note">Aktif sampai {longDate(item.activeUntil)}</p>
       ) : null}
-      {item.isLive || item.managePath ? (
         <div className="ca-card__actions">
+          <Link href={`/undangan-saya/${item.id}`} className="ca-btn ca-btn--primary">
+            Atur undangan
+          </Link>
           {/* Plain links: both pages live outside this area and load their own data */}
           {item.managePath ? (
-            <a href={item.managePath} className="ca-btn ca-btn--primary">
+            <a href={item.managePath} className="ca-btn">
               Kelola tamu
             </a>
           ) : null}
@@ -59,7 +61,6 @@ function InvitationCard({ item }: { item: ClientEventItem }) {
             </a>
           ) : null}
         </div>
-      ) : null}
     </li>
   );
 }
@@ -124,8 +125,8 @@ export function MyInvitationsView({ state, onSignIn, onRetry, onDeleteDraft }: M
       ) : (
         <section className="ca-panel">
           <h2>Belum ada undangan</h2>
-          <p>Pilih template, isi data Anda, lalu kirim pesanan. Undangannya akan tampil di sini.</p>
-          <Link href="/templates" className="ca-btn ca-btn--primary">
+          <p>Isi nama dan tanggal, pilih desain, lalu lengkapi isinya. Gratis sampai Anda mengaktifkannya.</p>
+          <Link href="/undangan-saya/baru" className="ca-btn ca-btn--primary">
             Buat undangan
           </Link>
         </section>
