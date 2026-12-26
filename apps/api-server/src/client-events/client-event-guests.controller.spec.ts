@@ -229,12 +229,100 @@ describe('client/events guest & wish routes', () => {
     );
   });
 
-  it('returns 404 when the event belongs to another client', async () => {
-    portalService.getPortalData.mockRejectedValueOnce(
-      new NotFoundException('Event tidak ditemukan'),
-    );
-    await send('get', `/${EVENT}/guests`).expect(404);
-  });
+  it.each(clientRoutesOf(ClientEventGuestsController))(
+    '$method $path returns 404 when the event belongs to another client',
+    async ({ method, path }) => {
+      const notFound = new NotFoundException('Event tidak ditemukan');
+      const mocks = [
+        portalService.getPortalData,
+        portalService.addGuest,
+        portalService.updateGuest,
+        portalService.deleteGuest,
+        portalService.setGuestWaStatus,
+        portalService.deleteWish,
+        guestsImportService.previewFile,
+        guestsImportService.confirmImport,
+        guestsImportService.assertEventAccessible,
+        guestsService.exportGuests,
+        attendanceService.getClientLiveAttendance,
+      ];
+      mocks.forEach((m) => m.mockRejectedValueOnce(notFound));
+
+      try {
+        const req = request(app.getHttpServer() as App)
+          [method.toLowerCase() as 'get'](path)
+          .set('Authorization', 'Bearer good');
+
+        if (method === 'POST' && path.endsWith('/guests')) {
+          await req.send({ name: 'Budi' }).expect(404);
+        } else if (method === 'PATCH' && path.includes('/guests/')) {
+          await req.send({ name: 'Budi' }).expect(404);
+        } else if (method === 'POST' && path.endsWith('/wa-status')) {
+          await req.send({ isSent: true }).expect(404);
+        } else if (method === 'POST' && path.endsWith('/import/file/preview')) {
+          await req
+            .attach('file', Buffer.from('Nama Tamu\nBudi'), 'tamu.csv')
+            .expect(404);
+        } else if (method === 'POST' && path.endsWith('/import/confirm')) {
+          await req
+            .send({ rows: [{ sourceRow: 2, name: 'Budi' }] })
+            .expect(404);
+        } else {
+          await req.expect(404);
+        }
+      } finally {
+        // Restore default implementations by clearing queued once rejections.
+        portalService.getPortalData.mockReset().mockResolvedValue({
+          event: { id: EVENT },
+          guests: [],
+          wishes: [],
+        });
+        portalService.addGuest
+          .mockReset()
+          .mockResolvedValue({ id: GUEST, name: 'Budi' });
+        portalService.updateGuest
+          .mockReset()
+          .mockResolvedValue({ id: GUEST, name: 'Budi Santoso' });
+        portalService.deleteGuest
+          .mockReset()
+          .mockResolvedValue({ success: true, id: GUEST });
+        portalService.setGuestWaStatus.mockReset().mockResolvedValue({
+          success: true,
+          guestId: GUEST,
+          isWaSent: true,
+        });
+        portalService.deleteWish
+          .mockReset()
+          .mockResolvedValue({ success: true });
+        guestsImportService.previewFile
+          .mockReset()
+          .mockResolvedValue({ totalRows: 1, validRows: 1, rows: [] });
+        guestsImportService.confirmImport.mockReset().mockResolvedValue({
+          importedCount: 1,
+          failedCount: 0,
+          results: [],
+        });
+        guestsImportService.assertEventAccessible
+          .mockReset()
+          .mockResolvedValue({ id: EVENT });
+        guestsService.exportGuests.mockReset().mockResolvedValue({
+          buffer: Buffer.from('xlsx-export'),
+          filename: 'data_tamu.xlsx',
+          contentType:
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        });
+        attendanceService.getClientLiveAttendance
+          .mockReset()
+          .mockResolvedValue({
+            event: { id: EVENT },
+            summary: { totalGuests: 2, checkedInGuests: 1 },
+            categories: [],
+            recentCheckIns: [],
+            guests: [],
+          });
+      }
+    },
+  );
 
   it('rejects non-UUID ids with 400', async () => {
     await send('get', '/not-a-uuid/guests').expect(400);
