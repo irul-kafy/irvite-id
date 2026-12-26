@@ -73,6 +73,16 @@ export async function callApi(
   }
 }
 
+/** Asks the API on behalf of the signed-in client while a page is drawn on the server. */
+export async function fetchAsClient<T>(
+  cookies: { get: (name: string) => { value: string } | undefined },
+  path: string,
+): Promise<{ status: number; data: T }> {
+  const token = cookies.get(TOKEN_COOKIE)?.value;
+  const { status, data } = token ? await callApi(path, { token }) : { status: 401, data: {} };
+  return { status, data: data as T };
+}
+
 /**
  * Passes a request of the signed-in client on to the API. Only a 401 ends the
  * session: an API problem must not sign anybody out.

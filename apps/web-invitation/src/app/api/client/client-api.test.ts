@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { NextRequest } from 'next/server';
 import { DELETE, GET as clientGet, PATCH, POST, PUT } from './[...path]/route';
+import { fetchAsClient } from '@/utils/client-session';
 import { POST as login } from '../client-auth/login/route';
 import { POST as logout } from '../client-auth/logout/route';
 import { GET as me } from '../client-auth/me/route';
@@ -92,6 +93,17 @@ describe('/api/client', () => {
     const res = await list(['events'], req('/api/client/events', { flag: false }));
     assert.equal(res.cookies.get('irvite_client')?.value, '1');
     assert.equal(res.cookies.get('irvite_client')?.httpOnly, undefined);
+  });
+});
+
+describe('fetchAsClient', () => {
+  it('uses the session of the visitor and answers 401 without one', async () => {
+    const cookies = (value?: string) => ({ get: () => (value ? { value } : undefined) });
+    assert.equal((await fetchAsClient(cookies('abc'), 'client/events/ev-1/preview')).status, 200);
+    assert.equal(new Headers(calls[0].init.headers).get('authorization'), 'Bearer abc');
+    calls = [];
+    assert.equal((await fetchAsClient(cookies(), 'client/events/ev-1/preview')).status, 401);
+    assert.equal(calls.length, 0);
   });
 });
 

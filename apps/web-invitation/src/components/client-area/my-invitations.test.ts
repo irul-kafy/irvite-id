@@ -93,6 +93,10 @@ describe('Undangan Saya', () => {
     assert.ok(!html.includes('/e/dimas-laras'));
   });
 
+  it('opens the portal of every invitation', () => {
+    assert.ok(ready({ events: [{ ...item, managePath: null }] }).includes('href="/undangan-saya/ev-1"'));
+  });
+
   it('links a live invitation', () => {
     const html = ready({ events: [{ ...item, status: 'PUBLISHED', isLive: true }] });
     assert.ok(html.includes('href="/e/dimas-laras"'));
@@ -120,7 +124,7 @@ describe('Undangan Saya', () => {
   it('invites a new client to make the first one', () => {
     const html = ready();
     assert.ok(html.includes('Belum ada undangan'));
-    assert.ok(html.includes('href="/templates"'));
+    assert.ok(html.includes('href="/undangan-saya/baru"'));
     assert.ok(!html.includes('Pesanan lain') && !html.includes('Draft'));
   });
 
