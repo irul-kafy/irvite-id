@@ -30,6 +30,19 @@ export const MAX_PORTAL_GUESTS_PER_EVENT = 2000;
 export const MAX_PORTAL_PAX_PER_GUEST = 20;
 export const CLIENT_KEY_VERSION = 2;
 
+export type PortalAccess =
+  | { kind: 'key'; key: string | undefined }
+  | { kind: 'client'; clientId: string };
+
+function normalizePortalAccess(
+  access: PortalAccess | string | undefined,
+): PortalAccess {
+  if (typeof access === 'object' && access !== null && 'kind' in access) {
+    return access;
+  }
+  return { kind: 'key', key: access };
+}
+
 function toIsoSafe(val: unknown): string {
   if (val instanceof Date) {
     return isNaN(val.getTime()) ? new Date().toISOString() : val.toISOString();
@@ -144,8 +157,18 @@ export class ClientPortalService {
     }
   }
 
-  async validateAccess(eventId: string, key?: string) {
+  async validateAccess(eventId: string, access?: PortalAccess | string) {
     const event = await this.getEventOrThrow(eventId);
+    const resolved = normalizePortalAccess(access);
+
+    if (resolved.kind === 'client') {
+      if (!resolved.clientId || event.clientAccountId !== resolved.clientId) {
+        throw new NotFoundException('Event tidak ditemukan');
+      }
+      return { event, validKey: '' };
+    }
+
+    const key = resolved.key;
     if (!key || !isClientKeyValid(event, key)) {
       throw new UnauthorizedException(
         'Kunci akses portal klien tidak valid atau telah kedaluwarsa.',
@@ -175,8 +198,11 @@ export class ClientPortalService {
    * Batch generates missing invitations for guests in a separate write operation
    * rather than mutating DB state inside GET /client-portal/:eventId.
    */
-  async syncMissingInvitations(eventId: string, key?: string) {
-    const { event } = await this.validateAccess(eventId, key);
+  async syncMissingInvitations(
+    eventId: string,
+    access?: PortalAccess | string,
+  ) {
+    const { event } = await this.validateAccess(eventId, access);
     this.assertEventWritable(event);
 
     const guestsWithoutInvitation = await this.prisma.guest.findMany({
@@ -221,8 +247,9 @@ export class ClientPortalService {
     return { createdCount };
   }
 
-  async getPortalData(eventId: string, key?: string) {
-    const { event, validKey } = await this.validateAccess(eventId, key);
+  async getPortalData(eventId: string, access?: PortalAccess | string) {
+    const resolved = normalizePortalAccess(access);
+    const { event, validKey } = await this.validateAccess(eventId, resolved);
 
     const [rawGuests, wishesCount, rawWishes, reviewState] = await Promise.all([
       this.prisma.guest.findMany({
@@ -358,7 +385,7 @@ export class ClientPortalService {
         eventDate: toIsoSafe(event.eventDate),
         status: event.status,
         locationDetails: event.locationDetails,
-        clientKey: validKey,
+        ...(resolved.kind === 'key' ? { clientKey: validKey } : {}),
       },
       stats: {
         totalGuests: guests.length,
@@ -482,10 +509,10 @@ export class ClientPortalService {
 
   async addGuest(
     eventId: string,
-    key: string | undefined,
+    access: PortalAccess | string | undefined,
     dto: CreatePortalGuestDto,
   ) {
-    const { event } = await this.validateAccess(eventId, key);
+    const { event } = await this.validateAccess(eventId, access);
     this.assertEventWritable(event);
 
     const cleanName = dto.name?.trim();
@@ -639,10 +666,10 @@ export class ClientPortalService {
   async updateGuest(
     eventId: string,
     guestId: string,
-    key: string | undefined,
+    access: PortalAccess | string | undefined,
     dto: UpdatePortalGuestDto,
   ) {
-    const { event } = await this.validateAccess(eventId, key);
+    const { event } = await this.validateAccess(eventId, access);
     this.assertEventWritable(event);
 
     if (
@@ -785,8 +812,12 @@ export class ClientPortalService {
     };
   }
 
-  async deleteGuest(eventId: string, guestId: string, key: string | undefined) {
-    const { event } = await this.validateAccess(eventId, key);
+  async deleteGuest(
+    eventId: string,
+    guestId: string,
+    access: PortalAccess | string | undefined,
+  ) {
+    const { event } = await this.validateAccess(eventId, access);
     this.assertEventWritable(event);
 
     const existing = (await this.prisma.guest.findFirst({
@@ -828,10 +859,10 @@ export class ClientPortalService {
   async setGuestWaStatus(
     eventId: string,
     guestId: string,
-    key: string | undefined,
+    access: PortalAccess | string | undefined,
     isSent: boolean,
   ) {
-    const { event } = await this.validateAccess(eventId, key);
+    const { event } = await this.validateAccess(eventId, access);
     this.assertEventWritable(event);
 
     let invitation = await this.prisma.invitation.findFirst({
@@ -878,8 +909,12 @@ export class ClientPortalService {
     };
   }
 
-  async deleteWish(eventId: string, wishId: string, key?: string) {
-    const { event } = await this.validateAccess(eventId, key);
+  async deleteWish(
+    eventId: string,
+    wishId: string,
+    access?: PortalAccess | string,
+  ) {
+    const { event } = await this.validateAccess(eventId, access);
     this.assertEventWritable(event);
 
     if (!wishId || typeof wishId !== 'string') {

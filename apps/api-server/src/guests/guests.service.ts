@@ -14,7 +14,11 @@ import { ReportsService } from '../reports/reports.service';
 import { ExportQueryDto } from '../reports/dto/export-query.dto';
 import { parseOrThrowGuestCategory } from './utils/guest-category';
 import { normalizePhoneNumber } from './utils/phone-normalizer';
-import { eventScope, resolveEventGuestLimit } from '../events/event-access';
+import {
+  ActorRole,
+  eventScope,
+  resolveEventGuestLimit,
+} from '../events/event-access';
 import {
   countQuotaGuestsLocked,
   GUEST_WRITE_TX_OPTIONS,
@@ -52,7 +56,7 @@ export class GuestsService {
   async exportGuests(
     eventId: string,
     currentUserId: string,
-    role: Role,
+    role: ActorRole,
     query: ExportQueryDto,
   ) {
     if (role === Role.STAFF) {
@@ -61,10 +65,11 @@ export class GuestsService {
       );
     }
 
-    const whereScope: Prisma.EventWhereInput =
-      role === Role.SUPER_ADMIN
-        ? { id: eventId }
-        : { id: eventId, userId: currentUserId };
+    const whereScope: Prisma.EventWhereInput = eventScope(
+      eventId,
+      currentUserId,
+      role,
+    );
 
     const event = await this.prisma.event.findFirst({
       where: whereScope,

@@ -73,15 +73,25 @@ describe('sendToPortal', () => {
 });
 
 describe('the menu', () => {
-  it('opens the guests page that already exists', () => {
-    const guests = portalMenu(portalEvent()).find(({ key }) => key === 'tamu');
-    assert.equal(guests?.href, '/kelola/ev-1~kunci');
+  it('lists Dasbor, Tampilan, Isi, Tamu, and Bantuan in order', () => {
+    const items = portalMenu(portalEvent());
+    assert.deepEqual(
+      items.map(({ key }) => key),
+      ['dasbor', 'tampilan', 'isi', 'tamu', 'bantuan'],
+    );
+    const isi = items.find(({ key }) => key === 'isi');
+    assert.equal(isi?.label, 'Isi');
+    assert.equal(isi?.href, '/undangan-saya/ev-1/data');
+    const tampilan = items.find(({ key }) => key === 'tampilan');
+    assert.deepEqual(tampilan?.covers, []);
+    const guests = items.find(({ key }) => key === 'tamu');
+    assert.equal(guests?.href, '/undangan-saya/ev-1/tamu');
   });
 
-  it('leaves Tamu out when that page is switched off', () => {
+  it('keeps Tamu inside the portal even when managePath is null', () => {
     assert.deepEqual(
       portalMenu(portalEvent({ managePath: null })).map(({ key }) => key),
-      ['dasbor', 'tampilan', 'bantuan'],
+      ['dasbor', 'tampilan', 'isi', 'tamu', 'bantuan'],
     );
   });
 });
@@ -92,7 +102,7 @@ describe('Dasbor', () => {
     assert.match(html, /2 dari 5 selesai/);
     assert.match(html, /href="\/undangan-saya\/ev-1\/data\?bagian=acara"/);
     assert.match(html, /href="\/undangan-saya\/ev-1\/aktifkan"/);
-    assert.match(html, /href="\/kelola\/ev-1~kunci"/);
+    assert.match(html, /href="\/undangan-saya\/ev-1\/tamu"/);
   });
 
   it('keeps Bagikan locked, with the reason, until the invitation is active', () => {
@@ -145,10 +155,20 @@ describe('Dasbor', () => {
   });
 
   it('counts the answers of the guests', () => {
-    const html = dashboard({ stats: { guests: 12, yes: 7, no: 2, unanswered: 3, wishes: 4, attended: 1 } });
-    for (const [count, label] of [[7, 'Hadir'], [2, 'Tidak hadir'], [3, 'Belum menjawab'], [4, 'Ucapan'], [1, 'Sudah datang']]) {
-      assert.match(html, new RegExp(`<strong>${count}</strong><span>${label}</span>`));
-    }
+    const pre = dashboard({ stats: { guests: 12, yes: 7, no: 2, unanswered: 3, wishes: 4, attended: 0 } });
+    assert.match(pre, /<b>7<\/b><span>Akan hadir<\/span>/);
+    assert.match(pre, /<b>4<\/b><span>Ucapan<\/span>/);
+    assert.match(pre, /<b>12<\/b><span>Tamu diundang<\/span>/);
+    const live = dashboard({ stats: { guests: 12, yes: 7, no: 2, unanswered: 3, wishes: 4, attended: 1 } });
+    assert.match(live, /<b>1<\/b><span>Sudah datang<\/span>/);
+    // Tahap 1 omits Hadiah tile (Tahap 5).
+    assert.doesNotMatch(pre, /<span>Hadiah<\/span>/);
+  });
+
+  it('renders the hero card matching contoh-desain-portal.html', () => {
+    const html = dashboard();
+    assert.match(html, /class="prt-hero"/);
+    assert.match(html, /Ganti desain/);
   });
 });
 

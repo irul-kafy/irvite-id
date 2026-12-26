@@ -8,5 +8,6 @@ import { ReportsModule } from '../reports/reports.module';
   imports: [DatabaseModule, ReportsModule],
   controllers: [AttendanceController],
   providers: [AttendanceService],
+  exports: [AttendanceService],
 })
 export class AttendanceModule {}

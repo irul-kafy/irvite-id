@@ -9,6 +9,8 @@ import {
 } from '@nestjs/common';
 import { Role, Prisma } from 'database';
 import { ReportsService } from '../reports/reports.service';
+import { CLIENT_ACTOR } from '../events/event-access';
+import { generateGuestDataCsv } from '../reports/guest-data-exporter';
 
 describe('GuestsService', () => {
   let service: GuestsService;
@@ -47,12 +49,16 @@ describe('GuestsService', () => {
       ),
     );
 
+  const mockReportsService = {
+    exportGuestData: jest.fn(),
+  };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         GuestsService,
         { provide: PrismaService, useValue: mockPrisma },
-        { provide: ReportsService, useValue: {} },
+        { provide: ReportsService, useValue: mockReportsService },
       ],
     }).compile();
 
@@ -587,6 +593,74 @@ describe('GuestsService', () => {
           }),
         ).rejects.toThrow(NotFoundException);
       });
+    });
+  });
+
+  describe('exportGuests with CLIENT_ACTOR', () => {
+    it('scopes exportGuests by clientAccountId and returns 404 for another client', async () => {
+      mockPrisma.event.findFirst.mockResolvedValueOnce(null);
+
+      await expect(
+        service.exportGuests('ev-other', 'client-1', CLIENT_ACTOR, {
+          format: 'xlsx',
+        }),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(mockPrisma.event.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'ev-other', clientAccountId: 'client-1' },
+        }),
+      );
+    });
+
+    it('exports guest data for the owning client and sanitizes formula prefixes', async () => {
+      const eventInfo = {
+        title: 'Ratna & Raka',
+        slug: 'ratna-raka',
+        eventDate: new Date('2027-01-01T00:00:00.000Z'),
+        locationDetails: 'Jakarta',
+      };
+      mockPrisma.event.findFirst.mockResolvedValueOnce(eventInfo);
+      mockReportsService.exportGuestData.mockResolvedValueOnce({
+        buffer: Buffer.from('xlsx-bytes'),
+        filename: 'tamu.xlsx',
+        contentType:
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+
+      const exported = await service.exportGuests(
+        'ev-1',
+        'client-1',
+        CLIENT_ACTOR,
+        { format: 'xlsx' },
+      );
+
+      expect(exported.filename).toBe('tamu.xlsx');
+      expect(mockReportsService.exportGuestData).toHaveBeenCalledWith(
+        'ev-1',
+        eventInfo,
+        { format: 'xlsx' },
+      );
+
+      const csv = generateGuestDataCsv([
+        {
+          name: '=SUM(1,2)',
+          category: '+cmd',
+          phoneNumber: '-1234',
+          email: '@evil',
+          maxPax: 2,
+          invitationStatus: 'PENDING',
+          rsvpStatus: 'PENDING',
+          rsvpPax: null,
+          attendanceStatus: 'NOT_CHECKED_IN',
+          scannedPax: 0,
+          scannedAt: null,
+        },
+      ]).toString('utf8');
+      expect(csv).toContain("'=SUM(1,2)");
+      expect(csv).toContain("'+cmd");
+      expect(csv).toContain("'-1234");
+      expect(csv).toContain("'@evil");
     });
   });
 });

@@ -66,7 +66,9 @@ function Rows({ field, rows, onChange }: { field: PortalField; rows: FormRow[]; 
                 key={child.key}
                 field={child}
                 value={row[child.key] ?? ''}
-                onChange={(value) => onChange(rows.map((other, at) => (at === index ? { ...other, [child.key]: value } : other)))}
+                onChange={(value) =>
+                  onChange(rows.map((other, at) => (at === index ? { ...other, [child.key]: value } : other)))
+                }
               />
             ))}
           </div>
@@ -88,7 +90,13 @@ function Rows({ field, rows, onChange }: { field: PortalField; rows: FormRow[]; 
   );
 }
 
-export function ContentGroupForm({ group }: { group: PortalGroup }) {
+export function ContentGroupForm({
+  group,
+  extraContent,
+}: {
+  group: PortalGroup;
+  extraContent?: React.ReactNode;
+}) {
   const { event, reload, askToSignIn, drafts, setDraft } = usePortal();
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
@@ -96,6 +104,7 @@ export function ContentGroupForm({ group }: { group: PortalGroup }) {
   const stored = groupValues(event, group);
   // What is typed waits in the provider, so it survives another page, a reload and a new sign-in.
   const values: FormValues = { ...stored, ...drafts[group.key] };
+  const isDirty = Boolean(drafts[group.key]);
   const change = (key: string, value: string | FormRow[]) => {
     setNote(null);
     setDraft(group.key, { ...values, [key]: value });
@@ -119,59 +128,79 @@ export function ContentGroupForm({ group }: { group: PortalGroup }) {
     setSaving(false);
   };
 
+  const formId = `prt-form-${group.key}`;
+
   return (
-    <form
-      noValidate
-      onSubmit={(submit) => {
-        submit.preventDefault();
-        void save();
-      }}
-    >
-      <fieldset className="pt-plain pt-fields" disabled={saving || event.readOnly}>
-        {fields.map((field) =>
-          field.type === 'repeater' ? (
-            <Rows
-              key={field.key}
-              field={field}
-              rows={(values[field.key] as FormRow[]) ?? []}
-              onChange={(rows) => change(field.key, rows)}
-            />
-          ) : (
-            <FieldInput
-              key={field.key}
-              field={field}
-              value={String(values[field.key] ?? '')}
-              onChange={(value) => change(field.key, value)}
-            />
-          ),
-        )}
-      </fieldset>
-      {event.readOnly ? null : (
-        <div className="pt-save">
+    <>
+      <div className="prt-fb">
+        {group.fields.length > 0 ? (
+          <form
+            id={formId}
+            noValidate
+            onSubmit={(submit) => {
+              submit.preventDefault();
+              void save();
+            }}
+          >
+            <fieldset className="pt-plain pt-fields" disabled={saving || event.readOnly}>
+              {fields.map((field) =>
+                field.type === 'repeater' ? (
+                  <Rows
+                    key={field.key}
+                    field={field}
+                    rows={(values[field.key] as FormRow[]) ?? []}
+                    onChange={(rows) => change(field.key, rows)}
+                  />
+                ) : (
+                  <FieldInput
+                    key={field.key}
+                    field={field}
+                    value={String(values[field.key] ?? '')}
+                    onChange={(value) => change(field.key, value)}
+                  />
+                ),
+              )}
+            </fieldset>
+          </form>
+        ) : null}
+
+        {tellGuests ? (
+          <p className="pt-notice" style={{ marginTop: '0.8rem' }}>
+            Jadwal atau tempat berubah. Kabari tamu yang sudah menerima undangan
+            {event.managePath ? (
+              <>
+                {' '}
+                lewat <a href={event.managePath}>menu Tamu</a>
+              </>
+            ) : null}
+            .
+          </p>
+        ) : null}
+
+        {extraContent}
+      </div>
+
+      {!event.readOnly && group.fields.length > 0 ? (
+        <footer>
           {note ? (
-            <p role={note.ok ? 'status' : 'alert'} className={note.ok ? 'ca-success' : 'ca-error'}>
+            <span role={note.ok ? 'status' : 'alert'} className={note.ok ? 'ca-success' : 'ca-error'}>
               {note.text}
-            </p>
-          ) : drafts[group.key] ? (
-            <p role="status">Ada perubahan yang belum disimpan.</p>
-          ) : null}
-          {tellGuests ? (
-            <p className="pt-notice">
-              Jadwal atau tempat berubah. Kabari tamu yang sudah menerima undangan
-              {event.managePath ? (
-                <>
-                  {' '}
-                  lewat <a href={event.managePath}>menu Tamu</a>
-                </>
-              ) : null}
-              .
-            </p>
-          ) : null}
-          <button type="submit" className="ca-btn ca-btn--primary" disabled={saving}>
+            </span>
+          ) : (
+            <span className="prt-muted" role="status">
+              {isDirty ? 'Ada perubahan yang belum disimpan' : 'Semua perubahan tersimpan'}
+            </span>
+          )}
+          <button
+            type="submit"
+            form={formId}
+            className="prt-btn prt-btn--p"
+            disabled={saving || !isDirty}
+          >
             {saving ? 'Menyimpan…' : event.isLive ? 'Simpan dan tampilkan ke tamu' : 'Simpan'}
           </button>
-        </div>
-      )}
-    </form>
+        </footer>
+      ) : null}
+    </>
   );
 }

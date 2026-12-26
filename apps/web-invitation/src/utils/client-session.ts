@@ -100,12 +100,42 @@ export async function forwardAsClient(
 
   // Bytes, not text: the body may be an uploaded photo.
   const body = isRead ? null : await request.arrayBuffer();
-  const { status, data } = await callApi(path, {
-    method: request.method,
-    token,
-    body: body?.byteLength ? body : undefined,
-    contentType: request.headers.get('content-type'),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${getInternalApiBaseUrl()}/api/v1/${path}`, {
+      method: request.method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(body?.byteLength ? { 'Content-Type': request.headers.get('content-type') || 'application/json' } : {}),
+      },
+      body: body?.byteLength ? body : undefined,
+      cache: 'no-store',
+    });
+  } catch {
+    return reply({ message: 'Gagal menghubungi server.' }, 502);
+  }
+
+  const contentType = res.headers.get('content-type') ?? '';
+  const disposition = res.headers.get('content-disposition');
+  const isBinaryDownload =
+    res.ok &&
+    res.status !== 204 &&
+    (Boolean(disposition?.includes('attachment')) ||
+      /^(application\/(vnd\.|octet-stream|pdf)|text\/csv|image\/|audio\/|video\/)/i.test(contentType));
+  if (isBinaryDownload) {
+    const headers = new Headers({
+      'Cache-Control': 'no-store',
+      ...(contentType ? { 'Content-Type': contentType } : {}),
+      ...(disposition ? { 'Content-Disposition': disposition } : {}),
+    });
+    const bytes = await res.arrayBuffer();
+    const response = new NextResponse(bytes, { status: res.status, headers });
+    if (!request.cookies.has(MARKER_COOKIE)) setMarker(response);
+    return response;
+  }
+
+  const data = (await res.json().catch(() => ({}))) as ApiAnswer['data'];
+  const status = res.status;
   const ok = status < 400;
   const response = reply(ok ? toBody(data) : data, status);
   if (status === 401) return endClientSession(response);

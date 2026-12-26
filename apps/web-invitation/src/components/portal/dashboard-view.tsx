@@ -1,9 +1,11 @@
-import React from 'react';
+'use client';
+
+import React, { useState } from 'react';
 import Link from 'next/link';
+import { getCatalogTemplates } from '@/catalog';
 import { eventMediaSrc } from '@/utils/media-src';
 import { longDate } from '../client-area/my-invitations';
 import { orderDetailLine, orderStatusLabel } from '../client-orders';
-import { getCatalogTemplates } from '@/catalog';
 import { isWaitingOrder, NEED_PLACES } from './activation';
 import type { PortalEvent } from './portal-api';
 import { contentHref, portalHome } from './portal-menu';
@@ -16,115 +18,189 @@ function coverOf(event: PortalEvent): string | null {
   return design?.thumbnailPath || null;
 }
 
-function ActivationCard({ event }: { event: PortalEvent }) {
-  if (event.isActivated || event.status === 'ARCHIVED') return null;
+function countdownLabel(eventDateIso: string): string | null {
+  const target = new Date(eventDateIso);
+  if (Number.isNaN(target.getTime())) return null;
+  const now = new Date();
+  const diffDays = Math.ceil((target.getTime() - now.getTime()) / 86_400_000);
+  if (diffDays > 0) return `${diffDays} hari lagi`;
+  if (diffDays === 0) return 'hari ini';
+  return 'acara selesai';
+}
+
+function ActivationStrip({ event }: { event: PortalEvent }) {
+  if (event.status === 'ARCHIVED') return null;
+  if (event.isActivated) {
+    if (!event.isLive) return null;
+    return (
+      <section className="prt-strip prt-strip--ak">
+        <div>
+          <b>Undangan aktif</b>
+          <p>
+            {event.activeUntil
+              ? `Bisa dibuka tamu sampai ${longDate(event.activeUntil)}.`
+              : 'Sudah bisa dibuka dan dibagikan ke tamu.'}
+          </p>
+        </div>
+      </section>
+    );
+  }
   const order = isWaitingOrder(event.order) ? event.order : null;
   const place = event.activationNeeds && NEED_PLACES[event.activationNeeds.code];
   return (
-    <section className="ca-section pt-activate">
+    <section className="prt-strip">
+      <div>
+        <b>{order ? orderStatusLabel(order.status) : 'Aktifkan undangan'}</b>
+        <p>
+          {order
+            ? `${order.referenceCode} · ${orderDetailLine(order)}`
+            : (event.activationNeeds?.message ??
+              'Pilih paket supaya undangan bisa dibuka dan dibagikan ke tamu.')}
+        </p>
+      </div>
       {order ? (
-        <>
-          <h2>{orderStatusLabel(order.status)}</h2>
-          <p>
-            {order.referenceCode} · {orderDetailLine(order)}
-          </p>
-          <Link href={`${portalHome(event.id)}/aktifkan`} className="ca-btn ca-btn--primary">
-            Lihat pesanan
-          </Link>
-        </>
+        <Link href={`${portalHome(event.id)}/aktifkan`} className="prt-btn prt-btn--p">
+          Lihat pesanan
+        </Link>
+      ) : place ? (
+        <Link href={place.href(event.id)} className="prt-btn prt-btn--p">
+          {place.label}
+        </Link>
       ) : (
-        <>
-          <h2>Aktifkan undangan</h2>
-          <p>{event.activationNeeds?.message ?? 'Pilih paket supaya undangan bisa dibuka dan dibagikan ke tamu.'}</p>
-          {place ? (
-            <Link href={place.href(event.id)} className="ca-btn ca-btn--primary">
-              {place.label}
-            </Link>
-          ) : (
-            <Link href={`${portalHome(event.id)}/aktifkan`} className="ca-btn ca-btn--primary">
-              Pilih paket
-            </Link>
-          )}
-        </>
+        <Link href={`${portalHome(event.id)}/aktifkan`} className="prt-btn prt-btn--p">
+          Pilih paket
+        </Link>
       )}
     </section>
   );
 }
 
 function Checklist({ event }: { event: PortalEvent }) {
+  const [open, setOpen] = useState(true);
   const { checklist, id } = event;
   const rows: [boolean, string, string | null][] = [
     [checklist.mempelai, 'Isi nama lengkap mempelai', contentHref(id, 'mempelai')],
     [checklist.acara, 'Isi rangkaian acara', contentHref(id, 'acara')],
     [checklist.desain, 'Pilih desain', `${portalHome(id)}/tampilan`],
-    [checklist.tamu, 'Tambah tamu pertama', event.managePath],
+    [checklist.tamu, 'Tambah tamu pertama', `${portalHome(id)}/tamu`],
     [checklist.aktivasi, 'Aktifkan undangan', `${portalHome(id)}/aktifkan`],
   ];
   const done = rows.filter(([isDone]) => isDone).length;
   if (done === rows.length) return null;
+
   return (
-    <section className="ca-section">
-      <div className="pt-head">
-        <h2>Persiapan undangan</h2>
+    <section className="prt-box" id="persiapan">
+      <button
+        type="button"
+        className="prt-prog"
+        aria-expanded={open}
+        onClick={() => setOpen((now) => !now)}
+      >
         <span>
-          {done} dari {rows.length} selesai
+          <b>Persiapan undangan</b>
+          <small>
+            {done} dari {rows.length} selesai
+          </small>
         </span>
-      </div>
-      <ul className="pt-checklist">
-        {rows.map(([isDone, label, href]) => {
-          const inside = (
-            <>
-              <span className={`pt-check${isDone ? ' pt-check--done' : ''}`} aria-hidden="true" />
-              <span>
-                {label}
-                <span className="pt-hidden">{isDone ? ' (selesai)' : ' (belum)'}</span>
-              </span>
-            </>
-          );
-          return (
-            <li key={label}>
-              {!href ? (
-                <span className="pt-checklist__row">{inside}</span>
-              ) : href === event.managePath ? (
-                <a href={href} className="pt-checklist__row">
-                  {inside}
-                </a>
-              ) : (
-                <Link href={href} className="pt-checklist__row">
-                  {inside}
-                </Link>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+        <span className="prt-pb" aria-hidden="true">
+          <i style={{ width: `${(done / rows.length) * 100}%` }} />
+        </span>
+        <span className={`prt-ar${open ? ' prt-ar--open' : ''}`} aria-hidden="true">
+          <svg className="prt-i" viewBox="0 0 24 24">
+            <path d="M9 5l7 7-7 7" />
+          </svg>
+        </span>
+      </button>
+
+      {open ? (
+        <ul className="prt-todos">
+          {rows.map(([isDone, label, href]) => {
+            const inside = (
+              <>
+                <i aria-hidden="true">
+                  {isDone ? (
+                    <svg className="prt-i" viewBox="0 0 24 24">
+                      <path d="M5 12.5l4.5 4.5L19 7.5" />
+                    </svg>
+                  ) : null}
+                </i>
+                <span>
+                  {label}
+                  <span className="pt-hidden">{isDone ? ' (selesai)' : ' (belum)'}</span>
+                </span>
+                {!isDone && href ? <span className="prt-todo__go">Isi</span> : null}
+              </>
+            );
+            return (
+              <li key={label}>
+                {!href ? (
+                  <span className={`prt-todo${isDone ? ' prt-todo--d' : ''}`}>{inside}</span>
+                ) : href === event.managePath ? (
+                  <a href={href} className={`prt-todo${isDone ? ' prt-todo--d' : ''}`}>
+                    {inside}
+                  </a>
+                ) : (
+                  <Link href={href} className={`prt-todo${isDone ? ' prt-todo--d' : ''}`}>
+                    {inside}
+                  </Link>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
     </section>
   );
 }
 
-function GuestSummary({ stats }: { stats: PortalEvent['stats'] }) {
+function SummaryTiles({ event }: { event: PortalEvent }) {
+  const { stats } = event;
   if (stats.guests + stats.wishes + stats.attended === 0) return null;
-  const numbers: [number, string][] = [
-    [stats.yes, 'Hadir'],
-    [stats.no, 'Tidak hadir'],
-    [stats.unanswered, 'Belum menjawab'],
-    [stats.wishes, 'Ucapan'],
-    [stats.attended, 'Sudah datang'],
+
+  const tiles: [React.ReactNode, number, string, string][] = [
+    [
+      <path key="i" d="M5 12.5l4.5 4.5L19 7.5" />,
+      stats.attended > 0 ? stats.attended : stats.yes,
+      stats.attended > 0 ? 'Sudah datang' : 'Akan hadir',
+      `dari ${stats.guests} undangan`,
+    ],
+    [
+      <path key="i" d="M5 5h14v11h-7l-4 4v-4H5z" />,
+      stats.wishes,
+      'Ucapan',
+      'dari tamu',
+    ],
+    [
+      <path
+        key="i"
+        d="M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 20a6.5 6.5 0 0 1 13 0M16 5a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8"
+      />,
+      stats.guests,
+      'Tamu diundang',
+      stats.unanswered > 0 ? `${stats.unanswered} belum menjawab` : `${stats.no} tidak hadir`,
+    ],
   ];
+
+  // Tahap 1 omits the Hadiah tile (scheduled for Tahap 5).
   return (
-    <section className="ca-section">
-      <div className="pt-head">
-        <h2>Jawaban tamu</h2>
-        <span>{stats.guests} tamu diundang</span>
-      </div>
-      <div className="pt-stats">
-        {numbers.map(([count, label]) => (
-          <p key={label}>
-            <strong>{count}</strong>
+    <section className="prt-tiles" aria-label="Ringkasan tamu">
+      {tiles.map(([icon, count, label, note]) => {
+        const inner = (
+          <>
+            <svg className="prt-i" viewBox="0 0 24 24" aria-hidden="true">
+              {icon}
+            </svg>
+            <b>{count}</b>
             <span>{label}</span>
-          </p>
-        ))}
-      </div>
+            <small>{note}</small>
+          </>
+        );
+        return (
+          <Link key={label} href={`${portalHome(event.id)}/tamu`} className="prt-tile">
+            {inner}
+          </Link>
+        );
+      })}
     </section>
   );
 }
@@ -132,6 +208,10 @@ function GuestSummary({ stats }: { stats: PortalEvent['stats'] }) {
 export function DashboardView({ event, origin }: { event: PortalEvent; origin: string }) {
   const home = portalHome(event.id);
   const cover = coverOf(event);
+  const countdown = countdownLabel(event.eventDate);
+  const displayLink = `${origin.replace(/^https?:\/\//, '')}/e/${event.slug}`;
+  const fullLink = `${origin}/e/${event.slug}`;
+
   return (
     <>
       {event.readOnly ? (
@@ -140,37 +220,54 @@ export function DashboardView({ event, origin }: { event: PortalEvent; origin: s
           masih bisa Anda lihat, tetapi tidak bisa diubah.
         </p>
       ) : null}
-      <section className="ca-card pt-welcome">
-        {cover ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={cover} alt="" className="pt-welcome__cover" />
-        ) : (
-          <div className="pt-welcome__cover pt-welcome__cover--empty" aria-hidden="true" />
-        )}
-        <div className="pt-welcome__text">
-          <h1>{event.title}</h1>
-          <p>{longDate(event.eventDate)}</p>
-          <p className="ca-card__note">{event.template ? `Desain ${event.template.name}` : 'Belum ada desain'}</p>
-          {event.isLive && event.activeUntil ? (
-            <p className="ca-card__note">Aktif sampai {longDate(event.activeUntil)}</p>
+
+      <section className="prt-hero">
+        <div className="prt-hm">
+          {cover ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={cover} alt="" />
           ) : null}
-          <div className="ca-card__actions">
-            {event.template ? (
-              <a href={`${home}/pratinjau`} target="_blank" rel="noopener" className="ca-btn ca-btn--primary">
-                Lihat undangan
-              </a>
-            ) : null}
-            {event.readOnly ? null : (
-              <Link href={`${home}/tampilan`} className={`ca-btn${event.template ? '' : ' ca-btn--primary'}`}>
-                {event.isActivated ? 'Atur tampilan' : event.template ? 'Ganti desain' : 'Pilih desain'}
-              </Link>
-            )}
+        </div>
+        <div>
+          <h1 className="prt-serif">{event.title}</h1>
+          <p>
+            {longDate(event.eventDate)}
+            {countdown ? ` · ${countdown}` : ''}
+          </p>
+          <p>{event.template ? `Desain ${event.template.name}` : 'Belum ada desain'}</p>
+        </div>
+
+        {event.isLive ? (
+          <div className="prt-lnk">
+            <span>{displayLink}</span>
+            <a href={fullLink} target="_blank" rel="noopener" aria-label="Buka undangan">
+              <svg className="prt-i" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6" />
+              </svg>
+            </a>
           </div>
+        ) : null}
+
+        <div className="prt-ha">
+          {event.template ? (
+            <a href={`${home}/pratinjau`} target="_blank" rel="noopener" className="prt-btn prt-btn--w">
+              Lihat undangan
+            </a>
+          ) : null}
+          {event.readOnly ? null : (
+            <Link
+              href={`${home}/tampilan`}
+              className={`prt-btn ${event.template ? 'prt-btn--g' : 'prt-btn--w'}`}
+            >
+              {event.isActivated ? 'Atur tampilan' : event.template ? 'Ganti desain' : 'Pilih desain'}
+            </Link>
+          )}
         </div>
       </section>
-      <ActivationCard event={event} />
+
+      <ActivationStrip event={event} />
       {event.readOnly ? null : <Checklist event={event} />}
-      <GuestSummary stats={event.stats} />
+      <SummaryTiles event={event} />
       <SharePanel event={event} origin={origin} />
     </>
   );

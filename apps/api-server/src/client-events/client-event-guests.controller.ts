@@ -1,0 +1,300 @@
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Header,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  Res,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { seconds, Throttle } from '@nestjs/throttler';
+import type { Response } from 'express';
+import { ActivityLogsService } from '../activity-logs/activity-logs.service';
+import { AttendanceService } from '../attendance/attendance.service';
+import {
+  ClientRoute,
+  CurrentClient,
+} from '../client-auth/client-session.guard';
+import type { ClientSession } from '../client-auth/client-session.guard';
+import { ClientPortalService } from '../client-portal/client-portal.service';
+import {
+  CreatePortalGuestDto,
+  SetPortalWaStatusDto,
+  UpdatePortalGuestDto,
+} from '../client-portal/dto/client-portal.dto';
+import { CLIENT_ACTOR } from '../events/event-access';
+import { ConfirmImportDto } from '../guests/dto/confirm-import.dto';
+import { GuestsImportService } from '../guests/guests-import.service';
+import { GuestsService } from '../guests/guests.service';
+import { ExportQueryDto } from '../reports/dto/export-query.dto';
+import { recordClientActivity } from './client-activity';
+
+/** Guest and wish management for a signed-in client on their own invitations. */
+@Controller(['api/v1/client/events', 'client/events'])
+export class ClientEventGuestsController {
+  constructor(
+    private readonly clientPortal: ClientPortalService,
+    private readonly guestsImport: GuestsImportService,
+    private readonly guests: GuestsService,
+    private readonly attendance: AttendanceService,
+    private readonly activityLogs: ActivityLogsService,
+  ) {}
+
+  @ClientRoute()
+  @Throttle({ default: { limit: 120, ttl: seconds(60) } })
+  @Get(':eventId/guests')
+  @Header('Cache-Control', 'no-store')
+  listGuests(
+    @CurrentClient() client: ClientSession,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+  ) {
+    return this.clientPortal.getPortalData(eventId, {
+      kind: 'client',
+      clientId: client.id,
+    });
+  }
+
+  @ClientRoute()
+  @Throttle({ default: { limit: 60, ttl: seconds(60) } })
+  @Post(':eventId/guests')
+  @Header('Cache-Control', 'no-store')
+  async addGuest(
+    @CurrentClient() client: ClientSession,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Body() dto: CreatePortalGuestDto,
+  ) {
+    const created = await this.clientPortal.addGuest(
+      eventId,
+      { kind: 'client', clientId: client.id },
+      dto,
+    );
+    await recordClientActivity(
+      this.activityLogs,
+      client,
+      eventId,
+      'CLIENT_GUEST_CREATED',
+      { guestId: created.id },
+    );
+    return created;
+  }
+
+  @ClientRoute()
+  @Throttle({ default: { limit: 60, ttl: seconds(60) } })
+  @Patch(':eventId/guests/:guestId')
+  @Header('Cache-Control', 'no-store')
+  async updateGuest(
+    @CurrentClient() client: ClientSession,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Param('guestId', ParseUUIDPipe) guestId: string,
+    @Body() dto: UpdatePortalGuestDto,
+  ) {
+    const updated = await this.clientPortal.updateGuest(
+      eventId,
+      guestId,
+      { kind: 'client', clientId: client.id },
+      dto,
+    );
+    await recordClientActivity(
+      this.activityLogs,
+      client,
+      eventId,
+      'CLIENT_GUEST_UPDATED',
+      { guestId },
+    );
+    return updated;
+  }
+
+  @ClientRoute()
+  @Throttle({ default: { limit: 60, ttl: seconds(60) } })
+  @Delete(':eventId/guests/:guestId')
+  @Header('Cache-Control', 'no-store')
+  async deleteGuest(
+    @CurrentClient() client: ClientSession,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Param('guestId', ParseUUIDPipe) guestId: string,
+  ) {
+    const result = await this.clientPortal.deleteGuest(eventId, guestId, {
+      kind: 'client',
+      clientId: client.id,
+    });
+    await recordClientActivity(
+      this.activityLogs,
+      client,
+      eventId,
+      'CLIENT_GUEST_DELETED',
+      { guestId },
+    );
+    return result;
+  }
+
+  @ClientRoute()
+  @Throttle({ default: { limit: 120, ttl: seconds(60) } })
+  @Post(':eventId/guests/:guestId/wa-status')
+  @Header('Cache-Control', 'no-store')
+  async setGuestWaStatus(
+    @CurrentClient() client: ClientSession,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Param('guestId', ParseUUIDPipe) guestId: string,
+    @Body() dto: SetPortalWaStatusDto,
+  ) {
+    const result = await this.clientPortal.setGuestWaStatus(
+      eventId,
+      guestId,
+      { kind: 'client', clientId: client.id },
+      dto.isSent,
+    );
+    await recordClientActivity(
+      this.activityLogs,
+      client,
+      eventId,
+      'CLIENT_GUEST_WA_STATUS',
+      { guestId, isSent: dto.isSent },
+    );
+    return result;
+  }
+
+  @ClientRoute()
+  @Throttle({ default: { limit: 30, ttl: seconds(60) } })
+  @Delete(':eventId/wishes/:wishId')
+  @Header('Cache-Control', 'no-store')
+  async deleteWish(
+    @CurrentClient() client: ClientSession,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Param('wishId', ParseUUIDPipe) wishId: string,
+  ) {
+    const result = await this.clientPortal.deleteWish(eventId, wishId, {
+      kind: 'client',
+      clientId: client.id,
+    });
+    await recordClientActivity(
+      this.activityLogs,
+      client,
+      eventId,
+      'CLIENT_WISH_DELETED',
+      { wishId },
+    );
+    return result;
+  }
+
+  @ClientRoute()
+  @Throttle({ default: { limit: 20, ttl: seconds(60) } })
+  @Post(':eventId/guests/import/file/preview')
+  @Header('Cache-Control', 'no-store')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: {
+        fileSize: 5 * 1024 * 1024, // 5 MB
+      },
+    }),
+  )
+  previewImportFile(
+    @CurrentClient() client: ClientSession,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    if (!file) {
+      throw new BadRequestException(
+        'Berkas tidak ditemukan. Harap unggah berkas .xlsx atau .csv.',
+      );
+    }
+    return this.guestsImport.previewFile(
+      eventId,
+      client.id,
+      CLIENT_ACTOR,
+      file.buffer,
+      file.originalname,
+    );
+  }
+
+  @ClientRoute()
+  @Throttle({ default: { limit: 15, ttl: seconds(60) } })
+  @Post(':eventId/guests/import/confirm')
+  @Header('Cache-Control', 'no-store')
+  async confirmImport(
+    @CurrentClient() client: ClientSession,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Body() dto: ConfirmImportDto,
+  ) {
+    const result = await this.guestsImport.confirmImport(
+      eventId,
+      client.id,
+      CLIENT_ACTOR,
+      dto,
+    );
+    await recordClientActivity(
+      this.activityLogs,
+      client,
+      eventId,
+      'CLIENT_GUESTS_IMPORTED',
+      { importedCount: result.importedCount },
+    );
+    return result;
+  }
+
+  @ClientRoute()
+  @Get(':eventId/guests/import/template')
+  async getImportTemplate(
+    @CurrentClient() client: ClientSession,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Res() res: Response,
+  ) {
+    await this.guestsImport.assertEventAccessible(
+      eventId,
+      client.id,
+      CLIENT_ACTOR,
+    );
+    const buffer = await this.guestsImport.getTemplateBuffer();
+
+    res.set({
+      'Content-Type':
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': 'attachment; filename="template_data_tamu.xlsx"',
+      'Content-Length': buffer.length,
+      'Cache-Control': 'no-store',
+    });
+    res.end(buffer);
+  }
+
+  @ClientRoute()
+  @Get(':eventId/guests/export')
+  async exportGuests(
+    @CurrentClient() client: ClientSession,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Query() query: ExportQueryDto,
+    @Res() res: Response,
+  ) {
+    const result = await this.guests.exportGuests(
+      eventId,
+      client.id,
+      CLIENT_ACTOR,
+      query,
+    );
+
+    res.set({
+      'Content-Type': result.contentType,
+      'Content-Disposition': `attachment; filename="${result.filename}"`,
+      'Content-Length': result.buffer.length,
+      'Cache-Control': 'no-store',
+    });
+    res.end(result.buffer);
+  }
+
+  @ClientRoute()
+  @Throttle({ default: { limit: 60, ttl: seconds(60) } })
+  @Get(':eventId/attendance')
+  @Header('Cache-Control', 'no-store')
+  getAttendance(
+    @CurrentClient() client: ClientSession,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+  ) {
+    return this.attendance.getClientLiveAttendance(eventId, client.id);
+  }
+}

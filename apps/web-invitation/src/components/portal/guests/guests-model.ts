@@ -1,0 +1,242 @@
+import { WEDDING_PACKAGE_CATALOG } from 'pricing';
+import type { PortalEvent } from '../portal-api';
+
+export interface PortalGuestInvitation {
+  id: string;
+  uniqueCode: string;
+  status: string;
+  rsvpPax: number | null;
+  updatedAt: string;
+}
+
+export interface PortalGuestItem {
+  id: string;
+  name: string;
+  category: string;
+  phoneNumber: string | null;
+  email: string | null;
+  tableNumber: string | null;
+  maxPax: number;
+  customGreeting: string | null;
+  createdAt: string;
+  invitation: PortalGuestInvitation | null;
+  isWaSent: boolean;
+  hasAttended: boolean;
+}
+
+export interface PortalWishItem {
+  id: string;
+  name: string;
+  message: string;
+  createdAt: string;
+}
+
+export interface PortalGuestsStats {
+  totalGuests: number;
+  totalPax: number;
+  waSentCount: number;
+  waPendingCount: number;
+  rsvpYesCount: number;
+  rsvpYesPax: number;
+  rsvpNoCount: number;
+  rsvpPendingCount: number;
+  attendedCount: number;
+  wishesCount: number;
+}
+
+export interface PortalGuestsResponse {
+  event: {
+    id: string;
+    title: string;
+    slug: string;
+    eventDate: string;
+    status: string;
+    locationDetails: string | null;
+  };
+  stats: PortalGuestsStats;
+  guests: PortalGuestItem[];
+  wishes: PortalWishItem[];
+}
+
+export interface ClientAttendanceGuest {
+  id: string;
+  name: string;
+  category: string;
+  customGreeting: string | null;
+  maxPax: number;
+  tableNumber: string | null;
+  code: string | null;
+  isCheckedIn: boolean;
+  scannedPax: number;
+  remainingPax: number;
+  scannedAt: string | null;
+  rsvpStatus: string;
+  rsvpPax: number | null;
+}
+
+export interface ClientAttendanceResponse {
+  event: {
+    id: string;
+    title: string;
+    slug: string;
+    eventDate: string;
+    status: string;
+  };
+  summary: {
+    totalGuests: number;
+    totalInvitedPax: number;
+    checkedInGuests: number;
+    checkedInPax: number;
+    remainingPax: number;
+    checkInRate: number;
+    recentCheckInsCount: number;
+    lastRefreshedAt: string;
+  };
+  categories: Array<{
+    category: string;
+    totalGuests: number;
+    checkedInGuests: number;
+    totalPax: number;
+    checkedInPax: number;
+    rate: number;
+  }>;
+  recentCheckIns: Array<{
+    id: string;
+    guestId: string;
+    guestName: string;
+    category: string;
+    customGreeting: string | null;
+    scannedPax: number;
+    maxPax: number;
+    scannedAt: string;
+  }>;
+  guests: ClientAttendanceGuest[];
+}
+
+export type AttendancePhase = 'before' | 'today' | 'after';
+export type GuestbookMode = 'staff' | 'inactive';
+export type GuestFilter = 'semua' | 'belum' | 'hadir' | 'tidak' | 'menunggu';
+export type GuestSection =
+  | 'hub'
+  | 'daftar'
+  | 'hadir'
+  | 'buku'
+  | 'meja'
+  | 'ucapan'
+  | 'link'
+  | 'impor';
+
+const HOME_ZONE = 'Asia/Jakarta';
+
+function jakartaDay(date: Date): string {
+  return date.toLocaleDateString('en-CA', { timeZone: HOME_ZONE });
+}
+
+/** Compares event calendar date against now in WIB (Asia/Jakarta). */
+export function resolveAttendancePhase(
+  eventDateIso: string,
+  now: Date = new Date(),
+): AttendancePhase {
+  const target = new Date(eventDateIso);
+  if (Number.isNaN(target.getTime())) return 'before';
+  const targetDay = jakartaDay(target);
+  const today = jakartaDay(now);
+  if (today < targetDay) return 'before';
+  if (today === targetDay) return 'today';
+  return 'after';
+}
+
+/** Polls live attendance every 10s ONLY on event day while tab is visible. */
+export function shouldPollAttendance(
+  phase: AttendancePhase,
+  visibilityState: string,
+): boolean {
+  return phase === 'today' && visibilityState === 'visible';
+}
+
+/** Staff packages display "Ditangani petugas IRVITE"; others show "Belum aktif". */
+export function resolveGuestbookMode(
+  event: Pick<PortalEvent, 'isActivated' | 'order'>,
+): GuestbookMode {
+  if (!event.isActivated || !event.order) return 'inactive';
+  const code = (event.order.packageCode || '').toUpperCase();
+  if (code === 'GOLD' || code === 'PLATINUM') return 'staff';
+  const catalog = WEDDING_PACKAGE_CATALOG as Record<string, { includedPetugas?: number } | undefined>;
+  const included = catalog[code]?.includedPetugas ?? 0;
+  return included > 0 ? 'staff' : 'inactive';
+}
+
+/** Fast client-side filter safe for 1,000+ guests. */
+export function filterGuests(
+  guests: PortalGuestItem[],
+  query: string,
+  filter: GuestFilter,
+): PortalGuestItem[] {
+  const q = query.trim().toLowerCase();
+  return guests.filter((g) => {
+    if (filter === 'belum' && g.isWaSent) return false;
+    if (filter === 'hadir' && g.invitation?.status !== 'RSVP_YES') return false;
+    if (filter === 'tidak' && g.invitation?.status !== 'RSVP_NO') return false;
+    if (
+      filter === 'menunggu' &&
+      (g.invitation?.status === 'RSVP_YES' || g.invitation?.status === 'RSVP_NO')
+    ) {
+      return false;
+    }
+    if (!q) return true;
+    const hay = `${g.name} ${g.phoneNumber ?? ''} ${g.tableNumber ?? ''} ${g.category}`.toLowerCase();
+    return hay.includes(q);
+  });
+}
+
+export interface TableGroup {
+  table: string;
+  guests: PortalGuestItem[];
+  expectedPax: number;
+}
+
+/** Groups guests with a non-empty tableNumber, sorted naturally. */
+export function groupGuestsByTable(guests: PortalGuestItem[]): TableGroup[] {
+  const map = new Map<string, PortalGuestItem[]>();
+  for (const guest of guests) {
+    const table = (guest.tableNumber ?? '').trim();
+    if (!table) continue;
+    const bucket = map.get(table);
+    if (bucket) bucket.push(guest);
+    else map.set(table, [guest]);
+  }
+  return Array.from(map.entries())
+    .sort(([a], [b]) => a.localeCompare(b, 'id', { numeric: true }))
+    .map(([table, list]) => ({
+      table,
+      guests: list,
+      expectedPax: list
+        .filter((g) => g.invitation?.status !== 'RSVP_NO')
+        .reduce((sum, g) => sum + (g.invitation?.rsvpPax || g.maxPax || 1), 0),
+    }));
+}
+
+/** True when the new client guest API route has not been deployed yet. */
+export function isNewGuestsApiMissing(status: number): boolean {
+  return status === 404;
+}
+
+export const GUEST_CATEGORIES: { value: string; label: string }[] = [
+  { value: 'REGULAR', label: 'Regular' },
+  { value: 'VIP', label: 'VIP' },
+  { value: 'VVIP', label: 'VVIP' },
+  { value: 'FAMILY', label: 'Keluarga' },
+  { value: 'COLLEAGUE', label: 'Rekan kerja' },
+  { value: 'FRIEND', label: 'Teman' },
+  { value: 'CREW_VENDOR', label: 'Kru / Vendor' },
+];
+
+export function guestCategoryLabel(category: string): string {
+  return GUEST_CATEGORIES.find((c) => c.value === category)?.label ?? category;
+}
+
+export function rsvpLabel(status?: string | null): { tone: 'ok' | 'no' | 'mt'; label: string } {
+  if (status === 'RSVP_YES') return { tone: 'ok', label: 'Hadir' };
+  if (status === 'RSVP_NO') return { tone: 'no', label: 'Tidak hadir' };
+  return { tone: 'mt', label: 'Belum menjawab' };
+}

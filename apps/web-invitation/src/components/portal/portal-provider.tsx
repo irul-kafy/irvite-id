@@ -17,6 +17,10 @@ export function PortalProvider({ eventId, children }: { eventId: string; childre
   const [stale, setStale] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, FormValues>>({});
+  const [tryThemeCode, setTryThemeCode] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewNote, setPreviewNote] = useState<string | null>(null);
+  const [previewWarn, setPreviewWarn] = useState(false);
   const latest = useRef(0);
   const isOpen = useRef(false);
 
@@ -67,8 +71,26 @@ export function PortalProvider({ eventId, children }: { eventId: string; childre
 
   const askToSignIn = useCallback(() => setSigningIn(true), []);
   const portal = useMemo(
-    () => (event ? { event, reload: load, askToSignIn, previewVersion: version, drafts, setDraft } : null),
-    [event, load, askToSignIn, version, drafts, setDraft],
+    () =>
+      event
+        ? {
+            event,
+            reload: load,
+            askToSignIn,
+            previewVersion: version,
+            drafts,
+            setDraft,
+            tryThemeCode,
+            setTryThemeCode,
+            previewOpen,
+            setPreviewOpen,
+            previewNote,
+            setPreviewNote,
+            previewWarn,
+            setPreviewWarn,
+          }
+        : null,
+    [event, load, askToSignIn, version, drafts, setDraft, tryThemeCode, previewOpen, previewNote, previewWarn],
   );
 
   const dialog = (

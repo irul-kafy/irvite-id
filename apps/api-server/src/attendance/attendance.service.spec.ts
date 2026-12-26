@@ -1702,4 +1702,156 @@ describe('AttendanceService', () => {
       expect(newSql).toContain(') = 0;');
     });
   });
+
+  describe('getClientLiveAttendance', () => {
+    const sampleEvent = {
+      id: 'ev-1',
+      title: 'Ratna & Raka',
+      slug: 'ratna-raka',
+      eventDate: new Date(Date.now() + 86400_000 * 7),
+      activeUntil: new Date(Date.now() + 86400_000 * 60),
+      status: 'PUBLISHED',
+      userId: 'admin-1',
+      clientAccountId: 'client-1',
+      staffEvents: [],
+      content: {
+        integrations: {
+          googleSheetWebhookUrl:
+            'https://script.google.com/macros/s/SECRET_ID/exec',
+          googleSheetUpdatedAt: '2026-12-20T00:00:00.000Z',
+        },
+      },
+    };
+
+    const sampleGuests = [
+      {
+        id: 'g-1',
+        name: 'Budi Santoso',
+        category: 'VIP',
+        maxPax: 2,
+        customGreeting: 'Yth. Bapak',
+        tableNumber: 'A1',
+        invitation: {
+          uniqueCode: 'code-1',
+          status: 'RSVP_YES',
+          rsvpPax: 2,
+          attendances: [
+            {
+              scannedPax: 2,
+              scannedAt: new Date('2026-12-26T03:00:00.000Z'),
+              status: 'VALID',
+              staff: { email: 'staff.gate@irvite.id' },
+            },
+          ],
+        },
+      },
+      {
+        id: 'g-2',
+        name: 'Siti Aminah',
+        category: 'REGULAR',
+        maxPax: 3,
+        customGreeting: null,
+        tableNumber: null,
+        invitation: {
+          uniqueCode: 'code-2',
+          status: 'PENDING',
+          rsvpPax: null,
+          attendances: [],
+        },
+      },
+    ];
+
+    const sampleAudits = [
+      {
+        id: 'ci-1',
+        scannedPax: 2,
+        scannedAt: new Date('2026-12-26T03:00:00.000Z'),
+        staff: { email: 'staff.gate@irvite.id' },
+        attendance: {
+          invitation: {
+            guest: {
+              id: 'g-1',
+              name: 'Budi Santoso',
+              category: 'VIP',
+              maxPax: 2,
+              customGreeting: 'Yth. Bapak',
+            },
+          },
+        },
+      },
+    ];
+
+    it('returns matching attendance numbers as admin monitor while stripping all staff emails and googleSheet data (Koreksi #1)', async () => {
+      (prisma.user.findUnique as jest.Mock).mockResolvedValue({
+        id: 'admin-1',
+        role: Role.ADMIN,
+        isActive: true,
+      });
+      (prisma.event.findUnique as jest.Mock).mockResolvedValue(sampleEvent);
+      (prisma.event.findFirst as jest.Mock).mockResolvedValue(sampleEvent);
+      (prisma.guest.findMany as jest.Mock).mockResolvedValue(sampleGuests);
+      (prisma.attendanceCheckIn.findMany as jest.Mock).mockResolvedValue(
+        sampleAudits,
+      );
+
+      const adminView = await service.getLiveAttendance(
+        'ev-1',
+        'admin-1',
+        Role.ADMIN,
+      );
+      const clientView = await service.getClientLiveAttendance(
+        'ev-1',
+        'client-1',
+      );
+
+      expect(prisma.event.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'ev-1', clientAccountId: 'client-1' },
+        }),
+      );
+
+      // Summary numbers and categories match admin monitor identically.
+      expect(clientView.summary.totalGuests).toBe(
+        adminView.summary.totalGuests,
+      );
+      expect(clientView.summary.totalInvitedPax).toBe(
+        adminView.summary.totalInvitedPax,
+      );
+      expect(clientView.summary.checkedInGuests).toBe(
+        adminView.summary.checkedInGuests,
+      );
+      expect(clientView.summary.checkedInPax).toBe(
+        adminView.summary.checkedInPax,
+      );
+      expect(clientView.summary.remainingPax).toBe(
+        adminView.summary.remainingPax,
+      );
+      expect(clientView.summary.checkInRate).toBe(
+        adminView.summary.checkInRate,
+      );
+      expect(clientView.categories).toEqual(adminView.categories);
+
+      // Admin monitor still keeps scannedBy and googleSheet unchanged.
+      expect(adminView.guests[0].scannedBy).toBe('staff.gate@irvite.id');
+      expect(adminView.recentCheckIns[0].scannedBy).toBe(
+        'staff.gate@irvite.id',
+      );
+      expect(adminView.googleSheet.connected).toBe(true);
+
+      // Koreksi #1: verify the entire serialized client response leaks nothing.
+      const serialized = JSON.stringify(clientView);
+      expect(serialized).not.toContain('staff.gate@irvite.id');
+      expect(serialized).not.toContain('scannedBy');
+      expect(serialized).not.toContain('googleSheet');
+      expect(serialized).not.toContain('SECRET_ID');
+    });
+
+    it('returns 404 NotFoundException when the event belongs to another client', async () => {
+      (prisma.event.findFirst as jest.Mock).mockResolvedValue(null);
+
+      await expect(
+        service.getClientLiveAttendance('ev-other', 'client-1'),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
 });
