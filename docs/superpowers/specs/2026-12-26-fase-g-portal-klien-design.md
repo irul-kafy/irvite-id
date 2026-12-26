@@ -75,37 +75,51 @@ Formulir pesan di katalog template bawaan tetap ada. Setelah login, **Simpan** d
 
 ### 6.3 Portal
 
+*Diperbarui 26 Desember 2026 mengikuti desain Tahap 1 (`contoh-desain-portal.html`).*
+
 ```text
-HP                              Laptop
-┌──────────────────────┐        ┌──────────┬───────────────┬─────────┐
-│ ← Rina & Budi  Draft │        │ Dasbor   │               │ pra-    │
-│            [Bagikan] │        │ Tampilan │  isi menu     │ tinjau  │
-│ isi menu             │        │ Tamu     │               │ HP /    │
-│                      │        │ Bantuan  │               │ laptop  │
-├──────────────────────┤        └──────────┴───────────────┴─────────┘
-│ Dasbor Tampilan Tamu Bantuan│
+HP                                Laptop
+┌──────────────────────┐          ┌──────────┬───────────────┬─────────┐
+│ ← Anindya & Rafi     │          │ Dasbor   │               │ pra-    │
+│   • Belum aktif [Bag]│          │ Tampilan │  isi menu     │ tinjau  │
+│ isi menu             │          │ Isi      │  (split utk   │ HP /    │
+│                      │          │ Tamu     │  Tampilan/Isi │ laptop  │
+│                      │          │ Bantuan  │  penuh utk    │         │
+│       [Simpan][Prat.]│          │ (4/5)    │  Tamu)        │         │
+├──────────────────────┤          │[Aktifkan]│               │         │
+│ Dasbor Tamp. Isi Tamu│          └──────────┴───────────────┴─────────┘
 └──────────────────────┘
 ```
 
+- **Tipografi terisolasi:** `Instrument Serif` dan `DM Sans` dimuat lewat `next/font/google` hanya pada layout portal (`/undangan-saya/[id]/(portal)/layout.tsx`) di bawah kelas `.prt-root` / `.prt`, tanpa memengaruhi halaman beranda.
+- **Menu utama (5 item):** Dasbor, Tampilan, Isi, Tamu (`/undangan-saya/[id]/tamu`), dan Bantuan. Di desktop terdapat cincin progres persiapan dan tombol emas **Aktifkan** (saat belum aktif). Di HP berubah menjadi navigasi bawah + tombol **Pratinjau** (layar penuh).
+
 **Dasbor**
-- Kartu sambutan: nama, foto sampul, status, link, Bagikan, Ganti desain.
-- **Aktifkan** bila belum aktif.
-- **Persiapan undangan**: data mempelai, acara, desain ditayangkan, tamu pertama, aktivasi. Tiap baris membuka tempat mengerjakannya.
-- Ringkasan: hadir / tidak / belum menjawab, ucapan, tamu yang sudah datang, hadiah.
+- Kartu utama hijau tua: foto sampul, nama mempelai, tanggal & hitung mundur, link (saat aktif), **Lihat undangan**, dan **Ganti desain**.
+- Baris **Aktifkan** berwarna krem bila belum aktif (atau informasi pesanan yang menunggu).
+- **Persiapan undangan**: bisa dilipat/dibuka, berisi progres data mempelai, acara, desain, tamu pertama, dan aktivasi.
+- Ringkasan: akan hadir / sudah datang, ucapan, dan tamu diundang. (Kartu **Hadiah** menyusul di Tahap 5.)
 
 **Tampilan**
-- Desain yang dipakai, **Buka studio**, **Ganti desain**, **Isi data**, gambar pratinjau WA, dan nama link.
-- Undangan dengan template bawaan tidak punya Buka studio. Sebelum aktif, klien boleh pindah ke template studio; portal lebih dulu menyebut isian mana yang tidak ikut pindah.
+- Panel terpisah (split): sub-menu **Desain**, **Nama link**, dan **Gambar WA**.
+- **Desain**: pencarian + filter gaya (`Semua`, `Adat`, `Fantasi`, `Eropa`) dan 6 desain katalog. Sebelum aktif, klien bisa **mencoba desain langsung di pratinjau HP kanan tanpa menyimpan**; isian yang tidak ikut pindah ditampilkan di footer peringatan krem sebelum **Simpan** ditekan.
+- **Buka studio** menyusul di Tahap 4.
 
-**Isi data**: Mempelai, Acara, Cerita, Galeri, Hadiah, Teks, Musik. Isian mengikuti definisi isi yang sudah ada per template. Disimpan per kelompok; menyimpan satu kelompok tidak menyentuh kelompok lain.
+**Isi**
+- Panel terpisah (split): daftar bagian di kiri (`Mempelai`, `Acara`, `Cerita`, `Galeri`, `Hadiah`, `Teks`, `Musik`) dengan penanda selesai, `Belum diisi`, atau titik kuning saat ada perubahan yang belum disimpan.
+- Pratinjau HP kanan berubah **langsung saat mengetik** melalui `postMessage` yang memvalidasi asal (`origin`) dan pengirim (`event.source === window.parent`), memakai aturan normalisasi yang sama dengan data tersimpan, dan tidak pernah menyimpan otomatis.
+- Disimpan per kelompok; menyimpan satu kelompok tidak menimpa draf kelompok lain. Keluar dari portal saat ada draf memicu konfirmasi.
 
-**Tamu**
-- Tab: Daftar, Kehadiran, Ucapan, Hadiah.
-- Daftar: tambah, ubah, hapus, cari, saring kategori, import dan export Excel, template pesan, kirim WA satu per satu.
-- Template pesan memakai isian `{nama}`, `{mempelai}`, `{tanggal}`, `{link}`. `{link}` wajib ada. Ada tombol kembali ke pesan bawaan.
-- Kirim WA membuka chat berisi pesan jadi; klien sendiri yang menekan kirim. Aplikasi menandai "sudah dibuka", bukan mengklaim terkirim.
-- Ucapan bisa dibaca, disembunyikan, dan ditampilkan lagi.
-- Hadiah: rekening (diubah di Isi data) dan **catatan kiriman** yang dicatat pemilik sendiri.
+**Tamu** (`/undangan-saya/[id]/tamu`, lebar penuh tanpa pratinjau HP kanan)
+- **Halaman depan (hub 6 kartu):** Daftar tamu, Kehadiran, Buku tamu, Meja (opsional), Ucapan, dan Link grup WA. (Kartu **Hadiah** dan **pilihan menu makanan** menyusul di Tahap 5; tidak ada tombol scanner di portal pada Tahap 1.)
+- **Alat lainnya:** tautan ke `managePath` (`/kelola/...`) selama fitur lama seperti ulasan klien, cetak lembar QRIS, kirim WA berurutan, dan melengkapi kode undangan belum dipindah.
+- **Daftar tamu:** tambah, ubah, hapus, cari, saring, impor Excel/CSV (pratinjau lalu konfirmasi; ditolak bila `readOnly`), ekspor Excel, dan kirim WA satu per satu (memakai paginasi agar ringan untuk 1.000+ tamu).
+- **Kehadiran:** adaptif sebelum acara (ringkasan RSVP), hari acara (kartu langsung dengan pembaruan otomatis tiap 10 detik **hanya** saat tab terlihat), dan sesudah acara (rekap). Email petugas (`scannedBy`) dan pengaturan Google Sheet tidak pernah dikirim ke klien.
+- **Buku tamu:** paket dengan petugas menampilkan `"Ditangani petugas IRVITE"`; selain itu `"Belum aktif"` dan tombol hubungi admin.
+- **Meja:** opsional, memakai `tableNumber` yang sudah ada.
+- **Ucapan:** baca dan hapus ucapan (disembunyikan/ditampilkan menyusul di Tahap 5).
+- **Link grup WA:** link umum undangan dengan sapaan nama grup dan pilihan gaya pesan (`Formal`, `Santai`, `Islami`).
+- **Fallback rilis:** jika rute API tamu baru mengembalikan `404` saat web dirilis lebih dulu dari server, halaman menampilkan tombol ke `managePath` (`/kelola/...`).
 
 **Bantuan**: panduan singkat, FAQ, chat WA admin.
 
