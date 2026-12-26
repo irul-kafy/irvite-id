@@ -13,10 +13,12 @@ import {
   INDO_MONTHS,
   LUXURY_ACCENT_SWATCHES,
   normalizeHeroShowcaseConfig,
+  normalizeHeroShowcasePhones,
   resolveAdminShowcaseImageUrl,
   resolveDisplayDate,
   SHOWCASE_PRESET_LIBRARY,
   type HeroShowcaseConfigData,
+  type HeroShowcasePhonesConfig,
   type HeroShowcaseSlide,
   type ShowcaseDayName,
   type ShowcaseEmblemType,
@@ -187,6 +189,51 @@ export default function ShowcaseLandingStudioPage() {
     [config.slides],
   );
 
+  const resolvedPhones = useMemo(
+    () => normalizeHeroShowcasePhones(config.phones, config.slides),
+    [config.phones, config.slides],
+  );
+
+  const phoneSlides = useMemo(() => {
+    const byId = new Map(activeSlides.map((s) => [s.id, s]));
+    return {
+      front: resolvedPhones.front ? byId.get(resolvedPhones.front) || null : null,
+      left: resolvedPhones.left ? byId.get(resolvedPhones.left) || null : null,
+      right: resolvedPhones.right ? byId.get(resolvedPhones.right) || null : null,
+    };
+  }, [activeSlides, resolvedPhones]);
+
+  const handleChangePhoneSlot = (
+    slot: keyof Pick<HeroShowcasePhonesConfig, 'front' | 'left' | 'right'>,
+    nextSlideId: string,
+  ) => {
+    setBanner(null);
+    setConfig((prev) => {
+      const current = normalizeHeroShowcasePhones(prev.phones, prev.slides);
+      const updated: HeroShowcasePhonesConfig = { ...current };
+      const slots: Array<'front' | 'left' | 'right'> = ['front', 'left', 'right'];
+      const otherSlot = slots.find((s) => s !== slot && updated[s] === nextSlideId);
+      if (otherSlot) {
+        updated[otherSlot] = current[slot];
+      }
+      updated[slot] = nextSlideId;
+      return {
+        ...prev,
+        phones: normalizeHeroShowcasePhones(updated, prev.slides),
+      };
+    });
+  };
+
+  const handleTogglePhonesRotate = (rotate: boolean) => {
+    setConfig((prev) => ({
+      ...prev,
+      phones: {
+        ...normalizeHeroShowcasePhones(prev.phones, prev.slides),
+        rotate,
+      },
+    }));
+  };
+
   const selectedSlide = useMemo(() => {
     return (
       config.slides.find((s) => s.id === selectedSlideId) ||
@@ -241,12 +288,16 @@ export default function ShowcaseLandingStudioPage() {
       return;
     }
     setBanner(null);
-    setConfig((prev) => ({
-      ...prev,
-      slides: prev.slides.map((s) =>
+    setConfig((prev) => {
+      const nextSlides = prev.slides.map((s) =>
         s.id === slideId ? { ...s, isActive: !s.isActive } : s,
-      ),
-    }));
+      );
+      return {
+        ...prev,
+        slides: nextSlides,
+        phones: normalizeHeroShowcasePhones(prev.phones, nextSlides),
+      };
+    });
   };
 
   const handleMoveSlide = (index: number, direction: -1 | 1) => {
@@ -640,6 +691,131 @@ export default function ShowcaseLandingStudioPage() {
               </button>
             </div>
           )}
+
+          {/* 3-Phone Hero Configuration & Preview */}
+          <section className="sc-card sc-phones-section" aria-label="Pengaturan 3 HP Beranda">
+            <div className="sc-phones-grid">
+              <div>
+                <h2 className="sc-card__title" style={{ marginBottom: '0.75rem' }}>
+                  Layar tiap HP
+                </h2>
+                <p className="sc-hint" style={{ marginTop: 0, marginBottom: '1rem' }}>
+                  Atur tiga layar HP di bagian atas beranda. Satu slide hanya dipakai satu HP; memilih slide yang sama otomatis menukar posisinya.
+                </p>
+
+                {(
+                  [
+                    ['front', 'HP depan'],
+                    ['left', 'HP kiri belakang'],
+                    ['right', 'HP kanan belakang'],
+                  ] as const
+                ).map(([slotKey, slotLabel]) => {
+                  const chosenId = resolvedPhones[slotKey];
+                  const chosenSlide = phoneSlides[slotKey];
+                  return (
+                    <label key={slotKey} className="sc-phone-slot-row">
+                      <div className="sc-phone-slot-thumb">
+                        {chosenSlide ? (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={resolveAdminShowcaseImageUrl(chosenSlide.bgImage)}
+                            alt={chosenSlide.name}
+                          />
+                        ) : (
+                          <span>—</span>
+                        )}
+                      </div>
+                      <span className="sc-phone-slot-body">
+                        <span className="sc-label" style={{ margin: 0 }}>
+                          {slotLabel}
+                        </span>
+                        <select
+                          className="sc-select"
+                          value={chosenId}
+                          disabled={activeSlides.length < (slotKey === 'front' ? 1 : slotKey === 'left' ? 2 : 3)}
+                          onChange={(e) => handleChangePhoneSlot(slotKey, e.target.value)}
+                        >
+                          {!chosenId && <option value="">Disembunyikan (slide aktif &lt; 3)</option>}
+                          {activeSlides.map((slide) => (
+                            <option key={slide.id} value={slide.id}>
+                              {slide.name} — {slide.coupleNames}
+                            </option>
+                          ))}
+                        </select>
+                      </span>
+                    </label>
+                  );
+                })}
+
+                <div className="sc-phone-toggle-row">
+                  <span>
+                    <strong>Bergantian otomatis</strong>
+                    <small className="sc-hint" style={{ display: 'block' }}>
+                      HP di belakang maju ke depan secara bergiliran
+                    </small>
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={resolvedPhones.rotate}
+                    onChange={(e) => handleTogglePhonesRotate(e.target.checked)}
+                    aria-label="Bergantian otomatis"
+                  />
+                </div>
+
+                <div className="sc-phone-toggle-row">
+                  <span>
+                    <strong>Lama tiap layar</strong>
+                    <small className="sc-hint" style={{ display: 'block' }}>
+                      {(config.autoSlideMs / 1000).toFixed(1)} detik
+                    </small>
+                  </span>
+                  <input
+                    type="range"
+                    min={2000}
+                    max={15000}
+                    step={500}
+                    disabled={!resolvedPhones.rotate}
+                    value={config.autoSlideMs}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        autoSlideMs: Number(e.target.value),
+                      }))
+                    }
+                    aria-label="Lama tiap layar"
+                    style={{ width: '48%' }}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <h2 className="sc-card__title" style={{ marginBottom: '0.75rem' }}>
+                  Pratinjau 3 HP
+                </h2>
+                <div className="sc-trio-preview">
+                  {(['left', 'front', 'right'] as const).map((pos) => {
+                    const s = phoneSlides[pos];
+                    if (!s) return null;
+                    return (
+                      <div
+                        key={pos}
+                        className={`sc-trio-phone sc-trio-phone--${pos}`}
+                        style={{
+                          backgroundImage: `linear-gradient(180deg, rgba(12, 18, 15, 0.35) 0%, rgba(12, 18, 15, 0.85) 100%), url("${resolveAdminShowcaseImageUrl(s.bgImage)}")`,
+                        }}
+                      >
+                        <span className="sc-trio-pos-badge">
+                          {pos === 'front' ? 'Depan' : pos === 'left' ? 'Kiri' : 'Kanan'}
+                        </span>
+                        <p className="sc-trio-names">{s.coupleNames}</p>
+                        <small className="sc-trio-sub">{s.name}</small>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </section>
 
           <div className="showcase-grid">
             {/* Left Column: Slide List + Global Settings */}

@@ -434,4 +434,99 @@ describe('ShowcaseService', () => {
       );
     });
   });
+
+  describe('3-phone hero configuration (phones)', () => {
+    it('defaults phones to the first 3 active slides with rotate=true when legacy config has no phones field', async () => {
+      const legacyConfig = createDefaultHeroShowcaseConfig();
+      delete (legacyConfig as unknown as Record<string, unknown>).phones;
+
+      mockPrisma.heroShowcaseConfig.findFirst.mockResolvedValueOnce({
+        version: 2,
+        config: legacyConfig,
+        createdAt: new Date('2026-12-01T10:00:00Z'),
+      });
+
+      const res = await service.getPublicHeroShowcase();
+      expect(res.data.phones).toEqual({
+        front: 'aetheria',
+        left: 'sekar-kedaton',
+        right: 'ranah-cinta',
+        rotate: true,
+      });
+    });
+
+    it('rejects saving when the same slide is assigned to more than one phone slot', async () => {
+      const dup = createDefaultHeroShowcaseConfig() as unknown as Record<
+        string,
+        unknown
+      >;
+      dup.phones = {
+        front: 'aetheria',
+        left: 'aetheria',
+        right: 'ranah-cinta',
+        rotate: true,
+      };
+
+      await expect(
+        service.saveHeroShowcase(dup, superAdminUser),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('replaces an inactive or missing slide in phones with the next unused active slide', async () => {
+      const draft = createDefaultHeroShowcaseConfig() as unknown as Record<
+        string,
+        unknown
+      > & {
+        slides: Array<{ id: string; isActive: boolean }>;
+      };
+      draft.slides[1].isActive = false; // disable sekar-kedaton
+      draft.phones = {
+        front: 'aetheria',
+        left: 'sekar-kedaton',
+        right: 'missing-id',
+        rotate: false,
+      };
+
+      const saved = await service.saveHeroShowcase(draft, superAdminUser);
+      expect(saved.phones).toEqual({
+        front: 'aetheria',
+        left: 'ranah-cinta',
+        right: 'opaline-nocturne',
+        rotate: false,
+      });
+    });
+
+    it('leaves back phone slots empty string when fewer than 3 active slides exist', async () => {
+      const draft = createDefaultHeroShowcaseConfig() as unknown as Record<
+        string,
+        unknown
+      > & {
+        slides: Array<{ id: string; isActive: boolean }>;
+      };
+      draft.slides[2].isActive = false;
+      draft.slides[3].isActive = false;
+      draft.phones = {
+        front: 'aetheria',
+        left: 'sekar-kedaton',
+        right: 'ranah-cinta',
+        rotate: true,
+      };
+
+      const saved = await service.saveHeroShowcase(draft, superAdminUser);
+      expect(saved.phones).toEqual({
+        front: 'aetheria',
+        left: 'sekar-kedaton',
+        right: '',
+        rotate: true,
+      });
+
+      const pub = await service.getPublicHeroShowcase();
+      expect(pub.data.phones).toEqual({
+        front: 'aetheria',
+        left: 'sekar-kedaton',
+        right: '',
+        rotate: true,
+      });
+    });
+  });
 });

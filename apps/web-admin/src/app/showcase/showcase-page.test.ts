@@ -73,4 +73,23 @@ test('Super Admin Showcase Studio & Navigation Contract', async (t) => {
       '/templates/sekar-kedaton/thumbnail.webp',
     );
   });
+
+  await t.test('Showcase supports 3-phone configuration controls and preview in admin page', () => {
+    assert.ok(pageSrc.includes('Layar tiap HP'));
+    assert.ok(pageSrc.includes('HP depan'));
+    assert.ok(pageSrc.includes('HP kiri belakang'));
+    assert.ok(pageSrc.includes('HP kanan belakang'));
+    assert.ok(pageSrc.includes('Bergantian otomatis'));
+    assert.ok(pageSrc.includes('Pratinjau 3 HP'));
+
+    const normalized = normalizeHeroShowcaseConfig({
+      slides: createDefaultHeroShowcaseConfig().slides,
+    });
+    assert.deepStrictEqual(normalized.phones, {
+      front: 'aetheria',
+      left: 'sekar-kedaton',
+      right: 'ranah-cinta',
+      rotate: true,
+    });
+  });
 });

@@ -72,11 +72,19 @@ export interface HeroShowcaseSlide {
   emblemType: ShowcaseEmblemType;
 }
 
+export interface HeroShowcasePhonesConfig {
+  front: string;
+  left: string;
+  right: string;
+  rotate: boolean;
+}
+
 export interface HeroShowcaseConfigData {
   version: number;
   autoSlideMs: number;
   showIndicators: boolean;
   slides: HeroShowcaseSlide[];
+  phones?: HeroShowcasePhonesConfig;
   updatedAt?: string;
 }
 
@@ -106,6 +114,7 @@ export interface PublicHeroShowcaseResponse {
   autoSlideMs: number;
   showIndicators: boolean;
   slides: PublicHeroShowcaseSlide[];
+  phones?: HeroShowcasePhonesConfig;
   updatedAt?: string;
 }
 
@@ -239,12 +248,51 @@ export function createDefaultHeroShowcaseSlides(): HeroShowcaseSlide[] {
   ];
 }
 
+export function normalizeHeroShowcasePhones(
+  rawPhones: unknown,
+  slides: HeroShowcaseSlide[],
+): HeroShowcasePhonesConfig {
+  const activeIds = slides
+    .filter((s) => s.isActive)
+    .sort((a, b) => a.order - b.order)
+    .map((s) => s.id);
+  const activeSet = new Set(activeIds);
+  const obj =
+    rawPhones && typeof rawPhones === 'object' && !Array.isArray(rawPhones)
+      ? (rawPhones as Record<string, unknown>)
+      : {};
+
+  const used = new Set<string>();
+  const pickSlot = (val: unknown): string => {
+    const id = typeof val === 'string' ? val.trim() : '';
+    if (id && activeSet.has(id) && !used.has(id)) {
+      used.add(id);
+      return id;
+    }
+    const next = activeIds.find((candidate) => !used.has(candidate));
+    if (next) {
+      used.add(next);
+      return next;
+    }
+    return '';
+  };
+
+  return {
+    front: pickSlot(obj.front),
+    left: pickSlot(obj.left),
+    right: pickSlot(obj.right),
+    rotate: typeof obj.rotate === 'boolean' ? obj.rotate : true,
+  };
+}
+
 export function createDefaultHeroShowcaseConfig(): HeroShowcaseConfigData {
+  const slides = createDefaultHeroShowcaseSlides();
   return {
     version: 1,
     autoSlideMs: DEFAULT_AUTO_SLIDE_MS,
     showIndicators: true,
-    slides: createDefaultHeroShowcaseSlides(),
+    slides,
+    phones: normalizeHeroShowcasePhones(undefined, slides),
   };
 }
 
@@ -483,6 +531,7 @@ export function normalizeHeroShowcaseConfig(
     autoSlideMs,
     showIndicators,
     slides: reindexed,
+    phones: normalizeHeroShowcasePhones(obj.phones, reindexed),
     ...(typeof obj.updatedAt === 'string' && obj.updatedAt
       ? { updatedAt: obj.updatedAt }
       : {}),
@@ -586,6 +635,26 @@ export function validateAndNormalizeHeroShowcaseConfig(
     }
   }
 
+  if (obj.phones !== undefined) {
+    if (!obj.phones || typeof obj.phones !== 'object' || Array.isArray(obj.phones)) {
+      throw new BadRequestException('Format pengaturan 3 HP tidak valid.');
+    }
+    const p = obj.phones as Record<string, unknown>;
+    const rawSlots = [p.front, p.left, p.right]
+      .filter((v): v is string => typeof v === 'string')
+      .map((v) => v.trim())
+      .filter((v) => v.length > 0);
+    const seenSlots = new Set<string>();
+    for (const slotId of rawSlots) {
+      if (seenSlots.has(slotId)) {
+        throw new BadRequestException(
+          'Satu slide tidak boleh dipakai untuk dua posisi HP sekaligus.',
+        );
+      }
+      seenSlots.add(slotId);
+    }
+  }
+
   const normalized = normalizeHeroShowcaseConfig(raw);
   const activeCount = normalized.slides.filter((s) => s.isActive).length;
   if (activeCount === 0) {
@@ -632,11 +701,21 @@ export function toPublicHeroShowcaseResponse(
     emblemType: s.emblemType,
   }));
 
+  const normalizedPhones = normalizeHeroShowcasePhones(
+    config.phones,
+    sourceSlides.map((s, idx) => ({
+      id: s.id,
+      isActive: true,
+      order: idx,
+    })) as HeroShowcaseSlide[],
+  );
+
   return {
     version: config.version,
     autoSlideMs: config.autoSlideMs,
     showIndicators: config.showIndicators,
     slides: publicSlides,
+    phones: normalizedPhones,
     ...(config.updatedAt ? { updatedAt: config.updatedAt } : {}),
   };
 }
