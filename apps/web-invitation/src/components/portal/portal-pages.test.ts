@@ -39,6 +39,14 @@ const draw = (view: React.ReactNode, over: Partial<PortalEvent>, drafts = {}) =>
           previewVersion: 1,
           drafts,
           setDraft: () => {},
+          tryThemeCode: null,
+          setTryThemeCode: () => {},
+          previewOpen: false,
+          setPreviewOpen: () => {},
+          previewNote: null,
+          setPreviewNote: () => {},
+          previewWarn: false,
+          setPreviewWarn: () => {},
         },
       },
       view,
@@ -64,7 +72,16 @@ describe('Isi data', () => {
   });
 
   it('keeps what was typed when the page is loaded again', () => {
-    assert.match(content('mempelai', {}, { mempelai: { partnerOneName: 'Rina Ayu' } }), /value="Rina Ayu"/);
+    const html = content('mempelai', {}, { mempelai: { partnerOneName: 'Rina Ayu' } });
+    assert.match(html, /value="Rina Ayu"/);
+    assert.match(html, /Ada perubahan yang belum disimpan/);
+  });
+
+  it('renders the split sub-navigation with status indicators', () => {
+    const html = content('mempelai');
+    assert.match(html, /class="prt-duo/);
+    assert.match(html, /class="prt-snav"/);
+    assert.match(html, /Semua perubahan tersimpan/);
   });
 
   it('asks for the date itself only while there is no ceremony', () => {
@@ -95,16 +112,15 @@ describe('Tampilan', () => {
 
   it('lets a client change design, link name and WhatsApp picture before activation', () => {
     const html = appearance();
-    for (const text of ['Aetheria', 'Ganti desain', 'value="rina-budi"', 'Gambar di WhatsApp', 'Isi data']) {
+    for (const text of ['Desain', 'Nama link', 'Gambar WA', 'Aetheria']) {
       assert.ok(html.includes(text), text);
     }
   });
 
   it('locks design and link name afterwards, and says why', () => {
     const html = appearance({ isActivated: true, isLive: true });
-    assert.doesNotMatch(html, /Ganti desain<|value="rina-budi"/);
+    assert.doesNotMatch(html, /value="rina-budi"/);
     assert.match(html, /Hubungi admin/);
-    assert.match(html, /Gambar di WhatsApp/);
   });
 
   it('checks the link name before sending', () => {

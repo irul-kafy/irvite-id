@@ -155,10 +155,20 @@ describe('Dasbor', () => {
   });
 
   it('counts the answers of the guests', () => {
-    const html = dashboard({ stats: { guests: 12, yes: 7, no: 2, unanswered: 3, wishes: 4, attended: 1 } });
-    for (const [count, label] of [[7, 'Hadir'], [2, 'Tidak hadir'], [3, 'Belum menjawab'], [4, 'Ucapan'], [1, 'Sudah datang']]) {
-      assert.match(html, new RegExp(`<strong>${count}</strong><span>${label}</span>`));
-    }
+    const pre = dashboard({ stats: { guests: 12, yes: 7, no: 2, unanswered: 3, wishes: 4, attended: 0 } });
+    assert.match(pre, /<b>7<\/b><span>Akan hadir<\/span>/);
+    assert.match(pre, /<b>4<\/b><span>Ucapan<\/span>/);
+    assert.match(pre, /<b>12<\/b><span>Tamu diundang<\/span>/);
+    const live = dashboard({ stats: { guests: 12, yes: 7, no: 2, unanswered: 3, wishes: 4, attended: 1 } });
+    assert.match(live, /<b>1<\/b><span>Sudah datang<\/span>/);
+    // Tahap 1 omits Hadiah tile (Tahap 5).
+    assert.doesNotMatch(pre, /<span>Hadiah<\/span>/);
+  });
+
+  it('renders the hero card matching contoh-desain-portal.html', () => {
+    const html = dashboard();
+    assert.match(html, /class="prt-hero"/);
+    assert.match(html, /Ganti desain/);
   });
 });
 

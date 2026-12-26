@@ -1,10 +1,12 @@
 'use client';
 
-import React, { useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { getCatalogTemplates } from '@/catalog';
 import { portalHome } from './portal-menu';
 import { usePortal } from './portal-context';
+import { buildPreviewPayload } from './preview-bridge';
 
-const WIDE = '(min-width: 1180px)';
+const WIDE = '(min-width: 900px)';
 
 const subscribe = (onChange: () => void) => {
   const query = window.matchMedia(WIDE);
@@ -12,34 +14,141 @@ const subscribe = (onChange: () => void) => {
   return () => query.removeEventListener('change', onChange);
 };
 
-/** The invitation beside the page. Phones open it on its own page, so nothing loads there. */
+/** Right-hand phone/laptop preview matching contoh-desain-portal.html. */
 export function PreviewPane() {
-  const { event, previewVersion } = usePortal();
+  const {
+    event,
+    previewVersion,
+    drafts,
+    tryThemeCode,
+    previewOpen,
+    setPreviewOpen,
+    previewNote,
+    previewWarn,
+  } = usePortal();
   const isWide = useSyncExternalStore(
     subscribe,
     () => window.matchMedia(WIDE).matches,
     () => false,
   );
-  const [size, setSize] = useState<'hp' | 'laptop'>('hp');
-  if (!isWide || !event.template) return null;
+  const [mode, setMode] = useState<'hp' | 'laptop'>('hp');
+  const frameBoxRef = useRef<HTMLDivElement>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const [scale, setScale] = useState(mode === 'hp' ? 0.7 : 0.3);
+
+  const shouldRender = (isWide || previewOpen) && Boolean(event.template);
+
+  const postPreview = useCallback(() => {
+    const win = iframeRef.current?.contentWindow;
+    if (!win) return;
+    const payload = buildPreviewPayload(event, drafts, tryThemeCode);
+    win.postMessage(payload, window.location.origin);
+  }, [event, drafts, tryThemeCode]);
+
+  useEffect(() => {
+    if (!shouldRender) return;
+    const timer = window.setTimeout(postPreview, 90);
+    return () => window.clearTimeout(timer);
+  }, [shouldRender, postPreview]);
+
+  useEffect(() => {
+    if (!shouldRender) return;
+    const el = frameBoxRef.current;
+    if (!el) return;
+    const baseWidth = mode === 'hp' ? 386 : 1440;
+    const measure = () => {
+      const w = el.clientWidth;
+      if (w > 0) setScale(w / baseWidth);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [shouldRender, mode, previewOpen]);
+
+  if (!shouldRender) return null;
 
   const src = `${portalHome(event.id)}/pratinjau`;
+  const activeDesignName = tryThemeCode
+    ? (getCatalogTemplates().find((t) => t.themeCode === tryThemeCode)?.displayName ?? tryThemeCode)
+    : (event.template?.name ?? null);
+  const caption =
+    previewNote ??
+    (tryThemeCode && activeDesignName
+      ? `${activeDesignName}, belum disimpan`
+      : activeDesignName);
+
+  const baseW = mode === 'hp' ? 386 : 1440;
+
   return (
-    <aside className="pt-preview" aria-label="Pratinjau undangan">
-      <div className="pt-preview__bar">
-        <div role="group" aria-label="Ukuran pratinjau" className="pt-switch">
-          {(['hp', 'laptop'] as const).map((key) => (
-            <button key={key} type="button" aria-pressed={size === key} onClick={() => setSize(key)}>
-              {key === 'hp' ? 'HP' : 'Laptop'}
-            </button>
-          ))}
+    <aside
+      className={`prt-pv${previewOpen ? ' prt-pv--open' : ''}`}
+      aria-label="Pratinjau undangan"
+    >
+      {caption ? (
+        <p className={`prt-ket${previewWarn ? ' prt-ket--w' : ''}`}>
+          <b>{caption}</b>
+        </p>
+      ) : null}
+
+      <div ref={frameBoxRef} className={mode === 'hp' ? 'prt-phone' : 'prt-lap'}>
+        <div className="prt-scr">
+          <iframe
+            ref={iframeRef}
+            key={previewVersion}
+            src={`${src}?v=${previewVersion}`}
+            title={`Pratinjau ${event.title}`}
+            onLoad={postPreview}
+            style={{
+              width: `${baseW}px`,
+              height: `${100 / scale}%`,
+              transform: `scale(${scale})`,
+            }}
+          />
         </div>
-        <a href={src} target="_blank" rel="noopener">
-          Buka penuh
-        </a>
       </div>
-      <div className={`pt-preview__frame pt-preview__frame--${size}`}>
-        <iframe key={previewVersion} src={`${src}?v=${previewVersion}`} title={`Pratinjau ${event.title}`} />
+
+      <div className="prt-pa">
+        <div role="group" aria-label="Mode tampilan" className="prt-mode">
+          <button
+            type="button"
+            aria-pressed={mode === 'hp'}
+            aria-label="HP"
+            onClick={() => setMode('hp')}
+          >
+            <svg className="prt-i" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 3h10v18H7zM11 18h2" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            aria-pressed={mode === 'laptop'}
+            aria-label="Laptop"
+            onClick={() => setMode('laptop')}
+          >
+            <svg className="prt-i" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 5h14v10H5zM2 19h20" />
+            </svg>
+          </button>
+        </div>
+
+        {previewOpen ? (
+          <button
+            type="button"
+            className="prt-btn"
+            onClick={() => setPreviewOpen(false)}
+          >
+            Tutup
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="prt-btn prt-btn--w"
+            onClick={() => setPreviewOpen(true)}
+          >
+            Lihat penuh
+          </button>
+        )}
       </div>
     </aside>
   );

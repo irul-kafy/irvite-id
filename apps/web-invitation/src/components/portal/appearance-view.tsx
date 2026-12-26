@@ -1,71 +1,93 @@
 'use client';
 
 import React, { useState } from 'react';
-import Link from 'next/link';
-import { getCatalogTemplates } from '@/catalog';
 import { ChangeDesign } from './change-design';
-import { GROUP_LABELS } from './content-view';
-import { contentHref, portalHome } from './portal-menu';
 import { usePortal } from './portal-context';
 import { SlugForm } from './slug-form';
 import { WaPicture } from './wa-picture';
 
+type AppearanceTab = 'desain' | 'link' | 'wa';
+
+const TABS: { key: AppearanceTab; label: string; icon: React.ReactNode }[] = [
+  { key: 'desain', label: 'Desain', icon: <path d="M4 5h16v14H4zM4 15l4.5-4 4 4 2.5-2 5 4" /> },
+  {
+    key: 'link',
+    label: 'Nama link',
+    icon: <path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2" />,
+  },
+  { key: 'wa', label: 'Gambar WA', icon: <path d="M5 5h14v11h-7l-4 4v-4H5z" /> },
+];
+
 export function AppearanceView() {
   const { event } = usePortal();
-  const [changing, setChanging] = useState(!event.template);
-  const design = getCatalogTemplates().find(({ themeCode }) => themeCode === event.template?.themeCode);
+  const [tab, setTab] = useState<AppearanceTab>('desain');
+  const [mobileOpen, setMobileOpen] = useState(false);
   const canChange = !event.isActivated && !event.readOnly;
+  const activeTab = TABS.find((t) => t.key === tab) ?? TABS[0];
 
   return (
-    <>
-      <h1 className="pt-title">Tampilan</h1>
-      <section className="ca-section">
-        <h2>Desain</h2>
-        <div className="pt-current">
-          {design?.thumbnailPath ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={design.thumbnailPath} alt="" />
-          ) : null}
-          <div>
-            <strong>{event.template?.name ?? 'Belum ada desain'}</strong>
-            <p className="ca-card__note">
-              {canChange
-                ? 'Bisa diganti sampai undangan aktif.'
-                : event.readOnly
+    <div className={`prt-duo${mobileOpen ? ' prt-duo--open' : ''}`}>
+      <nav className="prt-snav" aria-label="Bagian tampilan">
+        <h1>Tampilan</h1>
+        {TABS.map(({ key, label, icon }) => (
+          <button
+            key={key}
+            type="button"
+            className={`prt-snav__item${tab === key ? ' prt-snav__item--on' : ''}`}
+            aria-current={tab === key ? 'page' : undefined}
+            onClick={() => {
+              setTab(key);
+              setMobileOpen(true);
+            }}
+          >
+            <svg className="prt-i" viewBox="0 0 24 24" aria-hidden="true">
+              {icon}
+            </svg>
+            <span>{label}</span>
+          </button>
+        ))}
+      </nav>
+
+      <section className="prt-fp" aria-label={activeTab.label}>
+        <header>
+          <button
+            type="button"
+            className="prt-icon prt-bk"
+            aria-label="Kembali ke daftar"
+            onClick={() => setMobileOpen(false)}
+          >
+            <svg className="prt-i" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M15 5l-7 7 7 7" />
+            </svg>
+          </button>
+          <h2>{activeTab.label}</h2>
+        </header>
+
+        {tab === 'desain' ? (
+          canChange ? (
+            <ChangeDesign />
+          ) : (
+            <div className="prt-fb">
+              <p className="prt-muted">
+                <strong>{event.template?.name ?? 'Belum ada desain'}</strong>
+              </p>
+              <p className="pt-notice" style={{ marginTop: '0.8rem' }}>
+                {event.readOnly
                   ? 'Masa aktif undangan sudah habis.'
                   : 'Pembayaran sudah diterima, jadi desain dikunci. Hubungi admin kalau perlu diganti.'}
-            </p>
-            <div className="ca-card__actions">
-              {event.template ? (
-                <a href={`${portalHome(event.id)}/pratinjau`} target="_blank" rel="noopener" className="ca-btn ca-btn--small">
-                  Lihat undangan
-                </a>
-              ) : null}
-              {canChange && !changing ? (
-                <button type="button" className="ca-btn ca-btn--small" onClick={() => setChanging(true)}>
-                  Ganti desain
-                </button>
-              ) : null}
+              </p>
             </div>
+          )
+        ) : tab === 'link' ? (
+          <div className="prt-fb">
+            <SlugForm />
           </div>
-        </div>
-        {canChange && changing ? <ChangeDesign onDone={() => setChanging(false)} /> : null}
+        ) : (
+          <div className="prt-fb">
+            <WaPicture />
+          </div>
+        )}
       </section>
-      {event.groups.length > 0 ? (
-        <section className="ca-section">
-          <h2>Isi data</h2>
-          <p>Nama, acara, cerita, foto, dan musik.</p>
-          <nav className="pt-chips" aria-label="Bagian isi data">
-            {event.groups.map(({ key }) => (
-              <Link key={key} href={contentHref(event.id, key)}>
-                {GROUP_LABELS[key]}
-              </Link>
-            ))}
-          </nav>
-        </section>
-      ) : null}
-      <WaPicture />
-      <SlugForm />
-    </>
+    </div>
   );
 }

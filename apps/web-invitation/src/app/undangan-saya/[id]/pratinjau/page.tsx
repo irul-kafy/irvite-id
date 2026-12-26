@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
-import { RenderTheme } from '@/renderers/registry';
+import { LivePreviewFrame } from '@/components/portal/live-preview-frame';
 import type { PublicEventResponse } from '@/types/public-event';
 import { fetchAsClient } from '@/utils/client-session';
 import '@/components/client-area/client-area.css';
@@ -69,7 +69,7 @@ export default async function InvitationPreviewPage({ params }: { params: Promis
   }
   return (
     <main>
-      <RenderTheme themeCode={data.template.themeCode} data={data} uniqueCode="" mode="PUBLIC" />
+      <LivePreviewFrame initialData={data} />
     </main>
   );
 }
