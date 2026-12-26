@@ -159,6 +159,15 @@ const nextConfig = {
   experimental: {
     agentUpgrade: 'security',
   },
+  async redirects() {
+    return [
+      {
+        source: '/templates',
+        destination: '/design',
+        permanent: false,
+      },
+    ];
+  },
   async rewrites() {
     return buildApiProxyRewrites(process.env);
   },
