@@ -54,7 +54,9 @@ describe('GuestsImportService', () => {
         overrides.guestCreateMany ??
         jest
           .fn()
-          .mockImplementation(async ({ data }: any) => ({ count: data.length })),
+          .mockImplementation(async ({ data }: any) => ({
+            count: data.length,
+          })),
       create: jest.fn().mockResolvedValue({ id: 'g-single' }),
     },
     invitation: {
@@ -62,7 +64,9 @@ describe('GuestsImportService', () => {
         overrides.invitationCreateMany ??
         jest
           .fn()
-          .mockImplementation(async ({ data }: any) => ({ count: data.length })),
+          .mockImplementation(async ({ data }: any) => ({
+            count: data.length,
+          })),
     },
   });
 
@@ -107,22 +111,20 @@ describe('GuestsImportService', () => {
       mockPrisma.event.findFirst.mockResolvedValue({ id: 'ev-1' });
       await expect(
         service.assertEventAccessible('ev-1', 'admin-1', Role.SUPER_ADMIN),
-      ).resolves.toBeUndefined();
-      expect(mockPrisma.event.findFirst).toHaveBeenCalledWith({
-        where: { id: 'ev-1' },
-        select: { id: true },
-      });
+      ).resolves.toEqual({ id: 'ev-1' });
+      expect(mockPrisma.event.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 'ev-1' } }),
+      );
     });
 
     it('allows ADMIN if event is owned by ADMIN (tenant isolation)', async () => {
       mockPrisma.event.findFirst.mockResolvedValue({ id: 'ev-1' });
       await expect(
         service.assertEventAccessible('ev-1', 'owner-1', Role.ADMIN),
-      ).resolves.toBeUndefined();
-      expect(mockPrisma.event.findFirst).toHaveBeenCalledWith({
-        where: { id: 'ev-1', userId: 'owner-1' },
-        select: { id: true },
-      });
+      ).resolves.toEqual({ id: 'ev-1' });
+      expect(mockPrisma.event.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 'ev-1', userId: 'owner-1' } }),
+      );
     });
 
     it('throws NotFoundException if event does not exist or not owned', async () => {
@@ -508,12 +510,14 @@ describe('GuestsImportService', () => {
     });
 
     it('falls back to per-row inserts when a chunk fails, so only the bad row is FAILED', async () => {
-      const guestCreate = jest.fn().mockImplementation(async ({ data }: any) => {
-        if (data.name === 'Tamu 3') {
-          throw new Error('Unique constraint failed on phone');
-        }
-        return { id: `g-${data.name}` };
-      });
+      const guestCreate = jest
+        .fn()
+        .mockImplementation(async ({ data }: any) => {
+          if (data.name === 'Tamu 3') {
+            throw new Error('Unique constraint failed on phone');
+          }
+          return { id: `g-${data.name}` };
+        });
       let call = 0;
       mockPrisma.$transaction.mockImplementation(async (cb: any) => {
         call++;
@@ -606,7 +610,7 @@ describe('GuestsImportService', () => {
         ([sql]: [TemplateStringsArray]) => sql.join('?'),
       );
       expect(statements).toEqual([
-        expect.stringMatching(/FROM orders .*FOR UPDATE$/s),
+        expect.stringMatching(/FROM events .*FOR UPDATE$/s),
         expect.stringMatching(/FROM guests .*FOR UPDATE$/s),
       ]);
       // A plain count would read the snapshot from before the lock on TiDB.
@@ -695,7 +699,7 @@ describe('GuestsImportService', () => {
           ([sql]: [TemplateStringsArray]) => sql.join('?'),
         );
         expect(statements).toEqual([
-          expect.stringMatching(/FROM orders .*FOR UPDATE$/s),
+          expect.stringMatching(/FROM events .*FOR UPDATE$/s),
           expect.stringMatching(
             /FROM guests .*is_walk_in = false AND category <> 'CREW_VENDOR' FOR UPDATE$/s,
           ),
@@ -715,7 +719,7 @@ describe('GuestsImportService', () => {
           ([sql]: [TemplateStringsArray]) => sql.join('?'),
         );
         expect(statements).toEqual([
-          expect.stringMatching(/FROM orders .*FOR UPDATE$/s),
+          expect.stringMatching(/FROM events .*FOR UPDATE$/s),
         ]);
       });
 

@@ -66,7 +66,7 @@ export function stripPublicDraftTag(title: string | null | undefined): string {
 export function publicEventDescription(
   description: string | null | undefined,
 ): string | null {
-  if (!description || /\[PENGAJUAN KLIEN\s*#/i.test(description)) return null;
+  if (!description || /\[PENGAJUAN KLIEN\s*[#\]]/i.test(description)) return null;
   return description;
 }
 

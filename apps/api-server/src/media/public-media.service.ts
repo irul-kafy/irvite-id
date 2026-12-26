@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { PublicInvitationAccessService } from '../invitations/public-invitation-access.service';
+import { isPublicInvitationExpired } from '../invitations/public-invitation-expiry';
 
 @Injectable()
 export class PublicMediaService {
@@ -54,7 +55,7 @@ export class PublicMediaService {
    * 1. Valid UUID mediaId format
    * 2. Event exists by slug
    * 3. Event status === PUBLISHED
-   * 4. now < eventDate + 30 days
+   * 4. Within the active period, like the page that shows it
    * 5. Media belongs strictly to this resolved Event
    */
   async resolvePublicEventMedia(slug: string, mediaId: string) {
@@ -77,6 +78,7 @@ export class PublicMediaService {
         id: true,
         status: true,
         eventDate: true,
+        activeUntil: true,
       },
     });
 
@@ -89,10 +91,9 @@ export class PublicMediaService {
       throw new NotFoundException('Media not found');
     }
 
-    // Must not be expired (eventDate + 30 days)
-    const now = new Date();
-    const expiryAtMs = event.eventDate.getTime() + 30 * 24 * 60 * 60 * 1000;
-    if (now.getTime() >= expiryAtMs) {
+    if (
+      isPublicInvitationExpired(event.eventDate, new Date(), event.activeUntil)
+    ) {
       throw new NotFoundException('Media not found');
     }
 

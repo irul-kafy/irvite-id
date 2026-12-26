@@ -14,11 +14,11 @@ import { ReportsService } from '../reports/reports.service';
 import { ExportQueryDto } from '../reports/dto/export-query.dto';
 import { parseOrThrowGuestCategory } from './utils/guest-category';
 import { normalizePhoneNumber } from './utils/phone-normalizer';
-import { resolveOrderMaxGuests } from '../orders/packages';
+import { eventScope, resolveEventGuestLimit } from '../events/event-access';
 import {
   countQuotaGuestsLocked,
   GUEST_WRITE_TX_OPTIONS,
-  lockEventOrderRow,
+  lockEventRow,
 } from './utils/guest-quota-lock';
 
 @Injectable()
@@ -32,20 +32,21 @@ export class GuestsService {
     eventId: string,
     currentUserId: string,
     role: Role,
-  ): Promise<void> {
-    const where: Prisma.EventWhereInput =
-      role === Role.SUPER_ADMIN
-        ? { id: eventId }
-        : { id: eventId, userId: currentUserId };
-
+  ) {
     const event = await this.prisma.event.findFirst({
-      where,
-      select: { id: true },
+      where: eventScope(eventId, currentUserId, role),
+      select: {
+        id: true,
+        status: true,
+        description: true,
+        clientAccountId: true,
+      },
     });
 
     if (!event) {
       throw new NotFoundException('Event not found');
     }
+    return event;
   }
 
   async exportGuests(
@@ -122,7 +123,11 @@ export class GuestsService {
     role: Role,
     createGuestDto: CreateGuestDto,
   ) {
-    await this.assertEventAccessible(eventId, currentUserId, role);
+    const event = await this.assertEventAccessible(
+      eventId,
+      currentUserId,
+      role,
+    );
 
     const resolvedCategory =
       createGuestDto.category !== undefined
@@ -131,9 +136,9 @@ export class GuestsService {
 
     const eventOrder = await this.prisma.order.findUnique({
       where: { eventId },
-      select: { packageCode: true, options: true },
+      select: { packageCode: true, options: true, status: true },
     });
-    const maxGuests = resolveOrderMaxGuests(eventOrder);
+    const maxGuests = resolveEventGuestLimit(event, eventOrder);
     // The cap is checked and the guest inserted in one transaction holding a
     // row lock on the event's order, so concurrent adds and imports cannot
     // both pass the same count. CREW_VENDOR does not use the quota.
@@ -177,7 +182,7 @@ export class GuestsService {
         });
       }
       return await this.prisma.$transaction(async (tx) => {
-        await lockEventOrderRow(tx, eventId);
+        await lockEventRow(tx, eventId);
         const currentGuestCount = await countQuotaGuestsLocked(tx, eventId);
         if (currentGuestCount >= quotaLimit) {
           throw new BadRequestException(this.quotaExceededMessage(quotaLimit));
@@ -265,7 +270,11 @@ export class GuestsService {
     role: Role,
     updateGuestDto: UpdateGuestDto,
   ) {
-    await this.assertEventAccessible(eventId, currentUserId, role);
+    const event = await this.assertEventAccessible(
+      eventId,
+      currentUserId,
+      role,
+    );
 
     const data: Prisma.GuestUpdateInput = {};
 
@@ -290,7 +299,7 @@ export class GuestsService {
     }
     const quotaLimit =
       data.category !== undefined && data.category !== 'CREW_VENDOR'
-        ? await this.quotaLimitForLeavingCrew(eventId, id)
+        ? await this.quotaLimitForLeavingCrew(event, id)
         : null;
     if (updateGuestDto.maxPax !== undefined) {
       data.maxPax = updateGuestDto.maxPax;
@@ -314,7 +323,7 @@ export class GuestsService {
         return await updateGuest(this.prisma);
       }
       return await this.prisma.$transaction(async (tx) => {
-        await lockEventOrderRow(tx, eventId);
+        await lockEventRow(tx, eventId);
         if ((await countQuotaGuestsLocked(tx, eventId)) >= quotaLimit) {
           throw new BadRequestException(this.quotaExceededMessage(quotaLimit));
         }
@@ -342,9 +351,10 @@ export class GuestsService {
    * returns null and is reported by the update itself.
    */
   private async quotaLimitForLeavingCrew(
-    eventId: string,
+    event: Parameters<typeof resolveEventGuestLimit>[0] & { id: string },
     guestId: string,
   ): Promise<number | null> {
+    const eventId = event.id;
     const current = await this.prisma.guest.findFirst({
       where: { id: guestId, eventId },
       select: { category: true, isWalkIn: true },
@@ -354,9 +364,9 @@ export class GuestsService {
     }
     const eventOrder = await this.prisma.order.findUnique({
       where: { eventId },
-      select: { packageCode: true, options: true },
+      select: { packageCode: true, options: true, status: true },
     });
-    return resolveOrderMaxGuests(eventOrder);
+    return resolveEventGuestLimit(event, eventOrder);
   }
 
   private quotaExceededMessage(quotaLimit: number): string {

@@ -19,11 +19,11 @@ import {
 } from './dto/client-portal.dto';
 import { parseOrThrowGuestCategory } from '../guests/utils/guest-category';
 import { normalizePhoneNumber } from '../guests/utils/phone-normalizer';
-import { resolveOrderMaxGuests } from '../orders/packages';
+import { isOnTrial, resolveEventGuestLimit } from '../events/event-access';
 import {
   countQuotaGuestsLocked,
   GUEST_WRITE_TX_OPTIONS,
-  lockEventOrderRow,
+  lockEventRow,
 } from '../guests/utils/guest-quota-lock';
 
 export const MAX_PORTAL_GUESTS_PER_EVENT = 2000;
@@ -99,6 +99,8 @@ export class ClientPortalService {
         status: true,
         content: true,
         createdAt: true,
+        description: true,
+        clientAccountId: true,
       },
     });
 
@@ -119,7 +121,8 @@ export class ClientPortalService {
         'Acara telah diarsipkan dan tidak dapat menerima perubahan data.',
       );
     }
-    if (event.eventDate) {
+    // A draft has no active period yet: its date may be an old estimate.
+    if (event.eventDate && event.status !== 'DRAFT') {
       const eventDateObj =
         event.eventDate instanceof Date
           ? event.eventDate
@@ -451,24 +454,29 @@ export class ClientPortalService {
     return normalized.phoneNumber;
   }
 
-  private async resolvePortalQuota(eventId: string, event: object) {
+  private async resolvePortalQuota(
+    eventId: string,
+    event: Parameters<typeof resolveEventGuestLimit>[0],
+  ) {
     const { order } = event as {
-      order?: { packageCode?: string | null; options?: unknown } | null;
+      order?: Parameters<typeof resolveEventGuestLimit>[1];
     };
     const eventOrder =
       order !== undefined
         ? order
         : await this.prisma.order.findUnique({
             where: { eventId },
-            select: { packageCode: true, options: true },
+            select: { packageCode: true, options: true, status: true },
           });
-    const maxAllowedGuests =
-      resolveOrderMaxGuests(eventOrder) ?? MAX_PORTAL_GUESTS_PER_EVENT;
+    const limit = resolveEventGuestLimit(event, eventOrder);
+    const maxAllowedGuests = limit ?? MAX_PORTAL_GUESTS_PER_EVENT;
 
     return {
-      eventOrder,
+      isCapped: limit !== null,
       maxAllowedGuests,
-      quotaExceededMessage: `Batas maksimum kuota hingga ${maxAllowedGuests} undangan (1 undangan bisa untuk keluarga) telah tercapai.`,
+      quotaExceededMessage: isOnTrial(event, eventOrder)
+        ? `Undangan yang belum aktif bisa menampung ${maxAllowedGuests} tamu. Aktifkan undangan untuk menambah tamu.`
+        : `Batas maksimum kuota hingga ${maxAllowedGuests} undangan (1 undangan bisa untuk keluarga) telah tercapai.`,
     };
   }
 
@@ -496,11 +504,11 @@ export class ClientPortalService {
 
     const category = parseOrThrowGuestCategory(dto.category);
 
-    const { eventOrder, maxAllowedGuests, quotaExceededMessage } =
+    const { isCapped, maxAllowedGuests, quotaExceededMessage } =
       await this.resolvePortalQuota(eventId, event);
 
     // Early rejection keeps the original error precedence (quota before phone checks);
-    // for capped events the authoritative recount runs under the order lock below.
+    // for capped events the authoritative recount runs under the event lock below.
     if (
       category !== 'CREW_VENDOR' &&
       (await this.prisma.guest.count({
@@ -562,14 +570,14 @@ export class ClientPortalService {
 
       if (category === 'CREW_VENDOR') {
         guest = await createGuest(this.prisma);
-      } else if (!eventOrder) {
-        // No order row to lock; the default portal cap was checked above.
+      } else if (!isCapped) {
+        // No package cap to protect; the default portal cap was checked above.
         guest = await createGuest(this.prisma);
       } else {
         // Same lock-and-recount as GuestsService.create: serialise with other writers
         // (admin add, import) so concurrent adds cannot overshoot the quota.
         guest = await this.prisma.$transaction(async (tx) => {
-          await lockEventOrderRow(tx, eventId);
+          await lockEventRow(tx, eventId);
           if ((await countQuotaGuestsLocked(tx, eventId)) >= maxAllowedGuests) {
             throw new BadRequestException(quotaExceededMessage);
           }
@@ -729,7 +737,7 @@ export class ClientPortalService {
         const { maxAllowedGuests, quotaExceededMessage } =
           await this.resolvePortalQuota(eventId, event);
         updated = await this.prisma.$transaction(async (tx) => {
-          await lockEventOrderRow(tx, eventId);
+          await lockEventRow(tx, eventId);
           if ((await countQuotaGuestsLocked(tx, eventId)) >= maxAllowedGuests) {
             throw new BadRequestException(quotaExceededMessage);
           }

@@ -72,10 +72,11 @@ describe('GuestsService', () => {
         service.create('event-id', 'user-id', Role.ADMIN, { name: 'Test' }),
       ).rejects.toThrow(NotFoundException);
 
-      expect(mockPrisma.event.findFirst).toHaveBeenCalledWith({
-        where: { id: 'event-id', userId: 'user-id' },
-        select: { id: true },
-      });
+      expect(mockPrisma.event.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'event-id', userId: 'user-id' },
+        }),
+      );
     });
 
     it('allows SUPER_ADMIN to access any Event', async () => {
@@ -86,10 +87,9 @@ describe('GuestsService', () => {
         name: 'Test',
       });
 
-      expect(mockPrisma.event.findFirst).toHaveBeenCalledWith({
-        where: { id: 'event-id' },
-        select: { id: true },
-      });
+      expect(mockPrisma.event.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 'event-id' } }),
+      );
     });
   });
 
@@ -362,7 +362,7 @@ describe('GuestsService', () => {
         ([sql]: [TemplateStringsArray]) => sql.join('?'),
       );
       expect(statements).toEqual([
-        expect.stringMatching(/FROM orders .*FOR UPDATE$/s),
+        expect.stringMatching(/FROM events .*FOR UPDATE$/s),
         expect.stringMatching(/FROM guests .*FOR UPDATE$/s),
       ]);
       // A plain count would read the snapshot from before the lock on TiDB.
@@ -504,7 +504,7 @@ describe('GuestsService', () => {
           ([sql]: [TemplateStringsArray]) => sql.join('?'),
         );
         expect(statements).toEqual([
-          expect.stringMatching(/FROM orders .*FOR UPDATE$/s),
+          expect.stringMatching(/FROM events .*FOR UPDATE$/s),
           expect.stringMatching(/FROM guests .*FOR UPDATE$/s),
         ]);
         // A plain count would read the snapshot from before the lock on TiDB.
