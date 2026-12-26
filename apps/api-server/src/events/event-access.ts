@@ -54,6 +54,8 @@ export function isReadOnly(
 
 /** Guests a client may add before the invitation is paid. */
 export const TRIAL_GUEST_LIMIT = 50;
+/** Files a client may store before the invitation is paid, by type. */
+export const TRIAL_MEDIA_LIMITS = { PHOTO: 30, VIDEO: 1, AUDIO: 1 } as const;
 
 interface LimitedEvent {
   status?: string;
