@@ -30,7 +30,7 @@ export function proxy(request: NextRequest) {
   const hasSession = !!token && remainingSessionSeconds(token) > 0;
   const isLoginPage = request.nextUrl.pathname.startsWith('/login');
 
-  // Protect /dashboard, /events, /events/[eventId]/*, /templates, /templates/*, /showcase, /showcase/*, /account, /account/*, /staff, /staff/*, /orders, /orders/*, /pricing, /pricing/*, /activity-logs, /activity-logs/*
+  // Protect /dashboard, /events, /events/[eventId]/*, /templates, /templates/*, /showcase, /showcase/*, /account, /account/*, /staff, /staff/*, /client-accounts, /client-accounts/*, /orders, /orders/*, /pricing, /pricing/*, /activity-logs, /activity-logs/*
   const isProtectedPath =
     request.nextUrl.pathname.startsWith('/dashboard') ||
     request.nextUrl.pathname.startsWith('/events') ||
@@ -38,6 +38,7 @@ export function proxy(request: NextRequest) {
     request.nextUrl.pathname.startsWith('/showcase') ||
     request.nextUrl.pathname.startsWith('/account') ||
     request.nextUrl.pathname.startsWith('/staff') ||
+    request.nextUrl.pathname.startsWith('/client-accounts') ||
     request.nextUrl.pathname.startsWith('/orders') ||
     request.nextUrl.pathname.startsWith('/pricing') ||
     request.nextUrl.pathname.startsWith('/activity-logs');
@@ -67,6 +68,7 @@ export const config = {
     '/showcase/:path*',
     '/account/:path*',
     '/staff/:path*',
+    '/client-accounts/:path*',
     '/orders/:path*',
     '/pricing/:path*',
     '/activity-logs/:path*',
