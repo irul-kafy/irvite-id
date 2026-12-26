@@ -20,6 +20,7 @@ Alur utama undangan pernikahan & buku tamu:
 - **`Event` → Data Keuangan & Audit (`Order`, `ActivityLog`)**:
   - `Order.eventId` dan `ActivityLog.eventId` bersifat **nullable (`String?`)** dengan **`onDelete: SetNull`**.
   - Saat sebuah `Event` dihapus permanen (`permanentDelete`), baris `Order` dan `ActivityLog` **tidak ikut dihapus** melainkan dipertahankan (`eventId = null`) demi integritas pembukuan keuangan dan jejak audit.
+- **`ClientAccount` → `Event` (1:N)**: `Event.clientAccountId` nullable dengan `onDelete: SetNull`, dan menjadi satu-satunya sumber kepemilikan undangan oleh klien. `Order.clientAccountId` hanya untuk pesanan; keduanya diubah bersama saat acara dihubungkan ke akun lain.
 - **Pax Model & Audit Bertahap**:
   - `Guest` memiliki `maxPax` (kuota maksimum tamu) dan `tableNumber` (nomor meja).
   - `Invitation` memiliki `uniqueCode` (token QR unik), `status` (`PENDING`, `SENT`, `OPENED`, `RSVP_YES`, `RSVP_NO`), `rsvpPax`, serta statistik buka undangan (`firstOpenedAt`, `lastOpenedAt`, `openCount`).
@@ -41,11 +42,14 @@ Alur utama undangan pernikahan & buku tamu:
 12. **`OfflineSyncOp` (`offline_sync_ops`)**: Tabel idempotensi operasi sinkronisasi scanner PWA luring (`id` = `opId`, `eventId`, `opType`, `status`, `deviceId`, `clientTimestamp`).
 13. **`Order` (`orders`)**: Data pesanan paket undangan (`eventId` nullable dengan `onDelete: SetNull`, `referenceCode`, `clientName`, `clientWhatsapp`, `packageCode`, `priceAmount`, `status`, `paidAt`).
 14. **`ActivityLog` (`activity_logs`)**: Jejak audit aktivitas sistem (`actorUserId`, `actorRole`, `action`, `entityType`, `entityId`, `eventId` nullable dengan `onDelete: SetNull`, `metadata`, `ip`).
+15. **`ClientAccount` (`client_accounts`)**: Akun klien di web undangan (`name`, `phone`, `email`, `googleSub`, `passwordHash`, `isActive`, `sessionVersion`). Terpisah dari `User`. `sessionVersion` naik saat kata sandi diganti sehingga sesi lama tidak berlaku.
+16. **`ClientDraft` (`client_drafts`)**: Draft kustomisasi template bawaan milik akun klien.
+17. **`ClientPasswordReset` (`client_password_resets`)**: Link atur ulang kata sandi (`tokenHash`, `expiresAt`, `usedAt`). Token aslinya tidak disimpan.
 
 ## 4. Indexing & Optimization
 
 Indeks database (`@@index` dan `@unique`) diterapkan pada jalur kueri utama:
-- `Event`: `@@index([userId])`, `@unique([slug])`
+- `Event`: `@@index([userId])`, `@@index([clientAccountId])`, `@unique([slug])`
 - `Guest`: `@@index([eventId])`
 - `Invitation`: `@@index([eventId])`, `@unique([guestId])`, `@unique([uniqueCode])`
 - `Attendance`: `@@index([eventId])`, `@@index([scannedById])`, `@unique([invitationId])`
