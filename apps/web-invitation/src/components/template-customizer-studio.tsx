@@ -13,6 +13,7 @@ import {
   extractInitialCustomizationState,
   applyClientCustomizationToFixture,
   buildDraftSubmissionPayload,
+  withoutSampleDetails,
   buildWhatsappOrderUrl,
   getTemplatePhotoSlotsConfig,
   countSupportedUploadedPhotos,
@@ -338,11 +339,11 @@ export function TemplateCustomizerStudio({
     setSavingDraft(true);
     setDraftNotice(null);
     if (savesAsInvitation(templateSlug, draftIdRef.current)) {
-      const draft = buildDraftSubmissionPayload({ themeCode, clientName: '', clientWhatsapp: '', state });
+      const draft = buildDraftSubmissionPayload({ themeCode, clientName: '', clientWhatsapp: '', state, sample: defaultState });
       const result = await saveInvitation({ ...draft, photos: await fitPhotosToBudget(draft.photos, shrinkDataUrl) });
       if (result.kind === 'saved') {
         // The invitation lives in the portal from here on; saving again here would make another one.
-        window.location.assign(`/undangan-saya/${result.id}${result.withPhotos ? '' : '?foto=belum'}`);
+        window.location.assign(`/undangan-saya/${result.id}?dari=demo${result.withPhotos ? '' : '&foto=belum'}`);
         return;
       }
       setSavingDraft(false);
@@ -384,7 +385,7 @@ export function TemplateCustomizerStudio({
     } finally {
       setSavingDraft(false);
     }
-  }, [state, templateDisplayName, templateSlug, themeCode, askToSignInAgain]);
+  }, [state, defaultState, templateDisplayName, templateSlug, themeCode, askToSignInAgain]);
 
   const requireClientAuth = useCallback(
     (action: PendingAuthAction, reason: string, onAllowed: () => void) => {
@@ -846,6 +847,7 @@ export function TemplateCustomizerStudio({
       packageCode: selectedPackageCode,
       options: packageOptions,
       state,
+      sample: defaultState,
     });
     const payload = {
       ...draft,
@@ -879,7 +881,7 @@ export function TemplateCustomizerStudio({
       packageCode: selectedPackageCode,
       options: packageOptions,
       saved: savedToServer,
-      state,
+      state: withoutSampleDetails(state, defaultState),
     });
     setSubmittedResult({
       referenceCode,

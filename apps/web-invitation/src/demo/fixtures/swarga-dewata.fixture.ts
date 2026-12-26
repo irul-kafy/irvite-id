@@ -5,7 +5,7 @@ export const SWARGA_DEWATA_DEMO_FIXTURE: RendererData = {
     title: 'Pawiwahan Agung Ayu & Bagus — Swarga Dewata',
     description:
       'Karya Agung Manusa Yadnya Pawiwahan dr. Anak Agung Ayu Saraswati, S.Ked. & Tjokorda Gde Bagus Mahendra, M.Ars.',
-    eventDate: '2026-10-18T08:00:00+08:00',
+    eventDate: '2027-10-17T08:00:00+08:00',
     locationDetails:
       'Puri Agung Ubud, Jl. Raya Ubud No. 88, Kecamatan Ubud, Kabupaten Gianyar, Bali',
     content: {
@@ -32,8 +32,8 @@ export const SWARGA_DEWATA_DEMO_FIXTURE: RendererData = {
       ceremonies: [
         {
           title: 'Upacara Mabyakala & Mejaya-Jaya',
-          startDateTime: '2026-10-18T08:00:00+08:00',
-          endDateTime: '2026-10-18T11:30:00+08:00',
+          startDateTime: '2027-10-17T08:00:00+08:00',
+          endDateTime: '2027-10-17T11:30:00+08:00',
           venue: 'Bale Gede Pemerajan Agung Puri Ubud',
           address:
             'Jl. Raya Ubud No. 88, Kecamatan Ubud, Kabupaten Gianyar, Bali',
@@ -41,8 +41,8 @@ export const SWARGA_DEWATA_DEMO_FIXTURE: RendererData = {
         },
         {
           title: 'Resepsi Dharma Suaka Agung',
-          startDateTime: '2026-10-18T17:00:00+08:00',
-          endDateTime: '2026-10-18T21:30:00+08:00',
+          startDateTime: '2027-10-17T17:00:00+08:00',
+          endDateTime: '2027-10-17T21:30:00+08:00',
           venue: 'Wantilan Kencana & Taman Sanga Mandala Puri Ubud',
           address:
             'Jl. Raya Ubud No. 88, Kecamatan Ubud, Kabupaten Gianyar, Bali',
@@ -63,7 +63,7 @@ export const SWARGA_DEWATA_DEMO_FIXTURE: RendererData = {
             'Menapaki bukit Campuhan bersama, mengikrarkan niat tulus menyatukan dua rasa dalam bimbingan dharma Hyang Widhi Wasa.',
         },
         {
-          year: '2026',
+          year: '2027',
           title: 'Pawiwahan Agung Swarga Dewata',
           description:
             'Mengikat janji suci lahir batin di hadapan keluarga besar dan para leluhur, melangkah menuju gerbang kehidupan baru.',

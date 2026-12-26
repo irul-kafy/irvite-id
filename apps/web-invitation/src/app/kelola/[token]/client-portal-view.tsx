@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import {
   buildWhatsAppShareUrl,
@@ -102,6 +102,8 @@ interface ClientPortalViewProps {
 
 type FilterTab = 'all' | 'wa_unsent' | 'wa_sent' | 'rsvp_yes' | 'rsvp_pending';
 
+const noSubscription = () => () => undefined;
+
 export function ClientPortalView({
   initialEvent,
   initialGuests,
@@ -121,8 +123,11 @@ export function ClientPortalView({
   const [deletingWish, setDeletingWish] = useState<PortalWish | null>(null);
   const [isDeletingWish, setIsDeletingWish] = useState(false);
   const [wishSearchQuery, setWishSearchQuery] = useState('');
-  const [clientOrigin] = useState(() =>
-    typeof window !== 'undefined' ? window.location.origin : '',
+  // The address never changes; the server does not know it, so the first drawing leaves it out too.
+  const clientOrigin = useSyncExternalStore(
+    noSubscription,
+    () => window.location.origin,
+    () => '',
   );
 
   const filteredWishes = useMemo(() => {

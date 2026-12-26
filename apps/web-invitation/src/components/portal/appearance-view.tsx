@@ -33,7 +33,7 @@ export function AppearanceView() {
                 ? 'Bisa diganti sampai undangan aktif.'
                 : event.readOnly
                   ? 'Masa aktif undangan sudah habis.'
-                  : 'Undangan sudah aktif. Hubungi admin kalau desainnya perlu diganti.'}
+                  : 'Pembayaran sudah diterima, jadi desain dikunci. Hubungi admin kalau perlu diganti.'}
             </p>
             <div className="ca-card__actions">
               {event.template ? (

@@ -1970,7 +1970,7 @@ export class EventsService {
     const resolvedLocation =
       (dto.locationDetails && dto.locationDetails.trim()) ||
       [firstVenue, firstAddress].filter(Boolean).join(', ') ||
-      'Lokasi Acara Klien';
+      null;
 
     let pricingSnapshot: ReturnType<typeof buildOrderPricingSnapshot>;
     let masterConfig: Awaited<
@@ -2013,7 +2013,8 @@ export class EventsService {
           // The full notes are on the order.
           description: descriptionLines.join('\n').slice(0, EVENT_TEXT_LENGTH),
           eventDate: parsedDate,
-          locationDetails: resolvedLocation.slice(0, EVENT_TEXT_LENGTH),
+          locationDetails:
+            resolvedLocation?.slice(0, EVENT_TEXT_LENGTH) ?? null,
         },
         {
           referenceCode,

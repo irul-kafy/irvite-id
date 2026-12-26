@@ -107,6 +107,12 @@ describe('Dasbor', () => {
     assert.doesNotMatch(open, /Link bisa dibagikan setelah/);
   });
 
+  it('tells a client who has paid that the link waits for the admin', () => {
+    const paid = dashboard({ isActivated: true, order: portalOrder({ status: 'PAID' }) });
+    assert.match(paid, /Pembayaran sudah diterima\. Link bisa dibagikan setelah admin menerbitkan undangan\./);
+    assert.doesNotMatch(paid, /Salin link|Pilih paket/);
+  });
+
   it('says what keeps the invitation from being activated', () => {
     const html = dashboard({ activationNeeds: { code: 'DATE', message: 'Tanggal acara sudah lewat.' } });
     assert.match(html, /Tanggal acara sudah lewat\./);

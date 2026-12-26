@@ -246,7 +246,15 @@ export function ActivationView({ config }: { config: MasterPricingConfig | null 
       <h1 className="pt-title">Aktifkan undangan</h1>
       {event.isActivated || event.status === 'ARCHIVED' ? (
         <section className="ca-panel">
-          <p>{event.isActivated ? 'Undangan ini sudah aktif.' : 'Undangan ini diarsipkan, jadi tidak bisa diaktifkan.'}</p>
+          <p>
+            {event.isLive
+              ? 'Undangan ini sudah aktif.'
+              : event.status === 'ARCHIVED'
+                ? 'Undangan ini diarsipkan, jadi tidak bisa diaktifkan.'
+                : event.readOnly
+                  ? 'Masa aktif undangan ini sudah habis.'
+                  : 'Pembayaran sudah diterima. Admin akan menerbitkan undangan Anda.'}
+          </p>
           <Link href={portalHome(event.id)} className="ca-btn ca-btn--primary">
             Kembali ke Dasbor
           </Link>

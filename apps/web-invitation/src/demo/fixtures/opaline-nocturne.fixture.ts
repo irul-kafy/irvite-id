@@ -4,7 +4,7 @@ export const OPALINE_NOCTURNE_DEMO_FIXTURE: RendererData = {
   event: {
     title: 'The Wedding Celebration of Anindya & Rafi',
     description: 'Undangan Pernikahan Enchanted Woodland Anindya Kirana & Rafi Adhitama',
-    eventDate: '2026-12-20T16:00:00+07:00',
+    eventDate: '2027-12-19T16:00:00+07:00',
     locationDetails: 'The Enchanted Conservatory, Lembang, Bandung, Jawa Barat',
     content: {
       _schemaVersion: 1,
@@ -26,16 +26,16 @@ export const OPALINE_NOCTURNE_DEMO_FIXTURE: RendererData = {
       ceremonies: [
         {
           title: 'Pemberkatan & Akad',
-          startDateTime: '2026-12-20T16:00',
-          endDateTime: '2026-12-20T17:30',
+          startDateTime: '2027-12-19T16:00',
+          endDateTime: '2027-12-19T17:30',
           venue: 'The Enchanted Glasshouse',
           address: 'Jl. Maribaya No. 120, Lembang, Bandung, Jawa Barat',
           mapsUrl: 'https://maps.google.com/?q=Lembang+Bandung',
         },
         {
           title: 'Nocturne Dinner & Reception',
-          startDateTime: '2026-12-20T18:30',
-          endDateTime: '2026-12-20T21:30',
+          startDateTime: '2027-12-19T18:30',
+          endDateTime: '2027-12-19T21:30',
           venue: 'The Pine Conservatory',
           address: 'Jl. Maribaya No. 120, Lembang, Bandung, Jawa Barat',
           mapsUrl: 'https://maps.google.com/?q=Lembang+Bandung',
@@ -49,7 +49,7 @@ export const OPALINE_NOCTURNE_DEMO_FIXTURE: RendererData = {
             'Sebuah pertemuan sederhana menjadi awal percakapan panjang yang tak pernah ingin kami akhiri.',
         },
         {
-          year: '2026',
+          year: '2027',
           title: 'Ikrar di Hening Hutan',
           description:
             'Setelah menyusuri rute panjang kehidupan, kami memilih untuk melangkah bersama selamanya.',
