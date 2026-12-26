@@ -21,6 +21,7 @@ import { ReportsService } from '../reports/reports.service';
 import { ExportQueryDto } from '../reports/dto/export-query.dto';
 import { parseOrThrowGuestCategory } from '../guests/utils/guest-category';
 import { isOrderQrCheckInEnabled } from '../orders/packages';
+import { CLIENT_ACTOR, eventScope } from '../events/event-access';
 
 type EventWithStaff = Event & { staffEvents: StaffEvent[] };
 
@@ -1064,8 +1065,14 @@ export class AttendanceService {
     throw new ForbiddenException('Anda tidak memiliki akses ke acara ini');
   }
 
-  async getLiveAttendance(eventId: string, userId: string, role: Role) {
-    const event = await this.authorizeEvent(eventId, userId);
+  private async buildLiveAttendanceCore(event: {
+    id: string;
+    title: string;
+    slug: string;
+    eventDate: Date;
+    status: string;
+  }) {
+    const eventId = event.id;
 
     const [guests, recentAudits] = await Promise.all([
       this.db.guest.findMany({
@@ -1217,20 +1224,6 @@ export class AttendanceService {
       }),
     );
 
-    const contentObj =
-      event.content && typeof event.content === 'object'
-        ? (event.content as {
-            integrations?: {
-              googleSheetWebhookUrl?: string | null;
-              googleSheetUpdatedAt?: string | null;
-            };
-          })
-        : {};
-    const googleSheetWebhookUrl =
-      contentObj.integrations?.googleSheetWebhookUrl || null;
-    const googleSheetUpdatedAt =
-      contentObj.integrations?.googleSheetUpdatedAt || null;
-
     return {
       event: {
         id: event.id,
@@ -1252,11 +1245,68 @@ export class AttendanceService {
       categories,
       recentCheckIns,
       guests: guestList,
+    };
+  }
+
+  async getLiveAttendance(eventId: string, userId: string, role: Role) {
+    const event = await this.authorizeEvent(eventId, userId);
+    const core = await this.buildLiveAttendanceCore(event);
+
+    const contentObj =
+      event.content && typeof event.content === 'object'
+        ? (event.content as {
+            integrations?: {
+              googleSheetWebhookUrl?: string | null;
+              googleSheetUpdatedAt?: string | null;
+            };
+          })
+        : {};
+    const googleSheetWebhookUrl =
+      contentObj.integrations?.googleSheetWebhookUrl || null;
+    const googleSheetUpdatedAt =
+      contentObj.integrations?.googleSheetUpdatedAt || null;
+
+    return {
+      ...core,
       googleSheet: {
         connected: Boolean(googleSheetWebhookUrl),
         webhookUrl: role === Role.STAFF ? null : googleSheetWebhookUrl,
         lastUpdatedAt: googleSheetUpdatedAt,
       },
+    };
+  }
+
+  async getClientLiveAttendance(eventId: string, clientId: string) {
+    const event = await this.db.event.findFirst({
+      where: eventScope(eventId, clientId, CLIENT_ACTOR),
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        eventDate: true,
+        status: true,
+      },
+    });
+    if (!event) {
+      throw new NotFoundException('Event not found');
+    }
+
+    const core = await this.buildLiveAttendanceCore(event);
+
+    return {
+      event: core.event,
+      summary: core.summary,
+      categories: core.categories,
+      recentCheckIns: core.recentCheckIns.map((item) => {
+        const rest = { ...item } as Record<string, unknown>;
+        delete rest.scannedBy;
+        return rest;
+      }),
+      guests: core.guests.map((item) => {
+        const rest = { ...item } as Record<string, unknown>;
+        delete rest.scannedBy;
+        return rest;
+      }),
     };
   }
 

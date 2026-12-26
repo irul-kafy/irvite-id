@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AttendanceModule } from '../attendance/attendance.module';
 import { ClientAuthModule } from '../client-auth/client-auth.module';
 import { ClientPortalModule } from '../client-portal/client-portal.module';
 import { DatabaseModule } from '../database/database.module';
@@ -15,6 +16,7 @@ import { ClientEventsService } from './client-events.service';
 
 @Module({
   imports: [
+    AttendanceModule,
     DatabaseModule,
     ClientAuthModule,
     ClientPortalModule,

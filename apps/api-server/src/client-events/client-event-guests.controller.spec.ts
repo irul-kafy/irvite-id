@@ -9,6 +9,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 import { clientRoutesOf } from '../../test/client-routes';
 import { ActivityLogsService } from '../activity-logs/activity-logs.service';
+import { AttendanceService } from '../attendance/attendance.service';
 import { ClientAuthService } from '../client-auth/client-auth.service';
 import { ClientPortalService } from '../client-portal/client-portal.service';
 import { CLIENT_ACTOR } from '../events/event-access';
@@ -46,6 +47,15 @@ describe('client/events guest & wish routes', () => {
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     }),
   };
+  const attendanceService = {
+    getClientLiveAttendance: jest.fn().mockResolvedValue({
+      event: { id: EVENT },
+      summary: { totalGuests: 2, checkedInGuests: 1 },
+      categories: [],
+      recentCheckIns: [],
+      guests: [],
+    }),
+  };
 
   const resolveSession = (token?: string) =>
     token === 'good'
@@ -72,6 +82,7 @@ describe('client/events guest & wish routes', () => {
         provide(ClientPortalService, portalService),
         provide(GuestsImportService, guestsImportService),
         provide(GuestsService, guestsService),
+        provide(AttendanceService, attendanceService),
         provide(ActivityLogsService, { record }),
         provide(ClientAuthService, { resolveSession }),
       ],
@@ -308,5 +319,15 @@ describe('client/events guest & wish routes', () => {
       expect.objectContaining({ format: 'xlsx' }),
     );
     expect((res.body as Buffer).toString()).toBe('xlsx-export');
+  });
+
+  it('returns live attendance for the signed-in owner with no-store', async () => {
+    await send('get', `/${EVENT}/attendance`)
+      .expect(200)
+      .expect('Cache-Control', 'no-store');
+    expect(attendanceService.getClientLiveAttendance).toHaveBeenCalledWith(
+      EVENT,
+      'client-1',
+    );
   });
 });

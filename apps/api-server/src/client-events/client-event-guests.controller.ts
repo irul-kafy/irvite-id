@@ -18,6 +18,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { seconds, Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { ActivityLogsService } from '../activity-logs/activity-logs.service';
+import { AttendanceService } from '../attendance/attendance.service';
 import {
   ClientRoute,
   CurrentClient,
@@ -43,6 +44,7 @@ export class ClientEventGuestsController {
     private readonly clientPortal: ClientPortalService,
     private readonly guestsImport: GuestsImportService,
     private readonly guests: GuestsService,
+    private readonly attendance: AttendanceService,
     private readonly activityLogs: ActivityLogsService,
   ) {}
 
@@ -283,5 +285,16 @@ export class ClientEventGuestsController {
       'Cache-Control': 'no-store',
     });
     res.end(result.buffer);
+  }
+
+  @ClientRoute()
+  @Throttle({ default: { limit: 60, ttl: seconds(60) } })
+  @Get(':eventId/attendance')
+  @Header('Cache-Control', 'no-store')
+  getAttendance(
+    @CurrentClient() client: ClientSession,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+  ) {
+    return this.attendance.getClientLiveAttendance(eventId, client.id);
   }
 }
