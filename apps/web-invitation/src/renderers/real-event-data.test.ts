@@ -5,9 +5,9 @@ import { eventClock } from './event-facts';
 import { adaptAetheriaData } from './aetheria/aetheria.adapter';
 import { adaptOpalineNocturneData } from './opaline-nocturne/opaline-nocturne.adapter';
 import { adaptRanahCintaData } from './ranah-cinta/ranah-cinta.adapter';
-import { adaptRoyalVelvetContent } from './royal-velvet/royal-velvet.adapter';
+import { adaptRoyalVelvetContent, adaptRoyalVelvetMedia } from './royal-velvet/royal-velvet.adapter';
 import { adaptSekarKedatonContent } from './sekar-kedaton/sekar-kedaton.adapter';
-import { adaptSwargaDewataContent } from './swarga-dewata/swarga-dewata.adapter';
+import { adaptSwargaDewataContent, adaptSwargaDewataMedia } from './swarga-dewata/swarga-dewata.adapter';
 
 type Content = Record<string, unknown> | null;
 
@@ -112,6 +112,28 @@ test('a prayer of the couple is not credited to the source of the sample prayer'
     assert.ok(read(null), theme);
   }
 });
+
+/** The gallery photos a guest gets to see, per design. */
+const galleries: Record<string, (data: RendererData, isPreview: boolean) => string[]> = {
+  AETHERIA: (data, isPreview) => adaptAetheriaData(data, isPreview).gallery.map((photo) => photo.src),
+  OPALINE_NOCTURNE: (data, isPreview) => adaptOpalineNocturneData(data, isPreview).gallery.map((photo) => photo.src),
+  ROYAL_VELVET: (data, isPreview) => adaptRoyalVelvetMedia(data.mediaBySlot, data.media, isPreview).galleryPhotos,
+  SWARGA_DEWATA: (data, isPreview) => adaptSwargaDewataMedia(data.mediaBySlot, data.media, isPreview).galleryPhotos,
+};
+
+for (const [theme, gallery] of Object.entries(galleries)) {
+  test(`${theme}: a real invitation without gallery photos has an empty gallery, the demo keeps its samples`, () => {
+    assert.deepEqual(gallery(payload(null, null), false), []);
+    assert.ok(gallery(payload(null, null), true).length > 0);
+  });
+
+  test(`${theme}: a real gallery holds the uploaded photos and nothing else`, () => {
+    const data = payload(null, null);
+    const photos = [{ type: 'PHOTO', slot: 'gallery', order: 0, src: '/media/a.jpg' }, { type: 'PHOTO', slot: 'gallery', order: 1, src: '' }];
+    data.mediaBySlot = { gallery: photos } as unknown as RendererData['mediaBySlot'];
+    assert.deepEqual(gallery(data, false), ['/api-proxy/media/a.jpg']);
+  });
+}
 
 test('eventClock reads the clock at the event, and nothing from a date without a time', () => {
   assert.equal(eventClock('2027-05-01T00:00:00.000Z', 'Asia/Jakarta'), '');

@@ -51,7 +51,7 @@ export default function AetheriaRenderer({
     couple: true,
     story: invitationData.story.length > 0,
     events: true,
-    gallery: true,
+    gallery: invitationData.gallery.length > 0,
     wishes: true,
     gift: invitationData.gifts.accounts.length > 0 || Boolean(invitationData.gifts.qrisUrl),
     music: true,

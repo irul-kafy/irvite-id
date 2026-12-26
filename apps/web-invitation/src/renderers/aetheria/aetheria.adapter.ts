@@ -196,12 +196,12 @@ export function adaptAetheriaData(
     { src: `${DEFAULT_ASSET_BASE}/images/aetheria-world.webp`, alt: 'Dunia kecil milik kita' },
   ];
 
-  const gallery = galleryDescList.length > 0
-    ? galleryDescList.map((g, idx) => ({
-        src: resolveMediaUrl(g.src, isPreview) || defaultGallery[idx % defaultGallery.length].src,
-        alt: `Galeri Foto ${idx + 1}`,
-      }))
-    : defaultGallery;
+  const uploadedGallery = galleryDescList
+    .map((g) => resolveMediaUrl(g.src, isPreview))
+    .filter((src): src is string => Boolean(src))
+    .map((src, idx) => ({ src, alt: `Galeri Foto ${idx + 1}` }));
+  // Only the demo shows sample photos: guests would take them for the couple's own.
+  const gallery = uploadedGallery.length > 0 || !isPreview ? uploadedGallery : defaultGallery;
 
   // Gift Accounts
   const rawAccounts = accountsWithNumber(content.giftAccounts);
