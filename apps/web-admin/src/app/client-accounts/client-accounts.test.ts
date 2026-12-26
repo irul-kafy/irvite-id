@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import {
   buildPasswordResetUrl,
   buildPasswordResetWhatsApp,
+  buildStaleDraftWhatsApp,
   contactLine,
   requestClientAccounts,
 } from './client-accounts';
@@ -26,6 +27,16 @@ describe('the password reset link', () => {
 
   it('has no WhatsApp button for an account without a number', () => {
     assert.equal(buildPasswordResetWhatsApp(null, 'Sifa', url), null);
+  });
+});
+
+describe('the message about an old draft', () => {
+  it('names the client and the invitation, for a client with a number', () => {
+    const link = new URL(buildStaleDraftWhatsApp('081234567890', 'Sifa', 'Pernikahan Sifa & Adi') ?? '');
+    assert.equal(link.pathname, '/6281234567890');
+    const text = link.searchParams.get('text') ?? '';
+    for (const part of ['Sifa', 'Pernikahan Sifa & Adi']) assert.ok(text.includes(part), part);
+    assert.equal(buildStaleDraftWhatsApp(null, 'Sifa', 'x'), null);
   });
 });
 

@@ -24,6 +24,21 @@ export interface ClientAccountPage {
   meta: { page: number; limit: number; total: number; totalPages: number };
 }
 
+export interface StaleDraft {
+  id: string;
+  title: string;
+  updatedAt: string;
+  clientAccount: Pick<ClientContact, 'id' | 'name' | 'phone'>;
+}
+
+export const shortDate = (value: string) =>
+  new Date(value).toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Jakarta',
+  });
+
 export const contactLine = ({ phone, email }: Pick<ClientContact, 'phone' | 'email'>): string =>
   [phone && `+${phone}`, email].filter(Boolean).join(' · ') || 'Tanpa kontak';
 
@@ -31,17 +46,26 @@ export const contactLine = ({ phone, email }: Pick<ClientContact, 'phone' | 'ema
 export const buildPasswordResetUrl = (origin: string, token: string): string =>
   `${origin}/atur-ulang-sandi#token=${token}`;
 
-export function buildPasswordResetWhatsApp(phone: string | null, name: string, url: string): string | null {
+function whatsAppTo(phone: string | null, lines: string[]): string | null {
   const target = normalizeWhatsAppPhone(phone);
-  if (!target) return null;
-  const message = [
+  return target ? `https://wa.me/${target}?text=${encodeURIComponent(lines.join('\n'))}` : null;
+}
+
+export const buildStaleDraftWhatsApp = (phone: string | null, name: string, title: string): string | null =>
+  whatsAppTo(phone, [
+    `Halo ${name}, draft undangan "${title}" di IRVITE sudah lama belum dilanjutkan.`,
+    '',
+    'Apakah masih ingin dipakai? Kami siap membantu. Kalau tidak, boleh kami hapus?',
+  ]);
+
+export function buildPasswordResetWhatsApp(phone: string | null, name: string, url: string): string | null {
+  return whatsAppTo(phone, [
     `Halo ${name}, ini link untuk membuat kata sandi baru akun IRVITE Anda:`,
     '',
     url,
     '',
     'Link berlaku 30 menit dan hanya bisa dipakai satu kali. Jangan bagikan ke siapa pun.',
-  ].join('\n');
-  return `https://wa.me/${target}?text=${encodeURIComponent(message)}`;
+  ]);
 }
 
 export type ClientAccountsAnswer<T> = { ok: true; data: T } | { ok: false; status: number; message: string };

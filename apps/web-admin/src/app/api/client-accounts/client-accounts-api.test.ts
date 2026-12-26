@@ -5,6 +5,7 @@ import { GET as list } from './route';
 import { GET as detail, PATCH as update } from './[accountId]/route';
 import { POST as createReset } from './[accountId]/password-reset/route';
 import { PUT as linkEvent } from './events/[eventId]/route';
+import { GET as staleDrafts } from './stale-drafts/route';
 
 const ID = '0c8f3a52-1111-4222-8333-444455556666';
 const realFetch = globalThis.fetch;
@@ -59,6 +60,11 @@ describe('/api/client-accounts', () => {
         ['PUT', `/client-accounts/events/${ID}`, '{"clientAccountId":null}'],
       ],
     );
+  });
+
+  it('asks for the old drafts', async () => {
+    await staleDrafts(req('/stale-drafts'));
+    assert.match(calls[0].url, /\/client-accounts\/stale-drafts$/);
   });
 
   it('answers 401 without a session', async () => {

@@ -41,6 +41,15 @@ export function formatLogTimestamp(dateStr: string): string {
   });
 }
 
+/** Who did it, when it was not a user of this app. */
+export function logActorName({
+  actorRole,
+  metadata,
+}: Pick<ActivityLogItem, 'actorUser' | 'actorRole' | 'metadata'>): string {
+  if (typeof metadata?.clientName === 'string' && metadata.clientName) return `Klien: ${metadata.clientName}`;
+  return actorRole ? `Sistem (${actorRole})` : 'Sistem / Publik';
+}
+
 export function getActionBadgeInfo(action: string): {
   label: string;
   bg: string;
@@ -50,6 +59,9 @@ export function getActionBadgeInfo(action: string): {
   const upper = (action || '').toUpperCase();
   if (upper.startsWith('EVENT_DESIGN_')) {
     return { label: 'Desain Undangan', bg: '#fdf8ec', color: '#7c5e10', border: '#ecdcb0' };
+  }
+  if (upper.startsWith('CLIENT_EVENT_')) {
+    return { label: 'Portal Klien', bg: '#ecfeff', color: '#155e75', border: '#a5f3fc' };
   }
   if (upper.includes('LOGIN_SUCCESS')) {
     return { label: 'Login Sukses', bg: '#ecfdf5', color: '#065f46', border: '#a7f3d0' };
@@ -228,7 +240,7 @@ export default function ActivityLogsPage() {
                           </div>
                         ) : (
                           <span style={{ color: '#64748b', fontSize: '0.8125rem' }}>
-                            {log.actorRole ? `Sistem (${log.actorRole})` : 'Sistem / Publik'}
+                            {logActorName(log)}
                           </span>
                         )}
                       </td>

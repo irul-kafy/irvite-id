@@ -9,10 +9,12 @@ import {
   buildPasswordResetWhatsApp,
   contactLine,
   requestClientAccounts,
+  shortDate,
   type ClientAccountDetail,
   type ClientAccountItem,
   type ClientAccountPage,
 } from './client-accounts';
+import { StaleDrafts } from './stale-drafts';
 import '../staff/staff.css';
 
 type Dialog =
@@ -23,14 +25,6 @@ type Dialog =
 type Status = 'all' | 'active' | 'inactive';
 
 const EVENT_STATUS: Record<string, string> = { DRAFT: 'Draft', PUBLISHED: 'Published', ARCHIVED: 'Arsip' };
-
-const shortDate = (value: string) =>
-  new Date(value).toLocaleDateString('id-ID', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'Asia/Jakarta',
-  });
 
 function StatusBadge({ isActive }: { isActive: boolean }) {
   return (
@@ -283,6 +277,8 @@ export default function ClientAccountsClient() {
           ) : null}
         </div>
       )}
+
+      {error ? null : <StaleDrafts />}
 
       {dialog ? (
         <div className="modal-overlay">
