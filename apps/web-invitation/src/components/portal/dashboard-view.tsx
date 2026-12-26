@@ -4,7 +4,7 @@ import { eventMediaSrc } from '@/utils/media-src';
 import { longDate } from '../client-area/my-invitations';
 import { orderDetailLine, orderStatusLabel } from '../client-orders';
 import { getCatalogTemplates } from '@/catalog';
-import { isWaitingOrder } from './activation';
+import { isWaitingOrder, NEED_PLACES } from './activation';
 import type { PortalEvent } from './portal-api';
 import { contentHref, portalHome } from './portal-menu';
 import { SharePanel } from './share-panel';
@@ -15,12 +15,6 @@ function coverOf(event: PortalEvent): string | null {
   const design = getCatalogTemplates().find(({ themeCode }) => themeCode === event.template?.themeCode);
   return design?.thumbnailPath || null;
 }
-
-const NEED_PLACES = {
-  DESIGN: { label: 'Pilih desain', href: (id: string) => `${portalHome(id)}/tampilan` },
-  NAMES: { label: 'Isi nama mempelai', href: (id: string) => contentHref(id, 'mempelai') },
-  DATE: { label: 'Perbarui tanggal', href: (id: string) => contentHref(id, 'acara') },
-} as const;
 
 function ActivationCard({ event }: { event: PortalEvent }) {
   if (event.isActivated || event.status === 'ARCHIVED') return null;

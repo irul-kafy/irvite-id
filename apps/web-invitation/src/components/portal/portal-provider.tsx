@@ -1,28 +1,12 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ClientAreaShell } from '../client-area/client-area-shell';
 import { ClientAuthModal } from '../client-auth-modal';
+import type { FormValues } from './content-form';
 import { sendToPortal, type PortalEvent } from './portal-api';
-
-interface Portal {
-  event: PortalEvent;
-  /** Loads the invitation again; the page keeps what is typed meanwhile. */
-  reload: () => Promise<void>;
-  /** The session ended while working: sign in over the page, nothing on it is lost. */
-  askToSignIn: () => void;
-  /** Goes up with every reload, so the preview follows. */
-  previewVersion: number;
-}
-
-const PortalContext = createContext<Portal | null>(null);
-
-export function usePortal(): Portal {
-  const portal = useContext(PortalContext);
-  if (!portal) throw new Error('usePortal needs a PortalProvider');
-  return portal;
-}
+import { PortalContext } from './portal-context';
 
 type Phase = 'loading' | 'ready' | 'signed-out' | 'missing' | 'failed';
 
@@ -32,21 +16,22 @@ export function PortalProvider({ eventId, children }: { eventId: string; childre
   const [version, setVersion] = useState(0);
   const [stale, setStale] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
+  const [drafts, setDrafts] = useState<Record<string, FormValues>>({});
   const latest = useRef(0);
   const isOpen = useRef(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<boolean> => {
     const turn = ++latest.current;
     const answer = await sendToPortal<PortalEvent>(encodeURIComponent(eventId));
     // A newer request is on its way: its answer counts.
-    if (turn !== latest.current) return;
+    if (turn !== latest.current) return answer.ok;
     if (answer.ok) {
       setEvent(answer.data);
       setPhase('ready');
       isOpen.current = true;
       setStale(false);
       setVersion((now) => now + 1);
-      return;
+      return true;
     }
     if (answer.status === 404 || answer.status === 400) setPhase('missing');
     // An open page stays open: its text may not be saved yet.
@@ -54,6 +39,7 @@ export function PortalProvider({ eventId, children }: { eventId: string; childre
       if (answer.signedOut) setSigningIn(true);
       setStale(true);
     } else setPhase(answer.signedOut ? 'signed-out' : 'failed');
+    return false;
   }, [eventId]);
 
   useEffect(() => {
@@ -62,10 +48,27 @@ export function PortalProvider({ eventId, children }: { eventId: string; childre
     void load();
   }, [load]);
 
+  const setDraft = useCallback((group: string, values: FormValues | null) => {
+    setDrafts((now) => {
+      const next = { ...now };
+      if (values) next[group] = values;
+      else delete next[group];
+      return next;
+    });
+  }, []);
+  const isDirty = Object.keys(drafts).length > 0;
+  useEffect(() => {
+    if (!isDirty) return;
+    // Closing or leaving the portal would lose what is typed.
+    const ask = (leaving: BeforeUnloadEvent) => leaving.preventDefault();
+    window.addEventListener('beforeunload', ask);
+    return () => window.removeEventListener('beforeunload', ask);
+  }, [isDirty]);
+
   const askToSignIn = useCallback(() => setSigningIn(true), []);
   const portal = useMemo(
-    () => (event ? { event, reload: load, askToSignIn, previewVersion: version } : null),
-    [event, load, askToSignIn, version],
+    () => (event ? { event, reload: load, askToSignIn, previewVersion: version, drafts, setDraft } : null),
+    [event, load, askToSignIn, version, drafts, setDraft],
   );
 
   const dialog = (

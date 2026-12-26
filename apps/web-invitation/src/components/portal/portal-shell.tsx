@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { invitationStatus } from '../client-area/my-invitations';
 import '../client-area/client-area.css';
 import { portalHome, portalMenu, type PortalMenuItem } from './portal-menu';
-import { usePortal } from './portal-provider';
+import { usePortal } from './portal-context';
 import { PreviewPane } from './preview-pane';
 import './portal.css';
 

@@ -2,7 +2,7 @@
 
 import React, { useState, useSyncExternalStore } from 'react';
 import { portalHome } from './portal-menu';
-import { usePortal } from './portal-provider';
+import { usePortal } from './portal-context';
 
 const WIDE = '(min-width: 1180px)';
 

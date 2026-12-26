@@ -20,6 +20,7 @@ export interface PortalSlot {
   mediaType: 'PHOTO' | 'VIDEO' | 'AUDIO' | 'THUMBNAIL';
   multiple?: boolean;
   maxItems?: number;
+  maxSizeBytes?: number;
 }
 
 export type ContentGroupKey = 'mempelai' | 'acara' | 'cerita' | 'galeri' | 'hadiah' | 'teks' | 'musik';

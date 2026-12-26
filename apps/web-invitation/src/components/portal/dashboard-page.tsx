@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { DashboardView } from './dashboard-view';
-import { usePortal } from './portal-provider';
+import { usePortal } from './portal-context';
 
 export function DashboardPage({ photosMissing }: { photosMissing: boolean }) {
   const { event } = usePortal();
