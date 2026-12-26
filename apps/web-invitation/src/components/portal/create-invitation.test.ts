@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createInvitation, invitationProblem } from './create-invitation';
@@ -48,4 +49,10 @@ describe('the design list', () => {
   it('says so when no design is available', () => {
     assert.match(draw({ designs: [] }), /Belum ada desain yang bisa dipilih/);
   });
+});
+
+it('keeps the sign-in window outside the form: a form inside a form reloads the page and loses the answers', () => {
+  const source = readFileSync(new URL('./create-invitation-form.tsx', import.meta.url), 'utf8');
+  const window = source.indexOf('<ClientAuthModal');
+  assert.ok(window > source.indexOf('</form>'));
 });

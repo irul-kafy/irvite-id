@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { eventMediaSrc } from '@/utils/media-src';
 import { ContentGroupForm } from './content-group-form';
@@ -64,6 +64,13 @@ function UnusedFiles() {
 export function ContentView({ group: wanted }: { group: string | undefined }) {
   const { event, drafts } = usePortal();
   const group = event.groups.find(({ key }) => key === wanted) ?? event.groups[0];
+  const chips = useRef<HTMLElement>(null);
+  // On a phone the chips are wider than the screen.
+  useEffect(() => {
+    const row = chips.current;
+    const current = row?.querySelector<HTMLElement>('[aria-current]');
+    if (row && current) row.scrollTo({ left: current.offsetLeft - (row.clientWidth - current.offsetWidth) / 2 });
+  }, [group?.key]);
   if (!group) {
     return (
       <section className="ca-panel">
@@ -78,7 +85,7 @@ export function ContentView({ group: wanted }: { group: string | undefined }) {
   return (
     <>
       <h1 className="pt-title">Isi data</h1>
-      <nav className="pt-chips" aria-label="Bagian isi data">
+      <nav ref={chips} className="pt-chips" aria-label="Bagian isi data">
         {event.groups.map(({ key }) => (
           <Link
             key={key}

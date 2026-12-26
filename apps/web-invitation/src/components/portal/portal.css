@@ -611,6 +611,8 @@ a.pt-checklist__row::after {
   padding: 3px;
   margin: -3px;
   overflow-x: auto;
+  /* The cut-off chip shows there is more. */
+  scrollbar-width: none;
 }
 
 .ca-section .pt-chips {

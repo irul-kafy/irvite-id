@@ -44,53 +44,56 @@ export function CreateInvitationForm() {
   );
 
   return (
-    <form
-      className="pt-create"
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        void send();
-      }}
-    >
-      <section className="ca-section">
-        <h2>Tentang acara</h2>
-        <p>Boleh perkiraan dulu. Semuanya bisa diubah nanti.</p>
-        <div className="pt-fields">
-          {text('partnerOneName', 'Mempelai wanita')}
-          {text('partnerTwoName', 'Mempelai pria')}
-          <label className="ca-field">
-            <span>Tanggal acara</span>
-            <input type="date" value={form.eventDate} onChange={(event) => change('eventDate')(event.target.value)} />
-          </label>
+    <>
+      <form
+        className="pt-create"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          void send();
+        }}
+      >
+        <section className="ca-section">
+          <h2>Tentang acara</h2>
+          <p>Boleh perkiraan dulu. Semuanya bisa diubah nanti.</p>
+          <div className="pt-fields">
+            {text('partnerOneName', 'Mempelai wanita')}
+            {text('partnerTwoName', 'Mempelai pria')}
+            <label className="ca-field">
+              <span>Tanggal acara</span>
+              <input type="date" value={form.eventDate} onChange={(event) => change('eventDate')(event.target.value)} />
+            </label>
+          </div>
+        </section>
+        <section className="ca-section">
+          <h2>Desain</h2>
+          <p>Desain bisa diganti kapan saja sebelum undangan aktif. Isi data Anda ikut pindah.</p>
+          {designs === null ? (
+            <p role="status">Memuat desain…</p>
+          ) : designs === 'failed' ? (
+            <p role="alert">Desain belum bisa dimuat. Periksa internet Anda, lalu muat ulang halaman ini.</p>
+          ) : (
+            <TemplatePicker designs={designs} value={form.themeCode} onChange={change('themeCode')} />
+          )}
+        </section>
+        <div className="pt-save">
+          {error ? (
+            <p role="alert" className="ca-error">
+              {error}
+            </p>
+          ) : null}
+          <button type="submit" className="ca-btn ca-btn--primary" disabled={phase === 'sending'}>
+            {phase === 'sending' ? 'Membuat undangan…' : 'Buat undangan'}
+          </button>
         </div>
-      </section>
-      <section className="ca-section">
-        <h2>Desain</h2>
-        <p>Desain bisa diganti kapan saja sebelum undangan aktif. Isi data Anda ikut pindah.</p>
-        {designs === null ? (
-          <p role="status">Memuat desain…</p>
-        ) : designs === 'failed' ? (
-          <p role="alert">Desain belum bisa dimuat. Periksa internet Anda, lalu muat ulang halaman ini.</p>
-        ) : (
-          <TemplatePicker designs={designs} value={form.themeCode} onChange={change('themeCode')} />
-        )}
-      </section>
-      <div className="pt-save">
-        {error ? (
-          <p role="alert" className="ca-error">
-            {error}
-          </p>
-        ) : null}
-        <button type="submit" className="ca-btn ca-btn--primary" disabled={phase === 'sending'}>
-          {phase === 'sending' ? 'Membuat undangan…' : 'Buat undangan'}
-        </button>
-      </div>
+      </form>
+      {/* Outside the form: it holds a form of its own. */}
       <ClientAuthModal
         open={phase === 'sign-in'}
         reason="Masuk atau daftar gratis untuk menyimpan undangan. Isian Anda tetap ada."
         onClose={() => setPhase('edit')}
         onAuthenticated={() => void send()}
       />
-    </form>
+    </>
   );
 }
