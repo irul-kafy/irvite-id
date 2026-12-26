@@ -3,17 +3,17 @@
 import React, { useEffect, useState } from 'react';
 import { RenderTheme } from '@/renderers/registry';
 import type { PublicEventResponse } from '@/types/public-event';
-import { applyPreviewPatch, isTrustedPreviewMessage } from './preview-bridge';
+import { applyPreviewPatch, isTrustedPreviewMessage, normalizePreviewMedia } from './preview-bridge';
 
 /**
  * Client wrapper used ONLY on the owner preview route (/undangan-saya/[id]/pratinjau).
  * Accepts same-origin postMessage updates from window.parent and never saves anything.
  */
 export function LivePreviewFrame({ initialData }: { initialData: PublicEventResponse }) {
-  const [data, setData] = useState<PublicEventResponse>(initialData);
+  const [data, setData] = useState<PublicEventResponse>(() => normalizePreviewMedia(initialData));
 
   useEffect(() => {
-    setData(initialData);
+    setData(normalizePreviewMedia(initialData));
   }, [initialData]);
 
   useEffect(() => {

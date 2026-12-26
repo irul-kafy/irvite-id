@@ -19,6 +19,9 @@ export interface Portal {
   /** Fullscreen preview overlay (used on mobile and by Lihat penuh). */
   previewOpen: boolean;
   setPreviewOpen: (open: boolean) => void;
+  /** Preview frame mode shared between the topbar controls and the preview pane. */
+  previewMode: 'hp' | 'laptop';
+  setPreviewMode: (mode: 'hp' | 'laptop') => void;
   /** Optional caption shown above the preview frame. */
   previewNote: string | null;
   setPreviewNote: (note: string | null) => void;

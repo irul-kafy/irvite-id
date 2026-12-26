@@ -3388,3 +3388,147 @@ h2 + .pt-option {
     animation: none;
   }
 }
+
+/* ── Desktop Topbar, Full-Height Preview, Overflow Lock & Hero Spacing ── */
+.prt-tb-preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.prt-mode--tb {
+  background: #f1f5f2;
+  border: 1px solid #d7e0da;
+  padding: 3px;
+}
+
+.prt-mode--tb button {
+  width: 38px;
+  height: 34px;
+}
+
+.prt-btn--tb {
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: 13.5px;
+}
+
+/* Fix #4: breathable spacing inside green dashboard hero card */
+.prt-hero {
+  gap: 6px 1.4rem;
+}
+
+.prt-root .prt-hero h1 {
+  letter-spacing: 0.012em;
+  line-height: 1.16;
+  margin: 0 0 6px;
+}
+
+.prt-root .prt-hero p {
+  margin: 2px 0;
+  line-height: 1.5;
+}
+
+.prt-hero .prt-ha {
+  margin-top: 14px;
+  gap: 10px;
+}
+
+@media (min-width: 900px) {
+  /* Fix #3: lock outer viewport so #persiapan scrolls strictly inside the center panel */
+  .prt-root {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+  }
+
+  .prt-root .prt {
+    height: 100dvh;
+    max-height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    grid-template: 60px minmax(0, 1fr) / 104px minmax(0, 1.35fr) minmax(330px, 0.92fr);
+    gap: 14px;
+  }
+
+  /* Slim white topbar stops above the center panel, before the right phone column */
+  .prt-root .prt > .prt-tb {
+    grid-column: 1 / 3;
+    grid-row: 1;
+    height: 60px;
+    padding: 0 12px 0 8px;
+    border-radius: 16px;
+  }
+
+  .prt-root .prt > .prt-rail {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .prt-root .prt > .prt-isi {
+    grid-column: 2;
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: 1fr;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* Wide page (/tamu): topbar spans full width and content fills columns 2–3 */
+  .prt-root .prt.prt--wide {
+    grid-template: 60px minmax(0, 1fr) / 104px minmax(0, 1fr);
+  }
+
+  .prt-root .prt.prt--wide > .prt-tb {
+    grid-column: 1 / -1;
+  }
+
+  .prt-root .prt.prt--wide > .prt-isi {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+
+  /* Right phone column spans top-to-bottom for a larger, lower, cleaner preview */
+  .prt-root .prt > .prt-pv {
+    grid-column: 3;
+    grid-row: 1 / -1;
+    padding: 18px 8px 6px;
+    align-content: center;
+    justify-items: center;
+    gap: 10px;
+  }
+
+  .prt-root .prt > .prt-pv .prt-phone {
+    width: min(calc(100% - 14px), calc((100dvh - 88px) * 0.4777), 374px);
+    aspect-ratio: 386 / 808;
+    border-radius: 32px;
+    border: 7px solid #131a16;
+  }
+
+  .prt-root .prt > .prt-pv:has(.prt-ket) .prt-phone {
+    width: min(calc(100% - 14px), calc((100dvh - 134px) * 0.4777), 366px);
+  }
+
+  .prt-root .prt > .prt-pv:has(.prt-ket--w) .prt-phone {
+    width: min(calc(100% - 14px), calc((100dvh - 160px) * 0.4777), 356px);
+  }
+
+  .prt-root .prt > .prt-pv.prt-pv--open {
+    position: fixed;
+    inset: 0;
+    grid-column: auto;
+    grid-row: auto;
+    z-index: 60;
+    padding: 18px;
+  }
+
+  .prt-root .prt > .prt-pv.prt-pv--open .prt-phone {
+    width: min(calc(100% - 20px), calc((100dvh - 130px) * 0.4777), 410px);
+  }
+}
+
+@media (max-width: 899px) {
+  .prt-tb-preview {
+    display: none;
+  }
+}

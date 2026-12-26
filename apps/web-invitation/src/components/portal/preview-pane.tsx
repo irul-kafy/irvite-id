@@ -23,6 +23,8 @@ export function PreviewPane() {
     tryThemeCode,
     previewOpen,
     setPreviewOpen,
+    previewMode: mode,
+    setPreviewMode: setMode,
     previewNote,
     previewWarn,
   } = usePortal();
@@ -31,7 +33,6 @@ export function PreviewPane() {
     () => window.matchMedia(WIDE).matches,
     () => false,
   );
-  const [mode, setMode] = useState<'hp' | 'laptop'>('hp');
   const frameBoxRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [scale, setScale] = useState(mode === 'hp' ? 0.7 : 0.3);
@@ -108,31 +109,30 @@ export function PreviewPane() {
         </div>
       </div>
 
-      <div className="prt-pa">
-        <div role="group" aria-label="Mode tampilan" className="prt-mode">
-          <button
-            type="button"
-            aria-pressed={mode === 'hp'}
-            aria-label="HP"
-            onClick={() => setMode('hp')}
-          >
-            <svg className="prt-i" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M7 3h10v18H7zM11 18h2" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            aria-pressed={mode === 'laptop'}
-            aria-label="Laptop"
-            onClick={() => setMode('laptop')}
-          >
-            <svg className="prt-i" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M5 5h14v10H5zM2 19h20" />
-            </svg>
-          </button>
-        </div>
-
-        {previewOpen ? (
+      {previewOpen ? (
+        <div className="prt-pa">
+          <div role="group" aria-label="Mode tampilan" className="prt-mode">
+            <button
+              type="button"
+              aria-pressed={mode === 'hp'}
+              aria-label="HP"
+              onClick={() => setMode('hp')}
+            >
+              <svg className="prt-i" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M7 3h10v18H7zM11 18h2" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              aria-pressed={mode === 'laptop'}
+              aria-label="Laptop"
+              onClick={() => setMode('laptop')}
+            >
+              <svg className="prt-i" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 5h14v10H5zM2 19h20" />
+              </svg>
+            </button>
+          </div>
           <button
             type="button"
             className="prt-btn"
@@ -140,16 +140,8 @@ export function PreviewPane() {
           >
             Tutup
           </button>
-        ) : (
-          <button
-            type="button"
-            className="prt-btn prt-btn--w"
-            onClick={() => setPreviewOpen(true)}
-          >
-            Lihat penuh
-          </button>
-        )}
-      </div>
+        </div>
+      ) : null}
     </aside>
   );
 }

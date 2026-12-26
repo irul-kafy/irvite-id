@@ -43,6 +43,8 @@ const draw = (view: React.ReactNode, over: Partial<PortalEvent>, drafts = {}) =>
           setTryThemeCode: () => {},
           previewOpen: false,
           setPreviewOpen: () => {},
+          previewMode: 'hp',
+          setPreviewMode: () => {},
           previewNote: null,
           setPreviewNote: () => {},
           previewWarn: false,

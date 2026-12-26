@@ -11,8 +11,7 @@ import {
 } from '../../utils/safe-return-path';
 import { createInvitation, invitationProblem } from './create-invitation';
 import { portalHome } from './portal-menu';
-import { TemplatePicker, useDesigns } from './template-picker';
-import './portal.css';
+import { useDesigns } from './template-picker';
 
 export function CreateInvitationForm({ initialDesignSlug }: { initialDesignSlug?: string } = {}) {
   const router = useRouter();
@@ -65,6 +64,12 @@ export function CreateInvitationForm({ initialDesignSlug }: { initialDesignSlug?
     };
   }, [initialDesignSlug, returnPath, router]);
 
+  useEffect(() => {
+    if (Array.isArray(designs) && designs.length > 0 && !form.themeCode) {
+      setForm((now) => ({ ...now, themeCode: now.themeCode || designs[0].themeCode }));
+    }
+  }, [designs, form.themeCode]);
+
   const change = (key: keyof typeof form) => (value: string) =>
     setForm((now) => {
       const next = { ...now, [key]: value };
@@ -89,42 +94,56 @@ export function CreateInvitationForm({ initialDesignSlug }: { initialDesignSlug?
 
   if (!authReady) {
     return (
-      <section className="ca-section">
+      <div className="pub-page-hero">
+        <h1>Buat undangan</h1>
         <p role="status">Memeriksa akun…</p>
-      </section>
+      </div>
     );
   }
 
-  const text = (key: 'partnerOneName' | 'partnerTwoName', label: string) => (
-    <label className="ca-field">
-      <span>{label}</span>
-      <input
-        value={form[key]}
-        maxLength={60}
-        autoComplete="off"
-        placeholder="Nama panggilan"
-        onChange={(event) => change(key)(event.target.value)}
-      />
-    </label>
-  );
+  const designList = Array.isArray(designs) ? designs : [];
+  const selectedDesign =
+    designList.find((d) => d.themeCode === form.themeCode) ?? designList[0] ?? null;
 
   return (
     <>
-      <form
-        className="pt-create"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          void send();
-        }}
-      >
-        <section className="ca-section">
-          <h2>Tentang acara</h2>
-          <p>Boleh perkiraan dulu. Semuanya bisa diubah nanti.</p>
-          <div className="pt-fields">
-            {text('partnerOneName', 'Mempelai wanita')}
-            {text('partnerTwoName', 'Mempelai pria')}
-            <label className="ca-field">
+      <div className="pub-bua">
+        <div className="pub-page-hero">
+          <h1>Buat undangan</h1>
+          <p>Nama dan tanggal boleh perkiraan dulu. Semuanya bisa diubah nanti.</p>
+        </div>
+
+        <form
+          className="pub-bua__form"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            void send();
+          }}
+        >
+          <fieldset className="pub-fb1">
+            <legend>Tentang acara</legend>
+            <label className="pub-fd">
+              <span>Mempelai wanita</span>
+              <input
+                value={form.partnerOneName}
+                maxLength={60}
+                autoComplete="off"
+                placeholder="Nama panggilan"
+                onChange={(event) => change('partnerOneName')(event.target.value)}
+              />
+            </label>
+            <label className="pub-fd">
+              <span>Mempelai pria</span>
+              <input
+                value={form.partnerTwoName}
+                maxLength={60}
+                autoComplete="off"
+                placeholder="Nama panggilan"
+                onChange={(event) => change('partnerTwoName')(event.target.value)}
+              />
+            </label>
+            <label className="pub-fd">
               <span>Tanggal acara</span>
               <input
                 type="date"
@@ -132,30 +151,68 @@ export function CreateInvitationForm({ initialDesignSlug }: { initialDesignSlug?
                 onChange={(event) => change('eventDate')(event.target.value)}
               />
             </label>
-          </div>
-        </section>
-        <section className="ca-section">
-          <h2>Design</h2>
-          <p>Design bisa diganti kapan saja sebelum undangan aktif. Isi data Anda ikut pindah.</p>
-          {designs === null ? (
-            <p role="status">Memuat design…</p>
-          ) : designs === 'failed' ? (
-            <p role="alert">Design belum bisa dimuat. Periksa internet Anda, lalu muat ulang halaman ini.</p>
-          ) : (
-            <TemplatePicker designs={designs} value={form.themeCode} onChange={change('themeCode')} />
-          )}
-        </section>
-        <div className="pt-save">
+          </fieldset>
+
+          <fieldset className="pub-bua__design">
+            <legend>Pilih design</legend>
+            {designs === null ? (
+              <p role="status" className="pub-empty">Memuat design…</p>
+            ) : designs === 'failed' ? (
+              <p role="alert" className="pub-empty">
+                Design belum bisa dimuat. Periksa internet Anda, lalu muat ulang halaman ini.
+              </p>
+            ) : (
+              <div className="pub-pil" role="radiogroup" aria-label="Pilih design">
+                {designs.map((design) => {
+                  const selected = form.themeCode === design.themeCode;
+                  return (
+                    <button
+                      key={design.themeCode}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      className={selected ? 'is-selected' : undefined}
+                      onClick={() => change('themeCode')(design.themeCode)}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={design.thumbnailPath} alt="" />
+                      <span>{design.displayName.replace(' Nocturne', '')}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </fieldset>
+
           {error ? (
-            <p role="alert" className="ca-error">
+            <p role="alert" className="pub-form-error">
               {error}
             </p>
           ) : null}
-          <button type="submit" className="ca-btn ca-btn--primary" disabled={phase === 'sending'}>
-            {phase === 'sending' ? 'Membuat undangan…' : 'Lanjut isi undangan'}
-          </button>
-        </div>
-      </form>
+
+          <div className="pub-bua__actions">
+            <button type="submit" className="pub-btn pub-btn--primary" disabled={phase === 'sending'}>
+              {phase === 'sending' ? 'Membuat undangan…' : 'Lanjut isi undangan'}
+            </button>
+            <span className="pub-bua__note">
+              Tersimpan di akun sebagai undangan yang belum aktif.
+            </span>
+          </div>
+        </form>
+
+        <aside className="pub-bua__preview" aria-label="Pratinjau design terpilih">
+          {selectedDesign ? (
+            <div className="pub-rak-phone pub-bua__phone">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={selectedDesign.thumbnailPath}
+                alt={`Pratinjau ${selectedDesign.displayName}`}
+              />
+            </div>
+          ) : null}
+          {selectedDesign ? <p>{selectedDesign.displayName}</p> : null}
+        </aside>
+      </div>
       <ClientAuthModal
         open={phase === 'sign-in'}
         reason="Masuk atau daftar gratis untuk menyimpan undangan. Isian Anda tetap ada."
