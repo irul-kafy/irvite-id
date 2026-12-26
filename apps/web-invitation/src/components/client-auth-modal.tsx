@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { getGeneralContactUrl } from '../utils/contact';
 import './client-auth-modal.css';
 
 export interface ClientProfile {
@@ -9,6 +10,8 @@ export interface ClientProfile {
   phone: string | null;
   email: string | null;
   avatarUrl?: string | null;
+  /** False for an account that only signs in through Google. */
+  hasPassword?: boolean;
 }
 
 interface ClientAuthModalProps {
@@ -48,6 +51,9 @@ export function ClientAuthModal({
   const [error, setError] = useState<string | null>(null);
   const googleBtnRef = useRef<HTMLDivElement>(null);
   const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+  const forgotPasswordUrl = getGeneralContactUrl(
+    'Halo IRVITE, saya lupa kata sandi akun saya. Mohon dibantu mengatur ulang.',
+  );
 
   useEffect(() => {
     if (!open || !googleClientId) return;
@@ -203,6 +209,7 @@ export function ClientAuthModal({
             <span>Nomor HP / WhatsApp</span>
             <input
               type="tel"
+              autoComplete="tel"
               required
               placeholder="Contoh: 081234567890"
               value={phone}
@@ -213,6 +220,7 @@ export function ClientAuthModal({
             <span>Kata Sandi</span>
             <input
               type="password"
+              autoComplete={tab === 'login' ? 'current-password' : 'new-password'}
               required
               minLength={6}
               placeholder="Minimal 6 karakter"
@@ -230,6 +238,11 @@ export function ClientAuthModal({
                 ? 'Masuk Sekarang'
                 : 'Daftar Akun Gratis'}
           </button>
+          {tab === 'login' && forgotPasswordUrl ? (
+            <a href={forgotPasswordUrl} target="_blank" rel="noopener noreferrer" className="irv-auth-forgot">
+              Lupa kata sandi? Hubungi admin
+            </a>
+          ) : null}
         </form>
 
         <div className="irv-auth-divider">

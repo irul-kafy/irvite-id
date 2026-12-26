@@ -152,6 +152,14 @@
   cursor: not-allowed;
 }
 
+.irv-auth-forgot {
+  align-self: center;
+  padding: 0.3rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #19382c;
+}
+
 .irv-auth-divider {
   display: flex;
   align-items: center;

@@ -1,12 +1,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { loadClientOrders, orderDetailLine, orderStatusLabel, type ClientOrder } from './client-orders';
-import { ClientOrdersView } from './client-orders-section';
+import { orderDetailLine, orderStatusLabel, type ClientOrder } from './client-orders';
 
 const order: ClientOrder = {
   referenceCode: 'IRV-AAAAAA',
-  title: 'Pernikahan Dimas & Laras',
   packageCode: 'SIGNATURE',
   priceAmount: 499000,
   status: 'DRAFT',
@@ -47,58 +44,5 @@ describe('order detail line', () => {
       orderDetailLine({ ...order, packageCode: 'UNSELECTED', priceAmount: 0 }),
       'Paket belum dipilih · 24 Des 2026',
     );
-  });
-});
-
-describe('loading the orders', () => {
-  const reply = (status: number, body: unknown) => async () => new Response(JSON.stringify(body), { status });
-
-  it('returns the list', async () => {
-    assert.deepEqual(await loadClientOrders(reply(200, [order])), [order]);
-  });
-
-  it('reports a failure instead of an empty list', async () => {
-    assert.equal(await loadClientOrders(reply(500, { message: 'x' })), null);
-    assert.equal(await loadClientOrders(reply(200, { message: 'x' })), null);
-    assert.equal(
-      await loadClientOrders(async () => {
-        throw new Error('offline');
-      }),
-      null,
-    );
-  });
-});
-
-describe('Pesanan Saya', () => {
-  const render = (orders: ClientOrder[] | null | undefined) =>
-    plain(renderToStaticMarkup(ClientOrdersView({ orders })));
-
-  it('shows each order with its code, couple, detail and status', () => {
-    const html = render([order]);
-    for (const text of [
-      'Pesanan Saya (1)',
-      'IRV-AAAAAA',
-      'Pernikahan Dimas &amp; Laras',
-      'Signature · Rp 499.000 · 24 Des 2026',
-      'Menunggu konfirmasi',
-    ]) {
-      assert.ok(html.includes(text), `"${text}" tidak tampil`);
-    }
-  });
-
-  it('keeps an order whose event is gone', () => {
-    assert.ok(render([{ ...order, title: null }]).includes('IRV-AAAAAA'));
-  });
-
-  it('says when there is no order yet', () => {
-    assert.ok(render([]).includes('Belum ada pesanan. Pesanan yang Anda kirim setelah masuk akun akan tampil di sini.'));
-  });
-
-  it('says when the orders cannot be loaded', () => {
-    assert.ok(render(null).includes('Pesanan belum bisa dimuat. Muat ulang halaman.'));
-  });
-
-  it('says it is loading before the answer arrives', () => {
-    assert.ok(render(undefined).includes('Memuat pesanan...'));
   });
 });

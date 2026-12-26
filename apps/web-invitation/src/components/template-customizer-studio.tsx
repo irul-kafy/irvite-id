@@ -24,6 +24,7 @@ import {
 } from '../customizer/template-customizer';
 import { fitPhotosToBudget } from '../customizer/photo-budget';
 import { packDraftState, restoreDraftState } from '../customizer/client-draft';
+import { submitOrder } from '../customizer/submit-order';
 import {
   ACTIVE_PRICE_TIER,
   AKRILIK_QRIS,
@@ -55,6 +56,9 @@ import {
 } from './image-cropper-modal';
 import { ClientAuthModal, type ClientProfile } from './client-auth-modal';
 import { fillContactFromAccount } from './client-contact';
+
+/** What the client was doing when we asked them to sign in. */
+type PendingAuthAction = 'order' | 'save-draft';
 
 interface TemplateCustomizerStudioProps {
   themeCode: string;
@@ -273,7 +277,7 @@ export function TemplateCustomizerStudio({
   const [clientAccount, setClientAccount] = useState<ClientProfile | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalReason, setAuthModalReason] = useState<string | undefined>(undefined);
-  const [pendingAuthAction, setPendingAuthAction] = useState<'customize' | 'order' | 'save-draft' | null>(null);
+  const [pendingAuthAction, setPendingAuthAction] = useState<PendingAuthAction | null>(null);
   const [savingDraft, setSavingDraft] = useState(false);
   const [draftNotice, setDraftNotice] = useState<string | null>(null);
   // The saved draft being edited: saving again updates it instead of adding one.
@@ -321,6 +325,14 @@ export function TemplateCustomizerStudio({
       .catch(() => undefined);
   }, []);
 
+  // The session ended while working: everything typed stays where it is
+  const askToSignInAgain = useCallback((action: PendingAuthAction | null) => {
+    setClientAccount(null);
+    setPendingAuthAction(action);
+    setAuthModalReason('Sesi Anda sudah berakhir. Masuk lagi untuk melanjutkan; isian Anda tetap ada.');
+    setAuthModalOpen(true);
+  }, []);
+
   const handleSaveClientDraft = useCallback(async () => {
     setSavingDraft(true);
     setDraftNotice(null);
@@ -345,6 +357,10 @@ export function TemplateCustomizerStudio({
       let res = await send(draftIdRef.current);
       // Deleted in another tab: keep the work by saving it as a new draft
       if (res.status === 404 && draftIdRef.current) res = await send(null);
+      if (res.status === 401) {
+        askToSignInAgain('save-draft');
+        return;
+      }
       if (!res.ok) throw new Error('Gagal menyimpan draft.');
       draftIdRef.current = (await res.json()).id ?? null;
       setDraftNotice('Draft tersimpan ke akun Anda.');
@@ -354,10 +370,10 @@ export function TemplateCustomizerStudio({
     } finally {
       setSavingDraft(false);
     }
-  }, [state, templateDisplayName, templateSlug, themeCode]);
+  }, [state, templateDisplayName, templateSlug, themeCode, askToSignInAgain]);
 
   const requireClientAuth = useCallback(
-    (action: 'customize' | 'order' | 'save-draft', reason: string, onAllowed: () => void) => {
+    (action: PendingAuthAction, reason: string, onAllowed: () => void) => {
       if (clientAccount) {
         onAllowed();
         return;
@@ -368,6 +384,27 @@ export function TemplateCustomizerStudio({
     },
     [clientAccount],
   );
+
+  const openOrderModal = () => {
+    setSubmittedResult(null);
+    setSubmitError(null);
+    setOrderModalStep(1);
+    setShowOrderModal(true);
+  };
+
+  const askToOrder = () =>
+    requireClientAuth(
+      'order',
+      'Masuk atau daftar gratis untuk memesan. Isian Anda tetap ada.',
+      openOrderModal,
+    );
+
+  const askToSave = () =>
+    requireClientAuth(
+      'save-draft',
+      'Masuk atau daftar gratis untuk menyimpan draft. Isian Anda tetap ada.',
+      () => void handleSaveClientDraft(),
+    );
 
   // Check URL query ?customize=1 on client mount
   useEffect(() => {
@@ -801,76 +838,44 @@ export function TemplateCustomizerStudio({
       photos: await fitPhotosToBudget(draft.photos, shrinkDataUrl),
     };
 
-    const submittedPhotosCount = payload.photos.length;
-    let referenceCode = `IRV-${Math.random().toString(16).substring(2, 8).toUpperCase()}`;
-    let savedToServer = false;
-    let savedPhotosCount = 0;
-    let usedPhotoFallbackRetry = false;
-
-    try {
-      let res = await fetch('/api-proxy/events/public/draft', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-
-      // Photos must never cost the client their order: if the server refuses, send it without them
-      if (!res.ok && payload.photos.length > 0) {
-        usedPhotoFallbackRetry = true;
-        res = await fetch('/api-proxy/events/public/draft', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...payload, photos: [] }),
-        });
-      }
-
-      if (res.ok) {
-        const data = await res.json();
-        if (data?.referenceCode) {
-          referenceCode = data.referenceCode;
-        }
-        savedPhotosCount =
-          !usedPhotoFallbackRetry && typeof data?.savedPhotosCount === 'number'
-            ? data.savedPhotosCount
-            : 0;
-        savedToServer = true;
-      }
-    } catch {
-      // Fallback reference code if backend is unreachable in local static preview
-      savedToServer = false;
-      savedPhotosCount = 0;
-    } finally {
-      const droppedPhotosCount = Math.max(
-        0,
-        submittedPhotosCount - savedPhotosCount,
-      );
-      const whatsappUrl = buildWhatsappOrderUrl({
-        referenceCode,
-        templateDisplayName,
-        themeCode,
-        clientName,
-        clientWhatsapp,
-        clientNotes,
-        packageCode: selectedPackageCode,
-        options: packageOptions,
-        saved: savedToServer,
-        state,
-      });
-
-      setSubmittedResult({
-        referenceCode,
-        whatsappUrl,
-        savedToServer,
-        submittedPhotosCount,
-        savedPhotosCount,
-        droppedPhotosCount,
-      });
-      setSubmitting(false);
-
-      if (savedToServer && typeof window !== 'undefined') {
-        window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
-      }
+    const result = await submitOrder(payload);
+    setSubmitting(false);
+    if (result.kind === 'signed-out') {
+      askToSignInAgain(null);
+      return;
     }
+    if (result.kind === 'refused') {
+      setSubmitError(result.message);
+      return;
+    }
+
+    const savedToServer = result.kind === 'saved';
+    const referenceCode =
+      (savedToServer && result.referenceCode) ||
+      `IRV-${Math.random().toString(16).substring(2, 8).toUpperCase()}`;
+    const savedPhotosCount = savedToServer ? result.savedPhotosCount : 0;
+    const submittedPhotosCount = payload.photos.length;
+    const whatsappUrl = buildWhatsappOrderUrl({
+      referenceCode,
+      templateDisplayName,
+      themeCode,
+      clientName,
+      clientWhatsapp,
+      clientNotes,
+      packageCode: selectedPackageCode,
+      options: packageOptions,
+      saved: savedToServer,
+      state,
+    });
+    setSubmittedResult({
+      referenceCode,
+      whatsappUrl,
+      savedToServer,
+      submittedPhotosCount,
+      savedPhotosCount,
+      droppedPhotosCount: Math.max(0, submittedPhotosCount - savedPhotosCount),
+    });
+    if (savedToServer) window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
   };
 
   const uploadedPhotoCount = countSupportedUploadedPhotos(
@@ -988,25 +993,14 @@ export function TemplateCustomizerStudio({
         {!adminMode && (
           <div className="irv-studio-bar__actions">
             {clientAccount ? (
-              <>
-                <Link
-                  href="/akun"
-                  className="irv-studio-btn irv-studio-btn--customize"
-                  title="Lihat Akun & Draft Tersimpan"
-                >
-                  <span className="irv-studio-btn__label-full">Akun: {clientAccount.name}</span>
-                  <span className="irv-studio-btn__label-short">Akun</span>
-                </Link>
-                <button
-                  type="button"
-                  className="irv-studio-btn irv-studio-btn--customize"
-                  disabled={savingDraft || loadingDraft}
-                  onClick={() => void handleSaveClientDraft()}
-                >
-                  <span className="irv-studio-btn__label-full">{savingDraft ? 'Menyimpan...' : 'Simpan Draft'}</span>
-                  <span className="irv-studio-btn__label-short">Simpan</span>
-                </button>
-              </>
+              <Link
+                href="/undangan-saya"
+                className="irv-studio-btn irv-studio-btn--customize"
+                title="Buka Undangan Saya"
+              >
+                <span className="irv-studio-btn__label-full">Undangan Saya</span>
+                <span className="irv-studio-btn__label-short">Akun</span>
+              </Link>
             ) : (
               <button
                 type="button"
@@ -1024,19 +1018,19 @@ export function TemplateCustomizerStudio({
 
             <button
               type="button"
+              className="irv-studio-btn irv-studio-btn--customize"
+              disabled={savingDraft || loadingDraft}
+              onClick={askToSave}
+            >
+              <span className="irv-studio-btn__label-full">{savingDraft ? 'Menyimpan...' : 'Simpan Draft'}</span>
+              <span className="irv-studio-btn__label-short">Simpan</span>
+            </button>
+
+            <button
+              type="button"
               id="btn-toggle-customizer"
               className={`irv-studio-btn irv-studio-btn--customize ${drawerOpen ? 'is-active' : ''}`}
-              onClick={() => {
-                if (drawerOpen) {
-                  setDrawerOpen(false);
-                  return;
-                }
-                requireClientAuth(
-                  'customize',
-                  'Masuk atau daftar akun gratis IRVITE untuk mengubah desain template dan menyimpan draft Anda.',
-                  () => setDrawerOpen(true),
-                );
-              }}
+              onClick={() => setDrawerOpen((open) => !open)}
               aria-label={drawerOpen ? 'Tutup Panel Kustomisasi' : 'Buka Panel Kustomisasi Data & Foto'}
             >
               <span className="irv-studio-btn__label-full">{drawerOpen ? '✕ Tutup Panel' : 'Ubah Data & Foto'}</span>
@@ -1047,18 +1041,7 @@ export function TemplateCustomizerStudio({
               type="button"
               id="btn-open-submit-draft-modal"
               className="irv-studio-btn irv-studio-btn--submit"
-              onClick={() => {
-                requireClientAuth(
-                  'order',
-                  'Masuk atau daftar akun gratis IRVITE sebelum melanjutkan pemesanan undangan.',
-                  () => {
-                    setSubmittedResult(null);
-                    setSubmitError(null);
-                    setOrderModalStep(1);
-                    setShowOrderModal(true);
-                  },
-                );
-              }}
+              onClick={askToOrder}
               aria-label="Pesan Undangan Sekarang"
             >
               <span className="irv-studio-btn__label-full">Pesan Sekarang →</span>
@@ -2113,12 +2096,7 @@ export function TemplateCustomizerStudio({
             <button
               type="button"
               className="irv-studio-drawer__footer-cta"
-              onClick={() => {
-                setSubmittedResult(null);
-                setSubmitError(null);
-                setOrderModalStep(1);
-                setShowOrderModal(true);
-              }}
+              onClick={askToOrder}
             >
               Cocok dengan Tampilan Ini? Pesan Sekarang →
             </button>
@@ -3417,13 +3395,8 @@ export function TemplateCustomizerStudio({
           fillContactFromAccount(client, setClientName, setClientWhatsapp);
           const action = pendingAuthAction;
           setPendingAuthAction(null);
-          if (action === 'customize') {
-            setDrawerOpen(true);
-          } else if (action === 'order') {
-            setSubmittedResult(null);
-            setSubmitError(null);
-            setOrderModalStep(1);
-            setShowOrderModal(true);
+          if (action === 'order') {
+            openOrderModal();
           } else if (action === 'save-draft') {
             void handleSaveClientDraft();
           }
