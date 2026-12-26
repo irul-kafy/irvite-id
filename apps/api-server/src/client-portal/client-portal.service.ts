@@ -198,7 +198,10 @@ export class ClientPortalService {
    * Batch generates missing invitations for guests in a separate write operation
    * rather than mutating DB state inside GET /client-portal/:eventId.
    */
-  async syncMissingInvitations(eventId: string, access?: PortalAccess | string) {
+  async syncMissingInvitations(
+    eventId: string,
+    access?: PortalAccess | string,
+  ) {
     const { event } = await this.validateAccess(eventId, access);
     this.assertEventWritable(event);
 

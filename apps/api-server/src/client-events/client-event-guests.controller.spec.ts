@@ -26,18 +26,30 @@ describe('client/events guest & wish routes', () => {
   const client = { id: 'client-1', name: 'Ratna' };
   const record = jest.fn();
   const portalService = {
-    getPortalData: jest.fn().mockResolvedValue({ event: { id: EVENT }, guests: [], wishes: [] }),
+    getPortalData: jest
+      .fn()
+      .mockResolvedValue({ event: { id: EVENT }, guests: [], wishes: [] }),
     addGuest: jest.fn().mockResolvedValue({ id: GUEST, name: 'Budi' }),
-    updateGuest: jest.fn().mockResolvedValue({ id: GUEST, name: 'Budi Santoso' }),
+    updateGuest: jest
+      .fn()
+      .mockResolvedValue({ id: GUEST, name: 'Budi Santoso' }),
     deleteGuest: jest.fn().mockResolvedValue({ success: true, id: GUEST }),
-    setGuestWaStatus: jest.fn().mockResolvedValue({ success: true, guestId: GUEST, isWaSent: true }),
+    setGuestWaStatus: jest
+      .fn()
+      .mockResolvedValue({ success: true, guestId: GUEST, isWaSent: true }),
     deleteWish: jest.fn().mockResolvedValue({ success: true }),
   };
   const guestsImportService = {
-    previewFile: jest.fn().mockResolvedValue({ totalRows: 1, validRows: 1, rows: [] }),
-    confirmImport: jest.fn().mockResolvedValue({ importedCount: 1, failedCount: 0, results: [] }),
+    previewFile: jest
+      .fn()
+      .mockResolvedValue({ totalRows: 1, validRows: 1, rows: [] }),
+    confirmImport: jest
+      .fn()
+      .mockResolvedValue({ importedCount: 1, failedCount: 0, results: [] }),
     assertEventAccessible: jest.fn().mockResolvedValue({ id: EVENT }),
-    getTemplateBuffer: jest.fn().mockResolvedValue(Buffer.from('xlsx-template')),
+    getTemplateBuffer: jest
+      .fn()
+      .mockResolvedValue(Buffer.from('xlsx-template')),
   };
   const guestsService = {
     exportGuests: jest.fn().mockResolvedValue({
