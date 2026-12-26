@@ -121,6 +121,8 @@ export const WIDGET_LABELS: Record<CanvasWidgetKey, string> = {
   gift: BLOCK_KIND_LABELS.gift,
   wishes: BLOCK_KIND_LABELS.wishes,
   map: 'Peta Lokasi',
+  story: 'Cerita',
+  schedule: 'Susunan acara',
 };
 
 const ID_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -602,6 +604,8 @@ const WIDGET_HEIGHT_ESTIMATE: Record<CanvasWidgetKey, number> = {
   gift: 320,
   wishes: 480,
   map: 360,
+  story: 520,
+  schedule: 520,
 };
 const FLOW_ELEMENT_HEIGHT_DEFAULT = 60;
 

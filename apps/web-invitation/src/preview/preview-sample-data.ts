@@ -45,3 +45,49 @@ export function buildPreviewData(): PublicInvitationResponse {
     },
   };
 }
+
+/**
+ * Couple content for the template studio only, so every text and widget bound to it shows an example.
+ * Follows the names and place typed under "Data contoh"; the nicknames themselves stay with
+ * `config.sampleData`. Never used when a real event is open.
+ */
+export function sampleContent(
+  sample: { partnerOneName?: string; partnerTwoName?: string; locationLabel?: string } = {},
+): Record<string, unknown> {
+  const one = sample.partnerOneName?.trim();
+  const two = sample.partnerTwoName?.trim();
+  const venue = 'The Grand Ballroom, Hotel Mulia';
+  const address = 'Jl. Asia Afrika, Senayan, Jakarta Pusat';
+  return {
+    partnerOneFullName: one ? `${one} (nama lengkap)` : 'Amira Putri Maharani, S.Psi.',
+    partnerTwoFullName: two ? `${two} (nama lengkap)` : 'Reza Aditya Pratama, S.T.',
+    partnerOneFamily: 'Putri dari Bapak Hendra Wijaya\n& Ibu Ratna Sari',
+    partnerTwoFamily: 'Putra dari Bapak Surya Pratama\n& Ibu Dewi Kusuma',
+    statement: 'Dua jiwa dengan satu pikiran, dua hati yang berdetak sebagai satu.',
+    prayer: 'Semoga Allah menghimpun yang terserak dari keduanya dan memberkahi mereka berdua.',
+    prayerSource: 'Doa untuk kedua mempelai',
+    timeZone: 'Asia/Jakarta',
+    ceremonies: [
+      {
+        title: 'Akad Nikah',
+        startDateTime: '2026-10-18T08:00',
+        endDateTime: '2026-10-18T10:00',
+        venue: sample.locationLabel?.trim() || venue,
+        address,
+        mapsUrl: 'https://maps.google.com/?q=Hotel+Mulia+Senayan',
+      },
+      {
+        title: 'Resepsi Pernikahan',
+        startDateTime: '2026-10-18T11:00',
+        endDateTime: '2026-10-18T14:00',
+        venue,
+        address,
+      },
+    ],
+    story: [
+      { year: '2021', title: 'Pertemuan Pertama', description: 'Kami berkenalan di sebuah acara kampus.' },
+      { year: '2026', title: 'Lamaran', description: 'Kedua keluarga bertemu dan memberi restu.' },
+    ],
+    giftAccounts: [{ bankName: 'Bank Contoh', accountNumber: '1234567890', accountHolder: 'Nama Pemilik Rekening' }],
+  };
+}

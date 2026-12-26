@@ -34,7 +34,9 @@ import { WishesSection } from '../../components/wishes/WishesSection';
 import { cleanInvitationEventTitle } from '../adapter-utils';
 import { resolveTemplateAssetSrc } from '../blocks/template-asset-src';
 import { eventDatePart, formatCeremonyTime, parseTargetEpoch } from '../datetime-formatter';
-import { resolveBindingText as resolveBoundText } from '../blocks/bindings';
+import { MULTILINE_BINDINGS, contentBindings, resolveBindingText as resolveBoundText } from '../blocks/bindings';
+import { readSchedule, readStory } from '../blocks/event-lists';
+import { EMPTY_DATA_LABEL, EmptyWidget, ScheduleList, StoryList, type ListColors } from '../blocks/EventLists';
 import {
   BlocksRenderer,
   type ElementTransformEntry,
@@ -438,10 +440,6 @@ function GiftSection({
   qrisUrl?: string | null;
   coupleName?: string;
 }) {
-  const displayAccounts = accounts.length > 0 ? accounts : [
-    { bankName: 'Bank Central Asia', accountNumber: '1234567890', accountName: 'Nama Pasangan' },
-  ];
-
   return (
     <section id="gift" className="gt-gift-wrapper">
       <h2 className={`gt-section-title ${headingFontClass}`} style={{ color: primaryColor }}>
@@ -452,7 +450,7 @@ function GiftSection({
         Doa dan kehadiran Anda merupakan kado terindah bagi kami.
       </p>
       <div className="gt-gift__cards">
-        {displayAccounts.map((gift, i) => (
+        {accounts.map((gift, i) => (
           <div key={i} className="gt-gift__card" role="region" aria-label={`Rekening ${gift.bankName}`}>
             <div className="gt-gift__card-header">
               <div className="gt-gift__card-logo gt-gift__card-logo--bank" aria-hidden="true">
@@ -1107,6 +1105,7 @@ export default function GenericTheme({
     guestName: coverGuestName,
     introText: customIntro,
     closingText: customClosingText,
+    ...contentBindings(rawContent, eventTimeZone, event.eventDate),
   };
   const resolveBindingText = (el: NormalizedCanvasElement): string => resolveBoundText(el, bindingContext);
 
@@ -1180,7 +1179,11 @@ export default function GenericTheme({
     const textEffect = config.renderRevision === 2 && el.textEffect !== 'none' ? el.textEffect : undefined;
 
     switch (el.kind) {
-      case 'text':
+      case 'text': {
+        const content = resolveBindingText(el);
+        // Data the couple has not filled in: nothing for guests, a note in the studio.
+        const isEmptyData = el.bindingKey !== 'none' && !content.trim();
+        if (isEmptyData && !editing) return null;
         return (
           <div
             className={fontClass}
@@ -1196,12 +1199,14 @@ export default function GenericTheme({
               color: el.color || textColor,
               lineHeight: 1.35,
               wordBreak: 'break-word',
+              ...(MULTILINE_BINDINGS.has(el.bindingKey) ? { whiteSpace: 'pre-line' as const } : {}),
               ...textStyleCss(el, config.renderRevision === 2 ? 2 : 1),
             }}
           >
-            {resolveBindingText(el)}
+            {isEmptyData ? <span className="gt-empty-data">{EMPTY_DATA_LABEL}</span> : content}
           </div>
         );
+      }
 
       case 'photoFrame': {
         const frameImgSrc = resolveFramePhoto(el);
@@ -1507,6 +1512,20 @@ export default function GenericTheme({
     />
   );
 
+  const storyItems = readStory(rawContent.story);
+  const scheduleItems = readSchedule(rawContent.ceremonies, eventTimeZone);
+  const listColors = (ws?: NormalizedWidgetStyle): ListColors => ({
+    heading: ws?.accentColor ?? primaryColor,
+    ink: cardInk(ws, primaryColor),
+    text: ws?.textColor ?? textColor,
+    border: ws?.borderColor ?? `${primaryColor}22`,
+  });
+  /** A data widget without data: nothing for guests, a note in the studio. */
+  const renderEmptyWidget = (title: string, ws?: NormalizedWidgetStyle) =>
+    editing ? (
+      <EmptyWidget title={title} color={ws?.accentColor ?? primaryColor} headingFontClass={headingFontClass} />
+    ) : null;
+
   /** Block widgets; null when the widget has nothing to show (same gates as legacy). */
   const renderWidget = (el: NormalizedCanvasElement): React.ReactNode | null => {
     const ws = resolvedWidgetStyle(el);
@@ -1519,7 +1538,7 @@ export default function GenericTheme({
         // No galleryLayout: today's markup, unchanged (published invitations stay as they are).
         return el.galleryLayout ? renderLayoutGallery(el) : renderGallery();
       case 'map':
-        return renderLocation(ws);
+        return renderLocation(ws) ?? renderEmptyWidget('Lokasi Acara', ws);
       case 'rsvp':
       case 'rsvpQr':
         return showUnifiedRsvpAndQr ? <div className="gt-rsvp-qr-col">{renderRsvpForm()}</div> : null;
@@ -1528,9 +1547,26 @@ export default function GenericTheme({
           <div className="gt-rsvp-qr-col">{renderGuestQr()}</div>
         ) : null;
       case 'gift':
-        return showGift ? renderGift(ws) : null;
+        return showGift ? renderGift(ws) : renderEmptyWidget('Amplop Digital', ws);
       case 'wishes':
         return renderWishes();
+      case 'story':
+        return storyItems.length > 0 ? (
+          <StoryList items={storyItems} colors={listColors(ws)} headingFontClass={headingFontClass} />
+        ) : (
+          renderEmptyWidget('Cerita Kami', ws)
+        );
+      case 'schedule':
+        return scheduleItems.length > 0 ? (
+          <ScheduleList
+            items={scheduleItems}
+            colors={listColors(ws)}
+            headingFontClass={headingFontClass}
+            linksLive={!editing}
+          />
+        ) : (
+          renderEmptyWidget('Susunan Acara', ws)
+        );
       default:
         return null;
     }

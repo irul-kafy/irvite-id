@@ -39,7 +39,7 @@ function configWith(element: CanvasElement): TemplateConfigV1 {
 const KINDS = ['text', 'photoFrame', 'button', 'divider', 'ornament', 'widget', 'shape', 'gradientOverlay', 'video'];
 
 test('every preset kind returns a valid element', () => {
-  assert.strictEqual(ELEMENT_PRESET_KINDS.length, 17);
+  assert.strictEqual(ELEMENT_PRESET_KINDS.length, 21);
   for (const kind of ELEMENT_PRESET_KINDS) {
     const el = createElementPreset(kind, THEME);
     assert.deepStrictEqual(validateBlocks(configWith(el)), [], kind);
@@ -74,7 +74,7 @@ test('date preset is text bound to eventDate', () => {
 });
 
 test('widget presets are flow widgets with their key', () => {
-  const expected = { countdown: 'countdown', map: 'map', guestQr: 'guestQr', rsvp: 'rsvp', gallery: 'gallery' } as const;
+  const expected = { countdown: 'countdown', map: 'map', guestQr: 'guestQr', rsvp: 'rsvp', gallery: 'gallery', story: 'story', schedule: 'schedule', gift: 'gift', wishes: 'wishes' } as const;
   for (const [kind, key] of Object.entries(expected)) {
     const el = createElementPreset(kind as keyof typeof expected, THEME);
     assert.strictEqual(el.kind, 'widget', kind);

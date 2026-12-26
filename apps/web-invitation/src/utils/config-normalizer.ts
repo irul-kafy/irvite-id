@@ -415,9 +415,12 @@ const ELEMENT_KINDS: readonly CanvasElementKind[] = [
 const BINDING_KEYS: readonly CanvasBindingKey[] = [
   "none", "coupleTitle", "partnerOneName", "partnerTwoName", "eventDate", "eventTime",
   "locationName", "locationAddress", "guestName", "introText", "closingText",
+  "partnerOneFullName", "partnerTwoFullName", "partnerOneFamily", "partnerTwoFamily", "statement", "prayer",
+  "prayerSource", "secondEventName", "secondEventTime", "secondEventVenue", "secondEventAddress",
 ];
 const WIDGET_KEYS: readonly CanvasWidgetKey[] = [
   "eventDetails", "countdown", "gallery", "rsvp", "guestQr", "map", "rsvpQr", "gift", "wishes",
+  "story", "schedule",
 ];
 
 function hexOrUndef(val: unknown): string | undefined {

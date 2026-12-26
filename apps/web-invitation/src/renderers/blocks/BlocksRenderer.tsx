@@ -219,6 +219,20 @@ export function wrappedInteraction(el: NormalizedBlockElement, revision: 1 | 2):
   return el.interaction;
 }
 
+/** Widgets that show the couple's own data and so may have nothing to show. */
+const COUPLE_DATA_WIDGETS: readonly NormalizedBlockElement['widgetKey'][] = ['map', 'gallery', 'gift', 'story', 'schedule'];
+
+/** True when everything visible in the block comes from the couple's data. */
+function holdsOnlyCoupleData(block: NormalizedBlock): boolean {
+  const shown = block.elements.filter((el) => !el.hidden && !isFixedLayerElement(el));
+  return (
+    shown.length > 0 &&
+    shown.every((el) =>
+      el.kind === 'widget' ? COUPLE_DATA_WIDGETS.includes(el.widgetKey) : el.kind === 'text' && el.bindingKey !== 'none',
+    )
+  );
+}
+
 interface BlockViewProps extends BlocksRendererProps {
   block: NormalizedBlock;
   viewport: ViewportSize;
@@ -456,6 +470,17 @@ function BlockView({
     );
   }
 
+  // None of the couple's data for this block is filled in: guests get no blank strip. The section itself stays,
+  // so a menu item that points here still scrolls to this place in the page.
+  const collapsed =
+    flow.length === 0 &&
+    free.length === 0 &&
+    block.kind !== 'cover' &&
+    block.kind !== 'popup' &&
+    !exact &&
+    !(isPreview && !interactionsLive) &&
+    holdsOnlyCoupleData(block);
+
   const classes = ['gt-block', `gt-block--${block.kind}`];
   if (exact) classes.push('gt-block--exact');
   if (block.hidden) classes.push('gt-block--hidden');
@@ -467,7 +492,7 @@ function BlockView({
       data-block-id={block.id}
       id={`blk-${block.id}`}
       className={classes.join(' ')}
-      style={exact ? { height: `${heightPx}px` } : { minHeight: `${heightPx}px` }}
+      style={exact ? { height: `${heightPx}px` } : { minHeight: collapsed ? 0 : `${heightPx}px` }}
       onPointerDown={handleSectionPointerDown}
       onClick={
         isPreview && onSelectBlock

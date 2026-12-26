@@ -321,6 +321,36 @@ describe('blocks DTO', () => {
     ];
     expect(dtoErrors(cfg)).toHaveLength(0);
   });
+
+  it('accepts the couple data bindings, story and schedule (Fase F4)', () => {
+    const cfg = blocksConfig();
+    cfg.blocks[0].elements = [
+      ...[
+        'partnerOneFullName',
+        'partnerTwoFullName',
+        'partnerOneFamily',
+        'partnerTwoFamily',
+        'statement',
+        'prayer',
+        'prayerSource',
+        'secondEventName',
+        'secondEventTime',
+        'secondEventVenue',
+        'secondEventAddress',
+      ].map((bindingKey) => el(bindingKey, { bindingKey })),
+      el('w1', { kind: 'widget', widgetKey: 'story' }),
+      el('w2', { kind: 'widget', widgetKey: 'schedule' }),
+    ];
+    expect(dtoErrors(cfg)).toHaveLength(0);
+    for (const bad of [
+      { bindingKey: 'clientPortalKey' },
+      { kind: 'widget', widgetKey: 'stories' },
+    ]) {
+      cfg.blocks[0].elements = [el('x', bad)];
+      expect(dtoErrors(cfg).length).toBeGreaterThan(0);
+    }
+  });
+
   it('accepts element imageAssetOrder 0..23 and rejects 24, -1 and 1.5', () => {
     const ok = blocksConfig();
     ok.blocks[0].elements = [
@@ -427,6 +457,14 @@ describe('validateTemplateConfig blocks mode', () => {
     cfg.blocks[0].elements = [el('w1', { kind: 'widget', widgetKey: 'rsvp' })];
     cfg.blocks[1].elements = [el('w2', { kind: 'widget', widgetKey: 'rsvp' })];
     expect(run(cfg)).toThrow('Widget rsvp can be used only once');
+  });
+
+  it.each(['story', 'schedule'])('allows %s only once', (widgetKey) => {
+    const cfg = blocksConfig();
+    cfg.blocks[0].elements = [el('w1', { kind: 'widget', widgetKey })];
+    expect(run(cfg)).not.toThrow();
+    cfg.blocks[1].elements = [el('w2', { kind: 'widget', widgetKey })];
+    expect(run(cfg)).toThrow(`Widget ${widgetKey} can be used only once`);
   });
 
   it('treats legacy rsvpQr and rsvp as the same widget', () => {
@@ -1664,6 +1702,8 @@ describe('widget style (Fase E2)', () => {
     'guestQr',
     'gift',
     'wishes',
+    'story',
+    'schedule',
   ])('accepts all styleable widgets: %s', (widgetKey) => {
     accepted(withWidget({ textColor: '#112233' }, { widgetKey }));
   });
