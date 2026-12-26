@@ -27,6 +27,12 @@ Dokumen ini memuat kebutuhan awal, bukan checklist kelulusan. Status lokal diper
 - Validasi uniqueCode, assignment staff, maxPax, dan pencatatan check-in tetap di backend.
 - Uji kamera perangkat nyata masih diperlukan; localhost/test otomatis bukan bukti kompatibilitas semua kamera.
 
+## 5. Area Klien (Untuk pemesan)
+- **Undangan Saya** (`/undangan-saya`): semua undangan, pesanan, dan draft milik satu akun, beserta status, link undangan, dan tombol kelola tamu.
+- **Coba dulu, masuk belakangan**: template bisa diisi tanpa akun; masuk baru diminta saat menyimpan atau memesan, dan isiannya tetap ada. Satu akun bisa punya paling banyak 5 undangan yang belum aktif.
+- **Akun** (`/akun`): ganti kata sandi, perangkat lain otomatis keluar.
+- **Akun Klien di admin** (khusus SUPER_ADMIN): cari akun, nonaktifkan, buat link atur ulang kata sandi (30 menit, satu kali pakai), dan hubungkan acara ke akun klien.
+
 ## Batas versi lokal
 
 Tidak melakukan deployment, pengiriman pesan berbayar, atau migrasi auth baru. Hosting, HTTPS domain, backup/restore hosting, object storage multi-instance, email reset, dan refresh/revocation token memerlukan tahap berikutnya. Tidak mengklaim fitur-fitur itu selesai.

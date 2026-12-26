@@ -26,7 +26,6 @@ export default function ClientAccountPage() {
   const [state, setState] = useState<AccountState>({ phase: 'loading' });
   const [round, setRound] = useState(0);
   const [signingIn, setSigningIn] = useState(false);
-  const [changed, setChanged] = useState(false);
   const [signOutFailed, setSignOutFailed] = useState(false);
 
   useEffect(() => {
@@ -41,7 +40,6 @@ export default function ClientAccountPage() {
 
   const reload = useCallback(() => {
     setSigningIn(false);
-    setChanged(false);
     setState({ phase: 'loading' });
     setRound((now) => now + 1);
   }, []);
@@ -95,12 +93,10 @@ export default function ClientAccountPage() {
             ) : (
               <>
                 <p>Perangkat lain yang memakai akun ini harus masuk lagi setelahnya.</p>
-                <PasswordForm onDone={() => setChanged(true)} onSignedOut={() => setState({ phase: 'signed-out' })} />
-                {changed ? (
-                  <p className="ca-success" role="status">
-                    Kata sandi sudah diganti.
-                  </p>
-                ) : null}
+                <PasswordForm
+                  doneText="Kata sandi sudah diganti."
+                  onSignedOut={() => setState({ phase: 'signed-out' })}
+                />
               </>
             )}
           </section>

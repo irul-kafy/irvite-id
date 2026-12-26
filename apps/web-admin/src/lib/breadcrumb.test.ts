@@ -28,6 +28,12 @@ test('id tamu di halaman edit tampil tanpa tautan, induknya tetap bertautan', ()
   ]);
 });
 
+test('halaman akun klien memakai nama yang sama dengan menunya', () => {
+  assert.deepEqual(buildBreadcrumbs('/client-accounts'), [
+    { label: 'Akun Klien', href: '/client-accounts' },
+  ]);
+});
+
 test('slug template tampil tanpa tautan', () => {
   assert.equal(buildBreadcrumbs('/templates/garden-rose/edit')[1].href, null);
 });

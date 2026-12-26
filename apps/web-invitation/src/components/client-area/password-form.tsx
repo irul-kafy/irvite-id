@@ -6,19 +6,23 @@ import { MIN_PASSWORD_LENGTH, passwordProblem, sendPassword } from './password-r
 interface PasswordFormProps {
   /** With `resetToken` the link proves who it is; otherwise the old password does. */
   resetToken?: string;
-  onDone: () => void;
+  /** Shown under the form after a change, until the next try. */
+  doneText?: string;
+  onDone?: () => void;
   onSignedOut?: () => void;
 }
 
-export function PasswordForm({ resetToken, onDone, onSignedOut }: PasswordFormProps) {
+export function PasswordForm({ resetToken, doneText, onDone, onSignedOut }: PasswordFormProps) {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [repeated, setRepeated] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+    setDone(false);
     const problem = passwordProblem(next, repeated);
     setError(problem);
     if (problem) return;
@@ -31,7 +35,8 @@ export function PasswordForm({ resetToken, onDone, onSignedOut }: PasswordFormPr
       setCurrent('');
       setNext('');
       setRepeated('');
-      onDone();
+      setDone(true);
+      onDone?.();
     } else if (result.signedOut && onSignedOut) {
       onSignedOut();
     } else {
@@ -68,6 +73,11 @@ export function PasswordForm({ resetToken, onDone, onSignedOut }: PasswordFormPr
       {error ? (
         <p role="alert" className="ca-error">
           {error}
+        </p>
+      ) : null}
+      {done && doneText ? (
+        <p role="status" className="ca-success">
+          {doneText}
         </p>
       ) : null}
       <button type="submit" className="ca-btn ca-btn--primary" disabled={busy}>

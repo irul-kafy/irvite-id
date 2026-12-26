@@ -37,12 +37,12 @@ declare global {
   }
 }
 
-export function ClientAuthModal({
-  open,
-  reason,
-  onClose,
-  onAuthenticated,
-}: ClientAuthModalProps) {
+/** Closing removes the dialog, so a typed password never waits for the next person. */
+export function ClientAuthModal({ open, ...dialog }: ClientAuthModalProps) {
+  return open ? <ClientAuthDialog {...dialog} /> : null;
+}
+
+function ClientAuthDialog({ reason, onClose, onAuthenticated }: Omit<ClientAuthModalProps, 'open'>) {
   const [tab, setTab] = useState<'login' | 'register'>('login');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -56,7 +56,7 @@ export function ClientAuthModal({
   );
 
   useEffect(() => {
-    if (!open || !googleClientId) return;
+    if (!googleClientId) return;
     let cancelled = false;
 
     const initGoogle = () => {
@@ -110,9 +110,7 @@ export function ClientAuthModal({
     return () => {
       cancelled = true;
     };
-  }, [open, googleClientId, onAuthenticated]);
-
-  if (!open) return null;
+  }, [googleClientId, onAuthenticated]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

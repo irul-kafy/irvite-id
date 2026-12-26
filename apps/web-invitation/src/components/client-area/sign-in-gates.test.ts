@@ -48,3 +48,12 @@ describe('private pages', () => {
     }
   });
 });
+
+describe('the sign-in dialog', () => {
+  // The next person on the same phone must not find the password still filled in.
+  it('is taken away when it closes, with everything typed into it', () => {
+    const modal = read('../client-auth-modal.tsx');
+    assert.match(modal, /export function ClientAuthModal\(\{ open, \.\.\.dialog \}: ClientAuthModalProps\) \{\s+return open \? <ClientAuthDialog/);
+    assert.ok(!modal.includes('if (!open)'));
+  });
+});

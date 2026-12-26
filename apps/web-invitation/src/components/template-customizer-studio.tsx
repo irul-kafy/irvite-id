@@ -3273,6 +3273,12 @@ export function TemplateCustomizerStudio({
                     >
                       Buka Chat WhatsApp Admin Sekarang →
                     </a>
+                    <Link
+                      href="/undangan-saya"
+                      style={{ textAlign: 'center', fontWeight: 600, fontSize: '0.86rem', color: '#19382C' }}
+                    >
+                      Lihat di Undangan Saya
+                    </Link>
                   </div>
                 ) : (
                   <div

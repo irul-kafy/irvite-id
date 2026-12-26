@@ -138,7 +138,7 @@ export function MyInvitationsView({ state, onSignIn, onRetry, onDeleteDraft }: M
       ) : drafts.length > 0 ? (
         <section className="ca-section">
           <h2>Draft template</h2>
-          <p>Belum dipesan. Buka untuk melanjutkan isian Anda.</p>
+          <p>Isian yang Anda simpan dari template. Buka untuk melanjutkannya.</p>
           <ul className="ca-rows">
             {drafts.map((draft) => (
               <DraftRow key={draft.id} draft={draft} onDelete={() => onDeleteDraft(draft.id)} />
