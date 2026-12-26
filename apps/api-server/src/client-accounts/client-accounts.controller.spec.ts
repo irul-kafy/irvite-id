@@ -31,6 +31,7 @@ describe('client-accounts routes', () => {
   const service = {
     findAll: answer,
     findOne: answer,
+    staleDrafts: answer,
     setActive: answer,
     linkEvent: answer,
   };
@@ -55,8 +56,8 @@ describe('client-accounts routes', () => {
 
   const routes = clientRoutesOf(ClientAccountsController);
 
-  it('has the five routes and none is public', () => {
-    expect(routes).toHaveLength(5);
+  it('has the six routes and none is public', () => {
+    expect(routes).toHaveLength(6);
     expect(
       Reflect.getMetadata(IS_PUBLIC_KEY, ClientAccountsController),
     ).toBeUndefined();

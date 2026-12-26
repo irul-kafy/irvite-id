@@ -46,7 +46,9 @@ export class ClientEventMediaController {
   @ClientRoute()
   @Post()
   @UseInterceptors(
-    FileInterceptor('file', { limits: { fileSize: TRANSPORT_FILE_SIZE_LIMIT } }),
+    FileInterceptor('file', {
+      limits: { fileSize: TRANSPORT_FILE_SIZE_LIMIT },
+    }),
   )
   async create(
     @CurrentClient() client: ClientSession,

@@ -7,7 +7,9 @@ import { Prisma } from 'database';
 import { ActivityLogsService } from '../activity-logs/activity-logs.service';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 import { recordActivitySafely } from '../common/safe-activity-log';
+import { clientEventTitle } from '../client-events/client-event-title';
 import { PrismaService } from '../database/prisma.service';
+import { CLIENT_NOTE } from '../events/event-access';
 import { ClientAccountQueryDto } from './dto/client-accounts.dto';
 
 type Actor = Pick<AuthenticatedUser, 'id' | 'role'>;
@@ -51,6 +53,8 @@ function searchFilter(search: string): Prisma.ClientAccountWhereInput[] {
   }
   return filters;
 }
+
+const STALE_AFTER_MONTHS = 6;
 
 @Injectable()
 export class ClientAccountsService {
@@ -108,6 +112,43 @@ export class ClientAccountsService {
         referenceCode: order?.referenceCode ?? null,
       })),
     };
+  }
+
+  /** Invitations clients started and left: nothing changed in them for half a year. */
+  async staleDrafts() {
+    const since = new Date();
+    since.setMonth(since.getMonth() - STALE_AFTER_MONTHS);
+    const drafts = await this.prisma.event.findMany({
+      where: {
+        status: 'DRAFT',
+        clientAccountId: { not: null },
+        description: { startsWith: CLIENT_NOTE },
+        updatedAt: { lt: since },
+        medias: { none: { createdAt: { gte: since } } },
+        guests: { none: { createdAt: { gte: since } } },
+        OR: [
+          { order: null },
+          {
+            order: {
+              status: { in: ['DRAFT', 'AWAITING_PAYMENT', 'CANCELLED'] },
+              updatedAt: { lt: since },
+            },
+          },
+        ],
+      },
+      orderBy: { updatedAt: 'asc' },
+      take: 100,
+      select: {
+        id: true,
+        title: true,
+        updatedAt: true,
+        clientAccount: { select: { id: true, name: true, phone: true } },
+      },
+    });
+    return drafts.map((draft) => ({
+      ...draft,
+      title: clientEventTitle(draft.title),
+    }));
   }
 
   async setActive(id: string, isActive: boolean, actor: Actor) {

@@ -11,7 +11,11 @@ describe('client accounts for the super admin', () => {
     findUnique: jest.fn(),
     update: jest.fn(),
   };
-  const event = { findUnique: jest.fn(), update: jest.fn() };
+  const event = {
+    findUnique: jest.fn(),
+    update: jest.fn(),
+    findMany: jest.fn(),
+  };
   const order = { updateMany: jest.fn() };
   const prisma = {
     clientAccount,
@@ -186,5 +190,39 @@ describe('client accounts for the super admin', () => {
         service.linkEvent('ev-1', 'client-1', actor),
       ).rejects.toThrow(BadRequestException);
     });
+  });
+
+  it('lists drafts of clients that nobody touched for half a year', async () => {
+    jest.useFakeTimers({ now: new Date('2027-07-15T00:00:00Z') });
+    const draft = {
+      id: 'ev-1',
+      title: 'Pernikahan Rina & Bagas (Draf Klien #IRV-AAAAAA)',
+      updatedAt: createdAt,
+      clientAccount: { id: 'client-1', name: 'Ratna', phone: '62812' },
+    };
+    event.findMany.mockResolvedValue([draft]);
+    await expect(service.staleDrafts()).resolves.toEqual([
+      { ...draft, title: 'Pernikahan Rina & Bagas' },
+    ]);
+    const { where } = arg(event.findMany) as { where: Data };
+    const since = new Date('2027-01-15T00:00:00Z');
+    expect(where).toEqual({
+      status: 'DRAFT',
+      clientAccountId: { not: null },
+      description: { startsWith: '[PENGAJUAN KLIEN' },
+      updatedAt: { lt: since },
+      medias: { none: { createdAt: { gte: since } } },
+      guests: { none: { createdAt: { gte: since } } },
+      OR: [
+        { order: null },
+        {
+          order: {
+            status: { in: ['DRAFT', 'AWAITING_PAYMENT', 'CANCELLED'] },
+            updatedAt: { lt: since },
+          },
+        },
+      ],
+    });
+    jest.useRealTimers();
   });
 });

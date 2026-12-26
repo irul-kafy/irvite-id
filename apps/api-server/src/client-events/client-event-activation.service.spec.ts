@@ -103,7 +103,7 @@ describe('a client asking to activate an invitation', () => {
 
   it('pressed twice stays one order', async () => {
     const first = await ask();
-    await expect(ask({ packageCode: 'GRAND' })).resolves.toEqual(first);
+    await expect(ask({ packageCode: 'MAJESTIC' })).resolves.toEqual(first);
     expect(create).toHaveBeenCalledTimes(1);
     expect(update).not.toHaveBeenCalled();
     expect(record).toHaveBeenCalledTimes(1);
@@ -119,7 +119,7 @@ describe('a client asking to activate an invitation', () => {
         package_code: 'SIGNATURE',
         price_amount: 1000,
       };
-      await expect(ask({ packageCode: 'GRAND' })).resolves.toEqual({
+      await expect(ask({ packageCode: 'MAJESTIC' })).resolves.toEqual({
         referenceCode: 'IRV-AAAAAA',
         packageCode: 'SIGNATURE',
         priceAmount: 1000,
@@ -130,7 +130,7 @@ describe('a client asking to activate an invitation', () => {
   );
 
   it.each([
-    ['CANCELLED', 'GRAND'],
+    ['CANCELLED', 'MAJESTIC'],
     ['DRAFT', 'UNSELECTED'],
   ])('uses a %s %s order again', async (status, packageCode) => {
     order = {

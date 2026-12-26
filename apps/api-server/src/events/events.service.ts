@@ -77,7 +77,8 @@ export function stripPublicDraftTag(title: string | null | undefined): string {
 export function publicEventDescription(
   description: string | null | undefined,
 ): string | null {
-  if (!description || /\[PENGAJUAN KLIEN\s*[#\]]/i.test(description)) return null;
+  if (!description || /\[PENGAJUAN KLIEN\s*[#\]]/i.test(description))
+    return null;
   return description;
 }
 
@@ -169,9 +170,7 @@ export class EventsService {
     return template;
   }
 
-  async latestPublishedVersionId(
-    templateId: string,
-  ): Promise<string | null> {
+  async latestPublishedVersionId(templateId: string): Promise<string | null> {
     const latestVersion = await this.prisma.templateVersion.findFirst({
       where: {
         templateId,
@@ -1686,8 +1685,9 @@ export class EventsService {
       );
     }
 
-    const pinnedTemplateVersionId =
-      await this.latestPublishedVersionId(template.id);
+    const pinnedTemplateVersionId = await this.latestPublishedVersionId(
+      template.id,
+    );
 
     const adminUser =
       (await this.prisma.user.findFirst({
@@ -1843,9 +1843,7 @@ export class EventsService {
     template: TemplateRef,
     photos: PublicDraftPhotoInput[] | undefined,
   ) {
-    const submittedPhotosCount = Array.isArray(photos)
-      ? photos.length
-      : 0;
+    const submittedPhotosCount = Array.isArray(photos) ? photos.length : 0;
     let savedPhotosCount = 0;
     const slotCounts = new Map<string, number>();
     const definition = resolveTemplateDefinition(template);

@@ -51,6 +51,11 @@ export class ClientAccountsController {
     };
   }
 
+  @Get('stale-drafts')
+  async staleDrafts() {
+    return { data: await this.clientAccounts.staleDrafts() };
+  }
+
   @Get(':id')
   findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.clientAccounts.findOne(id);

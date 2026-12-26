@@ -24,7 +24,7 @@ export function eventScope(
 }
 
 /** Starts the internal note of every invitation a client made. Guests never see it. */
-const CLIENT_NOTE = '[PENGAJUAN KLIEN';
+export const CLIENT_NOTE = '[PENGAJUAN KLIEN';
 export const CLIENT_DRAFT_NOTE = `${CLIENT_NOTE}]`;
 
 export const isClientMade = (description?: string | null): boolean =>
