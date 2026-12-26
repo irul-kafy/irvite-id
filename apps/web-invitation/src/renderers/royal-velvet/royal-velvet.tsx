@@ -74,12 +74,14 @@ export function RoyalVelvetRenderer({
         data.event?.title,
         data.event?.eventDate,
         data.event?.locationDetails,
+        isPreview,
       ),
     [
       data.event?.content,
       data.event?.title,
       data.event?.eventDate,
       data.event?.locationDetails,
+      isPreview,
     ],
   );
 

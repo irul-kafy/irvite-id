@@ -79,11 +79,11 @@ function realCeremonies(
 }
 
 export function adaptRoyalVelvetContent(
-  rawContent?: unknown,
-  eventTitle?: string,
-  eventDate?: string | Date | null,
-  locationDetails?: string | null,
-  isPreview = false,
+  rawContent: unknown,
+  eventTitle: string | undefined,
+  eventDate: string | Date | null | undefined,
+  locationDetails: string | null | undefined,
+  isPreview: boolean,
 ): RoyalVelvetContent {
   const c =
     rawContent && typeof rawContent === 'object' && !Array.isArray(rawContent)

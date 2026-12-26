@@ -76,11 +76,11 @@ function realCeremonies(
 }
 
 export function adaptSwargaDewataContent(
-  rawContent?: unknown,
-  eventTitle?: string,
-  eventDate?: string | Date | null,
-  locationDetails?: string | null,
-  isPreview = false,
+  rawContent: unknown,
+  eventTitle: string | undefined,
+  eventDate: string | Date | null | undefined,
+  locationDetails: string | null | undefined,
+  isPreview: boolean,
 ): SwargaDewataContent {
   const c =
     rawContent && typeof rawContent === 'object' && !Array.isArray(rawContent)
