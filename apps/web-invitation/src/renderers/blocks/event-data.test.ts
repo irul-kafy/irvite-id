@@ -208,6 +208,10 @@ describe('event-lists.css', () => {
   it('long words wrap inside the card', () => {
     assert.match(readFileSync(path.join(__dirname, 'event-lists.css'), 'utf8'), /overflow-wrap: anywhere/);
   });
+  it('the dark theme colours the new cards like the others', () => {
+    const css = readFileSync(path.join(__dirname, '../themes/generic-theme.css'), 'utf8');
+    assert.match(css, /\.gt-theme--midnight \.gt-gift__card, \.gt-theme--midnight \.gt-list__card \{/);
+  });
   it('the widget style reaches the new cards', () => {
     const css = readFileSync(path.join(__dirname, 'widget-style.css'), 'utf8');
     for (const field of ['gt-ws--bg', 'gt-ws--border-width', 'gt-ws--border-color', 'gt-ws--radius']) {
