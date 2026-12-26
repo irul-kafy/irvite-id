@@ -109,6 +109,32 @@ const TILE_ICONS: Record<ElementPresetKind, React.ReactNode> = {
       <rect x="3" y="3" width="18" height="18" rx="3" />
     </>
   ),
+  story: (
+    <>
+      <path d="M12 6c-2-1.5-5-2-9-2v14c4 0 7 .5 9 2 2-1.5 5-2 9-2V4c-4 0-7 .5-9 2z" />
+      <path d="M12 6v14" />
+    </>
+  ),
+  schedule: (
+    <>
+      <circle cx="5" cy="6" r="1.5" />
+      <circle cx="5" cy="12" r="1.5" />
+      <circle cx="5" cy="18" r="1.5" />
+      <path d="M10 6h10M10 12h10M10 18h10" />
+    </>
+  ),
+  gift: (
+    <>
+      <rect x="4" y="11" width="16" height="10" rx="1.5" />
+      <path d="M3 7h18v4H3zM12 7v14M12 7c-2-4-6-4-6-1.5S9 7 12 7zM12 7c2-4 6-4 6-1.5S15 7 12 7z" />
+    </>
+  ),
+  wishes: (
+    <>
+      <path d="M4 5h16v11H11l-4 4v-4H4z" />
+      <path d="M8 9h8M8 12h5" />
+    </>
+  ),
   gallery: (
     <>
       <rect x="3" y="3" width="8" height="8" rx="1.5" />

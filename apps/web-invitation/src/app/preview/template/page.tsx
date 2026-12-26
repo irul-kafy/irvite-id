@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import GenericTheme from '../../../renderers/themes/generic';
 import { normalizeConfig } from '../../../utils/config-normalizer';
-import { buildPreviewData, PREVIEW_UNIQUE_CODE } from '../../../preview/preview-sample-data';
+import { buildPreviewData, PREVIEW_UNIQUE_CODE, sampleContent } from '../../../preview/preview-sample-data';
 import {
   parsePreviewMessage,
   parseStudioHitTest,
@@ -139,7 +139,7 @@ export default function PreviewTemplatePage() {
       setPreviewData({
         ...(previewEvent
           ? applyPreviewEvent(sampleData, previewEvent, eventMedia.assets.map((asset) => asset.src))
-          : sampleData),
+          : { ...sampleData, event: { ...sampleData.event, content: sampleContent(safeConfig.sampleData) } }),
         template: {
           themeCode: 'GENERIC',
           config: safeConfig as unknown as Record<string, unknown>,

@@ -133,7 +133,18 @@ export type CanvasBindingKey =
   | 'locationAddress'
   | 'guestName'
   | 'introText'
-  | 'closingText';
+  | 'closingText'
+  | 'partnerOneFullName'
+  | 'partnerTwoFullName'
+  | 'partnerOneFamily'
+  | 'partnerTwoFamily'
+  | 'statement'
+  | 'prayer'
+  | 'prayerSource'
+  | 'secondEventName'
+  | 'secondEventTime'
+  | 'secondEventVenue'
+  | 'secondEventAddress';
 
 export type CanvasWidgetKey =
   | 'eventDetails'
@@ -144,7 +155,9 @@ export type CanvasWidgetKey =
   | 'map'
   | 'rsvpQr'
   | 'gift'
-  | 'wishes';
+  | 'wishes'
+  | 'story'
+  | 'schedule';
 
 export type InteractionAction =
   | 'openInvitation'

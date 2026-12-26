@@ -25,6 +25,10 @@ export type ElementPresetKind =
   | 'rsvp'
   | 'gallery'
   | 'eventDetails'
+  | 'story'
+  | 'schedule'
+  | 'gift'
+  | 'wishes'
   | 'musicToggle'
   | 'navMenu';
 
@@ -41,7 +45,19 @@ export const BASIC_PRESET_KINDS: readonly ElementPresetKind[] = [
   'video',
 ];
 
-export const DATA_PRESET_KINDS: readonly ElementPresetKind[] = ['eventDetails', 'date', 'countdown', 'map', 'guestQr', 'rsvp', 'gallery'];
+export const DATA_PRESET_KINDS: readonly ElementPresetKind[] = [
+  'eventDetails',
+  'schedule',
+  'date',
+  'countdown',
+  'map',
+  'story',
+  'gallery',
+  'gift',
+  'wishes',
+  'guestQr',
+  'rsvp',
+];
 
 export const ELEMENT_PRESET_KINDS: readonly ElementPresetKind[] = [...BASIC_PRESET_KINDS, ...DATA_PRESET_KINDS];
 
@@ -63,6 +79,10 @@ export const ELEMENT_PRESET_LABELS: Record<ElementPresetKind, string> = {
   rsvp: 'RSVP',
   gallery: 'Galeri',
   eventDetails: 'Detail acara',
+  story: 'Cerita',
+  schedule: 'Susunan acara',
+  gift: 'Hadiah',
+  wishes: 'Ucapan',
   musicToggle: 'Musik',
   navMenu: 'Menu',
 };
@@ -75,6 +95,10 @@ export const PRESET_WIDGET_KEY: Partial<Record<ElementPresetKind, CanvasWidgetKe
   rsvp: 'rsvp',
   gallery: 'gallery',
   eventDetails: 'eventDetails',
+  story: 'story',
+  schedule: 'schedule',
+  gift: 'gift',
+  wishes: 'wishes',
 };
 
 export const Z_INDEX_MIN = 1;

@@ -41,21 +41,27 @@ const FONT_WEIGHT_OPTIONS = [
   { id: 'bold', label: 'Tebal' },
 ] as const;
 
-const BLOCKS_BINDING_KEYS: readonly CanvasBindingKey[] = [
-  'none',
-  'coupleTitle',
-  'partnerOneName',
-  'partnerTwoName',
-  'eventDate',
-  'eventTime',
-  'locationName',
-  'locationAddress',
-  'guestName',
-  'introText',
-  'closingText',
+/** Data the couple fills in, as offered under "Sumber Data Otomatis". */
+export const BINDING_GROUPS: readonly { label: string; keys: readonly CanvasBindingKey[] }[] = [
+  {
+    label: 'Mempelai',
+    keys: [
+      'coupleTitle',
+      'partnerOneName',
+      'partnerTwoName',
+      'partnerOneFullName',
+      'partnerTwoFullName',
+      'partnerOneFamily',
+      'partnerTwoFamily',
+    ],
+  },
+  { label: 'Acara', keys: ['eventDate', 'eventTime', 'locationName', 'locationAddress'] },
+  { label: 'Acara kedua', keys: ['secondEventName', 'secondEventTime', 'secondEventVenue', 'secondEventAddress'] },
+  { label: 'Kalimat', keys: ['introText', 'statement', 'prayer', 'prayerSource', 'closingText'] },
+  { label: 'Tamu', keys: ['guestName'] },
 ];
 
-const BINDING_OPTION_LABELS: Record<CanvasBindingKey, string> = {
+export const BINDING_OPTION_LABELS: Record<CanvasBindingKey, string> = {
   none: 'Teks Manual',
   coupleTitle: 'Nama Mempelai (Otomatis)',
   partnerOneName: 'Nama Mempelai Wanita',
@@ -67,6 +73,17 @@ const BINDING_OPTION_LABELS: Record<CanvasBindingKey, string> = {
   guestName: 'Nama Tamu (Kepada Yth.)',
   introText: 'Kalimat Pembuka',
   closingText: 'Kalimat Penutup',
+  partnerOneFullName: 'Nama Lengkap Mempelai Wanita',
+  partnerTwoFullName: 'Nama Lengkap Mempelai Pria',
+  partnerOneFamily: 'Keluarga Mempelai Wanita',
+  partnerTwoFamily: 'Keluarga Mempelai Pria',
+  statement: 'Kutipan',
+  prayer: 'Doa',
+  prayerSource: 'Sumber Doa / Ayat',
+  secondEventName: 'Nama Acara Kedua',
+  secondEventTime: 'Waktu Acara Kedua',
+  secondEventVenue: 'Tempat Acara Kedua',
+  secondEventAddress: 'Alamat Acara Kedua',
 };
 
 /** Data name used in the "Teks ini tersambung ke data …" note. */
@@ -82,6 +99,17 @@ export const BINDING_DATA_LABELS: Record<CanvasBindingKey, string> = {
   guestName: 'nama tamu',
   introText: 'kalimat pembuka',
   closingText: 'kalimat penutup',
+  partnerOneFullName: 'nama lengkap mempelai wanita',
+  partnerTwoFullName: 'nama lengkap mempelai pria',
+  partnerOneFamily: 'keluarga mempelai wanita',
+  partnerTwoFamily: 'keluarga mempelai pria',
+  statement: 'kutipan',
+  prayer: 'doa',
+  prayerSource: 'sumber doa / ayat',
+  secondEventName: 'nama acara kedua',
+  secondEventTime: 'waktu acara kedua',
+  secondEventVenue: 'tempat acara kedua',
+  secondEventAddress: 'alamat acara kedua',
 };
 
 export type ElementPatchFn = (patch: Partial<CanvasElement>, mergeKey?: string) => void;
@@ -254,10 +282,15 @@ export function ElementTabBody({ element, tab, onPatch, images = [], videos = []
                         onPatch({ bindingKey: e.target.value as CanvasBindingKey })
                       }
                     >
-                      {BLOCKS_BINDING_KEYS.map((key) => (
-                        <option key={key} value={key}>
-                          {BINDING_OPTION_LABELS[key]}
-                        </option>
+                      <option value="none">{BINDING_OPTION_LABELS.none}</option>
+                      {BINDING_GROUPS.map((group) => (
+                        <optgroup key={group.label} label={group.label}>
+                          {group.keys.map((key) => (
+                            <option key={key} value={key}>
+                              {BINDING_OPTION_LABELS[key]}
+                            </option>
+                          ))}
+                        </optgroup>
                       ))}
                     </select>
                   </div>
@@ -297,6 +330,7 @@ export function ElementTabBody({ element, tab, onPatch, images = [], videos = []
                         value={element.fallbackText ?? ''}
                         onChange={(e) => onPatch({ fallbackText: e.target.value }, `fallback-${element.id}`)}
                       />
+                      <p className="sx-ix-help">Kalau data dan teks cadangannya kosong, teks ini tidak tampil di undangan.</p>
                     </div>
                   </>
                 )}
