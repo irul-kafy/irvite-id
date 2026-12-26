@@ -18,6 +18,7 @@ import {
   CreatePublicDraftDto,
   PUBLIC_DRAFT_MAX_STORED_PHOTOS,
 } from './dto/create-public-draft.dto';
+import { assertDraftLimit } from './draft-limit';
 import {
   buildOrderPricingSnapshot,
   isOrderQrCheckInEnabled,
@@ -393,7 +394,17 @@ export class EventsService {
 
     const event = await this.prisma.event.findFirst({
       where: whereScope,
-      select: this.selectSafeEvent(),
+      select: {
+        ...this.selectSafeEvent(),
+        // Contact details of the client: only the super admin manages accounts
+        ...(role === Role.SUPER_ADMIN
+          ? {
+              clientAccount: {
+                select: { id: true, name: true, phone: true, email: true },
+              },
+            }
+          : {}),
+      },
     });
 
     if (!event) {
@@ -1600,10 +1611,7 @@ export class EventsService {
     return sanitized;
   }
 
-  async createPublicDraft(
-    dto: CreatePublicDraftDto,
-    clientAccountId: string | null = null,
-  ) {
+  async createPublicDraft(dto: CreatePublicDraftDto, clientAccountId: string) {
     let normalizedThemeCode = (dto.themeCode || '')
       .trim()
       .toUpperCase()
@@ -1764,10 +1772,12 @@ export class EventsService {
       : undefined;
     try {
       newEvent = await this.prisma.$transaction(async (tx) => {
+        await assertDraftLimit(tx, clientAccountId);
         if (isStudioTemplate) await lockTemplateRow(tx, template.id);
         const createdEvent = await tx.event.create({
           data: {
             userId: adminUser.id,
+            clientAccountId,
             templateId: template.id,
             templateVersionId: pinnedTemplateVersionId,
             title: `Pernikahan ${p1} & ${p2} (Draf Klien #${referenceCode})`,
@@ -1810,12 +1820,12 @@ export class EventsService {
         return createdEvent;
       }, draftTxOptions);
     } catch (txErr) {
-      this.logger.error(
-        `Failed to create atomic public draft event+order (${referenceCode}): ${txErr instanceof Error ? txErr.message : String(txErr)}`,
-      );
       if (txErr instanceof BadRequestException) {
         throw txErr;
       }
+      this.logger.error(
+        `Failed to create atomic public draft event+order (${referenceCode}): ${txErr instanceof Error ? txErr.message : String(txErr)}`,
+      );
       throw new BadRequestException(
         `Gagal menyimpan draf dan pesanan ke server: ${txErr instanceof Error ? txErr.message : 'Terjadi kesalahan transaksi database.'}`,
       );

@@ -2,8 +2,6 @@ import { getPackageDisplayLabel } from 'pricing';
 
 export interface ClientOrder {
   referenceCode: string;
-  /** Null when the event was removed. */
-  title: string | null;
   packageCode: string;
   priceAmount: number;
   status: string;
@@ -38,15 +36,4 @@ export function orderDetailLine(order: ClientOrder): string {
   ]
     .filter(Boolean)
     .join(' · ');
-}
-
-/** `null` when the list cannot be loaded, so it is not mistaken for having no orders. */
-export async function loadClientOrders(request: typeof fetch = fetch): Promise<ClientOrder[] | null> {
-  try {
-    const res = await request('/api/client-auth/orders', { cache: 'no-store' });
-    const data: unknown = res.ok ? await res.json() : null;
-    return Array.isArray(data) ? (data as ClientOrder[]) : null;
-  } catch {
-    return null;
-  }
 }

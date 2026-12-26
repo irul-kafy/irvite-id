@@ -4,6 +4,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { DatabaseModule } from '../database/database.module';
 import { ClientAuthController } from './client-auth.controller';
 import { ClientAuthService } from './client-auth.service';
+import { ClientPasswordsService } from './client-passwords.service';
 
 @Module({
   imports: [
@@ -20,7 +21,7 @@ import { ClientAuthService } from './client-auth.service';
     }),
   ],
   controllers: [ClientAuthController],
-  providers: [ClientAuthService],
-  exports: [ClientAuthService],
+  providers: [ClientAuthService, ClientPasswordsService],
+  exports: [ClientAuthService, ClientPasswordsService],
 })
 export class ClientAuthModule {}

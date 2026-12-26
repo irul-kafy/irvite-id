@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { getGeneralContactUrl } from '../utils/contact';
 import './client-auth-modal.css';
 
 export interface ClientProfile {
@@ -9,6 +10,8 @@ export interface ClientProfile {
   phone: string | null;
   email: string | null;
   avatarUrl?: string | null;
+  /** False for an account that only signs in through Google. */
+  hasPassword?: boolean;
 }
 
 interface ClientAuthModalProps {
@@ -34,12 +37,12 @@ declare global {
   }
 }
 
-export function ClientAuthModal({
-  open,
-  reason,
-  onClose,
-  onAuthenticated,
-}: ClientAuthModalProps) {
+/** Closing removes the dialog, so a typed password never waits for the next person. */
+export function ClientAuthModal({ open, ...dialog }: ClientAuthModalProps) {
+  return open ? <ClientAuthDialog {...dialog} /> : null;
+}
+
+function ClientAuthDialog({ reason, onClose, onAuthenticated }: Omit<ClientAuthModalProps, 'open'>) {
   const [tab, setTab] = useState<'login' | 'register'>('login');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -48,9 +51,12 @@ export function ClientAuthModal({
   const [error, setError] = useState<string | null>(null);
   const googleBtnRef = useRef<HTMLDivElement>(null);
   const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+  const forgotPasswordUrl = getGeneralContactUrl(
+    'Halo IRVITE, saya lupa kata sandi akun saya. Mohon dibantu mengatur ulang.',
+  );
 
   useEffect(() => {
-    if (!open || !googleClientId) return;
+    if (!googleClientId) return;
     let cancelled = false;
 
     const initGoogle = () => {
@@ -104,9 +110,7 @@ export function ClientAuthModal({
     return () => {
       cancelled = true;
     };
-  }, [open, googleClientId, onAuthenticated]);
-
-  if (!open) return null;
+  }, [googleClientId, onAuthenticated]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -203,6 +207,7 @@ export function ClientAuthModal({
             <span>Nomor HP / WhatsApp</span>
             <input
               type="tel"
+              autoComplete="tel"
               required
               placeholder="Contoh: 081234567890"
               value={phone}
@@ -213,6 +218,7 @@ export function ClientAuthModal({
             <span>Kata Sandi</span>
             <input
               type="password"
+              autoComplete={tab === 'login' ? 'current-password' : 'new-password'}
               required
               minLength={6}
               placeholder="Minimal 6 karakter"
@@ -230,6 +236,11 @@ export function ClientAuthModal({
                 ? 'Masuk Sekarang'
                 : 'Daftar Akun Gratis'}
           </button>
+          {tab === 'login' && forgotPasswordUrl ? (
+            <a href={forgotPasswordUrl} target="_blank" rel="noopener noreferrer" className="irv-auth-forgot">
+              Lupa kata sandi? Hubungi admin
+            </a>
+          ) : null}
         </form>
 
         <div className="irv-auth-divider">

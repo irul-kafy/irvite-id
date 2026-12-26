@@ -334,7 +334,7 @@ describe('P0 Event Template Version Pinning', () => {
       clientWhatsapp: '08123456789',
       eventDate: '2027-07-01',
       content: { partnerOneName: 'Sifa', partnerTwoName: 'Satya' },
-    });
+    }, 'client-1');
     const draftEvent = events.get('evt-2')!;
     expect(draftEvent.templateVersionId).toBe('tv-v1');
     expect(designs).toMatchObject([

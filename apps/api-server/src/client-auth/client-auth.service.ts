@@ -2,7 +2,6 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
-  Logger,
   NotFoundException,
   ServiceUnavailableException,
   UnauthorizedException,
@@ -11,7 +10,9 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Prisma } from 'database';
 import * as argon2 from 'argon2';
+import { clientEventTitle } from '../client-events/client-event-title';
 import { PrismaService } from '../database/prisma.service';
+import type { ClientSession } from './client-session.guard';
 import type {
   ClientGoogleDto,
   ClientLoginDto,
@@ -25,6 +26,8 @@ export interface ClientJwtPayload {
   name: string;
   phone?: string | null;
   email?: string | null;
+  /** Session version of the account when the token was made. */
+  ver?: number;
 }
 
 const GOOGLE_ID_TOKEN_ISSUERS = new Set([
@@ -48,19 +51,18 @@ export function normalizeIndonesianPhone(raw: string): string {
 
 @Injectable()
 export class ClientAuthService {
-  private readonly logger = new Logger(ClientAuthService.name);
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
   ) {}
 
-  private signClientToken(account: {
+  signToken(account: {
     id: string;
     name: string;
     phone: string | null;
     email: string | null;
+    sessionVersion: number;
   }) {
     const payload: ClientJwtPayload = {
       sub: account.id,
@@ -68,6 +70,7 @@ export class ClientAuthService {
       name: account.name,
       phone: account.phone,
       email: account.email,
+      ver: account.sessionVersion,
     };
     return this.jwtService.sign(payload);
   }
@@ -78,6 +81,7 @@ export class ClientAuthService {
     phone: string | null;
     email: string | null;
     avatarUrl: string | null;
+    passwordHash: string | null;
     createdAt: Date;
   }) {
     return {
@@ -86,6 +90,7 @@ export class ClientAuthService {
       phone: account.phone,
       email: account.email,
       avatarUrl: account.avatarUrl,
+      hasPassword: account.passwordHash !== null,
       createdAt: account.createdAt,
     };
   }
@@ -115,7 +120,7 @@ export class ClientAuthService {
       },
     });
 
-    const accessToken = this.signClientToken(created);
+    const accessToken = this.signToken(created);
     return {
       accessToken,
       client: this.sanitizeAccount(created),
@@ -137,7 +142,7 @@ export class ClientAuthService {
       throw new UnauthorizedException('Nomor HP atau kata sandi salah.');
     }
 
-    const accessToken = this.signClientToken(account);
+    const accessToken = this.signToken(account);
     return {
       accessToken,
       client: this.sanitizeAccount(account),
@@ -226,45 +231,35 @@ export class ClientAuthService {
       throw new UnauthorizedException('Akun dinonaktifkan.');
     }
 
-    const accessToken = this.signClientToken(account);
+    const accessToken = this.signToken(account);
     return {
       accessToken,
       client: this.sanitizeAccount(account),
     };
   }
 
-  async verifyClientToken(token?: string): Promise<ClientJwtPayload> {
-    if (!token) {
-      throw new UnauthorizedException('Sesi klien tidak ditemukan.');
-    }
-    try {
-      const payload = await this.jwtService.verifyAsync<ClientJwtPayload>(token);
-      if (payload?.type !== 'CLIENT' || !payload.sub) {
-        throw new UnauthorizedException('Token bukan sesi klien yang valid.');
-      }
-      return payload;
-    } catch {
-      throw new UnauthorizedException('Sesi klien tidak valid atau kedaluwarsa.');
-    }
-  }
-
   /**
-   * The active client behind a token, or null. For public actions that work
-   * without an account, so it never fails them.
+   * The account behind a token, checked against the database on every request, so
+   * switching an account off or changing its password works at once.
    */
-  async findActiveClientId(token?: string): Promise<string | null> {
-    if (!token) return null;
-    try {
-      const { sub } = await this.verifyClientToken(token);
-      return (await this.getProfile(sub)).id;
-    } catch (error) {
-      if (!(error instanceof UnauthorizedException)) {
-        this.logger.warn(
-          `Client account lookup failed: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
-      return null;
+  async resolveSession(token?: string): Promise<ClientSession> {
+    const ended = () =>
+      new UnauthorizedException('Silakan masuk dulu ke akun Anda.');
+    if (!token) throw ended();
+    const payload = await this.jwtService
+      .verifyAsync<ClientJwtPayload>(token)
+      .catch(() => null);
+    if (payload?.type !== 'CLIENT' || !payload.sub) throw ended();
+
+    const account = await this.prisma.clientAccount.findUnique({
+      where: { id: payload.sub },
+      select: { id: true, name: true, isActive: true, sessionVersion: true },
+    });
+    // Tokens from before session versions carry none: they are version 0.
+    if (!account?.isActive || account.sessionVersion !== (payload.ver ?? 0)) {
+      throw ended();
     }
+    return { id: account.id, name: account.name };
   }
 
   // Only what the client may see: no notes, phone numbers or event contents.
@@ -284,8 +279,7 @@ export class ClientAuthService {
     });
     return orders.map(({ event, ...order }) => ({
       ...order,
-      // Public orders name their event "... (Draf Klien #IRV-…)" for the admin.
-      title: event?.title.replace(/\s*\(Draf Klien #[^)]*\)\s*$/, '') ?? null,
+      title: event ? clientEventTitle(event.title) : null,
     }));
   }
 

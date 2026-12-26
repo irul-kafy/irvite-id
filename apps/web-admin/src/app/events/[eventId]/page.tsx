@@ -31,6 +31,8 @@ import { EventDesignTab } from './components/event-design-tab';
 import { EventPreviewTab } from './components/event-preview-tab';
 import { QrisStandeeDisplay } from './components/qris-standee-display';
 import { WishesModerationTab } from './components/wishes-moderation-tab';
+import { ClientOwnerCard } from './components/client-owner-card';
+import type { ClientContact } from '../../client-accounts/client-accounts';
 
 type EventTab = 'overview' | 'design' | 'content' | 'media' | 'qris' | 'wishes' | 'preview';
 
@@ -105,6 +107,7 @@ interface EventData {
     email: string;
     role: string;
   } | null;
+  clientAccount?: ClientContact | null;
 }
 
 interface SupervisorOption {
@@ -1025,6 +1028,8 @@ export default function EventDetailPage({
               </div>
             </div>
           )}
+
+          {isSuperAdmin && <ClientOwnerCard eventId={event.id} initialOwner={event.clientAccount ?? null} />}
 
           {/* Card: Statistik Undangan & Corong Tamu (Dibuka vs Belum Dibuka) */}
           <div className="card mb-6" id="card-invitation-stats">

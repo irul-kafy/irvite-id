@@ -178,6 +178,8 @@ model Event {
   content         Json?
   status          String   @default("DRAFT")
   activeUntil     DateTime? @map("active_until")
+  // The client who owns this invitation; empty for events made by the team
+  clientAccountId String?  @map("client_account_id")
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 
@@ -199,8 +201,10 @@ model Event {
   clientReview   ClientReview?
   designVersions EventDesignVersion[]
   designAssets   EventDesignAsset[]
+  clientAccount  ClientAccount? @relation(fields: [clientAccountId], references: [id], onDelete: SetNull)
 
   @@index([userId])
+  @@index([clientAccountId])
   @@index([templateVersionId])
   @@index([status, activeUntil])
   @@map("events")
@@ -383,13 +387,33 @@ model ClientAccount {
   passwordHash String?  @map("password_hash")
   avatarUrl    String?  @map("avatar_url") @db.VarChar(500)
   isActive     Boolean  @default(true) @map("is_active")
+  // Raised when the password changes: tokens of an older version stop working
+  sessionVersion Int    @default(0) @map("session_version")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
-  drafts ClientDraft[]
-  orders Order[]
+  drafts         ClientDraft[]
+  orders         Order[]
+  events         Event[]
+  passwordResets ClientPasswordReset[]
 
   @@map("client_accounts")
+}
+
+model ClientPasswordReset {
+  id              String    @id @default(uuid())
+  clientAccountId String    @map("client_account_id")
+  // SHA-256 of the token; the token itself is never stored
+  tokenHash       String    @unique @map("token_hash") @db.Char(64)
+  expiresAt       DateTime  @map("expires_at")
+  usedAt          DateTime? @map("used_at")
+  createdById     String?   @map("created_by_id")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  clientAccount ClientAccount @relation(fields: [clientAccountId], references: [id], onDelete: Cascade)
+
+  @@index([clientAccountId])
+  @@map("client_password_resets")
 }
 
 model ClientDraft {

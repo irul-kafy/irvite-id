@@ -53,6 +53,14 @@ function IconStaff({ className }: { className?: string }) {
   );
 }
 
+function IconClients({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M7.5 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM1.5 16.5a6 6 0 0 1 12 0M13 3.3a3 3 0 0 1 0 5.4M15.5 11.6a6 6 0 0 1 3 4.9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 function IconOrders({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -255,6 +263,12 @@ const NAV_ITEMS: readonly NavItem[] = [
     icon: IconShowcase,
   },
   {
+    id: 'client-accounts',
+    label: 'Akun Klien',
+    href: '/client-accounts',
+    icon: IconClients,
+  },
+  {
     id: 'staff',
     label: 'Staff',
     href: '/staff',
@@ -419,7 +433,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     if (item.id === 'account') {
       return userRole === 'SUPER_ADMIN';
     }
-    if (item.id === 'staff') {
+    if (item.id === 'staff' || item.id === 'client-accounts') {
       return userRole === 'SUPER_ADMIN';
     }
     return true;

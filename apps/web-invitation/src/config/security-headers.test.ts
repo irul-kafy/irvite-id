@@ -64,6 +64,8 @@ describe('P0 web-invitation security headers (CSP frame-ancestors & X-Frame-Opti
       '/i/guest-code-123?embed=true',
       '/preview/other',
       '/akun',
+      '/undangan-saya',
+      '/atur-ulang-sandi',
     ]) {
       const matched = matchingRules(rules, publicPath);
       assert.equal(matched.length, 1, `Expected exactly 1 rule for ${publicPath}`);

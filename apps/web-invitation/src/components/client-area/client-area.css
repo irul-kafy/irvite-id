@@ -1,0 +1,321 @@
+/* Client pages: Undangan Saya, Akun and Atur Ulang Sandi. Built for a phone first. */
+.ca {
+  --ca-green: #19382c;
+  --ca-ink: #14221b;
+  --ca-muted: #55645c;
+  --ca-line: rgba(25, 56, 44, 0.14);
+  min-height: 100vh;
+  background: #f3f6f4;
+  color: var(--ca-ink);
+}
+
+.ca h1,
+.ca h2,
+.ca p,
+.ca ul {
+  margin: 0;
+}
+
+.ca ul {
+  padding: 0;
+  list-style: none;
+}
+
+.ca-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: #ffffff;
+  border-bottom: 1px solid var(--ca-line);
+}
+
+.ca-bar__inner,
+.ca-main {
+  max-width: 760px;
+  margin: 0 auto;
+  padding-inline: 1rem;
+}
+
+.ca-bar__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 56px;
+}
+
+.ca-brand {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ca-green);
+  text-decoration: none;
+}
+
+.ca-tabs {
+  display: flex;
+  align-self: stretch;
+  gap: 0.25rem;
+}
+
+.ca-tab {
+  display: flex;
+  align-items: center;
+  padding: 0 0.7rem;
+  border-bottom: 2px solid transparent;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ca-muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ca-tab[aria-current='page'] {
+  border-color: var(--ca-green);
+  color: var(--ca-green);
+}
+
+.ca-main {
+  padding-block: 1.5rem 3rem;
+}
+
+.ca-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1.1rem;
+}
+
+.ca-head h1 {
+  font-size: 1.5rem;
+  color: var(--ca-green);
+}
+
+.ca-list,
+.ca-rows {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.ca-card,
+.ca-panel,
+.ca-section {
+  padding: 1.1rem;
+  border: 1px solid var(--ca-line);
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.ca-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ca-card__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.ca-card__title {
+  min-width: 0;
+  font-size: 1.05rem;
+  line-height: 1.35;
+  color: var(--ca-green);
+}
+
+.ca .ca-card__meta {
+  margin-top: 0.3rem;
+  font-size: 0.92rem;
+}
+
+.ca .ca-card__note {
+  margin-top: 0.2rem;
+  font-size: 0.84rem;
+  color: var(--ca-muted);
+}
+
+.ca-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.95rem;
+}
+
+.ca-pill {
+  flex: none;
+  padding: 0.22rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ca-pill--live {
+  background: #dcefe3;
+  color: #14532d;
+}
+
+.ca-pill--wait {
+  background: #f8efdb;
+  color: #6b4a10;
+}
+
+.ca-pill--off {
+  background: #e9edeb;
+  color: #44524b;
+}
+
+.ca-panel {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  line-height: 1.55;
+}
+
+.ca-panel h2,
+.ca-section h2 {
+  font-size: 1.1rem;
+  color: var(--ca-green);
+}
+
+.ca-panel p,
+.ca .ca-section > p {
+  color: var(--ca-muted);
+}
+
+.ca-section {
+  margin-top: 1.1rem;
+}
+
+.ca .ca-section > p {
+  margin-top: 0.2rem;
+  font-size: 0.9rem;
+}
+
+.ca-section > .ca-rows,
+.ca-section > .ca-form {
+  margin-top: 0.9rem;
+}
+
+.ca-rows {
+  gap: 0;
+}
+
+.ca-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  padding: 0.8rem 0;
+  border-top: 1px solid var(--ca-line);
+}
+
+.ca-row__text {
+  flex: 1 1 11rem;
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ca-row__text span {
+  font-size: 0.84rem;
+  color: var(--ca-muted);
+}
+
+.ca-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ca-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 1.1rem;
+  border: 1px solid rgba(25, 56, 44, 0.3);
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--ca-green);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ca-btn--primary {
+  border-color: var(--ca-green);
+  background: var(--ca-green);
+  color: #ffffff;
+}
+
+.ca-btn--small {
+  min-height: 36px;
+  padding: 0 0.85rem;
+  font-size: 0.84rem;
+}
+
+.ca-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.ca a:focus-visible,
+.ca button:focus-visible,
+.ca input:focus-visible {
+  outline: 3px solid #c5a365;
+  outline-offset: 2px;
+}
+
+.ca-form {
+  display: grid;
+  justify-items: start;
+  gap: 0.85rem;
+  width: 100%;
+  max-width: 360px;
+}
+
+.ca-field {
+  display: grid;
+  gap: 0.3rem;
+  width: 100%;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+/* 16px keeps iPhones from zooming in when the field is tapped */
+.ca-field input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 0.8rem;
+  border: 1px solid rgba(25, 56, 44, 0.3);
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--ca-ink);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.ca .ca-error {
+  color: #b91c1c;
+  font-size: 0.88rem;
+}
+
+.ca .ca-success {
+  color: #14532d;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.ca-list + .ca-error,
+.ca-panel + .ca-error {
+  margin-top: 1rem;
+}

@@ -81,10 +81,9 @@ test('Landing Page & Customizer Lecturer Revisions Contract', async (t) => {
     );
   });
 
-  await t.test('6. The top button opens the account page; WhatsApp consultation stays inside the menu', () => {
-    const accountLinks = navbar.match(/href="\/akun"/g) ?? [];
+  await t.test('6. The top button opens Undangan Saya; WhatsApp consultation stays inside the menu', () => {
+    const accountLinks = navbar.match(/<AccountNavLink id=\{accountCtaId\} className=\{ctaClass\} \/>/g) ?? [];
     assert.strictEqual(accountLinks.length, 1, 'one always-visible account button, no duplicate menu rows');
-    assert.ok(/<Link id=\{accountCtaId\} href="\/akun" className=\{ctaClass\}>/.test(navbar));
     assert.ok(!navbar.includes('<span>Konsultasi</span>'), 'the top consultation button is removed');
     assert.ok(navbar.includes('<span>Konsultasi via WhatsApp</span>'), 'the menu keeps the WhatsApp button');
   });
