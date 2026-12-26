@@ -396,9 +396,14 @@ export class EventsService {
       where: whereScope,
       select: {
         ...this.selectSafeEvent(),
-        clientAccount: {
-          select: { id: true, name: true, phone: true, email: true },
-        },
+        // Contact details of the client: only the super admin manages accounts
+        ...(role === Role.SUPER_ADMIN
+          ? {
+              clientAccount: {
+                select: { id: true, name: true, phone: true, email: true },
+              },
+            }
+          : {}),
       },
     });
 

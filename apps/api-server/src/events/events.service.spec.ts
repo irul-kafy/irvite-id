@@ -214,6 +214,18 @@ describe('EventsService', () => {
       });
     });
 
+    it('keeps the contact details of the client from other admins', async () => {
+      (prisma.event.findFirst as jest.Mock).mockResolvedValue({
+        id: 'event-1',
+        content: { clientKey: 'kunci' },
+      });
+      await service.findOne('event-1', 'admin-1', Role.ADMIN);
+      const [{ select }] = (prisma.event.findFirst as jest.Mock).mock.calls.at(
+        -1,
+      ) as [{ select: object }];
+      expect(select).not.toHaveProperty('clientAccount');
+    });
+
     it('should scope query to userId for ADMIN (tenant isolation)', async () => {
       (prisma.event.findFirst as jest.Mock).mockResolvedValue({
         id: 'event-1',

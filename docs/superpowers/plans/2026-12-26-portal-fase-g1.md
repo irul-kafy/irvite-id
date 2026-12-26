@@ -90,7 +90,7 @@
 - `PATCH :id { isActive }`
 - `POST :id/password-reset` → `{ token, expiresAt }`
 - `PUT events/:eventId { clientAccountId: string | null }`: acara dan pesanannya berubah dalam satu transaksi
-- `GET /events/:id` menambah `clientAccount: { id, name, phone, email } | null`
+- `GET /events/:id` menambah `clientAccount: { id, name, phone, email } | null` (khusus super admin)
 
 - [ ] Tes gagal dulu: ADMIN dan STAFF 403; cari nama, nomor `08…`, dan email; hash sandi tidak pernah ikut; akun Google saja tidak bisa dibuatkan link (400); menghubungkan memperbarui dua tabel; akun tidak ada 404; memutus mengosongkan keduanya; tiap perubahan masuk riwayat tanpa token.
 - [ ] Terapkan, lulus. Commit.
