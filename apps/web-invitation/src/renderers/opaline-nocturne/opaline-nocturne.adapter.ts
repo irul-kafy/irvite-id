@@ -5,6 +5,7 @@ import {
   cleanInvitationEventTitle,
   extractCoupleNamesFromTitle,
 } from '../adapter-utils';
+import { BRIDE, CEREMONY_TITLE, GROOM, accountsWithNumber, ceremonyPlace, eventClock } from '../event-facts';
 import type { InvitationData, WeddingEvent, GiftAccount } from './types';
 
 const DEFAULT_ASSET_BASE = '/templates/opaline-nocturne';
@@ -25,24 +26,26 @@ export function adaptOpalineNocturneData(
   const content = (payload.event.content || {}) as Record<string, unknown>;
   const timeZone = (typeof content.timeZone === 'string' && content.timeZone) || 'Asia/Jakarta';
   const extractedCouple = extractCoupleNamesFromTitle(payload.event.title);
+  /** Details of the demo couple are for the demo; on a real invitation a guest would take them for facts. */
+  const sample = (value: string, real = '') => (isPreview ? value : real);
 
   const partnerOneName =
     (typeof content.partnerOneName === 'string' && content.partnerOneName.trim()) ||
     extractedCouple?.[0] ||
-    'Anindya';
+    sample('Anindya', BRIDE);
   const partnerTwoName =
     (typeof content.partnerTwoName === 'string' && content.partnerTwoName.trim()) ||
     extractedCouple?.[1] ||
-    'Rafi';
+    sample('Rafi', GROOM);
   const partnerOneFullName =
     (typeof content.partnerOneFullName === 'string' && content.partnerOneFullName.trim()) ||
-    (partnerOneName === 'Anindya' ? 'Anindya Kirana' : partnerOneName);
+    (isPreview && partnerOneName === 'Anindya' ? 'Anindya Kirana' : partnerOneName);
   const partnerTwoFullName =
     (typeof content.partnerTwoFullName === 'string' && content.partnerTwoFullName.trim()) ||
-    (partnerTwoName === 'Rafi' ? 'Rafi Adhitama' : partnerTwoName);
+    (isPreview && partnerTwoName === 'Rafi' ? 'Rafi Adhitama' : partnerTwoName);
 
-  const partnerOneFamily = (typeof content.partnerOneFamily === 'string' && content.partnerOneFamily.trim()) || 'Putri dari Bapak Pratama & Ibu Permatasari';
-  const partnerTwoFamily = (typeof content.partnerTwoFamily === 'string' && content.partnerTwoFamily.trim()) || 'Putra dari Bapak Wijaya & Ibu Kusuma';
+  const partnerOneFamily = (typeof content.partnerOneFamily === 'string' && content.partnerOneFamily.trim()) || sample('Putri dari Bapak Pratama & Ibu Permatasari');
+  const partnerTwoFamily = (typeof content.partnerTwoFamily === 'string' && content.partnerTwoFamily.trim()) || sample('Putra dari Bapak Wijaya & Ibu Kusuma');
 
   const openingText =
     (typeof content.openingText === 'string' && content.openingText.trim()) ||
@@ -60,7 +63,7 @@ export function adaptOpalineNocturneData(
 
   const prayerSource =
     (typeof content.prayerSource === 'string' && content.prayerSource.trim()) ||
-    'Doa kami untuk awal yang baru';
+    (typeof content.prayer === 'string' && content.prayer.trim() ? sample('Doa kami untuk awal yang baru') : 'Doa kami untuk awal yang baru');
 
   const closingMessage =
     (typeof content.closingMessage === 'string' && content.closingMessage.trim()) ||
@@ -84,14 +87,29 @@ export function adaptOpalineNocturneData(
   if (rawCeremonies.length > 0) {
     events = rawCeremonies.map((c: Record<string, unknown>, idx: number) => ({
       id: `event-${idx + 1}`,
-      title: (typeof c.title === 'string' && c.title.trim()) || (idx === 0 ? 'Akad Nikah' : 'Resepsi'),
+      title: (typeof c.title === 'string' && c.title.trim()) || sample(idx === 0 ? 'Akad Nikah' : 'Resepsi', CEREMONY_TITLE),
       date: (typeof c.startDateTime === 'string' && c.startDateTime.split('T')[0]) || fallbackDatePart,
-      startTime: (typeof c.startDateTime === 'string' && c.startDateTime.split('T')[1]?.substring(0, 5)) || '16.00',
+      startTime: (typeof c.startDateTime === 'string' && c.startDateTime.split('T')[1]?.substring(0, 5)) || sample('16.00'),
       endTime: (typeof c.endDateTime === 'string' && c.endDateTime.split('T')[1]?.substring(0, 5)) || undefined,
-      venue: (typeof c.venue === 'string' && c.venue.trim()) || fallbackLocation || 'The Enchanted Conservatory',
-      address: (typeof c.address === 'string' && c.address.trim()) || fallbackLocation || 'Lembang, Bandung, Jawa Barat',
+      ...(isPreview
+        ? {
+            venue: (typeof c.venue === 'string' && c.venue.trim()) || fallbackLocation || 'The Enchanted Conservatory',
+            address: (typeof c.address === 'string' && c.address.trim()) || fallbackLocation || 'Lembang, Bandung, Jawa Barat',
+          }
+        : ceremonyPlace(c, idx, fallbackLocation)),
       mapsUrl: typeof c.mapsUrl === 'string' && c.mapsUrl.startsWith('http') ? c.mapsUrl : undefined,
     }));
+  } else if (!isPreview) {
+    events = [
+      {
+        id: 'event-1',
+        title: CEREMONY_TITLE,
+        date: fallbackDatePart,
+        startTime: eventClock(rawEventDateStr, timeZone),
+        venue: fallbackLocation,
+        address: '',
+      },
+    ];
   } else {
     events = [
       {
@@ -120,11 +138,11 @@ export function adaptOpalineNocturneData(
   let story: { year: string; title: string; description: string }[] = [];
   if (rawStory.length > 0) {
     story = rawStory.map((s: Record<string, unknown>, idx: number) => ({
-      year: (typeof s.year === 'string' && s.year.trim()) || (typeof s.period === 'string' && s.period.trim()) || `202${idx + 1}`,
+      year: (typeof s.year === 'string' && s.year.trim()) || (typeof s.period === 'string' && s.period.trim()) || sample(`202${idx + 1}`),
       title: (typeof s.title === 'string' && s.title.trim()) || `Kisah ${idx + 1}`,
       description: (typeof s.description === 'string' && s.description.trim()) || (typeof s.body === 'string' && s.body.trim()) || '',
     }));
-  } else {
+  } else if (isPreview) {
     story = [
       {
         year: '2021',
@@ -176,13 +194,13 @@ export function adaptOpalineNocturneData(
     : defaultGallery;
 
   // Gift Accounts
-  const rawAccounts = Array.isArray(content.giftAccounts) ? content.giftAccounts : [];
+  const rawAccounts = accountsWithNumber(content.giftAccounts);
   const accounts: GiftAccount[] = rawAccounts.map((a: Record<string, unknown>, idx: number) => ({
     id: `gift-${idx + 1}`,
     kind: 'bank',
-    provider: (typeof a.bankName === 'string' && a.bankName.trim()) || 'BCA',
-    number: (typeof a.accountNumber === 'string' && a.accountNumber.trim()) || '1234567890',
-    owner: (typeof a.accountHolder === 'string' && a.accountHolder.trim()) || partnerOneFullName,
+    provider: (typeof a.bankName === 'string' && a.bankName.trim()) || sample('BCA', 'Rekening'),
+    number: String(a.accountNumber).trim(),
+    owner: (typeof a.accountHolder === 'string' && a.accountHolder.trim()) || `${partnerOneName} & ${partnerTwoName}`,
   }));
 
   const bgMusicDesc = mediaBySlot['bg-music']?.[0] || payload.media?.find((m) => m.slot === 'bg-music');

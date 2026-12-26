@@ -56,10 +56,12 @@ export function Events({
                     : ""}
                 </span>
               </div>
-              <p className={s.eventTime}>
-                {event.startTime}
-                {event.endTime ? ` — ${event.endTime}` : ""}
-              </p>
+              {event.startTime && (
+                <p className={s.eventTime}>
+                  {event.startTime}
+                  {event.endTime ? ` — ${event.endTime}` : ""}
+                </p>
+              )}
               <h4>{event.venue}</h4>
               <p>{event.address}</p>
               <div className={s.eventActions}>
@@ -81,18 +83,20 @@ export function Events({
                     Lihat Lokasi <span aria-hidden="true">↗</span>
                   </a>
                 )}
-                <AddToCalendarButton
-                  event={{
-                    title: event.title,
-                    startDateTime: `${event.date}T${event.startTime}`,
-                    endDateTime: event.endTime ? `${event.date}T${event.endTime}` : undefined,
-                    venue: event.venue,
-                    address: event.address,
-                    description: `Pernikahan - ${event.title}`,
-                    timeZone,
-                  }}
-                  theme="opaline-nocturne"
-                />
+                {event.startTime && (
+                  <AddToCalendarButton
+                    event={{
+                      title: event.title,
+                      startDateTime: `${event.date}T${event.startTime}`,
+                      endDateTime: event.endTime ? `${event.date}T${event.endTime}` : undefined,
+                      venue: event.venue,
+                      address: event.address,
+                      description: `Pernikahan - ${event.title}`,
+                      timeZone,
+                    }}
+                    theme="opaline-nocturne"
+                  />
+                )}
               </div>
             </article>
           );

@@ -1,5 +1,7 @@
 import type { PublicMediaDescriptor } from '../../types/public-invitation';
+import { BRIDE, CEREMONY_TITLE, GROOM, accountsWithNumber, ceremonyPlace, eventClock } from '../event-facts';
 import type {
+  SwargaDewataCeremonyItem,
   SwargaDewataContent,
   SwargaDewataMedia,
   SwargaDewataStoryItem,
@@ -44,16 +46,48 @@ function toShortNickname(rawName: string, fallback: string): string {
   return words[0];
 }
 
+/** The ceremonies as the couple filled them in, or one card with the date and place of the invitation. */
+function realCeremonies(
+  rows: unknown[],
+  eventDate: string,
+  eventLocation: string,
+  timeZone: string,
+): SwargaDewataCeremonyItem[] {
+  const filled = rows.filter(
+    (row): row is Record<string, unknown> => Boolean(row) && typeof row === 'object',
+  );
+  const dateOnly = !eventClock(eventDate, timeZone);
+  if (filled.length === 0) {
+    return [
+      { title: CEREMONY_TITLE, startDateTime: eventDate, venue: eventLocation, dateOnly },
+    ];
+  }
+  return filled.map((row, index) => {
+    const start = asString(row.startDateTime, asString(row.dateTime));
+    return {
+      title: asString(row.title, CEREMONY_TITLE),
+      startDateTime: start || eventDate,
+      endDateTime: asString(row.endDateTime) || undefined,
+      ...ceremonyPlace(row, index, eventLocation),
+      mapsUrl: asString(row.mapsUrl) || undefined,
+      dateOnly: !start && dateOnly,
+    };
+  });
+}
+
 export function adaptSwargaDewataContent(
   rawContent?: unknown,
   eventTitle?: string,
   eventDate?: string | Date | null,
   locationDetails?: string | null,
+  isPreview = false,
 ): SwargaDewataContent {
   const c =
     rawContent && typeof rawContent === 'object' && !Array.isArray(rawContent)
       ? (rawContent as Record<string, unknown>)
       : {};
+  /** Details of the demo couple are for the demo; on a real invitation a guest would take them for facts. */
+  const sample = (value: string, real = '') => (isPreview ? value : real);
 
   let rawP1 = asString(c.partnerOneName, '');
   let rawP2 = asString(c.partnerTwoName, '');
@@ -68,15 +102,15 @@ export function adaptSwargaDewataContent(
     }
   }
 
-  if (!rawP1) rawP1 = 'Ayu';
-  if (!rawP2) rawP2 = 'Bagus';
+  if (!rawP1) rawP1 = sample('Ayu', BRIDE);
+  if (!rawP2) rawP2 = sample('Bagus', GROOM);
 
-  const partnerOneName = toShortNickname(rawP1, 'Ayu');
-  const partnerTwoName = toShortNickname(rawP2, 'Bagus');
+  const partnerOneName = toShortNickname(rawP1, rawP1);
+  const partnerTwoName = toShortNickname(rawP2, rawP2);
 
   const partnerOneFullName = asString(
     c.partnerOneFullName,
-    partnerOneName !== 'Ayu'
+    !isPreview || partnerOneName !== 'Ayu'
       ? rawP1
       : rawP1.length > partnerOneName.length
         ? rawP1
@@ -84,7 +118,7 @@ export function adaptSwargaDewataContent(
   );
   const partnerTwoFullName = asString(
     c.partnerTwoFullName,
-    partnerTwoName !== 'Bagus'
+    !isPreview || partnerTwoName !== 'Bagus'
       ? rawP2
       : rawP2.length > partnerTwoName.length
         ? rawP2
@@ -95,14 +129,14 @@ export function adaptSwargaDewataContent(
     c.partnerOneFamily,
     asString(
       c.partnerOneParents,
-      'Putri Pertama dari Pasangan Anak Agung Gde Rai Dharmaputra & Jero Puspa Kemala Dewi — Puri Agung Ubud, Gianyar',
+      sample('Putri Pertama dari Pasangan Anak Agung Gde Rai Dharmaputra & Jero Puspa Kemala Dewi — Puri Agung Ubud, Gianyar'),
     ),
   );
   const partnerTwoFamily = asString(
     c.partnerTwoFamily,
     asString(
       c.partnerTwoParents,
-      'Putra Kedua dari Pasangan Tjokorda Raka Sudarsana & Anak Agung Istri Ratna Ningrum — Puri Agung Semarapura, Klungkung',
+      sample('Putra Kedua dari Pasangan Tjokorda Raka Sudarsana & Anak Agung Istri Ratna Ningrum — Puri Agung Semarapura, Klungkung'),
     ),
   );
 
@@ -145,7 +179,7 @@ export function adaptSwargaDewataContent(
 
   const prayerSource = asString(
     c.prayerSource,
-    'Rgveda X.85.42 • Sloka Pawiwahan',
+    asString(c.quote, asString(c.statement, asString(c.prayer, asString(c.prayerText)))) ? sample('Rgveda X.85.42 • Sloka Pawiwahan') : 'Rgveda X.85.42 • Sloka Pawiwahan',
   );
 
   const closingMessage = asString(
@@ -168,8 +202,9 @@ export function adaptSwargaDewataContent(
   const fallbackLocation = asString(locationDetails, '');
 
   const rawCeremonies = Array.isArray(c.ceremonies) ? c.ceremonies : [];
-  const ceremonies =
-    rawCeremonies.length > 0
+  const ceremonies = !isPreview
+    ? realCeremonies(rawCeremonies, rawEventDateIso, fallbackLocation, timeZone)
+    : rawCeremonies.length > 0
       ? rawCeremonies
           .filter(
             (item): item is Record<string, unknown> =>
@@ -231,8 +266,16 @@ export function adaptSwargaDewataContent(
   );
 
   const rawGifts = Array.isArray(c.giftAccounts) ? c.giftAccounts : [];
-  const giftAccounts =
-    rawGifts.length > 0
+  const giftAccounts = !isPreview
+    ? accountsWithNumber(rawGifts).map((item) => ({
+        bankName: asString(item.bankName, 'Rekening'),
+        accountNumber: asString(item.accountNumber),
+        accountHolder: asString(
+          item.accountHolder,
+          asString(item.accountHolderName, `${partnerOneName} & ${partnerTwoName}`),
+        ),
+      }))
+    : rawGifts.length > 0
       ? rawGifts
           .filter(
             (item): item is Record<string, unknown> =>
@@ -276,14 +319,16 @@ export function adaptSwargaDewataContent(
           )
           .map((item) => ({
             year: asString(item.year, asString(item.date, '')),
-            title: asString(item.title, 'Langkah Pertama Kasih'),
+            title: asString(item.title, sample('Langkah Pertama Kasih', 'Kisah kami')),
             description: asString(
               item.description,
               asString(item.content, ''),
             ),
             date: asString(item.date, ''),
           }))
-      : [
+      : !isPreview
+        ? []
+        : [
           {
             year: '2022',
             title: 'Pertemuan Pertama di Pelataran Puri',

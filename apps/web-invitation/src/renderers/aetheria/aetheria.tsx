@@ -49,11 +49,11 @@ export default function AetheriaRenderer({
     rsvp: showRsvpAndQr,
     countdown: true,
     couple: true,
-    story: true,
+    story: invitationData.story.length > 0,
     events: true,
     gallery: true,
     wishes: true,
-    gift: true,
+    gift: invitationData.gifts.accounts.length > 0 || Boolean(invitationData.gifts.qrisUrl),
     music: true,
   };
 

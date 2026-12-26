@@ -690,10 +690,12 @@ export default function InvitationTemplate({
                     {idx === 0 ? '01 / PAGI PENUH JANJI' : '02 / HANGATNYA KEBERSAMAAN'}
                   </span>
                   <h3>{evt.title}</h3>
-                  <p className={s.eventTime}>
-                    {evt.startTime}
-                    {evt.endTime ? ` – ${evt.endTime}` : ''}
-                  </p>
+                  {evt.startTime && (
+                    <p className={s.eventTime}>
+                      {evt.startTime}
+                      {evt.endTime ? ` – ${evt.endTime}` : ''}
+                    </p>
+                  )}
                   <h4 className={s.eventVenueTitle}>{evt.venue}</h4>
                   <p className={s.eventVenueAddress}>{evt.address}</p>
                   <div className={s.eventActions}>
@@ -707,25 +709,27 @@ export default function InvitationTemplate({
                         Buka Google Maps &rarr;
                       </a>
                     )}
-                    <AddToCalendarButton
-                      event={{
-                        title: `${evt.title} - ${data.couple.groom.shortName} & ${data.couple.bride.shortName}`,
-                        startDateTime: `${evt.date}T${evt.startTime}`,
-                        endDateTime: evt.endTime ? `${evt.date}T${evt.endTime}` : undefined,
-                        venue: evt.venue,
-                        address: evt.address,
-                        description: `Baralek Gadang & Pernikahan ${data.couple.groom.name} & ${data.couple.bride.name}. Kehadiran Anda merupakan kehormatan istimewa bagi kami.`,
-                        timeZone: data.event.timeZone,
-                      }}
-                      theme="ranah-cinta"
-                    />
+                    {evt.startTime && (
+                      <AddToCalendarButton
+                        event={{
+                          title: `${evt.title} - ${data.couple.groom.shortName} & ${data.couple.bride.shortName}`,
+                          startDateTime: `${evt.date}T${evt.startTime}`,
+                          endDateTime: evt.endTime ? `${evt.date}T${evt.endTime}` : undefined,
+                          venue: evt.venue,
+                          address: evt.address,
+                          description: `Baralek Gadang & Pernikahan ${data.couple.groom.name} & ${data.couple.bride.name}. Kehadiran Anda merupakan kehormatan istimewa bagi kami.`,
+                          timeZone: data.event.timeZone,
+                        }}
+                        theme="ranah-cinta"
+                      />
+                    )}
                   </div>
                 </article>
               ))}
             </div>
           )}
 
-          {data.events[0] && (
+          {data.events[0]?.venue && (
             <div className={s.venueHighlight} data-reveal="rise">
               <span className={s.venuePin} aria-hidden="true">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
