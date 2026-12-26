@@ -279,9 +279,9 @@ export function GuestListSection({
             role="img"
             aria-label={`${yesCount} hadir, ${noCount} tidak hadir, ${pendingCount} belum menjawab`}
           >
-            <i className="prt-m1" style={{ flex: Math.max(0.01, yesCount) }} />
-            <i className="prt-m2" style={{ flex: Math.max(0.01, noCount) }} />
-            <i className="prt-m3" style={{ flex: Math.max(0.01, pendingCount) }} />
+            {yesCount > 0 ? <i className="prt-m1" style={{ flex: yesCount }} /> : null}
+            {noCount > 0 ? <i className="prt-m2" style={{ flex: noCount }} /> : null}
+            {pendingCount > 0 ? <i className="prt-m3" style={{ flex: pendingCount }} /> : null}
           </div>
           <div className="prt-lg">
             <span style={{ ['--c' as string]: '#2b7a55' }}>{yesCount} hadir</span>

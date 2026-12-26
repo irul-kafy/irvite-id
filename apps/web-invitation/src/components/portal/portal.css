@@ -2131,6 +2131,10 @@ h2 + .pt-option {
   .prt-isi {
     grid-template-columns: minmax(0, 1.55fr) minmax(290px, 1fr);
   }
+
+  .prt-isi--luas {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* HP (< 900px) */
@@ -2456,7 +2460,7 @@ h2 + .pt-option {
 }
 
 .prt-h--link {
-  grid-column: span 2;
+  grid-column: 1 / -1;
   background: #dbe4de;
 }
 

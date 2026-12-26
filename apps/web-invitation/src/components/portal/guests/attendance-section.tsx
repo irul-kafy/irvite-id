@@ -111,9 +111,9 @@ export function AttendanceSection({
           role="img"
           aria-label={`${yes.length} hadir, ${no.length} tidak hadir, ${pending.length} belum menjawab`}
         >
-          <i className="prt-m1" style={{ flex: Math.max(0.01, yes.length) }} />
-          <i className="prt-m2" style={{ flex: Math.max(0.01, no.length) }} />
-          <i className="prt-m3" style={{ flex: Math.max(0.01, pending.length) }} />
+          {yes.length > 0 ? <i className="prt-m1" style={{ flex: yes.length }} /> : null}
+          {no.length > 0 ? <i className="prt-m2" style={{ flex: no.length }} /> : null}
+          {pending.length > 0 ? <i className="prt-m3" style={{ flex: pending.length }} /> : null}
         </div>
 
         <div className="prt-seg" role="group" aria-label="Pilih daftar">
