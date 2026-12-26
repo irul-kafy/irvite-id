@@ -47,9 +47,10 @@ export function CreateInvitationForm({ initialDesignSlug }: { initialDesignSlug?
 
     let active = true;
     fetch('/api/client-auth/me', { cache: 'no-store' })
-      .then((res) => {
+      .then(async (res) => {
         if (!active) return;
-        if (res.status === 401) {
+        const data = await res.json().catch(() => null);
+        if (res.status === 401 || (res.ok && !data?.client)) {
           router.replace(`/masuk?kembali=${encodeURIComponent(returnPath)}`);
           return;
         }

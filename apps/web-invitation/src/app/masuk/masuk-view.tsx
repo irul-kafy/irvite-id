@@ -15,9 +15,10 @@ export function MasukView({ rawReturnTo }: { rawReturnTo?: string }) {
   useEffect(() => {
     let active = true;
     fetch('/api/client-auth/me', { cache: 'no-store' })
-      .then((res) => {
+      .then(async (res) => {
         if (!active) return;
-        if (res.ok) {
+        const data = await res.json().catch(() => null);
+        if (res.ok && data?.client) {
           router.replace(returnTo);
         } else {
           setChecking(false);

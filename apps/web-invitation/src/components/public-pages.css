@@ -1362,4 +1362,15 @@
   .pub-portal-mock__phone {
     justify-self: center;
   }
+  .wa-fab span {
+    display: none;
+  }
+  .wa-fab {
+    padding: 0 !important;
+    width: 52px !important;
+    height: 52px !important;
+    justify-content: center !important;
+    right: 16px !important;
+    bottom: 16px !important;
+  }
 }

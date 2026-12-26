@@ -290,14 +290,21 @@ html.dark .mobile-nav-drawer__catalog-cta {
   gap: 8px;
 }
 
-.nav-cta--outline {
+.site-header .nav-cta.nav-cta--outline,
+.irv-pub-nav .nav-cta.nav-cta--outline {
   background: #ffffff !important;
   color: #181e1b !important;
   border: 1px solid #b5c1ba !important;
   box-shadow: none !important;
 }
 
-.nav-cta--outline:hover {
+.site-header .nav-cta.nav-cta--outline svg,
+.site-header .nav-cta.nav-cta--outline span {
+  color: #181e1b !important;
+}
+
+.site-header .nav-cta.nav-cta--outline:hover,
+.irv-pub-nav .nav-cta.nav-cta--outline:hover {
   background: #f0f4f1 !important;
   border-color: #19382c !important;
   color: #19382c !important;
