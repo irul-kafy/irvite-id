@@ -91,6 +91,7 @@ export function resolveStudioAdminOrigin(env = process.env) {
  * Build Next.js security headers:
  * - /preview/template (studio canvas) and /templates/<slug>/demo?embed=true (preview in the admin catalog):
  *   CSP frame-ancestors from STUDIO_ADMIN_ORIGIN (never X-Frame-Options: DENY)
+ * - /undangan-saya/<id>/pratinjau (preview inside the client portal): X-Frame-Options: SAMEORIGIN
  * - All other routes, the demo with its order form included: X-Frame-Options: DENY
  * @param {Record<string, string | undefined>} [env]
  */
@@ -125,7 +126,17 @@ export function buildSecurityHeaders(env = process.env) {
       ],
     },
     { source: '/templates/:slug/demo', missing: embedQuery, headers: denyFraming },
-    { source: '/((?!preview/template$|templates/[^/]+/demo$).*)', headers: denyFraming },
+    {
+      source: '/undangan-saya/:id/pratinjau',
+      headers: [
+        { key: 'Referrer-Policy', value: 'no-referrer' },
+        { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+      ],
+    },
+    {
+      source: '/((?!preview/template$|templates/[^/]+/demo$|undangan-saya/[^/]+/pratinjau$).*)',
+      headers: denyFraming,
+    },
   ];
 }
 

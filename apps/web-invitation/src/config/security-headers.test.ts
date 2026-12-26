@@ -17,7 +17,7 @@ function matchingRules(rules: Rule[], request: string): Rule[] {
   const queryMatches = (q: { key: string; value: string }) =>
     new RegExp(`^${q.value}$`).test(url.searchParams.get(q.key) ?? '');
   return rules.filter((rule) => {
-    const source = new RegExp(`^${rule.source.replace(/:slug/g, '[^/]+')}$`);
+    const source = new RegExp(`^${rule.source.replace(/:(slug|id)/g, '[^/]+')}$`);
     if (!source.test(url.pathname)) return false;
     if (rule.has && !rule.has.every(queryMatches)) return false;
     return !(rule.missing && rule.missing.some(queryMatches));
@@ -65,6 +65,9 @@ describe('P0 web-invitation security headers (CSP frame-ancestors & X-Frame-Opti
       '/preview/other',
       '/akun',
       '/undangan-saya',
+      '/undangan-saya/ev-1',
+      '/undangan-saya/ev-1/data',
+      '/undangan-saya/ev-1/pratinjau/lain',
       '/atur-ulang-sandi',
     ]) {
       const matched = matchingRules(rules, publicPath);
@@ -73,6 +76,15 @@ describe('P0 web-invitation security headers (CSP frame-ancestors & X-Frame-Opti
       assert.ok(xfo, `Expected X-Frame-Options on ${publicPath}`);
       assert.equal(xfo.value, 'DENY');
     }
+  });
+
+  it('lets the portal of the client itself, and nobody else, frame the preview of an invitation', () => {
+    const rules = buildSecurityHeaders({ NODE_ENV: 'production', VERCEL: '1' });
+    const matched = matchingRules(rules, '/undangan-saya/ev-1/pratinjau?v=2');
+    assert.equal(matched.length, 1);
+    const value = (key: string) => matched[0].headers.find((h) => h.key === key)?.value;
+    assert.equal(value('X-Frame-Options'), 'SAMEORIGIN');
+    assert.equal(value('Referrer-Policy'), 'no-referrer');
   });
 
   it('lets only the admin frame the embedded demo of the catalog preview', () => {

@@ -123,6 +123,17 @@ export function galleryMediaPhotos<T extends MediaItem>(
   return slotted.filter((m) => m.type === 'PHOTO');
 }
 
+/** The main photo; the picture meant for WhatsApp only (`wa-preview`) is never drawn. */
+export function heroPhotoOf<T extends MediaItem>(
+  media: readonly T[] | undefined,
+  mediaBySlot: Readonly<Record<string, readonly T[]>> | undefined,
+): T | undefined {
+  return (
+    mediaBySlot?.hero?.[0] ??
+    media?.find((m) => m.slot === 'hero' || (m.type === 'THUMBNAIL' && m.slot !== 'wa-preview'))
+  );
+}
+
 /**
  * Media for the gallery section without a chosen layout: every photo and video,
  * except the main photo and the QRIS code, which have their own place.
