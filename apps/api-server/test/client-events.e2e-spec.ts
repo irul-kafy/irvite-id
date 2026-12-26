@@ -97,11 +97,13 @@ describe('Client events (e2e)', () => {
 
   /** An invitation with one photo, as the client would have made it. */
   const invite = async (who = 'owner') => {
-    const { body }: { body: unknown } = await request(app.getHttpServer())
-      .post(BASE)
-      .set('Authorization', `Bearer ${tokens[who]}`)
-      .send(EXAMPLES[`POST ${BASE}`].body)
-      .expect(201);
+    const { body } = <{ body: unknown }>(
+      await request(app.getHttpServer())
+        .post(BASE)
+        .set('Authorization', `Bearer ${tokens[who]}`)
+        .send(EXAMPLES[`POST ${BASE}`].body)
+        .expect(201)
+    );
     const eventId = (body as { id: string }).id;
     const media = await upload(eventId, 'gallery', who).expect(201);
     return { eventId, mediaId: (media.body as { id: string }).id };
@@ -247,12 +249,9 @@ describe('Client events (e2e)', () => {
         include: { medias: true, order: true },
       }),
     ).toEqual(before);
-    const { body }: { body: unknown } = await send(
-      'get',
-      '',
-      undefined,
-      'other',
-    ).expect(200);
+    const { body } = <{ body: unknown }>(
+      await send('get', '', undefined, 'other').expect(200)
+    );
     expect((body as { events: unknown[] }).events).toEqual([]);
   });
 
@@ -300,8 +299,8 @@ describe('Client events (e2e)', () => {
       save('mempelai', { partnerOneName: 'Sari', partnerTwoName: 'Bagas' }),
       save('hadiah', { giftAccounts: [account] }),
     ]);
-    const { body }: { body: unknown } = await send('get', `/${eventId}`).expect(
-      200,
+    const { body } = <{ body: unknown }>(
+      await send('get', `/${eventId}`).expect(200)
     );
     expect(body).toMatchObject({
       title: 'Pernikahan Sari & Bagas',
@@ -373,9 +372,11 @@ describe('Client events (e2e)', () => {
       data: { status: 'PUBLISHED' },
       select: { slug: true },
     });
-    const { body }: { body: unknown } = await request(app.getHttpServer())
-      .get(`/api/v1/events/public/${slug}`)
-      .expect(200);
+    const { body } = <{ body: unknown }>(
+      await request(app.getHttpServer())
+        .get(`/api/v1/events/public/${slug}`)
+        .expect(200)
+    );
     const withoutAddresses = (page: unknown) =>
       JSON.parse(
         JSON.stringify(page, (key, value: unknown) =>
