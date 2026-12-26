@@ -10,6 +10,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Prisma } from 'database';
 import * as argon2 from 'argon2';
+import { clientEventTitle } from '../client-events/client-event-title';
 import { PrismaService } from '../database/prisma.service';
 import type { ClientSession } from './client-session.guard';
 import type {
@@ -278,8 +279,7 @@ export class ClientAuthService {
     });
     return orders.map(({ event, ...order }) => ({
       ...order,
-      // Public orders name their event "... (Draf Klien #IRV-…)" for the admin.
-      title: event?.title.replace(/\s*\(Draf Klien #[^)]*\)\s*$/, '') ?? null,
+      title: event ? clientEventTitle(event.title) : null,
     }));
   }
 

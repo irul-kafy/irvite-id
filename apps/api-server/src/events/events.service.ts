@@ -394,7 +394,12 @@ export class EventsService {
 
     const event = await this.prisma.event.findFirst({
       where: whereScope,
-      select: this.selectSafeEvent(),
+      select: {
+        ...this.selectSafeEvent(),
+        clientAccount: {
+          select: { id: true, name: true, phone: true, email: true },
+        },
+      },
     });
 
     if (!event) {
@@ -1810,12 +1815,12 @@ export class EventsService {
         return createdEvent;
       }, draftTxOptions);
     } catch (txErr) {
-      this.logger.error(
-        `Failed to create atomic public draft event+order (${referenceCode}): ${txErr instanceof Error ? txErr.message : String(txErr)}`,
-      );
       if (txErr instanceof BadRequestException) {
         throw txErr;
       }
+      this.logger.error(
+        `Failed to create atomic public draft event+order (${referenceCode}): ${txErr instanceof Error ? txErr.message : String(txErr)}`,
+      );
       throw new BadRequestException(
         `Gagal menyimpan draf dan pesanan ke server: ${txErr instanceof Error ? txErr.message : 'Terjadi kesalahan transaksi database.'}`,
       );

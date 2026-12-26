@@ -31,7 +31,9 @@ import { OrdersModule } from './orders/orders.module';
 import { ActivityLogsModule } from './activity-logs/activity-logs.module';
 import { TicketingModule } from './ticketing/ticketing.module';
 import { ShowcaseModule } from './showcase/showcase.module';
+import { ClientAccountsModule } from './client-accounts/client-accounts.module';
 import { ClientAuthModule } from './client-auth/client-auth.module';
+import { ClientEventsModule } from './client-events/client-events.module';
 import { validateEnvironment } from './common/validate-environment';
 import { AllExceptionsFilter } from './common/all-exceptions.filter';
 import {
@@ -70,7 +72,9 @@ import { RequestIdMiddleware } from './common/request-id.middleware';
     ActivityLogsModule,
     TicketingModule,
     ShowcaseModule,
+    ClientAccountsModule,
     ClientAuthModule,
+    ClientEventsModule,
     ThrottlerModule.forRoot(THROTTLERS),
   ],
   controllers: [AppController],

@@ -193,6 +193,27 @@ describe('EventsService', () => {
   });
 
   describe('findOne', () => {
+    it('shows which client account owns the event', async () => {
+      const owner = { id: 'c-1', name: 'Ratna', phone: '62812', email: null };
+      (prisma.event.findFirst as jest.Mock).mockResolvedValue({
+        id: 'event-1',
+        content: { clientKey: 'kunci' },
+        clientAccount: owner,
+      });
+      await expect(
+        service.findOne('event-1', 'admin-1', Role.SUPER_ADMIN),
+      ).resolves.toMatchObject({ clientAccount: owner });
+      const [{ select }] = (prisma.event.findFirst as jest.Mock).mock.calls.at(
+        -1,
+      ) as [{ select: { clientAccount?: { select: object } } }];
+      expect(select.clientAccount?.select).toEqual({
+        id: true,
+        name: true,
+        phone: true,
+        email: true,
+      });
+    });
+
     it('should scope query to userId for ADMIN (tenant isolation)', async () => {
       (prisma.event.findFirst as jest.Mock).mockResolvedValue({
         id: 'event-1',
