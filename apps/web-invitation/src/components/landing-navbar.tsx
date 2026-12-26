@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { getGeneralContactUrl } from '../utils/contact';
-import { AccountNavLink } from './account-nav-link';
+import { AccountNavLink, hasClientMarker } from './account-nav-link';
 import './landing-navbar.css';
 
 const DEFAULT_MSG_GENERAL = 'Halo IRVITE, saya tertarik dengan layanan undangan digitalnya.';
@@ -58,6 +58,18 @@ export function LandingNavbar({
 
   const activePath = currentPath ?? detectedPath;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const signedIn = useSyncExternalStore(
+    (onChange) => {
+      window.addEventListener('focus', onChange);
+      window.addEventListener('pageshow', onChange);
+      return () => {
+        window.removeEventListener('focus', onChange);
+        window.removeEventListener('pageshow', onChange);
+      };
+    },
+    () => hasClientMarker(document.cookie),
+    () => false,
+  );
   const contactUrl = getGeneralContactUrl(contactMessage);
 
   useEffect(() => {
@@ -205,12 +217,12 @@ export function LandingNavbar({
             </li>
             <li>
               <Link
-                href="/masuk"
-                className={`mobile-nav-drawer__link ${activePath === '/masuk' ? 'is-active' : ''}`}
-                aria-current={activePath === '/masuk' ? 'page' : undefined}
+                href={signedIn ? '/undangan-saya' : '/masuk'}
+                className={`mobile-nav-drawer__link ${activePath === (signedIn ? '/undangan-saya' : '/masuk') ? 'is-active' : ''}`}
+                aria-current={activePath === (signedIn ? '/undangan-saya' : '/masuk') ? 'page' : undefined}
                 onClick={() => setMobileMenuOpen(false)}
               >
-                <span>Masuk / Daftar</span>
+                <span>{signedIn ? 'Undangan Saya' : 'Masuk / Daftar'}</span>
                 <span className="mobile-nav-drawer__link-arrow" aria-hidden="true">
                   ›
                 </span>

@@ -1,6 +1,24 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import type { MasterPricingConfig } from 'pricing';
+import { getCatalogTemplates, filterAvailableTemplates } from '../../catalog';
+import {
+  fetchLivePublicPricingConfig,
+  fetchPublicHeroShowcase,
+  fetchPublicTemplateAvailability,
+  type PublicHeroShowcaseResponse,
+} from '../../api/client';
+import { LandingNavbar } from '../../components/landing-navbar';
+import { LandingHashRedirect } from '../../components/landing-hash-redirect';
+import { HeroPhoneShowcase } from '../../components/hero-phone-showcase';
+import { DesignRow } from '../../components/design-row';
+import { HowItWorks } from '../../components/how-it-works';
+import { QrCheckInPhoneMock, QrGuestPhoneMock } from '../../components/qr-phone-visual';
+import { SiteFooter } from '../../components/site-footer';
+import { getGeneralContactUrl } from '../../utils/contact';
+import { formatRupiah } from '../../utils/public-design-catalog';
+import '../landing.css';
+import '../../components/public-pages.css';
 
 export const metadata: Metadata = {
   title: 'IRVITE — Platform Undangan Digital & Kelola Tamu Eksklusif',
@@ -28,39 +46,21 @@ export const metadata: Metadata = {
     images: ['/images/gateway-undangan.jpg'],
   },
 };
-import { getCatalogTemplates, filterAvailableTemplates, CatalogTemplateItem } from '../../catalog';
-import {
-  fetchPublicHeroShowcase,
-  fetchPublicPricingConfig,
-  fetchPublicStories,
-  fetchPublicTemplateAvailability,
-  type PublicHeroShowcaseResponse,
-} from '../../api/client';
-import { LandingNavbar } from '../../components/landing-navbar';
-import { PublicTemplateShowcase } from '../../components/public-template-showcase';
-import { HeroPhoneShowcase } from '../../components/hero-phone-showcase';
-import { StoriesCarousel } from '../../components/stories-carousel';
-import { PackagesCarousel } from '../../components/packages-carousel';
-import '../landing.css';
-import { getGeneralContactUrl } from '../../utils/contact';
 
-// ── Contact Messages ─────────────────────────────────────────────────────────
 const MSG_GENERAL = 'Halo IRVITE, saya tertarik dengan layanan undangan digitalnya.';
 const MSG_ASK_PACKAGES = 'Halo IRVITE, saya ingin bertanya tentang pilihan paket undangan digital pernikahan.';
 
 const HERO_FEATURES = [
-  'Desain Eksklusif',
+  'Design Eksklusif',
   'Tautan Personal',
   'RSVP Real-Time',
   'Check-in QR Tamu',
 ];
 
-// ── SVG Icons ──────────────────────────────────────────────────────────────────
-function IconWA({ className, style }: { className?: string; style?: React.CSSProperties }) {
+function IconWA({ className }: { className?: string }) {
   return (
     <svg
       className={className}
-      style={style}
       viewBox="0 0 24 24"
       aria-hidden="true"
       fill="currentColor"
@@ -71,32 +71,12 @@ function IconWA({ className, style }: { className?: string; style?: React.CSSPro
   );
 }
 
-function IconCheck({ className, style }: { className?: string; style?: React.CSSProperties }) {
-  return (
-    <svg
-      className={className}
-      style={style}
-      viewBox="0 0 20 20"
-      fill="currentColor"
-      aria-hidden="true"
-    >
-      <path
-        fillRule="evenodd"
-        d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z"
-        clipRule="evenodd"
-      />
-    </svg>
-  );
-}
-
-// ── Hero Section ───────────────────────────────────────────────────────────────
 function HeroSection({ showcase }: { showcase: PublicHeroShowcaseResponse }) {
   const contactUrl = getGeneralContactUrl(MSG_GENERAL);
 
   return (
     <section className="hero shell" id="top">
       <div className="hero-copy">
-        {/* Decorative Golden Background Cincin / Arcs */}
         <svg
           className="hero-copy-arc"
           viewBox="0 0 580 660"
@@ -104,13 +84,11 @@ function HeroSection({ showcase }: { showcase: PublicHeroShowcaseResponse }) {
           xmlns="http://www.w3.org/2000/svg"
           aria-hidden="true"
         >
-          {/* Primary sweeping gold arc (cincin belakang) */}
           <path
             d="M 0 160 C 80 50 170 15 280 15 C 440 180 430 460 250 640"
             stroke="rgba(197, 168, 128, 0.65)"
             strokeWidth="1.5"
           />
-          {/* Secondary concentric subtle gold arc */}
           <path
             d="M 0 210 C 90 70 190 30 320 30 C 480 200 470 480 290 660"
             stroke="rgba(197, 168, 128, 0.32)"
@@ -131,9 +109,9 @@ function HeroSection({ showcase }: { showcase: PublicHeroShowcaseResponse }) {
           check-in registrasi tamu di lokasi acara.
         </p>
         <div className="hero-actions">
-          <a id="hero-catalog-btn" className="button primary" href="#katalog">
-            Lihat katalog <span aria-hidden="true">→</span>
-          </a>
+          <Link id="hero-catalog-btn" className="button primary" href="/design">
+            Lihat design <span aria-hidden="true">→</span>
+          </Link>
           {contactUrl ? (
             <a
               id="hero-wa-btn"
@@ -173,223 +151,89 @@ function HeroSection({ showcase }: { showcase: PublicHeroShowcaseResponse }) {
   );
 }
 
-// ── Catalog Section ────────────────────────────────────────────────────────────
-function CatalogSection({ templates }: { templates: CatalogTemplateItem[] }) {
-  return (
-    <section className="section catalog-section shell" id="katalog">
-      <div className="section-heading">
-        <div>
-          <p className="eyebrow">Katalog pilihan</p>
-          <h2>Desain yang tidak terasa generik.</h2>
-        </div>
-        <p>
-          Setiap template dibangun dari tipografi, ritme, dan detail yang bisa
-          disesuaikan dengan karakter perayaan Anda.
-        </p>
-      </div>
+function getStartingPrices(pricingConfig: MasterPricingConfig | null) {
+  if (!pricingConfig) return null;
+  const activeUndangan = pricingConfig.undanganShowcaseCards
+    .filter((c) => c.active !== false)
+    .map((c) => c.price);
+  const undanganStart =
+    activeUndangan.length > 0
+      ? Math.min(...activeUndangan)
+      : pricingConfig.presetPackages.SACRED.price;
 
-      <PublicTemplateShowcase templates={templates} />
+  const bukuTamuCodes = ['SEWA_SISTEM', 'INTIMATE', 'SIGNATURE', 'MAJESTIC'] as const;
+  const activeBukuTamu = bukuTamuCodes
+    .map((code) => pricingConfig.presetPackages[code])
+    .filter((p) => p && p.active !== false)
+    .map((p) => p.price);
+  const bukuTamuStart =
+    activeBukuTamu.length > 0
+      ? Math.min(...activeBukuTamu)
+      : pricingConfig.presetPackages.INTIMATE.price;
 
-      <Link
-        id="view-all-templates-btn"
-        className="button outline centered"
-        href="/templates"
-      >
-        Lihat semua template <span aria-hidden="true">→</span>
-      </Link>
-    </section>
-  );
+  const capPrices = Object.values(pricingConfig.serviceRates.capacityPrices);
+  const customStart = capPrices.length > 0 ? Math.min(...capPrices) : undanganStart;
+
+  return { undanganStart, bukuTamuStart, customStart };
 }
 
-// ── Packages Section ───────────────────────────────────────────────────────────
-function PackagesSection({
-  pricingConfig,
-}: {
-  pricingConfig?: MasterPricingConfig;
-}) {
+function PricingSummaryBand({ pricingConfig }: { pricingConfig: MasterPricingConfig | null }) {
+  const prices = getStartingPrices(pricingConfig);
   const askWaUrl = getGeneralContactUrl(MSG_ASK_PACKAGES);
 
   return (
-    <section className="section packages" id="paket">
-      {/* Ambient decorative luxury rings for wide viewports */}
-      <div className="packages-orbit packages-orbit--left" aria-hidden="true" />
-      <div className="packages-orbit packages-orbit--right" aria-hidden="true" />
-
-      <div className="shell">
-        <div className="packages-centered-header">
-          <p className="eyebrow">Paket Layanan</p>
-          <h2>Temukan Paket Terbaikmu</h2>
-          <p className="packages-centered-subtitle">
-            Kami menawarkan berbagai pilihan layanan undangan digital, buku tamu
-            resepsi, maupun rakitan bebas yang dapat disesuaikan dengan gaya dan
-            anggaranmu.
-          </p>
+    <section className="pub-cream-band" id="paket">
+      <div className="pub-shell">
+        <div className="pub-section-head">
+          <h2>Coba dulu, bayar saat mengaktifkan</h2>
+          <Link href="/harga" className="pub-btn">
+            Lihat semua harga
+          </Link>
         </div>
 
-        <PackagesCarousel initialPricingConfig={pricingConfig} />
-
-        {/* Single subtle WhatsApp consultation link below the grid */}
-        {askWaUrl && (
-          <div
-            style={{
-              marginTop: '1.35rem',
-              textAlign: 'center',
-              fontSize: '0.88rem',
-            }}
-          >
-            <a
-              id="packages-ask-wa-link"
-              href={askWaUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.45rem',
-                color: 'inherit',
-                opacity: 0.85,
-                textDecoration: 'underline',
-              }}
-            >
-              <IconWA style={{ width: 15, height: 15 }} />
-              <span>Tanya dulu via WhatsApp</span>
-            </a>
+        {prices ? (
+          <div className="pub-price-summary">
+            <Link href="/harga?tab=undangan">
+              <h3>Undangan digital</h3>
+              <p>Undangan online dengan nama setiap tamu.</p>
+              <span>Mulai</span>
+              <b>{formatRupiah(prices.undanganStart)}</b>
+            </Link>
+            <Link href="/harga?tab=buku-tamu">
+              <h3>Dengan buku tamu</h3>
+              <p>Undangan dan pencatatan tamu di lokasi.</p>
+              <span>Mulai</span>
+              <b>{formatRupiah(prices.bukuTamuStart)}</b>
+            </Link>
+            <Link href="/harga?tab=rakit">
+              <h3>Rakit sendiri</h3>
+              <p>Pilih sendiri jumlah undangan dan petugas.</p>
+              <span>Mulai</span>
+              <b>{formatRupiah(prices.customStart)}</b>
+            </Link>
+          </div>
+        ) : (
+          <div className="pub-price-error">
+            <p style={{ margin: 0 }}>
+              Daftar harga belum bisa dimuat saat ini. Hubungi admin untuk info harga terbaru.
+            </p>
+            {askWaUrl && (
+              <a
+                href={askWaUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="pub-btn pub-btn--primary"
+              >
+                Tanya harga di WhatsApp
+              </a>
+            )}
           </div>
         )}
-
-        {/* Jaminan Layanan & Kenyamanan Klien */}
-        <div className="packages-trust-banner" role="region" aria-label="Jaminan Layanan">
-          <div className="packages-trust-item">
-            <span className="packages-trust-icon" aria-hidden="true">
-              <IconCheck />
-            </span>
-            <span>Konsultasi &amp; draf awal gratis</span>
-          </div>
-          <div className="packages-trust-divider" aria-hidden="true" />
-          <div className="packages-trust-item">
-            <span className="packages-trust-icon" aria-hidden="true">
-              <IconCheck />
-            </span>
-            <span>Garansi server aktif hingga hari-H</span>
-          </div>
-          <div className="packages-trust-divider" aria-hidden="true" />
-          <div className="packages-trust-item">
-            <span className="packages-trust-icon" aria-hidden="true">
-              <IconCheck />
-            </span>
-            <span>Privasi data tamu terenkripsi aman</span>
-          </div>
-          <div className="packages-trust-divider" aria-hidden="true" />
-          <div className="packages-trust-item">
-            <span className="packages-trust-icon" aria-hidden="true">
-              <IconCheck />
-            </span>
-            <span>Dukungan tim admin siap mendampingi</span>
-          </div>
-        </div>
       </div>
     </section>
   );
 }
 
-// ── Process (Cara Kerja) Section ───────────────────────────────────────────────
-function ProcessSection() {
-  const steps = [
-    {
-      num: '01',
-      title: 'Pilih template & coba isi data',
-      body: 'Pilih desain dari katalog eksklusif kami, lalu coba masukkan nama pasangan, jadwal acara, lokasi, hingga foto Anda secara langsung pada layar pratinjau interaktif.',
-      note: 'Live preview gratis',
-    },
-    {
-      num: '02',
-      title: 'Sesuaikan konten dalam ketentuan desain',
-      body: 'Tata letak, palet warna, tipografi, dan animasi telah dikurasi sesuai ketentuan desain agar tetap berkelas—Anda cukup fokus menyesuaikan isi acara, cerita cinta, galeri foto, dan amplop digital.',
-      note: 'Estetika terjaga',
-    },
-    {
-      num: '03',
-      title: 'Kirim draf & konfirmasi via WhatsApp',
-      body: 'Sudah cocok dengan tampilannya? Klik tombol kirim agar draf pesanan beserta kode referensi otomatis tercatat di sistem kami dan langsung terhubung ke WhatsApp Admin.',
-      note: 'Tersinkron otomatis',
-    },
-    {
-      num: '04',
-      title: 'Verifikasi admin, data tamu & publikasi',
-      body: 'Tim kami memverifikasi detail undangan Anda, menyiapkan daftar tamu serta QR Code kehadiran, dan mengaktifkan tautan resmi yang siap dibagikan.',
-      note: 'Siap dibagikan',
-    },
-  ];
-
-  return (
-    <section className="section process shell" id="cara-kerja">
-      {/* Anchor helper for backward compatibility */}
-      <span id="alur" style={{ display: 'none' }} />
-      <div className="section-heading section-heading--process">
-        <div>
-          <p className="eyebrow">Alur Pemesanan</p>
-          <h2>Alur praktis dari draf hingga undangan siap disebar.</h2>
-        </div>
-        <p>
-          Kami memandu setiap tahap dengan alur yang tertata dan transparan, tanpa kerumitan teknis bagi calon pengantin.
-        </p>
-      </div>
-      <div className="process-list">
-        {steps.map((item) => (
-          <article className="process-item" key={item.num}>
-            <span className="process-number">{item.num}</span>
-            <div>
-              <h3>{item.title}</h3>
-              <p>{item.body}</p>
-            </div>
-            <small>{item.note}</small>
-          </article>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-// ── Footer ─────────────────────────────────────────────────────────────────────
-function Footer() {
-  const contactUrl = getGeneralContactUrl(MSG_GENERAL);
-
-  return (
-    <footer>
-      <div className="shell footer-inner">
-        <div>
-          <a className="brand light-brand" href="#top">
-            IRVITE
-          </a>
-          <p>
-            Undangan digital yang dirancang untuk dikenang.<br />
-            Elegan, personal, dan terpercaya.
-          </p>
-        </div>
-        <div className="footer-links">
-          <Link href="/">Beranda Utama</Link>
-          <a href="#katalog">Katalog</a>
-          <a href="#cara-kerja">Alur Pemesanan</a>
-          <a href="#paket">Paket</a>
-          {contactUrl ? (
-            <a
-              href={contactUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              WhatsApp
-            </a>
-          ) : (
-            <span style={{ opacity: 0.5, cursor: 'not-allowed' }}>WhatsApp</span>
-          )}
-        </div>
-        <p className="copyright">© {new Date().getFullYear()} IRVITE</p>
-      </div>
-    </footer>
-  );
-}
-
-// ── Floating WhatsApp FAB ──────────────────────────────────────────────────────
 function WaFab() {
   const fabUrl = getGeneralContactUrl(MSG_GENERAL);
   if (!fabUrl) return null;
@@ -409,32 +253,66 @@ function WaFab() {
   );
 }
 
-// ── Undangan Landing Page ──────────────────────────────────────────────────────
 export const dynamic = 'force-dynamic';
 
 export default async function UndanganLandingPage() {
-  const [availability, pricingConfig, heroShowcase, stories] = await Promise.all([
+  const [availability, pricingConfig, heroShowcase] = await Promise.all([
     fetchPublicTemplateAvailability(),
-    fetchPublicPricingConfig(),
+    fetchLivePublicPricingConfig(),
     fetchPublicHeroShowcase(),
-    fetchPublicStories(),
   ]);
   const allTemplates = getCatalogTemplates();
   const templates =
     availability && availability.length > 0
       ? filterAvailableTemplates(allTemplates, availability)
-      : [];
+      : allTemplates;
 
   return (
     <>
-      <LandingNavbar />
+      <LandingNavbar currentPath="/" />
+      <LandingHashRedirect />
       <main className="landing-main">
         <HeroSection showcase={heroShowcase} />
-        <CatalogSection templates={templates} />
-        <PackagesSection pricingConfig={pricingConfig} />
-        <ProcessSection />
-        <StoriesCarousel data={stories} />
-        <Footer />
+        <DesignRow templates={templates} />
+        <HowItWorks />
+
+        <section className="pub-shell">
+          <div className="pub-qr-band">
+            <div>
+              <h2>Di hari acara, tamu tinggal menunjukkan QR</h2>
+              <p>
+                Siapa yang datang tercatat rapi tanpa antre menulis di buku tamu kertas.
+                Didampingi petugas IRVITE di lokasi acara.
+              </p>
+              <Link href="/buku-tamu" className="pub-btn pub-btn--gold">
+                Lihat cara kerjanya
+              </Link>
+            </div>
+            <div className="pub-qr-pair">
+              <QrGuestPhoneMock />
+              <QrCheckInPhoneMock count={5} />
+            </div>
+          </div>
+        </section>
+
+        <PricingSummaryBand pricingConfig={pricingConfig} />
+
+        <div className="pub-shell">
+          <section className="pub-closing">
+            <h2>Mulai isi undangan kalian</h2>
+            <p>Gratis sampai undangan diaktifkan.</p>
+            <div className="pub-cta-row">
+              <Link href="/undangan-saya/baru" className="pub-btn pub-btn--gold">
+                Buat Undangan
+              </Link>
+              <Link href="/design" className="pub-btn pub-btn--outline-light">
+                Lihat design dulu
+              </Link>
+            </div>
+          </section>
+        </div>
+
+        <SiteFooter />
         <WaFab />
       </main>
     </>
