@@ -13,7 +13,6 @@ import {
   extractInitialCustomizationState,
   applyClientCustomizationToFixture,
   buildDraftSubmissionPayload,
-  withoutSampleDetails,
   buildWhatsappOrderUrl,
   getTemplatePhotoSlotsConfig,
   countSupportedUploadedPhotos,
@@ -881,7 +880,8 @@ export function TemplateCustomizerStudio({
       packageCode: selectedPackageCode,
       options: packageOptions,
       saved: savedToServer,
-      state: withoutSampleDetails(state, defaultState),
+      state,
+      sample: defaultState,
     });
     setSubmittedResult({
       referenceCode,

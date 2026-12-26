@@ -5,7 +5,6 @@ import {
   buildDraftSubmissionPayload,
   buildWhatsappOrderUrl,
   extractInitialCustomizationState,
-  withoutSampleDetails,
 } from './template-customizer';
 import type { ClientCustomizationState } from './template-customizer';
 
@@ -46,9 +45,11 @@ describe('sample details of a demo do not become details of an invitation', () =
       themeCode: 'AETHERIA',
       clientName: 'Rina',
       clientWhatsapp: '081200000000',
-      state: withoutSampleDetails(sample, sample),
+      state: { ...sample, ceremonies: [{ ...sample.ceremonies[0], startDateTime: '2027-05-01T09:00' }] },
+      sample,
     });
     assert.match(decodeURIComponent(url), /\*Lokasi:\* -/);
+    assert.match(decodeURIComponent(url), /\*Jadwal Utama:\* 2027-05-01 Pukul 09:00/);
   });
 
   it('keeps the texts of the design', () => {
@@ -74,6 +75,24 @@ describe('sample details of a demo do not become details of an invitation', () =
     assert.deepEqual((content.story as { title: string }[]).map(({ title }) => title), ['Bertemu di kampus']);
     assert.equal(eventDate, '2027-05-01T09:00:00+07:00');
     assert.equal(locationDetails, 'Masjid Agung');
+  });
+
+  it('keeps only the day when a ceremony got another time but still has the sample place', () => {
+    const { content, eventDate, locationDetails } = saved('AETHERIA', (sample) => ({
+      ceremonies: sample.ceremonies.map((row) => ({ ...row, title: 'Akad', startDateTime: '2027-05-01T09:00' })),
+    }));
+    assert.deepEqual(content.ceremonies, []);
+    assert.equal(eventDate, '2027-05-01');
+    assert.equal(locationDetails, '');
+  });
+
+  it('keeps a place whose address the client filled in, without the sample map', () => {
+    const { content } = saved('AETHERIA', (sample) => ({
+      ceremonies: [{ ...sample.ceremonies[0], address: 'Jl. Melati 5, Bandung' }],
+    }));
+    const [row] = content.ceremonies as { address: string; mapsUrl?: string }[];
+    assert.equal(row.address, 'Jl. Melati 5, Bandung');
+    assert.equal(row.mapsUrl, undefined);
   });
 
   it('drops a sample account number even when the name next to it was changed', () => {

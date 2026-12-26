@@ -1030,7 +1030,7 @@ export function applyClientCustomizationToFixture(
  * Empties every detail that is still the sample of the demo. On a real invitation a guest
  * would believe it: go to that place, or send money to that account.
  */
-export function withoutSampleDetails(
+function withoutSampleDetails(
   state: ClientCustomizationState,
   sample: ClientCustomizationState,
 ): ClientCustomizationState {
@@ -1043,21 +1043,13 @@ export function withoutSampleDetails(
     partnerTwoFullName: own(state.partnerTwoFullName, sample.partnerTwoFullName),
     partnerOneFamily: own(state.partnerOneFamily, sample.partnerOneFamily),
     partnerTwoFamily: own(state.partnerTwoFamily, sample.partnerTwoFamily),
+    // A ceremony at the sample place has no place yet, whatever its date says.
     ceremonies: state.ceremonies.flatMap((c) => {
-      const same = sample.ceremonies.filter((s) => s.venue.trim() === c.venue.trim());
-      if (same.some((s) => s.title === c.title && s.startDateTime === c.startDateTime && s.address === c.address)) {
-        return [];
-      }
-      if (same.length > 0) return [c];
-      const isSample = (key: 'address' | 'mapsUrl') =>
-        sample.ceremonies.some((s) => !!s[key] && s[key] === c[key]);
-      return [
-        {
-          ...c,
-          address: isSample('address') ? '' : c.address,
-          mapsUrl: isSample('mapsUrl') ? '' : c.mapsUrl,
-        },
-      ];
+      const isSample = (key: 'venue' | 'address' | 'mapsUrl') =>
+        sample.ceremonies.some((s) => (s[key] ?? '').trim() === (c[key] ?? '').trim());
+      const address = isSample('address') ? '' : c.address;
+      if (isSample('venue') && !address?.trim()) return [];
+      return [{ ...c, address, mapsUrl: isSample('mapsUrl') ? '' : c.mapsUrl }];
     }),
     giftAccounts: state.giftAccounts.filter((g) => !sampleNumbers.includes(g.accountNumber.trim())),
     stories: state.stories.filter(
@@ -1294,6 +1286,8 @@ export function buildWhatsappOrderUrl(params: {
   options?: OrderPricingOptionsInput;
   saved?: boolean;
   state: ClientCustomizationState;
+  /** As in buildDraftSubmissionPayload: a sample place is not the place of the wedding. */
+  sample?: ClientCustomizationState;
 }): string {
   const isSaved = params.saved !== false;
   const configuredPhone = params.adminPhone
@@ -1302,9 +1296,12 @@ export function buildWhatsappOrderUrl(params: {
 
   const p1 = params.state.partnerOneName.trim() || 'Mempelai Wanita';
   const p2 = params.state.partnerTwoName.trim() || 'Mempelai Pria';
-  const firstCeremony = params.state.ceremonies[0];
-  const dateStr = firstCeremony?.startDateTime
-    ? firstCeremony.startDateTime.replace('T', ' Pukul ')
+  const [firstCeremony] = (
+    params.sample ? withoutSampleDetails(params.state, params.sample) : params.state
+  ).ceremonies;
+  const start = (firstCeremony ?? params.state.ceremonies[0])?.startDateTime;
+  const dateStr = start
+    ? start.replace('T', ' Pukul ')
     : '-';
   const venueStr = firstCeremony?.venue || '-';
   const upperTheme = normalizeThemeKey(params.themeCode);
