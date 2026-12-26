@@ -638,6 +638,17 @@ export class CanvasElementDto {
     'guestName',
     'introText',
     'closingText',
+    'partnerOneFullName',
+    'partnerTwoFullName',
+    'partnerOneFamily',
+    'partnerTwoFamily',
+    'statement',
+    'prayer',
+    'prayerSource',
+    'secondEventName',
+    'secondEventTime',
+    'secondEventVenue',
+    'secondEventAddress',
   ])
   bindingKey?:
     | 'none'
@@ -650,7 +661,18 @@ export class CanvasElementDto {
     | 'locationAddress'
     | 'guestName'
     | 'introText'
-    | 'closingText';
+    | 'closingText'
+    | 'partnerOneFullName'
+    | 'partnerTwoFullName'
+    | 'partnerOneFamily'
+    | 'partnerTwoFamily'
+    | 'statement'
+    | 'prayer'
+    | 'prayerSource'
+    | 'secondEventName'
+    | 'secondEventTime'
+    | 'secondEventVenue'
+    | 'secondEventAddress';
 
   @IsOptional()
   @IsIn([
@@ -663,6 +685,8 @@ export class CanvasElementDto {
     'rsvpQr',
     'gift',
     'wishes',
+    'story',
+    'schedule',
   ])
   widgetKey?:
     | 'eventDetails'
@@ -673,7 +697,9 @@ export class CanvasElementDto {
     | 'map'
     | 'rsvpQr'
     | 'gift'
-    | 'wishes';
+    | 'wishes'
+    | 'story'
+    | 'schedule';
 
   @IsOptional()
   @IsInt()
