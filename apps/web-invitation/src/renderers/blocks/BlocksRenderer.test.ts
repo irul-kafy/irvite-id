@@ -531,6 +531,8 @@ describe('resolveBindingText', () => {
     guestName: undefined,
     introText: '',
     closingText: undefined,
+    partnerOneFullName: '', partnerTwoFullName: '', partnerOneFamily: '', partnerTwoFamily: '', statement: '', prayer: '',
+    prayerSource: '', secondEventName: '', secondEventTime: '', secondEventVenue: '', secondEventAddress: '',
   };
   const el = (bindingKey: string, extra: Record<string, unknown> = {}) => ({ bindingKey, text: 'teks', ...extra }) as any;
 

@@ -25,7 +25,8 @@
 .gt-ws.gt-ws--text.gt-ws--bg .gt-event-details,
 .gt-ws.gt-ws--text.gt-ws--bg .gt-countdown__box,
 .gt-ws.gt-ws--text.gt-ws--bg .gt-location__card,
-.gt-ws.gt-ws--text.gt-ws--bg .gt-gift__card { color: var(--gt-ws-text); }
+.gt-ws.gt-ws--text.gt-ws--bg .gt-gift__card,
+.gt-ws.gt-ws--text.gt-ws--bg .gt-list__card { color: var(--gt-ws-text); }
 .gt-ws.gt-ws--text .card {
   --rsvp-text: var(--gt-ws-text);
   --rsvp-heading: var(--gt-ws-text);
@@ -96,7 +97,8 @@
 .gt-ws.gt-ws--bg .gt-event-details,
 .gt-ws.gt-ws--bg .gt-countdown__box,
 .gt-ws.gt-ws--bg .gt-location__card,
-.gt-ws.gt-ws--bg .gt-gift__card { background: var(--gt-ws-bg); }
+.gt-ws.gt-ws--bg .gt-gift__card,
+.gt-ws.gt-ws--bg .gt-list__card { background: var(--gt-ws-bg); }
 .gt-ws.gt-ws--bg .card { --rsvp-card-bg: var(--gt-ws-bg); }
 /* The selected RSVP choice is inverted (text colour as fill) so it reads on any card colour; an accent wins. */
 .gt-ws.gt-ws--bg.gt-ws--text:not(.gt-ws--accent) .card {
@@ -125,6 +127,7 @@
 .gt-ws.gt-ws--border-width .gt-countdown__box,
 .gt-ws.gt-ws--border-width .gt-location__card,
 .gt-ws.gt-ws--border-width .gt-gift__card,
+.gt-ws.gt-ws--border-width .gt-list__card,
 .gt-ws.gt-ws--border-width .card,
 .gt-ws.gt-ws--border-width .qr-container { border-width: var(--gt-ws-border-width); }
 
@@ -132,7 +135,8 @@
 .gt-ws.gt-ws--border-color .gt-event-details,
 .gt-ws.gt-ws--border-color .gt-countdown__box,
 .gt-ws.gt-ws--border-color .gt-location__card,
-.gt-ws.gt-ws--border-color .gt-gift__card { border-color: var(--gt-ws-border-color); }
+.gt-ws.gt-ws--border-color .gt-gift__card,
+.gt-ws.gt-ws--border-color .gt-list__card { border-color: var(--gt-ws-border-color); }
 .gt-ws.gt-ws--border-color .card { --rsvp-card-border: var(--gt-ws-border-color); }
 .gt-ws.gt-ws--border-color .qr-container { --qr-border: var(--gt-ws-border-color); }
 .gt-ws.gt-ws--border-color #wishes {
@@ -145,6 +149,7 @@
 .gt-ws.gt-ws--radius .gt-countdown__box,
 .gt-ws.gt-ws--radius .gt-location__card,
 .gt-ws.gt-ws--radius .gt-gift__card,
+.gt-ws.gt-ws--radius .gt-list__card,
 .gt-ws.gt-ws--radius .card,
 .gt-ws.gt-ws--radius .qr-container { border-radius: var(--gt-ws-radius); }
 
