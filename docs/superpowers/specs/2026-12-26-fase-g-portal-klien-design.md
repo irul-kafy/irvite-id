@@ -1,6 +1,6 @@
 # Fase G: akun dan portal klien (rancangan)
 
-Tanggal: 2026-12-26. Status: menunggu persetujuan. Belum ada kode yang dikerjakan.
+Tanggal: 2026-12-26. Status: disetujui 2026-12-26.
 
 Dasar: kesepakatan 13 Desember 2026 (`2026-12-13-hasil-diskusi-studio-portal.md`), ditambah dua keputusan 26 Desember 2026: klien harus bisa **mendesain penuh di HP**, dan studio dibangun dengan **cara A** (satu studio bersama).
 
@@ -248,8 +248,8 @@ Setelah aktif, kuota tamu mengikuti paket seperti sekarang. Undangan buatan admi
 
 | Bagian | Isi | Database |
 |---|---|---|
-| **G1** | Kepemilikan undangan, login wajib, buat undangan, daftar Undangan Saya, kata sandi, Akun Klien di admin | Ya |
-| **G2** | Portal: Dasbor, Isi data, Tampilan (ganti desain, gambar WA, nama link), pratinjau pemilik, Aktifkan, Bantuan | Tidak |
+| **G1** | Kepemilikan undangan, login wajib, daftar Undangan Saya, kata sandi, Akun Klien di admin. Undangan dibuat lewat katalog seperti sekarang | Ya |
+| **G2** | Formulir Buat undangan, portal: Dasbor, Isi data, Tampilan (ganti desain, gambar WA, nama link), pratinjau pemilik, Aktifkan, Bantuan | Tidak |
 | **G3** | (a) Pindah studio ke paket bersama. (b) Studio klien di laptop | Tidak |
 | **G4** | Studio penuh di HP | Tidak |
 | **G5** | Halaman Tamu lengkap | Ya |
