@@ -64,6 +64,48 @@ test('the inspector lists the new couple data and says when the text is hidden',
   assert.match(html, /teks ini tidak tampil di undangan/);
 });
 
+/** First host element of `type` in a hook-free tree. */
+function findHost(node: unknown, type: string): React.ReactElement<Record<string, unknown>> | undefined {
+  if (Array.isArray(node)) {
+    for (const n of node) {
+      const hit = findHost(n, type);
+      if (hit) return hit;
+    }
+    return undefined;
+  }
+  if (!React.isValidElement(node)) return undefined;
+  const el = node as React.ReactElement<Record<string, unknown>>;
+  return el.type === type ? el : findHost(el.props.children, type);
+}
+
+test('connecting a text to data never leaves its old words as a hidden fallback', () => {
+  const patches: unknown[] = [];
+  const pick = (element: CanvasElement, value: string) => {
+    const select = findHost(ElementTabBody({ element, tab: 'isi', onPatch: (p) => patches.push(p) }), 'select')!;
+    (select.props.onChange as (e: unknown) => void)({ target: { value } });
+  };
+  const text = createElementPreset('text', THEME);
+  pick(text, 'prayer');
+  pick({ ...text, bindingKey: 'prayer', fallbackText: 'Menyusul' } as CanvasElement, 'statement');
+  pick({ ...text, bindingKey: 'prayer', fallbackText: '' } as CanvasElement, 'none');
+  assert.deepEqual(patches, [{ bindingKey: 'prayer', fallbackText: '' }, { bindingKey: 'statement' }, { bindingKey: 'none' }]);
+});
+
+test('an older bound text shows the words it falls back to, so they can be cleared', () => {
+  const show = (extra: Partial<CanvasElement>) =>
+    renderToStaticMarkup(
+      React.createElement(ElementTabBody, {
+        element: { ...createElementPreset('text', THEME), ...extra } as CanvasElement, tab: 'isi', onPatch: () => {},
+      }),
+    );
+  assert.match(show({ bindingKey: 'locationName' }), /<textarea[^>]*>Teks baru<\/textarea>/);
+  assert.doesNotMatch(show({ bindingKey: 'locationName', fallbackText: '' }), /Teks baru/);
+  // These always have a value of their own and never use the fallback.
+  for (const bindingKey of ['coupleTitle', 'eventDate', 'guestName', 'introText', 'closingText'] as const) {
+    assert.doesNotMatch(show({ bindingKey }), /Teks cadangan/, bindingKey);
+  }
+});
+
 test('story, schedule, gift and wishes can be added once from Tambah and take the widget style', () => {
   const cover = createBlock('cover');
   const block = createBlock('custom');

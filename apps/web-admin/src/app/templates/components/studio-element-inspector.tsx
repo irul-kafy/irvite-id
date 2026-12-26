@@ -61,6 +61,9 @@ export const BINDING_GROUPS: readonly { label: string; keys: readonly CanvasBind
   { label: 'Tamu', keys: ['guestName'] },
 ];
 
+/** Always have a value of their own on the page, so a fallback text is never used. */
+const ALWAYS_FILLED_KEYS: readonly CanvasBindingKey[] = ['coupleTitle', 'eventDate', 'guestName', 'introText', 'closingText'];
+
 export const BINDING_OPTION_LABELS: Record<CanvasBindingKey, string> = {
   none: 'Teks Manual',
   coupleTitle: 'Nama Mempelai (Otomatis)',
@@ -278,9 +281,12 @@ export function ElementTabBody({ element, tab, onPatch, images = [], videos = []
                     <select
                       className="studio-select"
                       value={element.bindingKey ?? 'none'}
-                      onChange={(e) =>
-                        onPatch({ bindingKey: e.target.value as CanvasBindingKey })
-                      }
+                      onChange={(e) => {
+                        const bindingKey = e.target.value as CanvasBindingKey;
+                        // Without a fallback of its own, an empty value would show the text typed before.
+                        const seedFallback = bindingKey !== 'none' && element.fallbackText === undefined;
+                        onPatch(seedFallback ? { bindingKey, fallbackText: '' } : { bindingKey });
+                      }}
                     >
                       <option value="none">{BINDING_OPTION_LABELS.none}</option>
                       {BINDING_GROUPS.map((group) => (
@@ -317,21 +323,23 @@ export function ElementTabBody({ element, tab, onPatch, images = [], videos = []
                       <b>Teks ini tersambung ke data {BINDING_DATA_LABELS[element.bindingKey!]}.</b> Isinya otomatis
                       mengikuti data undangan klien. Gaya dan posisinya tetap seperti yang kamu atur.
                     </div>
-                    <div className="studio-field">
-                      <label className="studio-label" htmlFor={`fallback-${element.id}`}>
-                        Teks cadangan
-                      </label>
-                      <textarea
-                        id={`fallback-${element.id}`}
-                        className="studio-input"
-                        rows={2}
-                        maxLength={500}
-                        placeholder="Dipakai bila datanya kosong"
-                        value={element.fallbackText ?? ''}
-                        onChange={(e) => onPatch({ fallbackText: e.target.value }, `fallback-${element.id}`)}
-                      />
-                      <p className="sx-ix-help">Kalau data dan teks cadangannya kosong, teks ini tidak tampil di undangan.</p>
-                    </div>
+                    {!ALWAYS_FILLED_KEYS.includes(element.bindingKey!) && (
+                      <div className="studio-field">
+                        <label className="studio-label" htmlFor={`fallback-${element.id}`}>
+                          Teks cadangan
+                        </label>
+                        <textarea
+                          id={`fallback-${element.id}`}
+                          className="studio-input"
+                          rows={2}
+                          maxLength={500}
+                          placeholder="Dipakai bila datanya kosong"
+                          value={element.fallbackText ?? element.text ?? ''}
+                          onChange={(e) => onPatch({ fallbackText: e.target.value }, `fallback-${element.id}`)}
+                        />
+                        <p className="sx-ix-help">Kalau data dan teks cadangannya kosong, teks ini tidak tampil di undangan.</p>
+                      </div>
+                    )}
                   </>
                 )}
               </>

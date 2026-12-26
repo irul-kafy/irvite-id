@@ -1,5 +1,5 @@
 /* "Cerita" and "Susunan acara" widgets (Studio Fase F4), and the studio-only "Belum diisi" note. */
-.gt-list { padding: 2rem 0; text-align: center; }
+.gt-list { padding: 2rem 1rem; text-align: center; box-sizing: border-box; }
 .gt-list__items { list-style: none; margin: 0 auto; padding: 0; max-width: 420px; display: flex; flex-direction: column; gap: 0.875rem; }
 .gt-list__card { border: 1px solid var(--gt-border); border-radius: 14px; padding: 1.25rem 1.375rem; background: rgba(201,168,76,0.03); box-sizing: border-box; box-shadow: var(--gt-shadow-sm); overflow-wrap: anywhere; }
 .gt-list__card > * { margin: 0; }
