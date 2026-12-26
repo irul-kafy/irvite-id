@@ -44,40 +44,33 @@ export function DesignRow({ templates }: { templates: CatalogTemplateItem[] }) {
       {visible.length === 0 ? (
         <p className="pub-empty">Belum ada design di kategori ini.</p>
       ) : (
-        <div className="pub-design-row">
+        <div className="pub-rak">
           {visible.map((tpl) => {
             const meta = getPublicDesignMeta(tpl);
             return (
-              <article key={tpl.slug} className="pub-design-tile">
-                <div
-                  className="pub-design-tile__frame"
-                  style={{ backgroundColor: meta.pastelBg }}
-                >
-                  <div className="pub-mini-phone">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={tpl.thumbnailPath}
-                      alt={`Pratinjau ${tpl.displayName}`}
-                      loading="lazy"
-                      decoding="async"
-                    />
-                  </div>
+              <article key={tpl.slug} className="pub-rak-card">
+                <div className="pub-rak-phone">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={tpl.thumbnailPath}
+                    alt={`Pratinjau ${tpl.displayName}`}
+                    loading="lazy"
+                    decoding="async"
+                  />
                 </div>
-                <div className="pub-design-tile__meta">
-                  <h3>{tpl.displayName}</h3>
-                  <p>{meta.styleLabel}</p>
-                </div>
-                <div className="pub-design-tile__actions">
+                <h3>{tpl.displayName}</h3>
+                <p>{meta.styleLabel}</p>
+                <div className="pub-rak-actions">
                   <Link
                     href={`/undangan-saya/baru?design=${encodeURIComponent(tpl.slug)}`}
-                    className="pub-btn pub-btn--primary pub-btn--sm"
+                    className="pub-btn pub-btn--primary"
                     aria-label={`Pakai ${tpl.displayName}`}
                   >
                     Pakai
                   </Link>
                   <Link
                     href={tpl.demoPath}
-                    className="pub-btn pub-btn--sm"
+                    className="pub-btn"
                     aria-label={`Demo ${tpl.displayName}`}
                   >
                     Demo

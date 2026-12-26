@@ -123,7 +123,7 @@ export function HargaView({
             </div>
           ) : (
             <>
-              <div className="pub-tabs" role="tablist" aria-label="Jenis paket">
+              <div className="pub-tabs-flat" role="tablist" aria-label="Jenis paket">
                 {(
                   [
                     ['undangan', 'Undangan digital'],
@@ -135,7 +135,7 @@ export function HargaView({
                     key={id}
                     type="button"
                     role="tab"
-                    className="pub-tab-btn"
+                    className="pub-tab-pill"
                     aria-selected={tab === id}
                     onClick={() => setTab(id)}
                   >
@@ -145,102 +145,116 @@ export function HargaView({
               </div>
 
               {tab === 'undangan' && (
-                <>
-                  <div className="pub-pkg-grid">
+                <div>
+                  <div className="pub-pk">
                     {undanganCards.map((card) => (
                       <article
                         key={card.id}
-                        className={`pub-pkg-card ${card.popular ? 'is-popular' : ''}`}
+                        className={`pub-pk__col ${card.popular ? 'is-fav' : ''}`}
                       >
-                        {card.popular && <span className="pub-pkg-badge">Pilihan favorit</span>}
                         <h3>{card.name}</h3>
-                        <p className="pub-pkg-tagline">{card.tagline}</p>
-                        <div>
-                          <div className="pub-pkg-price">{formatRupiah(card.price)}</div>
+                        <p className="pub-pk__sub">
+                          {card.popular ? 'Pilihan favorit' : card.tagline}
+                        </p>
+                        <div className="pub-pk__hg">
                           {card.originalPrice > card.price && (
-                            <div className="pub-pkg-orig">{formatRupiah(card.originalPrice)}</div>
+                            <del>{formatRupiah(card.originalPrice)}</del>
                           )}
+                          <b>{formatRupiah(card.price)}</b>
                         </div>
-                        <ul className="pub-pkg-features">
-                          {(card.features ?? []).map((f) => (
-                            <li key={f}>{f}</li>
-                          ))}
-                        </ul>
-                        <Link href="/undangan-saya/baru" className="pub-btn pub-btn--primary">
-                          Mulai gratis
+                        <p className="pub-pk__kp">Sampai {card.capacityTier} undangan</p>
+                        <Link
+                          href="/undangan-saya/baru"
+                          className={`pub-btn ${card.popular ? 'pub-btn--primary' : ''} pub-pk__cta`}
+                        >
+                          Pilih {card.name}
                         </Link>
                       </article>
                     ))}
                   </div>
-                  <div className="pub-pkg-footer-bar">
-                    Semua paket ini sudah termasuk semua design katalog, tautan personal nama
-                    tamu, RSVP real-time, ucapan doa, dan amplop digital / QRIS.
+                  <div className="pub-pk-footer">
+                    <b>Semua paket ini sudah termasuk</b>
+                    <ul>
+                      <li><span aria-hidden="true">✓</span> Semua design</li>
+                      <li><span aria-hidden="true">✓</span> Link dengan nama tamu</li>
+                      <li><span aria-hidden="true">✓</span> Jawaban hadir dan ucapan</li>
+                      <li><span aria-hidden="true">✓</span> Rekening dan QRIS</li>
+                    </ul>
+                    <p>1 undangan bisa untuk satu keluarga. Harga coret adalah harga sebelum promo.</p>
                   </div>
-                </>
+                </div>
               )}
 
               {tab === 'buku-tamu' && (
-                <>
-                  <div className="pub-pkg-grid pub-pkg-grid--4">
+                <div>
+                  <div className="pub-pk pub-pk--4">
                     {bukuTamuCards.map(({ code, item }) => (
                       <article
                         key={code}
-                        className={`pub-pkg-card ${item.popular ? 'is-popular' : ''}`}
+                        className={`pub-pk__col ${item.popular ? 'is-fav' : ''}`}
                       >
-                        {item.popular && <span className="pub-pkg-badge">Paling diminati</span>}
                         <h3>{item.name}</h3>
-                        <p className="pub-pkg-tagline">{item.tagline}</p>
-                        <div>
-                          <div className="pub-pkg-price">{formatRupiah(item.price)}</div>
+                        <p className="pub-pk__sub">
+                          {item.popular ? 'Paling diminati' : item.tagline}
+                        </p>
+                        <div className="pub-pk__hg">
                           {item.originalPrice > item.price && (
-                            <div className="pub-pkg-orig">{formatRupiah(item.originalPrice)}</div>
+                            <del>{formatRupiah(item.originalPrice)}</del>
                           )}
+                          <b>{formatRupiah(item.price)}</b>
                         </div>
-                        <ul className="pub-pkg-features">
-                          {(item.features ?? []).map((f) => (
-                            <li key={f}>{f}</li>
+                        <ul className="pub-pk__feats">
+                          {(item.features ?? []).slice(0, 4).map((f) => (
+                            <li key={f}><span aria-hidden="true">✓</span> {f}</li>
                           ))}
                         </ul>
-                        <Link href="/undangan-saya/baru" className="pub-btn pub-btn--primary">
-                          Mulai gratis
+                        <Link
+                          href="/undangan-saya/baru"
+                          className={`pub-btn ${item.popular ? 'pub-btn--primary' : ''} pub-pk__cta`}
+                        >
+                          Pilih {item.name}
                         </Link>
                       </article>
                     ))}
                   </div>
-                  <div className="pub-pkg-footer-bar">
-                    Sudah termasuk undangan digital penuh ditambah sistem check-in QR Code di
-                    meja resepsi.
+                  <div className="pub-pk-footer">
+                    <b>Semua paket buku tamu sudah termasuk</b>
+                    <ul>
+                      <li><span aria-hidden="true">✓</span> Undangan digital penuh</li>
+                      <li><span aria-hidden="true">✓</span> QR tamu &amp; pencatatan lokasi</li>
+                      <li><span aria-hidden="true">✓</span> Rekap kehadiran Excel</li>
+                    </ul>
                   </div>
-                </>
+                </div>
               )}
 
               {tab === 'rakit' && customCalc && (
-                <div className="pub-custom-builder">
-                  <div className="pub-builder-panel">
-                    <div className="pub-builder-group">
-                      <h3>Jumlah undangan</h3>
-                      <div className="pub-tier-pills">
+                <div className="pub-rkt">
+                  <div className="pub-rkt__left">
+                    <fieldset className="pub-rkt__fs">
+                      <legend>Jumlah undangan</legend>
+                      <div className="pub-kap">
                         {CAPACITY_TIERS.map((tier) => (
-                          <button
-                            key={tier}
-                            type="button"
-                            className="pub-chip"
-                            aria-pressed={capacityTier === tier}
-                            onClick={() => setCapacityTier(tier)}
-                          >
-                            {tier} undangan
-                          </button>
+                          <label key={tier}>
+                            <input
+                              type="radio"
+                              name="kap"
+                              value={tier}
+                              checked={capacityTier === tier}
+                              onChange={() => setCapacityTier(tier)}
+                            />
+                            <b>{tier}</b>
+                            <small>{formatRupiah(pricingConfig.serviceRates.capacityPrices[tier] ?? 0)}</small>
+                          </label>
                         ))}
                       </div>
-                    </div>
+                    </fieldset>
 
-                    <div className="pub-builder-row">
-                      <div>
-                        <strong>Petugas pemindai</strong>
-                        <small>
-                          {formatRupiah(pricingConfig.serviceRates.petugasUnit)} / orang (maks. 6 jam)
-                        </small>
-                      </div>
+                    <div className="pub-br">
+                      <span>
+                        Petugas pemindai
+                        <small>{formatRupiah(pricingConfig.serviceRates.petugasUnit)} / orang (maks. 6 jam)</small>
+                      </span>
                       <div className="pub-counter-row" style={{ margin: 0 }}>
                         <button
                           type="button"
@@ -266,13 +280,11 @@ export function HargaView({
                       </div>
                     </div>
 
-                    <div className="pub-builder-row">
-                      <div>
-                        <strong>Jam tambahan petugas</strong>
-                        <small>
-                          {formatRupiah(pricingConfig.serviceRates.petugasExtraHour)} / jam / petugas
-                        </small>
-                      </div>
+                    <div className="pub-br">
+                      <span>
+                        Jam tambahan petugas
+                        <small>{formatRupiah(pricingConfig.serviceRates.petugasExtraHour)} / jam / petugas</small>
+                      </span>
                       <div className="pub-counter-row" style={{ margin: 0 }}>
                         <button
                           type="button"
@@ -294,47 +306,44 @@ export function HargaView({
                       </div>
                     </div>
 
-                    <label className="pub-builder-row" style={{ cursor: 'pointer' }}>
+                    <label className="pub-br" style={{ cursor: 'pointer' }}>
                       <span>
-                        <strong>Stand akrilik QRIS</strong>
+                        Stand akrilik QRIS
                         <small>{formatRupiah(pricingConfig.serviceRates.akrilik)}</small>
                       </span>
                       <input
                         type="checkbox"
                         checked={akrilik}
                         onChange={(e) => setAkrilik(e.target.checked)}
-                        style={{ width: 20, height: 20, accentColor: '#19382c' }}
                       />
                     </label>
 
-                    <label className="pub-builder-row" style={{ cursor: 'pointer' }}>
+                    <label className="pub-br" style={{ cursor: 'pointer' }}>
                       <span>
-                        <strong>Gladi sehari sebelumnya</strong>
+                        Gladi sehari sebelumnya
                         <small>{formatRupiah(pricingConfig.serviceRates.gladi)}</small>
                       </span>
                       <input
                         type="checkbox"
                         checked={gladi}
                         onChange={(e) => setGladi(e.target.checked)}
-                        style={{ width: 20, height: 20, accentColor: '#19382c' }}
                       />
                     </label>
 
-                    <label className="pub-builder-row" style={{ cursor: 'pointer' }}>
+                    <label className="pub-br" style={{ cursor: 'pointer' }}>
                       <span>
-                        <strong>Supervisor lapangan</strong>
+                        Supervisor lapangan
                         <small>{formatRupiah(pricingConfig.serviceRates.supervisor)}</small>
                       </span>
                       <input
                         type="checkbox"
                         checked={supervisor}
                         onChange={(e) => setSupervisor(e.target.checked)}
-                        style={{ width: 20, height: 20, accentColor: '#19382c' }}
                       />
                     </label>
                   </div>
 
-                  <aside className="pub-builder-total">
+                  <aside className="pub-rkt__aside">
                     <span style={{ fontSize: 13, color: '#cfe0d6' }}>Estimasi total</span>
                     <div className="pub-builder-total__amount">
                       {formatRupiah(customCalc.total)}

@@ -74,12 +74,32 @@ export function getPublicDesignMeta(tpl: CatalogTemplateItem): PublicDesignMeta 
   };
 }
 
+export const PUBLIC_DESIGN_ORDER: readonly string[] = [
+  'sekar-kedaton',
+  'opaline-nocturne',
+  'swarga-dewata',
+  'aetheria',
+  'ranah-cinta',
+  'royal-velvet',
+];
+
+export function sortDesignsForPublicCatalog(
+  templates: CatalogTemplateItem[],
+): CatalogTemplateItem[] {
+  const rank = (slug: string) => {
+    const idx = PUBLIC_DESIGN_ORDER.indexOf(slug.toLowerCase());
+    return idx === -1 ? 999 : idx;
+  };
+  return [...templates].sort((a, b) => rank(a.slug) - rank(b.slug));
+}
+
 export function filterDesignsByStyle(
   templates: CatalogTemplateItem[],
   style: DesignStyleFilter,
 ): CatalogTemplateItem[] {
-  if (style === 'semua') return templates;
-  return templates.filter((tpl) => getPublicDesignMeta(tpl).style === style);
+  const ordered = sortDesignsForPublicCatalog(templates);
+  if (style === 'semua') return ordered;
+  return ordered.filter((tpl) => getPublicDesignMeta(tpl).style === style);
 }
 
 export function formatRupiah(amount: number): string {

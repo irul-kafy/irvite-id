@@ -13,20 +13,6 @@ import {
 export function DesignCatalogView({ templates }: { templates: CatalogTemplateItem[] }) {
   const [filter, setFilter] = useState<DesignStyleFilter>('semua');
 
-  const counts = useMemo(() => {
-    const map: Record<DesignStyleFilter, number> = {
-      semua: templates.length,
-      adat: 0,
-      fantasi: 0,
-      eropa: 0,
-    };
-    for (const tpl of templates) {
-      const style = getPublicDesignMeta(tpl).style;
-      map[style] += 1;
-    }
-    return map;
-  }, [templates]);
-
   const filtered = useMemo(
     () => filterDesignsByStyle(templates, filter),
     [templates, filter],
@@ -49,7 +35,7 @@ export function DesignCatalogView({ templates }: { templates: CatalogTemplateIte
               aria-pressed={filter === item.id}
               onClick={() => setFilter(item.id)}
             >
-              {item.label} ({counts[item.id]})
+              {item.label}
             </button>
           ))}
         </div>

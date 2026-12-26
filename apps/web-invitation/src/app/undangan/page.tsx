@@ -297,20 +297,18 @@ export default async function UndanganLandingPage() {
 
         <PricingSummaryBand pricingConfig={pricingConfig} />
 
-        <div className="pub-shell">
-          <section className="pub-closing">
-            <h2>Mulai isi undangan kalian</h2>
-            <p>Gratis sampai undangan diaktifkan.</p>
-            <div className="pub-cta-row">
-              <Link href="/undangan-saya/baru" className="pub-btn pub-btn--gold">
-                Buat Undangan
-              </Link>
-              <Link href="/design" className="pub-btn pub-btn--outline-light">
-                Lihat design dulu
-              </Link>
-            </div>
-          </section>
-        </div>
+        <section className="pub-closing pub-closing--flush">
+          <h2>Mulai isi undangan kalian</h2>
+          <p>Gratis sampai undangan diaktifkan.</p>
+          <div className="pub-cta-row">
+            <Link href="/undangan-saya/baru" className="pub-btn pub-btn--gold">
+              Buat Undangan
+            </Link>
+            <Link href="/design" className="pub-btn pub-btn--outline-light">
+              Lihat design dulu
+            </Link>
+          </div>
+        </section>
 
         <SiteFooter />
         <WaFab />

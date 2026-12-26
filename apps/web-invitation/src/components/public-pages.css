@@ -1,9 +1,9 @@
 /* ── Tahap 2 Public Pages Shared Layout & Components ── */
 .pub-shell {
   width: 100%;
-  max-width: 1320px;
-  margin-inline: auto;
-  padding-inline: clamp(18px, 4vw, 48px);
+  max-width: none;
+  margin-inline: 0;
+  padding-inline: clamp(16px, 3.34vw, 48px);
 }
 
 .pub-section {
@@ -535,9 +535,11 @@
 }
 
 .pub-price-summary h3 {
-  font-family: var(--serif);
-  font-size: 28px;
+  font-family: var(--sans);
+  font-size: 18px;
+  font-weight: 600;
   margin: 0;
+  color: #181e1b;
 }
 
 .pub-price-summary p {
@@ -596,6 +598,541 @@
   gap: 12px;
   justify-content: center;
   margin-top: 8px;
+}
+
+.pub-closing--flush {
+  margin: 0;
+  border-radius: 0;
+  padding-block: clamp(56px, 7vw, 96px);
+}
+
+/* ── Matched Beranda Design Rak (no pastel box) ── */
+.pub-rak {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 36px clamp(14px, 1.8vw, 26px);
+}
+
+.pub-rak-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pub-rak-phone {
+  box-sizing: border-box;
+  aspect-ratio: 386 / 808;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #131a16;
+  box-shadow: 0 0 0 4px #101713;
+  margin: 4px;
+}
+
+.pub-rak-phone img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.pub-rak-card h3 {
+  font-family: var(--sans);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 18px 0 0;
+  color: #181e1b;
+}
+
+.pub-rak-card p {
+  margin: 2px 0 0;
+  color: #55625a;
+  font-size: 15px;
+}
+
+.pub-rak-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+.pub-rak-actions .pub-btn {
+  flex: 1;
+  padding-inline: 0.6rem;
+  min-width: 0;
+}
+
+/* ── Matched 4 Steps Real Portal Screenshot ── */
+.pub-cara {
+  display: grid;
+  grid-template-columns: minmax(290px, 0.62fr) minmax(0, 1fr);
+  gap: clamp(20px, 3vw, 48px);
+  align-items: center;
+}
+
+.pub-cara-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.pub-cara-btn {
+  width: 100%;
+  display: flex;
+  gap: 16px;
+  text-align: left;
+  padding: 18px;
+  border: 0;
+  border-radius: 18px;
+  background: none;
+  cursor: pointer;
+  color: #181e1b;
+}
+
+.pub-cara-btn:hover {
+  background: #f1f3ef;
+}
+
+.pub-cara-btn[aria-pressed='true'] {
+  background: #dde4df;
+}
+
+.pub-cara-num {
+  font-family: var(--serif);
+  font-size: 34px;
+  line-height: 1;
+  width: 24px;
+  flex: none;
+  color: #6f7d75;
+}
+
+.pub-cara-btn[aria-pressed='true'] .pub-cara-num {
+  color: #19382c;
+}
+
+.pub-cara-text {
+  display: block;
+}
+
+.pub-cara-text strong {
+  font-weight: 600;
+  font-size: 18px;
+  display: block;
+}
+
+.pub-cara-text span {
+  color: #55625a;
+  display: block;
+  margin-top: 3px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.pub-cara-screen img {
+  width: 100%;
+  border-radius: 20px;
+  border: 1px solid #cfd8d2;
+  display: block;
+  box-shadow: 0 18px 44px -24px rgba(25, 56, 44, 0.25);
+}
+
+/* ── Matched /buku-tamu Dark Green Timeline ── */
+.pub-bt-dark {
+  margin-top: clamp(48px, 6vw, 96px);
+  background: #19382c;
+  color: #ffffff;
+  border-radius: 28px;
+  padding: clamp(28px, 5vw, 80px);
+  display: grid;
+  gap: clamp(32px, 4vw, 56px);
+}
+
+.pub-bt-dark__head {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 16px 64px;
+  align-items: end;
+}
+
+.pub-bt-dark__head h2 {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(32px, 4vw, 54px);
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+  color: #ffffff;
+  margin: 0;
+  max-width: 18ch;
+}
+
+.pub-bt-dark__head p {
+  color: #d3e0d8;
+  font-size: 17px;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.pub-bt-dark__fase {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0 clamp(20px, 3vw, 48px);
+  border-top: 1px solid #4a6b5c;
+}
+
+.pub-bt-dark__fase li {
+  position: relative;
+  padding-top: 26px;
+}
+
+.pub-bt-dark__fase li::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: 0;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #e4c67e;
+}
+
+.pub-bt-dark__fase h3 {
+  font-family: var(--sans);
+  font-size: 18px;
+  font-weight: 600;
+  color: #ffffff;
+  margin: 0;
+}
+
+.pub-bt-dark__fase p {
+  color: #d3e0d8;
+  margin: 12px 0 0;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+/* ── Matched /harga Standalone Tabs, Unified Block, & Sage Footer ── */
+.pub-tabs-flat {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.pub-tab-pill {
+  min-height: 46px;
+  padding: 0 1.15rem;
+  border-radius: 999px;
+  border: 1px solid #bccac2;
+  background: #ffffff;
+  color: #181e1b;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.pub-tab-pill:hover {
+  border-color: #19382c;
+}
+
+.pub-tab-pill[aria-selected='true'] {
+  background: #19382c;
+  border-color: #19382c;
+  color: #ffffff;
+}
+
+.pub-pk {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: #ffffff;
+  border-radius: 24px 24px 0 0;
+}
+
+.pub-pk--4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.pub-pk__col {
+  padding: 30px clamp(18px, 2vw, 30px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.pub-pk__col + .pub-pk__col {
+  border-left: 1px solid #e1e8e4;
+}
+
+.pub-pk__col h3 {
+  font-family: var(--sans);
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0;
+  color: #181e1b;
+}
+
+.pub-pk__sub {
+  margin: 4px 0 0;
+  color: #55625a;
+  font-size: 15px;
+}
+
+.pub-pk__col.is-fav .pub-pk__sub {
+  color: #7a5200;
+  font-weight: 600;
+}
+
+.pub-pk__hg {
+  margin-top: 20px;
+  display: grid;
+}
+
+.pub-pk__hg del {
+  font-size: 15px;
+  color: #6b7770;
+}
+
+.pub-pk__hg b {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(36px, 3.2vw, 46px);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  color: #181e1b;
+  white-space: nowrap;
+}
+
+.pub-pk__kp {
+  color: #181e1b;
+  font-weight: 500;
+  margin: 6px 0 26px;
+  font-size: 15px;
+}
+
+.pub-pk__feats {
+  list-style: none;
+  margin: 18px 0 26px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  font-size: 15px;
+  color: #34413a;
+}
+
+.pub-pk__feats span {
+  color: #1f7a4d;
+  font-weight: 700;
+}
+
+.pub-pk__cta {
+  margin-top: auto;
+  width: 100%;
+}
+
+.pub-pk-footer {
+  background: #dde4df;
+  border-radius: 0 0 24px 24px;
+  padding: 22px clamp(18px, 2vw, 30px);
+}
+
+.pub-pk-footer b {
+  font-weight: 600;
+  font-size: 15px;
+  color: #181e1b;
+}
+
+.pub-pk-footer ul {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  font-size: 15px;
+  color: #181e1b;
+}
+
+.pub-pk-footer ul span {
+  color: #1f7a4d;
+  font-weight: 700;
+  margin-right: 4px;
+}
+
+.pub-pk-footer p {
+  margin: 0;
+  font-size: 14px;
+  color: #55625a;
+}
+
+/* ── Matched Rakit Sendiri Unified Panel ── */
+.pub-rkt {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
+  background: #ffffff;
+  border-radius: 24px;
+  overflow: hidden;
+}
+
+.pub-rkt__left {
+  padding: clamp(18px, 2.5vw, 34px);
+}
+
+.pub-rkt__fs {
+  border: 0;
+  padding: 0;
+  margin: 0 0 12px;
+  min-width: 0;
+}
+
+.pub-rkt__fs legend {
+  font-weight: 600;
+  padding: 0;
+  margin-bottom: 10px;
+  font-size: 16px;
+}
+
+.pub-kap {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.pub-kap label {
+  position: relative;
+  border: 1px solid #d5ddd8;
+  border-radius: 14px;
+  padding: 12px;
+  display: grid;
+  cursor: pointer;
+}
+
+.pub-kap input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  cursor: pointer;
+}
+
+.pub-kap b {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 32px;
+  line-height: 1.1;
+}
+
+.pub-kap small {
+  font-size: 13px;
+  color: #55625a;
+}
+
+.pub-kap label:has(:checked) {
+  border-color: #19382c;
+  background: #eef2ef;
+  box-shadow: inset 0 0 0 1px #19382c;
+}
+
+.pub-br {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  min-height: 68px;
+  border-top: 1px solid #e3e9e5;
+  font-weight: 500;
+}
+
+.pub-br small {
+  display: block;
+  font-weight: 400;
+  font-size: 14px;
+  color: #55625a;
+}
+
+.pub-br input[type='checkbox'] {
+  width: 24px;
+  height: 24px;
+  accent-color: #19382c;
+}
+
+.pub-rkt__aside {
+  background: #19382c;
+  color: #ffffff;
+  padding: clamp(22px, 2.5vw, 34px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+}
+
+@media (max-width: 1179px) {
+  .pub-rak {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .pub-pk--4 {
+    grid-template-columns: 1fr 1fr;
+  }
+  .pub-pk--4 .pub-pk__col:nth-child(3) {
+    border-left: 0;
+  }
+  .pub-pk--4 .pub-pk__col:nth-child(n + 3) {
+    border-top: 1px solid #e1e8e4;
+  }
+}
+
+@media (max-width: 979px) {
+  .pub-cara,
+  .pub-bt-dark__head,
+  .pub-rkt {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 767px) {
+  .pub-rak {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: 10px;
+    gap: 16px;
+  }
+  .pub-rak-card {
+    flex: 0 0 min(62vw, 250px);
+    scroll-snap-align: start;
+  }
+  .pub-bt-dark__fase {
+    grid-template-columns: 1fr;
+    border-top: 0;
+    border-left: 1px solid #4a6b5c;
+    gap: 28px;
+    margin-left: 6px;
+  }
+  .pub-bt-dark__fase li {
+    padding: 0 0 0 22px;
+  }
+  .pub-bt-dark__fase li::before {
+    top: 6px;
+    left: -6px;
+  }
+  .pub-pk,
+  .pub-pk--4 {
+    grid-template-columns: 1fr;
+  }
+  .pub-pk__col + .pub-pk__col {
+    border-left: 0;
+    border-top: 1px solid #e1e8e4;
+  }
+  .pub-pk-footer ul {
+    display: grid;
+  }
+  .pub-kap {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 /* ── /design 2-column Dual-Phone Grid ── */

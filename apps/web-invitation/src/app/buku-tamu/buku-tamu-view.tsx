@@ -183,35 +183,37 @@ export function BukuTamuView() {
         </div>
       </section>
 
-      <section className="pub-section pub-shell">
-        <div className="pub-section-head">
-          <h2>Dari persiapan sampai acara selesai</h2>
-          <p style={{ maxWidth: '48ch', margin: 0, color: '#4f5b54' }}>
-            Daftar tamunya sama dengan yang dipakai untuk mengirim undangan, jadi tidak perlu
-            mengisi dua kali.
-          </p>
-        </div>
-        <ol className="pub-phase-grid">
-          <li className="pub-phase-card">
-            <h3>Sebelum acara</h3>
+      <div className="pub-shell">
+        <section className="pub-bt-dark">
+          <div className="pub-bt-dark__head">
+            <h2>Dari persiapan sampai acara selesai</h2>
             <p>
-              Isi daftar tamu, atur nomor meja kalau perlu. Setiap tamu otomatis mendapat kode
-              QR sendiri.
+              Daftar tamunya sama dengan yang dipakai untuk mengirim undangan, jadi tidak perlu
+              mengisi dua kali.
             </p>
-          </li>
-          <li className="pub-phase-card">
-            <h3>Di pintu masuk</h3>
-            <p>
-              Petugas IRVITE memindai kode dengan HP. Jumlah orang yang datang dicatat saat itu
-              juga.
-            </p>
-          </li>
-          <li className="pub-phase-card">
-            <h3>Sesudah acara</h3>
-            <p>Lihat siapa yang datang dan tidak datang. Daftarnya bisa disimpan dalam Excel.</p>
-          </li>
-        </ol>
-      </section>
+          </div>
+          <ol className="pub-bt-dark__fase">
+            <li>
+              <h3>Sebelum acara</h3>
+              <p>
+                Isi daftar tamu, atur nomor meja kalau perlu. Setiap tamu otomatis mendapat kode
+                QR sendiri.
+              </p>
+            </li>
+            <li>
+              <h3>Di pintu masuk</h3>
+              <p>
+                Petugas IRVITE memindai kode dengan HP. Jumlah orang yang datang dicatat saat itu
+                juga.
+              </p>
+            </li>
+            <li>
+              <h3>Sesudah acara</h3>
+              <p>Lihat siapa yang datang dan tidak datang. Daftarnya bisa disimpan dalam Excel.</p>
+            </li>
+          </ol>
+        </section>
+      </div>
 
       <ScenicSection variant="joglo">
         <div className="pub-scenic__split">
