@@ -162,7 +162,7 @@ export function HargaView({
                           )}
                         </div>
                         <ul className="pub-pkg-features">
-                          {card.features.map((f) => (
+                          {(card.features ?? []).map((f) => (
                             <li key={f}>{f}</li>
                           ))}
                         </ul>
@@ -197,7 +197,7 @@ export function HargaView({
                           )}
                         </div>
                         <ul className="pub-pkg-features">
-                          {item.features.map((f) => (
+                          {(item.features ?? []).map((f) => (
                             <li key={f}>{f}</li>
                           ))}
                         </ul>

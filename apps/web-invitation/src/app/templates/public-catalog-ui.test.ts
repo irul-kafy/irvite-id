@@ -64,9 +64,9 @@ test('Public Catalog UI & Landing Integration Contract', async (t) => {
   });
 
   await t.test('landing page consumes typed catalog registry and has no hardcoded TEMPLATES array', () => {
-    const pagePath = fs.existsSync(path.resolve(process.cwd(), 'src/app/page.tsx'))
-      ? path.resolve(process.cwd(), 'src/app/page.tsx')
-      : path.resolve(process.cwd(), 'apps/web-invitation/src/app/page.tsx');
+    const pagePath = fs.existsSync(path.resolve(process.cwd(), 'src/app/undangan/page.tsx'))
+      ? path.resolve(process.cwd(), 'src/app/undangan/page.tsx')
+      : path.resolve(process.cwd(), 'apps/web-invitation/src/app/undangan/page.tsx');
 
     const landingContent = fs.readFileSync(pagePath, 'utf8');
 
@@ -82,10 +82,10 @@ test('Public Catalog UI & Landing Integration Contract', async (t) => {
       'Landing page must not contain hardcoded TEMPLATES array'
     );
 
-    // Must have a link to /templates
+    // Must have a link to /design (Tahap 2 replaces /templates)
     assert.ok(
-      landingContent.includes('href="/templates"'),
-      'Landing page must include a link to /templates'
+      landingContent.includes('href="/design"'),
+      'Landing page must include a link to /design'
     );
   });
 
@@ -102,9 +102,9 @@ test('Public Catalog UI & Landing Integration Contract', async (t) => {
   });
 
   await t.test('landing page and public /templates page wire DB lifecycle fetch and fail closed', () => {
-    const landingPath = fs.existsSync(path.resolve(process.cwd(), 'src/app/page.tsx'))
-      ? path.resolve(process.cwd(), 'src/app/page.tsx')
-      : path.resolve(process.cwd(), 'apps/web-invitation/src/app/page.tsx');
+    const landingPath = fs.existsSync(path.resolve(process.cwd(), 'src/app/undangan/page.tsx'))
+      ? path.resolve(process.cwd(), 'src/app/undangan/page.tsx')
+      : path.resolve(process.cwd(), 'apps/web-invitation/src/app/undangan/page.tsx');
 
     const landingContent = fs.readFileSync(landingPath, 'utf8');
     assert.ok(landingContent.includes('fetchPublicTemplateAvailability'), 'Landing page must import and call fetchPublicTemplateAvailability');
