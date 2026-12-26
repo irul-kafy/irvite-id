@@ -636,7 +636,11 @@ export function validateAndNormalizeHeroShowcaseConfig(
   }
 
   if (obj.phones !== undefined) {
-    if (!obj.phones || typeof obj.phones !== 'object' || Array.isArray(obj.phones)) {
+    if (
+      !obj.phones ||
+      typeof obj.phones !== 'object' ||
+      Array.isArray(obj.phones)
+    ) {
       throw new BadRequestException('Format pengaturan 3 HP tidak valid.');
     }
     const p = obj.phones as Record<string, unknown>;
