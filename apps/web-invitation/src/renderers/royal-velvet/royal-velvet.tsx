@@ -416,15 +416,15 @@ export function RoyalVelvetRenderer({
         <div className={styles.coverCenterSeal}>
           {/* Top Chandeliers & Monogram */}
           <div className={styles.heroTopChandeliers}>
-            <BaroqueCornerSvg className="w-8 h-8 sm:w-10 sm:h-10 text-[#E5C88E]/40" />
-            <BaroqueCrestSvg className="w-8 h-8 sm:w-10 sm:h-10 text-[#F4DFB0]" />
-            <BaroqueCornerSvg className="w-8 h-8 sm:w-10 sm:h-10 text-[#E5C88E]/40" flipX />
+            <BaroqueCornerSvg className={styles.ornamentCorner} />
+            <BaroqueCrestSvg className={styles.ornamentCrest} />
+            <BaroqueCornerSvg className={styles.ornamentCorner} flipX />
           </div>
 
           <div className={styles.cameoPortraitWrap}>
             <div className={styles.cameoMandalaRing}>
-              <div className={`${styles.loopSpinSlow} w-44 h-44 sm:w-56 sm:h-56`}>
-                <svg viewBox="0 0 200 200" fill="none" className="w-full h-full text-[#E5C88E]/30">
+              <div className={`${styles.loopSpinSlow} ${styles.mandalaSpin}`}>
+                <svg viewBox="0 0 200 200" fill="none" className={styles.mandalaSvg}>
                   <circle cx="100" cy="100" r="94" stroke="currentColor" strokeWidth="1" strokeDasharray="6 4" />
                   <circle cx="100" cy="100" r="88" stroke="currentColor" strokeWidth="0.8" />
                 </svg>
@@ -494,9 +494,9 @@ export function RoyalVelvetRenderer({
           <div className={styles.heroOrnateBorder} />
 
           <div className={styles.heroTopChandeliers}>
-            <BaroqueCornerSvg className="w-8 h-8 sm:w-10 sm:h-10 text-[#E5C88E]/40" />
-            <BaroqueCrestSvg className="w-8 h-8 sm:w-10 sm:h-10 text-[#F4DFB0]" />
-            <BaroqueCornerSvg className="w-8 h-8 sm:w-10 sm:h-10 text-[#E5C88E]/40" flipX />
+            <BaroqueCornerSvg className={styles.ornamentCorner} />
+            <BaroqueCrestSvg className={styles.ornamentCrest} />
+            <BaroqueCornerSvg className={styles.ornamentCorner} flipX />
           </div>
 
           <div className={styles.heroCenterPiece}>
@@ -512,10 +512,10 @@ export function RoyalVelvetRenderer({
               <span>{formatTanggalIndo(primaryCeremonyDate)}</span>
             </div>
 
-            <div className="mt-8 flex flex-col items-center">
+            <div className={styles.scrollCueWrap}>
               <div className={styles.scrollCueBadge}>
                 <span>Gulir ke Bawah</span>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="animate-bounce">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={styles.scrollCueArrow}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
                 </svg>
               </div>
@@ -529,14 +529,14 @@ export function RoyalVelvetRenderer({
         <section id="sec-quote" className={styles.irviteSection}>
           <div className={styles.containerShell} style={{ maxWidth: '680px', textAlign: 'center' }}>
             <div className={`${styles.revealItem} ${styles.isShown}`}>
-              <BaroqueDividerSvg className="w-48 h-6 mx-auto mb-6 text-[#E5C88E]/60" />
-              <p className="font-serif italic text-lg sm:text-xl text-[#F9F4EC] leading-relaxed mb-6">
+              <BaroqueDividerSvg className={styles.dividerAbove} />
+              <p className={styles.quoteText}>
                 {content.quote}
               </p>
-              <span className="text-xs uppercase tracking-[0.24em] text-[#E5C88E] font-semibold">
+              <span className={styles.quoteSource}>
                 {content.prayerSource}
               </span>
-              <BaroqueDividerSvg className="w-48 h-6 mx-auto mt-6 text-[#E5C88E]/60" />
+              <BaroqueDividerSvg className={styles.dividerBelow} />
             </div>
           </div>
         </section>
@@ -554,7 +554,7 @@ export function RoyalVelvetRenderer({
 
             <div className={styles.coupleGrid}>
               {/* The Bride */}
-              <article className={`${styles.baroqueCard} text-center`}>
+              <article className={`${styles.baroqueCard} ${styles.textCenter}`}>
                 <div className={styles.royalDomeFrame}>
                   <div className={styles.royalDomeInner}>
                     <img
@@ -578,7 +578,7 @@ export function RoyalVelvetRenderer({
                 {content.partnerOneFamily && (
                   <>
                     <div className={styles.goldDividerLine} />
-                    <p className="text-sm text-[#D2C2B0] leading-relaxed">
+                    <p className={styles.mutedText}>
                       {content.partnerOneFamily}
                     </p>
                   </>
@@ -586,7 +586,7 @@ export function RoyalVelvetRenderer({
               </article>
 
               {/* The Groom */}
-              <article className={`${styles.baroqueCard} text-center`}>
+              <article className={`${styles.baroqueCard} ${styles.textCenter}`}>
                 <div className={styles.royalDomeFrame}>
                   <div className={styles.royalDomeInner}>
                     <img
@@ -610,7 +610,7 @@ export function RoyalVelvetRenderer({
                 {content.partnerTwoFamily && (
                   <>
                     <div className={styles.goldDividerLine} />
-                    <p className="text-sm text-[#D2C2B0] leading-relaxed">
+                    <p className={styles.mutedText}>
                       {content.partnerTwoFamily}
                     </p>
                   </>
@@ -657,10 +657,10 @@ export function RoyalVelvetRenderer({
                   {content.stories.map((item, idx) => (
                     <article key={idx} className={styles.storyStepCard}>
                       <span className={styles.storyYearPill}>{item.year}</span>
-                      <h3 className="font-serif text-xl font-bold text-white mb-1.5">
+                      <h3 className={styles.storyStepTitle}>
                         {item.title}
                       </h3>
-                      <p className="text-sm text-[#D2C2B0] leading-relaxed">
+                      <p className={styles.mutedText}>
                         {item.description}
                       </p>
                     </article>
@@ -697,29 +697,29 @@ export function RoyalVelvetRenderer({
             {/* Kartu Sesi Acara (Akad & Resepsi) */}
             <div className={styles.coupleGrid}>
               {content.ceremonies.map((cer, idx) => (
-                <article key={idx} className={`${styles.baroqueCard} flex flex-col justify-between text-center`}>
+                <article key={idx} className={`${styles.baroqueCard} ${styles.ceremonyCard}`}>
                   <div>
                     <span className={styles.sectionEyebrow}>
                       {idx === 0 ? 'Sesi Utama' : 'Sesi Resepsi'}
                     </span>
-                    <h3 className="font-serif text-2xl sm:text-3xl font-bold text-[#F4DFB0] mb-3">
+                    <h3 className={styles.ceremonyTitle}>
                       {cer.title}
                     </h3>
                     <div className={styles.goldDividerLine} />
-                    <p className="font-semibold text-base text-white mb-1">
+                    <p className={styles.ceremonyDate}>
                       {formatTanggalIndo(cer.startDateTime)}
                     </p>
-                    <p className="text-sm text-[#E5C88E] mb-5">
+                    <p className={styles.ceremonyTime}>
                       {cer.dateOnly ? '' : formatJamIndo(cer.startDateTime)}
                     </p>
 
                     {(cer.venue || cer.address) && (
-                      <div className="bg-[#14080B]/65 border border-[#E5C88E]/30 rounded-xl p-4 mb-6">
-                        <p className="font-serif text-lg font-bold text-white mb-1">
+                      <div className={styles.venueBox}>
+                        <p className={styles.venueName}>
                           {cer.venue}
                         </p>
                         {cer.address && (
-                          <p className="text-xs sm:text-sm text-[#D2C2B0] leading-relaxed">
+                          <p className={styles.venueAddress}>
                             {cer.address}
                           </p>
                         )}
@@ -727,7 +727,7 @@ export function RoyalVelvetRenderer({
                     )}
                   </div>
 
-                  <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mt-4">
+                  <div className={styles.ceremonyActions}>
                     {cer.mapsUrl && (
                       <a
                         href={cer.mapsUrl}
@@ -825,18 +825,18 @@ export function RoyalVelvetRenderer({
                   }
                 >
                   {content.giftAccounts.map((acc, idx) => (
-                    <article key={idx} className={`${styles.baroqueCard} text-left flex flex-col justify-between`}>
+                    <article key={idx} className={`${styles.baroqueCard} ${styles.accountCard}`}>
                       <div>
-                        <span className="font-serif inline-block px-3 py-1 rounded-lg bg-[#E5C88E]/15 border border-[#E5C88E]/30 text-[#F4DFB0] font-bold text-lg mb-3">
+                        <span className={styles.bankBadge}>
                           {acc.bankName}
                         </span>
-                        <p className="text-xs uppercase tracking-wider text-[#D2C2B0] mb-1">
+                        <p className={styles.accountLabel}>
                           Nomor Rekening
                         </p>
-                        <p className="font-mono text-2xl font-bold text-white tracking-wider mb-2">
+                        <p className={styles.accountNumber}>
                           {acc.accountNumber}
                         </p>
-                        <p className="text-sm text-[#E5C88E] mb-5">
+                        <p className={styles.accountHolder}>
                           a.n. {acc.accountHolder}
                         </p>
                       </div>
@@ -874,14 +874,14 @@ export function RoyalVelvetRenderer({
            ========================================================================= */}
         <section id="sec-wishes" className={styles.irviteSection}>
           <div className={styles.containerShell} style={{ maxWidth: '680px' }}>
-            <div className={`${styles.revealItem} ${styles.isShown} text-center`}>
+            <div className={`${styles.revealItem} ${styles.isShown} ${styles.textCenter}`}>
               <span className={styles.sectionEyebrow}>Royal Wishes &amp; Blessings</span>
               <h2 className={styles.sectionHeading}>Untaian Doa &amp; Pesan Restu</h2>
               <p className={styles.sectionSubtitle}>
                 Tuliskan doa tulus dan ucapan selamat penuh berkah untuk mengiringi
                 langkah mulia kedua mempelai.
               </p>
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E5C88E]/15 border border-[#E5C88E]/30 text-[#E5C88E] text-xs font-semibold mt-3">
+              <div className={styles.wishesCount}>
                 <span>{wishes.length} Doa Restu Masuk</span>
               </div>
             </div>
@@ -892,9 +892,9 @@ export function RoyalVelvetRenderer({
               className={`${styles.baroqueCard} ${styles.wishesFormCard}`}
             >
               <div className={styles.formFieldGroup}>
-                <div className="flex justify-between items-baseline mb-1">
+                <div className={styles.formFieldHeader}>
                   <label className={styles.formLabel}>Nama Anda / Tamu Kehormatan</label>
-                  <span className="text-[10px] text-[#D2C2B0]/80">{formName.length}/120</span>
+                  <span className={styles.formCounter}>{formName.length}/120</span>
                 </div>
                 <input
                   type="text"
@@ -908,9 +908,9 @@ export function RoyalVelvetRenderer({
               </div>
 
               <div className={styles.formFieldGroup}>
-                <div className="flex justify-between items-baseline mb-1">
+                <div className={styles.formFieldHeader}>
                   <label className={styles.formLabel}>Untaian Doa &amp; Pesan Restu</label>
-                  <span className="text-[10px] text-[#D2C2B0]/80">{formMsg.length}/500</span>
+                  <span className={styles.formCounter}>{formMsg.length}/500</span>
                 </div>
                 <textarea
                   className={styles.formControl}
@@ -940,26 +940,26 @@ export function RoyalVelvetRenderer({
               {wishes.length > 0 ? (
                 wishes.map((w, idx) => (
                   <div key={idx} className={styles.wishEntry}>
-                    <div className="flex items-center gap-3 mb-2">
+                    <div className={styles.wishHeader}>
                       <div className={styles.wishAvatar}>
                         <span>{w.name.charAt(0).toUpperCase()}</span>
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <strong className="font-serif text-base text-[#F4DFB0] block truncate">
+                      <div className={styles.wishIdentity}>
+                        <strong className={styles.wishName}>
                           {w.name}
                         </strong>
-                        <span className="text-[10px] text-[#D2C2B0]">{w.createdAt}</span>
+                        <span className={styles.wishTime}>{w.createdAt}</span>
                       </div>
                     </div>
-                    <p className="text-xs sm:text-sm text-[#F9F4EC] leading-relaxed pl-11">
+                    <p className={styles.wishMessage}>
                       {w.message}
                     </p>
                   </div>
                 ))
               ) : (
-                <div className="text-center py-10 px-4 rounded-xl border border-dashed border-[#E5C88E]/30 bg-[#14080B]/60 text-[#D2C2B0]">
-                  <strong className="block text-sm text-[#F4DFB0] mb-1">Belum Ada Untaian Doa</strong>
-                  <p className="text-xs max-w-xs mx-auto">Jadilah yang pertama menitipkan doa dan ucapan restu bagi kedua mempelai.</p>
+                <div className={styles.wishesEmpty}>
+                  <strong className={styles.wishesEmptyTitle}>Belum Ada Untaian Doa</strong>
+                  <p className={styles.wishesEmptyText}>Jadilah yang pertama menitipkan doa dan ucapan restu bagi kedua mempelai.</p>
                 </div>
               )}
             </div>
@@ -972,7 +972,7 @@ export function RoyalVelvetRenderer({
         {showRsvpAndQr && (
           <section id="sec-rsvp" className={styles.irviteSection}>
             <div className={styles.containerShell} style={{ maxWidth: '820px' }}>
-              <div className={`${styles.revealItem} ${styles.isShown} text-center`}>
+              <div className={`${styles.revealItem} ${styles.isShown} ${styles.textCenter}`}>
                 <span className={styles.sectionEyebrow}>Guest Attendance &amp; Check-in</span>
                 <h2 className={styles.sectionHeading}>Konfirmasi Kehadiran &amp; QR Akses</h2>
                 <p className={styles.sectionSubtitle}>
@@ -1032,15 +1032,15 @@ export function RoyalVelvetRenderer({
               </div>
             </div>
 
-            <p className="font-serif italic text-base sm:text-lg text-[#F9F4EC] leading-relaxed mb-6">
+            <p className={styles.closingMessage}>
               {content.closingMessage}
             </p>
 
             <span className={styles.sectionEyebrow}>Kami Yang Berbahagia</span>
-            <h2 className="font-serif text-3xl sm:text-4xl font-bold text-[#F4DFB0] mb-2">
+            <h2 className={styles.closingNames}>
               {content.partnerOneName} &amp; {content.partnerTwoName}
             </h2>
-            <p className="text-xs text-[#D2C2B0] tracking-widest uppercase">
+            <p className={styles.closingFamily}>
               Beserta Keluarga Besar Kedua Mempelai
             </p>
           </div>
@@ -1061,7 +1061,7 @@ export function RoyalVelvetRenderer({
             className={`${styles.bottomNavBtn} ${activeNav === 'sec-cover' ? styles.isActive : ''}`}
             onClick={() => scrollToSection('sec-cover')}
           >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="mb-0.5">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={styles.bottomNavIcon}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M3 12l9-9 9 9M5 10v10a1 1 0 001 1h12a1 1 0 001-1V10" />
             </svg>
             <span>Cover</span>
@@ -1072,7 +1072,7 @@ export function RoyalVelvetRenderer({
             className={`${styles.bottomNavBtn} ${activeNav === 'sec-couple' ? styles.isActive : ''}`}
             onClick={() => scrollToSection('sec-couple')}
           >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="mb-0.5">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={styles.bottomNavIcon}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
             </svg>
             <span>Mempelai</span>
@@ -1083,7 +1083,7 @@ export function RoyalVelvetRenderer({
             className={`${styles.bottomNavBtn} ${activeNav === 'sec-event' ? styles.isActive : ''}`}
             onClick={() => scrollToSection('sec-event')}
           >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="mb-0.5">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={styles.bottomNavIcon}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
             </svg>
             <span>Acara</span>
@@ -1094,7 +1094,7 @@ export function RoyalVelvetRenderer({
             className={`${styles.bottomNavBtn} ${activeNav === 'sec-gallery' ? styles.isActive : ''}`}
             onClick={() => scrollToSection(media.galleryPhotos.length > 0 ? 'sec-gallery' : 'sec-story')}
           >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="mb-0.5">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={styles.bottomNavIcon}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
             </svg>
             <span>Galeri</span>
@@ -1105,7 +1105,7 @@ export function RoyalVelvetRenderer({
             className={`${styles.bottomNavBtn} ${activeNav === 'sec-wishes' ? styles.isActive : ''}`}
             onClick={() => scrollToSection('sec-wishes')}
           >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="mb-0.5">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={styles.bottomNavIcon}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
             </svg>
             <span>Doa Restu</span>
@@ -1117,7 +1117,7 @@ export function RoyalVelvetRenderer({
               className={`${styles.bottomNavBtn} ${activeNav === 'sec-rsvp' ? styles.isActive : ''}`}
               onClick={() => scrollToSection('sec-rsvp')}
             >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="mb-0.5">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={styles.bottomNavIcon}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
               <span>RSVP</span>
@@ -1139,15 +1139,15 @@ export function RoyalVelvetRenderer({
             <img
               src={lightboxData.src}
               alt={lightboxData.caption}
-              className="w-full max-h-[75vh] object-contain"
+              className={styles.lightboxPhoto}
             />
-            <div className="p-4 bg-[#230D13] flex items-center justify-between">
-              <span className="text-sm font-medium text-[#F4DFB0]">
+            <div className={styles.lightboxBar}>
+              <span className={styles.lightboxCaption}>
                 {lightboxData.caption}
               </span>
               <button
                 type="button"
-                className="text-xs uppercase tracking-wider text-[#D2C2B0] hover:text-white px-3 py-1 rounded-md border border-[#E5C88E]/40"
+                className={styles.lightboxClose}
                 onClick={() => setLightboxData(null)}
               >
                 Tutup ✕
