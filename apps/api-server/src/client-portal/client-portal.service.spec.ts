@@ -1000,4 +1000,136 @@ describe('ClientPortalService', () => {
       });
     });
   });
+
+  describe('PortalAccess discriminated access (key vs client)', () => {
+    const ownedEvent = {
+      ...mockEvent,
+      clientAccountId: 'client-1',
+    };
+
+    it('rejects empty or missing key via { kind: "key" }', async () => {
+      prisma.event.findUnique.mockResolvedValue(ownedEvent);
+
+      await expect(
+        service.validateAccess(ownedEvent.id, { kind: 'key', key: '' }),
+      ).rejects.toThrow(UnauthorizedException);
+      await expect(
+        service.validateAccess(ownedEvent.id, { kind: 'key', key: undefined }),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('rejects key access when clientPortalEnabled is false', async () => {
+      prisma.event.findUnique.mockResolvedValue({
+        ...ownedEvent,
+        content: { clientKey: storedClientKey, clientPortalEnabled: false },
+      });
+
+      await expect(
+        service.validateAccess(ownedEvent.id, {
+          kind: 'key',
+          key: storedClientKey,
+        }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('allows signed-in owner via { kind: "client" } even when clientPortalEnabled is false', async () => {
+      prisma.event.findUnique.mockResolvedValue({
+        ...ownedEvent,
+        content: { clientKey: storedClientKey, clientPortalEnabled: false },
+      });
+
+      const result = await service.validateAccess(ownedEvent.id, {
+        kind: 'client',
+        clientId: 'client-1',
+      });
+
+      expect(result.event.id).toBe(ownedEvent.id);
+      expect(result.validKey).toBe('');
+    });
+
+    it('returns 404 NotFoundException when client does not own the event', async () => {
+      prisma.event.findUnique.mockResolvedValue(ownedEvent);
+
+      await expect(
+        service.validateAccess(ownedEvent.id, {
+          kind: 'client',
+          clientId: 'client-other',
+        }),
+      ).rejects.toThrow(NotFoundException);
+
+      prisma.event.findUnique.mockResolvedValue({
+        ...ownedEvent,
+        clientAccountId: null,
+      });
+
+      await expect(
+        service.validateAccess(ownedEvent.id, {
+          kind: 'client',
+          clientId: 'client-1',
+        }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('omits clientKey from getPortalData response when accessed by signed-in client', async () => {
+      prisma.event.findUnique.mockResolvedValue(ownedEvent);
+      prisma.guest.findMany.mockResolvedValue([]);
+      prisma.wish.count.mockResolvedValue(0);
+      prisma.wish.findMany.mockResolvedValue([]);
+
+      const data = await service.getPortalData(ownedEvent.id, {
+        kind: 'client',
+        clientId: 'client-1',
+      });
+
+      expect(data.event).not.toHaveProperty('clientKey');
+      expect(JSON.stringify(data)).not.toContain(storedClientKey);
+    });
+
+    it('enforces 50-guest trial quota and rejects archived/expired events for signed-in client addGuest', async () => {
+      const trialEvent = {
+        ...ownedEvent,
+        status: 'DRAFT',
+        description: '[PENGAJUAN KLIEN]',
+      };
+      prisma.event.findUnique.mockResolvedValue(trialEvent);
+      prisma.guest.count.mockResolvedValue(50);
+
+      await expect(
+        service.addGuest(
+          trialEvent.id,
+          { kind: 'client', clientId: 'client-1' },
+          { name: 'Tamu ke-51' },
+        ),
+      ).rejects.toThrow(/50 tamu/);
+
+      prisma.event.findUnique.mockResolvedValue({
+        ...ownedEvent,
+        status: 'ARCHIVED',
+      });
+      prisma.guest.count.mockResolvedValue(0);
+
+      await expect(
+        service.addGuest(
+          ownedEvent.id,
+          { kind: 'client', clientId: 'client-1' },
+          { name: 'Tamu Baru' },
+        ),
+      ).rejects.toThrow(ConflictException);
+
+      prisma.event.findUnique.mockResolvedValue({
+        ...ownedEvent,
+        status: 'PUBLISHED',
+        eventDate: new Date('2020-01-01T00:00:00.000Z'),
+        activeUntil: new Date('2020-02-01T00:00:00.000Z'),
+      });
+
+      await expect(
+        service.addGuest(
+          ownedEvent.id,
+          { kind: 'client', clientId: 'client-1' },
+          { name: 'Tamu Expired' },
+        ),
+      ).rejects.toThrow(ConflictException);
+    });
+  });
 });
