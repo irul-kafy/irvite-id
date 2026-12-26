@@ -4,7 +4,12 @@ import { GuestsImportService } from './guests-import.service';
 import { PrismaService } from '../database/prisma.service';
 import { InvitationsService } from '../invitations/invitations.service';
 import { Role, Prisma } from 'database';
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
+import { CLIENT_ACTOR } from '../events/event-access';
 import * as ExcelJS from 'exceljs';
 
 describe('GuestsImportService', () => {
@@ -811,6 +816,143 @@ describe('GuestsImportService', () => {
       // Verify single quote was prepended
       const cellVal = ws.getRow(2).getCell(2).value;
       expect(cellVal).toBe("'=SUM(1,2)");
+    });
+  });
+
+  describe('CLIENT_ACTOR import access', () => {
+    it('scopes previewFile and confirmImport by clientAccountId and returns 404 for another client', async () => {
+      mockPrisma.event.findFirst.mockResolvedValueOnce(null);
+
+      await expect(
+        service.previewFile(
+          'ev-other',
+          'client-1',
+          CLIENT_ACTOR,
+          Buffer.from('Nama Tamu\nBudi'),
+          'tamu.csv',
+        ),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(mockPrisma.event.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'ev-other', clientAccountId: 'client-1' },
+        }),
+      );
+
+      mockPrisma.event.findFirst.mockResolvedValueOnce(null);
+      await expect(
+        service.confirmImport('ev-other', 'client-1', CLIENT_ACTOR, {
+          rows: [{ sourceRow: 2, name: 'Budi' }],
+        }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('allows previewFile for the owning client on a writable event', async () => {
+      mockPrisma.event.findFirst.mockResolvedValue({
+        id: 'ev-1',
+        status: 'DRAFT',
+        description: '[PENGAJUAN KLIEN]',
+        clientAccountId: 'client-1',
+        eventDate: new Date(Date.now() + 86400_000 * 30),
+        activeUntil: null,
+      });
+      mockPrisma.guest.findMany.mockResolvedValue([]);
+
+      const preview = await service.previewFile(
+        'ev-1',
+        'client-1',
+        CLIENT_ACTOR,
+        Buffer.from('Nama Tamu\nBudi'),
+        'tamu.csv',
+      );
+      expect(preview.totalRows).toBe(1);
+      expect(preview.validRows).toBe(1);
+    });
+
+    it('rejects previewFile and confirmImport when event is ARCHIVED or expired (Koreksi #4)', async () => {
+      const archived = {
+        id: 'ev-1',
+        status: 'ARCHIVED',
+        description: '[PENGAJUAN KLIEN]',
+        clientAccountId: 'client-1',
+        eventDate: new Date(Date.now() + 86400_000 * 30),
+        activeUntil: null,
+      };
+      mockPrisma.event.findFirst.mockResolvedValue(archived);
+
+      await expect(
+        service.previewFile(
+          'ev-1',
+          'client-1',
+          CLIENT_ACTOR,
+          Buffer.from('Nama Tamu\nBudi'),
+          'tamu.csv',
+        ),
+      ).rejects.toThrow(ConflictException);
+
+      await expect(
+        service.confirmImport('ev-1', 'client-1', CLIENT_ACTOR, {
+          rows: [{ sourceRow: 2, name: 'Budi' }],
+        }),
+      ).rejects.toThrow(ConflictException);
+
+      const expired = {
+        id: 'ev-1',
+        status: 'PUBLISHED',
+        description: '[PENGAJUAN KLIEN]',
+        clientAccountId: 'client-1',
+        eventDate: new Date('2020-01-01T00:00:00.000Z'),
+        activeUntil: new Date('2020-02-01T00:00:00.000Z'),
+      };
+      mockPrisma.event.findFirst.mockResolvedValue(expired);
+
+      await expect(
+        service.previewFile(
+          'ev-1',
+          'client-1',
+          CLIENT_ACTOR,
+          Buffer.from('Nama Tamu\nBudi'),
+          'tamu.csv',
+        ),
+      ).rejects.toThrow(ConflictException);
+
+      await expect(
+        service.confirmImport('ev-1', 'client-1', CLIENT_ACTOR, {
+          rows: [{ sourceRow: 2, name: 'Budi' }],
+        }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('rejects whole import when client trial 50-guest quota would be exceeded', async () => {
+      mockPrisma.event.findFirst.mockResolvedValue({
+        id: 'ev-1',
+        status: 'DRAFT',
+        description: '[PENGAJUAN KLIEN]',
+        clientAccountId: 'client-1',
+        eventDate: new Date(Date.now() + 86400_000 * 30),
+        activeUntil: null,
+      });
+      mockPrisma.order.findUnique.mockResolvedValue(null);
+      mockPrisma.guest.findMany.mockResolvedValue(
+        Array.from({ length: 49 }, (_, i) => ({
+          id: `g-${i}`,
+          name: `Tamu ${i}`,
+          phoneNumber: null,
+          email: null,
+          category: 'REGULAR',
+          isWalkIn: false,
+        })),
+      );
+
+      await expect(
+        service.confirmImport('ev-1', 'client-1', CLIENT_ACTOR, {
+          rows: [
+            { sourceRow: 2, name: 'Tamu 50' },
+            { sourceRow: 3, name: 'Tamu 51' },
+          ],
+        }),
+      ).rejects.toThrow(/50 tamu/);
+      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
     });
   });
 });

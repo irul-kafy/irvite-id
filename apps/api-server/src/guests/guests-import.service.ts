@@ -3,6 +3,7 @@ import {
   NotFoundException,
   BadRequestException,
   ForbiddenException,
+  ConflictException,
   Logger,
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
@@ -24,7 +25,13 @@ import {
 } from './utils/guest-category';
 import { ConfirmImportDto } from './dto/confirm-import.dto';
 import { ImportReportDto } from './dto/import-report.dto';
-import { eventScope, resolveEventGuestLimit } from '../events/event-access';
+import {
+  ActorRole,
+  CLIENT_ACTOR,
+  eventScope,
+  isReadOnly,
+  resolveEventGuestLimit,
+} from '../events/event-access';
 import {
   countQuotaGuestsLocked,
   GUEST_WRITE_TX_OPTIONS,
@@ -99,7 +106,8 @@ export class GuestsImportService {
   async assertEventAccessible(
     eventId: string,
     currentUserId: string,
-    role: Role,
+    role: ActorRole,
+    options?: { writable?: boolean },
   ) {
     if (role === Role.STAFF) {
       throw new ForbiddenException(
@@ -114,11 +122,20 @@ export class GuestsImportService {
         status: true,
         description: true,
         clientAccountId: true,
+        eventDate: true,
+        activeUntil: true,
       },
     });
 
     if (!event) {
       throw new NotFoundException('Event not found');
+    }
+    if (options?.writable && role === CLIENT_ACTOR && isReadOnly(event)) {
+      throw new ConflictException(
+        event.status === 'ARCHIVED'
+          ? 'Acara telah diarsipkan dan tidak dapat menerima perubahan data.'
+          : 'Masa aktif undangan acara telah berakhir dan tidak dapat diubah.',
+      );
     }
     return event;
   }
@@ -142,11 +159,13 @@ export class GuestsImportService {
   async previewFile(
     eventId: string,
     currentUserId: string,
-    role: Role,
+    role: ActorRole,
     fileBuffer: Buffer,
     fileName: string,
   ): Promise<PreviewResult> {
-    await this.assertEventAccessible(eventId, currentUserId, role);
+    await this.assertEventAccessible(eventId, currentUserId, role, {
+      writable: true,
+    });
 
     const lowerName = fileName.toLowerCase();
     let fileType: 'xlsx' | 'csv' = 'xlsx';
@@ -223,10 +242,12 @@ export class GuestsImportService {
   async previewSheets(
     eventId: string,
     currentUserId: string,
-    role: Role,
+    role: ActorRole,
     sheetUrl: string,
   ): Promise<PreviewResult> {
-    await this.assertEventAccessible(eventId, currentUserId, role);
+    await this.assertEventAccessible(eventId, currentUserId, role, {
+      writable: true,
+    });
 
     const csvBuffer = await fetchGoogleSheetCsv(sheetUrl);
     const parsed = await parseSpreadsheetBuffer(csvBuffer, 'csv');
@@ -292,7 +313,7 @@ export class GuestsImportService {
   async confirmImport(
     eventId: string,
     currentUserId: string,
-    role: Role,
+    role: ActorRole,
     dto: ConfirmImportDto,
   ): Promise<{
     totalProcessed: number;
@@ -306,6 +327,7 @@ export class GuestsImportService {
       eventId,
       currentUserId,
       role,
+      { writable: true },
     );
 
     if (!dto.rows || dto.rows.length === 0) {

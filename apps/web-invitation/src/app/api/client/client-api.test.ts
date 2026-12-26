@@ -94,6 +94,40 @@ describe('/api/client', () => {
     assert.equal(res.cookies.get('irvite_client')?.value, '1');
     assert.equal(res.cookies.get('irvite_client')?.httpOnly, undefined);
   });
+
+  it('forwards binary XLSX downloads untouched with content headers', async () => {
+    const xlsxBytes = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x00, 0xff]);
+    const xlsxType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    globalThis.fetch = (async () =>
+      new Response(xlsxBytes, {
+        status: 200,
+        headers: {
+          'content-type': xlsxType,
+          'content-disposition': 'attachment; filename="template_data_tamu.xlsx"',
+        },
+      })) as typeof fetch;
+
+    const res = await list(
+      ['events', 'ev-1', 'guests', 'import', 'template'],
+      req('/api/client/events/ev-1/guests/import/template'),
+    );
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('content-type'), xlsxType);
+    assert.equal(res.headers.get('content-disposition'), 'attachment; filename="template_data_tamu.xlsx"');
+    assert.match(res.headers.get('cache-control') ?? '', /no-store/);
+    assert.deepEqual(new Uint8Array(await res.arrayBuffer()), xlsxBytes);
+  });
+
+  it('still clears session cookies on 401 for download endpoints', async () => {
+    apiAnswers(401, { message: 'expired' });
+    const res = await list(
+      ['events', 'ev-1', 'guests', 'export'],
+      req('/api/client/events/ev-1/guests/export?format=xlsx'),
+    );
+    assert.equal(res.status, 401);
+    assert.equal(res.cookies.get('irvite_client_token')?.value, '');
+    assert.equal(res.cookies.get('irvite_client')?.value, '');
+  });
 });
 
 describe('fetchAsClient', () => {

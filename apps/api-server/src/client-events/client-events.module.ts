@@ -3,6 +3,7 @@ import { ClientAuthModule } from '../client-auth/client-auth.module';
 import { ClientPortalModule } from '../client-portal/client-portal.module';
 import { DatabaseModule } from '../database/database.module';
 import { EventsModule } from '../events/events.module';
+import { GuestsModule } from '../guests/guests.module';
 import { MediaModule } from '../media/media.module';
 import { ClientEventActivationService } from './client-event-activation.service';
 import { ClientEventEditorService } from './client-event-editor.service';
@@ -18,6 +19,7 @@ import { ClientEventsService } from './client-events.service';
     ClientAuthModule,
     ClientPortalModule,
     EventsModule,
+    GuestsModule,
     MediaModule,
   ],
   controllers: [

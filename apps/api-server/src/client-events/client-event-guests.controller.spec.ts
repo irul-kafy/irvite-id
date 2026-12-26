@@ -11,6 +11,9 @@ import { clientRoutesOf } from '../../test/client-routes';
 import { ActivityLogsService } from '../activity-logs/activity-logs.service';
 import { ClientAuthService } from '../client-auth/client-auth.service';
 import { ClientPortalService } from '../client-portal/client-portal.service';
+import { CLIENT_ACTOR } from '../events/event-access';
+import { GuestsImportService } from '../guests/guests-import.service';
+import { GuestsService } from '../guests/guests.service';
 import { ClientEventGuestsController } from './client-event-guests.controller';
 
 const EVENT = '11111111-1111-4111-8111-111111111111';
@@ -28,6 +31,20 @@ describe('client/events guest & wish routes', () => {
     deleteGuest: jest.fn().mockResolvedValue({ success: true, id: GUEST }),
     setGuestWaStatus: jest.fn().mockResolvedValue({ success: true, guestId: GUEST, isWaSent: true }),
     deleteWish: jest.fn().mockResolvedValue({ success: true }),
+  };
+  const guestsImportService = {
+    previewFile: jest.fn().mockResolvedValue({ totalRows: 1, validRows: 1, rows: [] }),
+    confirmImport: jest.fn().mockResolvedValue({ importedCount: 1, failedCount: 0, results: [] }),
+    assertEventAccessible: jest.fn().mockResolvedValue({ id: EVENT }),
+    getTemplateBuffer: jest.fn().mockResolvedValue(Buffer.from('xlsx-template')),
+  };
+  const guestsService = {
+    exportGuests: jest.fn().mockResolvedValue({
+      buffer: Buffer.from('xlsx-export'),
+      filename: 'data_tamu.xlsx',
+      contentType:
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    }),
   };
 
   const resolveSession = (token?: string) =>
@@ -53,6 +70,8 @@ describe('client/events guest & wish routes', () => {
       controllers: [ClientEventGuestsController],
       providers: [
         provide(ClientPortalService, portalService),
+        provide(GuestsImportService, guestsImportService),
+        provide(GuestsService, guestsService),
         provide(ActivityLogsService, { record }),
         provide(ClientAuthService, { resolveSession }),
       ],
@@ -209,5 +228,85 @@ describe('client/events guest & wish routes', () => {
     await send('patch', `/${EVENT}/guests/${GUEST}`)
       .send({ name: 'Budi', status: 'PUBLISHED' })
       .expect(400);
+  });
+
+  it('previews an imported guest file for the signed-in owner', async () => {
+    await send('post', `/${EVENT}/guests/import/file/preview`).expect(400);
+
+    await send('post', `/${EVENT}/guests/import/file/preview`)
+      .attach('file', Buffer.from('Nama Tamu\nBudi'), 'tamu.csv')
+      .expect(201);
+    expect(guestsImportService.previewFile).toHaveBeenCalledWith(
+      EVENT,
+      'client-1',
+      CLIENT_ACTOR,
+      expect.any(Buffer),
+      'tamu.csv',
+    );
+  });
+
+  it('confirms a guest import and records activity', async () => {
+    await send('post', `/${EVENT}/guests/import/confirm`)
+      .send({ rows: [{ sourceRow: 2, name: 'Budi' }] })
+      .expect(201);
+    expect(guestsImportService.confirmImport).toHaveBeenCalledWith(
+      EVENT,
+      'client-1',
+      CLIENT_ACTOR,
+      { rows: [{ sourceRow: 2, name: 'Budi' }] },
+    );
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'CLIENT_GUESTS_IMPORTED',
+        eventId: EVENT,
+      }),
+    );
+  });
+
+  it('downloads the XLSX import template with binary headers and no-store', async () => {
+    const res = await send('get', `/${EVENT}/guests/import/template`)
+      .buffer(true)
+      .parse((r, cb) => {
+        const chunks: Buffer[] = [];
+        r.on('data', (c: Buffer) => chunks.push(c));
+        r.on('end', () => cb(null, Buffer.concat(chunks)));
+      })
+      .expect(200)
+      .expect(
+        'Content-Type',
+        /application\/vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet/,
+      )
+      .expect('Content-Disposition', /template_data_tamu\.xlsx/)
+      .expect('Cache-Control', 'no-store');
+    expect(guestsImportService.assertEventAccessible).toHaveBeenCalledWith(
+      EVENT,
+      'client-1',
+      CLIENT_ACTOR,
+    );
+    expect((res.body as Buffer).toString()).toBe('xlsx-template');
+  });
+
+  it('exports guests as XLSX with binary headers and no-store', async () => {
+    const res = await send('get', `/${EVENT}/guests/export?format=xlsx`)
+      .buffer(true)
+      .parse((r, cb) => {
+        const chunks: Buffer[] = [];
+        r.on('data', (c: Buffer) => chunks.push(c));
+        r.on('end', () => cb(null, Buffer.concat(chunks)));
+      })
+      .expect(200)
+      .expect(
+        'Content-Type',
+        /application\/vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet/,
+      )
+      .expect('Content-Disposition', /data_tamu\.xlsx/)
+      .expect('Cache-Control', 'no-store');
+    expect(guestsService.exportGuests).toHaveBeenCalledWith(
+      EVENT,
+      'client-1',
+      CLIENT_ACTOR,
+      expect.objectContaining({ format: 'xlsx' }),
+    );
+    expect((res.body as Buffer).toString()).toBe('xlsx-export');
   });
 });
