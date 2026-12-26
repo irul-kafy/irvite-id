@@ -52,11 +52,9 @@ export function SharePanel({ event, origin }: { event: PortalEvent; origin: stri
         <p>
           {event.readOnly
             ? 'Masa aktif sudah habis, jadi link tidak bisa dibuka tamu lagi.'
-            : event.status === 'ARCHIVED'
-              ? 'Undangan ini diarsipkan, jadi link tidak bisa dibuka tamu.'
-              : event.isActivated
-                ? 'Pembayaran sudah diterima. Link bisa dibagikan setelah admin menerbitkan undangan.'
-                : 'Link bisa dibagikan setelah undangan aktif. Sebelum itu, hanya Anda yang bisa melihatnya.'}
+            : event.isActivated
+              ? 'Pembayaran sudah diterima. Link bisa dibagikan setelah admin menerbitkan undangan.'
+              : 'Link bisa dibagikan setelah undangan aktif. Sebelum itu, hanya Anda yang bisa melihatnya.'}
         </p>
       )}
     </section>
