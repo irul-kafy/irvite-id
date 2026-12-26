@@ -1134,3 +1134,425 @@
   transform: translate(-50%, 0);
 }
 
+
+/* =========================================================================
+   Text, spacing and small parts of each section
+   ========================================================================= */
+.textCenter {
+  text-align: center;
+}
+
+.mutedText {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.625;
+  color: var(--text-muted);
+}
+
+/* Cover ornaments */
+.ornamentCorner,
+.ornamentCrest {
+  display: block;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+}
+
+.ornamentCorner {
+  color: rgba(229, 200, 142, 0.4);
+}
+
+.ornamentCrest {
+  color: var(--gold-bright);
+}
+
+.mandalaSpin {
+  flex-shrink: 0;
+  width: 176px;
+  height: 176px;
+}
+
+.mandalaSvg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: rgba(229, 200, 142, 0.3);
+}
+
+.scrollCueWrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 32px;
+}
+
+.scrollCueArrow {
+  animation: scrollCueBounce 1s infinite;
+}
+
+@keyframes scrollCueBounce {
+  0%, 100% {
+    transform: translateY(-25%);
+    animation-timing-function: cubic-bezier(0.8, 0, 1, 1);
+  }
+  50% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0, 0, 0.2, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scrollCueArrow {
+    animation: none;
+  }
+}
+
+/* Quote */
+.dividerAbove,
+.dividerBelow {
+  display: block;
+  width: 192px;
+  height: 24px;
+  color: rgba(229, 200, 142, 0.6);
+}
+
+.dividerAbove {
+  margin: 0 auto 24px auto;
+}
+
+.dividerBelow {
+  margin: 24px auto 0 auto;
+}
+
+.quoteText,
+.closingMessage {
+  margin: 0 0 24px 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-style: italic;
+  line-height: 1.625;
+  color: var(--text-cream);
+}
+
+.quoteText {
+  font-size: 18px;
+}
+
+.quoteSource {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--gold-champagne);
+}
+
+/* Story */
+.storyStepTitle {
+  margin: 0 0 6px 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #FFFFFF;
+}
+
+/* Ceremony cards */
+.ceremonyCard,
+.accountCard {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.ceremonyCard {
+  text-align: center;
+}
+
+.accountCard {
+  text-align: left;
+}
+
+.ceremonyTitle {
+  margin: 0 0 12px 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--gold-bright);
+}
+
+.ceremonyDate {
+  margin: 0 0 4px 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #FFFFFF;
+}
+
+.ceremonyTime,
+.accountHolder {
+  margin: 0 0 20px 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--gold-champagne);
+}
+
+.venueBox {
+  margin-bottom: 24px;
+  padding: 16px;
+  border: 1px solid rgba(229, 200, 142, 0.3);
+  border-radius: 12px;
+  background: rgba(20, 8, 11, 0.65);
+}
+
+.venueName {
+  margin: 0 0 4px 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.55;
+  color: #FFFFFF;
+}
+
+.venueAddress {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.625;
+  color: var(--text-muted);
+}
+
+.ceremonyActions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+/* The card already leaves room above the buttons. */
+.ceremonyActions .btnRoyalGold {
+  margin-top: 0;
+}
+
+/* Bank accounts */
+.bankBadge {
+  display: inline-block;
+  margin-bottom: 12px;
+  padding: 4px 12px;
+  border: 1px solid rgba(229, 200, 142, 0.3);
+  border-radius: 8px;
+  background: rgba(229, 200, 142, 0.15);
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.55;
+  color: var(--gold-bright);
+}
+
+.accountLabel {
+  margin: 0 0 4px 0;
+  font-size: 12px;
+  line-height: 1.35;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.accountNumber {
+  margin: 0 0 8px 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.05em;
+  overflow-wrap: anywhere;
+  color: #FFFFFF;
+}
+
+/* Wishes */
+.wishesCount {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 20px;
+  padding: 4px 12px;
+  border: 1px solid rgba(229, 200, 142, 0.3);
+  border-radius: 999px;
+  background: rgba(229, 200, 142, 0.15);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--gold-champagne);
+}
+
+.formFieldHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.formCounter {
+  font-size: 11px;
+  color: rgba(210, 194, 176, 0.8);
+}
+
+.wishHeader {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.wishIdentity {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+.wishName {
+  display: block;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 16px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  color: var(--gold-bright);
+}
+
+.wishTime {
+  display: block;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.wishMessage {
+  margin: 0;
+  padding-left: 48px;
+  font-size: 12px;
+  line-height: 1.625;
+  overflow-wrap: anywhere;
+  color: var(--text-cream);
+}
+
+.wishesEmpty {
+  padding: 40px 16px;
+  border: 1px dashed rgba(229, 200, 142, 0.3);
+  border-radius: 12px;
+  background: rgba(20, 8, 11, 0.6);
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.wishesEmptyTitle {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 14px;
+  color: var(--gold-bright);
+}
+
+.wishesEmptyText {
+  max-width: 320px;
+  margin: 0 auto;
+  font-size: 12px;
+}
+
+/* Closing */
+.closingMessage {
+  font-size: 16px;
+}
+
+.closingNames {
+  margin: 0 0 8px 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--gold-bright);
+}
+
+.closingFamily {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* Bottom navigation and lightbox */
+.bottomNavIcon {
+  margin-bottom: 2px;
+}
+
+.lightboxPhoto {
+  display: block;
+  width: 100%;
+  max-height: 75vh;
+  object-fit: contain;
+}
+
+.lightboxBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  background: var(--bg-burgundy);
+}
+
+.lightboxCaption {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--gold-bright);
+}
+
+.lightboxClose {
+  padding: 4px 12px;
+  border: 1px solid rgba(229, 200, 142, 0.4);
+  border-radius: 6px;
+  background: transparent;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.35;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.lightboxClose:hover {
+  color: #FFFFFF;
+}
+
+@media (min-width: 640px) {
+  .ornamentCorner,
+  .ornamentCrest {
+    width: 40px;
+    height: 40px;
+  }
+
+  .mandalaSpin {
+    width: 224px;
+    height: 224px;
+  }
+
+  .quoteText {
+    font-size: 20px;
+  }
+
+  .ceremonyTitle {
+    font-size: 30px;
+  }
+
+  .venueAddress,
+  .wishMessage {
+    font-size: 14px;
+  }
+
+  .closingMessage {
+    font-size: 18px;
+  }
+
+  .closingNames {
+    font-size: 36px;
+  }
+}
