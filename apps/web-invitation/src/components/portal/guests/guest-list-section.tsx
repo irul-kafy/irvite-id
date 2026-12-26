@@ -1,0 +1,467 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import { buildWhatsAppShareUrl } from '@/utils/whatsapp-share';
+import { sendToPortal, type PortalEvent } from '../portal-api';
+import {
+  filterGuests,
+  GUEST_CATEGORIES,
+  guestCategoryLabel,
+  rsvpLabel,
+  type GuestFilter,
+  type PortalGuestItem,
+} from './guests-model';
+
+const PAGE_SIZE = 50;
+
+interface GuestFormState {
+  id: string | null;
+  name: string;
+  phoneNumber: string;
+  category: string;
+  maxPax: string;
+  tableNumber: string;
+  customGreeting: string;
+}
+
+const EMPTY_FORM: GuestFormState = {
+  id: null,
+  name: '',
+  phoneNumber: '',
+  category: 'REGULAR',
+  maxPax: '2',
+  tableNumber: '',
+  customGreeting: '',
+};
+
+export function GuestListSection({
+  event,
+  guests,
+  onOpenImport,
+  onChanged,
+  onSignedOut,
+}: {
+  event: PortalEvent;
+  guests: PortalGuestItem[];
+  onOpenImport: () => void;
+  onChanged: () => Promise<void>;
+  onSignedOut: () => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<GuestFilter>('semua');
+  const [page, setPage] = useState(1);
+  const [form, setForm] = useState<GuestFormState | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const filtered = useMemo(() => filterGuests(guests, query, filter), [guests, query, filter]);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const visible = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
+  const yesCount = guests.filter((g) => g.invitation?.status === 'RSVP_YES').length;
+  const noCount = guests.filter((g) => g.invitation?.status === 'RSVP_NO').length;
+  const pendingCount = guests.length - yesCount - noCount;
+  const totalPax = guests.reduce((sum, g) => sum + (g.maxPax || 1), 0);
+
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+
+  const saveForm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form) return;
+    const cleanName = form.name.trim();
+    if (!cleanName) {
+      setError('Nama tamu wajib diisi.');
+      return;
+    }
+    const maxPax = Math.min(20, Math.max(1, Number.parseInt(form.maxPax, 10) || 1));
+    const body = {
+      name: cleanName,
+      phoneNumber: form.phoneNumber.trim() || null,
+      category: form.category,
+      maxPax,
+      tableNumber: form.tableNumber.trim() || null,
+      customGreeting: form.customGreeting.trim() || null,
+    };
+
+    setBusyId(form.id ?? 'new');
+    setError(null);
+    setNotice(null);
+    const answer = form.id
+      ? await sendToPortal(`${event.id}/guests/${form.id}`, { method: 'PATCH', body })
+      : await sendToPortal(`${event.id}/guests`, { method: 'POST', body });
+    setBusyId(null);
+
+    if (!answer.ok) {
+      if (answer.signedOut) onSignedOut();
+      setError(answer.message);
+      return;
+    }
+    setForm(null);
+    setNotice(form.id ? 'Data tamu diperbarui.' : 'Tamu ditambahkan.');
+    await onChanged();
+  };
+
+  const removeGuest = async (guestId: string) => {
+    setBusyId(guestId);
+    setError(null);
+    setNotice(null);
+    const answer = await sendToPortal(`${event.id}/guests/${guestId}`, { method: 'DELETE' });
+    setBusyId(null);
+    setDeletingId(null);
+    if (!answer.ok) {
+      if (answer.signedOut) onSignedOut();
+      setError(answer.message);
+      return;
+    }
+    setNotice('Tamu dihapus.');
+    await onChanged();
+  };
+
+  const sendWa = async (guest: PortalGuestItem) => {
+    const inviteUrl = guest.invitation?.uniqueCode
+      ? `${origin}/i/${guest.invitation.uniqueCode}`
+      : `${origin}/e/${event.slug}`;
+    const url = buildWhatsAppShareUrl(
+      guest.name,
+      event.title,
+      inviteUrl,
+      guest.phoneNumber,
+      guest.customGreeting,
+    );
+    window.open(url, '_blank', 'noopener,noreferrer');
+
+    if (!event.readOnly && !guest.isWaSent) {
+      const answer = await sendToPortal(`${event.id}/guests/${guest.id}/wa-status`, {
+        method: 'POST',
+        body: { isSent: true },
+      });
+      if (answer.ok) await onChanged();
+      else if (answer.signedOut) onSignedOut();
+    }
+  };
+
+  return (
+    <>
+      <div className="prt-gh">
+        <div>
+          <h1>Daftar tamu</h1>
+          <p className="prt-muted">
+            {guests.length} undangan untuk {totalPax} orang
+          </p>
+        </div>
+        <div className="prt-r">
+          {!event.readOnly ? (
+            <button type="button" className="prt-btn" onClick={onOpenImport}>
+              Impor
+            </button>
+          ) : null}
+          <a
+            href={`/api/client/events/${encodeURIComponent(event.id)}/guests/export?format=xlsx`}
+            className="prt-btn"
+          >
+            Ekspor
+          </a>
+          {!event.readOnly ? (
+            <button
+              type="button"
+              className="prt-btn prt-btn--p"
+              onClick={() => {
+                setError(null);
+                setForm({ ...EMPTY_FORM });
+              }}
+            >
+              Tambah manual
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      {event.readOnly ? (
+        <p className="pt-notice" role="status" style={{ marginTop: '1rem' }}>
+          Masa aktif undangan sudah habis. Daftar tamu hanya bisa dilihat dan diekspor.
+        </p>
+      ) : null}
+
+      {form && !event.readOnly ? (
+        <form className="prt-guest-form" onSubmit={(e) => void saveForm(e)}>
+          <h3>{form.id ? 'Ubah tamu' : 'Tambah tamu'}</h3>
+          <div className="prt-guest-form__grid">
+            <label className="ca-field">
+              <span>Nama tamu</span>
+              <input
+                value={form.name}
+                maxLength={120}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                placeholder="Contoh: Budi Santoso & Keluarga"
+                required
+              />
+            </label>
+            <label className="ca-field">
+              <span>Nomor WhatsApp (opsional)</span>
+              <input
+                value={form.phoneNumber}
+                onChange={(e) => setForm({ ...form, phoneNumber: e.target.value })}
+                placeholder="0812xxxxxxxx"
+                inputMode="tel"
+              />
+            </label>
+            <label className="ca-field">
+              <span>Kategori</span>
+              <select
+                value={form.category}
+                onChange={(e) => setForm({ ...form, category: e.target.value })}
+              >
+                {GUEST_CATEGORIES.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="ca-field">
+              <span>Jumlah orang</span>
+              <input
+                type="number"
+                min={1}
+                max={20}
+                value={form.maxPax}
+                onChange={(e) => setForm({ ...form, maxPax: e.target.value })}
+              />
+            </label>
+            <label className="ca-field">
+              <span>Meja (opsional)</span>
+              <input
+                value={form.tableNumber}
+                maxLength={40}
+                onChange={(e) => setForm({ ...form, tableNumber: e.target.value })}
+                placeholder="Contoh: A-1"
+              />
+            </label>
+            <label className="ca-field">
+              <span>Sapaan khusus (opsional)</span>
+              <input
+                value={form.customGreeting}
+                maxLength={200}
+                onChange={(e) => setForm({ ...form, customGreeting: e.target.value })}
+                placeholder="Tanpa mengurangi rasa hormat..."
+              />
+            </label>
+          </div>
+          <div className="prt-ha" style={{ marginTop: '1rem' }}>
+            <button type="submit" className="prt-btn prt-btn--p" disabled={busyId !== null}>
+              {busyId !== null ? 'Menyimpan…' : 'Simpan tamu'}
+            </button>
+            <button type="button" className="prt-btn" onClick={() => setForm(null)}>
+              Batal
+            </button>
+          </div>
+        </form>
+      ) : null}
+
+      {error ? (
+        <p role="alert" className="ca-error" style={{ marginTop: '0.8rem' }}>
+          {error}
+        </p>
+      ) : null}
+      {notice ? (
+        <p role="status" className="ca-success" style={{ marginTop: '0.8rem' }}>
+          {notice}
+        </p>
+      ) : null}
+
+      {guests.length > 0 ? (
+        <div style={{ marginTop: '1.3rem' }}>
+          <div
+            className="prt-meter"
+            role="img"
+            aria-label={`${yesCount} hadir, ${noCount} tidak hadir, ${pendingCount} belum menjawab`}
+          >
+            <i className="prt-m1" style={{ flex: Math.max(0.01, yesCount) }} />
+            <i className="prt-m2" style={{ flex: Math.max(0.01, noCount) }} />
+            <i className="prt-m3" style={{ flex: Math.max(0.01, pendingCount) }} />
+          </div>
+          <div className="prt-lg">
+            <span style={{ ['--c' as string]: '#2b7a55' }}>{yesCount} hadir</span>
+            <span style={{ ['--c' as string]: '#b7584a' }}>{noCount} tidak hadir</span>
+            <span style={{ ['--c' as string]: '#c3cfc8' }}>{pendingCount} belum menjawab</span>
+          </div>
+        </div>
+      ) : null}
+
+      <div className="prt-tools">
+        <label className="prt-srch">
+          <svg className="prt-i" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20 20l-4-4" />
+          </svg>
+          <input
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Cari nama, nomor, atau meja"
+            aria-label="Cari tamu"
+          />
+        </label>
+        <select
+          value={filter}
+          aria-label="Saring tamu"
+          onChange={(e) => {
+            setFilter(e.target.value as GuestFilter);
+            setPage(1);
+          }}
+        >
+          <option value="semua">Semua tamu</option>
+          <option value="belum">Belum dikirim</option>
+          <option value="hadir">Hadir</option>
+          <option value="tidak">Tidak hadir</option>
+          <option value="menunggu">Belum menjawab</option>
+        </select>
+        {event.managePath ? (
+          <a href={event.managePath} className="prt-btn" style={{ borderRadius: '8px' }}>
+            Alat lainnya
+          </a>
+        ) : null}
+      </div>
+
+      {guests.length === 0 ? (
+        <div className="prt-ks">
+          <b>Belum ada tamu</b>
+          <p>Tambahkan tamu satu per satu atau impor dari file Excel.</p>
+        </div>
+      ) : filtered.length === 0 ? (
+        <p className="prt-none">Tidak ada tamu yang cocok. Ubah kata pencarian atau pilihannya.</p>
+      ) : (
+        <>
+          <table className="prt-table">
+            <thead>
+              <tr>
+                <th>Nama</th>
+                <th>Kategori</th>
+                <th>Undangan</th>
+                <th>Jawaban</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((g) => {
+                const rsvp = rsvpLabel(g.invitation?.status);
+                return (
+                  <tr key={g.id}>
+                    <td className="prt-guest-name">
+                      <b>{g.name}</b>
+                      <small className="prt-num">{g.phoneNumber || 'Tanpa nomor WA'}</small>
+                    </td>
+                    <td>
+                      {guestCategoryLabel(g.category)}
+                      <br />
+                      <small>
+                        {g.tableNumber ? `Meja ${g.tableNumber} · ` : ''}
+                        {g.maxPax} orang
+                      </small>
+                    </td>
+                    <td>
+                      {g.isWaSent ? (
+                        <span className="prt-muted">Sudah dibuka di WA</span>
+                      ) : (
+                        <span className="prt-st">Belum dikirim</span>
+                      )}
+                    </td>
+                    <td>
+                      <span
+                        className={`prt-st${
+                          rsvp.tone === 'ok' ? ' prt-st--ok' : rsvp.tone === 'no' ? ' prt-st--no' : ' prt-st--mt'
+                        }`}
+                      >
+                        {rsvp.label}
+                      </span>
+                    </td>
+                    <td>
+                      <div className="prt-row-actions">
+                        <button
+                          type="button"
+                          className="prt-wa"
+                          onClick={() => void sendWa(g)}
+                        >
+                          {g.isWaSent ? 'Kirim lagi' : 'Kirim WA'}
+                        </button>
+                        {!event.readOnly ? (
+                          <>
+                            <button
+                              type="button"
+                              className="prt-mini-btn"
+                              onClick={() => {
+                                setError(null);
+                                setForm({
+                                  id: g.id,
+                                  name: g.name,
+                                  phoneNumber: g.phoneNumber ?? '',
+                                  category: g.category || 'REGULAR',
+                                  maxPax: String(g.maxPax || 1),
+                                  tableNumber: g.tableNumber ?? '',
+                                  customGreeting: g.customGreeting ?? '',
+                                });
+                              }}
+                            >
+                              Ubah
+                            </button>
+                            {deletingId === g.id ? (
+                              <button
+                                type="button"
+                                className="prt-mini-btn prt-mini-btn--danger"
+                                disabled={busyId === g.id}
+                                onClick={() => void removeGuest(g.id)}
+                                onBlur={() => setDeletingId(null)}
+                              >
+                                Yakin hapus?
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                className="prt-mini-btn"
+                                onClick={() => setDeletingId(g.id)}
+                              >
+                                Hapus
+                              </button>
+                            )}
+                          </>
+                        ) : null}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+
+          {totalPages > 1 ? (
+            <div className="prt-pager">
+              <button
+                type="button"
+                className="prt-btn"
+                disabled={safePage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                Sebelumnya
+              </button>
+              <span className="prt-muted">
+                Halaman {safePage} dari {totalPages}
+              </span>
+              <button
+                type="button"
+                className="prt-btn"
+                disabled={safePage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              >
+                Berikutnya
+              </button>
+            </div>
+          ) : null}
+        </>
+      )}
+    </>
+  );
+}

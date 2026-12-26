@@ -40,6 +40,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
   const status = invitationStatus(event);
   const home = portalHome(event.id);
   const isSplit = pathname === `${home}/tampilan` || pathname === `${home}/data`;
+  const isWide = pathname === `${home}/tamu`;
   const isDirty = Object.keys(drafts).length > 0;
   const { done, total } = checklistProgress(event);
   const ringCircumference = 2 * Math.PI * 21;
@@ -99,11 +100,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
               <span>{label}</span>
             </>
           );
-          return key === 'tamu' ? (
-            <a key={key} href={href} className="prt-rail__item" onClick={confirmLeave}>
-              {inside}
-            </a>
-          ) : (
+          return (
             <Link
               key={key}
               href={href}
@@ -148,9 +145,9 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
         </div>
       </nav>
 
-      <div className={`prt-isi${isSplit ? ' prt-isi--dlm' : ''}`}>
+      <div className={`prt-isi${isSplit ? ' prt-isi--dlm' : ''}${isWide ? ' prt-isi--luas' : ''}`}>
         {isSplit ? children : <main className="prt-panel">{children}</main>}
-        <PreviewPane />
+        {isWide ? null : <PreviewPane />}
       </div>
 
       {isSplit && event.template ? (

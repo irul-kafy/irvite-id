@@ -82,7 +82,7 @@ function Checklist({ event }: { event: PortalEvent }) {
     [checklist.mempelai, 'Isi nama lengkap mempelai', contentHref(id, 'mempelai')],
     [checklist.acara, 'Isi rangkaian acara', contentHref(id, 'acara')],
     [checklist.desain, 'Pilih desain', `${portalHome(id)}/tampilan`],
-    [checklist.tamu, 'Tambah tamu pertama', event.managePath],
+    [checklist.tamu, 'Tambah tamu pertama', `${portalHome(id)}/tamu`],
     [checklist.aktivasi, 'Aktifkan undangan', `${portalHome(id)}/aktifkan`],
   ];
   const done = rows.filter(([isDone]) => isDone).length;
@@ -195,14 +195,10 @@ function SummaryTiles({ event }: { event: PortalEvent }) {
             <small>{note}</small>
           </>
         );
-        return event.managePath ? (
-          <a key={label} href={event.managePath} className="prt-tile">
+        return (
+          <Link key={label} href={`${portalHome(event.id)}/tamu`} className="prt-tile">
             {inner}
-          </a>
-        ) : (
-          <div key={label} className="prt-tile">
-            {inner}
-          </div>
+          </Link>
         );
       })}
     </section>

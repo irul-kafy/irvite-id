@@ -12,14 +12,13 @@ export interface PortalMenuItem {
   covers: string[];
 }
 
-/** Tamu still opens the existing /kelola page until 1.6 lands. */
 export function portalMenu(event: Pick<PortalEvent, 'id' | 'managePath'>): PortalMenuItem[] {
   const home = portalHome(event.id);
   return [
     { key: 'dasbor', label: 'Dasbor', href: home, covers: [`${home}/aktifkan`] },
     { key: 'tampilan', label: 'Tampilan', href: `${home}/tampilan`, covers: [] },
     { key: 'isi', label: 'Isi', href: `${home}/data`, covers: [] },
-    ...(event.managePath ? [{ key: 'tamu' as const, label: 'Tamu', href: event.managePath, covers: [] }] : []),
+    { key: 'tamu', label: 'Tamu', href: `${home}/tamu`, covers: [] },
     { key: 'bantuan', label: 'Bantuan', href: `${home}/bantuan`, covers: [] },
   ];
 }

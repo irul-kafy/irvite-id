@@ -85,13 +85,13 @@ describe('the menu', () => {
     const tampilan = items.find(({ key }) => key === 'tampilan');
     assert.deepEqual(tampilan?.covers, []);
     const guests = items.find(({ key }) => key === 'tamu');
-    assert.equal(guests?.href, '/kelola/ev-1~kunci');
+    assert.equal(guests?.href, '/undangan-saya/ev-1/tamu');
   });
 
-  it('leaves Tamu out when that page is switched off', () => {
+  it('keeps Tamu inside the portal even when managePath is null', () => {
     assert.deepEqual(
       portalMenu(portalEvent({ managePath: null })).map(({ key }) => key),
-      ['dasbor', 'tampilan', 'isi', 'bantuan'],
+      ['dasbor', 'tampilan', 'isi', 'tamu', 'bantuan'],
     );
   });
 });
@@ -102,7 +102,7 @@ describe('Dasbor', () => {
     assert.match(html, /2 dari 5 selesai/);
     assert.match(html, /href="\/undangan-saya\/ev-1\/data\?bagian=acara"/);
     assert.match(html, /href="\/undangan-saya\/ev-1\/aktifkan"/);
-    assert.match(html, /href="\/kelola\/ev-1~kunci"/);
+    assert.match(html, /href="\/undangan-saya\/ev-1\/tamu"/);
   });
 
   it('keeps Bagikan locked, with the reason, until the invitation is active', () => {
