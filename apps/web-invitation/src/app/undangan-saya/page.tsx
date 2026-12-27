@@ -3,10 +3,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ClientAuthModal } from '@/components/client-auth-modal';
-import { ClientAreaShell } from '@/components/client-area/client-area-shell';
+import { LandingNavbar } from '@/components/landing-navbar';
 import { loadMyInvitations, type MyInvitations } from '@/components/client-area/my-invitations';
 import { MyInvitationsView } from '@/components/client-area/my-invitations-view';
 import { deleteClientDraft } from '@/components/draft-delete-button';
+import '@/components/client-area/client-area.css';
+import '../landing.css';
+import '@/components/public-pages.css';
 
 export default function MyInvitationsPage() {
   const [state, setState] = useState<MyInvitations | { phase: 'loading' }>({ phase: 'loading' });
@@ -40,24 +43,36 @@ export default function MyInvitationsPage() {
   };
 
   return (
-    <ClientAreaShell
-      title="Undangan Saya"
-      active="invitations"
-      action={
-        state.phase === 'ready' && state.events.length > 0 ? (
-          <Link href="/undangan-saya/baru" className="ca-btn ca-btn--primary">
-            Buat undangan
-          </Link>
-        ) : null
-      }
-    >
-      <MyInvitationsView
-        state={state}
-        onSignIn={() => setSigningIn(true)}
-        onRetry={reload}
-        onDeleteDraft={deleteDraft}
-      />
-      <ClientAuthModal open={signingIn} onClose={() => setSigningIn(false)} onAuthenticated={reload} />
-    </ClientAreaShell>
+    <>
+      <LandingNavbar currentPath="/undangan-saya" />
+      <main className="landing-main ca">
+        <div className="pub-shell pub-sls">
+          <div className="pub-sls__head">
+            <div>
+              <h1>Undangan Saya</h1>
+              <p>Semua undangan di akun kalian.</p>
+            </div>
+            <div className="pub-sls__head-actions">
+              <Link href="/akun" className="pub-btn">
+                Akun
+              </Link>
+              {state.phase === 'ready' && state.events.length > 0 ? (
+                <Link href="/undangan-saya/baru" className="pub-btn pub-btn--primary">
+                  Buat undangan
+                </Link>
+              ) : null}
+            </div>
+          </div>
+
+          <MyInvitationsView
+            state={state}
+            onSignIn={() => setSigningIn(true)}
+            onRetry={reload}
+            onDeleteDraft={deleteDraft}
+          />
+          <ClientAuthModal open={signingIn} onClose={() => setSigningIn(false)} onAuthenticated={reload} />
+        </div>
+      </main>
+    </>
   );
 }

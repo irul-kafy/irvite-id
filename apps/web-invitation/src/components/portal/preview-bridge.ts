@@ -64,6 +64,23 @@ export function buildPreviewPayload(
   };
 }
 
+/**
+ * Ensures client-authenticated media URLs returned by /client/events/:id/preview
+ * (`/client/...`) go through the Next.js proxy (`/api/client/...`) inside the iframe.
+ */
+export function normalizePreviewMedia(data: PublicEventResponse): PublicEventResponse {
+  if (!Array.isArray(data.media) || data.media.length === 0) return data;
+  let changed = false;
+  const media = data.media.map((item) => {
+    if (typeof item.src === 'string' && item.src.startsWith('/client/')) {
+      changed = true;
+      return { ...item, src: `/api${item.src}` };
+    }
+    return item;
+  });
+  return changed ? { ...data, media } : data;
+}
+
 /** Purely overlays preview changes onto the initial server payload without mutating it. */
 export function applyPreviewPatch(
   initial: PublicEventResponse,
@@ -79,7 +96,7 @@ export function applyPreviewPatch(
       ? initial.event.content
       : {};
 
-  return {
+  return normalizePreviewMedia({
     ...initial,
     template: nextTemplate,
     event: {
@@ -90,7 +107,7 @@ export function applyPreviewPatch(
         ? { ...baseContent, ...message.contentPatch }
         : { ...baseContent },
     },
-  };
+  });
 }
 
 /** Pure helper: removes only the saved group's draft so concurrent saves preserve other groups. */

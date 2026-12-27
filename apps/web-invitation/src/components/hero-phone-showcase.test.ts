@@ -111,7 +111,7 @@ test('Dynamic HeroPhoneShowcase & Public API Contract', async (t) => {
     assert.ok(undanganPage.includes('fetchPublicHeroShowcase()'));
     assert.ok(undanganPage.includes('<HeroPhoneShowcase showcase={showcase} />'));
     assert.ok(
-      showcaseComp.includes("fetchPriority={safeIdx === 0 ? 'high' : 'low'}"),
+      showcaseComp.includes("fetchPriority={isFront ? 'high' : 'low'}"),
     );
   });
 });

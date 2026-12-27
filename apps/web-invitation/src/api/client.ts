@@ -121,6 +121,29 @@ export async function fetchPublicTemplateAvailability(): Promise<
   }
 }
 
+/**
+ * Fetches live pricing config from the server, returning null on failure so
+ * public pricing views never display stale hardcoded fallback prices.
+ */
+export async function fetchLivePublicPricingConfig(): Promise<MasterPricingConfig | null> {
+  const isServer = typeof window === 'undefined';
+  const url = isServer
+    ? getInternalApiBaseUrl() + '/orders/public/pricing-config'
+    : '/api-proxy/orders/public/pricing-config';
+
+  try {
+    const res = await fetch(url, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return normalizeMasterPricingConfig(data);
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchPublicPricingConfig(): Promise<MasterPricingConfig> {
   const isServer = typeof window === 'undefined';
   const url = isServer
@@ -173,12 +196,54 @@ export interface PublicHeroShowcaseSlide {
   emblemType: ShowcaseEmblemType;
 }
 
+export interface PublicHeroShowcasePhonesConfig {
+  front: string;
+  left: string;
+  right: string;
+  rotate: boolean;
+}
+
 export interface PublicHeroShowcaseResponse {
   version: number;
   autoSlideMs: number;
   showIndicators: boolean;
   slides: PublicHeroShowcaseSlide[];
+  phones?: PublicHeroShowcasePhonesConfig;
   updatedAt?: string;
+}
+
+export function normalizePublicShowcasePhones(
+  rawPhones: unknown,
+  slides: PublicHeroShowcaseSlide[],
+): PublicHeroShowcasePhonesConfig {
+  const activeIds = slides.map((s) => s.id);
+  const activeSet = new Set(activeIds);
+  const obj =
+    rawPhones && typeof rawPhones === 'object' && !Array.isArray(rawPhones)
+      ? (rawPhones as Record<string, unknown>)
+      : {};
+
+  const used = new Set<string>();
+  const pickSlot = (val: unknown): string => {
+    const id = typeof val === 'string' ? val.trim() : '';
+    if (id && activeSet.has(id) && !used.has(id)) {
+      used.add(id);
+      return id;
+    }
+    const next = activeIds.find((candidate) => !used.has(candidate));
+    if (next) {
+      used.add(next);
+      return next;
+    }
+    return '';
+  };
+
+  return {
+    front: pickSlot(obj.front),
+    left: pickSlot(obj.left),
+    right: pickSlot(obj.right),
+    rotate: typeof obj.rotate === 'boolean' ? obj.rotate : true,
+  };
 }
 
 const INDO_MONTHS = [
@@ -454,6 +519,7 @@ export function normalizePublicHeroShowcase(
     autoSlideMs,
     showIndicators,
     slides: validSlides,
+    phones: normalizePublicShowcasePhones(obj.phones, validSlides),
     ...(typeof obj.updatedAt === 'string' && obj.updatedAt
       ? { updatedAt: obj.updatedAt }
       : {}),

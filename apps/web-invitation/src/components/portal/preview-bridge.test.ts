@@ -8,6 +8,7 @@ import {
   buildPreviewPayload,
   clearSavedDraft,
   isTrustedPreviewMessage,
+  normalizePreviewMedia,
 } from './preview-bridge';
 
 const basePublic: PublicEventResponse = {
@@ -161,5 +162,20 @@ describe('buildPreviewPayload & applyPreviewPatch', () => {
     assert.deepEqual(afterBoth, {});
     // Original object not mutated.
     assert.ok(drafts.mempelai);
+  });
+
+  it('prefixes /client/ media URLs (including QRIS) with /api so the preview iframe loads them', () => {
+    const withMedia: PublicEventResponse = {
+      ...basePublic,
+      media: [
+        { id: 'm1', slot: 'qris', type: 'IMAGE', src: '/client/events/ev-1/media/m1/file' } as unknown as PublicEventResponse['media'][number],
+        { id: 'm2', slot: 'hero', type: 'IMAGE', src: '/api/client/events/ev-1/media/m2/file' } as unknown as PublicEventResponse['media'][number],
+        { id: 'm3', slot: 'gallery', type: 'IMAGE', src: '/templates/aetheria/thumbnail.webp' } as unknown as PublicEventResponse['media'][number],
+      ],
+    };
+    const normalized = normalizePreviewMedia(withMedia);
+    assert.equal(normalized.media[0].src, '/api/client/events/ev-1/media/m1/file');
+    assert.equal(normalized.media[1].src, '/api/client/events/ev-1/media/m2/file');
+    assert.equal(normalized.media[2].src, '/templates/aetheria/thumbnail.webp');
   });
 });

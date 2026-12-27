@@ -572,3 +572,126 @@
   }
 }
 
+/* ── 3-Phone Layered Hero Trio (Tahap 2 — matched to tiga.css) ── */
+.hero-phone-trio {
+  width: 600px;
+  max-width: 100%;
+  min-height: 600px;
+}
+
+.irv-trio-stage {
+  position: relative;
+  width: 100%;
+  height: 600px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+
+.irv-trio-slot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 280px;
+  height: 550px;
+  margin: -275px 0 0 -140px;
+  transition: transform 0.9s cubic-bezier(0.3, 0.8, 0.3, 1);
+}
+
+.irv-trio-slot .irv-hero-phone,
+.irv-trio-slot .irv-hero-phone:hover {
+  width: 100%;
+  height: 100%;
+  transform: none !important;
+  margin: 0;
+}
+
+.irv-trio-slot--front {
+  transform: rotate(2.5deg);
+  z-index: 3;
+}
+
+.irv-trio-slot--left {
+  transform: translate(-150px, 6px) rotate(-10deg) scale(0.84);
+  z-index: 1;
+}
+
+.irv-trio-slot--right {
+  transform: translate(158px, 6px) rotate(14deg) scale(0.84);
+  z-index: 1;
+}
+
+.irv-trio-promote {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 40px;
+}
+
+.irv-trio-promote:focus-visible {
+  outline: 3px solid #b98d2c;
+  outline-offset: 3px;
+}
+
+@media (max-width: 1240px) {
+  .hero-phone-trio {
+    width: 100%;
+    min-height: 520px;
+    margin-right: 0;
+    justify-self: center;
+  }
+
+  .irv-trio-stage {
+    height: 520px;
+  }
+
+  .irv-trio-slot {
+    width: 240px;
+    height: 472px;
+    margin: -236px 0 0 -120px;
+  }
+
+  .irv-trio-slot--left {
+    transform: translate(-108px, 6px) rotate(-10deg) scale(0.82);
+  }
+
+  .irv-trio-slot--right {
+    transform: translate(112px, 6px) rotate(13deg) scale(0.82);
+  }
+}
+
+@media (max-width: 640px) {
+  .hero-phone-trio {
+    min-height: 480px;
+    max-width: 100%;
+  }
+
+  .irv-trio-stage {
+    height: 480px;
+  }
+
+  .irv-trio-slot {
+    width: 220px;
+    height: 440px;
+    margin: -220px 0 0 -110px;
+  }
+
+  .irv-trio-slot--left {
+    transform: translate(-78px, 4px) rotate(-9deg) scale(0.8);
+  }
+
+  .irv-trio-slot--right {
+    transform: translate(80px, 4px) rotate(11deg) scale(0.8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .irv-trio-slot {
+    transition: none;
+  }
+}
+

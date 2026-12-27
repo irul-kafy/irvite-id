@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
+import { getCatalogTemplates } from '@/catalog';
 import { orderDetailLine, orderStatusLabel, type ClientOrder } from '../client-orders';
 import { DraftDeleteButton } from '../draft-delete-button';
 import {
@@ -31,36 +32,57 @@ function OrderLine({ order }: { order: ClientOrder }) {
   );
 }
 
+function findDesignThumb(templateName: string | null): string | null {
+  if (!templateName) return null;
+  const lower = templateName.trim().toLowerCase();
+  const match = getCatalogTemplates().find(
+    (t) => t.displayName.toLowerCase() === lower || t.slug.toLowerCase() === lower || t.themeCode.toLowerCase() === lower,
+  );
+  return match?.thumbnailPath ?? null;
+}
+
 function InvitationCard({ item }: { item: ClientEventItem }) {
+  const thumb = findDesignThumb(item.templateName);
+  const status = invitationStatus(item);
   return (
-    <li className="ca-card">
-      <div className="ca-card__top">
-        <h2 className="ca-card__title">{item.title}</h2>
-        <StatusPill status={invitationStatus(item)} />
+    <li className="pub-und">
+      <div className="pub-und__phone">
+        {thumb ? (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img src={thumb} alt={item.templateName ?? item.title} loading="lazy" decoding="async" />
+        ) : (
+          <div className="pub-und__placeholder" aria-hidden="true" />
+        )}
       </div>
-      <p className="ca-card__meta">
-        {[longDate(item.eventDate), item.templateName].filter(Boolean).join(' · ')}
-      </p>
-      {item.order ? <OrderLine order={item.order} /> : null}
-      {item.isLive && item.activeUntil ? (
-        <p className="ca-card__note">Aktif sampai {longDate(item.activeUntil)}</p>
-      ) : null}
-        <div className="ca-card__actions">
-          <Link href={`/undangan-saya/${item.id}`} className="ca-btn ca-btn--primary">
-            Atur undangan
+      <div className="pub-und__body">
+        <div className="pub-und__top">
+          <h2>{item.title}</h2>
+          <StatusPill status={status} />
+        </div>
+        <p className="pub-und__meta">
+          {[longDate(item.eventDate), item.templateName].filter(Boolean).join(' · ')}
+        </p>
+        {item.order ? <OrderLine order={item.order} /> : null}
+        {item.isLive && item.activeUntil ? (
+          <p className="ca-card__note">Aktif sampai {longDate(item.activeUntil)}</p>
+        ) : null}
+        <div className="pub-und__actions">
+          <Link href={`/undangan-saya/${item.id}`} className="pub-btn pub-btn--primary">
+            Lanjutkan
           </Link>
           {/* Plain links: both pages live outside this area and load their own data */}
           {item.managePath ? (
-            <a href={item.managePath} className="ca-btn">
+            <a href={item.managePath} className="pub-btn">
               Kelola tamu
             </a>
           ) : null}
           {item.isLive ? (
-            <a href={`/e/${item.slug}`} target="_blank" rel="noopener" className="ca-btn">
+            <a href={`/e/${item.slug}`} target="_blank" rel="noopener" className="pub-btn">
               Buka undangan
             </a>
           ) : null}
         </div>
+      </div>
     </li>
   );
 }

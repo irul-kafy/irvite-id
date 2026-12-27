@@ -51,7 +51,7 @@ export function AccountNavLink({ id, className }: { id: string; className: strin
     () => false,
   );
   return (
-    <Link id={id} href="/undangan-saya" className={className}>
+    <Link id={id} href={signedIn ? '/undangan-saya' : '/masuk'} className={className}>
       <AccountNavLabel signedIn={signedIn} />
     </Link>
   );

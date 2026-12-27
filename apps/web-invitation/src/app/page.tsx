@@ -1,48 +1,33 @@
-import Link from 'next/link';
-import { getCatalogTemplates, filterAvailableTemplates } from '../catalog';
-import { fetchPublicTemplateAvailability } from '../api/client';
-import { HomeGatewayClient } from '../components/home-gateway-client';
+import type { Metadata } from 'next';
 import UndanganLandingPage from './undangan/page';
-import { isTicketingEnabled } from '../config/features';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata: Metadata = {
+  title: 'IRVITE — Platform Undangan Digital & Kelola Tamu Eksklusif',
+  description:
+    'Platform undangan digital personal dan kelola buku tamu resepsi dengan sistem check-in QR Code, RSVP real-time, dan pendampingan petugas profesional.',
+  openGraph: {
+    title: 'IRVITE — Platform Undangan Digital & Kelola Tamu Eksklusif',
+    description:
+      'Platform undangan digital personal dan kelola buku tamu resepsi dengan sistem check-in QR Code, RSVP real-time, dan pendampingan petugas profesional.',
+    type: 'website',
+    images: [
+      {
+        url: '/images/gateway-undangan.jpg',
+        width: 1200,
+        height: 630,
+        alt: 'IRVITE - Platform Undangan Digital & Kelola Tamu',
+      },
+    ],
+  },
+};
+
 /**
- * Beranda Utama Client IRVITE.
- *
- * 1. Mode Hosting / Produksi (Default di Vercel):
- *    Menampilkan 100% murni Landing Page Undangan Digital Pernikahan:
- *    - Alur Pemesanan (eyebrow)
- *    - Alur praktis dari draf hingga undangan siap disebar. (heading)
- *    - Katalog Template Undangan (koleksi desain eksklusif)
- *    - Paket Layanan & Konsultasi WhatsApp
- *
- * 2. Mode Pengembangan / Localhost:
- *    Menampilkan Home Gateway 2x2 (Beli Tiket, Undangan Pernikahan, Partnership, Customer Services)
- *    sehingga pengembang dapat menguji fitur e-tiket dan pendaftaran event tanpa memengaruhi publik.
+ * Beranda Utama Publik IRVITE.
+ * E-Tiket sementara disembunyikan dari halaman depan sesuai keputusan Tahap 2
+ * (berkas /tiket dan home-gateway-client.tsx tetap utuh untuk pengembangan berikutnya).
  */
 export default async function LandingPage() {
-  const envVal = process.env.NEXT_PUBLIC_ENABLE_TICKETING;
-  if (
-    typeof envVal === 'string' &&
-    ['false', '0', 'no'].includes(envVal.trim().toLowerCase())
-  ) {
-    return <UndanganLandingPage />;
-  }
-
-  const availability = await fetchPublicTemplateAvailability();
-  const allTemplates = getCatalogTemplates();
-  const templates =
-    availability && availability.length > 0
-      ? filterAvailableTemplates(allTemplates, availability)
-      : [];
-
-  return (
-    <>
-      <HomeGatewayClient />
-      <div style={{ display: 'none' }} aria-hidden="true" data-template-count={templates.length}>
-        <Link href="/templates">Katalog Template Undangan</Link>
-      </div>
-    </>
-  );
+  return <UndanganLandingPage />;
 }

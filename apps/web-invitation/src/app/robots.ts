@@ -10,6 +10,9 @@ export default function robots(): MetadataRoute.Robots {
         userAgent: '*',
         allow: [
           '/',
+          '/design',
+          '/buku-tamu',
+          '/harga',
           '/templates',
           '/templates/*/demo',
         ],
@@ -29,6 +32,9 @@ export default function robots(): MetadataRoute.Robots {
         userAgent: 'Googlebot',
         allow: [
           '/',
+          '/design',
+          '/buku-tamu',
+          '/harga',
           '/templates',
           '/templates/*/demo',
         ],

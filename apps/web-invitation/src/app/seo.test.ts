@@ -57,6 +57,9 @@ test('SEO & Guest Privacy Contract', async (t) => {
 
       const allows = Array.isArray(rule.allow) ? rule.allow : [rule.allow];
       assert.ok(allows.includes('/'), 'Must allow landing page /');
+      assert.ok(allows.includes('/design'), 'Must allow design catalog /design');
+      assert.ok(allows.includes('/buku-tamu'), 'Must allow /buku-tamu');
+      assert.ok(allows.includes('/harga'), 'Must allow /harga');
       assert.ok(allows.includes('/templates'), 'Must allow template catalog /templates');
       assert.ok(allows.includes('/templates/*/demo'), 'Must allow public template demos');
     }
@@ -71,7 +74,9 @@ test('SEO & Guest Privacy Contract', async (t) => {
     const urls = sitemapEntries.map((e) => e.url);
 
     assert.ok(urls.includes('https://irvite.id'), 'Sitemap must contain root URL');
-    assert.ok(urls.includes('https://irvite.id/templates'), 'Sitemap must contain /templates URL');
+    assert.ok(urls.includes('https://irvite.id/design'), 'Sitemap must contain /design URL');
+    assert.ok(urls.includes('https://irvite.id/buku-tamu'), 'Sitemap must contain /buku-tamu URL');
+    assert.ok(urls.includes('https://irvite.id/harga'), 'Sitemap must contain /harga URL');
 
     assert.ok(APPROVED_CATALOG_TEMPLATES.length > 0, 'Catalog templates must not be empty');
 

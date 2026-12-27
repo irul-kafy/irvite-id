@@ -76,11 +76,19 @@ export interface HeroShowcaseSlide {
   emblemType: ShowcaseEmblemType;
 }
 
+export interface HeroShowcasePhonesConfig {
+  front: string;
+  left: string;
+  right: string;
+  rotate: boolean;
+}
+
 export interface HeroShowcaseConfigData {
   version: number;
   autoSlideMs: number;
   showIndicators: boolean;
   slides: HeroShowcaseSlide[];
+  phones?: HeroShowcasePhonesConfig;
   updatedAt?: string;
 }
 
@@ -422,12 +430,51 @@ export const LUXURY_ACCENT_SWATCHES = [
   '#e2a9be',
 ] as const;
 
+export function normalizeHeroShowcasePhones(
+  rawPhones: unknown,
+  slides: HeroShowcaseSlide[],
+): HeroShowcasePhonesConfig {
+  const activeIds = slides
+    .filter((s) => s.isActive)
+    .sort((a, b) => a.order - b.order)
+    .map((s) => s.id);
+  const activeSet = new Set(activeIds);
+  const obj =
+    rawPhones && typeof rawPhones === 'object' && !Array.isArray(rawPhones)
+      ? (rawPhones as Record<string, unknown>)
+      : {};
+
+  const used = new Set<string>();
+  const pickSlot = (val: unknown): string => {
+    const id = typeof val === 'string' ? val.trim() : '';
+    if (id && activeSet.has(id) && !used.has(id)) {
+      used.add(id);
+      return id;
+    }
+    const next = activeIds.find((candidate) => !used.has(candidate));
+    if (next) {
+      used.add(next);
+      return next;
+    }
+    return '';
+  };
+
+  return {
+    front: pickSlot(obj.front),
+    left: pickSlot(obj.left),
+    right: pickSlot(obj.right),
+    rotate: typeof obj.rotate === 'boolean' ? obj.rotate : true,
+  };
+}
+
 export function createDefaultHeroShowcaseConfig(): HeroShowcaseConfigData {
+  const slides = createDefaultHeroShowcaseSlides();
   return {
     version: 1,
     autoSlideMs: 3500,
     showIndicators: true,
-    slides: createDefaultHeroShowcaseSlides(),
+    slides,
+    phones: normalizeHeroShowcasePhones(undefined, slides),
   };
 }
 
@@ -565,12 +612,14 @@ export function normalizeHeroShowcaseConfig(
   }
 
   slides.sort((a, b) => a.order - b.order);
+  const reindexed = slides.map((s, idx) => ({ ...s, order: idx }));
 
   return {
     version,
     autoSlideMs,
     showIndicators,
-    slides: slides.map((s, idx) => ({ ...s, order: idx })),
+    slides: reindexed,
+    phones: normalizeHeroShowcasePhones(obj.phones, reindexed),
     ...(typeof obj.updatedAt === 'string' && obj.updatedAt
       ? { updatedAt: obj.updatedAt }
       : {}),

@@ -1,13 +1,26 @@
 import type { Metadata } from 'next';
-import { ClientAreaShell } from '@/components/client-area/client-area-shell';
+import { LandingNavbar } from '@/components/landing-navbar';
 import { CreateInvitationForm } from '@/components/portal/create-invitation-form';
+import '../../landing.css';
+import '@/components/public-pages.css';
 
+export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Buat Undangan | IRVITE' };
 
-export default function NewInvitationPage() {
+export default async function NewInvitationPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ design?: string }>;
+}) {
+  const params = await searchParams;
   return (
-    <ClientAreaShell title="Buat undangan" active="invitations">
-      <CreateInvitationForm />
-    </ClientAreaShell>
+    <>
+      <LandingNavbar currentPath="/undangan-saya/baru" />
+      <main className="landing-main">
+        <div className="pub-shell">
+          <CreateInvitationForm initialDesignSlug={params.design} />
+        </div>
+      </main>
+    </>
   );
 }

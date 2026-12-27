@@ -12,15 +12,23 @@ describe('PackagesShowcase (3-Tab Service Switcher + Center-Peeking Carousel + S
   const landingCss = fs.readFileSync(landingCssPath, 'utf8');
   const undanganPageSrc = fs.readFileSync(undanganPagePath, 'utf8');
 
-  it('renders PackagesCarousel inside full-shell PackagesSection on /undangan', () => {
+  it('renders live starting pricing summary on /undangan and full 3-tab pricing on /harga', () => {
+    const hargaPagePath = path.resolve(__dirname, '../app/harga/page.tsx');
+    const hargaViewPath = path.resolve(__dirname, '../app/harga/harga-view.tsx');
+    const hargaPageSrc = fs.readFileSync(hargaPagePath, 'utf8');
+    const hargaViewSrc = fs.readFileSync(hargaViewPath, 'utf8');
+
     assert.ok(
-      undanganPageSrc.includes('<PackagesCarousel') &&
-        undanganPageSrc.includes('fetchPublicPricingConfig'),
-      '/undangan must fetch live pricing config and render <PackagesCarousel />',
+      undanganPageSrc.includes('fetchLivePublicPricingConfig') &&
+        undanganPageSrc.includes('PricingSummaryBand'),
+      '/undangan must fetch live pricing config and render PricingSummaryBand',
     );
     assert.ok(
-      undanganPageSrc.includes('Temukan Paket Terbaikmu'),
-      '/undangan must display centered heading Temukan Paket Terbaikmu',
+      hargaPageSrc.includes('fetchLivePublicPricingConfig') &&
+        hargaViewSrc.includes('Undangan digital') &&
+        hargaViewSrc.includes('Dengan buku tamu') &&
+        hargaViewSrc.includes('Rakit sendiri'),
+      '/harga must fetch live pricing config and provide all 3 tabs',
     );
     assert.ok(
       /\.packages\s+\.shell\s*\{[\s\S]*?max-width:\s*none;[\s\S]*?padding-inline:\s*48px;/m.test(

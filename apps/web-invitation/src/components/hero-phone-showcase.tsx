@@ -1,12 +1,14 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   createDefaultPublicHeroShowcase,
   normalizePublicHeroShowcase,
+  normalizePublicShowcasePhones,
   resolvePublicShowcaseImageUrl,
   type PublicHeroShowcaseResponse,
+  type PublicHeroShowcaseSlide,
   type ShowcaseEmblemType,
 } from '../api/client';
 import './hero-phone-showcase.css';
@@ -89,212 +91,226 @@ function HeroEmblemSvg({
   );
 }
 
+function PhoneScreenCard({
+  slide,
+  isFront,
+}: {
+  slide: PublicHeroShowcaseSlide;
+  isFront: boolean;
+}) {
+  const bgImageUrl = resolvePublicShowcaseImageUrl(slide.bgImage);
+  const archImageUrl = slide.hasArchPhoto
+    ? resolvePublicShowcaseImageUrl(slide.hasArchPhoto)
+    : '';
+
+  return (
+    <div className="irv-hero-phone">
+      <div className="irv-phone-island" aria-hidden="true">
+        <span className="irv-island-time">09:41</span>
+        <div className="irv-island-camera">
+          <span className="irv-camera-lens" />
+        </div>
+        <span className="irv-island-signal">
+          <span className="irv-signal-bar" />
+          <span className="irv-signal-bar" />
+          <span className="irv-signal-bar" />
+        </span>
+      </div>
+
+      <div
+        className={`irv-phone-screen irv-screen--${slide.id}`}
+        style={{
+          backgroundImage: `linear-gradient(180deg, rgba(12, 18, 15, 0.42) 0%, rgba(12, 18, 15, 0.86) 100%), url("${bgImageUrl}")`,
+        }}
+      >
+        <div className="irv-screen-glow" aria-hidden="true" />
+
+        {slide.emblemType !== 'none' && (
+          <div className="irv-screen-emblem">
+            <HeroEmblemSvg
+              emblemType={slide.emblemType}
+              accentColor={slide.accentColor}
+            />
+          </div>
+        )}
+
+        <p className="irv-screen-eyebrow" style={{ color: slide.accentColor }}>
+          {slide.eyebrow}
+        </p>
+
+        {archImageUrl && (
+          <div
+            className="irv-screen-arch"
+            style={{ borderColor: `${slide.accentColor}88` }}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={archImageUrl}
+              alt={slide.coupleNames}
+              className="irv-arch-img"
+              loading={isFront ? 'eager' : 'lazy'}
+              decoding="async"
+              fetchPriority={isFront ? 'high' : 'low'}
+            />
+            <div className="irv-arch-glow" />
+          </div>
+        )}
+
+        <h2 className="irv-screen-names">{slide.coupleNames}</h2>
+        <div
+          className="irv-screen-divider"
+          style={{ background: slide.accentColor }}
+        />
+
+        <p className="irv-screen-date" suppressHydrationWarning>
+          {slide.dateStr}
+        </p>
+        <p className="irv-screen-location">{slide.locationStr}</p>
+
+        <div
+          className="irv-screen-guest-box"
+          style={{ borderColor: `${slide.accentColor}59` }}
+        >
+          <span className="irv-guest-label">
+            {slide.guestLabel || 'Kepada Yth.'}
+          </span>
+          <span className="irv-guest-title">
+            {slide.guestTitle || 'Bapak / Ibu / Saudara/i'}
+          </span>
+          <span
+            className="irv-guest-name"
+            style={{ color: slide.accentColor }}
+          >
+            {slide.guestName || 'Tamu Undangan'}
+          </span>
+        </div>
+
+        <Link
+          href={slide.demoUrl}
+          prefetch={slide.demoUrl.startsWith('/') ? undefined : false}
+          className="irv-screen-cta"
+          title={`Buka Simulasi ${slide.name}`}
+          tabIndex={isFront ? 0 : -1}
+        >
+          <span>{slide.ctaLabel || 'Buka Undangan'}</span>
+          <svg
+            viewBox="0 0 16 16"
+            fill="none"
+            className="irv-cta-icon"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden="true"
+          >
+            <path
+              d="M3 8h10M9 4l4 4-4 4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 export interface HeroPhoneShowcaseProps {
   showcase?: PublicHeroShowcaseResponse | null;
 }
 
 export function HeroPhoneShowcase({ showcase }: HeroPhoneShowcaseProps = {}) {
-  const resolvedShowcase = showcase
-    ? normalizePublicHeroShowcase(showcase)
-    : createDefaultPublicHeroShowcase();
+  const resolvedShowcase = useMemo(
+    () =>
+      showcase
+        ? normalizePublicHeroShowcase(showcase)
+        : createDefaultPublicHeroShowcase(),
+    [showcase],
+  );
 
-  const slides = resolvedShowcase.slides;
-  const autoSlideMs = resolvedShowcase.autoSlideMs || 3500;
-  const showIndicators = resolvedShowcase.showIndicators;
+  const phonesConfig = useMemo(
+    () => normalizePublicShowcasePhones(resolvedShowcase.phones, resolvedShowcase.slides),
+    [resolvedShowcase],
+  );
 
-  const [activeIdx, setActiveIdx] = useState(0);
+  const orderedSlots = useMemo(() => {
+    const byId = new Map(resolvedShowcase.slides.map((s) => [s.id, s]));
+    const list: PublicHeroShowcaseSlide[] = [];
+    for (const id of [phonesConfig.front, phonesConfig.right, phonesConfig.left]) {
+      if (!id) continue;
+      const slide = byId.get(id);
+      if (slide && !list.some((x) => x.id === slide.id)) {
+        list.push(slide);
+      }
+    }
+    if (list.length === 0 && resolvedShowcase.slides[0]) {
+      list.push(resolvedShowcase.slides[0]);
+    }
+    return list;
+  }, [resolvedShowcase.slides, phonesConfig]);
+
+  const [activePos, setActivePos] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const safeIdx = slides.length > 0 ? activeIdx % slides.length : 0;
-  const current = slides[safeIdx] || createDefaultPublicHeroShowcase().slides[0];
+  const count = orderedSlots.length;
+  const shouldRotate = phonesConfig.rotate && count > 1;
+  const autoSlideMs = resolvedShowcase.autoSlideMs || 3500;
 
   useEffect(() => {
-    if (isPaused || slides.length <= 1) return;
-    timerRef.current = setInterval(() => {
-      setActiveIdx((prev) => (prev + 1) % slides.length);
+    if (!shouldRotate || isPaused) return;
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      setActivePos((prev) => (prev + 1) % count);
     }, autoSlideMs);
 
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, [isPaused, safeIdx, slides.length, autoSlideMs]);
+    return () => clearInterval(timer);
+  }, [shouldRotate, isPaused, count, autoSlideMs]);
 
-  const bgImageUrl = resolvePublicShowcaseImageUrl(current.bgImage);
-  const archImageUrl = current.hasArchPhoto
-    ? resolvePublicShowcaseImageUrl(current.hasArchPhoto)
-    : '';
+  const positionClass = (idx: number): 'front' | 'right' | 'left' => {
+    const rel = (idx - (activePos % count) + count) % count;
+    if (rel === 0) return 'front';
+    if (count === 2) return 'right';
+    return rel === 1 ? 'right' : 'left';
+  };
 
   return (
     <div
-      className="hero-phone-showcase"
+      className="hero-phone-showcase hero-phone-trio"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
+      onFocus={() => setIsPaused(true)}
+      onBlur={() => setIsPaused(false)}
     >
-      {/* Decorative celestial background orbits */}
       <div className="orbit orbit--one" aria-hidden="true" />
       <div className="orbit orbit--two" aria-hidden="true" />
 
-      {/* Realistic Phone Frame */}
-      <div className="irv-hero-phone">
-        {/* Dynamic Island Pill Notch */}
-        <div className="irv-phone-island" aria-hidden="true">
-          <span className="irv-island-time">09:41</span>
-          <div className="irv-island-camera">
-            <span className="irv-camera-lens" />
-          </div>
-          <span className="irv-island-signal">
-            <span className="irv-signal-bar" />
-            <span className="irv-signal-bar" />
-            <span className="irv-signal-bar" />
-          </span>
-        </div>
-
-        {/* Screen Content */}
-        <div
-          key={current.id}
-          className={`irv-phone-screen irv-screen--${current.id}`}
-          style={{
-            backgroundImage: `linear-gradient(180deg, rgba(12, 18, 15, 0.45) 0%, rgba(12, 18, 15, 0.85) 100%), url("${bgImageUrl}")`,
-          }}
-        >
-          {/* Subtle Ambient Light Shimmer */}
-          <div className="irv-screen-glow" aria-hidden="true" />
-
-          {/* Top Emblem / Monogram */}
-          {current.emblemType !== 'none' && (
-            <div className="irv-screen-emblem">
-              <HeroEmblemSvg
-                emblemType={current.emblemType}
-                accentColor={current.accentColor}
-              />
-            </div>
-          )}
-
-          {/* Eyebrow */}
-          <p className="irv-screen-eyebrow" style={{ color: current.accentColor }}>
-            {current.eyebrow}
-          </p>
-
-          {/* Arch Frame with Prewedding Photo (If available) */}
-          {archImageUrl && (
+      <div className={`irv-trio-stage irv-trio-stage--count-${count}`}>
+        {orderedSlots.map((slide, idx) => {
+          const role = positionClass(idx);
+          const isFront = role === 'front';
+          return (
             <div
-              className="irv-screen-arch"
-              style={{ borderColor: `${current.accentColor}88` }}
+              key={slide.id}
+              className={`irv-trio-slot irv-trio-slot--${role}`}
+              data-pos={role}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={archImageUrl}
-                alt={current.coupleNames}
-                className="irv-arch-img"
-                fetchPriority={safeIdx === 0 ? 'high' : 'low'}
-              />
-              <div className="irv-arch-glow" />
-            </div>
-          )}
-
-          {/* Couple Title */}
-          <h2 className="irv-screen-names">{current.coupleNames}</h2>
-
-          {/* Gold Decorative Divider */}
-          <div
-            className="irv-screen-divider"
-            style={{ background: current.accentColor }}
-          />
-
-          {/* Date & Location */}
-          <p className="irv-screen-date" suppressHydrationWarning>
-            {current.dateStr}
-          </p>
-          <p className="irv-screen-location">{current.locationStr}</p>
-
-          {/* Luxury Guest Card (Kepada Yth) */}
-          <div
-            className="irv-screen-guest-box"
-            style={{ borderColor: `${current.accentColor}59` }}
-          >
-            <span className="irv-guest-label">
-              {current.guestLabel || 'Kepada Yth.'}
-            </span>
-            <span className="irv-guest-title">
-              {current.guestTitle || 'Bapak / Ibu / Saudara/i'}
-            </span>
-            <span
-              className="irv-guest-name"
-              style={{ color: current.accentColor }}
-            >
-              {current.guestName || 'Tamu Undangan'}
-            </span>
-          </div>
-
-          {/* Open Invitation CTA Button linking directly to the live demo */}
-          <Link
-            href={current.demoUrl}
-            prefetch={current.demoUrl.startsWith('/') ? undefined : false}
-            className="irv-screen-cta"
-            title={`Buka Simulasi ${current.name}`}
-          >
-            <span>{current.ctaLabel || 'Buka Undangan'}</span>
-            <svg
-              viewBox="0 0 16 16"
-              fill="none"
-              className="irv-cta-icon"
-              stroke="currentColor"
-              strokeWidth="2"
-              aria-hidden="true"
-            >
-              <path
-                d="M3 8h10M9 4l4 4-4 4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </Link>
-
-          {/* Slide Indicator Dots */}
-          {showIndicators && slides.length > 1 && (
-            <div
-              className="irv-screen-dots"
-              role="tablist"
-              aria-label="Pilih pratinjau template"
-            >
-              {slides.map((slide, idx) => (
+              <PhoneScreenCard slide={slide} isFront={isFront} />
+              {!isFront && (
                 <button
-                  key={slide.id}
                   type="button"
-                  role="tab"
-                  aria-selected={idx === safeIdx}
-                  aria-label={`Tampilkan ${slide.name}`}
-                  className={`irv-screen-dot ${idx === safeIdx ? 'irv-screen-dot--active' : ''}`}
-                  onClick={() => setActiveIdx(idx)}
+                  className="irv-trio-promote"
+                  onClick={() => setActivePos(idx)}
+                  aria-label={`Tampilkan ${slide.name} di depan`}
                 />
-              ))}
+              )}
             </div>
-          )}
-
-          {/* Mini Floating Music Disc */}
-          <div
-            className="irv-screen-music"
-            title={`Musik: ${current.musicTitle}`}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#d8b87e"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="irv-music-disc"
-              width="13"
-              height="13"
-              aria-hidden="true"
-            >
-              <circle cx="12" cy="12" r="10" />
-              <circle cx="12" cy="12" r="3" />
-            </svg>
-            <span className="irv-music-note">♪</span>
-          </div>
-        </div>
+          );
+        })}
       </div>
     </div>
   );

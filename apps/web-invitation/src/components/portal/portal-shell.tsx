@@ -36,14 +36,23 @@ function checklistProgress(event: ReturnType<typeof usePortal>['event']) {
 /** Header, rail, panel and live preview matching contoh-desain-portal.html. */
 export function PortalShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { event, drafts, setPreviewOpen } = usePortal();
+  const { event, drafts, setPreviewOpen, previewMode, setPreviewMode } = usePortal();
   const status = invitationStatus(event);
   const home = portalHome(event.id);
   const isSplit = pathname === `${home}/tampilan` || pathname === `${home}/data`;
   const isWide = pathname === `${home}/tamu`;
+  const showPreviewControls = !isWide && Boolean(event.template);
   const isDirty = Object.keys(drafts).length > 0;
   const { done, total } = checklistProgress(event);
   const ringCircumference = 2 * Math.PI * 21;
+
+  const scrollDashboardSection = (id: string) => (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (pathname !== home) return;
+    const target = document.getElementById(id);
+    if (!target) return;
+    e.preventDefault();
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const displayTitle = (() => {
     const p1 = String(drafts.mempelai?.partnerOneName ?? '').trim();
@@ -59,7 +68,8 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="ca prt">
+    <div className="ca prt-root">
+      <div className={`prt${isWide ? ' prt--wide' : ''}`}>
       <header className="prt-tb">
         <Link
           href="/undangan-saya"
@@ -81,7 +91,44 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
             {status.label}
           </span>
         </div>
-        <Link href={`${home}#bagikan`} className="prt-btn prt-btn--p">
+        {showPreviewControls ? (
+          <div className="prt-tb-preview">
+            <div role="group" aria-label="Mode tampilan" className="prt-mode prt-mode--tb">
+              <button
+                type="button"
+                aria-pressed={previewMode === 'hp'}
+                aria-label="HP"
+                onClick={() => setPreviewMode('hp')}
+              >
+                <svg className="prt-i" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M7 3h10v18H7zM11 18h2" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                aria-pressed={previewMode === 'laptop'}
+                aria-label="Laptop"
+                onClick={() => setPreviewMode('laptop')}
+              >
+                <svg className="prt-i" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 5h14v10H5zM2 19h20" />
+                </svg>
+              </button>
+            </div>
+            <button
+              type="button"
+              className="prt-btn prt-btn--tb"
+              onClick={() => setPreviewOpen(true)}
+            >
+              Layar penuh
+            </button>
+          </div>
+        ) : null}
+        <Link
+          href={`${home}#bagikan`}
+          className="prt-btn prt-btn--p prt-btn--tb"
+          onClick={scrollDashboardSection('bagikan')}
+        >
           <svg className="prt-i" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 12l16-7-6 15-3-6z" />
           </svg>
@@ -118,6 +165,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
               href={`${home}#persiapan`}
               className="prt-cin"
               aria-label={`Persiapan undangan, ${done} dari ${total} langkah selesai`}
+              onClick={scrollDashboardSection('persiapan')}
             >
               <span>
                 <svg viewBox="0 0 48 48" aria-hidden="true">
@@ -147,8 +195,8 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
 
       <div className={`prt-isi${isSplit ? ' prt-isi--dlm' : ''}${isWide ? ' prt-isi--luas' : ''}`}>
         {isSplit ? children : <main className="prt-panel">{children}</main>}
-        {isWide ? null : <PreviewPane />}
       </div>
+      {isWide ? null : <PreviewPane />}
 
       {isSplit && event.template ? (
         <button
@@ -162,6 +210,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
           Pratinjau
         </button>
       ) : null}
+      </div>
     </div>
   );
 }
