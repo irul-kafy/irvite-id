@@ -1,10 +1,23 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { RenderTheme } from '@/renderers/registry';
 import type { PublicEventResponse } from '@/types/public-event';
 import { PreviewWatermark } from '../preview-watermark';
 import { applyPreviewPatch, isTrustedPreviewMessage, normalizePreviewMedia } from './preview-bridge';
+
+const noopSubscribe = () => () => {};
+
+function hasParentPortalWatermark(): boolean {
+  try {
+    return (
+      window.self !== window.top &&
+      Boolean(window.parent?.document?.querySelector('[data-portal-watermark="active"]'))
+    );
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Client wrapper used ONLY on the owner preview route (/undangan-saya/[id]/pratinjau).
@@ -17,32 +30,28 @@ export function LivePreviewFrame({
   initialData: PublicEventResponse;
   showWatermark?: boolean;
 }) {
-  const [data, setData] = useState<PublicEventResponse>(() => normalizePreviewMedia(initialData));
-  const [delegatedToParent, setDelegatedToParent] = useState(false);
+  const [patched, setPatched] = useState<{
+    base: PublicEventResponse;
+    value: PublicEventResponse;
+  } | null>(null);
+  const delegatedToParent = useSyncExternalStore(
+    noopSubscribe,
+    hasParentPortalWatermark,
+    () => false,
+  );
 
-  useEffect(() => {
-    setData(normalizePreviewMedia(initialData));
-  }, [initialData]);
-
-  useEffect(() => {
-    if (!showWatermark) {
-      setDelegatedToParent(false);
-      return;
-    }
-    try {
-      const parentActive =
-        window.self !== window.top &&
-        Boolean(window.parent?.document?.querySelector('[data-portal-watermark="active"]'));
-      setDelegatedToParent(parentActive);
-    } catch {
-      setDelegatedToParent(false);
-    }
-  }, [showWatermark]);
+  const data = useMemo(
+    () => (patched?.base === initialData ? patched.value : normalizePreviewMedia(initialData)),
+    [initialData, patched],
+  );
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (!isTrustedPreviewMessage(event, window.location.origin, window.parent)) return;
-      setData(applyPreviewPatch(initialData, event.data));
+      setPatched({
+        base: initialData,
+        value: applyPreviewPatch(initialData, event.data),
+      });
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
