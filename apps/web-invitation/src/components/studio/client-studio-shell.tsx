@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { StudioShell, type StudioEvent } from 'studio';
@@ -11,21 +11,8 @@ import { openClientDesign, type OpenedClientDesign } from './open-client-design'
 import { useClientDesignPersistence } from './use-client-design-persistence';
 import './client-studio.css';
 
-const MOBILE_QUERY = '(max-width: 899px)';
-
-function subscribeMobile(cb: () => void) {
-  const mql = window.matchMedia(MOBILE_QUERY);
-  mql.addEventListener('change', cb);
-  return () => mql.removeEventListener('change', cb);
-}
-
-function getMobileSnapshot() {
-  return window.matchMedia(MOBILE_QUERY).matches;
-}
-
 export function ClientStudioShell({ eventId }: { eventId: string }) {
   const router = useRouter();
-  const isMobile = useSyncExternalStore(subscribeMobile, getMobileSnapshot, () => false);
   const [portalEvent, setPortalEvent] = useState<PortalEvent | null>(null);
   const [design, setDesign] = useState<OpenedClientDesign | null>(null);
   const [portalError, setPortalError] = useState<string | null>(null);
@@ -68,28 +55,6 @@ export function ClientStudioShell({ eventId }: { eventId: string }) {
           },
     [eventId, title],
   );
-
-  if (isMobile) {
-    return (
-      <main className="cli-studio-state">
-        <div className="cli-studio-card">
-          <h1>Buka Studio di laptop</h1>
-          <p>
-            Untuk saat ini Studio desain baru tersedia di layar laptop atau komputer (lebar minimal 900 px).
-            Isi nama, acara, foto, dan lagu tetap bisa lewat HP kapan saja.
-          </p>
-          <div className="cli-studio-card__actions">
-            <Link href={`/undangan-saya/${encodeURIComponent(eventId)}/data`} className="cli-studio-btn cli-studio-btn--primary">
-              Isi data undangan
-            </Link>
-            <Link href={`/undangan-saya/${encodeURIComponent(eventId)}`} className="cli-studio-btn">
-              Kembali ke Dasbor
-            </Link>
-          </div>
-        </div>
-      </main>
-    );
-  }
 
   const problem =
     portalError ??

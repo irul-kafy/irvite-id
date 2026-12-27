@@ -4,7 +4,7 @@ import { useEffect, useState, type RefObject } from 'react';
 import { fitScale, type StudioDevice } from '../../utils/studio-layout';
 
 /** Scale that fits the device frame into the observed stage element. */
-export function useFitScale(stageRef: RefObject<HTMLElement | null>, device: StudioDevice): number {
+export function useFitScale(stageRef: RefObject<HTMLElement | null>, device: StudioDevice, isMobile = false): number {
   const [scale, setScale] = useState(0.6);
 
   useEffect(() => {
@@ -12,7 +12,7 @@ export function useFitScale(stageRef: RefObject<HTMLElement | null>, device: Stu
     if (!el) return;
     const update = () => {
       const rect = el.getBoundingClientRect();
-      const next = Number(fitScale({ w: rect.width, h: rect.height }, device).toFixed(4));
+      const next = Number(fitScale({ w: rect.width, h: rect.height }, device, { isMobile }).toFixed(4));
       setScale((prev) => (prev === next ? prev : next));
     };
     update();
@@ -23,7 +23,7 @@ export function useFitScale(stageRef: RefObject<HTMLElement | null>, device: Stu
     const ro = new ResizeObserver(update);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [stageRef, device]);
+  }, [stageRef, device, isMobile]);
 
   return scale;
 }

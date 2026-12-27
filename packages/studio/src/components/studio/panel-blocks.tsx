@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { BLOCK_KIND_LABELS, BLOCK_LIMITS, blockListOrder, eventDetailsOptional, type StudioBlock, type StudioBlockKind } from '../../utils/studio-blocks';
+import { blockStepTarget } from '../../utils/mobile-studio';
 import { addBlockAllowed, type StudioAction } from '../../utils/studio-reducer';
 import type { TemplateConfigV1 } from '../../utils/template-studio-model';
 import type { OriginChanges } from '../../utils/origin-diff';
@@ -138,6 +139,38 @@ export function PanelBlocks({ config, blocks, selectedBlockId, dispatch, onSelec
               {origin && changed && (
                 <ResetButton label={label} disabled={origin.disabled} onClick={() => origin.onReset(block.id)} />
               )}
+              {!isCover && (() => {
+                const upTarget = blockStepTarget(blocks, block.id, -1);
+                const downTarget = blockStepTarget(blocks, block.id, 1);
+                return (
+                  <span className="sx-blist__move">
+                    <button
+                      type="button"
+                      className="sx-blist__ic"
+                      disabled={upTarget === null}
+                      title="Naikkan bagian"
+                      aria-label={`Naikkan ${label}`}
+                      onClick={() => upTarget !== null && dispatch({ type: 'moveBlock', blockId: block.id, toIndex: upTarget })}
+                    >
+                      <svg {...ICON}>
+                        <path d="M12 19V5M5 12l7-7 7 7" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      className="sx-blist__ic"
+                      disabled={downTarget === null}
+                      title="Turunkan bagian"
+                      aria-label={`Turunkan ${label}`}
+                      onClick={() => downTarget !== null && dispatch({ type: 'moveBlock', blockId: block.id, toIndex: downTarget })}
+                    >
+                      <svg {...ICON}>
+                        <path d="M12 5v14M19 12l-7 7-7-7" />
+                      </svg>
+                    </button>
+                  </span>
+                );
+              })()}
               <button
                 type="button"
                 className="sx-blist__ic"

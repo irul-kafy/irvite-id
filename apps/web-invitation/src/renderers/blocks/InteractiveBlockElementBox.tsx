@@ -32,6 +32,12 @@ import {
   resolveMovingElements,
 } from './group-drag';
 import { swallowNextClick } from './swallow-next-click';
+import {
+  elementTouchAction,
+  isSmallElementForHandles,
+  isTapMovement,
+  shouldDragOnPointerDown,
+} from './touch-rules';
 /** Frame width in design px (see `BLOCK_LIMITS.refWidth`). */
 const FRAME_WIDTH_PX = BLOCK_LIMITS.refWidth;
 /** Pointer travel (client px) below which a press counts as a click, not a drag. */
@@ -238,11 +244,45 @@ export function InteractiveBlockElementBox({
   const startDrag = (e: React.PointerEvent<HTMLElement>, mode: DragMode) => {
     if (!isPreview) return;
     e.stopPropagation();
+
+    // Tahap 4c ("pilih dulu baru geser"): touch on an unselected element scrolls naturally;
+    // only a clean tap (< 8px travel) selects it on pointerup.
+    if (e.pointerType === 'touch' && mode === 'move' && !isSelected) {
+      const startX = e.clientX;
+      const startY = e.clientY;
+      let cancelled = false;
+      const onMove = (ev: PointerEvent) => {
+        if (!isTapMovement(ev.clientX - startX, ev.clientY - startY, 'touch')) {
+          cancelled = true;
+        }
+      };
+      const cleanup = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onCancel);
+      };
+      const onCancel = () => {
+        cancelled = true;
+        cleanup();
+      };
+      const onUp = (ev: PointerEvent) => {
+        cleanup();
+        if (!cancelled && isTapMovement(ev.clientX - startX, ev.clientY - startY, 'touch')) {
+          onSelect?.(element.id, { shiftKey: false });
+          swallowNextClick(window);
+        }
+      };
+      window.addEventListener('pointermove', onMove, { passive: true });
+      window.addEventListener('pointerup', onUp, { passive: true });
+      window.addEventListener('pointercancel', onCancel, { passive: true });
+      return;
+    }
+
     const keepMultiOnDown = mode === 'move' && !e.shiftKey && isSelected && selectedIds.length > 1;
     if (!keepMultiOnDown) {
       onSelect?.(element.id, { shiftKey: e.shiftKey });
     }
-    if (!canEdit || e.button > 0) return;
+    if (!shouldDragOnPointerDown({ pointerType: e.pointerType, mode, isSelected, canEdit }) || e.button > 0) return;
     e.preventDefault();
 
     const start = { clientX: e.clientX, clientY: e.clientY };
@@ -437,10 +477,12 @@ export function InteractiveBlockElementBox({
   if (element.flipX) transforms.push('scaleX(-1)');
   if (element.flipY) transforms.push('scaleY(-1)');
 
+  const smallHandles = isPreview && isSelected && isSmallElementForHandles(width * scale, effectiveHeight * scale);
+
   return (
     <div
       ref={rootRef}
-      className={`gt-free-el gt-free-el--interactive${isSelected ? ' gt-free-el--selected' : ''}${cropActive ? ' gt-free-el--crop' : ''}${element.groupId && isSelected ? ' gt-free-el--grouped' : ''}`}
+      className={`gt-free-el gt-free-el--interactive${isSelected ? ' gt-free-el--selected' : ''}${cropActive ? ' gt-free-el--crop' : ''}${element.groupId && isSelected ? ' gt-free-el--grouped' : ''}${smallHandles ? ' gt-free-el--small-handles' : ''}`}
       data-element-id={element.id}
       data-locked={element.locked ? 'true' : undefined}
       data-group-id={element.groupId ?? undefined}
@@ -459,7 +501,7 @@ export function InteractiveBlockElementBox({
         opacity: element.opacity,
         transform: transforms.length ? transforms.join(' ') : undefined,
         cursor: isPreview ? (cropActive ? 'move' : canEdit ? 'grab' : 'pointer') : undefined,
-        touchAction: canEdit ? 'none' : undefined,
+        touchAction: isPreview ? elementTouchAction({ canEdit, isSelected }) : undefined,
       }}
       onPointerDown={(e) => (pointerActionFor(cropActive) === 'pan' ? startPan(e) : startDrag(e, 'move'))}
       onDoubleClick={isPreview ? onDoubleClick : undefined}

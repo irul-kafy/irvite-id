@@ -74,7 +74,7 @@ function StudioResumeStrip({ event }: { event: PortalEvent }) {
     <section className="prt-strip">
       <div>
         <b>Studio desain</b>
-        <p>Lanjutkan mengedit tata letak, teks, foto, dan animasi undangan di laptop.</p>
+        <p>Lanjutkan mengedit tata letak, teks, foto, dan animasi undangan langsung di HP atau laptop.</p>
       </div>
       <Link href={`${portalHome(event.id)}/studio`} className="prt-btn prt-btn--p">
         Buka Studio

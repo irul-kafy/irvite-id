@@ -20,14 +20,22 @@ const MIN_SCALE = 0.1;
  * Scale that fits the device frame inside the stage, never above 1.
  * Mobile fits both height (minus reserved room) and width; desktop fits width.
  */
-export function fitScale(stage: { w: number; h: number }, device: StudioDevice): number {
+export function fitScale(
+  stage: { w: number; h: number },
+  device: StudioDevice,
+  options: { isMobile?: boolean } = {},
+): number {
   const frame = STUDIO_FRAMES[device];
   const w = Number.isFinite(stage.w) ? stage.w : 0;
   const h = Number.isFinite(stage.h) ? stage.h : 0;
-  const byWidth = (w - STAGE_PADDING_PX * 2) / frame.w;
+  const padX = options.isMobile ? 8 : STAGE_PADDING_PX;
+  const reservedH = options.isMobile ? 16 : STAGE_RESERVED_HEIGHT_PX;
+  const byWidth = (w - padX * 2) / frame.w;
   const raw =
     device === 'mobile'
-      ? Math.min(byWidth, (h - STAGE_RESERVED_HEIGHT_PX) / frame.h)
+      ? options.isMobile
+        ? byWidth
+        : Math.min(byWidth, (h - reservedH) / frame.h)
       : byWidth;
   if (!Number.isFinite(raw)) return MIN_SCALE;
   return Math.min(1, Math.max(MIN_SCALE, raw));

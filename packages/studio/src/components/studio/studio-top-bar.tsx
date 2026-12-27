@@ -50,6 +50,10 @@ interface StudioTopBarProps {
   onMenuOpenChange: (open: boolean) => void;
   /** Validation messages (Indonesian); saving is disabled while any exist. */
   validationErrors?: readonly string[];
+  /** Compact mobile layout (< 900px, Tahap 4c). */
+  isMobile?: boolean;
+  previewFullscreen?: boolean;
+  onTogglePreviewFullscreen?: () => void;
 }
 
 /** Status text + CSS modifier: a manual save wins, then the autosave label, then the save status. */
@@ -166,6 +170,9 @@ export function StudioTopBar(props: StudioTopBarProps) {
     menuOpen,
     onMenuOpenChange,
     validationErrors = [],
+    isMobile = false,
+    previewFullscreen = false,
+    onTogglePreviewFullscreen,
   } = props;
 
   const status = topBarStatus(saveStatus, autosave);
@@ -193,6 +200,89 @@ export function StudioTopBar(props: StudioTopBarProps) {
 
   const canPreview = mode === 'edit' && Boolean(templateId);
   const previewHref = canPreview ? `/templates/${encodeURIComponent(templateId as string)}/preview` : undefined;
+
+  if (isMobile) {
+    return (
+      <header className="sx-top sx-top--mobile">
+        <button
+          type="button"
+          className="sx-top__back sx-mbtn"
+          onClick={previewFullscreen && onTogglePreviewFullscreen ? onTogglePreviewFullscreen : onBack}
+          title={previewFullscreen ? 'Selesai lihat' : 'Kembali'}
+          aria-label={previewFullscreen ? 'Selesai lihat' : forEvent ? 'Kembali ke acara' : 'Kembali ke katalog'}
+        >
+          <Svg size={20}>
+            <path d="M15 18l-6-6 6-6" />
+          </Svg>
+        </button>
+
+        {previewFullscreen ? (
+          <div className="sx-mtop__title">
+            <span>Pratinjau</span>
+          </div>
+        ) : (
+          <div className="sx-mtop__undo">
+            <button type="button" className="sx-icon-btn sx-mbtn" onClick={onUndo} disabled={!canUndo} aria-label="Urungkan">
+              <Svg size={18}>
+                <path d="M9 14L4 9l5-5" />
+                <path d="M4 9h11a5 5 0 010 10h-3" />
+              </Svg>
+            </button>
+            <button type="button" className="sx-icon-btn sx-mbtn" onClick={onRedo} disabled={!canRedo} aria-label="Ulangi">
+              <Svg size={18}>
+                <path d="M15 14l5-5-5-5" />
+                <path d="M20 9H9a5 5 0 000 10h3" />
+              </Svg>
+            </button>
+          </div>
+        )}
+
+        <span
+          className={`sx-mstatus sx-doc__status--${status.modifier}`}
+          role="status"
+          aria-label={status.label}
+          title={status.label}
+        >
+          <i />
+        </span>
+
+        <div className="sx-mtop__right">
+          {onTogglePreviewFullscreen && (
+            <button
+              type="button"
+              className="sx-btn sx-btn--ghost sx-mbtn-pill"
+              onClick={onTogglePreviewFullscreen}
+            >
+              {previewFullscreen ? 'Edit' : 'Lihat'}
+            </button>
+          )}
+          {!previewFullscreen && (
+            forEvent || isSuperAdmin ? (
+              <button
+                type="button"
+                className="sx-btn sx-btn--primary sx-mbtn-pill"
+                onClick={onPublish}
+                disabled={saveDisabled}
+                title={blockedTitle}
+              >
+                {saving ? '…' : 'Tayang'}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="sx-btn sx-btn--primary sx-mbtn-pill"
+                onClick={onSaveDraft}
+                disabled={saveDisabled}
+                title={blockedTitle}
+              >
+                {saving ? '…' : 'Simpan'}
+              </button>
+            )
+          )}
+        </div>
+      </header>
+    );
+  }
 
   return (
     <header className="sx-top">
