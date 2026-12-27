@@ -187,8 +187,10 @@ export function InteractiveBlockElementBox({
     const sin = Math.sin(rad);
     let latest: FocalOverride | null = null;
     let moved = false;
+    let rafId = 0;
+    let pendingEvent: PointerEvent | null = null;
 
-    const handleMove = (ev: PointerEvent) => {
+    const applyPan = (ev: PointerEvent) => {
       const dxC = ev.clientX - start.clientX;
       const dyC = ev.clientY - start.clientY;
       if (!moved && Math.hypot(dxC, dyC) < DRAG_THRESHOLD_PX) return;
@@ -205,7 +207,28 @@ export function InteractiveBlockElementBox({
       setLiveFocal(latest);
     };
 
+    const handleMove = (ev: PointerEvent) => {
+      pendingEvent = ev;
+      if (!moved && Math.hypot(ev.clientX - start.clientX, ev.clientY - start.clientY) < DRAG_THRESHOLD_PX) return;
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        const nextEv = pendingEvent;
+        pendingEvent = null;
+        if (nextEv) applyPan(nextEv);
+      });
+    };
+
     const handleUp = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      if (pendingEvent) {
+        const finalEv = pendingEvent;
+        pendingEvent = null;
+        applyPan(finalEv);
+      }
       window.removeEventListener('pointermove', handleMove);
       window.removeEventListener('pointerup', handleUp);
       window.removeEventListener('pointercancel', handleUp);
@@ -395,14 +418,39 @@ export function InteractiveBlockElementBox({
       return { x: c.x, y: c.y, width: next.width, height: next.height, rotation: base.rotation, textFactor };
     };
 
-    const handleMove = (ev: PointerEvent) => {
+    let rafId = 0;
+    let pendingEvent: PointerEvent | null = null;
+
+    const applyMoveFrame = (ev: PointerEvent) => {
       if (!moved && Math.hypot(ev.clientX - start.clientX, ev.clientY - start.clientY) < DRAG_THRESHOLD_PX) return;
       moved = true;
       latest = compute(ev);
       setLive(latest);
     };
 
+    const handleMove = (ev: PointerEvent) => {
+      pendingEvent = ev;
+      if (!moved && Math.hypot(ev.clientX - start.clientX, ev.clientY - start.clientY) < DRAG_THRESHOLD_PX) return;
+      moved = true;
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        const nextEv = pendingEvent;
+        pendingEvent = null;
+        if (nextEv) applyMoveFrame(nextEv);
+      });
+    };
+
     const handleUp = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      if (pendingEvent) {
+        const finalEv = pendingEvent;
+        pendingEvent = null;
+        applyMoveFrame(finalEv);
+      }
       window.removeEventListener('pointermove', handleMove);
       window.removeEventListener('pointerup', handleUp);
       window.removeEventListener('pointercancel', handleUp);
@@ -472,12 +520,18 @@ export function InteractiveBlockElementBox({
     isSelected &&
     isOutOfBounds({ x, y, width, height: effectiveHeight, rotation }, FRAME_WIDTH_PX, blockHForOob);
 
+  const dxPx = (x - element.x) * scale;
+  const dyPx = (y - element.y) * scale;
   const transforms: string[] = [];
+  if (Math.abs(dxPx) > 1e-4 || Math.abs(dyPx) > 1e-4) {
+    transforms.push(`translate3d(${dxPx}px, ${dyPx}px, 0)`);
+  }
   if (rotation) transforms.push(`rotate(${rotation}deg)`);
   if (element.flipX) transforms.push('scaleX(-1)');
   if (element.flipY) transforms.push('scaleY(-1)');
 
   const smallHandles = isPreview && isSelected && isSmallElementForHandles(width * scale, effectiveHeight * scale);
+  const dragging = live !== null || (multiDragDelta !== null && multiDragDelta !== undefined);
 
   return (
     <div
@@ -488,8 +542,8 @@ export function InteractiveBlockElementBox({
       data-group-id={element.groupId ?? undefined}
       style={{
         position: 'absolute',
-        left: `${box.left + (x - element.x) * scale}px`,
-        top: `${box.top + (y - element.y) * scale}px`,
+        left: `${box.left}px`,
+        top: `${box.top}px`,
         width: `${width * scale}px`,
         height:
           liveHeight !== undefined
@@ -500,6 +554,7 @@ export function InteractiveBlockElementBox({
         zIndex: element.zIndex,
         opacity: element.opacity,
         transform: transforms.length ? transforms.join(' ') : undefined,
+        willChange: dragging ? 'transform' : undefined,
         cursor: isPreview ? (cropActive ? 'move' : canEdit ? 'grab' : 'pointer') : undefined,
         touchAction: isPreview ? elementTouchAction({ canEdit, isSelected }) : undefined,
       }}

@@ -58,6 +58,8 @@ export function PreviewWatermark({
         backgroundImage: WATERMARK_TILE,
         backgroundRepeat: 'repeat',
         backgroundSize: '220px 150px',
+        transform: 'translateZ(0)',
+        contain: 'layout style paint',
       }}
     >
       <span

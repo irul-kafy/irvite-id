@@ -40,8 +40,14 @@ export interface PreviewMessagePayload {
   scrollToBlockId?: string | null;
   /** `rev`: the studio's revision of the file; changes when the file is replaced. */
   assets?: Array<{ slot: PreviewAssetSlot; order: number; blob: Blob; rev?: string }>;
+  /** Delta mode: reuse the previously sent asset blobs/URLs without re-transferring them. */
+  assetsUnchanged?: boolean;
   /** The event whose design is open; without it the preview shows the sample couple. */
   event?: PreviewEventData;
+  /** Delta mode: reuse the previously sent event data without re-transferring media blobs. */
+  eventUnchanged?: boolean;
+  /** Monotonic counter incremented when `config` changes (lets preview skip normalizeConfig on selection-only updates). */
+  configRev?: number;
 }
 
 export type PreviewAssetSlot = 'thumbnail' | 'background' | 'ornament' | 'music' | 'image' | 'video' | 'videoPoster';
@@ -214,6 +220,15 @@ export function parsePreviewMessage(data: unknown): PreviewMessage | null {
   if (selectedBlockId !== undefined) payloadOut.selectedBlockId = selectedBlockId;
   const scrollToBlockId = parseOptionalId(p.scrollToBlockId);
   if (scrollToBlockId !== undefined) payloadOut.scrollToBlockId = scrollToBlockId;
+  if (typeof p.assetsUnchanged === 'boolean') {
+    payloadOut.assetsUnchanged = p.assetsUnchanged;
+  }
+  if (typeof p.eventUnchanged === 'boolean') {
+    payloadOut.eventUnchanged = p.eventUnchanged;
+  }
+  if (typeof p.configRev === 'number' && Number.isInteger(p.configRev) && p.configRev >= 0) {
+    payloadOut.configRev = p.configRev;
+  }
 
   return {
     type: PREVIEW_MESSAGE_TYPE,

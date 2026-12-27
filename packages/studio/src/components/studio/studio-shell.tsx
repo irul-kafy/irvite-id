@@ -35,7 +35,7 @@ import { useImageAssets, type StudioImageAsset } from './use-image-assets';
 import { useVideoAssets, type StudioVideoAsset } from './use-video-assets';
 import { useMusicAsset } from './use-music-asset';
 import { videoElementFromAsset } from '../../utils/video-poster';
-import { usePreviewBridge } from './use-preview-bridge';
+import { mergeMeasuredHeights, samePreviewRect, usePreviewBridge } from './use-preview-bridge';
 import { referencedVideoOrders, selectPreviewAssets } from '../../utils/preview-assets';
 import { photoElementFromAsset, readImageSize, stageCenterPoint } from '../../utils/photo-placement';
 import { isReplaceMode, keepReplaceTarget, replacePhotoOrder } from '../../utils/photo-replace';
@@ -182,6 +182,10 @@ export function StudioShell({
   const [rightTab, setRightTab] = useState<StudioRightTab>('inspector');
   const isDesktop = useMediaQuery(INSPECTOR_MIN_WIDTH_QUERY);
   const isMobile = !isDesktop;
+  const isMobileRef = useRef(isMobile);
+  useEffect(() => {
+    isMobileRef.current = isMobile;
+  }, [isMobile]);
   const [mobileSheet, setMobileSheet] = useState<MobileSheetKind>(null);
   const [mobileSheetSnap, setMobileSheetSnap] = useState<MobileSheetSnap>('half');
   const [mobilePreviewFullscreen, setMobilePreviewFullscreen] = useState(false);
@@ -598,13 +602,15 @@ export function StudioShell({
       dispatch({ type: 'addElement', element, blockId: block.id });
     },
     onElementRect: (elementId, rect, heights) => {
-      setElementRect({ elementId, rect });
+      if (!isMobileRef.current) {
+        setElementRect((prev) =>
+          prev && prev.elementId === elementId && samePreviewRect(prev.rect, rect)
+            ? prev
+            : { elementId, rect },
+        );
+      }
       if (heights) {
-        setMeasuredHeights((prev) => {
-          const next = new Map(prev);
-          for (const [id, h] of Object.entries(heights)) next.set(id, h);
-          return next;
-        });
+        setMeasuredHeights((prev) => mergeMeasuredHeights(prev, heights));
       }
     },
     onPreviewKeyDown: (ev) => shortcutRef.current(ev, () => {}),

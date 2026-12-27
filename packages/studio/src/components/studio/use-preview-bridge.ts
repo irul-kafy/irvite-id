@@ -226,6 +226,37 @@ export function sanitizeLayerSelected(
   return { layerId: rawId, shiftKey, memberOnly };
 }
 
+/** True when two preview rects are equal within 0.5 px (prevents scroll-driven parent re-renders). */
+export function samePreviewRect(a: PreviewElementRect | null, b: PreviewElementRect | null): boolean {
+  if (a === b) return true;
+  if (a === null || b === null) return false;
+  return (
+    Math.abs(a.x - b.x) < 0.5 &&
+    Math.abs(a.y - b.y) < 0.5 &&
+    Math.abs(a.width - b.width) < 0.5 &&
+    Math.abs(a.height - b.height) < 0.5
+  );
+}
+
+/** Merges measured element heights, returning `prev` unchanged when every value is within 0.5 px. */
+export function mergeMeasuredHeights(
+  prev: ReadonlyMap<string, number>,
+  heights: Record<string, number>,
+): ReadonlyMap<string, number> {
+  let changed = false;
+  for (const [id, h] of Object.entries(heights)) {
+    const cur = prev.get(id);
+    if (cur === undefined || Math.abs(cur - h) >= 0.5) {
+      changed = true;
+      break;
+    }
+  }
+  if (!changed) return prev;
+  const next = new Map(prev);
+  for (const [id, h] of Object.entries(heights)) next.set(id, h);
+  return next;
+}
+
 export interface BridgeMessageInput {
   snapshot: EditorSnapshot;
   previewFocus: 'cover' | 'page';
@@ -239,6 +270,12 @@ export interface BridgeMessageInput {
   scrollToSectionId: string | null;
   assets: PreviewBridgeAsset[];
   event?: PreviewEventData;
+  /** Delta mode: skip re-sending unchanged asset blobs. */
+  omitAssets?: boolean;
+  /** Delta mode: skip re-sending unchanged event payload/media blobs. */
+  omitEvent?: boolean;
+  /** Monotonic counter for snapshot/config identity. */
+  configRev?: number;
 }
 
 /**
@@ -247,22 +284,49 @@ export interface BridgeMessageInput {
  */
 export function buildBridgeMessage(input: BridgeMessageInput) {
   const base = buildPreviewMessage(input.snapshot);
+  const payload: typeof base.payload & {
+    previewFocus: 'cover' | 'page';
+    replayNonce: number;
+    selectedLayerId: string | null;
+    selectedLayerIds: string[];
+    layoutLocked: boolean;
+    interactionsLive: boolean;
+    scrollToSectionId: string | null;
+    selectedBlockId: string | null;
+    scrollToBlockId: string | null;
+    assets?: Array<{ slot: PreviewAssetSlot; order: number; blob: Blob; rev: string }>;
+    assetsUnchanged?: boolean;
+    event?: PreviewEventData;
+    eventUnchanged?: boolean;
+    configRev?: number;
+  } = {
+    ...base.payload,
+    previewFocus: input.previewFocus,
+    replayNonce: input.replayNonce,
+    selectedLayerId: input.selectedElementId,
+    selectedLayerIds: input.selectedElementIds,
+    layoutLocked: input.layoutLocked,
+    interactionsLive: input.interactionsLive,
+    scrollToSectionId: input.scrollToSectionId,
+    selectedBlockId: input.selectedBlockId,
+    scrollToBlockId: input.scrollToBlockId,
+  };
+  if (input.omitAssets) {
+    payload.assetsUnchanged = true;
+  } else {
+    payload.assets = input.assets.map(({ slot, order, blob }) => ({ slot, order, blob, rev: blobRevision(blob) }));
+  }
+  if (input.omitEvent) {
+    payload.eventUnchanged = true;
+  } else if (input.event) {
+    payload.event = input.event;
+  }
+  if (input.configRev !== undefined) {
+    payload.configRev = input.configRev;
+  }
   return {
     ...base,
-    payload: {
-      ...base.payload,
-      previewFocus: input.previewFocus,
-      replayNonce: input.replayNonce,
-      selectedLayerId: input.selectedElementId,
-      selectedLayerIds: input.selectedElementIds,
-      layoutLocked: input.layoutLocked,
-      interactionsLive: input.interactionsLive,
-      scrollToSectionId: input.scrollToSectionId,
-      selectedBlockId: input.selectedBlockId,
-      scrollToBlockId: input.scrollToBlockId,
-      assets: input.assets.map(({ slot, order, blob }) => ({ slot, order, blob, rev: blobRevision(blob) })),
-      ...(input.event ? { event: input.event } : {}),
-    },
+    payload,
   };
 }
 
@@ -291,6 +355,14 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
 
   const [status, setStatus] = useState<PreviewStatus>('loading');
   const [handshakeNonce, setHandshakeNonce] = useState(0);
+  const supportsDeltaRef = useRef(false);
+  const configRevRef = useRef(0);
+  const prevSnapshotRef = useRef<EditorSnapshot | null>(null);
+  const lastSentRef = useRef<{
+    handshakeNonce: number;
+    assets: PreviewBridgeAsset[] | null;
+    event: PreviewEventData | undefined | symbol;
+  }>({ handshakeNonce: -1, assets: null, event: Symbol('unset') });
 
   // Callbacks live in a ref so the message listener is attached once.
   const handlersRef = useRef(opts);
@@ -301,6 +373,13 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
   const send = useCallback(() => {
     const win = iframeRef.current?.contentWindow;
     if (!win || !origin) return;
+    if (prevSnapshotRef.current !== snapshot) {
+      prevSnapshotRef.current = snapshot;
+      configRevRef.current += 1;
+    }
+    const canDelta = supportsDeltaRef.current && lastSentRef.current.handshakeNonce === handshakeNonce;
+    const omitAssets = canDelta && lastSentRef.current.assets === assets;
+    const omitEvent = canDelta && lastSentRef.current.event === event;
     try {
       win.postMessage(
         buildBridgeMessage({
@@ -316,9 +395,13 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
           scrollToSectionId,
           assets,
           event,
+          omitAssets,
+          omitEvent,
+          configRev: supportsDeltaRef.current ? configRevRef.current : undefined,
         }),
         origin,
       );
+      lastSentRef.current = { handshakeNonce, assets, event };
     } catch {
       // Ignore cross-origin postMessage failure
     }
@@ -337,6 +420,7 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
     scrollToBlockId,
     assets,
     event,
+    handshakeNonce,
   ]);
 
   useEffect(() => {
@@ -350,6 +434,8 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
 
       switch (data.type) {
         case 'PREVIEW_READY':
+          supportsDeltaRef.current = data.supportsDelta === true;
+          lastSentRef.current = { handshakeNonce: -1, assets: null, event: Symbol('unset') };
           setStatus('ready');
           setHandshakeNonce((n) => n + 1);
           break;
@@ -421,6 +507,8 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
 
   const onIframeLoad = useCallback(() => {
     // Do not mark ready here: wait for PREVIEW_READY from the hydrated preview.
+    supportsDeltaRef.current = false;
+    lastSentRef.current = { handshakeNonce: -1, assets: null, event: Symbol('unset') };
     send();
   }, [send]);
 

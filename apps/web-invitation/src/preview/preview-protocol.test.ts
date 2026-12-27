@@ -802,3 +802,31 @@ test('isTrustedPreviewOrigin enforces exact match against the allowed list only'
   assert.equal(isTrustedPreviewOrigin('https://irvite.id', []), false);
   assert.equal(isTrustedPreviewOrigin('https://irvite.id', ['', '*']), false);
 });
+
+test('parsePreviewMessage accepts delta flags and ignores invalid values', () => {
+  const base = validMessage() as { payload: Record<string, unknown> };
+  const ok = parsePreviewMessage({
+    ...base,
+    payload: { ...base.payload, assetsUnchanged: true, eventUnchanged: true, configRev: 4 },
+  });
+  assert.ok(ok);
+  assert.equal(ok.payload.assetsUnchanged, true);
+  assert.equal(ok.payload.eventUnchanged, true);
+  assert.equal(ok.payload.configRev, 4);
+
+  const bad = parsePreviewMessage({
+    ...base,
+    payload: { ...base.payload, assetsUnchanged: 'yes', eventUnchanged: 1, configRev: -2 },
+  });
+  assert.ok(bad);
+  assert.equal(bad.payload.assetsUnchanged, undefined);
+  assert.equal(bad.payload.eventUnchanged, undefined);
+  assert.equal(bad.payload.configRev, undefined);
+
+  const floatRev = parsePreviewMessage({
+    ...base,
+    payload: { ...base.payload, configRev: 1.5 },
+  });
+  assert.ok(floatRev);
+  assert.equal(floatRev.payload.configRev, undefined);
+});

@@ -669,6 +669,7 @@
   top: 0;
   left: 0;
   transform-origin: 0 0;
+  backface-visibility: hidden;
 }
 
 .sx-phone {
@@ -692,6 +693,7 @@
   height: 100%;
   overflow: hidden;
   background: #0e1a14;
+  isolation: isolate;
 }
 
 .sx-phone .sx-screen {
@@ -2787,6 +2789,7 @@
     top: 0;
     left: 0;
     transform-origin: 0 0;
+    backface-visibility: hidden;
     border-radius: 12px;
     overflow: hidden;
     box-shadow: 0 8px 28px rgba(17, 32, 24, 0.14);
