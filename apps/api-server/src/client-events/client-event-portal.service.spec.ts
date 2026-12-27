@@ -204,4 +204,46 @@ describe('the portal of one invitation', () => {
       isLive: false,
     });
   });
+
+  it('includes template previewImageUrl for banner fallback', async () => {
+    event.findFirst.mockResolvedValue(
+      row({
+        template: {
+          name: 'Desain Studio',
+          themeCode: 'GENERIC',
+          renderer: 'GENERIC',
+          previewImageUrl: '/templates/assets/a1/file',
+        },
+      }),
+    );
+    const withCover = await get();
+    const calls = event.findFirst.mock.calls as Array<
+      [{ select?: { template?: { select?: { previewImageUrl?: boolean } } } }]
+    >;
+    expect(
+      calls[calls.length - 1]?.[0]?.select?.template?.select,
+    ).toMatchObject({ previewImageUrl: true });
+    expect(withCover.template).toEqual({
+      name: 'Desain Studio',
+      themeCode: 'GENERIC',
+      previewImageUrl: '/templates/assets/a1/file',
+    });
+
+    event.findFirst.mockResolvedValue(
+      row({
+        template: {
+          name: 'Desain Studio',
+          themeCode: 'GENERIC',
+          renderer: 'GENERIC',
+          previewImageUrl: null,
+        },
+      }),
+    );
+    const withoutCover = await get();
+    expect(withoutCover.template).toEqual({
+      name: 'Desain Studio',
+      themeCode: 'GENERIC',
+      previewImageUrl: null,
+    });
+  });
 });
