@@ -12,6 +12,7 @@ import {
   buildPreviewKeydown,
   previewKeyPreventsDefault,
   isTrustedPreviewOrigin,
+  type PreviewAssetSlot,
 } from '../../../preview/preview-protocol';
 import { columnWidth, layoutScale } from '../../../renderers/blocks/block-layout';
 import type {
@@ -20,8 +21,8 @@ import type {
   SelectLayerOptions,
 } from '../../../renderers/blocks/BlocksRenderer';
 import type { PublicInvitationResponse } from '../../../types/public-invitation';
-import { reusePreviewAssetUrls, type PreviewAssetUrlCache } from '../../../preview/preview-asset-urls';
-import { applyPreviewEvent } from '../../../preview/preview-event-data';
+import { reusePreviewAssetUrls, type PreviewAssetUrlCache, type PreviewAssetWithUrl } from '../../../preview/preview-asset-urls';
+import { applyPreviewEvent, type PreviewEventData } from '../../../preview/preview-event-data';
 import './preview.css';
 
 // Trusted admin origin — resolved at build time from env, with safe production fallback.
@@ -116,6 +117,10 @@ export default function PreviewTemplatePage() {
   const parentOriginRef = useRef<string | null>(null);
   const assetUrlsRef = useRef<PreviewAssetUrlCache>(new Map());
   const eventUrlsRef = useRef<PreviewAssetUrlCache>(new Map());
+  const lastAssetsRef = useRef<PreviewAssetWithUrl<PreviewAssetSlot>[]>([]);
+  const lastEventMediaRef = useRef<string[]>([]);
+  const lastPreviewEventRef = useRef<PreviewEventData | undefined>(undefined);
+  const lastConfigRevRef = useRef<number | null>(null);
 
   const handleMessage = useCallback(
     (event: MessageEvent) => {
@@ -147,37 +152,58 @@ export default function PreviewTemplatePage() {
         return;
       }
 
-      // 4. normalizeConfig provides the safety layer — any malformed config
-      //    degrades gracefully to defaults without throwing.
-      const safeConfig = normalizeConfig(msg.payload.config);
-      // Unchanged assets keep their object URL, so a playing video isn't reloaded on every edit.
-      const { assets, cache } = reusePreviewAssetUrls(
-        assetUrlsRef.current,
-        msg.payload.assets ?? [],
-        (blob) => URL.createObjectURL(blob),
-        (url) => URL.revokeObjectURL(url),
-      );
-      assetUrlsRef.current = cache;
-      const previewEvent = msg.payload.event;
-      const eventMedia = reusePreviewAssetUrls(
-        eventUrlsRef.current,
-        previewEvent?.media ?? [],
-        (blob) => URL.createObjectURL(blob),
-        (url) => URL.revokeObjectURL(url),
-      );
-      eventUrlsRef.current = eventMedia.cache;
-      setRealData(Boolean(previewEvent));
+      // 4. Skip normalizeConfig + setPreviewData entirely on selection/focus-only delta updates.
+      const assetsUnchanged = msg.payload.assetsUnchanged === true && msg.payload.assets === undefined;
+      const eventUnchanged = msg.payload.eventUnchanged === true && msg.payload.event === undefined;
+      const skipConfigUpdate =
+        msg.payload.configRev !== undefined &&
+        msg.payload.configRev === lastConfigRevRef.current &&
+        assetsUnchanged &&
+        eventUnchanged;
 
-      setPreviewData({
-        ...(previewEvent
-          ? applyPreviewEvent(sampleData, previewEvent, eventMedia.assets.map((asset) => asset.src))
-          : { ...sampleData, event: { ...sampleData.event, content: sampleContent(safeConfig.sampleData) } }),
-        template: {
-          themeCode: 'GENERIC',
-          config: safeConfig as unknown as Record<string, unknown>,
-          assets,
-        },
-      });
+      if (!skipConfigUpdate) {
+        const safeConfig = normalizeConfig(msg.payload.config);
+        let assets = lastAssetsRef.current;
+        if (!assetsUnchanged) {
+          const nextAssets = reusePreviewAssetUrls(
+            assetUrlsRef.current,
+            msg.payload.assets ?? [],
+            (blob) => URL.createObjectURL(blob),
+            (url) => URL.revokeObjectURL(url),
+          );
+          assetUrlsRef.current = nextAssets.cache;
+          assets = nextAssets.assets;
+          lastAssetsRef.current = assets;
+        }
+        let previewEvent = lastPreviewEventRef.current;
+        let eventMediaSrcs = lastEventMediaRef.current;
+        if (!eventUnchanged) {
+          previewEvent = msg.payload.event;
+          const eventMedia = reusePreviewAssetUrls(
+            eventUrlsRef.current,
+            previewEvent?.media ?? [],
+            (blob) => URL.createObjectURL(blob),
+            (url) => URL.revokeObjectURL(url),
+          );
+          eventUrlsRef.current = eventMedia.cache;
+          eventMediaSrcs = eventMedia.assets.map((asset) => asset.src);
+          lastPreviewEventRef.current = previewEvent;
+          lastEventMediaRef.current = eventMediaSrcs;
+        }
+        lastConfigRevRef.current = msg.payload.configRev ?? null;
+        setRealData(Boolean(previewEvent));
+
+        setPreviewData({
+          ...(previewEvent
+            ? applyPreviewEvent(sampleData, previewEvent, eventMediaSrcs)
+            : { ...sampleData, event: { ...sampleData.event, content: sampleContent(safeConfig.sampleData) } }),
+          template: {
+            themeCode: 'GENERIC',
+            config: safeConfig as unknown as Record<string, unknown>,
+            assets,
+          },
+        });
+      }
       if (msg.payload.previewFocus === 'cover' || msg.payload.previewFocus === 'page') {
         setPreviewFocus(msg.payload.previewFocus);
       }
@@ -225,7 +251,7 @@ export default function PreviewTemplatePage() {
       const allowed = allowedParentOrigins();
       for (const origin of initialReadyTargets(allowed)) {
         try {
-          window.parent.postMessage({ type: 'PREVIEW_READY', version: 1 }, origin);
+          window.parent.postMessage({ type: 'PREVIEW_READY', version: 1, supportsDelta: true }, origin);
         } catch {
           // Best-effort; parent may not be listening yet
         }

@@ -27,13 +27,16 @@ import { renderToStaticMarkup } from 'react-dom/server';
 let GenericTheme: typeof import('../themes/generic').default;
 let RenderTheme: typeof import('../registry').RenderTheme;
 let BlocksRenderer: typeof import('./BlocksRenderer').BlocksRenderer;
+let snapGuidesEqual: typeof import('./BlocksRenderer').snapGuidesEqual;
 let resolveBindingText: typeof import('./bindings').resolveBindingText;
 let normalizeConfig: typeof import('../../utils/config-normalizer').normalizeConfig;
 
 before(async () => {
   GenericTheme = (await import('../themes/generic')).default;
   RenderTheme = (await import('../registry')).RenderTheme;
-  BlocksRenderer = (await import('./BlocksRenderer')).BlocksRenderer;
+  const blocksMod = await import('./BlocksRenderer');
+  BlocksRenderer = blocksMod.BlocksRenderer;
+  snapGuidesEqual = blocksMod.snapGuidesEqual;
   resolveBindingText = (await import('./bindings')).resolveBindingText;
   normalizeConfig = (await import('../../utils/config-normalizer')).normalizeConfig;
 });
@@ -1773,5 +1776,17 @@ describe('menu and music toggle (Fase D3)', () => {
     assert.match(css, /scroll-margin-top/);
     assert.match(css, /44px/);
     assert.match(css, /:focus-visible/);
+  });
+
+  it('snapGuidesEqual detects unchanged guides so drag does not re-render the block', () => {
+    const g1 = { axis: 'x' as const, pos: 100, start: 0, end: 200 };
+    const g2 = { axis: 'y' as const, pos: 50, start: 10, end: 300 };
+    assert.equal(snapGuidesEqual([], []), true);
+    assert.equal(snapGuidesEqual([g1, g2], [{ ...g1 }, { ...g2 }]), true);
+    assert.equal(snapGuidesEqual([g1], []), false);
+    assert.equal(snapGuidesEqual([g1], [{ ...g1, pos: 101 }]), false);
+    assert.equal(snapGuidesEqual([g1], [{ ...g1, axis: 'y' }]), false);
+    assert.equal(snapGuidesEqual([g1], [{ ...g1, start: 5 }]), false);
+    assert.equal(snapGuidesEqual([g1], [{ ...g1, end: 205 }]), false);
   });
 });

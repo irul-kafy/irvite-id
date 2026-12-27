@@ -49,6 +49,25 @@ export interface MultiDragDelta {
   ids: readonly string[];
 }
 
+/** True when two snap-guide lists describe the exact same lines (avoids block re-renders while dragging). */
+export function snapGuidesEqual(a: readonly SnapGuide[], b: readonly SnapGuide[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    const g1 = a[i]!;
+    const g2 = b[i]!;
+    if (
+      g1.axis !== g2.axis ||
+      g1.pos !== g2.pos ||
+      g1.start !== g2.start ||
+      g1.end !== g2.end
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /** Followers of a multi/group drag get the live delta; everything else stays put. */
 export function multiDragDeltaFor(delta: MultiDragDelta | null, elementId: string): MultiDragDelta | null {
   return delta && delta.ids.includes(elementId) ? delta : null;
@@ -287,6 +306,25 @@ function BlockView({
   const suppressClickRef = useRef(false);
   const [guides, setGuides] = useState<SnapGuide[]>([]);
   const [multiDragDelta, setMultiDragDelta] = useState<MultiDragDelta | null>(null);
+  const handleGuidesChange = useCallback(
+    (next: SnapGuide[]) => setGuides((prev) => (snapGuidesEqual(prev, next) ? prev : next)),
+    [],
+  );
+  const handleMultiDragDelta = useCallback((next: MultiDragDelta | null) => {
+    setMultiDragDelta((prev) => {
+      if (prev === next) return prev;
+      if (prev === null || next === null) return next;
+      if (
+        prev.dx === next.dx &&
+        prev.dy === next.dy &&
+        prev.ids.length === next.ids.length &&
+        prev.ids.every((id, i) => id === next.ids[i])
+      ) {
+        return prev;
+      }
+      return next;
+    });
+  }, []);
   const [marquee, setMarquee] = useState<MarqueeBox | null>(null);
 
   const colWidth = columnWidth(viewport.width);
@@ -424,8 +462,8 @@ function BlockView({
         startHiddenBadge,
         revision: renderRevision,
         onSelect: onSelectLayer,
-        onGuidesChange: setGuides,
-        onMultiDragDelta: setMultiDragDelta,
+        onGuidesChange: handleGuidesChange,
+        onMultiDragDelta: handleMultiDragDelta,
         onTransformElement,
         onTransformElements,
         children: content,

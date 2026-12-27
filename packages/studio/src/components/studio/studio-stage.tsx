@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState, type RefObject } from 'react';
+import React, { useEffect, useRef, useState, type RefObject } from 'react';
 import { clientToFramePoint } from '../../utils/stage-geometry';
 import { STUDIO_FRAMES } from '../../utils/studio-layout';
 import type { StudioBlock } from '../../utils/studio-blocks';
@@ -60,6 +60,13 @@ export function StudioStage({
   const [zoom, setZoom] = useState(1);
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
   const pinchStartRef = useRef<{ dist: number; zoom: number } | null>(null);
+  const pinchRafRef = useRef(0);
+  const pinchPendingZoomRef = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (pinchRafRef.current) cancelAnimationFrame(pinchRafRef.current);
+    };
+  }, []);
   const scale = fit * zoom;
   const frame = STUDIO_FRAMES[device];
   const bezel = isMobile ? 0 : device === 'mobile' ? PHONE_BEZEL_PX : 1;
@@ -85,12 +92,33 @@ export function StudioStage({
       const [a, b] = [...pointersRef.current.values()];
       const dist = Math.hypot(a.x - b.x, a.y - b.y);
       const next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, pinchStartRef.current.zoom * (dist / pinchStartRef.current.dist)));
-      setZoom(Math.round(next * 100) / 100);
+      pinchPendingZoomRef.current = Math.round(next * 100) / 100;
+      if (!pinchRafRef.current) {
+        pinchRafRef.current = requestAnimationFrame(() => {
+          pinchRafRef.current = 0;
+          if (pinchPendingZoomRef.current !== null) {
+            const z = pinchPendingZoomRef.current;
+            pinchPendingZoomRef.current = null;
+            setZoom((prev) => (prev === z ? prev : z));
+          }
+        });
+      }
     }
   };
   const onPinchUp = (e: React.PointerEvent<HTMLDivElement>) => {
     pointersRef.current.delete(e.pointerId);
-    if (pointersRef.current.size < 2) pinchStartRef.current = null;
+    if (pointersRef.current.size < 2) {
+      pinchStartRef.current = null;
+      if (pinchRafRef.current) {
+        cancelAnimationFrame(pinchRafRef.current);
+        pinchRafRef.current = 0;
+      }
+      if (pinchPendingZoomRef.current !== null) {
+        const z = pinchPendingZoomRef.current;
+        pinchPendingZoomRef.current = null;
+        setZoom((prev) => (prev === z ? prev : z));
+      }
+    }
   };
 
   return (

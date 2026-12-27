@@ -9,6 +9,8 @@ import {
   sanitizePreviewKeydown,
   sanitizeTransformPatch,
   buildBridgeMessage,
+  samePreviewRect,
+  mergeMeasuredHeights,
 } from './use-preview-bridge';
 import { createEditorSnapshot, createPresetConfig, getPresetIds } from '../../utils/template-studio-model';
 
@@ -198,4 +200,53 @@ test('the bridge message carries the event only when an event is edited', () => 
   assert.strictEqual('event' in buildBridgeMessage(base).payload, false);
   const event = { title: 'A', description: null, eventDate: '2027-01-01', locationDetails: null, content: {}, media: [] };
   assert.strictEqual(buildBridgeMessage({ ...base, event }).payload.event, event);
+});
+
+test('buildBridgeMessage omits unchanged assets/event and stamps configRev in delta mode', () => {
+  const base = {
+    snapshot: createEditorSnapshot('Uji', createPresetConfig(getPresetIds()[0])),
+    previewFocus: 'page' as const,
+    replayNonce: 0,
+    selectedBlockId: null,
+    selectedElementId: null,
+    selectedElementIds: [],
+    layoutLocked: false,
+    interactionsLive: false,
+    scrollToBlockId: null,
+    scrollToSectionId: null,
+    assets: [{ slot: 'image' as const, order: 0, blob: new Blob(['x'], { type: 'image/webp' }) }],
+    event: { title: 'A', description: null, eventDate: '2027-01-01', locationDetails: null, content: {}, media: [] },
+  };
+  const delta = buildBridgeMessage({ ...base, omitAssets: true, omitEvent: true, configRev: 7 });
+  assert.strictEqual('assets' in delta.payload, false);
+  assert.strictEqual(delta.payload.assetsUnchanged, true);
+  assert.strictEqual('event' in delta.payload, false);
+  assert.strictEqual(delta.payload.eventUnchanged, true);
+  assert.strictEqual(delta.payload.configRev, 7);
+
+  const full = buildBridgeMessage({ ...base, configRev: 8 });
+  assert.strictEqual(full.payload.assets?.length, 1);
+  assert.strictEqual('assetsUnchanged' in full.payload, false);
+  assert.strictEqual(full.payload.event?.title, 'A');
+  assert.strictEqual('eventUnchanged' in full.payload, false);
+  assert.strictEqual(full.payload.configRev, 8);
+});
+
+test('samePreviewRect and mergeMeasuredHeights keep references when unchanged', () => {
+  assert.strictEqual(samePreviewRect(null, null), true);
+  assert.strictEqual(samePreviewRect(null, { x: 0, y: 0, width: 10, height: 10 }), false);
+  assert.strictEqual(
+    samePreviewRect({ x: 10, y: 20, width: 100, height: 50 }, { x: 10.2, y: 19.8, width: 100.1, height: 49.9 }),
+    true,
+  );
+  assert.strictEqual(
+    samePreviewRect({ x: 10, y: 20, width: 100, height: 50 }, { x: 12, y: 20, width: 100, height: 50 }),
+    false,
+  );
+
+  const prev = new Map<string, number>([['el_1', 42]]);
+  assert.strictEqual(mergeMeasuredHeights(prev, { el_1: 42.2 }), prev);
+  const next = mergeMeasuredHeights(prev, { el_1: 42, el_2: 88 });
+  assert.notStrictEqual(next, prev);
+  assert.strictEqual(next.get('el_2'), 88);
 });
