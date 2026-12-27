@@ -430,6 +430,7 @@ export function useClientDesignPersistence({
     newThemeCode: '',
     setNewThemeCode: noop,
     handleThumbnailUpload: async () => {},
+    handleRemoveThumbnail: noop,
     handleUseBgAsThumbnail: noop,
     handleDuplicate: async () => {},
   };

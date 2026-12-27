@@ -101,3 +101,38 @@ test('Aset shows Musik row with status and autoplay checkbox on rev 2 only (Fase
   assert.match(rev1, /Lagu terpasang/);
   assert.doesNotMatch(rev1, /Putar otomatis setelah Buka Undangan/);
 });
+
+test('Aset shows Tampilan di Katalog (2 HP) for admin Studio only, hidden for client events', () => {
+  const thumbBlob = new Blob(['t'], { type: 'image/webp' });
+  const renderCatalog = (extra: {
+    forEvent?: boolean;
+    catalogThumbCover?: Blob | null;
+    catalogThumbInner?: Blob | null;
+  }) =>
+    renderToStaticMarkup(
+      React.createElement(PanelAssets, {
+        images: [],
+        ornaments: [],
+        uploading: false,
+        pickForBackground: false,
+        onUpload: () => {},
+        onPick: () => {},
+        onUploadCatalogThumb: () => {},
+        onRemoveCatalogThumb: () => {},
+        ...extra,
+      }),
+    );
+
+  const adminAuto = renderCatalog({ forEvent: false, catalogThumbCover: null, catalogThumbInner: null });
+  assert.match(adminAuto, /Tampilan di Katalog \(2 HP\)/);
+  assert.match(adminAuto, /HP 1 · Sampul/);
+  assert.match(adminAuto, /HP 2 · Isi/);
+  assert.match(adminAuto, /Otomatis/);
+  assert.doesNotMatch(adminAuto, /Kembali otomatis/);
+
+  const adminManual = renderCatalog({ forEvent: false, catalogThumbCover: thumbBlob, catalogThumbInner: null });
+  assert.match(adminManual, /Kembali otomatis/);
+
+  const clientStudio = renderCatalog({ forEvent: true, catalogThumbCover: thumbBlob, catalogThumbInner: thumbBlob });
+  assert.doesNotMatch(clientStudio, /Tampilan di Katalog/);
+});

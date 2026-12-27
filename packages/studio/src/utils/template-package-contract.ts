@@ -16,9 +16,9 @@ export const CLIENT_PACKAGE_LIMITS = {
   // The manifest carries the whole config: room for the largest blocks config
   // (256 KB) plus the manifest envelope. Mirrors the API's TEMPLATE_PACKAGE_LIMITS.
   manifestBytes: PACKAGE_MANIFEST_BYTES,
-  // A full template: 24 images + 8 ornaments + thumbnail + background + music
+  // A full template: 24 images + 8 ornaments + thumbnail + thumbnailInner + background + music
   // + 3 videos + 3 video posters. Mirrors the API's TEMPLATE_PACKAGE_LIMITS.files.
-  files: 41,
+  files: 42,
   totalAssetBytes: PACKAGE_TOTAL_ASSET_BYTES,
 } as const;
 
@@ -32,6 +32,7 @@ export interface PackageManifest {
   config: TemplateConfigV1;
   assets?: {
     thumbnail?: string;
+    thumbnailInner?: string;
     background?: string;
     ornaments?: string[];
     images?: string[];
@@ -116,7 +117,7 @@ export function parsePackageManifest(raw: string): PackageManifest {
   let assets: PackageManifest['assets'];
   if (value.assets !== undefined) {
     if (!isRecord(value.assets)) throw new Error('assets harus berupa object.');
-    if (Object.keys(value.assets).some((key) => !['thumbnail', 'background', 'ornaments', 'images', 'music', 'videos', 'videoPosters'].includes(key))) throw new Error('Properti aset tidak dikenal.');
+    if (Object.keys(value.assets).some((key) => !['thumbnail', 'thumbnailInner', 'background', 'ornaments', 'images', 'music', 'videos', 'videoPosters'].includes(key))) throw new Error('Properti aset tidak dikenal.');
     const ornamentsValue = value.assets.ornaments;
     let ornaments: string[] | undefined;
     if (ornamentsValue !== undefined) {
@@ -142,6 +143,7 @@ export function parsePackageManifest(raw: string): PackageManifest {
     const videoPosters = pathList(value.assets.videoPosters, 'videoPosters', 3, 'Maksimal 3 poster video dalam satu paket.');
     assets = {
       thumbnail: safeAssetPath(value.assets.thumbnail, 'thumbnail'),
+      thumbnailInner: safeAssetPath(value.assets.thumbnailInner, 'thumbnailInner'),
       background: safeAssetPath(value.assets.background, 'background'),
       ornaments,
       images,
@@ -164,6 +166,7 @@ export function parsePackageManifest(raw: string): PackageManifest {
 export function declaredAssets(manifest: PackageManifest) {
   const items: Array<{ path: string; slot: PackageAssetSlot; order: number }> = [];
   if (manifest.assets?.thumbnail) items.push({ path: manifest.assets.thumbnail, slot: 'thumbnail', order: 0 });
+  if (manifest.assets?.thumbnailInner) items.push({ path: manifest.assets.thumbnailInner, slot: 'thumbnail', order: 1 });
   if (manifest.assets?.background) items.push({ path: manifest.assets.background, slot: 'background', order: 0 });
   manifest.assets?.ornaments?.forEach((path, order) => items.push({ path, slot: 'ornament', order }));
   manifest.assets?.images?.forEach((path, order) => items.push({ path, slot: 'image', order }));

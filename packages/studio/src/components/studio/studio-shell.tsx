@@ -755,7 +755,9 @@ export function StudioShell({
   const assets = persistence.previewAssets;
   const hasBackground = assets.some((a) => a.slot === 'background' && a.order === 0);
   const hasMusic = assets.some((a) => a.slot === 'music' && a.order === 0);
-  const hasThumbnail = assets.some((a) => a.slot === 'thumbnail' && a.order === 0);
+  const catalogThumbCover = assets.find((a) => a.slot === 'thumbnail' && a.order === 0)?.blob ?? null;
+  const catalogThumbInner = assets.find((a) => a.slot === 'thumbnail' && a.order === 1)?.blob ?? null;
+  const hasThumbnail = catalogThumbCover !== null;
   const ornamentCount = assets.filter((a) => a.slot === 'ornament').length;
   const inspectorVisible = useMediaQuery(INSPECTOR_MIN_WIDTH_QUERY);
   // Only an explicitly selected block, with its inspector visible on Latar, takes a photo as background.
@@ -943,6 +945,12 @@ export function StudioShell({
           autoplayOnOpen={Boolean(snapshot.config.music?.autoplayOnOpen)}
           onAutoplayChange={(on) => dispatch({ type: 'updateConfig', recipe: (c) => setAutoplayOnOpen(c, on) })}
           renderRevision={snapshot.config.renderRevision ?? 1}
+          catalogThumbCover={catalogThumbCover}
+          catalogThumbInner={catalogThumbInner}
+          onUploadCatalogThumb={
+            !event ? (order, file) => void persistence.handleThumbnailUpload(file, order) : undefined
+          }
+          onRemoveCatalogThumb={!event ? persistence.handleRemoveThumbnail : undefined}
         />
       );
       break;

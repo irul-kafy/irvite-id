@@ -175,6 +175,11 @@ interface PanelAssetsProps {
   autoplayOnOpen?: boolean;
   onAutoplayChange?: (on: boolean) => void;
   renderRevision?: 1 | 2;
+  /** Admin Studio only: optional manual catalog preview images for the 2-phone card. */
+  catalogThumbCover?: Blob | null;
+  catalogThumbInner?: Blob | null;
+  onUploadCatalogThumb?: (order: 0 | 1, file: File) => void;
+  onRemoveCatalogThumb?: (order: 0 | 1) => void;
 }
 
 export function PanelAssets({
@@ -207,6 +212,10 @@ export function PanelAssets({
   autoplayOnOpen = false,
   onAutoplayChange,
   renderRevision = 2,
+  catalogThumbCover = null,
+  catalogThumbInner = null,
+  onUploadCatalogThumb,
+  onRemoveCatalogThumb,
 }: PanelAssetsProps) {
   const hasMusic = music !== null;
   const full = images.length >= BLOCK_LIMITS.maxImageAssets;
@@ -367,6 +376,48 @@ export function PanelAssets({
           </>
         )}
       </div>
+
+      {!forEvent && onUploadCatalogThumb && (
+        <>
+          <div className="sx-label">Tampilan di Katalog (2 HP)</div>
+          <div className="sx-catalog-thumbs">
+            {(
+              [
+                { order: 0 as const, title: 'HP 1 · Sampul', blob: catalogThumbCover },
+                { order: 1 as const, title: 'HP 2 · Isi', blob: catalogThumbInner },
+              ]
+            ).map(({ order, title, blob }) => (
+              <div key={order} className="sx-catalog-slot">
+                <div className="sx-catalog-slot__title">{title}</div>
+                <div className="sx-catalog-slot__preview">
+                  {blob ? (
+                    <BlobImage blob={blob} alt={title} />
+                  ) : (
+                    <span className="sx-catalog-slot__auto">Otomatis</span>
+                  )}
+                </div>
+                <div className="sx-catalog-slot__actions">
+                  <UploadPhotoButton
+                    onFile={(file) => onUploadCatalogThumb(order, file)}
+                    label={blob ? 'Ganti' : 'Unggah'}
+                    className="sx-btn sx-btn--ghost"
+                  />
+                  {blob && onRemoveCatalogThumb && (
+                    <button
+                      type="button"
+                      className="sx-btn sx-btn--ghost"
+                      onClick={() => onRemoveCatalogThumb(order)}
+                    >
+                      Kembali otomatis
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="sx-hint">Kosong = otomatis dari foto/latar template. Simpan template untuk menerapkan ke katalog.</div>
+        </>
+      )}
     </div>
   );
 }

@@ -66,6 +66,28 @@ test('buildPackageAssetDeclarations', async (t) => {
     assert.equal(orderedAssets[1].sourceAssetId, undefined);
     assert.equal(orderedAssets[2].sourceAssetId, 'stored-vid-0');
   });
+
+  await t.test('supports thumbnail orders 0 (thumbnail) and 1 (thumbnailInner) for 2-phone catalog', () => {
+    const { manifestAssets, orderedAssets } = buildPackageAssetDeclarations([
+      asset('thumbnail', 1),
+      asset('thumbnail', 0),
+      asset('background', 0),
+    ]);
+    assert.deepEqual(
+      orderedAssets.map((a) => [a.fieldName, a.slot, a.order]),
+      [
+        ['asset_0', 'thumbnail', 0],
+        ['asset_1', 'thumbnail', 1],
+        ['asset_2', 'background', 0],
+      ],
+    );
+    assert.ok(manifestAssets?.thumbnail);
+    assert.ok(manifestAssets?.thumbnailInner);
+    const parsed = parsePackageManifest(
+      JSON.stringify({ ...TEMPLATE_PACKAGE_EXAMPLE, assets: manifestAssets }),
+    );
+    assert.equal(parsed.assets?.thumbnailInner, manifestAssets?.thumbnailInner);
+  });
 });
 
 test('parsePackageManifest images', async (t) => {
