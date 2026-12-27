@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InvitationStatus } from 'database';
 import { PrismaService } from '../database/prisma.service';
-import { contentTemplateOf, isDesignLive } from '../event-designs/own-design';
+import {
+  contentTemplateOf,
+  hasDesignDraft,
+  isDesignLive,
+} from '../event-designs/own-design';
 import {
   CLIENT_ACTOR,
   eventScope,
@@ -55,7 +59,7 @@ export class ClientEventPortalService {
     });
     if (!event) throw notFound();
 
-    const [client, media, stats, designLive, contentTemplate] =
+    const [client, media, stats, designLive, designDraft, contentTemplate] =
       await Promise.all([
         this.prisma.clientAccount.findUnique({
           where: { id: clientId },
@@ -73,6 +77,7 @@ export class ClientEventPortalService {
         }),
         this.countAnswers(eventId),
         isDesignLive(this.prisma, event),
+        hasDesignDraft(this.prisma, eventId),
         contentTemplateOf(this.prisma, event),
       ]);
     const definition = resolveTemplateDefinition(contentTemplate);
@@ -105,6 +110,7 @@ export class ClientEventPortalService {
       canOpenStudio:
         !readOnly && (!event.template || event.template.renderer === 'GENERIC'),
       designLive,
+      hasDesignDraft: designDraft,
       order: event.order && {
         referenceCode: event.order.referenceCode,
         packageCode: event.order.packageCode,
@@ -134,6 +140,7 @@ export class ClientEventPortalService {
         ? null
         : whatActivationNeeds({
             designLive,
+            hasDesignDraft: designDraft,
             content,
             eventDate: event.eventDate,
           }),

@@ -74,7 +74,7 @@ export function AppearanceView() {
                   </span>
                   <Link
                     href={`/undangan-saya/${encodeURIComponent(event.id)}/studio`}
-                    className="prt-btn prt-btn--primary"
+                    className="prt-btn prt-btn--p"
                   >
                     Buka Studio
                   </Link>

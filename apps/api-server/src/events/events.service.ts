@@ -961,8 +961,10 @@ export class EventsService {
     });
     if (!event) throw notFound();
     return {
-      ...(await this.publicView(event, (mediaId) =>
-        ownerMediaSrc(event.id, mediaId),
+      ...(await this.publicView(
+        event,
+        (mediaId) => ownerMediaSrc(event.id, mediaId),
+        { includeDraft: true },
       )),
       isActivated: isActivated(event),
     };
@@ -971,6 +973,7 @@ export class EventsService {
   private async publicView(
     event: Prisma.EventGetPayload<{ select: typeof PUBLIC_VIEW_SELECT }>,
     mediaSrc: (mediaId: string) => string,
+    options: { includeDraft?: boolean } = {},
   ) {
     // Fetch public medias
     const medias = await this.prisma.media.findMany({
@@ -1001,7 +1004,7 @@ export class EventsService {
     }
 
     const [template, wishesCount, wishesList] = await Promise.all([
-      resolvePublicTemplate(this.prisma, this.logger, event),
+      resolvePublicTemplate(this.prisma, this.logger, event, options),
       this.prisma.wish.count({ where: { eventId: event.id } }),
       this.prisma.wish.findMany({
         where: { eventId: event.id },

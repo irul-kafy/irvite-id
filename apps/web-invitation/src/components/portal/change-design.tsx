@@ -238,7 +238,12 @@ export function ChangeDesign({ onDone }: ChangeDesignProps) {
           <b>
             {isNew
               ? `Mencoba ${selectedDesign?.displayName ?? tryThemeCode}`
-              : (event.template?.name ?? 'Belum ada desain')}
+              : (event.template?.name ??
+                (event.designLive
+                  ? 'Desain Studio'
+                  : event.hasDesignDraft
+                    ? 'Draf Studio (belum ditayangkan)'
+                    : 'Belum ada desain'))}
           </b>
           <small>
             {isNew

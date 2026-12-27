@@ -100,7 +100,9 @@ describe('the portal of one invitation', () => {
       },
     });
     expect(portal.groups.map((group) => group.key)).toContain('mempelai');
-    const text = JSON.stringify({ ...portal, managePath: null });
+    const { hasDesignDraft: _draftFlag, ...restPortal } = portal;
+    void _draftFlag;
+    const text = JSON.stringify({ ...restPortal, managePath: null });
     for (const secret of ['kunci', 'rahasia', '0812', 'PENGAJUAN', 'Draf']) {
       expect(text).not.toContain(secret);
     }

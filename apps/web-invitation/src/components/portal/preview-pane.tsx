@@ -45,7 +45,7 @@ export function PreviewPane({
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [scale, setScale] = useState(mode === 'hp' ? 0.7 : 0.3);
 
-  const shouldRender = (isWide || previewOpen) && Boolean(event.template);
+  const shouldRender = (isWide || previewOpen) && Boolean(event.template || event.designLive || event.hasDesignDraft);
 
   const postPreview = useCallback(() => {
     const win = iframeRef.current?.contentWindow;
@@ -87,7 +87,9 @@ export function PreviewPane({
     previewNote ??
     (tryThemeCode && activeDesignName
       ? `${activeDesignName}, belum disimpan`
-      : null);
+      : event.hasDesignDraft && !event.designLive
+        ? 'Draf Studio · belum ditayangkan'
+        : null);
 
   const baseW = mode === 'hp' ? 386 : 1440;
 

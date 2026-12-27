@@ -17,8 +17,13 @@ test('resolveTemplateAssetSrc', async (t) => {
       resolveTemplateAssetSrc(`/events/public/design-assets/${UUID}/file`),
       `/api-proxy/events/public/design-assets/${UUID}/file`,
     );
+    assert.strictEqual(
+      resolveTemplateAssetSrc(`/client/events/${UUID}/design/assets/${UUID}/file`),
+      `/api-proxy/client/events/${UUID}/design/assets/${UUID}/file`,
+    );
     assert.strictEqual(resolveTemplateAssetSrc('/events/public/design-assets/bukan-uuid/file'), undefined);
     assert.strictEqual(resolveTemplateAssetSrc(`/events/public/lain/${UUID}/file`), undefined);
+    assert.strictEqual(resolveTemplateAssetSrc(`/client/events/bukan-uuid/design/assets/${UUID}/file`), undefined);
   });
 
   await t.test('leaves already proxied srcs unchanged', () => {

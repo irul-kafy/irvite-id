@@ -54,6 +54,7 @@ export interface PortalEvent {
   template: { name: string; themeCode: string; previewImageUrl?: string | null } | null;
   canOpenStudio?: boolean;
   designLive: boolean;
+  hasDesignDraft?: boolean;
   order: ClientOrder | null;
   content: Record<string, unknown>;
   groups: PortalGroup[];

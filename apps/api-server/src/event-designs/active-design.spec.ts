@@ -150,4 +150,73 @@ describe('resolvePublicTemplate', () => {
       }),
     ).resolves.toBeNull();
   });
+
+  it('falls back to DRAFT with private client asset URLs only when includeDraft is true', async () => {
+    const draftDesign = {
+      config: { version: 1, from: 'draft' },
+      assets: [{ slot: 'image', order: 0, assetId: A1 }],
+      event: { designAssets: [{ id: A1, mimeType: 'image/webp' }] },
+    };
+    const prismaDraftOnly: any = {
+      eventDesignVersion: {
+        findFirst: jest.fn(({ where }) =>
+          Promise.resolve(where.status === 'DRAFT' ? draftDesign : null),
+        ),
+      },
+    };
+    const event = { id: 'event-1', template: null };
+
+    // Public guest path ignores drafts.
+    await expect(
+      resolvePublicTemplate(prismaDraftOnly, logger, event),
+    ).resolves.toBeNull();
+
+    // Owner preview falls back to draft and uses private owner asset route.
+    await expect(
+      resolvePublicTemplate(prismaDraftOnly, logger, event, {
+        includeDraft: true,
+      }),
+    ).resolves.toEqual({
+      themeCode: 'GENERIC',
+      config: { version: 1, from: 'draft' },
+      assets: [
+        {
+          slot: 'image',
+          mimeType: 'image/webp',
+          order: 0,
+          src: `/client/events/event-1/design/assets/${A1}/file`,
+        },
+      ],
+    });
+
+    // When PUBLISHED exists, PUBLISHED always wins even if includeDraft is true.
+    const publishedDesign = {
+      config: { version: 1, from: 'published' },
+      assets: [{ slot: 'image', order: 0, assetId: A2 }],
+      event: { designAssets: [{ id: A2, mimeType: 'image/png' }] },
+    };
+    const prismaBoth: any = {
+      eventDesignVersion: {
+        findFirst: jest.fn(({ where }) =>
+          Promise.resolve(
+            where.status === 'PUBLISHED' ? publishedDesign : draftDesign,
+          ),
+        ),
+      },
+    };
+    await expect(
+      resolvePublicTemplate(prismaBoth, logger, event, { includeDraft: true }),
+    ).resolves.toEqual({
+      themeCode: 'GENERIC',
+      config: { version: 1, from: 'published' },
+      assets: [
+        {
+          slot: 'image',
+          mimeType: 'image/png',
+          order: 0,
+          src: `/events/public/design-assets/${A2}/file`,
+        },
+      ],
+    });
+  });
 });

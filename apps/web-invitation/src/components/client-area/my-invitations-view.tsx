@@ -60,16 +60,36 @@ function InvitationCard({ item }: { item: ClientEventItem }) {
           <StatusPill status={status} />
         </div>
         <p className="pub-und__meta">
-          {[longDate(item.eventDate), item.templateName].filter(Boolean).join(' · ')}
+          {[longDate(item.eventDate), item.templateName ?? (item.hasStudioDesign ? 'Desain Studio' : null)]
+            .filter(Boolean)
+            .join(' · ')}
         </p>
         {item.order ? <OrderLine order={item.order} /> : null}
         {item.isLive && item.activeUntil ? (
           <p className="ca-card__note">Aktif sampai {longDate(item.activeUntil)}</p>
         ) : null}
         <div className="pub-und__actions">
-          <Link href={`/undangan-saya/${item.id}`} className="pub-btn pub-btn--primary">
-            Lanjutkan
-          </Link>
+          {item.canOpenStudio && item.hasStudioDesign ? (
+            <>
+              <Link href={`/undangan-saya/${item.id}/studio`} className="pub-btn pub-btn--primary">
+                Lanjutkan di Studio
+              </Link>
+              <Link href={`/undangan-saya/${item.id}`} className="pub-btn">
+                Dasbor
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link href={`/undangan-saya/${item.id}`} className="pub-btn pub-btn--primary">
+                Lanjutkan
+              </Link>
+              {item.canOpenStudio ? (
+                <Link href={`/undangan-saya/${item.id}/studio`} className="pub-btn">
+                  Buka Studio
+                </Link>
+              ) : null}
+            </>
+          )}
           {/* Plain links: both pages live outside this area and load their own data */}
           {item.managePath ? (
             <a href={item.managePath} className="pub-btn">

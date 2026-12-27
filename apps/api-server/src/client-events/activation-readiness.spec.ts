@@ -23,4 +23,17 @@ describe('what an invitation needs before it can be activated', () => {
       message: expect.any(String) as string,
     });
   });
+
+  it('points Studio drafts to publish in Studio instead of choosing a template', () => {
+    expect(
+      whatActivationNeeds(
+        { ...ready, designLive: false, hasDesignDraft: true },
+        now,
+      ),
+    ).toEqual({
+      code: 'DESIGN',
+      message:
+        'Draf Studio belum ditayangkan. Buka Studio lalu tekan Tayangkan desain.',
+    });
+  });
 });
