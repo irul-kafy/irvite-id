@@ -13,6 +13,7 @@ const dayOf = (date: Date) =>
 export function whatActivationNeeds(
   event: {
     designLive: boolean;
+    hasDesignDraft?: boolean;
     content: Record<string, unknown>;
     eventDate: Date;
   },
@@ -21,7 +22,9 @@ export function whatActivationNeeds(
   if (!event.designLive) {
     return {
       code: 'DESIGN',
-      message: 'Pilih desain undangan dulu di menu Tampilan.',
+      message: event.hasDesignDraft
+        ? 'Draf Studio belum ditayangkan. Buka Studio lalu tekan Tayangkan desain.'
+        : 'Pilih desain undangan dulu di menu Tampilan.',
     };
   }
   if (!event.content.partnerOneName || !event.content.partnerTwoName) {

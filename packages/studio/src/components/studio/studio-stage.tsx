@@ -29,6 +29,8 @@ interface StudioStageProps {
   dropActive?: boolean;
   /** Drop point in the iframe's own viewport (CSS px). */
   onDropAt?: (point: { x: number; y: number }, dataTransfer: DataTransfer) => void;
+  /** Optional non-interactive overlay drawn inside the device screen above the preview iframe (e.g. watermark). */
+  previewOverlay?: React.ReactNode;
   /** Extra layer over the frame (e.g. the selection toolbar), positioned in stage px. */
   renderFrameOverlay?: (geo: { scale: number; offset: number; frame: { w: number; h: number } }) => React.ReactNode;
 }
@@ -47,6 +49,7 @@ export function StudioStage({
   onAddBlock,
   dropActive = false,
   onDropAt,
+  previewOverlay,
   renderFrameOverlay,
 }: StudioStageProps) {
   const stageRef = useRef<HTMLElement>(null);
@@ -124,6 +127,7 @@ export function StudioStage({
                   sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads"
                   allow="clipboard-write"
                 />
+                {previewOverlay}
               </div>
             </div>
             {renderFrameOverlay?.({ scale, offset: bezel * scale, frame })}

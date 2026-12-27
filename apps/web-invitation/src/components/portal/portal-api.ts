@@ -52,7 +52,9 @@ export interface PortalEvent {
   activeUntil: string | null;
   locationDetails: string | null;
   template: { name: string; themeCode: string; previewImageUrl?: string | null } | null;
+  canOpenStudio?: boolean;
   designLive: boolean;
+  hasDesignDraft?: boolean;
   order: ClientOrder | null;
   content: Record<string, unknown>;
   groups: PortalGroup[];

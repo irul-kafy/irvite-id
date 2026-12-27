@@ -32,6 +32,14 @@ export async function contentTemplateOf(
     : null;
 }
 
+/** Whether the event has a saved draft design (published or not). */
+export function hasDesignDraft(
+  prisma: DesignReader,
+  eventId: string,
+): Promise<boolean> {
+  return hasDesign(prisma, { eventId, status: 'DRAFT' });
+}
+
 /** Whether guests would see a design: every template has one, an own design must be live. */
 export async function isDesignLive(
   prisma: DesignReader,

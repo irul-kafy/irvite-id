@@ -9,6 +9,8 @@ export interface ClientEventItem {
   eventDate: string;
   activeUntil: string | null;
   templateName: string | null;
+  hasStudioDesign?: boolean;
+  canOpenStudio?: boolean;
   /** The guests page with its key, or null when it is switched off. */
   managePath: string | null;
   order: ClientOrder | null;

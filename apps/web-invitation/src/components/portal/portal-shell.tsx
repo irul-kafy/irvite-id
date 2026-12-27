@@ -44,7 +44,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
   const isDashboard = pathname === home;
   const isSplit = pathname === `${home}/tampilan` || pathname === `${home}/data`;
   const isWide = pathname === `${home}/tamu`;
-  const hasPreview = !isWide && Boolean(event.template);
+  const hasPreview = !isWide && Boolean(event.template || event.designLive || event.hasDesignDraft);
   const isDirty = Object.keys(drafts).length > 0;
   const { done, total } = checklistProgress(event);
   const ringCircumference = 2 * Math.PI * 21;
@@ -181,7 +181,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
         </div>
         {isWide ? null : <PreviewPane shareHref={shareHref} onShareClick={onShareClick} />}
 
-        {isSplit && event.template ? (
+        {isSplit && Boolean(event.template || event.designLive || event.hasDesignDraft) ? (
           <button
             type="button"
             className="prt-btn prt-btn--p prt-fab"

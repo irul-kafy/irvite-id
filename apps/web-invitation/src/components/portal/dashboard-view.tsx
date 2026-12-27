@@ -27,6 +27,9 @@ function ActivationStrip({ event }: { event: PortalEvent }) {
     );
   }
   const order = isWaitingOrder(event.order) ? event.order : null;
+  const draftNeedsPublish = Boolean(
+    !order && event.activationNeeds?.code === 'DESIGN' && event.hasDesignDraft && event.canOpenStudio,
+  );
   const place = event.activationNeeds && NEED_PLACES[event.activationNeeds.code];
   return (
     <section className="prt-strip">
@@ -43,6 +46,10 @@ function ActivationStrip({ event }: { event: PortalEvent }) {
         <Link href={`${portalHome(event.id)}/aktifkan`} className="prt-btn prt-btn--p">
           Lihat pesanan
         </Link>
+      ) : draftNeedsPublish ? (
+        <Link href={`${portalHome(event.id)}/studio`} className="prt-btn prt-btn--p">
+          Buka Studio
+        </Link>
       ) : place ? (
         <Link href={place.href(event.id)} className="prt-btn prt-btn--p">
           {place.label}
@@ -56,15 +63,41 @@ function ActivationStrip({ event }: { event: PortalEvent }) {
   );
 }
 
+function StudioResumeStrip({ event }: { event: PortalEvent }) {
+  const alreadyOffersStudio =
+    !event.isActivated &&
+    !isWaitingOrder(event.order) &&
+    event.activationNeeds?.code === 'DESIGN' &&
+    Boolean(event.hasDesignDraft);
+  if (!event.canOpenStudio || alreadyOffersStudio) return null;
+  return (
+    <section className="prt-strip">
+      <div>
+        <b>Studio desain</b>
+        <p>Lanjutkan mengedit tata letak, teks, foto, dan animasi undangan di laptop.</p>
+      </div>
+      <Link href={`${portalHome(event.id)}/studio`} className="prt-btn prt-btn--p">
+        Buka Studio
+      </Link>
+    </section>
+  );
+}
+
 function Checklist({ event }: { event: PortalEvent }) {
   const [open, setOpen] = useState(true);
   const { checklist, id } = event;
-  const rows: [boolean, string, string | null][] = [
-    [checklist.mempelai, 'Isi nama lengkap mempelai', contentHref(id, 'mempelai')],
-    [checklist.acara, 'Isi rangkaian acara', contentHref(id, 'acara')],
-    [checklist.desain, 'Pilih desain', `${portalHome(id)}/tampilan`],
-    [checklist.tamu, 'Tambah tamu pertama', `${portalHome(id)}/tamu`],
-    [checklist.aktivasi, 'Aktifkan undangan', `${portalHome(id)}/aktifkan`],
+  const studioDraftStep = !checklist.desain && Boolean(event.hasDesignDraft && event.canOpenStudio);
+  const rows: [boolean, string, string | null, string][] = [
+    [checklist.mempelai, 'Isi nama lengkap mempelai', contentHref(id, 'mempelai'), 'Isi'],
+    [checklist.acara, 'Isi rangkaian acara', contentHref(id, 'acara'), 'Isi'],
+    [
+      checklist.desain,
+      studioDraftStep ? 'Tayangkan desain di Studio' : 'Pilih desain',
+      studioDraftStep ? `${portalHome(id)}/studio` : `${portalHome(id)}/tampilan`,
+      studioDraftStep ? 'Buka Studio' : 'Isi',
+    ],
+    [checklist.tamu, 'Tambah tamu pertama', `${portalHome(id)}/tamu`, 'Isi'],
+    [checklist.aktivasi, 'Aktifkan undangan', `${portalHome(id)}/aktifkan`, 'Isi'],
   ];
   const done = rows.filter(([isDone]) => isDone).length;
   if (done === rows.length) return null;
@@ -95,7 +128,7 @@ function Checklist({ event }: { event: PortalEvent }) {
 
       {open ? (
         <ul className="prt-todos">
-          {rows.map(([isDone, label, href]) => {
+          {rows.map(([isDone, label, href, actionLabel]) => {
             const inside = (
               <>
                 <i aria-hidden="true">
@@ -109,7 +142,7 @@ function Checklist({ event }: { event: PortalEvent }) {
                   {label}
                   <span className="pt-hidden">{isDone ? ' (selesai)' : ' (belum)'}</span>
                 </span>
-                {!isDone && href ? <span className="prt-todo__go">Isi</span> : null}
+                {!isDone && href ? <span className="prt-todo__go">{actionLabel}</span> : null}
               </>
             );
             return (
@@ -190,6 +223,7 @@ export function DashboardView({ event, origin }: { event: PortalEvent; origin: s
       ) : null}
 
       <ActivationStrip event={event} />
+      <StudioResumeStrip event={event} />
       {event.readOnly ? null : <Checklist event={event} />}
       <SummaryTiles event={event} />
       <SharePanel event={event} origin={origin} />

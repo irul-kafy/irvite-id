@@ -245,6 +245,17 @@ export function isTrustedOrigin(
   return eventOrigin === trustedOrigin;
 }
 
+/** Exact whitelist match against explicitly configured preview parent origins (no wildcard). */
+export function isTrustedPreviewOrigin(
+  eventOrigin: string,
+  allowedOrigins: readonly string[],
+): boolean {
+  if (!eventOrigin || eventOrigin.includes('*')) return false;
+  return allowedOrigins.some(
+    (allowed) => Boolean(allowed) && !allowed.includes('*') && eventOrigin === allowed,
+  );
+}
+
 // ── Studio ↔ preview interaction messages (blocks studio) ──────────────────────
 
 export interface StudioHitTestMessage {

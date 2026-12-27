@@ -1,6 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { TemplateVersionStatus } from 'database';
-import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 import { PrismaService } from '../database/prisma.service';
 import { MediaStorageService } from '../media/media-storage.service';
 import {
@@ -11,6 +10,7 @@ import { resolveTemplateDefinition } from '../templates/definitions';
 import {
   designLock,
   findAccessibleEvent,
+  type DesignActorInput,
   type DesignEvent,
 } from './design-access';
 import {
@@ -42,7 +42,7 @@ export class EventDesignsService {
 
   async getDesign(
     eventId: string,
-    user: AuthenticatedUser,
+    user: DesignActorInput,
   ): Promise<EventDesignView> {
     const event = await findAccessibleEvent(this.prisma, eventId, user);
     const [versions, files] = await Promise.all([
@@ -92,7 +92,7 @@ export class EventDesignsService {
     });
     return {
       eventStatus: event.status,
-      lock: designLock(event),
+      lock: designLock(event, user),
       origin: live
         ? source(live.sourceTemplateId, 'blank')
         : source(event.templateId, 'none'),
@@ -134,7 +134,7 @@ export class EventDesignsService {
   }
 
   /** The content fields and photo slots of an event, also of one without a template. */
-  async getDefinition(eventId: string, user: AuthenticatedUser) {
+  async getDefinition(eventId: string, user: DesignActorInput) {
     const event = await findAccessibleEvent(this.prisma, eventId, user);
     const definition = resolveTemplateDefinition(
       await contentTemplateOf(this.prisma, event),
@@ -191,7 +191,7 @@ export class EventDesignsService {
 
   async listVersions(
     eventId: string,
-    user: AuthenticatedUser,
+    user: DesignActorInput,
   ): Promise<DesignHistoryItem[]> {
     await findAccessibleEvent(this.prisma, eventId, user);
     const versions = await this.prisma.eventDesignVersion.findMany({
@@ -219,7 +219,7 @@ export class EventDesignsService {
   async openAsset(
     eventId: string,
     assetId: string,
-    user: AuthenticatedUser,
+    user: DesignActorInput,
   ): Promise<StoredAssetFile> {
     await findAccessibleEvent(this.prisma, eventId, user);
     const asset = await this.prisma.eventDesignAsset.findFirst({

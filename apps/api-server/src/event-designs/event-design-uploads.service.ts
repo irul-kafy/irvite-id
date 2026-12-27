@@ -1,6 +1,5 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { Prisma } from 'database';
-import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 import { PrismaService } from '../database/prisma.service';
 import { MediaStorageService } from '../media/media-storage.service';
 import {
@@ -15,11 +14,17 @@ import {
 } from '../templates/staged-asset-upload';
 import { parseStagedAssetRefs } from '../templates/staged-assets';
 import { UPLOAD_TICKET_ERROR } from '../templates/upload-tickets';
-import { assertDesignEditable, findAccessibleEvent } from './design-access';
+import {
+  assertClientTrialDesignAssets,
+  assertDesignEditable,
+  findAccessibleEvent,
+  toDesignActor,
+  type DesignActorInput,
+} from './design-access';
 import { asVersionConflict, lockEditableEvent } from './design-rows';
 import type { DesignAssetView } from './design-view';
 import type { DesignUploadTicketsDto } from './dto/event-design.dto';
-import { DESIGN_COPY_TX_OPTIONS } from './event-design-copy';
+import { DESIGN_COPY_TX_OPTIONS, parseDesignAssets } from './event-design-copy';
 
 type UploadTickets =
   | { mode: 'direct' }
@@ -50,11 +55,14 @@ export class EventDesignUploadsService {
   async issueTickets(
     eventId: string,
     dto: DesignUploadTicketsDto,
-    user: AuthenticatedUser,
+    actorInput: DesignActorInput,
   ): Promise<UploadTickets> {
-    assertDesignEditable(await findAccessibleEvent(this.prisma, eventId, user));
-    if (!this.storage.blobEnabled) return { mode: 'direct' };
+    const actor = toDesignActor(actorInput);
+    const event = await findAccessibleEvent(this.prisma, eventId, actor);
+    assertDesignEditable(event, actor);
     assertNoThumbnail(dto.files);
+    await this.assertTrialUploadLimit(event, actor, dto.files);
+    if (!this.storage.blobEnabled) return { mode: 'direct' };
     const files = checkUploadFiles(dto.files);
     return {
       mode: 'blob',
@@ -71,9 +79,10 @@ export class EventDesignUploadsService {
   async registerStaged(
     eventId: string,
     refsJson: string,
-    user: AuthenticatedUser,
+    actorInput: DesignActorInput,
   ): Promise<{ assets: DesignAssetView[] }> {
-    const event = await findAccessibleEvent(this.prisma, eventId, user);
+    const actor = toDesignActor(actorInput);
+    const event = await findAccessibleEvent(this.prisma, eventId, actor);
     const refs = parseStagedAssetRefs(refsJson);
     if (refs.length === 0) {
       throw new BadRequestException('No asset files uploaded');
@@ -84,13 +93,14 @@ export class EventDesignUploadsService {
       { templateId: null, eventId },
       {
         // Inside, so a refusal also removes what was just uploaded
-        validate: () => {
-          assertDesignEditable(event);
+        validate: async () => {
+          assertDesignEditable(event, actor);
           assertNoThumbnail(refs);
+          await this.assertTrialUploadLimit(event, actor, refs);
         },
       },
     );
-    return this.register(event, prepared, cleanupKeys);
+    return this.register(event, actor, prepared, cleanupKeys);
   }
 
   /** Files in the request itself: local development without the online file store. */
@@ -98,17 +108,40 @@ export class EventDesignUploadsService {
     eventId: string,
     metadataRaw: string,
     files: Express.Multer.File[],
-    user: AuthenticatedUser,
+    actorInput: DesignActorInput,
   ): Promise<{ assets: DesignAssetView[] }> {
-    const event = await findAccessibleEvent(this.prisma, eventId, user);
-    assertDesignEditable(event);
+    const actor = toDesignActor(actorInput);
+    const event = await findAccessibleEvent(this.prisma, eventId, actor);
+    assertDesignEditable(event, actor);
     const prepared = prepareUploadedFiles(this.storage, metadataRaw, files);
     assertNoThumbnail(prepared);
-    return this.register(event, prepared, []);
+    await this.assertTrialUploadLimit(event, actor, prepared);
+    return this.register(event, actor, prepared, []);
+  }
+
+  private async assertTrialUploadLimit(
+    event: Awaited<ReturnType<typeof findAccessibleEvent>>,
+    actor: ReturnType<typeof toDesignActor>,
+    incoming: ReadonlyArray<{ slot: string; order: number }>,
+  ): Promise<void> {
+    if (actor.kind !== 'client') return;
+    const draft = await this.prisma.eventDesignVersion.findFirst({
+      where: { eventId: event.id, status: 'DRAFT' },
+      select: { assets: true },
+    });
+    const slots = new Map<string, { slot: string }>();
+    for (const item of parseDesignAssets(draft?.assets)) {
+      slots.set(`${item.slot}:${item.order}`, { slot: item.slot });
+    }
+    for (const item of incoming) {
+      slots.set(`${item.slot}:${item.order}`, { slot: item.slot });
+    }
+    assertClientTrialDesignAssets(event, actor, [...slots.values()]);
   }
 
   private async register(
     event: Awaited<ReturnType<typeof findAccessibleEvent>>,
+    actor: ReturnType<typeof toDesignActor>,
     prepared: PreparedAsset[],
     stagedKeys: string[],
   ): Promise<{ assets: DesignAssetView[] }> {
@@ -120,7 +153,7 @@ export class EventDesignUploadsService {
         await this.storage.writeFile(asset.storageKey, asset.buffer);
       }
       await this.prisma.$transaction(async (tx) => {
-        await lockEditableEvent(tx, event);
+        await lockEditableEvent(tx, event, actor);
         await tx.eventDesignAsset.createMany({
           data: prepared.map((asset) => ({
             id: asset.id,

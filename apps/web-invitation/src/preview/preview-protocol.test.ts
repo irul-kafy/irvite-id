@@ -23,6 +23,7 @@ import assert from 'node:assert';
 import {
   parsePreviewMessage,
   isTrustedOrigin,
+  isTrustedPreviewOrigin,
   PREVIEW_MESSAGE_TYPE,
   PREVIEW_PROTOCOL_VERSION,
   parseStudioHitTest,
@@ -787,4 +788,17 @@ test('event data comes along, and wrong event data never costs the design', () =
   const broken = withEvent({ ...previewEvent, eventDate: 'besok' });
   assert.ok(broken, 'the design is still shown');
   assert.equal(broken.payload.event, undefined);
+});
+
+test('isTrustedPreviewOrigin enforces exact match against the allowed list only', () => {
+  const allowed = ['https://admin.irvite.id', 'https://irvite.id'];
+  assert.equal(isTrustedPreviewOrigin('https://admin.irvite.id', allowed), true);
+  assert.equal(isTrustedPreviewOrigin('https://irvite.id', allowed), true);
+  assert.equal(isTrustedPreviewOrigin('https://evil.example', allowed), false);
+  assert.equal(isTrustedPreviewOrigin('', allowed), false);
+  assert.equal(isTrustedPreviewOrigin('*', allowed), false);
+  assert.equal(isTrustedPreviewOrigin('https://admin.irvite.id.evil.com', allowed), false);
+  assert.equal(isTrustedPreviewOrigin('http://admin.irvite.id', allowed), false);
+  assert.equal(isTrustedPreviewOrigin('https://irvite.id', []), false);
+  assert.equal(isTrustedPreviewOrigin('https://irvite.id', ['', '*']), false);
 });

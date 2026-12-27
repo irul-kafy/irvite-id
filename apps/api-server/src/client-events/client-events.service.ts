@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
+import { isReadOnly } from '../events/event-access';
 import { isPublicInvitationExpired } from '../invitations/public-invitation-expiry';
 import { clientEventTitle } from './client-event-title';
 
@@ -41,7 +42,8 @@ export class ClientEventsService {
           eventDate: true,
           activeUntil: true,
           content: true,
-          template: { select: { name: true } },
+          template: { select: { name: true, renderer: true } },
+          designVersions: { select: { id: true }, take: 1 },
           order: { select: ORDER_FIELDS },
         },
       }),
@@ -56,15 +58,21 @@ export class ClientEventsService {
 
     const now = new Date();
     return {
-      events: events.map(({ content, template, ...event }) => ({
-        ...event,
-        title: clientEventTitle(event.title),
-        isLive:
-          event.status === 'PUBLISHED' &&
-          !isPublicInvitationExpired(event.eventDate, now, event.activeUntil),
-        templateName: template?.name ?? null,
-        managePath: managePath(event.id, content),
-      })),
+      events: events.map(({ content, template, designVersions, ...event }) => {
+        const readOnly = isReadOnly(event, now);
+        return {
+          ...event,
+          title: clientEventTitle(event.title),
+          isLive:
+            event.status === 'PUBLISHED' &&
+            !isPublicInvitationExpired(event.eventDate, now, event.activeUntil),
+          templateName: template?.name ?? null,
+          hasStudioDesign: designVersions.length > 0,
+          canOpenStudio:
+            !readOnly && (!template || template.renderer === 'GENERIC'),
+          managePath: managePath(event.id, content),
+        };
+      }),
       orphanOrders,
     };
   }

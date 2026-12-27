@@ -1,4 +1,5 @@
-const UPLOADED_ASSET_RE = /^\/(?:templates\/assets|events\/public\/design-assets)\/[0-9a-f-]{36}\/file$/i;
+const UPLOADED_ASSET_RE =
+  /^\/(?:(?:templates\/assets|events\/public\/design-assets)\/[0-9a-f-]{36}|client\/events\/[0-9a-f-]{36}\/design\/assets\/[0-9a-f-]{36})\/file$/i;
 
 /**
  * Resolves a template asset src for the public renderer.

@@ -54,14 +54,15 @@ function templateDesign(
   };
 }
 
-async function findPublishedDesign(
+async function findEventDesign(
   prisma: Pick<Prisma.TransactionClient, 'eventDesignVersion'>,
   logger: { warn(message: string): void },
   eventId: string,
+  status: 'PUBLISHED' | 'DRAFT',
 ) {
   try {
     return await prisma.eventDesignVersion.findFirst({
-      where: { eventId, status: 'PUBLISHED' },
+      where: { eventId, status },
       orderBy: { versionNo: 'desc' },
       select: {
         config: true,
@@ -89,12 +90,18 @@ export async function resolvePublicTemplate(
   prisma: Pick<Prisma.TransactionClient, 'eventDesignVersion'>,
   logger: { warn(message: string): void },
   event: EventWithTemplate,
+  options: { includeDraft?: boolean } = {},
 ): Promise<PublicTemplate | null> {
   const { template } = event;
   if (template && template.renderer !== 'GENERIC') {
     return templateDesign(event, template);
   }
-  const design = await findPublishedDesign(prisma, logger, event.id);
+  let design = await findEventDesign(prisma, logger, event.id, 'PUBLISHED');
+  let isDraft = false;
+  if (!design && options.includeDraft) {
+    design = await findEventDesign(prisma, logger, event.id, 'DRAFT');
+    isDraft = design !== null;
+  }
   if (!design) return template ? templateDesign(event, template) : null;
 
   const mimeTypes = new Map(
@@ -109,7 +116,9 @@ export async function resolvePublicTemplate(
               slot,
               mimeType,
               order,
-              src: `/events/public/design-assets/${assetId}/file`,
+              src: isDraft
+                ? `/client/events/${event.id}/design/assets/${assetId}/file`
+                : `/events/public/design-assets/${assetId}/file`,
             },
           ]
         : [];

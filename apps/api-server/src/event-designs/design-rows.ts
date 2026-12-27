@@ -1,7 +1,7 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Prisma, type TemplateVersionStatus } from 'database';
 import { isTransactionConflict } from '../templates/staged-asset-upload';
-import type { DesignEvent } from './design-access';
+import type { DesignActorInput, DesignEvent } from './design-access';
 import { assertDesignEditable } from './design-access';
 import { parseDesignAssets, type DesignAssetRef } from './event-design-copy';
 
@@ -58,9 +58,10 @@ export async function lockEventRow(
 export async function lockEditableEvent(
   tx: Prisma.TransactionClient,
   event: DesignEvent,
+  actor?: DesignActorInput,
 ): Promise<void> {
   const locked = await lockEventRow(tx, event.id);
-  assertDesignEditable({ ...event, status: locked.status });
+  assertDesignEditable({ ...event, status: locked.status }, actor);
   if (locked.templateId !== event.templateId) {
     throw versionConflict('Template acara ini baru saja diganti.');
   }

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { ChangeDesign } from './change-design';
 import { usePortal } from './portal-context';
 import { SlugForm } from './slug-form';
@@ -64,20 +65,43 @@ export function AppearanceView() {
         </header>
 
         {tab === 'desain' ? (
-          canChange ? (
-            <ChangeDesign />
-          ) : (
-            <div className="prt-fb">
-              <p className="prt-muted">
-                <strong>{event.template?.name ?? 'Belum ada desain'}</strong>
-              </p>
-              <p className="pt-notice" style={{ marginTop: '0.8rem' }}>
-                {event.readOnly
-                  ? 'Masa aktif undangan sudah habis.'
-                  : 'Pembayaran sudah diterima, jadi desain dikunci. Hubungi admin kalau perlu diganti.'}
-              </p>
-            </div>
-          )
+          <>
+            {event.canOpenStudio ? (
+              <div className="prt-fb" style={{ paddingBottom: 0 }}>
+                <div className="pt-notice" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+                  <span>
+                    Undangan ini memakai kanvas Studio bebas. Susun teks, foto, warna, dan geraknya langsung di laptop.
+                  </span>
+                  <Link
+                    href={`/undangan-saya/${encodeURIComponent(event.id)}/studio`}
+                    className="prt-btn prt-btn--p"
+                  >
+                    Buka Studio
+                  </Link>
+                </div>
+              </div>
+            ) : !event.readOnly && event.template ? (
+              <div className="prt-fb" style={{ paddingBottom: 0 }}>
+                <p className="prt-muted" style={{ margin: 0, fontSize: '0.9rem' }}>
+                  Enam design bawaan ini diubah lewat menu <strong>Isi</strong>. Untuk merakit bebas dari kosong, buat undangan baru dengan pilihan <strong>Dari kosong di Studio</strong>.
+                </p>
+              </div>
+            ) : null}
+            {canChange ? (
+              <ChangeDesign />
+            ) : (
+              <div className="prt-fb">
+                <p className="prt-muted">
+                  <strong>{event.template?.name ?? (event.canOpenStudio ? 'Desain Studio sendiri' : 'Belum ada desain')}</strong>
+                </p>
+                <p className="pt-notice" style={{ marginTop: '0.8rem' }}>
+                  {event.readOnly
+                    ? 'Masa aktif undangan sudah habis.'
+                    : 'Pembayaran sudah diterima, jadi desain dikunci. Hubungi admin kalau perlu diganti.'}
+                </p>
+              </div>
+            )}
+          </>
         ) : tab === 'link' ? (
           <div className="prt-fb">
             <SlugForm />

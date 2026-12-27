@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from 'database';
 import { ActivityLogsService } from '../activity-logs/activity-logs.service';
-import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
+import { recordClientActivity } from '../client-events/client-activity';
 import { recordActivitySafely } from '../common/safe-activity-log';
 import { PrismaService } from '../database/prisma.service';
 import { MediaStorageService } from '../media/media-storage.service';
@@ -16,7 +16,13 @@ import {
   TEMPLATE_PACKAGE_LIMITS,
 } from '../templates/template-package';
 import { assertDesignConfigValid } from '../templates/utils/assert-design-config';
-import { assertDesignEditable, findAccessibleEvent } from './design-access';
+import {
+  assertClientTrialDesignAssets,
+  assertDesignEditable,
+  findAccessibleEvent,
+  toDesignActor,
+  type DesignActorInput,
+} from './design-access';
 import { removeUnusedAssets, versionsToPrune } from './design-cleanup';
 import {
   asVersionConflict,
@@ -93,11 +99,16 @@ export class EventDesignDraftsService {
   async createDraft(
     eventId: string,
     dto: CreateDesignDraftDto,
-    user: AuthenticatedUser,
+    actorInput: DesignActorInput,
   ): Promise<DesignVersionView> {
-    const event = await findAccessibleEvent(this.prisma, eventId, user);
-    assertDesignEditable(event);
-    if (dto.from === 'blank') assertDesignConfigValid(dto.config);
+    const actor = toDesignActor(actorInput);
+    const event = await findAccessibleEvent(this.prisma, eventId, actor);
+    assertDesignEditable(event, actor);
+    if (dto.from === 'blank') {
+      assertDesignConfigValid(dto.config, {
+        allowBlocks: actor.kind === 'client',
+      });
+    }
     const hasDesign = await this.prisma.eventDesignVersion.findFirst({
       where: { eventId },
       select: { id: true },
@@ -114,13 +125,13 @@ export class EventDesignDraftsService {
         for (const id of [...new Set(templateIds)].sort()) {
           await lockTemplateRow(tx, id);
         }
-        await lockEditableEvent(tx, event);
+        await lockEditableEvent(tx, event, actor);
         if (templateToCopy) {
           await copyTemplateDesignToEvent(tx, {
             eventId,
             templateId: templateToCopy,
             templateVersionId: event.templateVersionId,
-            createdBy: user.id,
+            createdBy: actor.id,
           });
         }
         const rows = await lockDesignVersions(tx, eventId);
@@ -147,7 +158,7 @@ export class EventDesignDraftsService {
             eventId,
             templateId: dto.templateId as string,
             versionNo: versionNo++,
-            createdBy: user.id,
+            createdBy: actor.id,
           });
         } else {
           source = {
@@ -164,7 +175,7 @@ export class EventDesignDraftsService {
           originVersionId: source.originVersionId,
           sourceTemplateId: source.sourceTemplateId,
           sourceTemplateVersionId: source.sourceTemplateVersionId,
-          createdBy: user.id,
+          createdBy: actor.id,
         };
         const saved = draft
           ? await tx.eventDesignVersion.update({
@@ -199,20 +210,31 @@ export class EventDesignDraftsService {
       unusedKeys,
       this.logger,
     );
-    await recordActivitySafely(this.activityLogs, {
-      actorUserId: user.id,
-      actorRole: user.role,
-      action: DRAFT_ACTIONS[dto.from],
-      entityType: 'event_design',
-      entityId: version.id,
-      eventId,
-      metadata: {
-        versionNo: version.versionNo,
-        ...(fromVersionNo === undefined
-          ? { templateId: version.sourceTemplateId }
-          : { fromVersionNo }),
-      },
-    });
+    const activityMetadata = {
+      versionNo: version.versionNo,
+      ...(fromVersionNo === undefined
+        ? { templateId: version.sourceTemplateId }
+        : { fromVersionNo }),
+    };
+    if (actor.kind === 'client') {
+      await recordClientActivity(
+        this.activityLogs,
+        { id: actor.id, name: actor.name },
+        eventId,
+        DRAFT_ACTIONS[dto.from],
+        activityMetadata,
+      );
+    } else {
+      await recordActivitySafely(this.activityLogs, {
+        actorUserId: actor.id,
+        actorRole: actor.role,
+        action: DRAFT_ACTIONS[dto.from],
+        entityType: 'event_design',
+        entityId: version.id,
+        eventId,
+        metadata: activityMetadata,
+      });
+    }
     return this.view(eventId, version);
   }
 
@@ -237,23 +259,27 @@ export class EventDesignDraftsService {
   async saveDraft(
     eventId: string,
     dto: SaveDesignDraftDto,
-    user: AuthenticatedUser,
+    actorInput: DesignActorInput,
   ): Promise<DesignVersionView> {
-    const event = await findAccessibleEvent(this.prisma, eventId, user);
-    assertDesignEditable(event);
-    assertDesignConfigValid(dto.config);
+    const actor = toDesignActor(actorInput);
+    const event = await findAccessibleEvent(this.prisma, eventId, actor);
+    assertDesignEditable(event, actor);
+    assertDesignConfigValid(dto.config, {
+      allowBlocks: actor.kind === 'client',
+    });
     const assets = dto.assets.map(({ slot, order, assetId }) => ({
       slot,
       order,
       assetId,
     }));
     assertAssetPositions(assets);
+    assertClientTrialDesignAssets(event, actor, assets);
     await this.assertAssetBudget(eventId, assets);
 
     const config = designConfig(dto.config);
     const version = await this.prisma
       .$transaction(async (tx) => {
-        await lockEditableEvent(tx, event);
+        await lockEditableEvent(tx, event, actor);
         const draft = expectDraft(
           await lockDesignVersions(tx, eventId),
           dto.expectedUpdatedAt,

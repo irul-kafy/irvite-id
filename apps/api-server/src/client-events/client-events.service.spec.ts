@@ -24,7 +24,8 @@ describe("a client's own invitations", () => {
     eventDate: future,
     activeUntil: future,
     content: { clientKey: 'kunci', story: 'isi undangan' },
-    template: { name: 'Ivory Garden' },
+    template: { name: 'Ivory Garden', renderer: 'IVORY_GARDEN' },
+    designVersions: [],
     order: orderRow,
     ...over,
   });
@@ -61,6 +62,8 @@ describe("a client's own invitations", () => {
           eventDate: future,
           activeUntil: future,
           templateName: 'Ivory Garden',
+          hasStudioDesign: false,
+          canOpenStudio: false,
           managePath: '/kelola/ev-1~kunci',
           order: orderRow,
         },
@@ -103,6 +106,18 @@ describe("a client's own invitations", () => {
     event.findMany.mockResolvedValue([row({ content })]);
     const { events } = await service.list('client-1');
     expect(events[0].managePath).toBeNull();
+  });
+
+  it('marks blank/GENERIC Studio events with draft or live design versions', async () => {
+    event.findMany.mockResolvedValue([
+      row({ template: null, designVersions: [{ id: 'v1' }] }),
+    ]);
+    const { events } = await service.list('client-1');
+    expect(events[0]).toMatchObject({
+      templateName: null,
+      hasStudioDesign: true,
+      canOpenStudio: true,
+    });
   });
 
   it('works for an invitation without a template or order', async () => {
