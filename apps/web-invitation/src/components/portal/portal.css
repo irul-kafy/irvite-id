@@ -1178,6 +1178,7 @@ h2 + .pt-option {
   padding: 12px 10px;
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: 4px;
   overflow: auto;
   min-height: 0;
@@ -1739,6 +1740,7 @@ h2 + .pt-option {
 }
 
 .prt-snav {
+  display: block;
   background: #ffffff;
   border-radius: 20px;
   padding: 20px 12px;
@@ -3456,6 +3458,7 @@ h2 + .pt-option {
 
 .prt-root .prt-tb .prt-nm__t {
   display: block;
+  max-width: none;
   margin: 0;
   font-size: 3.1rem;
   font-weight: 400;

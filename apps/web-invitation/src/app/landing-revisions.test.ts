@@ -78,4 +78,11 @@ test('Public Landing, Navigation & Customizer Contract (Tahap 2)', async (t) => 
     assert.strictEqual(accountLinks.length, 1, 'one AccountNavLink button in top bar');
     assert.ok(navbar.includes('<span>Konsultasi via WhatsApp</span>'), 'the menu keeps the WhatsApp button');
   });
+
+  await t.test('7. landing.css scopes bare nav, h1-h3, and footer rules so they cannot leak into portal on SPA navigation', () => {
+    assert.ok(
+      !/^\s*(?:nav|nav\s+a|h1|h2|h3|h1\s+em|footer|footer\s+\.brand)\s*[,{]/m.test(landingCss),
+      'landing.css must not contain bare unscoped nav, h1/h2/h3, or footer selectors',
+    );
+  });
 });
