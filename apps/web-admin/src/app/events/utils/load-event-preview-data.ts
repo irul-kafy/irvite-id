@@ -1,22 +1,7 @@
-import { blobRevision } from '../../templates/utils/preview-assets';
+import { blobRevision } from 'studio/utils/preview-assets';
+import type { PreviewEventData, PreviewEventMedia } from 'studio/utils/preview-event-data';
 
-/** Same shape as PreviewEventData in web-invitation's preview-event-data.ts. */
-export interface PreviewEventMedia {
-  type: 'PHOTO' | 'VIDEO' | 'AUDIO';
-  slot: string;
-  order: number;
-  blob: Blob;
-  rev?: string;
-}
-
-export interface PreviewEventData {
-  title: string;
-  description: string | null;
-  eventDate: string;
-  locationDetails: string | null;
-  content: Record<string, unknown>;
-  media: PreviewEventMedia[];
-}
+export type { PreviewEventData, PreviewEventMedia };
 
 /** The part of GET /events/:id the studio uses. */
 export interface EventDetail {

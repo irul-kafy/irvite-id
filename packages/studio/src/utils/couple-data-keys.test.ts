@@ -12,7 +12,7 @@ import { isStyleableWidget } from './widget-style';
 import type { CanvasElement, TemplateConfigV1 } from './template-studio-model';
 
 const THEME = { primaryColor: '#19382C', secondaryColor: '#C5A365', backgroundColor: '#FAF7F0', textColor: '#1C2420' };
-const APPS = path.join(__dirname, '../../../../..');
+const APPS = path.join(__dirname, '../../../../apps');
 const read = (file: string) => readFileSync(path.join(APPS, file), 'utf8');
 /** String literals of `const NAME = [ … ]` or `@IsIn([ … ]) name`. */
 const literals = (source: string) => [...source.matchAll(/['"]([A-Za-z]+)['"]/g)].map((m) => m[1]).sort();

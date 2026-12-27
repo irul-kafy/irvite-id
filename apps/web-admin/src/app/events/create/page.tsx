@@ -2,7 +2,7 @@
 
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { FIXED_CATALOG_TEMPLATES, getCatalogTemplateByThemeCode } from '../../templates/utils/catalog-registry';
+import { FIXED_CATALOG_TEMPLATES, getCatalogTemplateByThemeCode } from 'studio/utils/catalog-registry';
 import { getCanonicalTemplateDemoUrl } from '../../../utils/url';
 
 export interface TemplateOption {

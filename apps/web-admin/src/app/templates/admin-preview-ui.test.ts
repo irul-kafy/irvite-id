@@ -6,7 +6,7 @@ import {
   FIXED_CATALOG_TEMPLATES,
   joinCatalogWithDbTemplates,
   DbTemplateRecord,
-} from './utils/catalog-registry';
+} from 'studio/utils/catalog-registry';
 import { getCanonicalTemplateDemoUrl } from '../../utils/url';
 
 test('Admin Catalog Preview UI & Fail-Closed Contract', async (t) => {

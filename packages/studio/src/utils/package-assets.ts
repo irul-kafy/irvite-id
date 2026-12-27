@@ -1,4 +1,4 @@
-import { CLIENT_PACKAGE_LIMITS, type PackageAssetSlot, type PackageManifest, type ParsedPackageAsset } from './template-package';
+import { CLIENT_PACKAGE_LIMITS, type PackageAssetSlot, type PackageManifest, type ParsedPackageAsset } from './template-package-contract';
 import type { CanvasElement, TemplateConfigV1 } from './template-studio-model';
 import { BLOCK_LIMITS, type StudioBlock } from './studio-blocks';
 

@@ -1,5 +1,5 @@
 import { put as vercelBlobPut } from '@vercel/blob/client';
-import { sniffContentType } from '@/app/templates/utils/asset-upload';
+import { sniffContentType } from 'studio/utils/asset-upload';
 
 export type EventMediaType = 'PHOTO' | 'VIDEO' | 'AUDIO' | 'THUMBNAIL';
 

@@ -2,9 +2,9 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { UnauthorizedError } from '../../../templates/components/studio/use-draft-autosave';
-import { callApi } from '../../../templates/components/studio/use-studio-persistence';
-import { userFacingError } from '../../../templates/utils/user-facing-error';
+import { UnauthorizedError } from 'studio/components/studio/use-draft-autosave';
+import { callApi } from 'studio/components/studio/use-studio-persistence';
+import { userFacingError } from 'studio/utils/user-facing-error';
 import {
   eventDesignUrl,
   formatDateTime,

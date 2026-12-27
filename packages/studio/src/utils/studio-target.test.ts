@@ -28,3 +28,12 @@ test('an event stores everything under its own design', () => {
   assert.equal(e.scope, 'event:ev1');
   assert.deepEqual(e.ticketFields, {});
 });
+
+test('an event can use a custom apiPrefix such as the client portal proxy', () => {
+  const e = studioEndpoints({ kind: 'event', eventId: 'ev 1', apiPrefix: '/api/client/events/' });
+  assert.equal(e.tickets, '/api/client/events/ev%201/design/uploads/tickets');
+  assert.equal(e.assets, '/api/client/events/ev%201/design/assets');
+  assert.equal(e.assetFile('a1'), '/api/client/events/ev%201/design/assets/a1/file');
+  assert.equal(e.scope, 'event:ev 1');
+  assert.deepEqual(e.ticketFields, {});
+});

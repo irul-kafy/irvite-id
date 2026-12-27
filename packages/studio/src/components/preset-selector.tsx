@@ -7,18 +7,20 @@ import {
   createPresetConfig,
   getPresetIds,
 } from '../utils/template-studio-model';
-import { ADMIN_FONT_MAP } from '../utils/admin-fonts';
+import { DEFAULT_STUDIO_FONT_MAP, type StudioFontMap } from '../utils/studio-fonts';
 
 interface PresetSelectorProps {
   selectedPreset?: PresetId | null;
   onSelect: (presetId: PresetId) => void;
   disabled?: boolean;
+  fontMap?: StudioFontMap;
 }
 
 export function PresetSelector({
   selectedPreset,
   onSelect,
   disabled = false,
+  fontMap = DEFAULT_STUDIO_FONT_MAP,
 }: PresetSelectorProps) {
   const presetIds = getPresetIds();
 
@@ -28,8 +30,8 @@ export function PresetSelector({
         const config = createPresetConfig(id);
         const isSelected = selectedPreset === id;
         const meta = PRESET_META[id];
-        const headingFont = ADMIN_FONT_MAP[config.typography.headingFont];
-        const bodyFont = ADMIN_FONT_MAP[config.typography.bodyFont];
+        const headingFont = fontMap[config.typography.headingFont];
+        const bodyFont = fontMap[config.typography.bodyFont];
 
         return (
           <div

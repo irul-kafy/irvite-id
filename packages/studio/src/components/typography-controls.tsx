@@ -5,12 +5,13 @@ import {
   Typography,
   ALLOWED_FONTS,
 } from '../utils/template-studio-model';
-import { ADMIN_FONT_MAP } from '../utils/admin-fonts';
+import { DEFAULT_STUDIO_FONT_MAP, type StudioFontMap } from '../utils/studio-fonts';
 
 interface TypographyControlsProps {
   typography: Typography;
   onChange: (field: 'headingFont' | 'bodyFont', value: string) => void;
   disabled?: boolean;
+  fontMap?: StudioFontMap;
 }
 
 interface FontSectionConfig {
@@ -39,6 +40,7 @@ export function TypographyControls({
   typography,
   onChange,
   disabled = false,
+  fontMap = DEFAULT_STUDIO_FONT_MAP,
 }: TypographyControlsProps) {
   return (
     <div className="typography-controls-group">
@@ -64,7 +66,7 @@ export function TypographyControls({
               aria-label={title}
             >
               {ALLOWED_FONTS.map((fontKey) => {
-                const fontInfo = ADMIN_FONT_MAP[fontKey];
+                const fontInfo = fontMap[fontKey];
                 const isSelected = currentVal === fontKey;
 
                 return (

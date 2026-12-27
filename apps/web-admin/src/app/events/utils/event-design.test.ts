@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { LocalAssetBlob } from '../../templates/components/studio/use-studio-assets';
-import type { AutosaveApi } from '../../templates/utils/autosave';
-import type { TemplateConfigV1 } from '../../templates/utils/template-studio-model';
-import { VERSION_CONFLICT_MESSAGE } from '../../templates/utils/studio-versions';
-import { createPresetConfig, getPresetIds } from '../../templates/utils/template-studio-model';
+import type { LocalAssetBlob } from 'studio/components/studio/use-studio-assets';
+import type { AutosaveApi } from 'studio/utils/autosave';
+import type { TemplateConfigV1 } from 'studio/utils/template-studio-model';
+import { VERSION_CONFLICT_MESSAGE } from 'studio/utils/studio-versions';
+import { createPresetConfig, getPresetIds } from 'studio/utils/template-studio-model';
 import { loadLiveDesign } from './load-live-design';
 import {
   changeDesign,

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildPackageAssetDeclarations, remapConfigAssetOrders, friendlyPackageError, configSizeError, packageAssetTotalError, planAssetUploads } from './package-assets';
-import { parsePackageManifest, TEMPLATE_PACKAGE_EXAMPLE } from './template-package';
+import { parsePackageManifest, TEMPLATE_PACKAGE_EXAMPLE } from './template-package-contract';
 import type { TemplateConfigV1 } from './template-studio-model';
 
 const blob = (type = 'image/png') => new Blob(['x'], { type });

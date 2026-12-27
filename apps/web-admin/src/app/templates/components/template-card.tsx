@@ -2,9 +2,9 @@
 
 import React from 'react';
 import { useRouter } from 'next/navigation';
-import { TemplateConfigV1 } from '../utils/template-studio-model';
+import { TemplateConfigV1 } from 'studio/utils/template-studio-model';
 import { ADMIN_FONT_MAP } from '../utils/admin-fonts';
-import { CatalogCategory } from '../utils/catalog-registry';
+import { CatalogCategory } from 'studio/utils/catalog-registry';
 
 export interface TemplateCardItem {
   id: string;

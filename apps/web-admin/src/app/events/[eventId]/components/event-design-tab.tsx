@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { getCanonicalInvitationOrigin } from '../../../../utils/url';
-import { DraftPreviewFrame } from '../../../templates/components/studio/draft-preview-frame';
+import { DraftPreviewFrame } from 'studio';
 import { designSummary, eventDesignUrl, type EventDesignView } from '../../utils/event-design';
 import { loadLiveDesign, type LiveDesign } from '../../utils/load-live-design';
 import { useEventPreviewData } from '../design/use-event-preview-data';

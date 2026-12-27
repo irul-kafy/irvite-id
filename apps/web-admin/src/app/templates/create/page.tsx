@@ -2,7 +2,9 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { StudioShell } from '../components/studio/studio-shell';
+import { StudioShell } from 'studio';
+import { getCanonicalInvitationOrigin } from '@/utils/url';
+import { ADMIN_FONT_MAP } from '../utils/admin-fonts';
 import { TemplatePackageImporter } from '../components/template-package-importer';
 import '../template-studio.css';
 
@@ -68,6 +70,8 @@ export default function CreateTemplatePage() {
     return (
       <StudioShell
         mode="create"
+        previewOrigin={getCanonicalInvitationOrigin()}
+        fontMap={ADMIN_FONT_MAP}
         onSwitchToImport={() => setCreationMode('import')}
       />
     );

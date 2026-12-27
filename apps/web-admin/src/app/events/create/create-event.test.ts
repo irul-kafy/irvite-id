@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { resolvePreselectedTemplateId, TemplateOption } from './page';
 import { getCanonicalTemplateDemoUrl } from '../../../utils/url';
-import { getCatalogTemplateByThemeCode } from '../../templates/utils/catalog-registry';
+import { getCatalogTemplateByThemeCode } from 'studio/utils/catalog-registry';
 
 test('Create Event Query Preselection Contract', async (t) => {
   const allowedTemplates: TemplateOption[] = [

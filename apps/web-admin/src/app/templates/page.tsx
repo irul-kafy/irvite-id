@@ -10,9 +10,9 @@ import {
   DbTemplateRecord,
   JoinedCatalogTemplate,
   isBuiltInCatalogTemplate,
-} from './utils/catalog-registry';
+} from 'studio/utils/catalog-registry';
 import { getCanonicalTemplateDemoUrl, getTrustedInvitationOrigin } from '../../utils/url';
-import { getImportedPreviewSrc } from './utils/imported-preview-src';
+import { getImportedPreviewSrc } from 'studio/utils/imported-preview-src';
 import './template-studio.css';
 
 export default function TemplateCatalogPage() {

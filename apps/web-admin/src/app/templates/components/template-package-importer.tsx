@@ -9,7 +9,7 @@ import {
   readTemplatePackage,
   TEMPLATE_PACKAGE_EXAMPLE,
 } from '../utils/template-package';
-import { friendlyPackageError } from '../utils/package-assets';
+import { friendlyPackageError } from 'studio/utils/package-assets';
 import {
   AssetUploadUnauthorizedError,
   buildStagedPackageBody,
@@ -17,8 +17,8 @@ import {
   StagedUploadCache,
   stageAssets,
   stagedCacheFrom,
-} from '../utils/asset-upload';
-import { userFacingError } from '../utils/user-facing-error';
+} from 'studio/utils/asset-upload';
+import { userFacingError } from 'studio/utils/user-facing-error';
 
 export function TemplatePackageImporter() {
   const router = useRouter();

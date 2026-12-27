@@ -5,7 +5,7 @@ import {
   joinCatalogWithDbTemplates,
   DbTemplateRecord,
   isBuiltInCatalogTemplate,
-} from './utils/catalog-registry';
+} from 'studio/utils/catalog-registry';
 
 test('Web Admin Permanent Template Deletion UI Contracts', async (t) => {
   const sampleBuiltInDbTemplates: DbTemplateRecord[] = [

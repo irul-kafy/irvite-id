@@ -1,5 +1,5 @@
-import type { StudioShellProps } from '../../templates/components/studio/studio-shell';
-import { userFacingError } from '../../templates/utils/user-facing-error';
+import type { StudioShellProps } from 'studio';
+import { userFacingError } from 'studio/utils/user-facing-error';
 import {
   DESIGN_LOCK_MESSAGES,
   designErrorMessage,

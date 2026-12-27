@@ -3,7 +3,7 @@
 import { useLayoutEffect, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import AdminShell from './admin-shell';
-import { isStudioRoute } from '../app/templates/utils/studio-layout';
+import { isStudioRoute } from 'studio/utils/studio-layout';
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 

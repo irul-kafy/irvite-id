@@ -2,7 +2,6 @@
 
 import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { getCanonicalInvitationOrigin } from '@/utils/url';
 import { validateEditorState, type CanvasElement, type TemplateConfigV1 } from '../../utils/template-studio-model';
 import { createStudioState, pasteResult, previewTransformAction, studioReducer, type StudioAction } from '../../utils/studio-reducer';
 import { shortcutToAction, shortcutToClipboardIntent, type ShortcutEvent } from '../../utils/studio-shortcuts';
@@ -43,13 +42,16 @@ import type { StudioAssetItem } from './use-studio-assets';
 import { useStudioPersistence, type StudioPersistence, type StudioPersistenceOptions } from './use-studio-persistence';
 import { studioEndpoints, type StudioTarget } from '../../utils/studio-target';
 import type { EditingSource } from '../../utils/studio-versions';
-import type { PreviewEventData } from '../../../events/utils/load-event-preview-data';
+import type { PreviewEventData } from '../../utils/preview-event-data';
+import type { StudioFontMap } from '../../utils/studio-fonts';
 import './studio.css';
 
 /** The studio edits the design of this event instead of a catalog template. */
 export interface StudioEvent {
   id: string;
   title: string;
+  /** Prefix for event design API routes; defaults to `/api/events`. */
+  apiPrefix?: string;
   /** Saves into the event's design. A hook, so it stays the same for as long as the studio is open. */
   usePersistence: (options: StudioPersistenceOptions) => StudioPersistence;
 }
@@ -59,6 +61,14 @@ export interface StudioShellProps {
   templateId?: string;
   userRole?: string;
   onSwitchToImport?: () => void;
+  /** Exact origin serving `/preview/template`. Defaults to the current window origin. */
+  previewOrigin?: string;
+  /** Called when an upload or API request answers 401. Defaults to `/login`. */
+  onUnauthorized?: () => void;
+  /** Called when the user presses Back. Defaults to admin event/template navigation. */
+  onBack?: () => void;
+  /** Per-app font map loaded via next/font in the hosting app. */
+  fontMap?: StudioFontMap;
   event?: StudioEvent;
   /** The event's own data and photos, shown in the preview. */
   previewEvent?: PreviewEventData;
@@ -115,6 +125,10 @@ export function StudioShell({
   templateId,
   userRole = 'SUPER_ADMIN',
   onSwitchToImport,
+  previewOrigin,
+  onUnauthorized,
+  onBack,
+  fontMap,
   event,
   previewEvent,
   dataPanel,
@@ -165,7 +179,9 @@ export function StudioShell({
   }, []);
 
   const [target] = useState<StudioTarget>(() =>
-    event ? { kind: 'event', eventId: event.id } : { kind: 'template', templateId: mode === 'edit' ? templateId : undefined },
+    event
+      ? { kind: 'event', eventId: event.id, apiPrefix: event.apiPrefix }
+      : { kind: 'template', templateId: mode === 'edit' ? templateId : undefined },
   );
   const [endpoints] = useState(() => studioEndpoints(target));
   const [usePersistence] = useState(() => event?.usePersistence ?? useStudioPersistence);
@@ -192,18 +208,20 @@ export function StudioShell({
     assetFile: endpoints.assetFile,
   });
 
+  const handleUnauthorized = onUnauthorized ?? (() => router.push('/login'));
+
   const imageAssets = useImageAssets({
     endpoints,
     initialAssets: initialData?.assets,
     persistence,
-    onUnauthorized: () => router.push('/login'),
+    onUnauthorized: handleUnauthorized,
   });
 
   const videoAssets = useVideoAssets({
     endpoints,
     initialAssets: initialData?.assets,
     persistence,
-    onUnauthorized: () => router.push('/login'),
+    onUnauthorized: handleUnauthorized,
   });
 
   const musicAsset = useMusicAsset({
@@ -261,7 +279,9 @@ export function StudioShell({
 
   // ── Preview bridge ──
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const invitationOrigin = getCanonicalInvitationOrigin();
+  const invitationOrigin = (
+    previewOrigin ?? (typeof window !== 'undefined' ? window.location.origin : '')
+  ).replace(/\/+$/, '');
   const previewSrc = `${invitationOrigin}/preview/template`;
   const configRef = useRef(snapshot.config);
   useEffect(() => {
@@ -612,6 +632,10 @@ export function StudioShell({
 
   const handleBack = () => {
     if ((persistence.dirty || dataDirty) && !window.confirm('Ada perubahan belum disimpan. Yakin ingin keluar?')) return;
+    if (onBack) {
+      onBack();
+      return;
+    }
     router.push(event ? `/events/${encodeURIComponent(event.id)}?tab=design` : '/templates');
   };
 
@@ -849,7 +873,7 @@ export function StudioShell({
               onReset={() => originReset.reset({ kind: 'style' })}
             />
           )}
-          <GayaPanel config={snapshot.config} dispatch={dispatch} disabled={persistence.saving} />
+          <GayaPanel config={snapshot.config} dispatch={dispatch} disabled={persistence.saving} fontMap={fontMap} />
         </>
       );
       break;

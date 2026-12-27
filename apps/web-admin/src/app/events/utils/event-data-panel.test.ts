@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { StudioPanel } from '../../templates/components/studio/studio-rail';
+import { StudioPanel } from 'studio/studio-rail';
 import { ContentSaveBar } from '../[eventId]/components/template-content-editor';
 import { contentKey, EventDataPanel } from '../[eventId]/design/event-data-panel';
 import { formatDateTime } from './event-design';
