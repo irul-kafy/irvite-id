@@ -65,14 +65,18 @@ export function buildPreviewPayload(
 }
 
 /**
- * Ensures client-authenticated media URLs returned by /client/events/:id/preview
- * (`/client/...`) go through the Next.js proxy (`/api/client/...`) inside the iframe.
+ * Routes client-authenticated media URLs returned by /client/events/:id/preview
+ * (`/client/...`) through the Next.js rewrite (`/api-proxy/client/...`), matching
+ * `eventMediaSrc`. Unlike the `/api/client` Route Handler, `/api-proxy` forwards
+ * the `irvite_client_token` cookie and `Range` headers straight to NestJS
+ * `ClientSessionGuard`, preserving production Vercel Blob `302` redirects and
+ * `206 Partial Content` audio/video streaming without the 4.5 MB buffer limit.
  * Updates both `media` and `mediaBySlot` without mutating the input object.
  */
 export function normalizePreviewMedia(data: PublicEventResponse): PublicEventResponse {
   const rewriteItem = <T extends { src: string }>(item: T): T =>
     typeof item.src === 'string' && item.src.startsWith('/client/')
-      ? { ...item, src: `/api${item.src}` }
+      ? { ...item, src: `/api-proxy${item.src}` }
       : item;
 
   let mediaChanged = false;
