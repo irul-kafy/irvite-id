@@ -2,11 +2,13 @@ import {
   ArrayMaxSize,
   IsArray,
   IsDateString,
+  IsIn,
   IsNotEmpty,
   IsObject,
   IsOptional,
   IsString,
   MaxLength,
+  ValidateIf,
 } from 'class-validator';
 import {
   PUBLIC_DRAFT_MAX_SUBMITTED_PHOTOS,
@@ -15,10 +17,15 @@ import {
 
 /** Names come from the form, or from the content filled in on a demo page. */
 export class CreateClientEventDto {
+  @IsOptional()
+  @IsIn(['catalog', 'blank'])
+  startMode?: 'catalog' | 'blank';
+
+  @ValidateIf((o: CreateClientEventDto) => o.startMode !== 'blank')
   @IsString()
   @IsNotEmpty()
   @MaxLength(80)
-  themeCode: string;
+  themeCode?: string;
 
   @IsOptional()
   @IsString()

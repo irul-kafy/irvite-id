@@ -1,12 +1,17 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ActivityLogsService } from '../activity-logs/activity-logs.service';
-import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
+import { recordClientActivity } from '../client-events/client-activity';
 import { recordActivitySafely } from '../common/safe-activity-log';
 import { PrismaService } from '../database/prisma.service';
 import { MediaStorageService } from '../media/media-storage.service';
 import { assertDesignConfigValid } from '../templates/utils/assert-design-config';
 import { configAssetRefs, type ConfigAssetRef } from './config-asset-refs';
-import { assertDesignEditable, findAccessibleEvent } from './design-access';
+import {
+  assertDesignEditable,
+  findAccessibleEvent,
+  toDesignActor,
+  type DesignActorInput,
+} from './design-access';
 import { removeUnusedAssets, versionsToPrune } from './design-cleanup';
 import {
   asVersionConflict,
@@ -46,10 +51,11 @@ export class EventDesignPublishService {
   async publish(
     eventId: string,
     dto: PublishDesignDto,
-    user: AuthenticatedUser,
+    actorInput: DesignActorInput,
   ): Promise<DesignVersionView & { eventStatus: string }> {
-    const event = await findAccessibleEvent(this.prisma, eventId, user);
-    assertDesignEditable(event);
+    const actor = toDesignActor(actorInput);
+    const event = await findAccessibleEvent(this.prisma, eventId, actor);
+    assertDesignEditable(event, actor);
 
     // Another template than the event has now: its row is locked before the event row.
     const pending = await this.prisma.eventDesignVersion.findFirst({
@@ -66,14 +72,16 @@ export class EventDesignPublishService {
         const newTemplate = newTemplateId
           ? await lockTemplateRow(tx, newTemplateId)
           : null;
-        await lockEditableEvent(tx, event);
+        await lockEditableEvent(tx, event, actor);
         const rows = await lockDesignVersions(tx, eventId);
         const draft = expectDraft(rows, dto.expectedUpdatedAt);
         if (draft.sourceTemplateId !== (pending?.sourceTemplateId ?? null)) {
           throw versionConflict(undefined, draft);
         }
         const config = await lockDesignConfig(tx, draft.id);
-        assertDesignConfigValid(config);
+        assertDesignConfigValid(config, {
+          allowBlocks: actor.kind === 'client',
+        });
         this.assertFilesPresent(config, draft.assets);
 
         const now = new Date();
@@ -130,15 +138,25 @@ export class EventDesignPublishService {
       unusedKeys,
       this.logger,
     );
-    await recordActivitySafely(this.activityLogs, {
-      actorUserId: user.id,
-      actorRole: user.role,
-      action: 'EVENT_DESIGN_PUBLISH',
-      entityType: 'event_design',
-      entityId: version.id,
-      eventId,
-      metadata: { versionNo: version.versionNo },
-    });
+    if (actor.kind === 'client') {
+      await recordClientActivity(
+        this.activityLogs,
+        { id: actor.id, name: actor.name },
+        eventId,
+        'EVENT_DESIGN_PUBLISH',
+        { versionNo: version.versionNo },
+      );
+    } else {
+      await recordActivitySafely(this.activityLogs, {
+        actorUserId: actor.id,
+        actorRole: actor.role,
+        action: 'EVENT_DESIGN_PUBLISH',
+        entityType: 'event_design',
+        entityId: version.id,
+        eventId,
+        metadata: { versionNo: version.versionNo },
+      });
+    }
     const files = await this.prisma.eventDesignAsset.findMany({
       where: { eventId },
       select: { id: true, mimeType: true },

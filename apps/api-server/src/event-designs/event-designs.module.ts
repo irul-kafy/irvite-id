@@ -19,5 +19,11 @@ import { PublicDesignAssetsService } from './public-design-assets.service';
     EventDesignPublishService,
     EventDesignUploadsService,
   ],
+  exports: [
+    EventDesignsService,
+    EventDesignDraftsService,
+    EventDesignPublishService,
+    EventDesignUploadsService,
+  ],
 })
 export class EventDesignsModule {}

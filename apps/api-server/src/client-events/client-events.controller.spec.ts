@@ -192,4 +192,37 @@ describe('client/events routes', () => {
       .expect(204);
     expect(media.reorder).toHaveBeenCalledWith(EVENT, [MEDIA], 'client-1');
   });
+
+  it('creates a blank Studio invitation without themeCode', async () => {
+    createClientInvitation.mockClear();
+    record.mockClear();
+    await send('post', '')
+      .send({
+        startMode: 'blank',
+        partnerOneName: 'Siti',
+        partnerTwoName: 'Budi',
+        eventDate: '2027-07-07',
+      })
+      .expect(201);
+    expect(createClientInvitation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        startMode: 'blank',
+        partnerOneName: 'Siti',
+        partnerTwoName: 'Budi',
+        eventDate: '2027-07-07',
+      }),
+      'client-1',
+    );
+  });
+
+  it('rejects catalog creation when themeCode is omitted', async () => {
+    await send('post', '')
+      .send({
+        startMode: 'catalog',
+        partnerOneName: 'Siti',
+        partnerTwoName: 'Budi',
+        eventDate: '2027-07-07',
+      })
+      .expect(400);
+  });
 });

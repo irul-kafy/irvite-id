@@ -1821,7 +1821,14 @@ export class EventsService {
       }
       content[key] = name;
     }
-    const draft = await this.prepareClientDraft(dto.themeCode, content);
+    if (dto.startMode === 'blank') {
+      return this.createBlankClientStudioInvitation(
+        dto,
+        content,
+        clientAccountId,
+      );
+    }
+    const draft = await this.prepareClientDraft(dto.themeCode ?? '', content);
     if (draft.template.renderer === 'GENERIC') {
       throw new BadRequestException(
         'Desain ini belum bisa dipakai di sini. Pilih desain lain.',
@@ -1845,6 +1852,134 @@ export class EventsService {
       id: event.id,
       slug: event.slug,
       ...(await this.saveDraftPhotos(event.id, draft.template, dto.photos)),
+    };
+  }
+
+  /** Creates a blank client event with an empty rev-2 blocks Studio draft. */
+  private async createBlankClientStudioInvitation(
+    dto: CreateClientEventDto,
+    content: Record<string, unknown>,
+    clientAccountId: string,
+  ) {
+    if (!dto.eventDate) {
+      throw new BadRequestException('Isi tanggal acara dulu.');
+    }
+    const adminUser =
+      (await this.prisma.user.findFirst({
+        where: { role: Role.SUPER_ADMIN },
+        select: { id: true },
+        orderBy: { createdAt: 'asc' },
+      })) ??
+      (await this.prisma.user.findFirst({
+        select: { id: true },
+        orderBy: { createdAt: 'asc' },
+      }));
+    if (!adminUser) {
+      throw new BadRequestException('Sistem belum memiliki akun Super Admin.');
+    }
+    const p1 = stripUnsafeTextChars(String(content.partnerOneName)).slice(
+      0,
+      60,
+    );
+    const p2 = stripUnsafeTextChars(String(content.partnerTwoName)).slice(
+      0,
+      60,
+    );
+    const refHex = crypto.randomBytes(3).toString('hex').toUpperCase();
+    const slugBase = `${p1}-${p2}`
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40);
+    const eventDate = parseEventDate(dto.eventDate);
+    const locationDetails =
+      dto.locationDetails?.trim().slice(0, EVENT_TEXT_LENGTH) || null;
+    const sanitizedContent = {
+      partnerOneName: p1,
+      partnerTwoName: p2,
+      clientKey: generateClientPortalKey(),
+      clientKeyVersion: CLIENT_KEY_VERSION,
+    };
+    const blankConfig = {
+      version: 1,
+      layoutMode: 'blocks',
+      renderRevision: 2,
+      theme: {
+        primaryColor: '#1d3e33',
+        secondaryColor: '#c59a58',
+        backgroundColor: '#f8f4ee',
+        textColor: '#211c18',
+      },
+      typography: { headingFont: 'PLAYFAIR_DISPLAY', bodyFont: 'INTER' },
+      sections: [
+        { id: 'hero', enabled: true, order: 0, variant: 'default' },
+        { id: 'greeting', enabled: true, order: 1, variant: 'default' },
+        { id: 'eventDetails', enabled: true, order: 2, variant: 'default' },
+        { id: 'countdown', enabled: true, order: 3, variant: 'default' },
+        { id: 'gallery', enabled: true, order: 4, variant: 'default' },
+        { id: 'location', enabled: true, order: 5, variant: 'default' },
+        { id: 'rsvp', enabled: true, order: 6, variant: 'default' },
+        { id: 'guestQr', enabled: false, order: 7, variant: 'default' },
+        { id: 'closing', enabled: true, order: 8, variant: 'default' },
+      ],
+      blocks: [
+        {
+          id: `blk_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`,
+          kind: 'cover',
+          label: 'Sampul',
+          height: { mode: 'screen' },
+          elements: [],
+        },
+        {
+          id: `blk_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`,
+          kind: 'custom',
+          label: 'Bagian Baru',
+          height: { mode: 'auto' },
+          elements: [],
+        },
+      ],
+    };
+
+    const created = await this.prisma.$transaction(async (tx) => {
+      await assertDraftLimit(tx, clientAccountId);
+      const ev = await tx.event.create({
+        data: {
+          clientAccountId,
+          userId: adminUser.id,
+          templateId: null,
+          templateVersionId: null,
+          title: `Pernikahan ${p1} & ${p2}`,
+          description: CLIENT_DRAFT_NOTE,
+          slug: `${slugBase || 'undangan'}-${refHex.toLowerCase()}`,
+          eventDate,
+          activeUntil: null,
+          locationDetails,
+          content: sanitizedContent,
+          status: EVENT_STATUS.DRAFT,
+        },
+        select: this.selectSafeEvent(),
+      });
+      await tx.eventDesignVersion.create({
+        data: {
+          eventId: ev.id,
+          versionNo: 1,
+          status: 'DRAFT',
+          config: blankConfig,
+          assets: [],
+          originVersionId: null,
+          sourceTemplateId: null,
+          sourceTemplateVersionId: null,
+          createdBy: clientAccountId,
+        },
+      });
+      return ev;
+    }, DESIGN_COPY_TX_OPTIONS);
+
+    return {
+      id: created.id,
+      slug: created.slug,
+      submittedPhotosCount: 0,
+      savedPhotosCount: 0,
     };
   }
 

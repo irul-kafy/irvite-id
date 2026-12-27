@@ -66,7 +66,10 @@ export class ClientEventsController {
       client,
       created.id,
       'CLIENT_EVENT_CREATED',
-      { themeCode: dto.themeCode },
+      {
+        startMode: dto.startMode ?? 'catalog',
+        ...(dto.themeCode ? { themeCode: dto.themeCode } : {}),
+      },
     );
     return created;
   }

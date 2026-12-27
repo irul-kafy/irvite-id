@@ -102,6 +102,8 @@ export class ClientEventPortalService {
         themeCode: event.template.themeCode,
         previewImageUrl: event.template.previewImageUrl ?? null,
       },
+      canOpenStudio:
+        !readOnly && (!event.template || event.template.renderer === 'GENERIC'),
       designLive,
       order: event.order && {
         referenceCode: event.order.referenceCode,
