@@ -42,7 +42,14 @@ export class ClientEventPortalService {
         locationDetails: true,
         templateId: true,
         content: true,
-        template: { select: { name: true, themeCode: true, renderer: true } },
+        template: {
+          select: {
+            name: true,
+            themeCode: true,
+            renderer: true,
+            previewImageUrl: true,
+          },
+        },
         order: { select: { ...ORDER_FIELDS, options: true } },
       },
     });
@@ -93,6 +100,7 @@ export class ClientEventPortalService {
       template: event.template && {
         name: event.template.name,
         themeCode: event.template.themeCode,
+        previewImageUrl: event.template.previewImageUrl ?? null,
       },
       designLive,
       order: event.order && {

@@ -65,20 +65,62 @@ export function buildPreviewPayload(
 }
 
 /**
- * Ensures client-authenticated media URLs returned by /client/events/:id/preview
- * (`/client/...`) go through the Next.js proxy (`/api/client/...`) inside the iframe.
+ * Routes client-authenticated media URLs returned by /client/events/:id/preview
+ * (`/client/...`) through the Next.js rewrite (`/api-proxy/client/...`), matching
+ * `eventMediaSrc`. Unlike the `/api/client` Route Handler, `/api-proxy` forwards
+ * the `irvite_client_token` cookie and `Range` headers straight to NestJS
+ * `ClientSessionGuard`, preserving production Vercel Blob `302` redirects and
+ * `206 Partial Content` audio/video streaming without the 4.5 MB buffer limit.
+ * Updates both `media` and `mediaBySlot` without mutating the input object.
  */
 export function normalizePreviewMedia(data: PublicEventResponse): PublicEventResponse {
-  if (!Array.isArray(data.media) || data.media.length === 0) return data;
-  let changed = false;
-  const media = data.media.map((item) => {
-    if (typeof item.src === 'string' && item.src.startsWith('/client/')) {
-      changed = true;
-      return { ...item, src: `/api${item.src}` };
+  const rewriteItem = <T extends { src: string }>(item: T): T =>
+    typeof item.src === 'string' && item.src.startsWith('/client/')
+      ? { ...item, src: `/api-proxy${item.src}` }
+      : item;
+
+  let mediaChanged = false;
+  const nextMedia = Array.isArray(data.media)
+    ? data.media.map((item) => {
+        const next = rewriteItem(item);
+        if (next !== item) mediaChanged = true;
+        return next;
+      })
+    : data.media;
+
+  let slotsChanged = false;
+  let nextMediaBySlot = data.mediaBySlot;
+  if (data.mediaBySlot && typeof data.mediaBySlot === 'object') {
+    const entries: Array<[string, NonNullable<PublicEventResponse['mediaBySlot']>[string]]> = [];
+    for (const [slot, items] of Object.entries(data.mediaBySlot)) {
+      if (!Array.isArray(items)) {
+        entries.push([slot, items]);
+        continue;
+      }
+      let thisSlotChanged = false;
+      const nextItems = items.map((item) => {
+        const next = rewriteItem(item);
+        if (next !== item) thisSlotChanged = true;
+        return next;
+      });
+      if (thisSlotChanged) {
+        slotsChanged = true;
+        entries.push([slot, nextItems]);
+      } else {
+        entries.push([slot, items]);
+      }
     }
-    return item;
-  });
-  return changed ? { ...data, media } : data;
+    if (slotsChanged) {
+      nextMediaBySlot = Object.fromEntries(entries);
+    }
+  }
+
+  if (!mediaChanged && !slotsChanged) return data;
+  return {
+    ...data,
+    ...(mediaChanged ? { media: nextMedia } : {}),
+    ...(slotsChanged ? { mediaBySlot: nextMediaBySlot } : {}),
+  };
 }
 
 /** Purely overlays preview changes onto the initial server payload without mutating it. */

@@ -1178,6 +1178,7 @@ h2 + .pt-option {
   padding: 12px 10px;
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: 4px;
   overflow: auto;
   min-height: 0;
@@ -1739,6 +1740,7 @@ h2 + .pt-option {
 }
 
 .prt-snav {
+  display: block;
   background: #ffffff;
   border-radius: 20px;
   padding: 20px 12px;
@@ -3389,53 +3391,283 @@ h2 + .pt-option {
   }
 }
 
-/* ── Desktop Topbar, Full-Height Preview, Overflow Lock & Hero Spacing ── */
-.prt-tb-preview {
+/* ── Scenic Full-Width Header, Overlapping Phone & Vertical Controls (atas-pemandangan.css) ── */
+.prt-gb {
+  position: absolute;
+  inset: 0 0 0 26%;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.prt-gb__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+}
+
+.prt-gb__img--blur {
+  filter: blur(6px);
+  transform: scale(1.08);
+}
+
+.prt-gb::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #14301f 0%, #14301fd9 18%, #14301f59 48%, #14301f1f 100%);
+}
+
+.prt-root .prt-tb {
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
+  background: #14301f;
+  color: #ffffff;
+  border: 0;
+}
+
+.prt-root .prt-tb .prt-icon {
+  position: relative;
+  z-index: 1;
+  width: 46px;
+  height: 46px;
+  min-width: 46px;
+  min-height: 46px;
+  flex: none;
+  color: #ffffff;
+  background: #ffffff24;
+  border-color: transparent;
+}
+
+.prt-root .prt-tb .prt-icon:hover {
+  background: #ffffff3d;
+}
+
+.prt-root .prt-tb .prt-nm {
+  display: block;
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  max-width: 48%;
+  margin-left: 14px;
+}
+
+.prt-root .prt-tb .prt-nm__t {
+  display: block;
+  max-width: none;
+  margin: 0;
+  font-size: 3.1rem;
+  font-weight: 400;
+  line-height: 1.12;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.prt-root .prt-tb .prt-nm__t--pj {
+  font-size: 2.25rem;
+  line-height: 1.3;
+}
+
+.prt-root .prt-tb .prt-bw {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 5px;
+  font-size: 16px;
+  color: #e8efea;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.prt-root .prt-tb .prt-bw > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.prt-pil {
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
+  background: #f8efda;
+  color: #7a5000;
+  border-radius: 999px;
+  padding: 5px 13px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  flex: none;
 }
 
-.prt-mode--tb {
-  background: #f1f5f2;
-  border: 1px solid #d7e0da;
-  padding: 3px;
+.prt-pil::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
-.prt-mode--tb button {
-  width: 38px;
-  height: 34px;
+.prt-pil--ok {
+  background: #e1f3e8;
+  color: #145a38;
 }
 
-.prt-btn--tb {
-  min-height: 40px;
-  padding: 0 14px;
-  font-size: 13.5px;
+.prt-pil--off {
+  background: #e6ebe8;
+  color: #47554d;
 }
 
-/* Fix #4: breathable spacing inside green dashboard hero card */
 .prt-hero {
-  gap: 6px 1.4rem;
+  display: none !important;
 }
 
-.prt-root .prt-hero h1 {
-  letter-spacing: 0.012em;
-  line-height: 1.16;
-  margin: 0 0 6px;
+.prt-tb-share {
+  position: relative;
+  z-index: 1;
+  margin-left: auto;
+  background: #ffffff;
+  color: #19382c;
+  border-color: #ffffff;
+  min-height: 48px;
+  padding: 0 22px;
+  flex: none;
 }
 
-.prt-root .prt-hero p {
-  margin: 2px 0;
-  line-height: 1.5;
+.prt-tb-share:hover {
+  background: #f1f5f2;
+  border-color: #f1f5f2;
 }
 
-.prt-hero .prt-ha {
-  margin-top: 14px;
-  gap: 10px;
+.prt-sisi {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 42px 0 10px;
+}
+
+.prt-sisi__share {
+  min-height: 48px;
+  width: 122px;
+  padding: 0 14px;
+  background: #ffffff;
+  color: #19382c;
+  border-color: #ffffff;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.prt-sisi__share:hover {
+  background: #f1f5f2;
+  border-color: #f1f5f2;
+}
+
+.prt-tegak {
+  display: grid;
+  gap: 6px;
+  background: #ffffff;
+  border-radius: 999px;
+  padding: 6px;
+  box-shadow: 0 6px 20px -12px rgba(20, 48, 31, 0.25);
+}
+
+.prt-tegak button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: #5a675f;
+  cursor: pointer;
+}
+
+.prt-tegak button:hover {
+  background: #eef2ef;
+  color: #19382c;
+}
+
+.prt-tegak button[aria-pressed='true'] {
+  background: #19382c;
+  color: #ffffff;
+}
+
+.prt-pv-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.prt-pv-stage .prt-ket {
+  margin: 0;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #19382c;
+  font-size: 12.5px;
+  line-height: 1.3;
+  text-align: center;
+  max-width: 100%;
+  box-shadow: 0 4px 12px -8px rgba(20, 48, 31, 0.35);
+}
+
+.prt-pv-stage .prt-ket--w {
+  background: #fdf2da;
+  color: #7a5000;
+  border: 1px solid #ecd49e;
+}
+
+/* Thin scrollbars on panels, hidden scrollbar on left rail (still scrollable) */
+.prt-rail {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.prt-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.prt-panel,
+.prt-fb,
+.prt-snav {
+  scrollbar-width: thin;
+  scrollbar-color: #c5d0c9 transparent;
+}
+
+.prt-panel::-webkit-scrollbar,
+.prt-fb::-webkit-scrollbar,
+.prt-snav::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.prt-panel::-webkit-scrollbar-thumb,
+.prt-fb::-webkit-scrollbar-thumb,
+.prt-snav::-webkit-scrollbar-thumb {
+  background: #c5d0c9;
+  border-radius: 999px;
+}
+
+.prt-panel::-webkit-scrollbar-track,
+.prt-fb::-webkit-scrollbar-track,
+.prt-snav::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 @media (min-width: 900px) {
-  /* Fix #3: lock outer viewport so #persiapan scrolls strictly inside the center panel */
   .prt-root {
     height: 100dvh;
     max-height: 100dvh;
@@ -3443,26 +3675,33 @@ h2 + .pt-option {
   }
 
   .prt-root .prt {
+    position: relative;
     height: 100dvh;
     max-height: 100dvh;
     min-height: 0;
     overflow: hidden;
-    grid-template: 60px minmax(0, 1fr) / 104px minmax(0, 1.35fr) minmax(330px, 0.92fr);
-    gap: 14px;
+    gap: 16px;
+    padding: 16px;
+    grid-template: 132px minmax(0, 1fr) / 104px minmax(0, 1.35fr) minmax(492px, 0.92fr);
   }
 
-  /* Slim white topbar stops above the center panel, before the right phone column */
   .prt-root .prt > .prt-tb {
-    grid-column: 1 / 3;
+    grid-column: 1 / -1;
     grid-row: 1;
-    height: 60px;
-    padding: 0 12px 0 8px;
-    border-radius: 16px;
+    height: 132px;
+    border-radius: 22px;
+    padding: 0 26px 0 18px;
+  }
+
+  .prt-root .prt > .prt-tb .prt-tb-share {
+    display: none;
   }
 
   .prt-root .prt > .prt-rail {
     grid-column: 1;
     grid-row: 2;
+    min-height: 0;
+    overflow-y: auto;
   }
 
   .prt-root .prt > .prt-isi {
@@ -3470,65 +3709,328 @@ h2 + .pt-option {
     grid-row: 2;
     display: grid;
     grid-template-columns: 1fr;
+    min-width: 0;
     min-height: 0;
     overflow: hidden;
   }
 
-  /* Wide page (/tamu): topbar spans full width and content fills columns 2–3 */
-  .prt-root .prt.prt--wide {
-    grid-template: 60px minmax(0, 1fr) / 104px minmax(0, 1fr);
+  .prt-root .prt .prt-panel,
+  .prt-root .prt .prt-duo {
+    min-width: 0;
+    min-height: 0;
   }
 
-  .prt-root .prt.prt--wide > .prt-tb {
-    grid-column: 1 / -1;
+  .prt-root .prt .prt-panel > .prt-strip:first-of-type {
+    margin-top: 0;
   }
 
-  .prt-root .prt.prt--wide > .prt-isi {
+  /* Wide page (/tamu) or no template selected: no phone column, Bagikan visible in topbar */
+  .prt-root .prt.prt--wide,
+  .prt-root .prt.prt--no-pv {
+    grid-template: 132px minmax(0, 1fr) / 104px minmax(0, 1fr);
+  }
+
+  .prt-root .prt.prt--wide > .prt-tb .prt-tb-share,
+  .prt-root .prt.prt--no-pv > .prt-tb .prt-tb-share {
+    display: inline-flex;
+  }
+
+  .prt-root .prt.prt--wide > .prt-tb .prt-nm,
+  .prt-root .prt.prt--no-pv > .prt-tb .prt-nm {
+    max-width: calc(100% - 210px);
+  }
+
+  .prt-root .prt.prt--wide > .prt-isi,
+  .prt-root .prt.prt--no-pv > .prt-isi {
     grid-column: 2 / -1;
     grid-row: 2;
   }
 
-  /* Right phone column spans top-to-bottom for a larger, lower, cleaner preview */
+  /* Right preview column spans rows 1–2 so the phone overlaps the banner cleanly */
   .prt-root .prt > .prt-pv {
     grid-column: 3;
-    grid-row: 1 / -1;
-    padding: 18px 8px 6px;
-    align-content: center;
-    justify-items: center;
-    gap: 10px;
+    grid-row: 1 / 3;
+    display: grid;
+    grid-template: minmax(0, 1fr) / auto 122px;
+    justify-content: center;
+    align-items: end;
+    align-content: stretch;
+    gap: 16px;
+    z-index: 2;
+    padding: 0 14px 4px 0;
+    min-width: 0;
+    min-height: 0;
   }
 
   .prt-root .prt > .prt-pv .prt-phone {
-    width: min(calc(100% - 14px), calc((100dvh - 88px) * 0.4777), 374px);
-    aspect-ratio: 386 / 808;
+    border-width: 7px;
     border-radius: 32px;
-    border: 7px solid #131a16;
+    width: min(calc((100dvh - 84px) * 0.4777), max(326px, (100vw - 168px) * 0.405 - 166px), 380px);
+    aspect-ratio: 386 / 808;
   }
 
   .prt-root .prt > .prt-pv:has(.prt-ket) .prt-phone {
-    width: min(calc(100% - 14px), calc((100dvh - 134px) * 0.4777), 366px);
+    width: min(calc((100dvh - 120px) * 0.4777), max(300px, (100vw - 168px) * 0.405 - 166px), 366px);
   }
 
-  .prt-root .prt > .prt-pv:has(.prt-ket--w) .prt-phone {
-    width: min(calc(100% - 14px), calc((100dvh - 160px) * 0.4777), 356px);
+  /* Mode Laptop: keep preview strictly inside row 2, clear of header, Bagikan, buttons, and center panel */
+  .prt-root .prt > .prt-pv.prt-pv--lap {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) 122px;
+    justify-content: stretch;
+    align-items: stretch;
   }
 
+  .prt-root .prt > .prt-pv.prt-pv--lap .prt-pv-stage {
+    padding-top: 148px;
+    justify-content: center;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .prt-root .prt > .prt-pv.prt-pv--lap .prt-lap {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box !important;
+    aspect-ratio: 1440 / 900;
+    border: 8px solid #131a16;
+    border-radius: 14px;
+  }
+
+  /* Fullscreen preview overlay */
   .prt-root .prt > .prt-pv.prt-pv--open {
     position: fixed;
     inset: 0;
     grid-column: auto;
     grid-row: auto;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+    justify-items: center;
+    align-items: center;
+    gap: 14px;
     z-index: 60;
     padding: 18px;
+    background: #eef2ef;
+  }
+
+  .prt-root .prt > .prt-pv.prt-pv--open .prt-pv-stage {
+    padding-top: 0;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
   }
 
   .prt-root .prt > .prt-pv.prt-pv--open .prt-phone {
-    width: min(calc(100% - 20px), calc((100dvh - 130px) * 0.4777), 410px);
+    width: min(calc(100vw - 60px), calc((100dvh - 130px) * 0.4777), 410px);
+  }
+
+  .prt-root .prt > .prt-pv.prt-pv--open .prt-lap {
+    width: min(calc(100vw - 48px), calc((100dvh - 130px) * 1.6), 1160px);
+    max-width: 100%;
+    box-sizing: border-box !important;
+  }
+
+  .prt-root .prt > .prt-pv.prt-pv--open .prt-mode button {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .prt-root .prt > .prt-pv.prt-pv--open .prt-pa .prt-btn {
+    min-height: 44px;
   }
 }
 
-@media (max-width: 899px) {
-  .prt-tb-preview {
+/* Compact desktop / tablet (900–1199px): icon Bagikan button and scaled phone so nothing collides */
+@media (min-width: 900px) and (max-width: 1199px) {
+  .prt-root .prt {
+    gap: 14px;
+    padding: 14px;
+    grid-template: 132px minmax(0, 1fr) / 88px minmax(0, 1.2fr) minmax(320px, 376px);
+  }
+
+  .prt-root .prt.prt--wide,
+  .prt-root .prt.prt--no-pv {
+    grid-template: 132px minmax(0, 1fr) / 88px minmax(0, 1fr);
+  }
+
+  .prt-root .prt > .prt-tb .prt-nm {
+    max-width: calc(100% - 410px);
+  }
+
+  .prt-root .prt.prt--wide > .prt-tb .prt-nm,
+  .prt-root .prt.prt--no-pv > .prt-tb .prt-nm {
+    max-width: calc(100% - 190px);
+  }
+
+  .prt-root .prt > .prt-tb .prt-nm__t {
+    font-size: 2.35rem;
+  }
+
+  .prt-root .prt > .prt-tb .prt-nm__t--pj {
+    font-size: 1.75rem;
+  }
+
+  .prt-root .prt > .prt-pv {
+    grid-template: minmax(0, 1fr) / auto 56px;
+    gap: 10px;
+    padding: 0 4px 4px 0;
+  }
+
+  .prt-root .prt > .prt-pv.prt-pv--lap {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) 56px;
+  }
+
+  .prt-root .prt > .prt-pv .prt-phone {
+    width: min(calc((100dvh - 84px) * 0.4777), 246px);
+  }
+
+  .prt-root .prt > .prt-pv:has(.prt-ket) .prt-phone {
+    width: min(calc((100dvh - 120px) * 0.4777), 236px);
+  }
+
+  .prt-sisi {
+    padding: 42px 0 10px;
+  }
+
+  .prt-sisi__share {
+    width: 48px;
+    min-width: 48px;
+    height: 48px;
+    min-height: 48px;
+    padding: 0;
+    border-radius: 50%;
+  }
+
+  .prt-sisi__share span {
     display: none;
+  }
+}
+
+/* Wider compact range (1000–1199px): slightly larger phone while keeping icon Bagikan */
+@media (min-width: 1000px) and (max-width: 1199px) {
+  .prt-root .prt {
+    grid-template: 132px minmax(0, 1fr) / 96px minmax(0, 1.25fr) minmax(356px, 410px);
+  }
+
+  .prt-root .prt > .prt-tb .prt-nm {
+    max-width: calc(100% - 450px);
+  }
+
+  .prt-root .prt > .prt-pv .prt-phone {
+    width: min(calc((100dvh - 84px) * 0.4777), 282px);
+  }
+
+  .prt-root .prt > .prt-pv:has(.prt-ket) .prt-phone {
+    width: min(calc((100dvh - 120px) * 0.4777), 270px);
+  }
+}
+
+/* Mobile (< 900px): 132px on Dasbor, 68px on other pages, round Bagikan button */
+@media (max-width: 899px) {
+  .prt-root .prt {
+    padding-top: 0;
+  }
+
+  .prt-root .prt-tb {
+    position: relative;
+    height: 132px;
+    padding: 0 14px 0 12px;
+    display: flex;
+    border-radius: 0;
+  }
+
+  .prt-gb {
+    inset: 0 0 0 38%;
+  }
+
+  .prt-gb::after {
+    background: linear-gradient(90deg, #14301f 0%, #14301fcc 30%, #14301f40 75%, #14301f26 100%);
+  }
+
+  .prt-root .prt-tb .prt-nm {
+    max-width: none;
+    flex: 1;
+    margin-left: 10px;
+    margin-right: 10px;
+  }
+
+  .prt-root .prt-tb .prt-nm__t {
+    font-size: 2.2rem;
+  }
+
+  .prt-root .prt-tb .prt-nm__t--pj {
+    font-size: 1.45rem;
+    line-height: 1.1;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  .prt-root .prt-tb .prt-bw {
+    display: grid;
+    justify-items: start;
+    gap: 5px;
+    font-size: 14px;
+    margin-top: 2px;
+  }
+
+  .prt-pil {
+    font-size: 12.5px;
+    padding: 3px 10px;
+  }
+
+  .prt-root .prt-tb .prt-tb-share {
+    display: inline-flex;
+    position: relative;
+    background: #ffffff;
+    color: #19382c;
+    border-color: #ffffff;
+    width: 46px;
+    min-width: 46px;
+    height: 46px;
+    min-height: 46px;
+    padding: 0;
+    border-radius: 50%;
+    justify-content: center;
+    gap: 0;
+    flex: none;
+  }
+
+  .prt-root .prt-tb .prt-tb-share span {
+    display: none;
+  }
+
+  .prt-sisi {
+    display: none;
+  }
+
+  .prt-root .prt.prt--kecil .prt-tb {
+    height: 68px;
+  }
+
+  .prt-root .prt.prt--kecil .prt-tb .prt-bw {
+    display: none;
+  }
+
+  .prt-root .prt.prt--kecil .prt-tb .prt-nm__t {
+    font-size: 1.65rem;
+  }
+
+  .prt-root .prt.prt--kecil .prt-tb .prt-nm__t--pj {
+    font-size: 1.25rem;
+    line-height: 1.1;
+  }
+
+  .prt-root .prt > .prt-pv.prt-pv--open .prt-mode button {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .prt-root .prt > .prt-pv.prt-pv--open .prt-pa .prt-btn {
+    min-height: 44px;
   }
 }

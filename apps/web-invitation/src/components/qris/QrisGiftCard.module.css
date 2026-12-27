@@ -210,12 +210,26 @@
   padding: 0.7rem 1rem;
   border-radius: 10px;
   background: #111827;
-  color: #ffffff;
+  color: #ffffff !important;
   font-size: 0.82rem;
   font-weight: 600;
   text-decoration: none;
   border: none;
   cursor: pointer;
+}
+
+.modalDownloadBtn:hover,
+.modalDownloadBtn:visited {
+  color: #ffffff !important;
+}
+
+.modalDownloadBtn:hover {
+  background: #1f2937;
+}
+
+.modalDownloadBtn svg,
+.modalDownloadBtn span {
+  color: #ffffff !important;
 }
 
 /* =========================================================================

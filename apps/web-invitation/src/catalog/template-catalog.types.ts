@@ -7,6 +7,7 @@ export interface CatalogTemplateItem {
   readonly category: string;
   readonly shortDescription: string;
   readonly thumbnailPath: string;
+  readonly bannerPath?: string;
   readonly demoPath: string;
   readonly sortOrder: number;
   readonly availability: TemplateAvailability;

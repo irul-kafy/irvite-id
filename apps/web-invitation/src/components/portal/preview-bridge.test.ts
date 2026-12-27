@@ -164,18 +164,47 @@ describe('buildPreviewPayload & applyPreviewPatch', () => {
     assert.ok(drafts.mempelai);
   });
 
-  it('prefixes /client/ media URLs (including QRIS) with /api so the preview iframe loads them', () => {
+  it('routes /client/ media URLs (including QRIS, bride, groom, gallery, and music) through /api-proxy/client in both media and mediaBySlot', () => {
+    const qris = { id: 'm1', slot: 'qris', type: 'PHOTO' as const, order: 0, src: '/client/events/ev-1/media/m1/file' };
+    const bride = { id: 'm2', slot: 'bride', type: 'PHOTO' as const, order: 0, src: '/client/events/ev-1/media/m2/file' };
+    const groom = { id: 'm3', slot: 'groom', type: 'PHOTO' as const, order: 0, src: '/client/events/ev-1/media/m3/file' };
+    const music = { id: 'm4', slot: 'bg-music', type: 'AUDIO' as const, order: 0, src: '/client/events/ev-1/media/m4/file' };
+    const alreadyProxied = { id: 'm5', slot: 'hero', type: 'PHOTO' as const, order: 0, src: '/api-proxy/client/events/ev-1/media/m5/file' };
+    const gallery = { id: 'm6', slot: 'gallery', type: 'PHOTO' as const, order: 0, src: '/templates/aetheria/thumbnail.webp' };
     const withMedia: PublicEventResponse = {
       ...basePublic,
-      media: [
-        { id: 'm1', slot: 'qris', type: 'IMAGE', src: '/client/events/ev-1/media/m1/file' } as unknown as PublicEventResponse['media'][number],
-        { id: 'm2', slot: 'hero', type: 'IMAGE', src: '/api/client/events/ev-1/media/m2/file' } as unknown as PublicEventResponse['media'][number],
-        { id: 'm3', slot: 'gallery', type: 'IMAGE', src: '/templates/aetheria/thumbnail.webp' } as unknown as PublicEventResponse['media'][number],
-      ],
+      media: [qris, bride, groom, music, alreadyProxied, gallery],
+      mediaBySlot: {
+        qris: [qris],
+        bride: [bride],
+        groom: [groom],
+        'bg-music': [music],
+        hero: [alreadyProxied],
+        gallery: [gallery],
+      },
     };
+    const snapshot = structuredClone(withMedia);
     const normalized = normalizePreviewMedia(withMedia);
-    assert.equal(normalized.media[0].src, '/api/client/events/ev-1/media/m1/file');
-    assert.equal(normalized.media[1].src, '/api/client/events/ev-1/media/m2/file');
-    assert.equal(normalized.media[2].src, '/templates/aetheria/thumbnail.webp');
+    assert.equal(normalized.media[0].src, '/api-proxy/client/events/ev-1/media/m1/file');
+    assert.equal(normalized.media[1].src, '/api-proxy/client/events/ev-1/media/m2/file');
+    assert.equal(normalized.media[2].src, '/api-proxy/client/events/ev-1/media/m3/file');
+    assert.equal(normalized.media[3].src, '/api-proxy/client/events/ev-1/media/m4/file');
+    assert.equal(normalized.media[4].src, '/api-proxy/client/events/ev-1/media/m5/file');
+    assert.equal(normalized.media[5].src, '/templates/aetheria/thumbnail.webp');
+    assert.equal(normalized.mediaBySlot?.qris?.[0]?.src, '/api-proxy/client/events/ev-1/media/m1/file');
+    assert.equal(normalized.mediaBySlot?.bride?.[0]?.src, '/api-proxy/client/events/ev-1/media/m2/file');
+    assert.equal(normalized.mediaBySlot?.groom?.[0]?.src, '/api-proxy/client/events/ev-1/media/m3/file');
+    assert.equal(normalized.mediaBySlot?.['bg-music']?.[0]?.src, '/api-proxy/client/events/ev-1/media/m4/file');
+    assert.equal(normalized.mediaBySlot?.hero?.[0]?.src, '/api-proxy/client/events/ev-1/media/m5/file');
+    assert.equal(normalized.mediaBySlot?.gallery?.[0]?.src, '/templates/aetheria/thumbnail.webp');
+    // Original object stays untouched.
+    assert.deepEqual(withMedia, snapshot);
+
+    const patched = applyPreviewPatch(withMedia, {
+      type: 'IRVITE_PORTAL_PREVIEW',
+      contentPatch: { partnerOneName: 'Nadia' },
+    });
+    assert.equal(patched.mediaBySlot?.qris?.[0]?.src, '/api-proxy/client/events/ev-1/media/m1/file');
+    assert.equal(patched.mediaBySlot?.['bg-music']?.[0]?.src, '/api-proxy/client/events/ev-1/media/m4/file');
   });
 });
