@@ -164,18 +164,34 @@ describe('buildPreviewPayload & applyPreviewPatch', () => {
     assert.ok(drafts.mempelai);
   });
 
-  it('prefixes /client/ media URLs (including QRIS) with /api so the preview iframe loads them', () => {
+  it('prefixes /client/ media URLs (including QRIS) with /api in both media and mediaBySlot so the preview iframe loads them', () => {
+    const qris = { id: 'm1', slot: 'qris', type: 'PHOTO' as const, order: 0, src: '/client/events/ev-1/media/m1/file' };
+    const hero = { id: 'm2', slot: 'hero', type: 'PHOTO' as const, order: 0, src: '/api/client/events/ev-1/media/m2/file' };
+    const gallery = { id: 'm3', slot: 'gallery', type: 'PHOTO' as const, order: 0, src: '/templates/aetheria/thumbnail.webp' };
     const withMedia: PublicEventResponse = {
       ...basePublic,
-      media: [
-        { id: 'm1', slot: 'qris', type: 'IMAGE', src: '/client/events/ev-1/media/m1/file' } as unknown as PublicEventResponse['media'][number],
-        { id: 'm2', slot: 'hero', type: 'IMAGE', src: '/api/client/events/ev-1/media/m2/file' } as unknown as PublicEventResponse['media'][number],
-        { id: 'm3', slot: 'gallery', type: 'IMAGE', src: '/templates/aetheria/thumbnail.webp' } as unknown as PublicEventResponse['media'][number],
-      ],
+      media: [qris, hero, gallery],
+      mediaBySlot: {
+        qris: [qris],
+        hero: [hero],
+        gallery: [gallery],
+      },
     };
+    const snapshot = structuredClone(withMedia);
     const normalized = normalizePreviewMedia(withMedia);
     assert.equal(normalized.media[0].src, '/api/client/events/ev-1/media/m1/file');
     assert.equal(normalized.media[1].src, '/api/client/events/ev-1/media/m2/file');
     assert.equal(normalized.media[2].src, '/templates/aetheria/thumbnail.webp');
+    assert.equal(normalized.mediaBySlot?.qris?.[0]?.src, '/api/client/events/ev-1/media/m1/file');
+    assert.equal(normalized.mediaBySlot?.hero?.[0]?.src, '/api/client/events/ev-1/media/m2/file');
+    assert.equal(normalized.mediaBySlot?.gallery?.[0]?.src, '/templates/aetheria/thumbnail.webp');
+    // Original object stays untouched.
+    assert.deepEqual(withMedia, snapshot);
+
+    const patched = applyPreviewPatch(withMedia, {
+      type: 'IRVITE_PORTAL_PREVIEW',
+      contentPatch: { partnerOneName: 'Nadia' },
+    });
+    assert.equal(patched.mediaBySlot?.qris?.[0]?.src, '/api/client/events/ev-1/media/m1/file');
   });
 });

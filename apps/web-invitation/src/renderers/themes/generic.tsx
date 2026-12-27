@@ -847,6 +847,7 @@ export default function GenericTheme({
       src.startsWith('http://') ||
       src.startsWith('https://') ||
       src.startsWith('/templates/') ||
+      src.startsWith('/api/client/') ||
       src.startsWith('/api-proxy')
     ) {
       return src;

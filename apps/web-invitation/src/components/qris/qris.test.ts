@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { getDemoFixture } from '../../demo';
 import type { RendererData } from '../../renderers/registry';
+import { eventMediaSrc } from '../../utils/media-src';
 import { adaptRoyalVelvetMedia } from '../../renderers/royal-velvet/royal-velvet.adapter';
 import { adaptSekarKedatonMedia } from '../../renderers/sekar-kedaton/sekar-kedaton.adapter';
 import { adaptSwargaDewataMedia } from '../../renderers/swarga-dewata/swarga-dewata.adapter';
@@ -97,5 +100,19 @@ test('QRIS Barcode Integration Across All 6 Templates & Customizer', async (t) =
     const qrisEntry = draftPayload.photos.find((p) => p.slot === 'qris');
     assert.ok(qrisEntry, 'qris slot must be included in draft submission photos');
     assert.equal(qrisEntry.dataUrl, 'data:image/jpeg;base64,QRISDATA==');
+  });
+
+  await t.test('QrisGiftCard modal download button keeps white text contrast over theme link resets', () => {
+    const css = readFileSync(join(__dirname, 'QrisGiftCard.module.css'), 'utf8');
+    assert.match(css, /\.modalDownloadBtn\s*\{[^}]*color:\s*#ffffff\s*!important;/);
+    assert.match(css, /\.modalDownloadBtn:hover,\s*\.modalDownloadBtn:visited\s*\{[^}]*color:\s*#ffffff\s*!important;/);
+    assert.match(css, /\.modalDownloadBtn svg,\s*\.modalDownloadBtn span\s*\{[^}]*color:\s*#ffffff\s*!important;/);
+  });
+
+  await t.test('eventMediaSrc preserves /api/client/ and /api-proxy/ URLs without double-prefixing', () => {
+    assert.equal(eventMediaSrc('/api/client/events/e1/media/m1/file'), '/api/client/events/e1/media/m1/file');
+    assert.equal(eventMediaSrc('/api-proxy/events/public/s/media/m1'), '/api-proxy/events/public/s/media/m1');
+    assert.equal(eventMediaSrc('blob:https://irvite.id/abc'), 'blob:https://irvite.id/abc');
+    assert.equal(eventMediaSrc('/events/public/s/media/m1'), '/api-proxy/events/public/s/media/m1');
   });
 });
