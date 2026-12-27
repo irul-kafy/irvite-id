@@ -9,9 +9,9 @@ export const TEMPLATE_PACKAGE_LIMITS = {
   // The manifest carries the whole config, so it must fit the largest blocks
   // config (256 KB) plus the manifest envelope (name, themeCode, assets).
   manifestBytes: BLOCK_LIMITS.maxConfigBytesBlocks + 32 * 1024,
-  // A full template: 24 images + 8 ornaments + thumbnail + background + music
+  // A full template: 24 images + 8 ornaments + thumbnail + thumbnailInner + background + music
   // + 3 videos + 3 video posters.
-  files: 41,
+  files: 42,
   // Every stored asset of one template together, counted on the server.
   totalAssetBytes: 150 * 1024 * 1024,
   imageBytes: 5 * 1024 * 1024,
@@ -36,6 +36,7 @@ export type TemplateAssetSlot =
 export function maxAssetOrder(slot: TemplateAssetSlot): number {
   if (slot === 'image') return 23;
   if (slot === 'ornament') return 7;
+  if (slot === 'thumbnail') return 1;
   return slot === 'video' || slot === 'videoPoster'
     ? TEMPLATE_PACKAGE_LIMITS.maxVideos - 1
     : 0;
@@ -49,6 +50,7 @@ export interface TemplatePackageManifest {
   config: TemplateConfigDto;
   assets?: {
     thumbnail?: string;
+    thumbnailInner?: string;
     background?: string;
     ornaments?: string[];
     images?: string[];
@@ -164,6 +166,7 @@ export function parseTemplatePackageManifest(
         (key) =>
           ![
             'thumbnail',
+            'thumbnailInner',
             'background',
             'ornaments',
             'images',
@@ -216,6 +219,7 @@ export function parseTemplatePackageManifest(
     };
     assets = {
       thumbnail: path(value.assets.thumbnail),
+      thumbnailInner: path(value.assets.thumbnailInner),
       background: path(value.assets.background),
       music: path(value.assets.music),
       ornaments: (ornaments as string[] | undefined)?.map((item) =>
@@ -319,6 +323,8 @@ export function assertManifestAssetDeclarationsMatch(
   const expectedSlots: Array<{ slot: TemplateAssetSlot; order: number }> = [];
   if (manifest.assets?.thumbnail)
     expectedSlots.push({ slot: 'thumbnail', order: 0 });
+  if (manifest.assets?.thumbnailInner)
+    expectedSlots.push({ slot: 'thumbnail', order: 1 });
   if (manifest.assets?.background)
     expectedSlots.push({ slot: 'background', order: 0 });
   manifest.assets?.ornaments?.forEach((_, order) =>

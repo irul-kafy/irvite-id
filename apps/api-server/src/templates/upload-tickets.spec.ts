@@ -134,8 +134,8 @@ describe('upload-tickets (Task 1)', () => {
       expect(errors).toHaveLength(0);
     });
 
-    it('rejects more than 41 files', () => {
-      const files = Array.from({ length: 42 }, (_, i) => ({
+    it('rejects more than 42 files', () => {
+      const files = Array.from({ length: 43 }, (_, i) => ({
         slot: 'image',
         order: i % 24,
         contentType: 'image/png',
