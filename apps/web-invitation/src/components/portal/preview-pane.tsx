@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { getCatalogTemplates } from '@/catalog';
+import { PreviewWatermark, shouldShowPreviewWatermark } from '../preview-watermark';
 import { portalHome } from './portal-menu';
 import { usePortal } from './portal-context';
 import { buildPreviewPayload } from './preview-bridge';
@@ -105,6 +106,13 @@ export function PreviewPane() {
               height: `${100 / scale}%`,
               transform: `scale(${scale})`,
             }}
+          />
+          <PreviewWatermark
+            show={shouldShowPreviewWatermark({
+              kind: 'owner-preview',
+              isActivated: event.isActivated,
+            })}
+            dataPortalActive
           />
         </div>
       </div>

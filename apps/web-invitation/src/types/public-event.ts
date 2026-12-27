@@ -21,4 +21,5 @@ export interface PublicEventResponse {
   media: PublicMediaDescriptor[];
   mediaBySlot?: Record<string, PublicMediaDescriptor[]>;
   wishes?: PublicWishesData;
+  isActivated?: boolean;
 }

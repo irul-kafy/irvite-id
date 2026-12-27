@@ -57,6 +57,7 @@ import {
 } from './image-cropper-modal';
 import { ClientAuthModal, type ClientProfile } from './client-auth-modal';
 import { fillContactFromAccount } from './client-contact';
+import { PreviewWatermark, shouldShowPreviewWatermark } from './preview-watermark';
 
 /** What the client was doing when we asked them to sign in. */
 type PendingAuthAction = 'order' | 'save-draft';
@@ -921,13 +922,13 @@ export function TemplateCustomizerStudio({
             </button>
           ) : (
             <Link
-              href="/templates"
+              href="/design"
               className="irv-studio-bar__back"
-              title="Kembali ke Katalog Template"
-              aria-label="Kembali ke Katalog Template"
+              title="Kembali ke Design"
+              aria-label="Kembali ke Design"
             >
               <span aria-hidden="true">←</span>
-              <span className="irv-studio-bar__back-text">Katalog</span>
+              <span className="irv-studio-bar__back-text">Design</span>
             </Link>
           )}
           <div className="irv-studio-bar__title-group">
@@ -2161,6 +2162,10 @@ export function TemplateCustomizerStudio({
                 mode="PUBLIC"
               />
             </div>
+            <PreviewWatermark
+              show={shouldShowPreviewWatermark({ kind: 'demo', adminMode })}
+              note="Pratinjau simulasi bertanda air IRVITE. Tanda air hilang otomatis setelah undangan diaktifkan."
+            />
           </div>
           {viewportDevice === 'mobile' && (
             <div className="irv-studio-phone-homebar" aria-hidden="true" />
