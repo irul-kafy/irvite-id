@@ -3148,3 +3148,67 @@
   font-weight: 600;
   color: var(--sx-ink);
 }
+
+/* ── Tampilan di Katalog (2 HP) — Admin Studio only (Tahap 4d) ── */
+.sx-catalog-thumbs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.sx-catalog-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--sx-line);
+  border-radius: 10px;
+  background: var(--sx-panel);
+  min-width: 0;
+}
+
+.sx-catalog-slot__title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--sx-ink);
+  text-align: center;
+}
+
+.sx-catalog-slot__preview {
+  position: relative;
+  aspect-ratio: 9 / 16;
+  border-radius: 8px;
+  border: 1px solid var(--sx-line);
+  background: var(--sx-ivory);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+
+.sx-catalog-slot__preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.sx-catalog-slot__auto {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--sx-muted);
+}
+
+.sx-catalog-slot__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sx-catalog-slot__actions .sx-btn {
+  width: 100%;
+  justify-content: center;
+  min-height: 30px;
+  padding: 4px 8px;
+  font-size: 11px;
+}

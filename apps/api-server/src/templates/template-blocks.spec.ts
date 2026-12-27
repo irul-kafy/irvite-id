@@ -704,7 +704,7 @@ describe('upload limits', () => {
       ASSET_UPLOAD_LIMITS,
     } = require('./templates.controller');
     for (const l of [PACKAGE_UPLOAD_LIMITS, ASSET_UPLOAD_LIMITS]) {
-      expect(l.files).toBe(41);
+      expect(l.files).toBe(42);
       expect(l.parts).toBeGreaterThanOrEqual(l.files + l.fields);
     }
   });

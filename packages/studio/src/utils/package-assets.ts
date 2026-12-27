@@ -62,10 +62,12 @@ export function buildPackageAssetDeclarations(assets: readonly PackageSourceAsse
     const ext = EXTENSIONS[asset.blob.type] ?? 'bin';
     return `assets/${base}.${ext}`;
   };
-  const thumbnail = single('thumbnail');
+  const thumbnail = assets.find((a) => a.slot === 'thumbnail' && a.order === 0);
+  const thumbnailInner = assets.find((a) => a.slot === 'thumbnail' && a.order === 1);
   const background = single('background');
   const music = single('music');
   if (thumbnail) entries.push({ asset: thumbnail, order: 0, path: pathFor(thumbnail, 'thumbnail') });
+  if (thumbnailInner) entries.push({ asset: thumbnailInner, order: 1, path: pathFor(thumbnailInner, 'thumbnail-inner') });
   if (background) entries.push({ asset: background, order: 0, path: pathFor(background, 'background') });
   ornaments.forEach((asset, order) => entries.push({ asset, order, path: pathFor(asset, `ornament-${order}`) }));
   images.forEach((asset, order) => entries.push({ asset, order, path: pathFor(asset, `image-${order}`) }));
@@ -87,7 +89,12 @@ export function buildPackageAssetDeclarations(assets: readonly PackageSourceAsse
   let manifestAssets: PackageManifest['assets'];
   if (orderedAssets.length > 0) {
     manifestAssets = {};
-    if (thumbnail) manifestAssets.thumbnail = pathsOf('thumbnail')[0];
+    if (thumbnail) {
+      manifestAssets.thumbnail = orderedAssets.find((a) => a.slot === 'thumbnail' && a.order === 0)?.path;
+    }
+    if (thumbnailInner) {
+      manifestAssets.thumbnailInner = orderedAssets.find((a) => a.slot === 'thumbnail' && a.order === 1)?.path;
+    }
     if (background) manifestAssets.background = pathsOf('background')[0];
     if (ornaments.length) manifestAssets.ornaments = pathsOf('ornament');
     if (images.length) manifestAssets.images = pathsOf('image');

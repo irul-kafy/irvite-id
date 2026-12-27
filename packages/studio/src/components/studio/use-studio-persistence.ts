@@ -213,17 +213,25 @@ export function useStudioPersistence({
   );
 
   const handleThumbnailUpload = useCallback(
-    async (file: File) => {
+    async (file: File, order: 0 | 1 = 0) => {
       setErrorMessage(null);
       if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
         setErrorMessage('Thumbnail hanya mendukung PNG, JPEG, atau WebP.');
         return;
       }
       const processed = await compressImageIfNeeded(file);
-      upsertLocalAsset('thumbnail', 0, processed, file.name);
-      showToast('Thumbnail katalog diperbarui.');
+      upsertLocalAsset('thumbnail', order, processed, file.name);
+      showToast(order === 0 ? 'Sampul katalog (HP 1) diperbarui.' : 'Gambar isi katalog (HP 2) diperbarui.');
     },
     [upsertLocalAsset, setErrorMessage, showToast],
+  );
+
+  const handleRemoveThumbnail = useCallback(
+    (order: 0 | 1) => {
+      removeLocalAsset('thumbnail', order);
+      showToast(order === 0 ? 'HP 1 kembali ke mode otomatis.' : 'HP 2 kembali ke mode otomatis.');
+    },
+    [removeLocalAsset, showToast],
   );
 
   const handleUseBgAsThumbnail = useCallback(() => {
@@ -632,6 +640,7 @@ export function useStudioPersistence({
     upsertSavedAsset,
     removeLocalAsset,
     handleThumbnailUpload,
+    handleRemoveThumbnail,
     handleUseBgAsThumbnail,
     newThemeCode,
     setNewThemeCode,

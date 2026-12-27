@@ -1,5 +1,6 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { EventsService } from '../events/events.service';
+import { maxAssetOrder } from '../templates/template-package';
 import { TemplatesService } from '../templates/templates.service';
 import { ClientEventEditorService } from './client-event-editor.service';
 
@@ -426,7 +427,83 @@ describe('client choosing admin-created Studio templates', () => {
     });
   });
 
-  describe('TemplatesService.getPublicPackages innerPreviewImageUrl', () => {
+  describe('TemplatesService.getPublicPackages 2-phone auto & manual', () => {
+    it('allows thumbnail orders 0 and 1 (maxAssetOrder === 1)', () => {
+      expect(maxAssetOrder('thumbnail')).toBe(1);
+    });
+
+    it('prioritizes manual thumbnail slots (0 and 1) over regular images/backgrounds', async () => {
+      const findMany = jest.fn().mockResolvedValue([
+        {
+          id: STUDIO_ID,
+          name: 'Karya Manual',
+          themeCode: 'custom-manual',
+          previewImageUrl: '/api/v1/templates/assets/old-cover/file',
+          assets: [
+            { id: 'img-1', slot: 'image', order: 0 },
+            { id: 'img-2', slot: 'image', order: 1 },
+            { id: 'thumb-0', slot: 'thumbnail', order: 0 },
+            { id: 'thumb-1', slot: 'thumbnail', order: 1 },
+          ],
+        },
+      ]);
+      const service = new TemplatesService(
+        { template: { findMany } } as never,
+        {} as never,
+      );
+      expect(await service.getPublicPackages()).toEqual([
+        {
+          id: STUDIO_ID,
+          name: 'Karya Manual',
+          themeCode: 'custom-manual',
+          previewImageUrl: '/templates/assets/thumb-0/file',
+          innerPreviewImageUrl: '/templates/assets/thumb-1/file',
+        },
+      ]);
+    });
+
+    it('auto-picks HP 1 and HP 2 from background/image and normalizes legacy /api/v1 URLs', async () => {
+      const findMany = jest.fn().mockResolvedValue([
+        {
+          id: STUDIO_ID,
+          name: 'Karya Otomatis',
+          themeCode: 'custom-auto',
+          previewImageUrl: null,
+          assets: [
+            { id: 'bg-0', slot: 'background', order: 0 },
+            { id: 'img-0', slot: 'image', order: 0 },
+          ],
+        },
+        {
+          id: STUDIO_ID_2,
+          name: 'Karya Legacy URL',
+          themeCode: 'custom-legacy',
+          previewImageUrl: '/api/v1/templates/assets/leg-0/file',
+          assets: [{ id: 'leg-1', slot: 'image', order: 0 }],
+        },
+      ]);
+      const service = new TemplatesService(
+        { template: { findMany } } as never,
+        {} as never,
+      );
+      expect(await service.getPublicPackages()).toEqual([
+        {
+          id: STUDIO_ID,
+          name: 'Karya Otomatis',
+          themeCode: 'custom-auto',
+          previewImageUrl: '/templates/assets/bg-0/file',
+          innerPreviewImageUrl: '/templates/assets/img-0/file',
+        },
+        {
+          id: STUDIO_ID_2,
+          name: 'Karya Legacy URL',
+          themeCode: 'custom-legacy',
+          previewImageUrl: '/templates/assets/leg-0/file',
+          innerPreviewImageUrl: '/templates/assets/leg-1/file',
+        },
+      ]);
+    });
+
     it('picks the first image (then background) distinct from previewImageUrl, or null', async () => {
       const findMany = jest.fn().mockResolvedValue([
         {

@@ -320,7 +320,9 @@ export class TemplatesService implements OnModuleInit {
     prepared: PreparedAsset[],
     initialCleanupKeys: string[],
   ) {
-    const thumbnail = prepared.find((asset) => asset.slot === 'thumbnail');
+    const thumbnail = prepared.find(
+      (asset) => asset.slot === 'thumbnail' && asset.order === 0,
+    );
     const writtenKeys: string[] = [];
     try {
       for (const asset of prepared) {
@@ -403,7 +405,7 @@ export class TemplatesService implements OnModuleInit {
   async deleteAsset(templateId: string, assetId: string) {
     const asset = await this.prisma.templateAsset.findFirst({
       where: { id: assetId, templateId },
-      select: { id: true, slot: true, storageKey: true },
+      select: { id: true, slot: true, order: true, storageKey: true },
     });
     if (!asset) {
       throw new NotFoundException('Template asset not found');
@@ -413,7 +415,7 @@ export class TemplatesService implements OnModuleInit {
       // Existing invitations keep the design they were ordered with
       await copyDesignForUncopiedEvents(tx, templateId);
       await tx.templateAsset.delete({ where: { id: asset.id } });
-      if (asset.slot === 'thumbnail') {
+      if (asset.slot === 'thumbnail' && asset.order === 0) {
         await tx.template.update({
           where: { id: templateId },
           data: { previewImageUrl: null },
@@ -617,12 +619,14 @@ export class TemplatesService implements OnModuleInit {
             },
           });
         }
-        const newThumb = prepared.find((a) => a.slot === 'thumbnail');
+        const newThumb = prepared.find(
+          (a) => a.slot === 'thumbnail' && a.order === 0,
+        );
         return tx.template.update({
           where: { id: templateId },
           data: newThumb
             ? {
-                previewImageUrl: `/api/v1/templates/assets/${newThumb.id}/file`,
+                previewImageUrl: `/templates/assets/${newThumb.id}/file`,
               }
             : {},
           include: {
@@ -834,7 +838,7 @@ export class TemplatesService implements OnModuleInit {
         themeCode: true,
         previewImageUrl: true,
         assets: {
-          where: { slot: { in: ['image', 'background'] } },
+          where: { slot: { in: ['thumbnail', 'image', 'background'] } },
           select: { id: true, slot: true, order: true },
           orderBy: [{ order: 'asc' }],
         },
@@ -842,19 +846,46 @@ export class TemplatesService implements OnModuleInit {
       orderBy: { createdAt: 'desc' },
     });
     return rows.map(({ assets, ...row }) => {
+      const storedCover =
+        row.previewImageUrl?.replace(
+          /^\/api\/v1(?=\/templates\/assets\/)/,
+          '',
+        ) ?? null;
+      const thumb0 = assets.find(
+        (asset) => asset.slot === 'thumbnail' && asset.order === 0,
+      );
+      const thumb1 = assets.find(
+        (asset) => asset.slot === 'thumbnail' && asset.order === 1,
+      );
+      const firstAuto =
+        assets.find((asset) => asset.slot === 'background') ??
+        assets.find((asset) => asset.slot === 'image') ??
+        null;
+      const coverUrl = thumb0
+        ? `/templates/assets/${thumb0.id}/file`
+        : (storedCover ??
+          (firstAuto ? `/templates/assets/${firstAuto.id}/file` : null));
+
       const candidates = assets
+        .filter(
+          (asset) => asset.slot === 'image' || asset.slot === 'background',
+        )
         .map((asset) => ({
           slot: asset.slot,
           src: `/templates/assets/${asset.id}/file`,
         }))
-        .filter((asset) => asset.src !== row.previewImageUrl);
-      const inner =
+        .filter((asset) => asset.src !== coverUrl);
+      const autoInner =
         candidates.find((asset) => asset.slot === 'image') ??
         candidates.find((asset) => asset.slot === 'background') ??
         null;
+      const innerUrl = thumb1
+        ? `/templates/assets/${thumb1.id}/file`
+        : (autoInner?.src ?? null);
       return {
         ...row,
-        innerPreviewImageUrl: inner?.src ?? null,
+        previewImageUrl: coverUrl,
+        innerPreviewImageUrl: innerUrl,
       };
     });
   }

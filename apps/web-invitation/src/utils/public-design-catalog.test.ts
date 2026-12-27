@@ -1,12 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert';
+import fs from 'node:fs';
+import path from 'node:path';
 import { getCatalogTemplates } from '../catalog';
 import {
   filterDesignsByStyle,
   formatRupiah,
   getPublicDesignMeta,
 } from './public-design-catalog';
-import { normalizePublicShowcasePhones, type PublicHeroShowcaseSlide } from '../api/client';
+import {
+  normalizePublicShowcasePhones,
+  resolvePublicShowcaseImageUrl,
+  type PublicHeroShowcaseSlide,
+} from '../api/client';
 
 test('public design catalog helpers', async (t) => {
   const templates = getCatalogTemplates();
@@ -22,12 +28,26 @@ test('public design catalog helpers', async (t) => {
     assert.ok(eropa[0].slug === 'royal-velvet');
   });
 
-  await t.test('returns valid pastel bg and inner image for every approved design', () => {
+  await t.test('returns valid pastel bg and existing distinct inner webp image for every approved design', () => {
+    const publicDir = fs.existsSync(path.resolve(process.cwd(), 'public'))
+      ? path.resolve(process.cwd(), 'public')
+      : path.resolve(process.cwd(), 'apps/web-invitation/public');
     for (const tpl of templates) {
       const meta = getPublicDesignMeta(tpl);
       assert.ok(meta.pastelBg.startsWith('#'));
       assert.ok(meta.innerImagePath.startsWith('/templates/'));
+      assert.ok(meta.innerImagePath.endsWith('.webp'));
+      assert.notStrictEqual(meta.innerImagePath, tpl.thumbnailPath);
+      const fullPath = path.join(publicDir, meta.innerImagePath.replace(/^\//, ''));
+      assert.ok(fs.existsSync(fullPath), `Missing inner image: ${fullPath}`);
     }
+  });
+
+  await t.test('normalizes legacy /api/v1 template asset URLs through /api-proxy', () => {
+    assert.strictEqual(
+      resolvePublicShowcaseImageUrl('/api/v1/templates/assets/11111111-1111-4111-8111-111111111111/file'),
+      '/api-proxy/templates/assets/11111111-1111-4111-8111-111111111111/file',
+    );
   });
 
   await t.test('formats rupiah with thousand dot separators', () => {
