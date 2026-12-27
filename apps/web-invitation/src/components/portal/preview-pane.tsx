@@ -6,7 +6,7 @@ import { getCatalogTemplates } from '@/catalog';
 import { PreviewWatermark, shouldShowPreviewWatermark } from '../preview-watermark';
 import { portalHome } from './portal-menu';
 import { usePortal } from './portal-context';
-import { buildPreviewPayload } from './preview-bridge';
+import { buildPreviewPayload, resolvePortalPreviewSrc } from './preview-bridge';
 
 const WIDE = '(min-width: 900px)';
 
@@ -29,6 +29,7 @@ export function PreviewPane({
     previewVersion,
     drafts,
     tryThemeCode,
+    tryTemplateId,
     previewOpen,
     setPreviewOpen,
     previewMode: mode,
@@ -45,14 +46,16 @@ export function PreviewPane({
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [scale, setScale] = useState(mode === 'hp' ? 0.7 : 0.3);
 
-  const shouldRender = (isWide || previewOpen) && Boolean(event.template || event.designLive || event.hasDesignDraft);
+  const shouldRender =
+    (isWide || previewOpen) &&
+    Boolean(event.template || event.designLive || event.hasDesignDraft || tryTemplateId);
 
   const postPreview = useCallback(() => {
     const win = iframeRef.current?.contentWindow;
     if (!win) return;
-    const payload = buildPreviewPayload(event, drafts, tryThemeCode);
+    const payload = buildPreviewPayload(event, drafts, tryTemplateId ? null : tryThemeCode);
     win.postMessage(payload, window.location.origin);
-  }, [event, drafts, tryThemeCode]);
+  }, [event, drafts, tryThemeCode, tryTemplateId]);
 
   useEffect(() => {
     if (!shouldRender) return;
@@ -79,9 +82,11 @@ export function PreviewPane({
 
   const home = portalHome(event.id);
   const src = `${home}/pratinjau`;
-  const activeDesignName = tryThemeCode
-    ? (getCatalogTemplates().find((t) => t.themeCode === tryThemeCode)?.displayName ?? tryThemeCode)
-    : (event.template?.name ?? null);
+  const activeDesignName = tryTemplateId
+    ? null
+    : tryThemeCode
+      ? (getCatalogTemplates().find((t) => t.themeCode === tryThemeCode)?.displayName ?? tryThemeCode)
+      : (event.template?.name ?? null);
   // Only show unsaved / warning notes near the phone so saved state keeps the overlap clean.
   const statusCaption =
     previewNote ??
@@ -92,6 +97,8 @@ export function PreviewPane({
         : null);
 
   const baseW = mode === 'hp' ? 386 : 1440;
+  const iframeSrc = resolvePortalPreviewSrc(src, previewVersion, tryTemplateId);
+  const iframeKey = `${previewVersion}:${tryTemplateId ?? ''}`;
 
   return (
     <aside
@@ -114,8 +121,8 @@ export function PreviewPane({
           <div className="prt-scr">
             <iframe
               ref={iframeRef}
-              key={previewVersion}
-              src={`${src}?v=${previewVersion}`}
+              key={iframeKey}
+              src={iframeSrc}
               title={`Pratinjau ${event.title}`}
               onLoad={postPreview}
               style={{

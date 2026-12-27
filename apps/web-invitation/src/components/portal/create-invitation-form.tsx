@@ -13,11 +13,18 @@ import { createInvitation, invitationProblem, type InvitationStartMode } from '.
 import { portalHome } from './portal-menu';
 import { useDesigns } from './template-picker';
 
-export function CreateInvitationForm({ initialDesignSlug }: { initialDesignSlug?: string } = {}) {
+export function CreateInvitationForm({
+  initialDesignSlug,
+  initialTemplateId,
+}: {
+  initialDesignSlug?: string;
+  initialTemplateId?: string;
+} = {}) {
   const router = useRouter();
   const designs = useDesigns();
   const [authReady, setAuthReady] = useState(false);
   const [startMode, setStartMode] = useState<InvitationStartMode>('catalog');
+  const [selectedTemplateId, setSelectedTemplateId] = useState(initialTemplateId ?? '');
   const [form, setForm] = useState({
     partnerOneName: '',
     partnerTwoName: '',
@@ -27,9 +34,11 @@ export function CreateInvitationForm({ initialDesignSlug }: { initialDesignSlug?
   const [phase, setPhase] = useState<'edit' | 'sending' | 'sign-in'>('edit');
   const [error, setError] = useState<string | null>(null);
 
-  const returnPath = initialDesignSlug
-    ? `/undangan-saya/baru?design=${encodeURIComponent(initialDesignSlug)}`
-    : '/undangan-saya/baru';
+  const returnPath = initialTemplateId
+    ? `/undangan-saya/baru?template=${encodeURIComponent(initialTemplateId)}`
+    : initialDesignSlug
+      ? `/undangan-saya/baru?design=${encodeURIComponent(initialDesignSlug)}`
+      : '/undangan-saya/baru';
 
   useEffect(() => {
     const saved = loadCreateDraft(window.sessionStorage);
@@ -65,11 +74,23 @@ export function CreateInvitationForm({ initialDesignSlug }: { initialDesignSlug?
     };
   }, [initialDesignSlug, returnPath, router]);
 
+  const designList = Array.isArray(designs) ? designs : [];
+  const activeTemplateId =
+    selectedTemplateId &&
+    (designs === null ||
+      designs === 'failed' ||
+      designList.some((d) => d.templateId === selectedTemplateId))
+      ? selectedTemplateId
+      : '';
+
   useEffect(() => {
-    if (Array.isArray(designs) && designs.length > 0 && !form.themeCode) {
-      setForm((now) => ({ ...now, themeCode: now.themeCode || designs[0].themeCode }));
+    if (!Array.isArray(designs) || designs.length === 0) return;
+    if (activeTemplateId || form.themeCode) return;
+    const first = designs[0];
+    if (!first.templateId) {
+      setForm((now) => ({ ...now, themeCode: now.themeCode || first.themeCode }));
     }
-  }, [designs, form.themeCode]);
+  }, [designs, form.themeCode, activeTemplateId]);
 
   const change = (key: keyof typeof form) => (value: string) =>
     setForm((now) => {
@@ -78,8 +99,27 @@ export function CreateInvitationForm({ initialDesignSlug }: { initialDesignSlug?
       return next;
     });
 
+  const pickDesign = (design: { themeCode: string; templateId?: string }) => {
+    if (design.templateId) {
+      setSelectedTemplateId(design.templateId);
+      setForm((now) => ({ ...now, themeCode: '' }));
+    } else {
+      setSelectedTemplateId('');
+      change('themeCode')(design.themeCode);
+    }
+    setError(null);
+  };
+
   const send = async () => {
-    const payload = { ...form, startMode };
+    const resolvedTemplateId =
+      activeTemplateId || (!form.themeCode ? designList[0]?.templateId ?? '' : '');
+    const payload = {
+      ...form,
+      startMode,
+      ...(startMode !== 'blank' && resolvedTemplateId
+        ? { templateId: resolvedTemplateId, themeCode: '' }
+        : {}),
+    };
     const problem = invitationProblem(payload);
     setError(problem);
     if (problem) return;
@@ -88,7 +128,7 @@ export function CreateInvitationForm({ initialDesignSlug }: { initialDesignSlug?
     if (answer.ok) {
       clearCreateDraft(window.sessionStorage);
       router.push(
-        startMode === 'blank'
+        startMode === 'blank' || Boolean(resolvedTemplateId)
           ? `${portalHome(answer.data.id)}/studio`
           : portalHome(answer.data.id),
       );
@@ -107,9 +147,12 @@ export function CreateInvitationForm({ initialDesignSlug }: { initialDesignSlug?
     );
   }
 
-  const designList = Array.isArray(designs) ? designs : [];
   const selectedDesign =
-    designList.find((d) => d.themeCode === form.themeCode) ?? designList[0] ?? null;
+    (activeTemplateId
+      ? designList.find((d) => d.templateId === activeTemplateId)
+      : designList.find((d) => !d.isStudio && d.themeCode === form.themeCode)) ??
+    designList[0] ??
+    null;
 
   return (
     <>
@@ -207,19 +250,32 @@ export function CreateInvitationForm({ initialDesignSlug }: { initialDesignSlug?
               ) : (
                 <div className="pub-pil" role="radiogroup" aria-label="Pilih design">
                   {designs.map((design) => {
-                    const selected = form.themeCode === design.themeCode;
+                    const key = design.templateId ? `studio:${design.templateId}` : design.themeCode;
+                    const selected = design.templateId
+                      ? activeTemplateId === design.templateId ||
+                        (!activeTemplateId && !form.themeCode && designList[0]?.templateId === design.templateId)
+                      : !activeTemplateId && form.themeCode === design.themeCode;
                     return (
                       <button
-                        key={design.themeCode}
+                        key={key}
                         type="button"
                         role="radio"
                         aria-checked={selected}
                         className={selected ? 'is-selected' : undefined}
-                        onClick={() => change('themeCode')(design.themeCode)}
+                        onClick={() => pickDesign(design)}
                       >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={design.thumbnailPath} alt="" />
+                        {design.thumbnailPath ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={design.thumbnailPath} alt="" />
+                        ) : (
+                          <span className="pub-pil__empty" aria-hidden="true">
+                            Studio
+                          </span>
+                        )}
                         <span>{design.displayName.replace(' Nocturne', '')}</span>
+                        {design.isStudio ? (
+                          <small className="pub-pil__tag">Bisa diedit di Studio</small>
+                        ) : null}
                       </button>
                     );
                   })}
@@ -238,7 +294,8 @@ export function CreateInvitationForm({ initialDesignSlug }: { initialDesignSlug?
             <button type="submit" className="pub-btn pub-btn--primary" disabled={phase === 'sending'}>
               {phase === 'sending'
                 ? 'Membuat undangan…'
-                : startMode === 'blank'
+                : startMode === 'blank' ||
+                    Boolean(activeTemplateId || (!form.themeCode && designList[0]?.templateId))
                   ? 'Buka Studio'
                   : 'Lanjut isi undangan'}
             </button>
@@ -259,14 +316,24 @@ export function CreateInvitationForm({ initialDesignSlug }: { initialDesignSlug?
             </>
           ) : selectedDesign ? (
             <>
-              <div className="pub-rak-phone pub-bua__phone">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={selectedDesign.thumbnailPath}
-                  alt={`Pratinjau ${selectedDesign.displayName}`}
-                />
-              </div>
-              <p>{selectedDesign.displayName}</p>
+              {selectedDesign.thumbnailPath ? (
+                <div className="pub-rak-phone pub-bua__phone">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={selectedDesign.thumbnailPath}
+                    alt={`Pratinjau ${selectedDesign.displayName}`}
+                  />
+                </div>
+              ) : (
+                <div className="pub-rak-phone pub-bua__phone pub-bua__phone--blank">
+                  <span>{selectedDesign.displayName}</span>
+                  <small>Template Studio · bebas diubah di HP atau laptop.</small>
+                </div>
+              )}
+              <p>
+                {selectedDesign.displayName}
+                {selectedDesign.isStudio ? ' · Bisa diedit di Studio' : ''}
+              </p>
             </>
           ) : null}
         </aside>

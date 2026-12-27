@@ -30,12 +30,26 @@ function Message({ title, text, href, label }: { title: string; text: string; hr
 }
 
 /** The invitation as guests will see it, for its owner only. */
-export default async function InvitationPreviewPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function InvitationPreviewPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ templateId?: string }>;
+}) {
   const { id } = await params;
+  const { templateId } = await searchParams;
+  const validTemplateId =
+    typeof templateId === 'string' && /^[0-9a-f-]{36}$/i.test(templateId)
+      ? templateId
+      : null;
   const cookieStore = await cookies();
+  const previewPath = validTemplateId
+    ? `client/events/${encodeURIComponent(id)}/preview?templateId=${encodeURIComponent(validTemplateId)}`
+    : `client/events/${encodeURIComponent(id)}/preview`;
   const answer = await fetchAsClient<PublicEventResponse>(
     cookieStore,
-    `client/events/${encodeURIComponent(id)}/preview`,
+    previewPath,
   );
   if (answer.status === 401) {
     return (

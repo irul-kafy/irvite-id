@@ -51,7 +51,7 @@ export interface PortalEvent {
   eventDate: string;
   activeUntil: string | null;
   locationDetails: string | null;
-  template: { name: string; themeCode: string; previewImageUrl?: string | null } | null;
+  template: { id?: string | null; name: string; themeCode: string; previewImageUrl?: string | null } | null;
   canOpenStudio?: boolean;
   designLive: boolean;
   hasDesignDraft?: boolean;

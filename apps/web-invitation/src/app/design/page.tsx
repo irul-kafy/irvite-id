@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
 import { getCatalogTemplates, filterAvailableTemplates } from '../../catalog';
-import { fetchPublicTemplateAvailability } from '../../api/client';
+import {
+  fetchPublicTemplateAvailability,
+  fetchPublicTemplatePackages,
+} from '../../api/client';
 import { LandingNavbar } from '../../components/landing-navbar';
 import { SiteFooter } from '../../components/site-footer';
 import { DesignCatalogView } from './design-catalog-view';
@@ -16,7 +19,10 @@ export const metadata: Metadata = {
 };
 
 export default async function DesignPage() {
-  const availability = await fetchPublicTemplateAvailability();
+  const [availability, studioTemplates] = await Promise.all([
+    fetchPublicTemplateAvailability(),
+    fetchPublicTemplatePackages(),
+  ]);
   const allTemplates = getCatalogTemplates();
   const templates =
     availability && availability.length > 0
@@ -27,7 +33,7 @@ export default async function DesignPage() {
     <>
       <LandingNavbar currentPath="/design" />
       <main className="landing-main">
-        <DesignCatalogView templates={templates} />
+        <DesignCatalogView templates={templates} studioTemplates={studioTemplates} />
         <SiteFooter />
       </main>
     </>

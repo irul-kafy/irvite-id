@@ -18,6 +18,7 @@ export function PortalProvider({ eventId, children }: { eventId: string; childre
   const [signingIn, setSigningIn] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, FormValues>>({});
   const [tryThemeCode, setTryThemeCode] = useState<string | null>(null);
+  const [tryTemplateId, setTryTemplateId] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewMode, setPreviewMode] = useState<'hp' | 'laptop'>('hp');
   const [previewNote, setPreviewNote] = useState<string | null>(null);
@@ -83,6 +84,8 @@ export function PortalProvider({ eventId, children }: { eventId: string; childre
             setDraft,
             tryThemeCode,
             setTryThemeCode,
+            tryTemplateId,
+            setTryTemplateId,
             previewOpen,
             setPreviewOpen,
             previewMode,
@@ -93,7 +96,7 @@ export function PortalProvider({ eventId, children }: { eventId: string; childre
             setPreviewWarn,
           }
         : null,
-    [event, load, askToSignIn, version, drafts, setDraft, tryThemeCode, previewOpen, previewMode, previewNote, previewWarn],
+    [event, load, askToSignIn, version, drafts, setDraft, tryThemeCode, tryTemplateId, previewOpen, previewMode, previewNote, previewWarn],
   );
 
   const dialog = (

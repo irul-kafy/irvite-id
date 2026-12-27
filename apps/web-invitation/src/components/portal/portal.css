@@ -4090,3 +4090,13 @@ h2 + .pt-option {
     min-height: 44px;
   }
 }
+
+/* Template Studio thumbnail fallback (Opsi A) */
+.prt-dt--empty {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(160deg, #19382c 0%, #2a5343 100%);
+  color: #f3ede2;
+  font-size: 0.9rem;
+  font-weight: 600;
+}

@@ -1,6 +1,6 @@
 import type { CatalogTemplateItem } from '../catalog/template-catalog.types';
 
-export type DesignStyleFilter = 'semua' | 'adat' | 'fantasi' | 'eropa';
+export type DesignStyleFilter = 'semua' | 'adat' | 'fantasi' | 'eropa' | 'studio';
 
 export const DESIGN_STYLE_FILTERS: ReadonlyArray<{ id: DesignStyleFilter; label: string }> = [
   { id: 'semua', label: 'Semua' },
@@ -8,6 +8,19 @@ export const DESIGN_STYLE_FILTERS: ReadonlyArray<{ id: DesignStyleFilter; label:
   { id: 'fantasi', label: 'Fantasi' },
   { id: 'eropa', label: 'Eropa' },
 ];
+
+export const STUDIO_STYLE_FILTER: { id: DesignStyleFilter; label: string } = {
+  id: 'studio',
+  label: 'Studio',
+};
+
+export function getDesignStyleFilters(
+  hasStudioTemplates: boolean,
+): ReadonlyArray<{ id: DesignStyleFilter; label: string }> {
+  return hasStudioTemplates
+    ? [...DESIGN_STYLE_FILTERS, STUDIO_STYLE_FILTER]
+    : DESIGN_STYLE_FILTERS;
+}
 
 export interface PublicDesignMeta {
   style: Exclude<DesignStyleFilter, 'semua'>;
