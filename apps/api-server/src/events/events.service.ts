@@ -21,7 +21,12 @@ import {
 } from './dto/create-public-draft.dto';
 import { assertDraftLimit } from './draft-limit';
 import { stripUnsafeTextChars } from './unsafe-text';
-import { CLIENT_ACTOR, CLIENT_DRAFT_NOTE, eventScope } from './event-access';
+import {
+  CLIENT_ACTOR,
+  CLIENT_DRAFT_NOTE,
+  eventScope,
+  isActivated,
+} from './event-access';
 import { notFound, ownerMediaSrc } from './owned-event';
 import {
   EVENT_TEXT_LENGTH,
@@ -949,12 +954,18 @@ export class EventsService {
   async resolveOwnerPreview(eventId: string, clientId: string) {
     const event = await this.prisma.event.findFirst({
       where: eventScope(eventId, clientId, CLIENT_ACTOR),
-      select: PUBLIC_VIEW_SELECT,
+      select: {
+        ...PUBLIC_VIEW_SELECT,
+        order: { select: { status: true } },
+      },
     });
     if (!event) throw notFound();
-    return this.publicView(event, (mediaId) =>
-      ownerMediaSrc(event.id, mediaId),
-    );
+    return {
+      ...(await this.publicView(event, (mediaId) =>
+        ownerMediaSrc(event.id, mediaId),
+      )),
+      isActivated: isActivated(event),
+    };
   }
 
   private async publicView(

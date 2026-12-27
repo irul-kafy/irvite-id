@@ -968,6 +968,47 @@
   gap: 10px;
 }
 
+@media (max-width: 1180px) {
+  .irv-studio-bar {
+    padding: 0 12px;
+    gap: 8px;
+  }
+  .irv-studio-bar__sandbox-pill {
+    display: none;
+  }
+  .irv-studio-bar__template-name {
+    max-width: 150px;
+  }
+  .irv-studio-bar__actions {
+    gap: 8px;
+  }
+  .irv-studio-btn {
+    padding: 7px 11px;
+    font-size: 0.78rem;
+  }
+  .irv-studio-btn__label-full {
+    display: none;
+  }
+  .irv-studio-btn__label-short {
+    display: inline;
+  }
+}
+
+@media (max-width: 960px) {
+  .irv-studio-vp-btn__label {
+    display: none;
+  }
+  .irv-studio-vp-btn {
+    padding: 6px 9px;
+  }
+  .irv-studio-bar__template-name {
+    max-width: 120px;
+  }
+  .irv-studio-bar__actions {
+    gap: 6px;
+  }
+}
+
 @media (max-width: 768px) {
   .irv-studio-shell {
     --irv-studio-bar-h: 56px;

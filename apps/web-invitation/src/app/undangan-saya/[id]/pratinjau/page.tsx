@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { LivePreviewFrame } from '@/components/portal/live-preview-frame';
+import { shouldShowPreviewWatermark } from '@/components/preview-watermark';
 import type { PublicEventResponse } from '@/types/public-event';
 import { fetchAsClient } from '@/utils/client-session';
 import '@/components/client-area/client-area.css';
@@ -31,8 +32,9 @@ function Message({ title, text, href, label }: { title: string; text: string; hr
 /** The invitation as guests will see it, for its owner only. */
 export default async function InvitationPreviewPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const cookieStore = await cookies();
   const answer = await fetchAsClient<PublicEventResponse>(
-    await cookies(),
+    cookieStore,
     `client/events/${encodeURIComponent(id)}/preview`,
   );
   if (answer.status === 401) {
@@ -67,9 +69,22 @@ export default async function InvitationPreviewPage({ params }: { params: Promis
       />
     );
   }
+  // Rolling-deploy fallback: read isActivated from portal summary if API preview hasn't rolled out yet.
+  let isActivated = typeof data.isActivated === 'boolean' ? data.isActivated : false;
+  if (typeof data.isActivated !== 'boolean') {
+    const summary = await fetchAsClient<{ isActivated?: boolean }>(
+      cookieStore,
+      `client/events/${encodeURIComponent(id)}`,
+    );
+    isActivated = summary.status < 400 && summary.data.isActivated === true;
+  }
+  const showWatermark = shouldShowPreviewWatermark({
+    kind: 'owner-preview',
+    isActivated,
+  });
   return (
     <main>
-      <LivePreviewFrame initialData={data} />
+      <LivePreviewFrame initialData={data} showWatermark={showWatermark} />
     </main>
   );
 }

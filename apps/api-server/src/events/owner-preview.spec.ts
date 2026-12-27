@@ -48,20 +48,46 @@ describe('the preview an owner sees of their own invitation', () => {
     expect(JSON.stringify(preview)).not.toMatch(/kunci|PENGAJUAN|Draf/);
   });
 
-  it('is what guests will see, but for the address of the photos', async () => {
-    findFirst.mockResolvedValue(event);
+  it('is what guests will see, but for the address of the photos and isActivated', async () => {
+    findFirst.mockResolvedValue({ ...event, order: null });
     findUnique.mockResolvedValue({ ...event, status: 'PUBLISHED' });
     const preview = await service.resolveOwnerPreview('ev-1', 'client-1');
     const guests = await service.resolvePublic('rina-bagas');
+    expect(guests).not.toHaveProperty('isActivated');
+    expect(guests).not.toHaveProperty('order');
+    expect(preview.isActivated).toBe(false);
+    const { isActivated: _isActivated, ...previewPublicFields } = preview;
+    void _isActivated;
     expect(
       JSON.parse(
-        JSON.stringify(preview).replaceAll(
+        JSON.stringify(previewPublicFields).replaceAll(
           '/client/events/ev-1/media/m1/file',
           '/events/public/rina-bagas/media/m1',
         ),
       ),
     ).toEqual(JSON.parse(JSON.stringify(guests)));
   });
+
+  it.each([
+    ['unpaid draft without order', 'DRAFT', null, false],
+    ['draft with pending order', 'DRAFT', { status: 'PENDING' }, false],
+    ['draft with paid order', 'DRAFT', { status: 'PAID' }, true],
+    ['published event', 'PUBLISHED', null, true],
+    ['draft with cancelled order', 'DRAFT', { status: 'CANCELLED' }, false],
+  ])(
+    'reports server isActivated for %s',
+    async (_label, status, order, expected) => {
+      findFirst.mockResolvedValue({ ...event, status, order });
+      const preview = await service.resolveOwnerPreview('ev-1', 'client-1');
+      const calls = findFirst.mock.calls as Array<
+        [{ select?: { order?: { select?: { status?: boolean } } } }]
+      >;
+      expect(calls[calls.length - 1]?.[0]?.select?.order).toEqual({
+        select: { status: true },
+      });
+      expect(preview.isActivated).toBe(expected);
+    },
+  );
 
   it('is not there for anybody else', async () => {
     findFirst.mockResolvedValue(null);
