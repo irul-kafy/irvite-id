@@ -6,6 +6,7 @@ import { portalEvent, portalOrder } from '../portal-fixture';
 import { GuestsHub } from './guests-hub';
 import { GuestListSection } from './guest-list-section';
 import { GuestbookSection } from './guestbook-section';
+import { GroupLinkSection } from './group-link-section';
 import { TablesSection } from './tables-section';
 import { WishesSection } from './wishes-section';
 import {
@@ -224,5 +225,29 @@ describe('Guests UI sections (Tahap 1.6)', () => {
     );
     assert.match(wishesReadOnly, /Semoga selalu rukun/);
     assert.doesNotMatch(wishesReadOnly, /Hapus/);
+  });
+
+  it('GroupLinkSection uses two-column layout (.prt-gl) with form on left and preview + actions on right', () => {
+    const inactiveHtml = renderToStaticMarkup(
+      createElement(GroupLinkSection, {
+        event: portalEvent({ isLive: false, readOnly: false }),
+      }),
+    );
+    assert.ok(inactiveHtml.includes('class="prt-gl"'), 'missing .prt-gl container');
+    assert.ok(inactiveHtml.includes('class="prt-gl__form"'), 'missing .prt-gl__form column');
+    assert.ok(inactiveHtml.includes('class="prt-gl__preview"'), 'missing .prt-gl__preview column');
+    assert.match(inactiveHtml, /Gaya bahasa pesan/);
+    assert.match(inactiveHtml, /Pesan yang dikirim/);
+    assert.match(inactiveHtml, /Salin pesan/);
+    assert.match(inactiveHtml, /Link grup baru bisa dibuka tamu setelah undangan aktif/);
+    assert.doesNotMatch(inactiveHtml, /Bagikan ke WA/);
+
+    const liveHtml = renderToStaticMarkup(
+      createElement(GroupLinkSection, {
+        event: portalEvent({ isLive: true, readOnly: false }),
+      }),
+    );
+    assert.match(liveHtml, /Bagikan ke WA/);
+    assert.doesNotMatch(liveHtml, /Link grup baru bisa dibuka tamu setelah undangan aktif/);
   });
 });

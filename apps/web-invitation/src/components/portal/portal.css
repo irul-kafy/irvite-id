@@ -3266,6 +3266,51 @@ h2 + .pt-option {
   max-width: 560px;
 }
 
+.prt-gl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 24px;
+  align-items: start;
+  margin-top: 1.1rem;
+}
+
+.prt-gl__form {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.prt-gl__form .pt-notice,
+.prt-gl__form .prt-seg {
+  margin: 0;
+}
+
+.prt-gl__tone {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.prt-gl__label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--pt-ink);
+}
+
+.prt-gl__preview {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.prt-gl__preview .prt-ps {
+  margin-top: 0;
+  padding: 18px 20px;
+}
+
+.prt-gl__preview .prt-ha {
+  margin-top: 0;
+}
+
 .prt-ps {
   background: var(--pt-tint);
   border-radius: 14px 14px 14px 2px;
@@ -3275,6 +3320,12 @@ h2 + .pt-option {
 
 .prt-ps small {
   color: var(--pt-muted);
+}
+
+.prt-ps__body {
+  white-space: pre-line;
+  margin: 0.5rem 0 0;
+  line-height: 1.55;
 }
 
 .prt-ps__url {
@@ -3327,8 +3378,13 @@ h2 + .pt-option {
 
   .prt-ie,
   .prt-mj,
+  .prt-gl,
   .prt-guest-form__grid {
     grid-template-columns: 1fr;
+  }
+
+  .prt-gl {
+    gap: 16px;
   }
 
   .prt-tools .prt-srch {
