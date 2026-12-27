@@ -1,5 +1,6 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { EventsService } from '../events/events.service';
+import { TemplatesService } from '../templates/templates.service';
 import { ClientEventEditorService } from './client-event-editor.service';
 
 type Data = Record<string, unknown>;
@@ -422,6 +423,53 @@ describe('client choosing admin-created Studio templates', () => {
         }),
       ).rejects.toThrow(BadRequestException);
       expect(eventUpdate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('TemplatesService.getPublicPackages innerPreviewImageUrl', () => {
+    it('picks the first image (then background) distinct from previewImageUrl, or null', async () => {
+      const findMany = jest.fn().mockResolvedValue([
+        {
+          id: STUDIO_ID,
+          name: 'Karya Senja',
+          themeCode: 'custom-senja',
+          previewImageUrl: '/templates/assets/a-cover/file',
+          assets: [
+            { id: 'a-cover', slot: 'image', order: 0 },
+            { id: 'a-bg', slot: 'background', order: 0 },
+            { id: 'a-img2', slot: 'image', order: 1 },
+          ],
+        },
+        {
+          id: STUDIO_ID_2,
+          name: 'Karya Polos',
+          themeCode: 'custom-polos',
+          previewImageUrl: '/templates/assets/only-one/file',
+          assets: [{ id: 'only-one', slot: 'image', order: 0 }],
+        },
+      ]);
+      const service = new TemplatesService(
+        { template: { findMany } } as never,
+        {} as never,
+      );
+
+      const packages = await service.getPublicPackages();
+      expect(packages).toEqual([
+        {
+          id: STUDIO_ID,
+          name: 'Karya Senja',
+          themeCode: 'custom-senja',
+          previewImageUrl: '/templates/assets/a-cover/file',
+          innerPreviewImageUrl: '/templates/assets/a-img2/file',
+        },
+        {
+          id: STUDIO_ID_2,
+          name: 'Karya Polos',
+          themeCode: 'custom-polos',
+          previewImageUrl: '/templates/assets/only-one/file',
+          innerPreviewImageUrl: null,
+        },
+      ]);
     });
   });
 });

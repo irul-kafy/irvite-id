@@ -11,6 +11,7 @@ export interface PublicTemplatePackage {
   name: string;
   themeCode: string;
   previewImageUrl: string | null;
+  innerPreviewImageUrl?: string | null;
 }
 
 export function getInternalApiBaseUrl(): string {
@@ -43,7 +44,10 @@ export async function fetchPublicTemplatePackages(): Promise<PublicTemplatePacka
             typeof item.id === 'string' &&
             typeof item.name === 'string' &&
             typeof item.themeCode === 'string' &&
-            (item.previewImageUrl === null || typeof item.previewImageUrl === 'string'),
+            (item.previewImageUrl === null || typeof item.previewImageUrl === 'string') &&
+            (item.innerPreviewImageUrl === undefined ||
+              item.innerPreviewImageUrl === null ||
+              typeof item.innerPreviewImageUrl === 'string'),
         ),
     );
   } catch {

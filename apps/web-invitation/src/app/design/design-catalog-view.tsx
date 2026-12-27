@@ -14,6 +14,43 @@ import {
   type DesignStyleFilter,
 } from '../../utils/public-design-catalog';
 
+function StudioPhoneSlot({
+  src,
+  alt,
+  fallbackLabel,
+  variant,
+}: {
+  src: string;
+  alt: string;
+  fallbackLabel: string;
+  variant: 'cover' | 'inner';
+}) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  if (src && failedSrc !== src) {
+    return (
+      <div className="pub-dual-phone pub-studio-cover">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={src}
+          alt={alt}
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailedSrc(src)}
+        />
+      </div>
+    );
+  }
+  return (
+    <div
+      className={`pub-dual-phone pub-studio-cover pub-studio-cover--empty${
+        variant === 'inner' ? ' pub-studio-cover--inner' : ''
+      }`}
+    >
+      <span>{fallbackLabel}</span>
+    </div>
+  );
+}
+
 export function DesignCatalogView({
   templates,
   studioTemplates = [],
@@ -117,24 +154,24 @@ export function DesignCatalogView({
             const coverSrc = tpl.previewImageUrl
               ? resolvePublicShowcaseImageUrl(tpl.previewImageUrl)
               : '';
+            const innerSrc = tpl.innerPreviewImageUrl
+              ? resolvePublicShowcaseImageUrl(tpl.innerPreviewImageUrl)
+              : '';
             return (
               <article key={`studio-${tpl.id}`} className="pub-design-card">
                 <div className="pub-design-card__phones pub-design-card__phones--studio">
-                  {coverSrc ? (
-                    <div className="pub-dual-phone pub-studio-cover">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={coverSrc}
-                        alt={`Sampul ${tpl.name}`}
-                        loading="lazy"
-                        decoding="async"
-                      />
-                    </div>
-                  ) : (
-                    <div className="pub-dual-phone pub-studio-cover pub-studio-cover--empty">
-                      <span>Template Studio</span>
-                    </div>
-                  )}
+                  <StudioPhoneSlot
+                    src={coverSrc}
+                    alt={`Sampul ${tpl.name}`}
+                    fallbackLabel="Sampul"
+                    variant="cover"
+                  />
+                  <StudioPhoneSlot
+                    src={innerSrc}
+                    alt={`Isi ${tpl.name}`}
+                    fallbackLabel="Isi undangan"
+                    variant="inner"
+                  />
                 </div>
                 <div className="pub-design-card__info">
                   <h2>{tpl.name}</h2>

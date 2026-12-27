@@ -17,17 +17,18 @@ describe('DesignCatalogView with admin-created Studio templates', () => {
     assert.doesNotMatch(html, /Bisa diedit di Studio/);
   });
 
-  it('shows Studio templates with Pakai and Demo links alongside the 6 built-in designs', () => {
+  it('shows Studio templates with two phones (Sampul and Isi), Pakai, and Demo links alongside the 6 built-in designs', () => {
     const studioId = '33333333-3333-4333-8333-333333333333';
     const html = renderToStaticMarkup(
       createElement(DesignCatalogView, {
-        templates,
+        templates: [],
         studioTemplates: [
           {
             id: studioId,
             name: 'Karya Senja',
             themeCode: 'custom-senja',
             previewImageUrl: null,
+            innerPreviewImageUrl: null,
           },
         ],
       }),
@@ -35,8 +36,31 @@ describe('DesignCatalogView with admin-created Studio templates', () => {
     assert.match(html, />Studio</);
     assert.match(html, /Karya Senja/);
     assert.match(html, /Bisa diedit di Studio/);
+    assert.equal((html.match(/pub-dual-phone/g) ?? []).length, 2);
+    assert.match(html, />Sampul</);
+    assert.match(html, />Isi undangan</);
     assert.ok(html.includes(`href="/undangan-saya/baru?template=${studioId}"`));
     assert.ok(html.includes(`href="/templates/custom/${studioId}"`));
+
+    const coverId = '11111111-1111-4111-8111-111111111111';
+    const innerId = '22222222-2222-4222-8222-222222222222';
+    const htmlWithImages = renderToStaticMarkup(
+      createElement(DesignCatalogView, {
+        templates: [],
+        studioTemplates: [
+          {
+            id: studioId,
+            name: 'Karya Pagi',
+            themeCode: 'custom-pagi',
+            previewImageUrl: `/templates/assets/${coverId}/file`,
+            innerPreviewImageUrl: `/templates/assets/${innerId}/file`,
+          },
+        ],
+      }),
+    );
+    assert.equal((htmlWithImages.match(/pub-dual-phone/g) ?? []).length, 2);
+    assert.ok(htmlWithImages.includes(`src="/api-proxy/templates/assets/${coverId}/file"`));
+    assert.ok(htmlWithImages.includes(`src="/api-proxy/templates/assets/${innerId}/file"`));
   });
 });
 
