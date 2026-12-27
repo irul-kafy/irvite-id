@@ -150,7 +150,7 @@ describe('Dasbor', () => {
 
   it('opens for an invitation without a design', () => {
     const html = dashboard({ template: null, designLive: false, checklist: { ...portalEvent().checklist, desain: false } });
-    assert.match(html, /Belum ada desain/);
+    assert.match(html, /Pilih desain/);
     assert.match(html, /href="\/undangan-saya\/ev-1\/tampilan"/);
   });
 
@@ -165,10 +165,10 @@ describe('Dasbor', () => {
     assert.doesNotMatch(pre, /<span>Hadiah<\/span>/);
   });
 
-  it('renders the hero card matching contoh-desain-portal.html', () => {
+  it('omits the old prt-hero card and starts directly with the activation strip', () => {
     const html = dashboard();
-    assert.match(html, /class="prt-hero"/);
-    assert.match(html, /Ganti desain/);
+    assert.doesNotMatch(html, /class="prt-hero"/);
+    assert.match(html, /^<section class="prt-strip">/);
   });
 });
 

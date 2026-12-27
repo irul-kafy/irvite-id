@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import Link from 'next/link';
 import { getCatalogTemplates } from '@/catalog';
 import { PreviewWatermark, shouldShowPreviewWatermark } from '../preview-watermark';
 import { portalHome } from './portal-menu';
@@ -15,8 +16,14 @@ const subscribe = (onChange: () => void) => {
   return () => query.removeEventListener('change', onChange);
 };
 
-/** Right-hand phone/laptop preview matching contoh-desain-portal.html. */
-export function PreviewPane() {
+/** Right-hand phone/laptop preview overlapping the scenic header with vertical side controls. */
+export function PreviewPane({
+  shareHref,
+  onShareClick,
+}: {
+  shareHref?: string;
+  onShareClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void;
+} = {}) {
   const {
     event,
     previewVersion,
@@ -70,60 +77,82 @@ export function PreviewPane() {
 
   if (!shouldRender) return null;
 
-  const src = `${portalHome(event.id)}/pratinjau`;
+  const home = portalHome(event.id);
+  const src = `${home}/pratinjau`;
   const activeDesignName = tryThemeCode
     ? (getCatalogTemplates().find((t) => t.themeCode === tryThemeCode)?.displayName ?? tryThemeCode)
     : (event.template?.name ?? null);
-  const caption =
+  // Only show unsaved / warning notes near the phone so saved state keeps the overlap clean.
+  const statusCaption =
     previewNote ??
     (tryThemeCode && activeDesignName
       ? `${activeDesignName}, belum disimpan`
-      : activeDesignName);
+      : null);
 
   const baseW = mode === 'hp' ? 386 : 1440;
 
   return (
     <aside
-      className={`prt-pv${previewOpen ? ' prt-pv--open' : ''}`}
+      className={`prt-pv${previewOpen ? ' prt-pv--open' : ''}${
+        mode === 'laptop' && !previewOpen ? ' prt-pv--lap' : ''
+      }`}
       aria-label="Pratinjau undangan"
     >
-      {caption ? (
-        <p className={`prt-ket${previewWarn ? ' prt-ket--w' : ''}`}>
-          <b>{caption}</b>
-        </p>
-      ) : null}
+      <div className="prt-pv-stage">
+        {statusCaption ? (
+          <p
+            className={`prt-ket${previewWarn ? ' prt-ket--w' : ''}`}
+            role={previewWarn ? 'alert' : 'status'}
+          >
+            <b>{statusCaption}</b>
+          </p>
+        ) : null}
 
-      <div ref={frameBoxRef} className={mode === 'hp' ? 'prt-phone' : 'prt-lap'}>
-        <div className="prt-scr">
-          <iframe
-            ref={iframeRef}
-            key={previewVersion}
-            src={`${src}?v=${previewVersion}`}
-            title={`Pratinjau ${event.title}`}
-            onLoad={postPreview}
-            style={{
-              width: `${baseW}px`,
-              height: `${100 / scale}%`,
-              transform: `scale(${scale})`,
-            }}
-          />
-          <PreviewWatermark
-            show={shouldShowPreviewWatermark({
-              kind: 'owner-preview',
-              isActivated: event.isActivated,
-            })}
-            dataPortalActive
-          />
+        <div ref={frameBoxRef} className={mode === 'hp' ? 'prt-phone' : 'prt-lap'}>
+          <div className="prt-scr">
+            <iframe
+              ref={iframeRef}
+              key={previewVersion}
+              src={`${src}?v=${previewVersion}`}
+              title={`Pratinjau ${event.title}`}
+              onLoad={postPreview}
+              style={{
+                width: `${baseW}px`,
+                height: `${100 / scale}%`,
+                transform: `scale(${scale})`,
+              }}
+            />
+            <PreviewWatermark
+              show={shouldShowPreviewWatermark({
+                kind: 'owner-preview',
+                isActivated: event.isActivated,
+              })}
+              dataPortalActive
+            />
+          </div>
         </div>
       </div>
 
-      {previewOpen ? (
-        <div className="prt-pa">
-          <div role="group" aria-label="Mode tampilan" className="prt-mode">
+      {!previewOpen ? (
+        <div className="prt-sisi">
+          <Link
+            href={shareHref ?? `${home}#bagikan`}
+            className="prt-btn prt-sisi__share"
+            aria-label="Bagikan undangan"
+            onClick={onShareClick}
+          >
+            <svg className="prt-i" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 12l16-7-6 15-3-6z" />
+            </svg>
+            <span>Bagikan</span>
+          </Link>
+
+          <div className="prt-tegak" role="group" aria-label="Kontrol pratinjau">
             <button
               type="button"
               aria-pressed={mode === 'hp'}
-              aria-label="HP"
+              aria-label="Tampilan HP"
+              title="Tampilan HP"
               onClick={() => setMode('hp')}
             >
               <svg className="prt-i" viewBox="0 0 24 24" aria-hidden="true">
@@ -133,7 +162,43 @@ export function PreviewPane() {
             <button
               type="button"
               aria-pressed={mode === 'laptop'}
-              aria-label="Laptop"
+              aria-label="Tampilan laptop"
+              title="Tampilan laptop"
+              onClick={() => setMode('laptop')}
+            >
+              <svg className="prt-i" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 5h14v10H5zM2 19h20" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              aria-label="Pratinjau layar penuh"
+              title="Pratinjau layar penuh"
+              onClick={() => setPreviewOpen(true)}
+            >
+              <svg className="prt-i" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="prt-pa">
+          <div role="group" aria-label="Mode tampilan" className="prt-mode">
+            <button
+              type="button"
+              aria-pressed={mode === 'hp'}
+              aria-label="Tampilan HP"
+              onClick={() => setMode('hp')}
+            >
+              <svg className="prt-i" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M7 3h10v18H7zM11 18h2" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              aria-pressed={mode === 'laptop'}
+              aria-label="Tampilan laptop"
               onClick={() => setMode('laptop')}
             >
               <svg className="prt-i" viewBox="0 0 24 24" aria-hidden="true">
@@ -141,6 +206,9 @@ export function PreviewPane() {
               </svg>
             </button>
           </div>
+          <a href={src} target="_blank" rel="noopener" className="prt-btn">
+            Buka di tab baru
+          </a>
           <button
             type="button"
             className="prt-btn"
@@ -149,7 +217,7 @@ export function PreviewPane() {
             Tutup
           </button>
         </div>
-      ) : null}
+      )}
     </aside>
   );
 }

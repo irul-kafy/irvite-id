@@ -2,31 +2,12 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { getCatalogTemplates } from '@/catalog';
-import { eventMediaSrc } from '@/utils/media-src';
 import { longDate } from '../client-area/my-invitations';
 import { orderDetailLine, orderStatusLabel } from '../client-orders';
 import { isWaitingOrder, NEED_PLACES } from './activation';
 import type { PortalEvent } from './portal-api';
 import { contentHref, portalHome } from './portal-menu';
 import { SharePanel } from './share-panel';
-
-function coverOf(event: PortalEvent): string | null {
-  const photo = event.media.find((file) => file.slot === 'hero' && file.type === 'PHOTO');
-  if (photo) return eventMediaSrc(photo.src);
-  const design = getCatalogTemplates().find(({ themeCode }) => themeCode === event.template?.themeCode);
-  return design?.thumbnailPath || null;
-}
-
-function countdownLabel(eventDateIso: string): string | null {
-  const target = new Date(eventDateIso);
-  if (Number.isNaN(target.getTime())) return null;
-  const now = new Date();
-  const diffDays = Math.ceil((target.getTime() - now.getTime()) / 86_400_000);
-  if (diffDays > 0) return `${diffDays} hari lagi`;
-  if (diffDays === 0) return 'hari ini';
-  return 'acara selesai';
-}
 
 function ActivationStrip({ event }: { event: PortalEvent }) {
   if (event.status === 'ARCHIVED') return null;
@@ -184,34 +165,21 @@ function SummaryTiles({ event }: { event: PortalEvent }) {
   // Tahap 1 omits the Hadiah tile (scheduled for Tahap 5).
   return (
     <section className="prt-tiles" aria-label="Ringkasan tamu">
-      {tiles.map(([icon, count, label, note]) => {
-        const inner = (
-          <>
-            <svg className="prt-i" viewBox="0 0 24 24" aria-hidden="true">
-              {icon}
-            </svg>
-            <b>{count}</b>
-            <span>{label}</span>
-            <small>{note}</small>
-          </>
-        );
-        return (
-          <Link key={label} href={`${portalHome(event.id)}/tamu`} className="prt-tile">
-            {inner}
-          </Link>
-        );
-      })}
+      {tiles.map(([icon, count, label, note]) => (
+        <Link key={label} href={`${portalHome(event.id)}/tamu`} className="prt-tile">
+          <svg className="prt-i" viewBox="0 0 24 24" aria-hidden="true">
+            {icon}
+          </svg>
+          <b>{count}</b>
+          <span>{label}</span>
+          <small>{note}</small>
+        </Link>
+      ))}
     </section>
   );
 }
 
 export function DashboardView({ event, origin }: { event: PortalEvent; origin: string }) {
-  const home = portalHome(event.id);
-  const cover = coverOf(event);
-  const countdown = countdownLabel(event.eventDate);
-  const displayLink = `${origin.replace(/^https?:\/\//, '')}/e/${event.slug}`;
-  const fullLink = `${origin}/e/${event.slug}`;
-
   return (
     <>
       {event.readOnly ? (
@@ -220,50 +188,6 @@ export function DashboardView({ event, origin }: { event: PortalEvent; origin: s
           masih bisa Anda lihat, tetapi tidak bisa diubah.
         </p>
       ) : null}
-
-      <section className="prt-hero">
-        <div className="prt-hm">
-          {cover ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={cover} alt="" />
-          ) : null}
-        </div>
-        <div>
-          <h1 className="prt-serif">{event.title}</h1>
-          <p>
-            {longDate(event.eventDate)}
-            {countdown ? ` · ${countdown}` : ''}
-          </p>
-          <p>{event.template ? `Desain ${event.template.name}` : 'Belum ada desain'}</p>
-        </div>
-
-        {event.isLive ? (
-          <div className="prt-lnk">
-            <span>{displayLink}</span>
-            <a href={fullLink} target="_blank" rel="noopener" aria-label="Buka undangan">
-              <svg className="prt-i" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6" />
-              </svg>
-            </a>
-          </div>
-        ) : null}
-
-        <div className="prt-ha">
-          {event.template ? (
-            <a href={`${home}/pratinjau`} target="_blank" rel="noopener" className="prt-btn prt-btn--w">
-              Lihat undangan
-            </a>
-          ) : null}
-          {event.readOnly ? null : (
-            <Link
-              href={`${home}/tampilan`}
-              className={`prt-btn ${event.template ? 'prt-btn--g' : 'prt-btn--w'}`}
-            >
-              {event.isActivated ? 'Atur tampilan' : event.template ? 'Ganti desain' : 'Pilih desain'}
-            </Link>
-          )}
-        </div>
-      </section>
 
       <ActivationStrip event={event} />
       {event.readOnly ? null : <Checklist event={event} />}
