@@ -1,6 +1,9 @@
 import { sendToPortal } from './portal-api';
 
+export type InvitationStartMode = 'catalog' | 'blank';
+
 export interface NewInvitation {
+  startMode?: InvitationStartMode;
   themeCode: string;
   partnerOneName: string;
   partnerTwoName: string;
@@ -8,24 +11,35 @@ export interface NewInvitation {
   eventDate: string;
 }
 
-export function invitationProblem({ themeCode, partnerOneName, partnerTwoName, eventDate }: NewInvitation) {
+export function invitationProblem({
+  startMode = 'catalog',
+  themeCode,
+  partnerOneName,
+  partnerTwoName,
+  eventDate,
+}: NewInvitation) {
   if (!partnerOneName.trim() || !partnerTwoName.trim()) return 'Isi nama kedua mempelai.';
   if (!eventDate) return 'Isi tanggal acara. Perkiraan juga boleh.';
   if (!/^20\d\d-\d\d-\d\d$/.test(eventDate)) return 'Tanggal acara belum benar.';
-  if (!themeCode) return 'Pilih salah satu desain.';
+  if (startMode !== 'blank' && !themeCode) return 'Pilih salah satu desain.';
   return null;
 }
 
-export const createInvitation = (invitation: NewInvitation, request: typeof fetch = fetch) =>
-  sendToPortal<{ id: string }>(
+export const createInvitation = (invitation: NewInvitation, request: typeof fetch = fetch) => {
+  const startMode = invitation.startMode ?? 'catalog';
+  return sendToPortal<{ id: string }>(
     '',
     {
       method: 'POST',
       body: {
-        ...invitation,
+        ...(startMode === 'blank'
+          ? { startMode: 'blank' }
+          : { themeCode: invitation.themeCode }),
         partnerOneName: invitation.partnerOneName.trim(),
         partnerTwoName: invitation.partnerTwoName.trim(),
+        eventDate: invitation.eventDate,
       },
     },
     request,
   );
+};

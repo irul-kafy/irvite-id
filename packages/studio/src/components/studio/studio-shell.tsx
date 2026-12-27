@@ -69,6 +69,8 @@ export interface StudioShellProps {
   onBack?: () => void;
   /** Per-app font map loaded via next/font in the hosting app. */
   fontMap?: StudioFontMap;
+  /** Optional non-interactive overlay drawn inside the device screen above the preview iframe (e.g. watermark). */
+  previewOverlay?: React.ReactNode;
   event?: StudioEvent;
   /** The event's own data and photos, shown in the preview. */
   previewEvent?: PreviewEventData;
@@ -129,6 +131,7 @@ export function StudioShell({
   onUnauthorized,
   onBack,
   fontMap,
+  previewOverlay,
   event,
   previewEvent,
   dataPanel,
@@ -980,6 +983,7 @@ export function StudioShell({
             onAddBlock={() => setRailTab('bagian')}
             dropActive={dragKind !== null || assetDragging}
             onDropAt={handleDropAt}
+            previewOverlay={previewOverlay}
             renderFrameOverlay={({ scale, offset, frame }) =>
               !tryMode && selectedBlock && selectedElement && !dragKind && !assetDragging && elementRect?.elementId === selectedElement.id ? (
                 <SelectionToolbar

@@ -11,7 +11,7 @@ import {
   buildPreviewElementRect,
   buildPreviewKeydown,
   previewKeyPreventsDefault,
-  isTrustedOrigin,
+  isTrustedPreviewOrigin,
 } from '../../../preview/preview-protocol';
 import { columnWidth, layoutScale } from '../../../renderers/blocks/block-layout';
 import type {
@@ -33,12 +33,41 @@ const TRUSTED_ADMIN_ORIGIN =
 
 type Status = 'waiting' | 'ready' | 'error';
 
-function postToParent(message: object) {
+/** Strictly the configured admin origin and this app's own origin (no wildcards). */
+function allowedParentOrigins(): string[] {
+  const list = [TRUSTED_ADMIN_ORIGIN];
+  if (typeof window !== 'undefined' && window.location.origin) {
+    if (!list.includes(window.location.origin)) list.push(window.location.origin);
+  }
+  return list.filter((origin) => Boolean(origin) && !origin.includes('*'));
+}
+
+function initialReadyTargets(allowed: readonly string[]): string[] {
+  if (typeof document !== 'undefined' && document.referrer) {
+    try {
+      const refOrigin = new URL(document.referrer).origin;
+      if (isTrustedPreviewOrigin(refOrigin, allowed)) return [refOrigin];
+    } catch {
+      // Fall back to posting to each explicitly allowed origin.
+    }
+  }
+  return [...allowed];
+}
+
+function postToParent(message: object, targetOrigin?: string | null) {
   if (typeof window === 'undefined' || !window.parent || window.parent === window) return;
-  try {
-    window.parent.postMessage(message, TRUSTED_ADMIN_ORIGIN);
-  } catch {
-    // ignore
+  const allowed = allowedParentOrigins();
+  const target =
+    targetOrigin && isTrustedPreviewOrigin(targetOrigin, allowed)
+      ? targetOrigin
+      : null;
+  const targets = target ? [target] : allowed;
+  for (const origin of targets) {
+    try {
+      window.parent.postMessage(message, origin);
+    } catch {
+      // ignore
+    }
   }
 }
 
@@ -82,15 +111,16 @@ export default function PreviewTemplatePage() {
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [scrollToBlockId, setScrollToBlockId] = useState<string | null>(null);
 
-  // Ref for source-window verification — iframe parent is window.parent
+  // Ref for source-window & matched parent origin verification — iframe parent is window.parent
   const expectedSourceRef = useRef<WindowProxy | null>(null);
+  const parentOriginRef = useRef<string | null>(null);
   const assetUrlsRef = useRef<PreviewAssetUrlCache>(new Map());
   const eventUrlsRef = useRef<PreviewAssetUrlCache>(new Map());
 
   const handleMessage = useCallback(
     (event: MessageEvent) => {
-      // 1. Origin check — must be exact trusted admin origin
-      if (!isTrustedOrigin(event.origin, TRUSTED_ADMIN_ORIGIN)) {
+      // 1. Origin check — exact match against admin origin or own origin
+      if (!isTrustedPreviewOrigin(event.origin, allowedParentOrigins())) {
         // Silently ignore — don't log to avoid leaking info
         return;
       }
@@ -100,11 +130,13 @@ export default function PreviewTemplatePage() {
         return;
       }
 
+      parentOriginRef.current = event.origin;
+
       // 3a. Studio drop hit test: answer with the block under the point.
       const hitTest = parseStudioHitTest(event.data);
       if (hitTest) {
         const res = hitTestBlock(hitTest.clientX, hitTest.clientY);
-        postToParent(buildPreviewHitResult(res.blockId, res.yPx));
+        postToParent(buildPreviewHitResult(res.blockId, res.yPx), event.origin);
         return;
       }
 
@@ -189,11 +221,14 @@ export default function PreviewTemplatePage() {
     window.addEventListener('message', handleMessage);
 
     // Signal to parent that the preview is ready to receive messages
-    if (window.parent && window.parent !== window && TRUSTED_ADMIN_ORIGIN) {
-      try {
-        window.parent.postMessage({ type: 'PREVIEW_READY', version: 1 }, TRUSTED_ADMIN_ORIGIN);
-      } catch {
-        // Best-effort; parent may not be listening yet
+    if (window.parent && window.parent !== window) {
+      const allowed = allowedParentOrigins();
+      for (const origin of initialReadyTargets(allowed)) {
+        try {
+          window.parent.postMessage({ type: 'PREVIEW_READY', version: 1 }, origin);
+        } catch {
+          // Best-effort; parent may not be listening yet
+        }
       }
     }
 
@@ -241,7 +276,7 @@ export default function PreviewTemplatePage() {
         Number.isFinite(minL) && maxR > minL && maxB > minT
           ? { x: minL, y: minT, width: maxR - minL, height: maxB - minT }
           : null;
-      postToParent(buildPreviewElementRect(primaryId, rect, heights));
+      postToParent(buildPreviewElementRect(primaryId, rect, heights), parentOriginRef.current);
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(post);
@@ -251,7 +286,7 @@ export default function PreviewTemplatePage() {
       const hitId = target?.getAttribute('data-element-id');
       if (!hitId || !activeIds.includes(hitId)) return;
       dragging = true;
-      postToParent(buildPreviewElementRect(primaryId, null));
+      postToParent(buildPreviewElementRect(primaryId, null), parentOriginRef.current);
     };
     const onPointerUp = () => {
       if (!dragging) return;
@@ -292,7 +327,7 @@ export default function PreviewTemplatePage() {
       // Text the user selected in the preview keeps the browser's own copy.
       if (msg.key === 'c' && (window.getSelection()?.toString() ?? '') !== '') return;
       if (previewKeyPreventsDefault(msg, hasSelection)) e.preventDefault();
-      postToParent(msg);
+      postToParent(msg, parentOriginRef.current);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -310,22 +345,16 @@ export default function PreviewTemplatePage() {
         if (!opts?.shiftKey) {
           setSelectedLayerId(layerId);
         }
-        if (window.parent && window.parent !== window && TRUSTED_ADMIN_ORIGIN) {
-          try {
-            window.parent.postMessage(
-              {
-                type: 'PREVIEW_LAYER_SELECTED',
-                version: 1,
-                layerId,
-                shiftKey: Boolean(opts?.shiftKey),
-                memberOnly: Boolean(opts?.memberOnly),
-              },
-              TRUSTED_ADMIN_ORIGIN,
-            );
-          } catch {
-            // ignore
-          }
-        }
+        postToParent(
+          {
+            type: 'PREVIEW_LAYER_SELECTED',
+            version: 1,
+            layerId,
+            shiftKey: Boolean(opts?.shiftKey),
+            memberOnly: Boolean(opts?.memberOnly),
+          },
+          parentOriginRef.current,
+        );
       };
 
       const handleMultiSelect = (blockId: string, elementIds: string[]) => {
@@ -339,26 +368,14 @@ export default function PreviewTemplatePage() {
         layerId: string,
         patch: { x?: number; y?: number; width?: number; rotation?: number },
       ) => {
-        if (window.parent && window.parent !== window && TRUSTED_ADMIN_ORIGIN) {
-          try {
-            window.parent.postMessage(
-              { type: 'PREVIEW_LAYER_TRANSFORM', version: 1, layerId, ...patch },
-              TRUSTED_ADMIN_ORIGIN,
-            );
-          } catch {
-            // ignore
-          }
-        }
+        postToParent(
+          { type: 'PREVIEW_LAYER_TRANSFORM', version: 1, layerId, ...patch },
+          parentOriginRef.current,
+        );
       };
 
       const postToStudio = (message: Record<string, unknown>) => {
-        if (window.parent && window.parent !== window && TRUSTED_ADMIN_ORIGIN) {
-          try {
-            window.parent.postMessage({ ...message, version: 1 }, TRUSTED_ADMIN_ORIGIN);
-          } catch {
-            // ignore
-          }
-        }
+        postToParent({ ...message, version: 1 }, parentOriginRef.current);
       };
 
       const handleSelectBlock = (blockId: string) => {

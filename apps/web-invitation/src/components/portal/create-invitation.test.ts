@@ -15,6 +15,8 @@ describe('Buat undangan', () => {
     assert.equal(invitationProblem({ ...input, eventDate: '' }), 'Isi tanggal acara. Perkiraan juga boleh.');
     assert.equal(invitationProblem({ ...input, eventDate: '0202-05-01' }), 'Tanggal acara belum benar.');
     assert.equal(invitationProblem({ ...input, themeCode: '' }), 'Pilih salah satu desain.');
+    assert.equal(invitationProblem({ ...input, themeCode: '', startMode: 'catalog' }), 'Pilih salah satu desain.');
+    assert.equal(invitationProblem({ ...input, themeCode: '', startMode: 'blank' }), null);
   });
 
   it('sends trimmed names and returns the new invitation', async () => {
@@ -25,6 +27,24 @@ describe('Buat undangan', () => {
     }) as typeof fetch);
     assert.equal(answer.ok && answer.data.id, 'ev-9');
     assert.deepEqual(JSON.parse(String(calls[0].body)), { ...input, partnerOneName: 'Rina' });
+  });
+
+  it('omits themeCode when starting blank in Studio', async () => {
+    const calls: RequestInit[] = [];
+    const answer = await createInvitation(
+      { ...input, themeCode: '', startMode: 'blank' },
+      (async (_: string, init: RequestInit) => {
+        calls.push(init);
+        return new Response(JSON.stringify({ id: 'ev-blank' }), { status: 201 });
+      }) as typeof fetch,
+    );
+    assert.equal(answer.ok && answer.data.id, 'ev-blank');
+    assert.deepEqual(JSON.parse(String(calls[0].body)), {
+      startMode: 'blank',
+      partnerOneName: 'Rina',
+      partnerTwoName: 'Budi',
+      eventDate: '2027-05-01',
+    });
   });
 });
 

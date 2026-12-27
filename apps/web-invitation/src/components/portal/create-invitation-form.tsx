@@ -9,7 +9,7 @@ import {
   loadCreateDraft,
   saveCreateDraft,
 } from '../../utils/safe-return-path';
-import { createInvitation, invitationProblem } from './create-invitation';
+import { createInvitation, invitationProblem, type InvitationStartMode } from './create-invitation';
 import { portalHome } from './portal-menu';
 import { useDesigns } from './template-picker';
 
@@ -17,6 +17,7 @@ export function CreateInvitationForm({ initialDesignSlug }: { initialDesignSlug?
   const router = useRouter();
   const designs = useDesigns();
   const [authReady, setAuthReady] = useState(false);
+  const [startMode, setStartMode] = useState<InvitationStartMode>('catalog');
   const [form, setForm] = useState({
     partnerOneName: '',
     partnerTwoName: '',
@@ -78,14 +79,19 @@ export function CreateInvitationForm({ initialDesignSlug }: { initialDesignSlug?
     });
 
   const send = async () => {
-    const problem = invitationProblem(form);
+    const payload = { ...form, startMode };
+    const problem = invitationProblem(payload);
     setError(problem);
     if (problem) return;
     setPhase('sending');
-    const answer = await createInvitation(form);
+    const answer = await createInvitation(payload);
     if (answer.ok) {
       clearCreateDraft(window.sessionStorage);
-      router.push(portalHome(answer.data.id));
+      router.push(
+        startMode === 'blank'
+          ? `${portalHome(answer.data.id)}/studio`
+          : portalHome(answer.data.id),
+      );
       return;
     }
     setPhase(answer.signedOut ? 'sign-in' : 'edit');
@@ -154,35 +160,73 @@ export function CreateInvitationForm({ initialDesignSlug }: { initialDesignSlug?
           </fieldset>
 
           <fieldset className="pub-bua__design">
-            <legend>Pilih design</legend>
-            {designs === null ? (
-              <p role="status" className="pub-empty">Memuat design…</p>
-            ) : designs === 'failed' ? (
-              <p role="alert" className="pub-empty">
-                Design belum bisa dimuat. Periksa internet Anda, lalu muat ulang halaman ini.
-              </p>
-            ) : (
-              <div className="pub-pil" role="radiogroup" aria-label="Pilih design">
-                {designs.map((design) => {
-                  const selected = form.themeCode === design.themeCode;
-                  return (
-                    <button
-                      key={design.themeCode}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      className={selected ? 'is-selected' : undefined}
-                      onClick={() => change('themeCode')(design.themeCode)}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={design.thumbnailPath} alt="" />
-                      <span>{design.displayName.replace(' Nocturne', '')}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+            <legend>Mau mulai dari mana?</legend>
+            <div className="pub-fb2">
+              <label className="pub-mli">
+                <input
+                  type="radio"
+                  name="startMode"
+                  checked={startMode === 'catalog'}
+                  onChange={() => {
+                    setStartMode('catalog');
+                    setError(null);
+                  }}
+                />
+                <span>
+                  <b>Design jadi</b>
+                  <span>Tinggal ganti nama, foto, dan acaranya.</span>
+                </span>
+              </label>
+              <label className="pub-mli">
+                <input
+                  type="radio"
+                  name="startMode"
+                  checked={startMode === 'blank'}
+                  onChange={() => {
+                    setStartMode('blank');
+                    setError(null);
+                  }}
+                />
+                <span>
+                  <b>Dari kosong di Studio</b>
+                  <span>Susun sendiri teks, foto, warna, dan geraknya.</span>
+                </span>
+              </label>
+            </div>
           </fieldset>
+
+          {startMode === 'catalog' ? (
+            <fieldset className="pub-bua__design">
+              <legend>Pilih design</legend>
+              {designs === null ? (
+                <p role="status" className="pub-empty">Memuat design…</p>
+              ) : designs === 'failed' ? (
+                <p role="alert" className="pub-empty">
+                  Design belum bisa dimuat. Periksa internet Anda, lalu muat ulang halaman ini.
+                </p>
+              ) : (
+                <div className="pub-pil" role="radiogroup" aria-label="Pilih design">
+                  {designs.map((design) => {
+                    const selected = form.themeCode === design.themeCode;
+                    return (
+                      <button
+                        key={design.themeCode}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        className={selected ? 'is-selected' : undefined}
+                        onClick={() => change('themeCode')(design.themeCode)}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={design.thumbnailPath} alt="" />
+                        <span>{design.displayName.replace(' Nocturne', '')}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </fieldset>
+          ) : null}
 
           {error ? (
             <p role="alert" className="pub-form-error">
@@ -192,7 +236,11 @@ export function CreateInvitationForm({ initialDesignSlug }: { initialDesignSlug?
 
           <div className="pub-bua__actions">
             <button type="submit" className="pub-btn pub-btn--primary" disabled={phase === 'sending'}>
-              {phase === 'sending' ? 'Membuat undangan…' : 'Lanjut isi undangan'}
+              {phase === 'sending'
+                ? 'Membuat undangan…'
+                : startMode === 'blank'
+                  ? 'Buka Studio'
+                  : 'Lanjut isi undangan'}
             </button>
             <span className="pub-bua__note">
               Tersimpan di akun sebagai undangan yang belum aktif.
@@ -201,16 +249,26 @@ export function CreateInvitationForm({ initialDesignSlug }: { initialDesignSlug?
         </form>
 
         <aside className="pub-bua__preview" aria-label="Pratinjau design terpilih">
-          {selectedDesign ? (
-            <div className="pub-rak-phone pub-bua__phone">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={selectedDesign.thumbnailPath}
-                alt={`Pratinjau ${selectedDesign.displayName}`}
-              />
-            </div>
+          {startMode === 'blank' ? (
+            <>
+              <div className="pub-rak-phone pub-bua__phone pub-bua__phone--blank">
+                <span>Kanvas kosong Studio</span>
+                <small>Bebas susun teks, foto, warna, &amp; gerak di laptop.</small>
+              </div>
+              <p>Studio IRVITE</p>
+            </>
+          ) : selectedDesign ? (
+            <>
+              <div className="pub-rak-phone pub-bua__phone">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={selectedDesign.thumbnailPath}
+                  alt={`Pratinjau ${selectedDesign.displayName}`}
+                />
+              </div>
+              <p>{selectedDesign.displayName}</p>
+            </>
           ) : null}
-          {selectedDesign ? <p>{selectedDesign.displayName}</p> : null}
         </aside>
       </div>
       <ClientAuthModal
