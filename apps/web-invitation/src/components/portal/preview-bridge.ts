@@ -4,6 +4,17 @@ import type { PortalEvent } from './portal-api';
 
 export const PORTAL_PREVIEW_MESSAGE_TYPE = 'IRVITE_PORTAL_PREVIEW' as const;
 
+/** Builds the preview iframe URL, passing templateId when trying an admin Studio template. */
+export function resolvePortalPreviewSrc(
+  baseSrc: string,
+  version: number,
+  tryTemplateId: string | null,
+): string {
+  const params = new URLSearchParams({ v: String(version) });
+  if (tryTemplateId) params.set('templateId', tryTemplateId);
+  return `${baseSrc}?${params.toString()}`;
+}
+
 export interface PortalPreviewMessage {
   type: typeof PORTAL_PREVIEW_MESSAGE_TYPE;
   themeCode?: string;

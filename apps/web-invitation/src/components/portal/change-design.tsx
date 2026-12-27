@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { getCatalogTemplates } from '@/catalog';
 import { sendToPortal } from './portal-api';
 import { usePortal } from './portal-context';
-import { useDesigns } from './template-picker';
+import { useDesigns, type DesignChoice } from './template-picker';
 
 interface Consequences {
   lostFields: string[];
@@ -12,15 +12,16 @@ interface Consequences {
   removesDesign: boolean;
 }
 
-const STYLES = [
+const BASE_STYLES = [
   ['semua', 'Semua'],
   ['adat', 'Adat'],
   ['fantasi', 'Fantasi'],
   ['eropa', 'Eropa'],
 ] as const;
 
-function styleOf(category: string): string {
-  const c = category.toLowerCase();
+function styleOf(design: DesignChoice): string {
+  if (design.isStudio) return 'studio';
+  const c = design.category.toLowerCase();
   if (c.includes('adat') || c.includes('jawa') || c.includes('minang') || c.includes('bali') || c.includes('sunda')) {
     return 'adat';
   }
@@ -35,9 +36,19 @@ interface ChangeDesignProps {
   footerSlot?: (node: React.ReactNode, warn: boolean) => void;
 }
 
-/** Try any of the 6 catalog designs in the live right preview BEFORE saving. */
+/** Try any available coded design or admin Studio template in the live right preview BEFORE saving. */
 export function ChangeDesign({ onDone }: ChangeDesignProps) {
-  const { event, reload, askToSignIn, tryThemeCode, setTryThemeCode, setPreviewNote, setPreviewWarn } = usePortal();
+  const {
+    event,
+    reload,
+    askToSignIn,
+    tryThemeCode,
+    setTryThemeCode,
+    tryTemplateId,
+    setTryTemplateId,
+    setPreviewNote,
+    setPreviewWarn,
+  } = usePortal();
   const designs = useDesigns();
   const [search, setSearch] = useState('');
   const [style, setStyle] = useState<string>('semua');
@@ -47,29 +58,42 @@ export function ChangeDesign({ onDone }: ChangeDesignProps) {
   const [error, setError] = useState<string | null>(null);
 
   const currentCode = event.template?.themeCode ?? '';
-  const selectedCode = tryThemeCode ?? currentCode;
-  const isNew = Boolean(tryThemeCode && tryThemeCode !== currentCode);
+  const currentTemplateId = event.template?.id ?? '';
+  const list = Array.isArray(designs) ? designs : null;
+  const hasStudioDesigns = Boolean(list?.some((d) => d.isStudio));
+  const styles = hasStudioDesigns
+    ? [...BASE_STYLES, ['studio', 'Studio'] as const]
+    : BASE_STYLES;
+
+  const isTryingStudio = Boolean(tryTemplateId && tryTemplateId !== currentTemplateId);
+  const isTryingCoded = Boolean(!tryTemplateId && tryThemeCode && tryThemeCode !== currentCode);
+  const isNew = isTryingStudio || isTryingCoded;
   const catalog = getCatalogTemplates();
   const selectedDesign =
-    (designs && designs !== 'failed' ? designs : catalog).find((d) => d.themeCode === selectedCode) ?? null;
+    (tryTemplateId
+      ? list?.find((d) => d.templateId === tryTemplateId)
+      : (list ?? (catalog as DesignChoice[])).find(
+          (d) => !d.isStudio && d.themeCode === (tryThemeCode ?? currentCode),
+        )) ?? null;
 
   // Revert preview when leaving Tampilan without saving.
   useEffect(() => {
     return () => {
       setTryThemeCode(null);
+      setTryTemplateId(null);
       setPreviewNote(null);
       setPreviewWarn(false);
     };
-  }, [setTryThemeCode, setPreviewNote, setPreviewWarn]);
+  }, [setTryThemeCode, setTryTemplateId, setPreviewNote, setPreviewWarn]);
 
   // Update preview caption & warning bar whenever trying another design.
   useEffect(() => {
-    if (!tryThemeCode || tryThemeCode === currentCode) {
+    if (!isNew) {
       setPreviewNote(null);
       setPreviewWarn(false);
       return;
     }
-    const name = selectedDesign?.displayName ?? tryThemeCode;
+    const name = selectedDesign?.displayName ?? tryThemeCode ?? 'Template Studio';
     if (consequences && (consequences.lostFields.length > 0 || consequences.removesDesign)) {
       const parts: string[] = [];
       if (consequences.removesDesign) parts.push('Desain studio undangan dihapus.');
@@ -82,21 +106,34 @@ export function ChangeDesign({ onDone }: ChangeDesignProps) {
       setPreviewNote(`${name}, belum disimpan`);
       setPreviewWarn(false);
     }
-  }, [tryThemeCode, currentCode, selectedDesign, consequences, setPreviewNote, setPreviewWarn]);
+  }, [isNew, tryThemeCode, selectedDesign, consequences, setPreviewNote, setPreviewWarn]);
 
-  const tryDesign = async (themeCode: string) => {
+  const isCurrentDesign = (d: DesignChoice) =>
+    d.isStudio
+      ? Boolean(currentTemplateId && d.templateId === currentTemplateId)
+      : !event.canOpenStudio && d.themeCode === currentCode;
+
+  const tryDesign = async (design: DesignChoice) => {
     setError(null);
-    if (themeCode === currentCode) {
+    if (isCurrentDesign(design)) {
       setTryThemeCode(null);
+      setTryTemplateId(null);
       setConsequences(null);
       return;
     }
-    setTryThemeCode(themeCode);
+    if (design.templateId) {
+      setTryThemeCode(null);
+      setTryTemplateId(design.templateId);
+    } else {
+      setTryTemplateId(null);
+      setTryThemeCode(design.themeCode);
+    }
     setConsequences(null);
     setChecking(true);
-    const answer = await sendToPortal<Consequences>(
-      `${event.id}/template-change?themeCode=${encodeURIComponent(themeCode)}`,
-    );
+    const query = design.templateId
+      ? `templateId=${encodeURIComponent(design.templateId)}`
+      : `themeCode=${encodeURIComponent(design.themeCode)}`;
+    const answer = await sendToPortal<Consequences>(`${event.id}/template-change?${query}`);
     setChecking(false);
     if (!answer.ok) {
       if (answer.signedOut) askToSignIn();
@@ -108,18 +145,22 @@ export function ChangeDesign({ onDone }: ChangeDesignProps) {
 
   const cancel = () => {
     setTryThemeCode(null);
+    setTryTemplateId(null);
     setConsequences(null);
     setError(null);
     onDone?.();
   };
 
   const save = async () => {
-    if (!isNew || !tryThemeCode) return;
+    if (!isNew) return;
     setBusy(true);
     setError(null);
+    const body = tryTemplateId
+      ? { templateId: tryTemplateId }
+      : { themeCode: tryThemeCode };
     const answer = await sendToPortal(`${event.id}/template`, {
       method: 'PUT',
-      body: { themeCode: tryThemeCode },
+      body,
     });
     if (!answer.ok) {
       setError(answer.message);
@@ -129,15 +170,15 @@ export function ChangeDesign({ onDone }: ChangeDesignProps) {
     }
     await reload();
     setTryThemeCode(null);
+    setTryTemplateId(null);
     setConsequences(null);
     setBusy(false);
     onDone?.();
   };
 
-  const list = designs && designs !== 'failed' ? designs : null;
   const filtered = list
     ? list.filter((d) => {
-        const matchesStyle = style === 'semua' || styleOf(d.category) === style;
+        const matchesStyle = style === 'semua' || styleOf(d) === style;
         const q = search.trim().toLowerCase();
         const matchesQuery = !q || `${d.displayName} ${d.category}`.toLowerCase().includes(q);
         return matchesStyle && matchesQuery;
@@ -173,7 +214,7 @@ export function ChangeDesign({ onDone }: ChangeDesignProps) {
         </label>
 
         <div className="prt-seg" role="group" aria-label="Gaya desain">
-          {STYLES.map(([key, label]) => (
+          {styles.map(([key, label]) => (
             <button key={key} type="button" aria-pressed={style === key} onClick={() => setStyle(key)}>
               {label}
             </button>
@@ -193,23 +234,32 @@ export function ChangeDesign({ onDone }: ChangeDesignProps) {
             {filtered.length === 0 ? (
               <p className="prt-dg-empty">Tidak ada desain yang cocok. Ubah kata pencarian atau gayanya.</p>
             ) : (
-              filtered.map(({ themeCode, displayName, category, thumbnailPath, demoPath }) => {
-                const isCurrent = themeCode === currentCode;
-                const isTrying = themeCode === tryThemeCode && !isCurrent;
+              filtered.map((design) => {
+                const { themeCode, displayName, category, thumbnailPath, demoPath, templateId, isStudio } = design;
+                const key = templateId ? `studio:${templateId}` : themeCode;
+                const isCurrent = isCurrentDesign(design);
+                const isTrying = templateId
+                  ? templateId === tryTemplateId && !isCurrent
+                  : !tryTemplateId && themeCode === tryThemeCode && !isCurrent;
+                const isPressed = isTrying || (!isNew && isCurrent);
                 return (
-                  <div key={themeCode}>
+                  <div key={key}>
                     <button
                       type="button"
                       className="prt-dk"
-                      aria-pressed={themeCode === selectedCode}
-                      onClick={() => void tryDesign(themeCode)}
+                      aria-pressed={isPressed}
+                      onClick={() => void tryDesign(design)}
                     >
-                      <span className="prt-dt">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={thumbnailPath} alt="" loading="lazy" />
+                      <span className={`prt-dt${thumbnailPath ? '' : ' prt-dt--empty'}`}>
+                        {thumbnailPath ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={thumbnailPath} alt="" loading="lazy" />
+                        ) : (
+                          <span>Studio</span>
+                        )}
                       </span>
                       <b>{displayName}</b>
-                      <small>{category}</small>
+                      <small>{isStudio ? 'Bisa diedit di Studio' : category}</small>
                       {isCurrent ? (
                         <em>Dipakai</em>
                       ) : isTrying ? (
@@ -237,7 +287,7 @@ export function ChangeDesign({ onDone }: ChangeDesignProps) {
         <div className="prt-kk">
           <b>
             {isNew
-              ? `Mencoba ${selectedDesign?.displayName ?? tryThemeCode}`
+              ? `Mencoba ${selectedDesign?.displayName ?? tryThemeCode ?? 'Template Studio'}`
               : (event.template?.name ??
                 (event.designLive
                   ? 'Desain Studio'

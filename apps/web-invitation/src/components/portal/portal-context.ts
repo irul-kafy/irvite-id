@@ -16,6 +16,9 @@ export interface Portal {
   /** Design currently being tried in Tampilan (never saved until Simpan is clicked). */
   tryThemeCode: string | null;
   setTryThemeCode: (code: string | null) => void;
+  /** Admin-created Studio template currently being tried in Tampilan. */
+  tryTemplateId: string | null;
+  setTryTemplateId: (id: string | null) => void;
   /** Fullscreen preview overlay (used on mobile and by Lihat penuh). */
   previewOpen: boolean;
   setPreviewOpen: (open: boolean) => void;

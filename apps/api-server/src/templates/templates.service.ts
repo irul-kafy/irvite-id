@@ -826,10 +826,36 @@ export class TemplatesService implements OnModuleInit {
   }
 
   async getPublicPackages() {
-    return this.prisma.template.findMany({
+    const rows = await this.prisma.template.findMany({
       where: { renderer: 'GENERIC', status: TEMPLATE_STATUS.AVAILABLE },
-      select: { id: true, name: true, themeCode: true, previewImageUrl: true },
+      select: {
+        id: true,
+        name: true,
+        themeCode: true,
+        previewImageUrl: true,
+        assets: {
+          where: { slot: { in: ['image', 'background'] } },
+          select: { id: true, slot: true, order: true },
+          orderBy: [{ order: 'asc' }],
+        },
+      },
       orderBy: { createdAt: 'desc' },
+    });
+    return rows.map(({ assets, ...row }) => {
+      const candidates = assets
+        .map((asset) => ({
+          slot: asset.slot,
+          src: `/templates/assets/${asset.id}/file`,
+        }))
+        .filter((asset) => asset.src !== row.previewImageUrl);
+      const inner =
+        candidates.find((asset) => asset.slot === 'image') ??
+        candidates.find((asset) => asset.slot === 'background') ??
+        null;
+      return {
+        ...row,
+        innerPreviewImageUrl: inner?.src ?? null,
+      };
     });
   }
 

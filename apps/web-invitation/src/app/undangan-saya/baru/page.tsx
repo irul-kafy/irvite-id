@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: 'Buat Undangan | IRVITE' };
 export default async function NewInvitationPage({
   searchParams,
 }: {
-  searchParams: Promise<{ design?: string }>;
+  searchParams: Promise<{ design?: string; template?: string }>;
 }) {
   const params = await searchParams;
   return (
@@ -18,7 +18,10 @@ export default async function NewInvitationPage({
       <LandingNavbar currentPath="/undangan-saya/baru" />
       <main className="landing-main">
         <div className="pub-shell">
-          <CreateInvitationForm initialDesignSlug={params.design} />
+          <CreateInvitationForm
+            initialDesignSlug={params.design}
+            initialTemplateId={params.template}
+          />
         </div>
       </main>
     </>

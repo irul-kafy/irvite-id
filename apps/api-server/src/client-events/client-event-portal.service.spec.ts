@@ -226,6 +226,7 @@ describe('the portal of one invitation', () => {
       calls[calls.length - 1]?.[0]?.select?.template?.select,
     ).toMatchObject({ previewImageUrl: true });
     expect(withCover.template).toEqual({
+      id: 't1',
       name: 'Desain Studio',
       themeCode: 'GENERIC',
       previewImageUrl: '/templates/assets/a1/file',
@@ -243,6 +244,7 @@ describe('the portal of one invitation', () => {
     );
     const withoutCover = await get();
     expect(withoutCover.template).toEqual({
+      id: 't1',
       name: 'Desain Studio',
       themeCode: 'GENERIC',
       previewImageUrl: null,

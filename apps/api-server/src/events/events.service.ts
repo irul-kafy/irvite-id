@@ -951,7 +951,11 @@ export class EventsService {
   }
 
   /** The page guests will see, for its owner, also while it is a draft. */
-  async resolveOwnerPreview(eventId: string, clientId: string) {
+  async resolveOwnerPreview(
+    eventId: string,
+    clientId: string,
+    tryTemplateId?: string,
+  ) {
     const event = await this.prisma.event.findFirst({
       where: eventScope(eventId, clientId, CLIENT_ACTOR),
       select: {
@@ -960,12 +964,66 @@ export class EventsService {
       },
     });
     if (!event) throw notFound();
+    let previewTemplate:
+      | {
+          themeCode: string;
+          config: unknown;
+          assets?: Array<{
+            slot: string;
+            mimeType: string;
+            order: number;
+            src: string;
+          }>;
+        }
+      | undefined;
+    if (tryTemplateId) {
+      const studioTpl = await this.prisma.template.findFirst({
+        where: {
+          id: tryTemplateId,
+          renderer: 'GENERIC',
+          status: 'AVAILABLE',
+        },
+        select: {
+          id: true,
+          themeCode: true,
+          config: true,
+          versions: {
+            where: { status: 'PUBLISHED' },
+            orderBy: { versionNo: 'desc' },
+            take: 1,
+            select: { config: true },
+          },
+          assets: {
+            select: { id: true, slot: true, mimeType: true, order: true },
+            orderBy: [{ slot: 'asc' }, { order: 'asc' }],
+          },
+        },
+      });
+      if (!studioTpl) {
+        throw new NotFoundException('Desain ini sedang tidak tersedia.');
+      }
+      const assets = studioTpl.assets
+        .filter((asset) => asset.slot !== 'thumbnail')
+        .map(({ id: assetId, slot, mimeType, order }) => ({
+          slot,
+          mimeType,
+          order,
+          src: `/templates/assets/${assetId}/file`,
+        }));
+      previewTemplate = {
+        themeCode: studioTpl.themeCode,
+        config: studioTpl.versions[0]?.config ?? studioTpl.config,
+        ...(assets.length > 0 ? { assets } : {}),
+      };
+    }
+    const view = await this.publicView(
+      event,
+      (mediaId) => ownerMediaSrc(event.id, mediaId),
+      { includeDraft: true },
+    );
     return {
-      ...(await this.publicView(
-        event,
-        (mediaId) => ownerMediaSrc(event.id, mediaId),
-        { includeDraft: true },
-      )),
+      ...view,
+      ...(previewTemplate ? { template: previewTemplate } : {}),
       isActivated: isActivated(event),
     };
   }
@@ -1670,6 +1728,7 @@ export class EventsService {
   private async prepareClientDraft(
     themeCode: string,
     content: Record<string, unknown> | undefined,
+    templateId?: string,
   ) {
     let normalizedThemeCode = (themeCode || '')
       .trim()
@@ -1680,10 +1739,12 @@ export class EventsService {
     if (normalizedThemeCode === 'ENCHANTED_WOODLAND')
       normalizedThemeCode = 'AETHERIA';
     const template = await this.prisma.template.findFirst({
-      where: {
-        themeCode: normalizedThemeCode,
-        status: 'AVAILABLE',
-      },
+      where: templateId
+        ? { id: templateId, renderer: 'GENERIC', status: 'AVAILABLE' }
+        : {
+            themeCode: normalizedThemeCode,
+            status: 'AVAILABLE',
+          },
       select: {
         id: true,
         name: true,
@@ -1695,7 +1756,9 @@ export class EventsService {
 
     if (!template) {
       throw new BadRequestException(
-        `Template '${normalizedThemeCode}' tidak ditemukan atau sedang tidak tersedia.`,
+        templateId
+          ? 'Desain ini sedang tidak tersedia.'
+          : `Template '${normalizedThemeCode}' tidak ditemukan atau sedang tidak tersedia.`,
       );
     }
 
@@ -1831,8 +1894,12 @@ export class EventsService {
         clientAccountId,
       );
     }
-    const draft = await this.prepareClientDraft(dto.themeCode ?? '', content);
-    if (draft.template.renderer === 'GENERIC') {
+    const draft = await this.prepareClientDraft(
+      dto.themeCode ?? '',
+      content,
+      dto.templateId,
+    );
+    if (!dto.templateId && draft.template.renderer === 'GENERIC') {
       throw new BadRequestException(
         'Desain ini belum bisa dipakai di sini. Pilih desain lain.',
       );

@@ -11,6 +11,7 @@ export interface PublicTemplatePackage {
   name: string;
   themeCode: string;
   previewImageUrl: string | null;
+  innerPreviewImageUrl?: string | null;
 }
 
 export function getInternalApiBaseUrl(): string {
@@ -26,12 +27,32 @@ export function getInternalApiBaseUrl(): string {
   return 'http://127.0.0.1:3000';
 }
 export async function fetchPublicTemplatePackages(): Promise<PublicTemplatePackage[]> {
+  const isServer = typeof window === 'undefined';
+  const url = isServer
+    ? `${getInternalApiBaseUrl()}/templates/public/packages`
+    : '/api-proxy/templates/public/packages';
   try {
-    const baseUrl = getInternalApiBaseUrl();
-    const response = await fetch(`${baseUrl}/templates/public/packages`, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
+    const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
     if (!response.ok) return [];
-    return await response.json() as PublicTemplatePackage[];
-  } catch { return []; }
+    const data = await response.json();
+    if (!Array.isArray(data)) return [];
+    return data.filter(
+      (item): item is PublicTemplatePackage =>
+        Boolean(
+          item &&
+            typeof item === 'object' &&
+            typeof item.id === 'string' &&
+            typeof item.name === 'string' &&
+            typeof item.themeCode === 'string' &&
+            (item.previewImageUrl === null || typeof item.previewImageUrl === 'string') &&
+            (item.innerPreviewImageUrl === undefined ||
+              item.innerPreviewImageUrl === null ||
+              typeof item.innerPreviewImageUrl === 'string'),
+        ),
+    );
+  } catch {
+    return [];
+  }
 }
 
 export async function fetchPublishedTemplate(id: string): Promise<(NonNullable<PublicInvitationResponse['template']> & { name: string }) | null> {

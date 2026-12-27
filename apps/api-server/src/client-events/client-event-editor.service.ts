@@ -10,7 +10,9 @@ import { ActivityLogsService } from '../activity-logs/activity-logs.service';
 import type { ClientSession } from '../client-auth/client-session.guard';
 import { PrismaService } from '../database/prisma.service';
 import {
+  copyTemplateDesignToEvent,
   DESIGN_COPY_TX_OPTIONS,
+  lockTemplateRow,
   removeEventDesign,
 } from '../event-designs/event-design-copy';
 import { contentTemplateOf } from '../event-designs/own-design';
@@ -181,10 +183,10 @@ export class ClientEventEditorService {
   async previewTemplateChange(
     client: ClientSession,
     eventId: string,
-    themeCode: string,
+    target: string | { themeCode?: string; templateId?: string },
   ) {
     const { change } = await this.prisma.$transaction((tx) =>
-      this.planTemplateChange(tx, client, eventId, themeCode),
+      this.planTemplateChange(tx, client, eventId, target),
     );
     return change;
   }
@@ -192,26 +194,41 @@ export class ClientEventEditorService {
   async changeTemplate(
     client: ClientSession,
     eventId: string,
-    themeCode: string,
+    target: string | { themeCode?: string; templateId?: string },
   ): Promise<void> {
     let designFiles: string[] = [];
-    const theme = await this.prisma.$transaction(async (tx) => {
+    const changed = await this.prisma.$transaction(async (tx) => {
       const { event, template, content, change } =
-        await this.planTemplateChange(tx, client, eventId, themeCode);
+        await this.planTemplateChange(tx, client, eventId, target);
+      if (template.renderer === 'GENERIC') {
+        await lockTemplateRow(tx, template.id);
+      }
+      const nextVersionId = await this.events.latestPublishedVersionId(
+        template.id,
+      );
       await tx.event.update({
         where: { id: event.id },
         data: {
           templateId: template.id,
-          templateVersionId: await this.events.latestPublishedVersionId(
-            template.id,
-          ),
+          templateVersionId: nextVersionId,
           content: content as Prisma.InputJsonObject,
         },
       });
       if (change.removesDesign) {
         designFiles = await removeEventDesign(tx, event.id);
       }
-      return template.themeCode;
+      if (template.renderer === 'GENERIC') {
+        await copyTemplateDesignToEvent(tx, {
+          eventId: event.id,
+          templateId: template.id,
+          templateVersionId: nextVersionId,
+          createdBy: client.id,
+        });
+      }
+      return {
+        themeCode: template.themeCode,
+        ...(template.renderer === 'GENERIC' ? { templateId: template.id } : {}),
+      };
     }, DESIGN_COPY_TX_OPTIONS);
     if (designFiles.length > 0) {
       await deleteUnreferencedFiles(
@@ -226,7 +243,7 @@ export class ClientEventEditorService {
       client,
       eventId,
       'CLIENT_EVENT_TEMPLATE',
-      { themeCode: theme },
+      changed,
     );
   }
 
@@ -234,7 +251,7 @@ export class ClientEventEditorService {
     tx: Tx,
     client: ClientSession,
     eventId: string,
-    themeCode: string,
+    target: string | { themeCode?: string; templateId?: string },
   ) {
     const event = await lockOwnedEvent(tx, eventId, client.id);
     assertWritable(event);
@@ -243,15 +260,28 @@ export class ClientEventEditorService {
         'Undangan sudah aktif, jadi desainnya tidak bisa diganti. Hubungi admin kalau perlu.',
       );
     }
-    const template = await tx.template.findFirst({
-      where: {
-        themeCode: themeCode.trim().toUpperCase().replace(/-/g, '_'),
-        status: 'AVAILABLE',
-      },
-      select: { id: true, themeCode: true, renderer: true },
-    });
+    const templateId =
+      typeof target === 'string' ? undefined : target.templateId?.trim();
+    const themeCode =
+      typeof target === 'string' ? target : (target.themeCode ?? '');
+    const template = templateId
+      ? await tx.template.findFirst({
+          where: {
+            id: templateId,
+            renderer: 'GENERIC',
+            status: 'AVAILABLE',
+          },
+          select: { id: true, themeCode: true, renderer: true },
+        })
+      : await tx.template.findFirst({
+          where: {
+            themeCode: themeCode.trim().toUpperCase().replace(/-/g, '_'),
+            status: 'AVAILABLE',
+          },
+          select: { id: true, themeCode: true, renderer: true },
+        });
     const definition =
-      template && template.renderer !== 'GENERIC'
+      template && (templateId || template.renderer !== 'GENERIC')
         ? resolveTemplateDefinition(template)
         : undefined;
     if (!template || !definition) {
