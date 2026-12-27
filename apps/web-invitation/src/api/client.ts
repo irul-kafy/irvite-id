@@ -417,6 +417,9 @@ export function resolvePublicShowcaseImageUrl(rawUrl?: string): string {
   if (!rawUrl) return '';
   const trimmed = rawUrl.trim();
   if (trimmed.startsWith('/api-proxy')) return trimmed;
+  if (/^\/api\/v1(\/templates\/assets\/[0-9a-f-]{36}\/file)$/i.test(trimmed)) {
+    return `/api-proxy${trimmed.replace(/^\/api\/v1/i, '')}`;
+  }
   if (
     /^\/(showcase|templates)\/assets\/[0-9a-f-]{36}\/file$/i.test(trimmed)
   ) {
