@@ -13,6 +13,7 @@ import {
   type AutosaveScheduler,
   type AutosaveState,
 } from '../../utils/autosave';
+import { shouldFlushOnVisibilityChange } from '../../utils/mobile-studio';
 
 /** 401 anywhere in a save sequence: a manual save sends the user to /login, autosave only says so. */
 export class UnauthorizedError extends Error {}
@@ -131,6 +132,42 @@ export function useDraftAutosave({ enabled, saving, dirty, edited, trigger, prep
     },
     [],
   );
+
+  const dirtyRef = useRef(dirty);
+  useEffect(() => {
+    dirtyRef.current = dirty;
+  }, [dirty]);
+
+  // Flush pending edits when mobile browsers background/switch apps (Tahap 4c).
+  useEffect(() => {
+    const flushNow = () => {
+      if (
+        !enabled ||
+        !shouldFlushOnVisibilityChange({
+          visibilityState: 'hidden',
+          dirty: dirtyRef.current,
+          saving: savingRef.current,
+          conflict: conflictRef.current,
+        })
+      ) {
+        return;
+      }
+      if (schedulerRef.current) {
+        schedulerRef.current.flushPendingNow();
+      } else {
+        void runAutosaveRef.current();
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushNow();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', flushNow);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', flushNow);
+    };
+  }, [enabled]);
 
   // Edit stopped for 2 s → save the draft. Re-armed when a manual save ends with newer edits.
   useEffect(() => {

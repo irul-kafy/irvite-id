@@ -70,7 +70,7 @@ export function AppearanceView() {
               <div className="prt-fb" style={{ paddingBottom: 0 }}>
                 <div className="pt-notice" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
                   <span>
-                    Undangan ini memakai kanvas Studio bebas. Susun teks, foto, warna, dan geraknya langsung di laptop.
+                    Undangan ini memakai kanvas Studio bebas. Susun teks, foto, warna, dan geraknya langsung di HP atau laptop.
                   </span>
                   <Link
                     href={`/undangan-saya/${encodeURIComponent(event.id)}/studio`}

@@ -29,6 +29,8 @@ interface StudioStageProps {
   dropActive?: boolean;
   /** Drop point in the iframe's own viewport (CSS px). */
   onDropAt?: (point: { x: number; y: number }, dataTransfer: DataTransfer) => void;
+  /** Compact mobile layout (< 900px, Tahap 4c). */
+  isMobile?: boolean;
   /** Optional non-interactive overlay drawn inside the device screen above the preview iframe (e.g. watermark). */
   previewOverlay?: React.ReactNode;
   /** Extra layer over the frame (e.g. the selection toolbar), positioned in stage px. */
@@ -49,15 +51,18 @@ export function StudioStage({
   onAddBlock,
   dropActive = false,
   onDropAt,
+  isMobile = false,
   previewOverlay,
   renderFrameOverlay,
 }: StudioStageProps) {
   const stageRef = useRef<HTMLElement>(null);
-  const fit = useFitScale(stageRef, device);
+  const fit = useFitScale(stageRef, device, isMobile);
   const [zoom, setZoom] = useState(1);
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const pinchStartRef = useRef<{ dist: number; zoom: number } | null>(null);
   const scale = fit * zoom;
   const frame = STUDIO_FRAMES[device];
-  const bezel = device === 'mobile' ? PHONE_BEZEL_PX : 1;
+  const bezel = isMobile ? 0 : device === 'mobile' ? PHONE_BEZEL_PX : 1;
   const outerW = frame.w + bezel * 2;
   const outerH = frame.h + bezel * 2;
   const atFit = Math.abs(zoom - 1) < 1e-6;
@@ -65,24 +70,55 @@ export function StudioStage({
   const changeZoom = (delta: number) =>
     setZoom((z) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round((z + delta) * 10) / 10)));
 
-  return (
-    <main className="sx-stage" ref={stageRef}>
-      <div className="sx-stage__info">
-        <div className="sx-chip">
-          <b>{device === 'mobile' ? 'HP' : 'Desktop'}</b> {frame.w} × {frame.h}
-        </div>
-        {selectedBlockLabel && (
-          <div className="sx-chip">
-            Bagian: <b>{selectedBlockLabel}</b>
-          </div>
-        )}
-      </div>
+  const onPinchDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isMobile || e.pointerType !== 'touch') return;
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointersRef.current.size === 2) {
+      const [a, b] = [...pointersRef.current.values()];
+      pinchStartRef.current = { dist: Math.hypot(a.x - b.x, a.y - b.y), zoom };
+    }
+  };
+  const onPinchMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isMobile || !pointersRef.current.has(e.pointerId)) return;
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointersRef.current.size === 2 && pinchStartRef.current && pinchStartRef.current.dist > 10) {
+      const [a, b] = [...pointersRef.current.values()];
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      const next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, pinchStartRef.current.zoom * (dist / pinchStartRef.current.dist)));
+      setZoom(Math.round(next * 100) / 100);
+    }
+  };
+  const onPinchUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    pointersRef.current.delete(e.pointerId);
+    if (pointersRef.current.size < 2) pinchStartRef.current = null;
+  };
 
-      <div className="sx-stage__scroll">
+  return (
+    <main className={`sx-stage${isMobile ? ' sx-stage--mobile' : ''}`} ref={stageRef}>
+      {!isMobile && (
+        <div className="sx-stage__info">
+          <div className="sx-chip">
+            <b>{device === 'mobile' ? 'HP' : 'Desktop'}</b> {frame.w} × {frame.h}
+          </div>
+          {selectedBlockLabel && (
+            <div className="sx-chip">
+              Bagian: <b>{selectedBlockLabel}</b>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div
+        className="sx-stage__scroll"
+        onPointerDown={onPinchDown}
+        onPointerMove={onPinchMove}
+        onPointerUp={onPinchUp}
+        onPointerCancel={onPinchUp}
+      >
         <div className="sx-phone-wrap">
           <div className="sx-frame-slot" style={{ width: Math.round(outerW * scale), height: Math.round(outerH * scale) }}>
             <div
-              className={device === 'mobile' ? 'sx-phone' : 'sx-desktop'}
+              className={isMobile ? 'sx-frame-bare' : device === 'mobile' ? 'sx-phone' : 'sx-desktop'}
               style={{ width: outerW, height: outerH, transform: `scale(${scale})` }}
             >
               <div className="sx-screen">
@@ -132,7 +168,7 @@ export function StudioStage({
             </div>
             {renderFrameOverlay?.({ scale, offset: bezel * scale, frame })}
           </div>
-          {device === 'mobile' && (
+          {!isMobile && device === 'mobile' && (
             <BlockListRail
               blocks={blocks}
               selectedBlockId={selectedBlockId}
@@ -143,25 +179,38 @@ export function StudioStage({
         </div>
       </div>
 
-      <div className="sx-zoom" role="group" aria-label="Zoom">
-        <button type="button" onClick={() => changeZoom(-ZOOM_STEP)} disabled={zoom <= ZOOM_MIN} aria-label="Perkecil">
-          −
-        </button>
-        <button type="button" className="sx-zoom__v" onClick={() => setZoom(1)} title="Pas layar">
-          {atFit ? 'Pas layar' : `${Math.round(scale * 100)}%`}
-        </button>
-        <button type="button" onClick={() => changeZoom(ZOOM_STEP)} disabled={zoom >= ZOOM_MAX} aria-label="Perbesar">
-          +
-        </button>
-        <span className="sx-sep" />
-        <button
-          type="button"
-          title="Pintasan: Ctrl+Z urungkan · Ctrl+Shift+Z ulangi · Ctrl+D duplikat · Delete hapus · panah geser (Shift = 10 px) · Esc batal pilih"
-          aria-label="Bantuan pintasan"
-        >
-          ⌘
-        </button>
-      </div>
+      {isMobile ? (
+        !atFit && (
+          <button
+            type="button"
+            className="sx-mzoom-reset"
+            onClick={() => setZoom(1)}
+            aria-label="Reset zoom ke pas layar"
+          >
+            {Math.round(scale * 100)}% · Reset
+          </button>
+        )
+      ) : (
+        <div className="sx-zoom" role="group" aria-label="Zoom">
+          <button type="button" onClick={() => changeZoom(-ZOOM_STEP)} disabled={zoom <= ZOOM_MIN} aria-label="Perkecil">
+            −
+          </button>
+          <button type="button" className="sx-zoom__v" onClick={() => setZoom(1)} title="Pas layar">
+            {atFit ? 'Pas layar' : `${Math.round(scale * 100)}%`}
+          </button>
+          <button type="button" onClick={() => changeZoom(ZOOM_STEP)} disabled={zoom >= ZOOM_MAX} aria-label="Perbesar">
+            +
+          </button>
+          <span className="sx-sep" />
+          <button
+            type="button"
+            title="Pintasan: Ctrl+Z urungkan · Ctrl+Shift+Z ulangi · Ctrl+D duplikat · Delete hapus · panah geser (Shift = 10 px) · Esc batal pilih"
+            aria-label="Bantuan pintasan"
+          >
+            ⌘
+          </button>
+        </div>
+      )}
     </main>
   );
 }

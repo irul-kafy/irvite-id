@@ -16,6 +16,15 @@ import { StudioRiwayatPanel } from '../studio-riwayat-panel';
 import { StudioTopBar, type StudioSaveStatus } from './studio-top-bar';
 import { DEFAULT_RAIL_TAB, StudioPanel, StudioRail, type StudioRailTab } from './studio-rail';
 import { StudioStage } from './studio-stage';
+import { MobileBottomBar, type MobileNavItem } from './mobile-bottom-bar';
+import { MobileBottomSheet } from './mobile-bottom-sheet';
+import { MobileMoreSheet } from './mobile-more-sheet';
+import { MobileSelectionBar } from './mobile-selection-bar';
+import {
+  resolveMobileBackAction,
+  type MobileSheetKind,
+  type MobileSheetSnap,
+} from '../../utils/mobile-studio';
 import { DataPanel, GayaPanel, StudioRightPanel, blockLabel, type StudioRightTab } from './studio-panels';
 import { PanelLayers } from './panel-layers';
 import { layersPanelBlock } from '../../utils/layer-order';
@@ -171,6 +180,57 @@ export function StudioShell({
   const [blockTab, setBlockTab] = useState<BlockInspectorTab>('latar');
   const [elementTab, setElementTab] = useState<ElementInspectorTab>('isi');
   const [rightTab, setRightTab] = useState<StudioRightTab>('inspector');
+  const isDesktop = useMediaQuery(INSPECTOR_MIN_WIDTH_QUERY);
+  const isMobile = !isDesktop;
+  const [mobileSheet, setMobileSheet] = useState<MobileSheetKind>(null);
+  const [mobileSheetSnap, setMobileSheetSnap] = useState<MobileSheetSnap>('half');
+  const [mobilePreviewFullscreen, setMobilePreviewFullscreen] = useState(false);
+  const [mobileMultiSelect, setMobileMultiSelect] = useState(false);
+  const mobileMultiSelectRef = useRef(false);
+  useEffect(() => {
+    mobileMultiSelectRef.current = mobileMultiSelect;
+  }, [mobileMultiSelect]);
+  const mobileBackPushedRef = useRef(false);
+
+  const openMobileSheet = useCallback((kind: Exclude<MobileSheetKind, null>, snap: MobileSheetSnap = 'half') => {
+    setMobileSheet(kind);
+    setMobileSheetSnap(snap);
+  }, []);
+
+  const closeMobileOverlays = useCallback(() => {
+    setMobilePreviewFullscreen(false);
+    setMobileSheet(null);
+  }, []);
+
+  // Push a history entry while a mobile sheet or fullscreen preview is open so Back closes it first.
+  useEffect(() => {
+    if (!isMobile) {
+      mobileBackPushedRef.current = false;
+      return;
+    }
+    const overlayOpen = mobilePreviewFullscreen || mobileSheet !== null || mobileMultiSelect;
+    if (overlayOpen && !mobileBackPushedRef.current) {
+      window.history.pushState({ irviteStudioOverlay: true }, '');
+      mobileBackPushedRef.current = true;
+    }
+  }, [isMobile, mobilePreviewFullscreen, mobileSheet, mobileMultiSelect]);
+
+  useEffect(() => {
+    if (!isMobile) return;
+    const onPopState = () => {
+      mobileBackPushedRef.current = false;
+      const action = resolveMobileBackAction({
+        previewFullscreen: mobilePreviewFullscreen,
+        sheet: mobileSheet,
+        multiSelectMode: mobileMultiSelect,
+      });
+      if (action === 'closePreview') setMobilePreviewFullscreen(false);
+      else if (action === 'closeSheet') setMobileSheet(null);
+      else if (action === 'exitMultiSelect') setMobileMultiSelect(false);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [isMobile, mobilePreviewFullscreen, mobileSheet, mobileMultiSelect]);
 
   const revealThemeCode = useCallback(() => {
     setMenuOpen(true);
@@ -308,6 +368,43 @@ export function StudioShell({
     dispatch(action);
   };
 
+  const copySelection = useCallback(() => {
+    const sel = selectionRef.current;
+    const blk = (configRef.current.blocks ?? []).find((b) => b.id === sel.selectedBlockId);
+    const toCopy = blk ? blk.elements.filter((el) => sel.selectedElementIds.includes(el.id)) : [];
+    if (toCopy.length > 0) {
+      const n = copyElementsToSession(toCopy, undefined, clipboardScope);
+      pasteCountRef.current = 0;
+      if (n > 0) showToast(`${n} elemen disalin.`);
+    }
+  }, [clipboardScope, showToast]);
+
+  const pasteSelection = useCallback(() => {
+    const stored = readClipboardFromSession();
+    if (stored.elements.length === 0) return;
+    const crossTemplate = stored.sourceTemplateId !== clipboardScope;
+    pasteCountRef.current += 1;
+    const prepared = preparePaste(stored.elements, configRef.current, {
+      offsetPx: 16 * pasteCountRef.current,
+      crossTemplate,
+    });
+    const plan = planStudioPaste(configRef.current, selectionRef.current.selectedBlockId, prepared);
+    if (plan.placements.length > 0) {
+      let totalAdded = 0;
+      for (const group of plan.placements) {
+        const { addedIds } = pasteResult(configRef.current, selectionRef.current.selectedBlockId, group.elements, group.blockId);
+        if (addedIds.length > 0) {
+          dispatch({ type: 'pasteElements', elements: group.elements, blockId: group.blockId });
+          totalAdded += addedIds.length;
+        }
+      }
+      if (totalAdded > 0) showToast(`${totalAdded} elemen ditempel.${plan.toastSuffix}`);
+      else showToast('Bagian sudah penuh, elemen tidak bisa ditempel.', 'error');
+    } else {
+      showToast(plan.errorMessage ?? 'Bagian sudah penuh, elemen tidak bisa ditempel.', 'error');
+    }
+  }, [clipboardScope, showToast]);
+
   // ── Keyboard shortcuts ──
   // One handler for keys pressed in the studio and keys forwarded by the preview iframe
   // (a canvas click moves keyboard focus into the cross-origin iframe).
@@ -323,9 +420,7 @@ export function StudioShell({
       const toCopy = blk ? blk.elements.filter((el) => sel.selectedElementIds.includes(el.id)) : [];
       if (toCopy.length > 0) {
         preventDefault();
-        const n = copyElementsToSession(toCopy, undefined, clipboardScope);
-        pasteCountRef.current = 0;
-        if (n > 0) showToast(`${n} elemen disalin.`);
+        copySelection();
       }
       return;
     }
@@ -333,28 +428,7 @@ export function StudioShell({
       const stored = readClipboardFromSession();
       if (stored.elements.length === 0) return;
       preventDefault();
-      // Unknown source (older clipboard) counts as another template: never rebind assets blindly.
-      const crossTemplate = stored.sourceTemplateId !== clipboardScope;
-      pasteCountRef.current += 1;
-      const prepared = preparePaste(stored.elements, configRef.current, {
-        offsetPx: 16 * pasteCountRef.current,
-        crossTemplate,
-      });
-      const plan = planStudioPaste(configRef.current, selectionRef.current.selectedBlockId, prepared);
-      if (plan.placements.length > 0) {
-        let totalAdded = 0;
-        for (const group of plan.placements) {
-          const { addedIds } = pasteResult(configRef.current, selectionRef.current.selectedBlockId, group.elements, group.blockId);
-          if (addedIds.length > 0) {
-            dispatch({ type: 'pasteElements', elements: group.elements, blockId: group.blockId });
-            totalAdded += addedIds.length;
-          }
-        }
-        if (totalAdded > 0) showToast(`${totalAdded} elemen ditempel.${plan.toastSuffix}`);
-        else showToast('Bagian sudah penuh, elemen tidak bisa ditempel.', 'error');
-      } else {
-        showToast(plan.errorMessage ?? 'Bagian sudah penuh, elemen tidak bisa ditempel.', 'error');
-      }
+      pasteSelection();
       return;
     }
     const action = shortcutToAction(ev);
@@ -409,13 +483,15 @@ export function StudioShell({
       const seeded: Partial<CanvasElement> = kind === 'navMenu' ? { navItems: seedNavItems(config) } : {};
       const element = { ...createElementPreset(kind, config.theme), ...seeded, ...extra };
       dispatch({ type: 'addElement', element, blockId: targetId });
+      if (isMobile) setMobileSheet(null);
       return;
     }
     const target = preferredBlockId ? (config.blocks ?? []).find((b) => b.id === preferredBlockId) : addTargetBlock();
     if (!target) return;
     const element = { ...createElementPreset(kind, config.theme), ...withOrnamentOrder(kind, ornamentOrdersRef.current), ...extra };
     dispatch({ type: 'addElement', element, blockId: target.id });
-  }, [addTargetBlock, showToast]);
+    if (isMobile) setMobileSheet(null);
+  }, [addTargetBlock, isMobile, showToast]);
 
   /** Hiasan picker: a built-in library ornament, centred in the target block. */
   const addLibraryOrnament = useCallback((key: string) => {
@@ -423,7 +499,8 @@ export function StudioShell({
     if (!target) return;
     const element = createLibraryOrnamentElement(key, target);
     dispatch({ type: 'addElement', element, blockId: target.id });
-  }, [addTargetBlock]);
+    if (isMobile) setMobileSheet(null);
+  }, [addTargetBlock, isMobile]);
 
   const addDropped = (item: PendingDropItem) => {
     if (item.kind === 'photo') addPreset('photo', photoElementFromAsset(item.order, item.size));
@@ -475,12 +552,12 @@ export function StudioShell({
       if (layerId) {
         const owner = findBlockOfElement(configRef.current, layerId);
         if (!owner) return;
-        if (opts?.shiftKey) {
+        if (opts?.shiftKey || mobileMultiSelectRef.current) {
           dispatch({
             type: 'toggleSelectElement',
             blockId: owner.id,
             elementId: layerId,
-            memberOnly: opts.memberOnly,
+            memberOnly: opts?.memberOnly,
           });
         } else {
           dispatch({
@@ -683,7 +760,11 @@ export function StudioShell({
   const inspectorVisible = useMediaQuery(INSPECTOR_MIN_WIDTH_QUERY);
   // Only an explicitly selected block, with its inspector visible on Latar, takes a photo as background.
   const pickForBackground =
-    inspectorVisible && rightTab === 'inspector' && selectedBlock !== null && !selectedElement && blockTab === 'latar';
+    (inspectorVisible || (isMobile && railTab === 'aset')) &&
+    rightTab === 'inspector' &&
+    selectedBlock !== null &&
+    !selectedElement &&
+    blockTab === 'latar';
 
   // Only the explicit "Ganti foto" arms replace mode; otherwise Aset clicks add photos.
   useEffect(() => {
@@ -905,8 +986,97 @@ export function StudioShell({
       break;
   }
 
+  const handleMobileNavSelect = (item: MobileNavItem) => {
+    if (item === 'more') {
+      if (mobileSheet === 'more') setMobileSheet(null);
+      else openMobileSheet('more', 'half');
+      return;
+    }
+    if (mobileSheet === 'rail' && railTab === item) {
+      setMobileSheet(null);
+      return;
+    }
+    setRailTab(item);
+    openMobileSheet('rail', item === 'data' ? 'full' : 'half');
+  };
+
+  const mobileSheetTitle =
+    mobileSheet === 'more'
+      ? 'Lainnya'
+      : mobileSheet === 'layers'
+        ? `Lapisan (${activeLayersBlock?.elements.length ?? 0})`
+        : mobileSheet === 'inspector'
+          ? selectedElement
+            ? 'Edit elemen'
+            : 'Edit bagian'
+          : ({
+              persiapan: 'Persiapan',
+              bagian: 'Bagian',
+              tambah: 'Tambah elemen',
+              aset: 'Aset',
+              gaya: 'Gaya',
+              data: 'Data',
+              riwayat: 'Riwayat',
+            } as const)[railTab];
+
+  const mobileInspectorNode =
+    selectedBlock && selectedElement ? (
+      <BlocksElementInspector
+        block={selectedBlock}
+        blockLabel={blockLabel(selectedBlock)}
+        element={selectedElement}
+        tab={elementTab}
+        onTabChange={setElementTab}
+        dispatch={dispatchStudio}
+        images={imageAssets.images}
+        videos={videoAssets.videos}
+        uploading={imageAssets.uploading}
+        onUploadImage={imageAssets.uploadImage}
+        onPhotoReplaced={() => persistence.showToast('Foto diganti.')}
+        layoutLocked={layoutLocked}
+        config={snapshot.config}
+        elementExists={(blockId, elementId) =>
+          Boolean(configRef.current.blocks?.find((b) => b.id === blockId)?.elements.some((e) => e.id === elementId))
+        }
+      />
+    ) : inspectorBlock ? (
+      <BlockInspector
+        block={inspectorBlock}
+        config={snapshot.config}
+        tab={blockTab}
+        onTabChange={setBlockTab}
+        dispatch={dispatch}
+        images={imageAssets.images}
+        videos={videoAssets.videos}
+        uploading={imageAssets.uploading}
+        onUploadImage={imageAssets.uploadImage}
+        onOpenAssets={() => {
+          setRailTab('aset');
+          if (isMobile) openMobileSheet('rail', 'half');
+        }}
+      />
+    ) : (
+      <div className="sx-hint">Ketuk bagian atau elemen di kanvas untuk mengaturnya.</div>
+    );
+
+  const mobileLayersNode = (
+    <PanelLayers
+      block={activeLayersBlock}
+      selectedElementIds={selectedElementIds}
+      images={imageAssets.images}
+      ornaments={imageAssets.ornaments}
+      measuredHeights={measuredHeights}
+      invitationOrigin={invitationOrigin}
+      ornamentColor={snapshot.config.theme.secondaryColor || snapshot.config.theme.primaryColor}
+      eventDetailsOptional={eventDetailsOptional(snapshot.config)}
+      dispatch={dispatch}
+    />
+  );
+
+  const hasClipboard = isMobile && typeof window !== 'undefined' && readClipboardFromSession().elements.length > 0;
+
   return (
-    <div className="sx-studio">
+    <div className={`sx-studio${isMobile ? ' sx-studio--mobile' : ''}${mobilePreviewFullscreen ? ' sx-studio--mpreview' : ''}`}>
       <StudioTopBar
         mode={mode}
         templateId={templateId}
@@ -942,13 +1112,23 @@ export function StudioShell({
         menuOpen={menuOpen}
         onMenuOpenChange={setMenuOpen}
         validationErrors={validationErrors}
+        isMobile={isMobile}
+        previewFullscreen={mobilePreviewFullscreen}
+        onTogglePreviewFullscreen={() => {
+          setMobilePreviewFullscreen((on) => {
+            if (!on) setMobileSheet(null);
+            return !on;
+          });
+        }}
       />
 
       <div className={`sx-body${dataPanel && railTab === 'data' ? ' sx-body--form' : ''}`}>
-        <StudioRail active={railTab} onChange={setRailTab} />
-        <StudioPanel tab={railTab} forEvent={Boolean(event)} dataPanel={dataPanel}>
-          {panelBody}
-        </StudioPanel>
+        {!isMobile && <StudioRail active={railTab} onChange={setRailTab} />}
+        {!isMobile && (
+          <StudioPanel tab={railTab} forEvent={Boolean(event)} dataPanel={dataPanel}>
+            {panelBody}
+          </StudioPanel>
+        )}
 
         <div className="sx-stage-col">
           {showLegacyBanner && (
@@ -958,7 +1138,12 @@ export function StudioShell({
           )}
           {tryMode && (
             <div className="sx-banner sx-banner--try" role="status">
-              Mode coba: klik elemen untuk menjalankan aksinya.
+              Mode coba: {isMobile ? 'ketuk' : 'klik'} elemen untuk menjalankan aksinya.
+            </div>
+          )}
+          {mobileMultiSelect && isMobile && !tryMode && (
+            <div className="sx-banner sx-banner--try" role="status">
+              Mode pilih banyak: ketuk beberapa elemen di kanvas.
             </div>
           )}
           {persistence.errorMessage && (
@@ -980,12 +1165,16 @@ export function StudioShell({
             selectedBlockId={selectedBlockId}
             selectedBlockLabel={selectedBlock ? blockLabel(selectedBlock) : null}
             onSelectBlock={handleSelectBlockFromRail}
-            onAddBlock={() => setRailTab('bagian')}
+            onAddBlock={() => {
+              setRailTab('bagian');
+              if (isMobile) openMobileSheet('rail', 'half');
+            }}
             dropActive={dragKind !== null || assetDragging}
             onDropAt={handleDropAt}
+            isMobile={isMobile}
             previewOverlay={previewOverlay}
             renderFrameOverlay={({ scale, offset, frame }) =>
-              !tryMode && selectedBlock && selectedElement && !dragKind && !assetDragging && elementRect?.elementId === selectedElement.id ? (
+              !isMobile && !tryMode && selectedBlock && selectedElement && !dragKind && !assetDragging && elementRect?.elementId === selectedElement.id ? (
                 <SelectionToolbar
                   blockId={selectedBlock.id}
                   element={selectedElement}
@@ -1010,66 +1199,149 @@ export function StudioShell({
           />
         </div>
 
-        <StudioRightPanel
-          activeTab={rightTab}
-          onTabChange={setRightTab}
-          hasSelectedElement={Boolean(selectedBlock && selectedElement)}
-          layerCount={activeLayersBlock?.elements.length ?? 0}
-          layersView={
-            <PanelLayers
-              block={activeLayersBlock}
-              selectedElementIds={selectedElementIds}
-              images={imageAssets.images}
-              ornaments={imageAssets.ornaments}
-              measuredHeights={measuredHeights}
-              invitationOrigin={invitationOrigin}
-              ornamentColor={snapshot.config.theme.secondaryColor || snapshot.config.theme.primaryColor}
-              eventDetailsOptional={eventDetailsOptional(snapshot.config)}
-              dispatch={dispatch}
-            />
-          }
-        >
-          {selectedBlock && selectedElement ? (
-            <BlocksElementInspector
-              block={selectedBlock}
-              blockLabel={blockLabel(selectedBlock)}
-              element={selectedElement}
-              tab={elementTab}
-              onTabChange={setElementTab}
-              dispatch={dispatchStudio}
-              images={imageAssets.images}
-              videos={videoAssets.videos}
-              uploading={imageAssets.uploading}
-              onUploadImage={imageAssets.uploadImage}
-              onPhotoReplaced={() => persistence.showToast('Foto diganti.')}
-              layoutLocked={layoutLocked}
-              config={snapshot.config}
-              elementExists={(blockId, elementId) =>
-                Boolean(configRef.current.blocks?.find((b) => b.id === blockId)?.elements.some((e) => e.id === elementId))
-              }
-            />
-          ) : inspectorBlock ? (
-            <BlockInspector
-              block={inspectorBlock}
-              config={snapshot.config}
-              tab={blockTab}
-              onTabChange={setBlockTab}
-              dispatch={dispatch}
-              images={imageAssets.images}
-              videos={videoAssets.videos}
-              uploading={imageAssets.uploading}
-              onUploadImage={imageAssets.uploadImage}
-              onOpenAssets={() => setRailTab('aset')}
-            />
-          ) : (
-            <aside className="sx-insp" aria-label="Pengaturan">
-              <div className="sx-insp__b">
-                <div className="sx-hint">Klik bagian atau elemen di HP untuk mengaturnya.</div>
-              </div>
-            </aside>
-          )}
-        </StudioRightPanel>
+        {!isMobile && (
+          <StudioRightPanel
+            activeTab={rightTab}
+            onTabChange={setRightTab}
+            hasSelectedElement={Boolean(selectedBlock && selectedElement)}
+            layerCount={activeLayersBlock?.elements.length ?? 0}
+            layersView={mobileLayersNode}
+          >
+            {mobileInspectorNode}
+          </StudioRightPanel>
+        )}
       </div>
+
+      {isMobile && !mobilePreviewFullscreen && (
+        <>
+          {!tryMode && selectedBlock && (
+            <MobileSelectionBar
+              blockId={selectedBlock.id}
+              element={selectedElement}
+              elements={selectedElements}
+              blockHeight={selectedBlock.height.mode === 'auto' ? null : designHeightOfBlock(selectedBlock)}
+              layoutLocked={layoutLocked}
+              measuredHeights={measuredHeights}
+              theme={snapshot.config.theme}
+              multiSelectMode={mobileMultiSelect}
+              eventDetailsOptional={eventDetailsOptional(snapshot.config)}
+              canPaste={hasClipboard}
+              dispatch={dispatchStudio}
+              onEdit={() => {
+                setElementTab('isi');
+                openMobileSheet('inspector', 'half');
+              }}
+              onReplacePhoto={
+                selectedElement?.kind === 'photoFrame'
+                  ? () => {
+                      setReplaceTargetId(selectedElement.id);
+                      setRailTab('aset');
+                      openMobileSheet('rail', 'half');
+                    }
+                  : undefined
+              }
+              onCopyToClipboard={copySelection}
+              onPaste={pasteSelection}
+              onToggleMultiSelect={() => setMobileMultiSelect((v) => !v)}
+              onExitMultiSelect={() => {
+                setMobileMultiSelect(false);
+                if (selectedBlockId) dispatch({ type: 'selectBlock', blockId: selectedBlockId });
+              }}
+            />
+          )}
+
+          <MobileBottomSheet
+            open={mobileSheet !== null}
+            title={mobileSheetTitle}
+            snap={mobileSheetSnap}
+            onSnapChange={setMobileSheetSnap}
+            onClose={closeMobileOverlays}
+          >
+            {mobileSheet === 'rail' ? (
+              <>
+                {dataPanel && <div hidden={railTab !== 'data'}>{dataPanel}</div>}
+                {panelBody}
+              </>
+            ) : mobileSheet === 'inspector' ? (
+              mobileInspectorNode
+            ) : mobileSheet === 'layers' ? (
+              mobileLayersNode
+            ) : mobileSheet === 'more' ? (
+              <MobileMoreSheet
+                mode={mode}
+                forEvent={Boolean(event)}
+                layerCount={activeLayersBlock?.elements.length ?? 0}
+                focus={focus}
+                device={device}
+                layoutLocked={layoutLocked}
+                tryMode={tryMode}
+                canTryMode={snapshot.config.renderRevision === 2}
+                multiSelectMode={mobileMultiSelect}
+                saving={persistence.saving}
+                validationErrors={validationErrors}
+                themeCode={persistence.newThemeCode}
+                onThemeCodeChange={persistence.setNewThemeCode}
+                onOpenPersiapan={() => {
+                  setRailTab('persiapan');
+                  openMobileSheet('rail', 'half');
+                }}
+                onOpenLayers={() => openMobileSheet('layers', 'half')}
+                onOpenHistory={() => {
+                  setRailTab('riwayat');
+                  openMobileSheet('rail', 'half');
+                }}
+                onFocusChange={(f) => {
+                  handleFocusChange(f);
+                  setMobileSheet(null);
+                }}
+                onDeviceChange={(d) => {
+                  dispatch({ type: 'setDevice', device: d });
+                  setMobileSheet(null);
+                }}
+                onReplay={() => {
+                  setReplayNonce((n) => n + 1);
+                  setMobileSheet(null);
+                }}
+                onToggleTryMode={
+                  snapshot.config.renderRevision === 2
+                    ? () => {
+                        setTryMode((on) => !on);
+                        setMobileSheet(null);
+                      }
+                    : undefined
+                }
+                onToggleLayoutLock={() => dispatch({ type: 'toggleLayoutLock' })}
+                onToggleMultiSelect={() => {
+                  setMobileMultiSelect((v) => !v);
+                  setMobileSheet(null);
+                }}
+                onSaveDraft={() => {
+                  setMobileSheet(null);
+                  void persistence.handleSave(false);
+                }}
+                onDuplicate={() => {
+                  setMobileSheet(null);
+                  void persistence.handleDuplicate();
+                }}
+                onSwitchToImport={
+                  onSwitchToImport
+                    ? () => {
+                        setMobileSheet(null);
+                        onSwitchToImport();
+                      }
+                    : undefined
+                }
+              />
+            ) : null}
+          </MobileBottomSheet>
+
+          <MobileBottomBar
+            activeSheet={mobileSheet}
+            activeRailTab={railTab}
+            onSelect={handleMobileNavSelect}
+          />
+        </>
+      )}
 
       {persistence.toastMessage && (
         <div className={`studio-toast studio-toast--${persistence.toastMessage.type}`} role="status">
