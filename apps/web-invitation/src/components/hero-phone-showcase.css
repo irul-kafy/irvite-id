@@ -4,7 +4,7 @@
   position: relative;
   width: 500px;
   max-width: 100%;
-  min-height: 580px;
+  min-height: 560px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -576,13 +576,13 @@
 .hero-phone-trio {
   width: 600px;
   max-width: 100%;
-  min-height: 600px;
+  min-height: 566px;
 }
 
 .irv-trio-stage {
   position: relative;
   width: 100%;
-  height: 600px;
+  height: 566px;
   display: flex;
   align-items: center;
   justify-content: center;
