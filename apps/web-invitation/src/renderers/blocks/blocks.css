@@ -136,6 +136,25 @@
   cursor: crosshair;
 }
 
+/* Touch hit targets (44×44 px invisible zone) & outward handles for tiny elements (Tahap 4c). */
+@media (pointer: coarse) {
+  .gt-blk-handle::after {
+    content: '';
+    position: absolute;
+    inset: -17px;
+  }
+}
+
+.gt-free-el--small-handles .gt-blk-handle--nw { left: -10px; top: -10px; }
+.gt-free-el--small-handles .gt-blk-handle--n { left: 50%; top: -10px; }
+.gt-free-el--small-handles .gt-blk-handle--ne { left: calc(100% + 10px); top: -10px; }
+.gt-free-el--small-handles .gt-blk-handle--e { left: calc(100% + 10px); top: 50%; }
+.gt-free-el--small-handles .gt-blk-handle--se { left: calc(100% + 10px); top: calc(100% + 10px); }
+.gt-free-el--small-handles .gt-blk-handle--s { left: 50%; top: calc(100% + 10px); }
+.gt-free-el--small-handles .gt-blk-handle--sw { left: -10px; top: calc(100% + 10px); }
+.gt-free-el--small-handles .gt-blk-handle--w { left: -10px; top: 50%; }
+.gt-free-el--small-handles .gt-blk-handle--rotate { top: -32px; }
+
 /* ---- Fase C1: snap guides, marquee selection, group highlight & OOB warning ---- */
 .gt-block__guides {
   position: absolute;

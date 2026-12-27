@@ -312,7 +312,7 @@ function BlockView({
         : [];
 
   const handleSectionPointerDown = (e: React.PointerEvent<HTMLElement>) => {
-    if (!isPreview || !onMultiSelect || e.button !== 0) return;
+    if (!isPreview || !onMultiSelect || e.button !== 0 || e.pointerType === 'touch') return;
     // A marquee that ended outside the section leaves no click to consume the flag.
     suppressClickRef.current = false;
     if (e.target instanceof Element && e.target.closest('[data-element-id]')) return;
