@@ -31,6 +31,8 @@ describe('client/events routes', () => {
   const record = jest.fn();
   const saveContent = jest.fn();
   const previewTemplateChange = jest.fn().mockResolvedValue({});
+  const changeTemplate = jest.fn().mockResolvedValue(undefined);
+  const resolveOwnerPreview = jest.fn().mockResolvedValue({});
   const activate = jest.fn().mockResolvedValue({});
   const media = {
     create: jest.fn().mockResolvedValue({ id: MEDIA }),
@@ -55,11 +57,12 @@ describe('client/events routes', () => {
       controllers: [ClientEventsController, ClientEventMediaController],
       providers: [
         provide(ClientEventsService, { list }),
-        provide(EventsService, { createClientInvitation }),
+        provide(EventsService, { createClientInvitation, resolveOwnerPreview }),
         provide(ClientEventPortalService, {}),
         provide(ClientEventEditorService, {
           saveContent,
           previewTemplateChange,
+          changeTemplate,
         }),
         provide(ClientEventActivationService, { activate }),
         provide(MediaService, media),
@@ -224,5 +227,53 @@ describe('client/events routes', () => {
         eventDate: '2027-07-07',
       })
       .expect(400);
+  });
+
+  it('accepts templateId for creating, comparing, switching, and previewing Studio templates', async () => {
+    const STUDIO_TPL = '33333333-3333-4333-8333-333333333333';
+    createClientInvitation.mockClear();
+    previewTemplateChange.mockClear();
+    changeTemplate.mockClear();
+    resolveOwnerPreview.mockClear();
+
+    await send('post', '')
+      .send({
+        templateId: STUDIO_TPL,
+        partnerOneName: 'Siti',
+        partnerTwoName: 'Budi',
+        eventDate: '2027-07-07',
+      })
+      .expect(201);
+    expect(createClientInvitation).toHaveBeenCalledWith(
+      expect.objectContaining({ templateId: STUDIO_TPL }),
+      'client-1',
+    );
+
+    await send(
+      'get',
+      `/${EVENT}/template-change?templateId=${STUDIO_TPL}`,
+    ).expect(200);
+    expect(previewTemplateChange).toHaveBeenCalledWith(client, EVENT, {
+      themeCode: undefined,
+      templateId: STUDIO_TPL,
+    });
+
+    await request(app.getHttpServer() as App)
+      .put(`/api/v1/client/events/${EVENT}/template`)
+      .set('Authorization', 'Bearer good')
+      .send({ templateId: STUDIO_TPL })
+      .expect(204);
+    expect(changeTemplate).toHaveBeenCalledWith(client, EVENT, {
+      themeCode: undefined,
+      templateId: STUDIO_TPL,
+    });
+
+    await send('get', `/${EVENT}/preview?templateId=${STUDIO_TPL}`).expect(200);
+    expect(resolveOwnerPreview).toHaveBeenCalledWith(
+      EVENT,
+      'client-1',
+      STUDIO_TPL,
+    );
+    await send('get', `/${EVENT}/preview?templateId=not-a-uuid`).expect(400);
   });
 });

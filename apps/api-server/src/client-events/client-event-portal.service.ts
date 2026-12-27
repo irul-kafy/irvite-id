@@ -103,6 +103,7 @@ export class ClientEventPortalService {
       activeUntil: event.activeUntil,
       locationDetails: event.locationDetails,
       template: event.template && {
+        id: event.templateId,
         name: event.template.name,
         themeCode: event.template.themeCode,
         previewImageUrl: event.template.previewImageUrl ?? null,

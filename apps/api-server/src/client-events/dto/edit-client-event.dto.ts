@@ -9,6 +9,7 @@ import {
   IsString,
   IsUUID,
   MaxLength,
+  ValidateIf,
 } from 'class-validator';
 
 export class SaveContentGroupDto {
@@ -35,10 +36,15 @@ export class ChangeSlugDto {
 }
 
 export class ChangeTemplateDto {
+  @ValidateIf((o: ChangeTemplateDto) => !o.templateId)
   @IsString()
   @IsNotEmpty()
   @MaxLength(80)
-  themeCode: string;
+  themeCode?: string;
+
+  @ValidateIf((o: ChangeTemplateDto) => !o.themeCode)
+  @IsUUID()
+  templateId?: string;
 }
 
 export class OrderMediaDto {

@@ -7,6 +7,7 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
   ValidateIf,
 } from 'class-validator';
@@ -21,7 +22,13 @@ export class CreateClientEventDto {
   @IsIn(['catalog', 'blank'])
   startMode?: 'catalog' | 'blank';
 
-  @ValidateIf((o: CreateClientEventDto) => o.startMode !== 'blank')
+  @IsOptional()
+  @IsUUID()
+  templateId?: string;
+
+  @ValidateIf(
+    (o: CreateClientEventDto) => o.startMode !== 'blank' && !o.templateId,
+  )
   @IsString()
   @IsNotEmpty()
   @MaxLength(80)

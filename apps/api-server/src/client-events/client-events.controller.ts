@@ -69,6 +69,7 @@ export class ClientEventsController {
       {
         startMode: dto.startMode ?? 'catalog',
         ...(dto.themeCode ? { themeCode: dto.themeCode } : {}),
+        ...(dto.templateId ? { templateId: dto.templateId } : {}),
       },
     );
     return created;
@@ -90,8 +91,10 @@ export class ClientEventsController {
   preview(
     @CurrentClient() client: ClientSession,
     @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Query('templateId', new ParseUUIDPipe({ optional: true }))
+    templateId?: string,
   ) {
-    return this.events.resolveOwnerPreview(eventId, client.id);
+    return this.events.resolveOwnerPreview(eventId, client.id, templateId);
   }
 
   @ClientRoute()
@@ -124,7 +127,10 @@ export class ClientEventsController {
     @Param('eventId', ParseUUIDPipe) eventId: string,
     @Query() query: ChangeTemplateDto,
   ) {
-    return this.editor.previewTemplateChange(client, eventId, query.themeCode);
+    return this.editor.previewTemplateChange(client, eventId, {
+      themeCode: query.themeCode,
+      templateId: query.templateId,
+    });
   }
 
   @ClientRoute()
@@ -135,7 +141,10 @@ export class ClientEventsController {
     @Param('eventId', ParseUUIDPipe) eventId: string,
     @Body() dto: ChangeTemplateDto,
   ) {
-    return this.editor.changeTemplate(client, eventId, dto.themeCode);
+    return this.editor.changeTemplate(client, eventId, {
+      themeCode: dto.themeCode,
+      templateId: dto.templateId,
+    });
   }
 
   @ClientRoute()
