@@ -1,16 +1,16 @@
-import type { LocalAssetBlob, StudioAssetItem } from '../../templates/components/studio/use-studio-assets';
-import { AUTOSAVE_ERROR_LABEL, type AutosaveApi } from '../../templates/utils/autosave';
-import { assetKey } from '../../templates/utils/load-stored-assets';
-import { getImportedPreviewSrc } from '../../templates/utils/imported-preview-src';
-import { friendlyPackageError } from '../../templates/utils/package-assets';
-import { createBlankStudioConfig } from '../../templates/utils/studio-initial';
+import type { LocalAssetBlob, StudioAssetItem } from 'studio/components/studio/use-studio-assets';
+import { AUTOSAVE_ERROR_LABEL, type AutosaveApi } from 'studio/utils/autosave';
+import { assetKey } from 'studio/utils/load-stored-assets';
+import { getImportedPreviewSrc } from 'studio/utils/imported-preview-src';
+import { friendlyPackageError } from 'studio/utils/package-assets';
+import { createBlankStudioConfig } from 'studio/utils/studio-initial';
 import {
   VERSION_CONFLICT_MESSAGE,
   isVersionConflict,
   type EditingDraft,
   type EditingSource,
-} from '../../templates/utils/studio-versions';
-import type { TemplateConfigV1 } from '../../templates/utils/template-studio-model';
+} from 'studio/utils/studio-versions';
+import type { TemplateConfigV1 } from 'studio/utils/template-studio-model';
 
 export type DesignLock = 'ARCHIVED' | 'CODED_TEMPLATE';
 

@@ -9,7 +9,7 @@ import {
   validateEditorState,
   type EditorSnapshot,
 } from '../../utils/template-studio-model';
-import { buildTemplatePackageFormData, parsePackageManifest } from '../../utils/template-package';
+import { buildTemplatePackageFormData, parsePackageManifest } from '../../utils/template-package-contract';
 import { TEMPLATE_PUBLISH_STATUS, createPublishOutcome, withPublishStatus } from '../../utils/publish-status';
 import {
   VERSION_CONFLICT_MESSAGE,

@@ -1,7 +1,7 @@
 /** What the studio edits: a catalog template, or the design of one event. */
 export type StudioTarget =
   | { kind: 'template'; templateId?: string }
-  | { kind: 'event'; eventId: string };
+  | { kind: 'event'; eventId: string; apiPrefix?: string };
 
 export interface StudioEndpoints {
   tickets: string;
@@ -24,7 +24,8 @@ export const templateAssetFile = (id: string) => `/api/template-assets/${encodeU
 
 export function studioEndpoints(target: StudioTarget): StudioEndpoints {
   if (target.kind === 'event') {
-    const base = `/api/events/${encodeURIComponent(target.eventId)}/design`;
+    const prefix = (target.apiPrefix ?? '/api/events').replace(/\/+$/, '');
+    const base = `${prefix}/${encodeURIComponent(target.eventId)}/design`;
     return {
       tickets: `${base}/uploads/tickets`,
       assets: `${base}/assets`,

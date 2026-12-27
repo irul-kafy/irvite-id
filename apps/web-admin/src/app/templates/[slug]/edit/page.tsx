@@ -2,9 +2,11 @@
 
 import React, { useEffect, useState, use } from 'react';
 import { useRouter } from 'next/navigation';
-import { StudioShell } from '../../components/studio/studio-shell';
-import { TemplateConfigV1 } from '../../utils/template-studio-model';
-import { pickEditingSource, type EditingSource, type VersionSummary } from '../../utils/studio-versions';
+import { StudioShell } from 'studio';
+import { getCanonicalInvitationOrigin } from '@/utils/url';
+import { ADMIN_FONT_MAP } from '../../utils/admin-fonts';
+import { TemplateConfigV1 } from 'studio/utils/template-studio-model';
+import { pickEditingSource, type EditingSource, type VersionSummary } from 'studio/utils/studio-versions';
 import '../../template-studio.css';
 
 interface EditTemplatePageProps {
@@ -180,6 +182,8 @@ export default function EditTemplatePage({ params }: EditTemplatePageProps) {
       mode="edit"
       templateId={template.id}
       userRole={userRole}
+      previewOrigin={getCanonicalInvitationOrigin()}
+      fontMap={ADMIN_FONT_MAP}
       initialData={{
         name: template.name,
         themeCode: template.themeCode,

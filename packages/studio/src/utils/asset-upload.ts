@@ -1,5 +1,5 @@
 import { put as vercelBlobPut } from '@vercel/blob/client';
-import type { PackageAssetSlot } from './template-package';
+import type { PackageAssetSlot } from './template-package-contract';
 import { friendlyPackageError } from './package-assets';
 import { normalizeTemplateId, studioEndpoints, type StudioEndpoints } from './studio-target';
 

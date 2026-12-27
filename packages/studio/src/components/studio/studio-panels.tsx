@@ -15,6 +15,7 @@ import type { StudioAction } from '../../utils/studio-reducer';
 import { ColorControls } from '../color-controls';
 import { TypographyControls } from '../typography-controls';
 import { PresetSelector } from '../preset-selector';
+import type { StudioFontMap } from '../../utils/studio-fonts';
 
 type Dispatch = (action: StudioAction) => void;
 
@@ -76,7 +77,17 @@ function BufferedField({ id, label, value, placeholder, multiline, maxLength, on
 
 /* ── Gaya: preset, colors, typography ── */
 
-export function GayaPanel({ config, dispatch, disabled }: { config: TemplateConfigV1; dispatch: Dispatch; disabled?: boolean }) {
+export function GayaPanel({
+  config,
+  dispatch,
+  disabled,
+  fontMap,
+}: {
+  config: TemplateConfigV1;
+  dispatch: Dispatch;
+  disabled?: boolean;
+  fontMap?: StudioFontMap;
+}) {
   const [preset, setPreset] = useState<PresetId | null>(null);
   return (
     <div className="studio-drawer-stack">
@@ -87,6 +98,7 @@ export function GayaPanel({ config, dispatch, disabled }: { config: TemplateConf
         <PresetSelector
           selectedPreset={preset}
           disabled={disabled}
+          fontMap={fontMap}
           onSelect={(id) => {
             setPreset(id);
             const p = createPresetConfig(id);
@@ -103,6 +115,7 @@ export function GayaPanel({ config, dispatch, disabled }: { config: TemplateConf
       <TypographyControls
         typography={config.typography}
         disabled={disabled}
+        fontMap={fontMap}
         onChange={(key, value) => dispatch({ type: 'updateConfig', recipe: (c) => updateTypography(c, key, value) })}
       />
     </div>

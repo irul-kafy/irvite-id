@@ -6,7 +6,7 @@ import { fontSizeRange } from '../../utils/text-style';
 import type { AnchorY } from '../../utils/studio-blocks';
 import { blobRevision } from '../../utils/preview-assets';
 import type { ShortcutEvent } from '../../utils/studio-shortcuts';
-import type { PreviewEventData } from '../../../events/utils/load-event-preview-data';
+import type { PreviewEventData } from '../../utils/preview-event-data';
 
 export type PreviewAssetSlot = 'thumbnail' | 'background' | 'ornament' | 'image' | 'music' | 'video' | 'videoPoster';
 

@@ -1,0 +1,29 @@
+{
+  "name": "studio",
+  "version": "1.0.0",
+  "private": true,
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./studio.css": "./src/components/studio/studio.css",
+    "./studio-rail": "./src/components/studio/studio-rail.tsx",
+    "./components/*": "./src/components/*.tsx",
+    "./components/studio/*": "./src/components/studio/*.ts",
+    "./components/studio/tsx/*": "./src/components/studio/*.tsx",
+    "./utils/*": "./src/utils/*.ts"
+  },
+  "scripts": {
+    "test": "tsx --test --test-concurrency=2 \"src/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@vercel/blob": "^3.0.1",
+    "heic-to": "^1.6.7"
+  },
+  "peerDependencies": {
+    "next": "^16.4.3",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}

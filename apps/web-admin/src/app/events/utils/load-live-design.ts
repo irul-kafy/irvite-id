@@ -1,8 +1,8 @@
-import type { PreviewBridgeAsset } from '../../templates/components/studio/use-preview-bridge';
-import { loadStoredAssets } from '../../templates/utils/load-stored-assets';
-import { selectPreviewAssets } from '../../templates/utils/preview-assets';
-import { studioEndpoints, templateAssetFile } from '../../templates/utils/studio-target';
-import { createEditorSnapshot, type EditorSnapshot } from '../../templates/utils/template-studio-model';
+import type { PreviewBridgeAsset } from 'studio/components/studio/use-preview-bridge';
+import { loadStoredAssets } from 'studio/utils/load-stored-assets';
+import { selectPreviewAssets } from 'studio/utils/preview-assets';
+import { studioEndpoints, templateAssetFile } from 'studio/utils/studio-target';
+import { createEditorSnapshot, type EditorSnapshot } from 'studio/utils/template-studio-model';
 import type { EventDesignView } from './event-design';
 
 export interface LiveDesign {

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, use } from 'react';
 import { useRouter } from 'next/navigation';
-import { FIXED_CATALOG_TEMPLATES } from '@/app/templates/utils/catalog-registry';
+import { FIXED_CATALOG_TEMPLATES } from 'studio/utils/catalog-registry';
 import { getCanonicalPublicEventUrl } from '@/utils/url';
 
 interface TemplateOption {

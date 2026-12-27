@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef } from 'react';
 import type { EditorSnapshot } from '../../utils/template-studio-model';
-import type { PreviewEventData } from '../../../events/utils/load-event-preview-data';
+import type { PreviewEventData } from '../../utils/preview-event-data';
 import { usePreviewBridge, type PreviewBridgeAsset } from './use-preview-bridge';
 
 const NO_SELECTION: string[] = [];

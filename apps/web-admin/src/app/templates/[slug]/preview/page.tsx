@@ -3,10 +3,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { FIXED_CATALOG_TEMPLATES } from '../../utils/catalog-registry';
+import { FIXED_CATALOG_TEMPLATES } from 'studio/utils/catalog-registry';
 import { getCanonicalInvitationOrigin, getTrustedInvitationOrigin } from '../../../../utils/url';
-import { DraftPreviewFrame } from '../../components/studio/draft-preview-frame';
-import { isTemplateId, loadDraftPreview, type DraftPreview } from '../../utils/load-draft-preview';
+import { DraftPreviewFrame } from 'studio';
+import { isTemplateId, loadDraftPreview, type DraftPreview } from 'studio/utils/load-draft-preview';
 
 type ViewportDevice = 'desktop' | 'tablet' | 'mobile';
 

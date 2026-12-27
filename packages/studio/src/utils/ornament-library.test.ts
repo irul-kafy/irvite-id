@@ -15,7 +15,7 @@ import {
 
 const MANIFEST = path.join(
   __dirname,
-  '..', '..', '..', '..', '..', 'web-invitation', 'public', 'ornaments', 'library', 'manifest.json',
+  '..', '..', '..', '..', 'apps', 'web-invitation', 'public', 'ornaments', 'library', 'manifest.json',
 );
 
 test('ORNAMENT_LIBRARY equals web-invitation public/ornaments/library/manifest.json', () => {

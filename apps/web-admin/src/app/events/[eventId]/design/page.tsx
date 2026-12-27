@@ -2,10 +2,12 @@
 
 import React, { use, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { StudioShell } from '../../../templates/components/studio/studio-shell';
+import { StudioShell } from 'studio';
+import { getCanonicalInvitationOrigin } from '@/utils/url';
+import { ADMIN_FONT_MAP } from '../../../templates/utils/admin-fonts';
 import '../../../templates/template-studio.css';
 import { openEventDesign, type OpenedDesign } from '../../utils/open-event-design';
-import { useUnsavedWarning } from '../../../templates/components/studio/use-studio-notices';
+import { useUnsavedWarning } from 'studio/components/studio/use-studio-notices';
 import { EventDataPanel } from './event-data-panel';
 import { useEventDesignPersistence } from './use-event-design-persistence';
 import { useEventPreviewData } from './use-event-preview-data';
@@ -61,6 +63,8 @@ export default function EventDesignPage({ params }: { params: Promise<{ eventId:
   return (
     <StudioShell
       mode="edit"
+      previewOrigin={getCanonicalInvitationOrigin()}
+      fontMap={ADMIN_FONT_MAP}
       event={event}
       previewEvent={previewEvent}
       dataPanel={<EventDataPanel eventId={eventId} detail={detail} onSaved={setContent} onDirtyChange={setDataDirty} />}

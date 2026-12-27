@@ -1,30 +1,30 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { UnauthorizedError, useDraftAutosave } from '../../../templates/components/studio/use-draft-autosave';
-import { useStudioAssets, type StudioAssetSlot } from '../../../templates/components/studio/use-studio-assets';
-import { useStudioNotices, useUnsavedWarning } from '../../../templates/components/studio/use-studio-notices';
+import { UnauthorizedError, useDraftAutosave } from 'studio/components/studio/use-draft-autosave';
+import { useStudioAssets, type StudioAssetSlot } from 'studio/components/studio/use-studio-assets';
+import { useStudioNotices, useUnsavedWarning } from 'studio/components/studio/use-studio-notices';
 import {
   callApi,
   type DesignFiles,
   type StudioPersistence,
   type StudioPersistenceOptions,
-} from '../../../templates/components/studio/use-studio-persistence';
-import { AssetUploadUnauthorizedError, stagedCacheFrom, type StagedUploadCache } from '../../../templates/utils/asset-upload';
-import { decideAutosave, displayAutosaveStatus } from '../../../templates/utils/autosave';
-import { assetKey, markAssetsStored } from '../../../templates/utils/load-stored-assets';
-import { configSizeError, packageAssetTotalError } from '../../../templates/utils/package-assets';
-import { blobRevision } from '../../../templates/utils/preview-assets';
-import { studioEndpoints } from '../../../templates/utils/studio-target';
-import type { EditingSource } from '../../../templates/utils/studio-versions';
+} from 'studio/components/studio/use-studio-persistence';
+import { AssetUploadUnauthorizedError, stagedCacheFrom, type StagedUploadCache } from 'studio/utils/asset-upload';
+import { decideAutosave, displayAutosaveStatus } from 'studio/utils/autosave';
+import { assetKey, markAssetsStored } from 'studio/utils/load-stored-assets';
+import { configSizeError, packageAssetTotalError } from 'studio/utils/package-assets';
+import { blobRevision } from 'studio/utils/preview-assets';
+import { studioEndpoints } from 'studio/utils/studio-target';
+import type { EditingSource } from 'studio/utils/studio-versions';
 import {
   buildTemplatePayload,
   isEditorDirty,
   validateEditorState,
   type EditorSnapshot,
-} from '../../../templates/utils/template-studio-model';
-import { uploadStudioAssets } from '../../../templates/utils/upload-studio-assets';
-import { userFacingError } from '../../../templates/utils/user-facing-error';
+} from 'studio/utils/template-studio-model';
+import { uploadStudioAssets } from 'studio/utils/upload-studio-assets';
+import { userFacingError } from 'studio/utils/user-facing-error';
 import {
   assetListChanged,
   assetListKey,

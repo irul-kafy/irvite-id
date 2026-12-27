@@ -80,6 +80,7 @@ export function buildAdminSecurityHeaders() {
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  transpilePackages: ['studio'],
   experimental: {
     agentUpgrade: 'security',
   },
