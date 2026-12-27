@@ -2354,12 +2354,13 @@
   border-radius: 999px;
 }
 
-.pub-pil__empty {
+.pub-pil .pub-pil__empty {
   width: 100%;
   aspect-ratio: 0.9;
   display: grid;
   place-items: center;
   border-radius: 11px;
+  padding: 0;
   background: linear-gradient(160deg, #19382c 0%, #2a5343 100%);
   color: #f3ede2;
   font-size: 0.78rem;
