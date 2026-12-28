@@ -21,18 +21,19 @@ import { ReportsService } from '../reports/reports.service';
 import { ExportQueryDto } from '../reports/dto/export-query.dto';
 import { parseOrThrowGuestCategory } from '../guests/utils/guest-category';
 import { isOrderQrCheckInEnabled } from '../orders/packages';
-import { CLIENT_ACTOR, eventScope } from '../events/event-access';
+import { CLIENT_ACTOR, eventScope, isReadOnly } from '../events/event-access';
 
 type EventWithStaff = Event & { staffEvents: StaffEvent[] };
 
 export type AttendanceCheckInStatus = 'NOT_CHECKED_IN' | 'PARTIAL' | 'COMPLETE';
+export type ScannerSource = 'STAFF' | 'FAMILY';
 
 export interface SyncOpTransactionMeta {
   id: string;
   eventId: string;
   opType: string;
   deviceId: string | null;
-  scannedById: string;
+  scannedById: string | null;
   clientTimestamp: Date;
 }
 
@@ -292,8 +293,45 @@ export class AttendanceService {
     };
   }
 
+  private async authorizeFamilyScanner(eventId: string, clientId: string) {
+    const event = await this.db.event.findFirst({
+      where: eventScope(eventId, clientId, CLIENT_ACTOR),
+    });
+    if (!event) {
+      throw new NotFoundException('Event not found');
+    }
+    if (isReadOnly(event)) {
+      throw new ForbiddenException(
+        'Acara ini sudah diarsipkan atau masa aktifnya berakhir.',
+      );
+    }
+    if (!event.familyScannerEnabled) {
+      throw new ForbiddenException(
+        'Scanner keluarga belum dibuka atau sudah ditutup oleh admin.',
+      );
+    }
+    return event;
+  }
+
   async resolve(eventId: string, userId: string, _role: Role, code: string) {
     const authorizedEvent = await this.authorizeEvent(eventId, userId);
+    return this.resolveCore(authorizedEvent, code, true);
+  }
+
+  async resolveForClient(eventId: string, clientId: string, code: string) {
+    const authorizedEvent = await this.authorizeFamilyScanner(
+      eventId,
+      clientId,
+    );
+    return this.resolveCore(authorizedEvent, code, false);
+  }
+
+  private async resolveCore(
+    authorizedEvent: Event,
+    code: string,
+    includeStaffIds: boolean,
+  ) {
+    const eventId = authorizedEvent.id;
 
     const invitation = await this.db.invitation.findUnique({
       where: { uniqueCode: code },
@@ -367,7 +405,9 @@ export class AttendanceService {
             id: ci.id,
             scannedPax: ci.scannedPax,
             scannedAt: ci.scannedAt,
-            scannedById: ci.scannedById,
+            scannerSource:
+              (ci as { scannerSource?: string }).scannerSource || 'STAFF',
+            ...(includeStaffIds ? { scannedById: ci.scannedById } : {}),
           }))
         : [],
     };
@@ -382,7 +422,28 @@ export class AttendanceService {
     syncOp?: SyncOpTransactionMeta,
   ) {
     await this.authorizeEvent(eventId, userId);
+    return this.checkInCore(eventId, userId, 'STAFF', code, pax, syncOp);
+  }
 
+  async checkInForClient(
+    eventId: string,
+    clientId: string,
+    code: string,
+    pax: number,
+    syncOp?: SyncOpTransactionMeta,
+  ) {
+    await this.authorizeFamilyScanner(eventId, clientId);
+    return this.checkInCore(eventId, null, 'FAMILY', code, pax, syncOp);
+  }
+
+  private async checkInCore(
+    eventId: string,
+    userId: string | null,
+    scannerSource: ScannerSource,
+    code: string,
+    pax: number,
+    syncOp?: SyncOpTransactionMeta,
+  ) {
     if (pax < 1) {
       throw new BadRequestException('Pax must be at least 1');
     }
@@ -409,6 +470,7 @@ export class AttendanceService {
       invitation.id,
       eventId,
       userId,
+      scannerSource,
       pax,
       maxPax,
       syncOp,
@@ -429,6 +491,7 @@ export class AttendanceService {
         result.remainingPax,
         result.status,
         userId,
+        scannerSource,
       ).catch((err: unknown) => this.warnSheetSyncFailure(err));
     }
 
@@ -451,7 +514,26 @@ export class AttendanceService {
     syncOp?: SyncOpTransactionMeta,
   ) {
     await this.authorizeEvent(eventId, userId);
+    return this.walkInCheckInCore(eventId, userId, 'STAFF', dto, syncOp);
+  }
 
+  async walkInCheckInForClient(
+    eventId: string,
+    clientId: string,
+    dto: WalkInCheckInDto,
+    syncOp?: SyncOpTransactionMeta,
+  ) {
+    await this.authorizeFamilyScanner(eventId, clientId);
+    return this.walkInCheckInCore(eventId, null, 'FAMILY', dto, syncOp);
+  }
+
+  private async walkInCheckInCore(
+    eventId: string,
+    userId: string | null,
+    scannerSource: ScannerSource,
+    dto: WalkInCheckInDto,
+    syncOp?: SyncOpTransactionMeta,
+  ) {
     const cleanName = (dto.name || '').trim();
     if (!cleanName) {
       throw new BadRequestException('Nama tamu dadakan tidak boleh kosong');
@@ -493,6 +575,7 @@ export class AttendanceService {
           invitationId: invitation.id,
           eventId,
           scannedById: userId,
+          scannerSource,
           scannedPax: pax,
           scannedAt: now,
           status: 'VALID',
@@ -503,6 +586,7 @@ export class AttendanceService {
         data: {
           attendanceId: createdAttendance.id,
           scannedById: userId,
+          scannerSource,
           scannedPax: pax,
           scannedAt: now,
         },
@@ -560,6 +644,7 @@ export class AttendanceService {
       0,
       'COMPLETE',
       userId,
+      scannerSource,
     ).catch((err: unknown) => this.warnSheetSyncFailure(err));
 
     return txResult;
@@ -575,7 +660,46 @@ export class AttendanceService {
     syncOp?: SyncOpTransactionMeta,
   ) {
     await this.authorizeEvent(eventId, userId);
+    return this.undoCheckInCore(
+      eventId,
+      userId,
+      'STAFF',
+      code,
+      invitationId,
+      guestId,
+      syncOp,
+    );
+  }
 
+  async undoCheckInForClient(
+    eventId: string,
+    clientId: string,
+    code?: string,
+    invitationId?: string,
+    guestId?: string,
+    syncOp?: SyncOpTransactionMeta,
+  ) {
+    await this.authorizeFamilyScanner(eventId, clientId);
+    return this.undoCheckInCore(
+      eventId,
+      null,
+      'FAMILY',
+      code,
+      invitationId,
+      guestId,
+      syncOp,
+    );
+  }
+
+  private async undoCheckInCore(
+    eventId: string,
+    userId: string | null,
+    scannerSource: ScannerSource,
+    code?: string,
+    invitationId?: string,
+    guestId?: string,
+    syncOp?: SyncOpTransactionMeta,
+  ) {
     let invitation: {
       id: string;
       guest: {
@@ -694,6 +818,9 @@ export class AttendanceService {
               scannedPax: newScannedPax,
               scannedAt: prevLatest.scannedAt,
               scannedById: prevLatest.scannedById,
+              scannerSource:
+                (prevLatest as { scannerSource?: string }).scannerSource ||
+                'STAFF',
             },
           });
           undoRes = {
@@ -757,6 +884,7 @@ export class AttendanceService {
       rollbackResult.remainingPax,
       rollbackResult.status,
       userId,
+      scannerSource,
     ).catch((err: unknown) => this.warnSheetSyncFailure(err));
 
     return {
@@ -774,7 +902,8 @@ export class AttendanceService {
   private async executeAtomicCheckIn(
     invitationId: string,
     eventId: string,
-    userId: string,
+    userId: string | null,
+    scannerSource: ScannerSource,
     pax: number,
     maxPax: number,
     syncOp?: SyncOpTransactionMeta,
@@ -786,6 +915,7 @@ export class AttendanceService {
           invitationId,
           eventId,
           userId,
+          scannerSource,
           pax,
           maxPax,
           syncOp,
@@ -820,7 +950,8 @@ export class AttendanceService {
   private async attemptAtomicCheckIn(
     invitationId: string,
     eventId: string,
-    userId: string,
+    userId: string | null,
+    scannerSource: ScannerSource,
     pax: number,
     maxPax: number,
     syncOp?: SyncOpTransactionMeta,
@@ -839,6 +970,7 @@ export class AttendanceService {
             invitationId,
             eventId,
             scannedById: userId,
+            scannerSource,
             scannedPax: pax,
             scannedAt: now,
             status: 'VALID',
@@ -849,6 +981,7 @@ export class AttendanceService {
           data: {
             attendanceId: created.id,
             scannedById: userId,
+            scannerSource,
             scannedPax: pax,
             scannedAt: now,
           },
@@ -892,6 +1025,7 @@ export class AttendanceService {
         tx,
         existingAttendance,
         userId,
+        scannerSource,
         pax,
         maxPax,
         now,
@@ -919,7 +1053,8 @@ export class AttendanceService {
   private async applyIncrementalCheckIn(
     tx: Prisma.TransactionClient,
     attendance: { id: string; scannedPax: number; scannedAt: Date },
-    userId: string,
+    userId: string | null,
+    scannerSource: ScannerSource,
     pax: number,
     maxPax: number,
     now: Date,
@@ -956,6 +1091,7 @@ export class AttendanceService {
         },
         scannedAt: now,
         scannedById: userId,
+        scannerSource,
       },
     });
 
@@ -995,6 +1131,7 @@ export class AttendanceService {
       data: {
         attendanceId: attendance.id,
         scannedById: userId,
+        scannerSource,
         scannedPax: pax,
         scannedAt: now,
       },
@@ -1094,6 +1231,7 @@ export class AttendanceService {
                   scannedPax: true,
                   scannedAt: true,
                   status: true,
+                  scannerSource: true,
                   staff: { select: { email: true } },
                 },
               },
@@ -1108,6 +1246,7 @@ export class AttendanceService {
           id: true,
           scannedPax: true,
           scannedAt: true,
+          scannerSource: true,
           staff: { select: { email: true } },
           attendance: {
             select: {
@@ -1186,7 +1325,15 @@ export class AttendanceService {
         scannedPax: att?.scannedPax || 0,
         remainingPax: Math.max(0, g.maxPax - (att?.scannedPax || 0)),
         scannedAt: att?.scannedAt ? att.scannedAt.toISOString() : null,
-        scannedBy: att?.staff?.email || null,
+        scannedBy:
+          att?.staff?.email ||
+          ((att as { scannerSource?: string } | undefined)?.scannerSource ===
+          'FAMILY'
+            ? 'Keluarga'
+            : null),
+        scannerSource: att
+          ? (att as { scannerSource?: string }).scannerSource || 'STAFF'
+          : null,
         rsvpStatus: g.invitation?.status || 'PENDING',
         rsvpPax: g.invitation?.rsvpPax || null,
       };
@@ -1209,7 +1356,13 @@ export class AttendanceService {
         scannedPax: a.scannedPax,
         maxPax: guest.maxPax,
         scannedAt: a.scannedAt.toISOString(),
-        scannedBy: a.staff.email,
+        scannerSource:
+          (a as { scannerSource?: string }).scannerSource || 'STAFF',
+        scannedBy:
+          a.staff?.email ||
+          ((a as { scannerSource?: string }).scannerSource === 'FAMILY'
+            ? 'Keluarga'
+            : null),
       };
     });
 
@@ -1508,7 +1661,9 @@ export class AttendanceService {
             remainingPax: Math.max(0, guest.maxPax - att.scannedPax),
             status: att.scannedPax >= guest.maxPax ? 'COMPLETE' : 'PARTIAL',
             scannedAt: att.scannedAt.toISOString(),
-            scannedBy: att.staff?.email || 'Staff Scanner',
+            scannedBy:
+              att.staff?.email ||
+              (att.scannerSource === 'FAMILY' ? 'Keluarga' : 'Staff Scanner'),
             isTest: false,
           };
 
@@ -1552,7 +1707,8 @@ export class AttendanceService {
     maxPax: number,
     remainingPax: number,
     status: AttendanceCheckInStatus,
-    userId: string,
+    userId: string | null,
+    scannerSource: ScannerSource = 'STAFF',
   ) {
     try {
       const event = await this.db.event.findUnique({
@@ -1573,10 +1729,12 @@ export class AttendanceService {
       }
       const webhookUrl = validateGoogleSheetWebhookUrl(rawWebhookUrl);
 
-      const staff = await this.db.user.findUnique({
-        where: { id: userId },
-        select: { email: true },
-      });
+      const staff = userId
+        ? await this.db.user.findUnique({
+            where: { id: userId },
+            select: { email: true },
+          })
+        : null;
 
       const payload = {
         event: 'GUEST_CHECK_IN',
@@ -1591,7 +1749,9 @@ export class AttendanceService {
         remainingPax,
         status,
         scannedAt: new Date().toISOString(),
-        scannedBy: staff?.email || 'Staff Scanner',
+        scannedBy:
+          staff?.email ||
+          (scannerSource === 'FAMILY' ? 'Keluarga' : 'Staff Scanner'),
         isTest: false,
       };
 
@@ -1616,6 +1776,21 @@ export class AttendanceService {
   ): Promise<OfflineSnapshotResponse> {
     void _role;
     const event = await this.authorizeEvent(eventId, userId);
+    return this.buildOfflineSnapshot(event);
+  }
+
+  async getOfflineSnapshotForClient(
+    eventId: string,
+    clientId: string,
+  ): Promise<OfflineSnapshotResponse> {
+    const event = await this.authorizeFamilyScanner(eventId, clientId);
+    return this.buildOfflineSnapshot(event);
+  }
+
+  private async buildOfflineSnapshot(
+    event: Event,
+  ): Promise<OfflineSnapshotResponse> {
+    const eventId = event.id;
 
     const guests = await this.db.guest.findMany({
       where: { eventId },
@@ -1716,6 +1891,26 @@ export class AttendanceService {
     dto: SyncAttendanceBatchDto,
   ) {
     await this.authorizeEvent(eventId, userId);
+    return this.syncAttendanceCore(eventId, userId, 'STAFF', dto, role);
+  }
+
+  async syncAttendanceForClient(
+    eventId: string,
+    clientId: string,
+    dto: SyncAttendanceBatchDto,
+  ) {
+    await this.authorizeFamilyScanner(eventId, clientId);
+    return this.syncAttendanceCore(eventId, null, 'FAMILY', dto);
+  }
+
+  private async syncAttendanceCore(
+    eventId: string,
+    userId: string | null,
+    scannerSource: ScannerSource,
+    dto: SyncAttendanceBatchDto,
+    _role?: Role,
+  ) {
+    void _role;
 
     const results: Array<{
       opId: string;
@@ -1759,10 +1954,10 @@ export class AttendanceService {
           if (!op.code) {
             throw new BadRequestException('Code is required for CHECK_IN');
           }
-          opResultData = await this.checkIn(
+          opResultData = await this.checkInCore(
             eventId,
             userId,
-            role,
+            scannerSource,
             op.code,
             op.pax || 1,
             syncOpMeta,
@@ -1778,10 +1973,10 @@ export class AttendanceService {
           const validatedWalkInCategory = rawWalkInCategory
             ? parseOrThrowGuestCategory(rawWalkInCategory)
             : 'ON_THE_SPOT';
-          opResultData = await this.walkInCheckIn(
+          opResultData = await this.walkInCheckInCore(
             eventId,
             userId,
-            role,
+            scannerSource,
             {
               name: op.walkInData.name,
               pax: op.walkInData.pax || 1,
@@ -1791,10 +1986,10 @@ export class AttendanceService {
             syncOpMeta,
           );
         } else if (op.type === 'UNDO') {
-          opResultData = await this.undoCheckIn(
+          opResultData = await this.undoCheckInCore(
             eventId,
             userId,
-            role,
+            scannerSource,
             op.code,
             op.invitationId,
             op.guestId,

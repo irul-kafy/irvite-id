@@ -145,6 +145,7 @@ export class ReportsService {
                 status: true,
                 scannedPax: true,
                 scannedAt: true,
+                scannerSource: true,
                 staff: {
                   select: {
                     email: true,
@@ -306,7 +307,9 @@ export class ReportsService {
           name: guestName,
           scannedPax: att.scannedPax,
           scannedAt: att.scannedAt,
-          scannedByName: att.staff?.email || 'Staf Pintu',
+          scannedByName:
+            att.staff?.email ||
+            (att.scannerSource === 'FAMILY' ? 'Keluarga' : 'Staf Pintu'),
         });
       }
 

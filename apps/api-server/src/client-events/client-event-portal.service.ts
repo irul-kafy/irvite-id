@@ -46,6 +46,7 @@ export class ClientEventPortalService {
         locationDetails: true,
         templateId: true,
         content: true,
+        familyScannerEnabled: true,
         template: {
           select: {
             name: true,
@@ -110,6 +111,7 @@ export class ClientEventPortalService {
       },
       canOpenStudio:
         !readOnly && (!event.template || event.template.renderer === 'GENERIC'),
+      familyScannerEnabled: Boolean(event.familyScannerEnabled),
       designLive,
       hasDesignDraft: designDraft,
       order: event.order && {

@@ -5,6 +5,7 @@ import {
   Delete,
   Get,
   Header,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -19,6 +20,11 @@ import { seconds, Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { ActivityLogsService } from '../activity-logs/activity-logs.service';
 import { AttendanceService } from '../attendance/attendance.service';
+import { ResolveAttendanceDto } from '../attendance/dto/resolve-attendance.dto';
+import { CheckInDto } from '../attendance/dto/check-in.dto';
+import { WalkInCheckInDto } from '../attendance/dto/walk-in-check-in.dto';
+import { UndoCheckInDto } from '../attendance/dto/undo-check-in.dto';
+import { SyncAttendanceBatchDto } from '../attendance/dto/sync-attendance.dto';
 import {
   ClientRoute,
   CurrentClient,
@@ -296,5 +302,92 @@ export class ClientEventGuestsController {
     @Param('eventId', ParseUUIDPipe) eventId: string,
   ) {
     return this.attendance.getClientLiveAttendance(eventId, client.id);
+  }
+
+  @ClientRoute()
+  @Throttle({ default: { limit: 120, ttl: seconds(60) } })
+  @Post(':eventId/attendance/resolve')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  resolveAttendance(
+    @CurrentClient() client: ClientSession,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Body() dto: ResolveAttendanceDto,
+  ) {
+    return this.attendance.resolveForClient(eventId, client.id, dto.code);
+  }
+
+  @ClientRoute()
+  @Throttle({ default: { limit: 120, ttl: seconds(60) } })
+  @Post(':eventId/attendance/check-in')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  checkInAttendance(
+    @CurrentClient() client: ClientSession,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Body() dto: CheckInDto,
+  ) {
+    return this.attendance.checkInForClient(
+      eventId,
+      client.id,
+      dto.code,
+      dto.pax,
+    );
+  }
+
+  @ClientRoute()
+  @Throttle({ default: { limit: 60, ttl: seconds(60) } })
+  @Post(':eventId/attendance/walk-in')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  walkInAttendance(
+    @CurrentClient() client: ClientSession,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Body() dto: WalkInCheckInDto,
+  ) {
+    return this.attendance.walkInCheckInForClient(eventId, client.id, dto);
+  }
+
+  @ClientRoute()
+  @Throttle({ default: { limit: 60, ttl: seconds(60) } })
+  @Post(':eventId/attendance/undo')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  undoAttendance(
+    @CurrentClient() client: ClientSession,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Body() dto: UndoCheckInDto,
+  ) {
+    return this.attendance.undoCheckInForClient(
+      eventId,
+      client.id,
+      dto.code,
+      dto.invitationId,
+      dto.guestId,
+    );
+  }
+
+  @ClientRoute()
+  @Throttle({ default: { limit: 30, ttl: seconds(60) } })
+  @Get(':eventId/attendance/offline-snapshot')
+  @Header('Cache-Control', 'no-store')
+  getOfflineSnapshot(
+    @CurrentClient() client: ClientSession,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+  ) {
+    return this.attendance.getOfflineSnapshotForClient(eventId, client.id);
+  }
+
+  @ClientRoute()
+  @Throttle({ default: { limit: 30, ttl: seconds(60) } })
+  @Post(':eventId/attendance/sync')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  syncAttendance(
+    @CurrentClient() client: ClientSession,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Body() dto: SyncAttendanceBatchDto,
+  ) {
+    return this.attendance.syncAttendanceForClient(eventId, client.id, dto);
   }
 }

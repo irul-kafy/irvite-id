@@ -13,6 +13,7 @@ import { EventsService } from './events.service';
 import { CreateEventDto } from './dto/create-event.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
 import { AssignEventSupervisorDto } from './dto/assign-supervisor.dto';
+import { SetFamilyScannerDto } from './dto/set-family-scanner.dto';
 import { EventListQueryDto } from './dto/event-list-query.dto';
 import { WishListQueryDto } from './dto/wish-list-query.dto';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -71,6 +72,15 @@ export class EventsController {
     @Body() dto: AssignEventSupervisorDto,
   ) {
     return this.eventsService.assignSupervisor(id, dto.userId, user);
+  }
+
+  @Patch(':id/family-scanner')
+  setFamilyScanner(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SetFamilyScannerDto,
+  ) {
+    return this.eventsService.setFamilyScanner(id, dto.enabled, user);
   }
   @Delete(':id/permanent')
   async permanentDelete(

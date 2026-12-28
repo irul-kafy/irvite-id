@@ -67,6 +67,18 @@ describe('client/events guest & wish routes', () => {
       recentCheckIns: [],
       guests: [],
     }),
+    resolveForClient: jest.fn().mockResolvedValue({ result: 'READY' }),
+    checkInForClient: jest.fn().mockResolvedValue({ result: 'CHECKED_IN' }),
+    walkInCheckInForClient: jest
+      .fn()
+      .mockResolvedValue({ result: 'CHECKED_IN' }),
+    undoCheckInForClient: jest.fn().mockResolvedValue({ result: 'UNDONE' }),
+    getOfflineSnapshotForClient: jest
+      .fn()
+      .mockResolvedValue({ eventId: EVENT, guests: [] }),
+    syncAttendanceForClient: jest
+      .fn()
+      .mockResolvedValue({ eventId: EVENT, appliedCount: 1 }),
   };
 
   const resolveSession = (token?: string) =>
@@ -245,6 +257,12 @@ describe('client/events guest & wish routes', () => {
         guestsImportService.assertEventAccessible,
         guestsService.exportGuests,
         attendanceService.getClientLiveAttendance,
+        attendanceService.resolveForClient,
+        attendanceService.checkInForClient,
+        attendanceService.walkInCheckInForClient,
+        attendanceService.undoCheckInForClient,
+        attendanceService.getOfflineSnapshotForClient,
+        attendanceService.syncAttendanceForClient,
       ];
       mocks.forEach((m) => m.mockRejectedValueOnce(notFound));
 
@@ -267,6 +285,18 @@ describe('client/events guest & wish routes', () => {
           await req
             .send({ rows: [{ sourceRow: 2, name: 'Budi' }] })
             .expect(404);
+        } else if (method === 'POST' && path.endsWith('/attendance/resolve')) {
+          await req.send({ code: 'ABCDEFGHIJKLMNOPQRSTUV' }).expect(404);
+        } else if (method === 'POST' && path.endsWith('/attendance/check-in')) {
+          await req
+            .send({ code: 'ABCDEFGHIJKLMNOPQRSTUV', pax: 1 })
+            .expect(404);
+        } else if (method === 'POST' && path.endsWith('/attendance/walk-in')) {
+          await req.send({ name: 'Tamu Dadakan', pax: 1 }).expect(404);
+        } else if (method === 'POST' && path.endsWith('/attendance/undo')) {
+          await req.send({ code: 'ABCDEFGHIJKLMNOPQRSTUV' }).expect(404);
+        } else if (method === 'POST' && path.endsWith('/attendance/sync')) {
+          await req.send({ operations: [] }).expect(404);
         } else {
           await req.expect(404);
         }
@@ -320,6 +350,24 @@ describe('client/events guest & wish routes', () => {
             recentCheckIns: [],
             guests: [],
           });
+        attendanceService.resolveForClient
+          .mockReset()
+          .mockResolvedValue({ result: 'READY' });
+        attendanceService.checkInForClient
+          .mockReset()
+          .mockResolvedValue({ result: 'CHECKED_IN' });
+        attendanceService.walkInCheckInForClient
+          .mockReset()
+          .mockResolvedValue({ result: 'CHECKED_IN' });
+        attendanceService.undoCheckInForClient
+          .mockReset()
+          .mockResolvedValue({ result: 'UNDONE' });
+        attendanceService.getOfflineSnapshotForClient
+          .mockReset()
+          .mockResolvedValue({ eventId: EVENT, guests: [] });
+        attendanceService.syncAttendanceForClient
+          .mockReset()
+          .mockResolvedValue({ eventId: EVENT, appliedCount: 1 });
       }
     },
   );
@@ -428,6 +476,69 @@ describe('client/events guest & wish routes', () => {
     expect(attendanceService.getClientLiveAttendance).toHaveBeenCalledWith(
       EVENT,
       'client-1',
+    );
+  });
+
+  it('forwards family scanner routes for the signed-in owner with no-store', async () => {
+    await send('post', `/${EVENT}/attendance/resolve`)
+      .send({ code: 'ABCDEFGHIJKLMNOPQRSTUV' })
+      .expect(200)
+      .expect('Cache-Control', 'no-store');
+    expect(attendanceService.resolveForClient).toHaveBeenCalledWith(
+      EVENT,
+      'client-1',
+      'ABCDEFGHIJKLMNOPQRSTUV',
+    );
+
+    await send('post', `/${EVENT}/attendance/check-in`)
+      .send({ code: 'ABCDEFGHIJKLMNOPQRSTUV', pax: 2 })
+      .expect(200)
+      .expect('Cache-Control', 'no-store');
+    expect(attendanceService.checkInForClient).toHaveBeenCalledWith(
+      EVENT,
+      'client-1',
+      'ABCDEFGHIJKLMNOPQRSTUV',
+      2,
+    );
+
+    await send('post', `/${EVENT}/attendance/walk-in`)
+      .send({ name: 'Tamu Dadakan', pax: 1 })
+      .expect(200)
+      .expect('Cache-Control', 'no-store');
+    expect(attendanceService.walkInCheckInForClient).toHaveBeenCalledWith(
+      EVENT,
+      'client-1',
+      expect.objectContaining({ name: 'Tamu Dadakan', pax: 1 }),
+    );
+
+    await send('post', `/${EVENT}/attendance/undo`)
+      .send({ code: 'ABCDEFGHIJKLMNOPQRSTUV' })
+      .expect(200)
+      .expect('Cache-Control', 'no-store');
+    expect(attendanceService.undoCheckInForClient).toHaveBeenCalledWith(
+      EVENT,
+      'client-1',
+      'ABCDEFGHIJKLMNOPQRSTUV',
+      undefined,
+      undefined,
+    );
+
+    await send('get', `/${EVENT}/attendance/offline-snapshot`)
+      .expect(200)
+      .expect('Cache-Control', 'no-store');
+    expect(attendanceService.getOfflineSnapshotForClient).toHaveBeenCalledWith(
+      EVENT,
+      'client-1',
+    );
+
+    await send('post', `/${EVENT}/attendance/sync`)
+      .send({ operations: [] })
+      .expect(200)
+      .expect('Cache-Control', 'no-store');
+    expect(attendanceService.syncAttendanceForClient).toHaveBeenCalledWith(
+      EVENT,
+      'client-1',
+      expect.objectContaining({ operations: [] }),
     );
   });
 });
