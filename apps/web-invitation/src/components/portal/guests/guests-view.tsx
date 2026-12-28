@@ -175,7 +175,12 @@ export function GuestsView() {
       ) : section === 'hadir' ? (
         <AttendanceSection event={event} guests={guests} onSignedOut={askToSignIn} />
       ) : section === 'buku' ? (
-        <GuestbookSection event={event} onOpenAttendance={() => setSection('hadir')} />
+        <GuestbookSection
+          event={event}
+          onOpenAttendance={() => setSection('hadir')}
+          onSignedOut={askToSignIn}
+          onChanged={refresh}
+        />
       ) : section === 'meja' ? (
         <TablesSection
           event={event}

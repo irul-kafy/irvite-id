@@ -213,6 +213,39 @@ export function BukuTamuView() {
             </li>
           </ol>
         </section>
+
+        <section className="pub-bt-dark" style={{ marginTop: '1.5rem' }}>
+          <div className="pub-bt-dark__head">
+            <h2>Petugas IRVITE atau dijaga keluarga sendiri</h2>
+            <p>
+              Kedua pilihan memakai daftar tamu dan kode QR yang sama, jadi tidak perlu menyiapkan
+              dua sistem terpisah.
+            </p>
+          </div>
+          <ol className="pub-bt-dark__fase">
+            <li>
+              <h3>Dijaga petugas IRVITE</h3>
+              <p>
+                Cocok untuk acara besar. Petugas kami yang memindai QR, mencatat jumlah orang, dan
+                membantu tamu dadakan di pintu masuk.
+              </p>
+            </li>
+            <li>
+              <h3>Dijaga keluarga sendiri</h3>
+              <p>
+                Cocok untuk acara intim atau keluarga besar yang ingin menjaga pintu sendiri.
+                Scanner QR bisa dipakai langsung dari portal klien setelah dibuka oleh admin IRVITE.
+              </p>
+            </li>
+            <li>
+              <h3>Aman dan terkendali</h3>
+              <p>
+                Akses scanner hanya berlaku untuk satu acara dan langsung ditutup oleh admin IRVITE
+                begitu acara selesai.
+              </p>
+            </li>
+          </ol>
+        </section>
       </div>
 
       <ScenicSection variant="joglo">

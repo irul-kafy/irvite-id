@@ -53,6 +53,7 @@ export interface PortalEvent {
   locationDetails: string | null;
   template: { id?: string | null; name: string; themeCode: string; previewImageUrl?: string | null } | null;
   canOpenStudio?: boolean;
+  familyScannerEnabled?: boolean;
   designLive: boolean;
   hasDesignDraft?: boolean;
   order: ClientOrder | null;

@@ -87,6 +87,14 @@ describe('guests-model pure helpers', () => {
       'inactive',
     );
     assert.equal(resolveGuestbookMode(portalEvent({ isActivated: false, order: null })), 'inactive');
+    assert.equal(
+      resolveGuestbookMode(portalEvent({ isActivated: true, familyScannerEnabled: true, readOnly: false })),
+      'family',
+    );
+    assert.equal(
+      resolveGuestbookMode(portalEvent({ isActivated: true, familyScannerEnabled: true, readOnly: true })),
+      'inactive',
+    );
   });
 
   it('filters 1,000 guests accurately and handles empty input', () => {
@@ -200,7 +208,16 @@ describe('Guests UI sections (Tahap 1.6)', () => {
     );
     assert.match(inactiveHtml, /Belum aktif/);
     assert.match(inactiveHtml, /Hubungi admin/);
-    assert.doesNotMatch(inactiveHtml, /Buka scanner/);
+    assert.doesNotMatch(inactiveHtml, /Buka Scanner QR/);
+
+    const familyHtml = renderToStaticMarkup(
+      createElement(GuestbookSection, {
+        event: portalEvent({ isActivated: true, familyScannerEnabled: true, readOnly: false }),
+        onOpenAttendance: () => {},
+      }),
+    );
+    assert.match(familyHtml, /Scanner keluarga aktif/);
+    assert.match(familyHtml, /Buka Scanner QR/);
   });
 
   it('TablesSection and WishesSection handle empty state and readOnly cleanly without menu makanan', () => {

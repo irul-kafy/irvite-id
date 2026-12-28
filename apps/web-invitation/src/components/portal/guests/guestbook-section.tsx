@@ -1,32 +1,80 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { getGeneralContactUrl } from '@/utils/contact';
 import type { PortalEvent } from '../portal-api';
+import { FamilyScannerView } from './family-scanner-view';
 import { resolveGuestbookMode } from './guests-model';
 
 /**
- * Buku tamu for Tahap 1: NO scanner UI.
- * Packages with staff display "Ditangani petugas IRVITE"; others show "Belum aktif" + contact admin.
+ * Buku tamu:
+ * - family: admin opened the family scanner -> button "Buka Scanner QR" opens FamilyScannerView.
+ * - staff: packages with staff -> "Ditangani petugas IRVITE".
+ * - inactive: locked until opened by admin.
  */
 export function GuestbookSection({
   event,
   onOpenAttendance,
+  onSignedOut = () => {},
+  onChanged,
 }: {
   event: PortalEvent;
   onOpenAttendance: () => void;
+  onSignedOut?: () => void;
+  onChanged?: () => Promise<void> | void;
 }) {
+  const [scannerOpen, setScannerOpen] = useState(false);
   const mode = resolveGuestbookMode(event);
   const contactUrl = getGeneralContactUrl(
     `Halo IRVITE, saya ingin menanyakan aktivasi buku tamu untuk undangan ${event.title}.`,
   );
+
+  if (mode === 'family' && scannerOpen) {
+    return (
+      <FamilyScannerView
+        event={event}
+        onClose={() => setScannerOpen(false)}
+        onOpenAttendance={() => {
+          setScannerOpen(false);
+          onOpenAttendance();
+        }}
+        onSignedOut={onSignedOut}
+        onChanged={onChanged}
+      />
+    );
+  }
 
   return (
     <>
       <h1>Buku tamu</h1>
       <p className="prt-lead">QR tamu dipindai di pintu masuk.</p>
 
-      {mode === 'staff' ? (
+      {mode === 'family' ? (
+        <section className="prt-bk2 prt-bk2--on">
+          <div>
+            <svg className="prt-i" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.5v2.5M20 14v2.5M14 20h2.5M20 20h-.01" />
+            </svg>
+          </div>
+          <h2>Scanner keluarga aktif</h2>
+          <p>
+            Admin IRVITE sudah membuka scanner QR khusus acara ini. Gunakan HP keluarga untuk
+            memindai QR tamu atau mencatat tamu dadakan.
+          </p>
+          <div className="prt-ha" style={{ justifyContent: 'center' }}>
+            <button
+              type="button"
+              className="prt-btn prt-btn--p"
+              onClick={() => setScannerOpen(true)}
+            >
+              Buka Scanner QR
+            </button>
+            <button type="button" className="prt-btn" onClick={onOpenAttendance}>
+              Lihat kehadiran
+            </button>
+          </div>
+        </section>
+      ) : mode === 'staff' ? (
         <section className="prt-bk2 prt-bk2--on">
           <div>
             <svg className="prt-i" viewBox="0 0 24 24" aria-hidden="true">
