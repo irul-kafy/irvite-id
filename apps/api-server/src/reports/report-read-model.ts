@@ -138,6 +138,7 @@ export interface RawGuestWithRelations {
       status: string;
       scannedPax: number;
       scannedAt: Date;
+      scannerSource?: string | null;
       staff?: {
         email?: string | null;
       } | null;
@@ -191,7 +192,9 @@ export function mapToReportRow(
     attendanceStatus = 'Sudah Check-in';
     scannedPax = validAttendance.scannedPax;
     scannedAt = formatWibDateTime(new Date(validAttendance.scannedAt));
-    scannerEmail = validAttendance.staff?.email || '-';
+    scannerEmail =
+      validAttendance.staff?.email ||
+      (validAttendance.scannerSource === 'FAMILY' ? 'Keluarga' : '-');
   }
 
   return {

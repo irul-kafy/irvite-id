@@ -956,3 +956,22 @@ test('runSchemaSync expands users.role ENUM with TEMPLATE_EDITOR preserving exis
     ),
   );
 });
+
+test('schema-sync includes family scanner columns and nullable scanned_by_id (Tahap 5.1)', () => {
+  const expectedIds = [
+    'events_family_scanner_enabled',
+    'events_family_scanner_opened_at',
+    'events_family_scanner_closed_at',
+    'events_family_scanner_updated_by_id',
+    'attendances_scanned_by_id_nullable',
+    'attendances_scanner_source',
+    'attendance_check_ins_scanned_by_id_nullable',
+    'attendance_check_ins_scanner_source',
+  ];
+  for (const id of expectedIds) {
+    assert.ok(
+      SCHEMA_STATEMENTS.some((s) => s.id === id),
+      `Missing schema-sync statement: ${id}`,
+    );
+  }
+});

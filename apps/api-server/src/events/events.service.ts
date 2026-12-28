@@ -142,6 +142,16 @@ export class EventsService {
       locationDetails: true,
       content: true,
       status: true,
+      familyScannerEnabled: true,
+      familyScannerOpenedAt: true,
+      familyScannerClosedAt: true,
+      familyScannerUpdatedById: true,
+      familyScannerUpdatedBy: {
+        select: {
+          id: true,
+          email: true,
+        },
+      },
       createdAt: true,
       updatedAt: true,
       user: {
@@ -596,6 +606,87 @@ export class EventsService {
         const msg = err instanceof Error ? err.message : String(err);
         this.logger.warn(
           `[EventsService] Gagal mencatat audit EVENT_SUPERVISOR_ASSIGNED: ${msg}`,
+        );
+      }
+    }
+
+    return {
+      ...updated,
+      content: this.stripMediaFallback(updated.content),
+    };
+  }
+
+  async setFamilyScanner(
+    eventId: string,
+    enabled: boolean,
+    actor: { id: string; email?: string; role: Role },
+  ) {
+    const whereScope =
+      actor.role === Role.SUPER_ADMIN
+        ? { id: eventId }
+        : { id: eventId, userId: actor.id };
+
+    const existingEvent = await this.prisma.event.findFirst({
+      where: whereScope,
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        familyScannerEnabled: true,
+      },
+    });
+
+    if (!existingEvent) {
+      throw new NotFoundException('Event not found');
+    }
+
+    if (enabled && existingEvent.status === EVENT_STATUS.ARCHIVED) {
+      throw new BadRequestException(
+        'Scanner keluarga tidak dapat dibuka untuk acara yang sudah diarsipkan.',
+      );
+    }
+
+    const now = new Date();
+    const updated = await this.prisma.event.update({
+      where: { id: eventId },
+      data: {
+        familyScannerEnabled: enabled,
+        ...(enabled
+          ? { familyScannerOpenedAt: now }
+          : { familyScannerClosedAt: now }),
+        familyScannerUpdatedById: actor.id,
+      },
+      select: this.selectSafeEvent(),
+    });
+
+    const activityLogRepo = (
+      this.prisma as {
+        activityLog?: { create?: (args: unknown) => Promise<unknown> };
+      }
+    ).activityLog;
+    if (typeof activityLogRepo?.create === 'function') {
+      try {
+        await activityLogRepo.create({
+          data: {
+            actorUserId: actor.id,
+            actorRole: actor.role,
+            action: enabled
+              ? 'EVENT_FAMILY_SCANNER_OPENED'
+              : 'EVENT_FAMILY_SCANNER_CLOSED',
+            entityType: 'Event',
+            entityId: eventId,
+            eventId,
+            metadata: {
+              eventTitle: existingEvent.title,
+              previousEnabled: existingEvent.familyScannerEnabled,
+              enabled,
+            },
+          },
+        });
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        this.logger.warn(
+          `[EventsService] Gagal mencatat audit family scanner: ${msg}`,
         );
       }
     }

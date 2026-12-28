@@ -32,6 +32,7 @@ import { EventPreviewTab } from './components/event-preview-tab';
 import { QrisStandeeDisplay } from './components/qris-standee-display';
 import { WishesModerationTab } from './components/wishes-moderation-tab';
 import { ClientOwnerCard } from './components/client-owner-card';
+import { FamilyScannerCard } from './components/family-scanner-card';
 import type { ClientContact } from '../../client-accounts/client-accounts';
 
 type EventTab = 'overview' | 'design' | 'content' | 'media' | 'qris' | 'wishes' | 'preview';
@@ -95,6 +96,10 @@ interface EventData {
   createdAt: string;
   updatedAt: string;
   qrCheckInEnabled?: boolean;
+  familyScannerEnabled?: boolean;
+  familyScannerOpenedAt?: string | null;
+  familyScannerClosedAt?: string | null;
+  familyScannerUpdatedBy?: { id: string; email: string } | null;
   order?: {
     id: string;
     referenceCode?: string | null;
@@ -1030,6 +1035,15 @@ export default function EventDetailPage({
           )}
 
           {isSuperAdmin && <ClientOwnerCard eventId={event.id} initialOwner={event.clientAccount ?? null} />}
+
+          <FamilyScannerCard
+            eventId={event.id}
+            eventStatus={event.status}
+            initialEnabled={Boolean(event.familyScannerEnabled)}
+            initialOpenedAt={event.familyScannerOpenedAt ?? null}
+            initialClosedAt={event.familyScannerClosedAt ?? null}
+            initialUpdatedBy={event.familyScannerUpdatedBy ?? null}
+          />
 
           {/* Card: Statistik Undangan & Corong Tamu (Dibuka vs Belum Dibuka) */}
           <div className="card mb-6" id="card-invitation-stats">

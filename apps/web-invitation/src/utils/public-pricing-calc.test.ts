@@ -39,11 +39,12 @@ test('Tahap 2 public pages & dynamic pricing calculator', async (t) => {
     assert.strictEqual(zeroPetugas.total, cfg.serviceRates.capacityPrices[50]);
   });
 
-  await t.test('Buku Tamu page does not expose "dijaga keluarga" before Tahap 5', () => {
+  await t.test('Buku Tamu page explains dijaga keluarga with admin open/close control (Tahap 5.1)', () => {
     const btPath = path.resolve(__dirname, '../app/buku-tamu/buku-tamu-view.tsx');
     assert.ok(fs.existsSync(btPath), 'buku-tamu-view.tsx must exist');
     const src = fs.readFileSync(btPath, 'utf8');
-    assert.ok(!/dijaga keluarga|keluarga sendiri/i.test(src), 'must not mention dijaga keluarga before Tahap 5');
+    assert.match(src, /dijaga keluarga/i);
+    assert.match(src, /admin/i);
   });
 
   await t.test('Harga view handles null pricing config with WhatsApp fallback instead of static prices', () => {

@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { sendToPortal, type PortalEvent } from '../portal-api';
+import { formatScannerSourceLabel } from './family-scanner-utils';
 import {
   guestCategoryLabel,
   resolveAttendancePhase,
@@ -223,6 +224,9 @@ export function AttendanceSection({
                   <small>
                     {guestCategoryLabel(g.category)}
                     {g.tableNumber ? ` · Meja ${g.tableNumber}` : ''}
+                    {tab === 0 && formatScannerSourceLabel(g.scannerSource)
+                      ? ` · ${formatScannerSourceLabel(g.scannerSource)}`
+                      : ''}
                   </small>
                 </span>
                 {tab === 0 ? (

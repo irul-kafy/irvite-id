@@ -70,6 +70,7 @@ export interface ClientAttendanceGuest {
   scannedPax: number;
   remainingPax: number;
   scannedAt: string | null;
+  scannerSource?: 'STAFF' | 'FAMILY' | null;
   rsvpStatus: string;
   rsvpPax: number | null;
 }
@@ -109,12 +110,13 @@ export interface ClientAttendanceResponse {
     scannedPax: number;
     maxPax: number;
     scannedAt: string;
+    scannerSource?: 'STAFF' | 'FAMILY' | null;
   }>;
   guests: ClientAttendanceGuest[];
 }
 
 export type AttendancePhase = 'before' | 'today' | 'after';
-export type GuestbookMode = 'staff' | 'inactive';
+export type GuestbookMode = 'staff' | 'family' | 'inactive';
 export type GuestFilter = 'semua' | 'belum' | 'hadir' | 'tidak' | 'menunggu';
 export type GuestSection =
   | 'hub'
@@ -154,10 +156,14 @@ export function shouldPollAttendance(
   return phase === 'today' && visibilityState === 'visible';
 }
 
-/** Staff packages display "Ditangani petugas IRVITE"; others show "Belum aktif". */
+/**
+ * Family scanner opened by admin takes priority (unless event is read-only/expired);
+ * otherwise staff packages show "Ditangani petugas IRVITE", and others show "Belum aktif".
+ */
 export function resolveGuestbookMode(
-  event: Pick<PortalEvent, 'isActivated' | 'order'>,
+  event: Pick<PortalEvent, 'isActivated' | 'order' | 'familyScannerEnabled' | 'readOnly'>,
 ): GuestbookMode {
+  if (event.familyScannerEnabled && !event.readOnly) return 'family';
   if (!event.isActivated || !event.order) return 'inactive';
   const code = (event.order.packageCode || '').toUpperCase();
   if (code === 'GOLD' || code === 'PLATINUM') return 'staff';
