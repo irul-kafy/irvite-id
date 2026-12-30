@@ -21,7 +21,7 @@ function countMatches(html: string, re: RegExp): number {
   return (html.match(re) ?? []).length;
 }
 
-test('CoverTransitionPicker renders all 10 cover transitions with preview stage and active state', () => {
+test('CoverTransitionPicker renders all 12 cover transitions with preview stage and active state', () => {
   assert.deepEqual(
     COVER_TRANSITION_OPTIONS.map((o) => o.id),
     [...COVER_TRANSITION_IDS],
@@ -33,7 +33,7 @@ test('CoverTransitionPicker renders all 10 cover transitions with preview stage 
     }),
   );
   assert.match(html, /role="group" aria-label="Efek buka sampul"/);
-  assert.equal(countMatches(html, /class="sx-mp-tile sx-mp-tile--cover/g), 10);
+  assert.equal(countMatches(html, /class="sx-mp-tile sx-mp-tile--cover/g), 12);
   for (const opt of COVER_TRANSITION_OPTIONS) {
     assert.match(html, new RegExp(`sx-mp-cover--${opt.id}`));
     const escapedLabel = opt.label.replace(/&/g, '&amp;').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -67,7 +67,7 @@ test('EnterEffectPicker renders all 9 enter effects and respects disabled state'
   assert.equal(countMatches(disabledHtml, /disabled=""/g), ENTER_EFFECT_OPTIONS.length);
 });
 
-test('LoopAnimationPicker renders all 6 loop animations including fly-across', () => {
+test('LoopAnimationPicker renders all 12 loop animations including new effects', () => {
   const html = renderToStaticMarkup(
     React.createElement(LoopAnimationPicker, {
       value: 'fly-across',
@@ -76,7 +76,20 @@ test('LoopAnimationPicker renders all 6 loop animations including fly-across', (
   );
   assert.deepEqual(
     LOOP_ANIMATION_OPTIONS.map((o) => o.id),
-    ['none', 'float-slow', 'float-reverse', 'fly-across', 'sway-gentle', 'pulse-glow'],
+    [
+      'none',
+      'float-slow',
+      'float-reverse',
+      'fly-across',
+      'sway-gentle',
+      'pulse-glow',
+      'spin-slow',
+      'twinkle',
+      'heartbeat',
+      'breathe',
+      'drift-down',
+      'pendulum',
+    ],
   );
   for (const opt of LOOP_ANIMATION_OPTIONS) {
     assert.match(html, new RegExp(`sx-mp-loop--${opt.id}`));
@@ -153,9 +166,9 @@ test('studio.css defines selectors, keyframes, and reduced-motion override for a
   }
 
   // Ensure every animation name referenced in .sx-mp-* rules has a matching @keyframes definition.
-  // 10 cover + 8 enter + 5 loop + 3 press + 4 pressFx = 30 animated effects.
+  // 12 cover + 16 enter + 11 loop + 3 press + 4 pressFx = 46 animated effects.
   const animRefs = [...css.matchAll(/animation:\s*(sxMp\w+)/g)].map((m) => m[1]);
-  assert.equal(animRefs.length, 30, `Expected 30 sxMp animation references, got ${animRefs.length}`);
+  assert.equal(animRefs.length, 46, `Expected 46 sxMp animation references, got ${animRefs.length}`);
   for (const name of new Set(animRefs)) {
     assert.match(css, new RegExp(`@keyframes\\s+${name}\\s*\\{`), `Missing @keyframes ${name}`);
   }

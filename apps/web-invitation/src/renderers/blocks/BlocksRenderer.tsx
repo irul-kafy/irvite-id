@@ -655,9 +655,12 @@ export function BlocksRenderer(props: BlocksRendererProps) {
   // Fase E4: a revision 2 cover may have no opener, so guests get a default button instead of being trapped.
   const needsDefaultOpener = renderRevision === 2 && Boolean(cover) && !coverHasOpener(blocks, 2);
 
-  // A cover with no fill and no template image would show the ivory theme color
-  // under light cover text; use the legacy dark backdrop instead (cover only).
-  const coverNeedsDarkBackdrop = (cover?.background?.type ?? 'none') === 'none' && !props.fallbackCoverImage;
+  // Legacy revision 1 covers with no fill and no template image would show the ivory theme color
+  // under light cover text; keep the dark backdrop there, while revision 2 shows clean themeBackground.
+  const coverNeedsDarkBackdrop =
+    renderRevision !== 2 &&
+    (cover?.background?.type ?? 'none') === 'none' &&
+    !props.fallbackCoverImage;
   const coverBackdrop = coverNeedsDarkBackdrop ? LEGACY_COVER_BACKDROP : themeBackground;
 
   // Fase D3: the menu and docked music buttons, drawn beside the page (see FixedLayer).

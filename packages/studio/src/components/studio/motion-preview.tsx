@@ -23,6 +23,8 @@ export const COVER_TRANSITION_OPTIONS: ReadonlyArray<{ id: CoverTransitionId; la
   { id: 'book-flip', label: 'Buka buku 3D' },
   { id: 'envelope-flip', label: 'Lipat amplop 3D' },
   { id: 'zoom-out', label: 'Mengecil & pudar' },
+  { id: 'double-door', label: 'Gerbang 3D' },
+  { id: 'diagonal-wipe', label: 'Sapu diagonal' },
 ];
 
 export const LOOP_ANIMATION_OPTIONS: ReadonlyArray<{ id: LoopAnimationId; label: string }> = [
@@ -32,6 +34,12 @@ export const LOOP_ANIMATION_OPTIONS: ReadonlyArray<{ id: LoopAnimationId; label:
   { id: 'fly-across', label: 'Melintas' },
   { id: 'sway-gentle', label: 'Goyang Angin' },
   { id: 'pulse-glow', label: 'Berkilau Halus' },
+  { id: 'spin-slow', label: 'Putar pelan' },
+  { id: 'twinkle', label: 'Kedip bintang' },
+  { id: 'heartbeat', label: 'Detak jantung' },
+  { id: 'breathe', label: 'Nafas halus' },
+  { id: 'drift-down', label: 'Jatuh melayang' },
+  { id: 'pendulum', label: 'Goyang bandul' },
 ];
 
 export interface CoverTransitionPickerProps {

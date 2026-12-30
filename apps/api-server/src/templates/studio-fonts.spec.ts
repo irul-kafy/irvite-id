@@ -5,7 +5,9 @@ import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import {
   COVER_TRANSITION_IDS,
+  ENTER_EFFECT_IDS,
   FontEnum,
+  LOOP_ANIMATION_IDS,
   TemplateConfigDto,
 } from './dto/template-config.dto';
 import { STUDIO_FONT_KEYS } from './utils/studio-fonts-catalog';
@@ -182,8 +184,10 @@ describe('Studio 300 fonts catalog & DTO parity', () => {
     expect(validateSync(badEl, { whitelist: true }).length).toBeGreaterThan(0);
   });
 
-  it('accepts all 10 cover transitions and rejects unknown ones', () => {
-    expect(COVER_TRANSITION_IDS).toHaveLength(10);
+  it('accepts all 12 cover transitions, 17 enter effects, 12 loop animations and rejects unknown ones', () => {
+    expect(COVER_TRANSITION_IDS).toHaveLength(12);
+    expect(ENTER_EFFECT_IDS).toHaveLength(17);
+    expect(LOOP_ANIMATION_IDS).toHaveLength(12);
     for (const coverTransition of COVER_TRANSITION_IDS) {
       const dto = plainToInstance(
         TemplateConfigDto,
@@ -191,6 +195,37 @@ describe('Studio 300 fonts catalog & DTO parity', () => {
       );
       expect(validateSync(dto, { whitelist: true })).toEqual([]);
     }
+    const newAnimDto = plainToInstance(
+      TemplateConfigDto,
+      baseConfig({
+        entrance: { coverTransition: 'double-door' },
+        blocks: [
+          {
+            id: 'b1',
+            kind: 'cover',
+            label: 'Sampul',
+            height: { mode: 'screen' },
+            elements: [
+              {
+                id: 't1',
+                kind: 'text',
+                label: 'Judul',
+                scope: 'cover',
+                x: 0,
+                y: 0,
+                width: 300,
+                zIndex: 1,
+                opacity: 1,
+                text: 'Anindya & Rafi',
+                enterEffect: 'flipInY',
+                animation: 'pendulum',
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(validateSync(newAnimDto, { whitelist: true })).toEqual([]);
     const bad = plainToInstance(
       TemplateConfigDto,
       baseConfig({ entrance: { coverTransition: 'teleport-invalid' } }),

@@ -214,6 +214,15 @@
 .gt-enter--zoomIn.gt-enter--play { animation-name: gtBlkZoomIn; }
 .gt-enter--rollIn.gt-enter--play { animation-name: gtBlkRollIn; }
 .gt-enter--backInUp.gt-enter--play { animation-name: gtBlkBackInUp; }
+.gt-enter--blurIn.gt-enter--play { animation-name: gtBlkBlurIn; }
+.gt-enter--wipeUp.gt-enter--play { animation-name: gtBlkWipeUp; }
+.gt-enter--wipeRight.gt-enter--play { animation-name: gtBlkWipeRight; }
+.gt-enter--flipInX.gt-enter--play { animation-name: gtBlkFlipInX; }
+.gt-enter--flipInY.gt-enter--play { animation-name: gtBlkFlipInY; }
+.gt-enter--scaleDown.gt-enter--play { animation-name: gtBlkScaleDown; }
+.gt-enter--swingIn { transform-origin: top center; }
+.gt-enter--swingIn.gt-enter--play { animation-name: gtBlkSwingIn; }
+.gt-enter--bounceIn.gt-enter--play { animation-name: gtBlkBounceIn; }
 
 @keyframes gtBlkFadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes gtBlkFadeInUp { from { opacity: 0; transform: translateY(var(--gt-enter-dist, 24px)); } to { opacity: 1; transform: none; } }
@@ -227,6 +236,41 @@
   60% { opacity: 1; transform: translateY(calc(var(--gt-enter-dist, 24px) * -0.25)) scale(1.03); }
   100% { opacity: 1; transform: none; }
 }
+@keyframes gtBlkBlurIn {
+  from { opacity: 0; filter: blur(10px); transform: scale(1.04); }
+  to { opacity: 1; filter: blur(0px); transform: none; }
+}
+@keyframes gtBlkWipeUp {
+  from { opacity: 0; clip-path: inset(100% 0 0 0); }
+  to { opacity: 1; clip-path: inset(0 0 0 0); }
+}
+@keyframes gtBlkWipeRight {
+  from { opacity: 0; clip-path: inset(0 100% 0 0); }
+  to { opacity: 1; clip-path: inset(0 0 0 0); }
+}
+@keyframes gtBlkFlipInX {
+  from { opacity: 0; transform: perspective(900px) rotateX(70deg); }
+  to { opacity: 1; transform: perspective(900px) rotateX(0deg); }
+}
+@keyframes gtBlkFlipInY {
+  from { opacity: 0; transform: perspective(900px) rotateY(-70deg); }
+  to { opacity: 1; transform: perspective(900px) rotateY(0deg); }
+}
+@keyframes gtBlkScaleDown {
+  from { opacity: 0; transform: scale(1.22); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes gtBlkSwingIn {
+  0% { opacity: 0; transform: rotate(-16deg); }
+  55% { opacity: 1; transform: rotate(8deg); }
+  100% { opacity: 1; transform: rotate(0deg); }
+}
+@keyframes gtBlkBounceIn {
+  0% { opacity: 0; transform: scale(0.4); }
+  55% { opacity: 1; transform: scale(1.1); }
+  78% { opacity: 1; transform: scale(0.95); }
+  100% { opacity: 1; transform: scale(1); }
+}
 
 /* ---- Gerak: loop animations (no centering translate, unlike .gt-anim-layer) ---- */
 .gt-blk-loop { animation-timing-function: ease-in-out; animation-iteration-count: infinite; }
@@ -235,6 +279,12 @@
 .gt-blk-loop.gt-anim-layer--fly-across { animation-name: gtBlkFlyAcross; }
 .gt-blk-loop.gt-anim-layer--sway-gentle { animation-name: gtBlkSwayGentle; }
 .gt-blk-loop.gt-anim-layer--pulse-glow { animation-name: gtBlkPulseGlow; }
+.gt-blk-loop.gt-anim-layer--spin-slow { animation-name: gtBlkSpinSlow; animation-timing-function: linear; }
+.gt-blk-loop.gt-anim-layer--twinkle { animation-name: gtBlkTwinkle; }
+.gt-blk-loop.gt-anim-layer--heartbeat { animation-name: gtBlkHeartbeat; }
+.gt-blk-loop.gt-anim-layer--breathe { animation-name: gtBlkBreathe; }
+.gt-blk-loop.gt-anim-layer--drift-down { animation-name: gtBlkDriftDown; }
+.gt-blk-loop.gt-anim-layer--pendulum { animation-name: gtBlkPendulum; transform-origin: top center; }
 
 @keyframes gtBlkFloatSlow { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
 @keyframes gtBlkFloatReverse { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(10px); } }
@@ -246,6 +296,33 @@
 @keyframes gtBlkPulseGlow {
   0%, 100% { transform: scale(1); filter: brightness(1); }
   50% { transform: scale(1.05); filter: brightness(1.12); }
+}
+@keyframes gtBlkSpinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes gtBlkTwinkle {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.92); }
+}
+@keyframes gtBlkHeartbeat {
+  0%, 42%, 100% { transform: scale(1); }
+  14% { transform: scale(1.1); }
+  24% { transform: scale(0.97); }
+  34% { transform: scale(1.07); }
+}
+@keyframes gtBlkBreathe {
+  0%, 100% { transform: scale(0.97); }
+  50% { transform: scale(1.06); }
+}
+@keyframes gtBlkDriftDown {
+  0% { transform: translateY(-16px) translateX(-4px); opacity: 0; }
+  20%, 75% { opacity: 1; }
+  100% { transform: translateY(18px) translateX(6px); opacity: 0; }
+}
+@keyframes gtBlkPendulum {
+  0%, 100% { transform: rotate(-10deg); }
+  50% { transform: rotate(10deg); }
 }
 
 /* ---- Text effects (revision 2) ---- */

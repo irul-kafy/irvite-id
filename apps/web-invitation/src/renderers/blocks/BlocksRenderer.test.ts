@@ -507,6 +507,14 @@ describe('BlocksRenderer', () => {
     assert.doesNotMatch(coverTag, /#ffffff/);
   });
 
+  it('cover with background none in revision 2 uses themeBackground, not the dark legacy backdrop', () => {
+    const blocks = blocksOf([{ ...coverBlock, background: { type: 'none' } }, { id: 'g', kind: 'greeting', label: 'G', elements: [] }]);
+    const closed = renderToStaticMarkup(React.createElement(BlocksRenderer, { ...baseProps, renderRevision: 2, blocks, isOpened: false } as any));
+    const coverTag = closed.match(/<div class="gt-cover[^"]*"[^>]*>/)![0];
+    assert.match(coverTag, /#ffffff/);
+    assert.doesNotMatch(coverTag, /#1a1208/);
+  });
+
   it('cover with background none and a fallback image keeps the image and no dark override', () => {
     const blocks = blocksOf([{ ...coverBlock, background: { type: 'none' } }, { id: 'g', kind: 'greeting', label: 'G', elements: [] }]);
     const closed = renderToStaticMarkup(React.createElement(BlocksRenderer, { ...baseProps, blocks, isOpened: false, fallbackCoverImage: '/templates/bg.jpg' } as any));

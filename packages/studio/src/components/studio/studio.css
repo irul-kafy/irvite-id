@@ -3647,6 +3647,10 @@
   transform-origin: top center;
 }
 
+.sx-mp-cover--double-door {
+  transform-origin: center center;
+}
+
 /* Enter effect chip */
 .sx-mp-chip {
   width: 34px;
@@ -3674,6 +3678,10 @@
   background: rgba(255, 255, 255, 0.7);
 }
 
+.sx-mp-enter--swingIn {
+  transform-origin: top center;
+}
+
 /* Loop animation orb */
 .sx-mp-orb {
   width: 22px;
@@ -3682,6 +3690,10 @@
   background: linear-gradient(135deg, #19382c, #2f6852);
   border: 1.5px solid #c5a365;
   will-change: transform, filter, box-shadow;
+}
+
+.sx-mp-loop--pendulum {
+  transform-origin: top center;
 }
 
 .sx-mp-loop--none {
@@ -3741,6 +3753,12 @@
 .sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-cover--zoom-out {
   animation: sxMpCoverZoomOut 2.2s ease-in-out infinite;
 }
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-cover--double-door {
+  animation: sxMpCoverDoubleDoor 2.2s ease-in-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-cover--diagonal-wipe {
+  animation: sxMpCoverDiagonalWipe 2.2s ease-in-out infinite;
+}
 
 .sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-enter--fadeIn {
   animation: sxMpEnterFadeIn 1.9s ease-out infinite;
@@ -3766,6 +3784,30 @@
 .sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-enter--backInUp {
   animation: sxMpEnterBackInUp 1.9s ease-out infinite;
 }
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-enter--blurIn {
+  animation: sxMpEnterBlurIn 1.9s ease-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-enter--wipeUp {
+  animation: sxMpEnterWipeUp 1.9s ease-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-enter--wipeRight {
+  animation: sxMpEnterWipeRight 1.9s ease-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-enter--flipInX {
+  animation: sxMpEnterFlipInX 1.9s ease-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-enter--flipInY {
+  animation: sxMpEnterFlipInY 1.9s ease-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-enter--scaleDown {
+  animation: sxMpEnterScaleDown 1.9s ease-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-enter--swingIn {
+  animation: sxMpEnterSwingIn 1.9s ease-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-enter--bounceIn {
+  animation: sxMpEnterBounceIn 1.9s ease-out infinite;
+}
 
 .sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-loop--float-slow {
   animation: sxMpLoopFloatSlow 2s ease-in-out infinite;
@@ -3781,6 +3823,24 @@
 }
 .sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-loop--pulse-glow {
   animation: sxMpLoopPulseGlow 2s ease-in-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-loop--spin-slow {
+  animation: sxMpLoopSpinSlow 3s linear infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-loop--twinkle {
+  animation: sxMpLoopTwinkle 2s ease-in-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-loop--heartbeat {
+  animation: sxMpLoopHeartbeat 1.5s ease-in-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-loop--breathe {
+  animation: sxMpLoopBreathe 2.6s ease-in-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-loop--drift-down {
+  animation: sxMpLoopDriftDown 2.2s ease-in-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-loop--pendulum {
+  animation: sxMpLoopPendulum 2s ease-in-out infinite;
 }
 
 .sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-press--shrink {
@@ -3857,6 +3917,16 @@
   68%, 88% { transform: scale(0.62); border-radius: 14px; opacity: 0; }
   100% { transform: scale(1); border-radius: 0; opacity: 1; }
 }
+@keyframes sxMpCoverDoubleDoor {
+  0%, 22% { transform: perspective(240px) rotateY(0deg) scaleX(1); clip-path: inset(0 0 0 0); opacity: 1; }
+  68%, 88% { transform: perspective(240px) rotateY(75deg) scaleX(0.2); clip-path: inset(0 45% 0 45%); opacity: 0; }
+  100% { transform: perspective(240px) rotateY(0deg) scaleX(1); clip-path: inset(0 0 0 0); opacity: 1; }
+}
+@keyframes sxMpCoverDiagonalWipe {
+  0%, 22% { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); opacity: 1; }
+  68%, 88% { clip-path: polygon(100% 100%, 100% 100%, 100% 100%, 100% 100%); opacity: 0; }
+  100% { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); opacity: 1; }
+}
 
 /* Enter keyframes */
 @keyframes sxMpEnterFadeIn {
@@ -3900,6 +3970,49 @@
   52%, 86% { opacity: 1; transform: none; }
   100% { opacity: 0; transform: none; }
 }
+@keyframes sxMpEnterBlurIn {
+  0%, 10% { opacity: 0; filter: blur(6px); transform: scale(1.08); }
+  52%, 86% { opacity: 1; filter: blur(0px); transform: none; }
+  100% { opacity: 0; filter: blur(0px); transform: none; }
+}
+@keyframes sxMpEnterWipeUp {
+  0%, 10% { opacity: 0; clip-path: inset(100% 0 0 0); }
+  52%, 86% { opacity: 1; clip-path: inset(0 0 0 0); }
+  100% { opacity: 0; clip-path: inset(0 0 0 0); }
+}
+@keyframes sxMpEnterWipeRight {
+  0%, 10% { opacity: 0; clip-path: inset(0 100% 0 0); }
+  52%, 86% { opacity: 1; clip-path: inset(0 0 0 0); }
+  100% { opacity: 0; clip-path: inset(0 0 0 0); }
+}
+@keyframes sxMpEnterFlipInX {
+  0%, 10% { opacity: 0; transform: perspective(180px) rotateX(75deg); }
+  52%, 86% { opacity: 1; transform: perspective(180px) rotateX(0deg); }
+  100% { opacity: 0; transform: perspective(180px) rotateX(0deg); }
+}
+@keyframes sxMpEnterFlipInY {
+  0%, 10% { opacity: 0; transform: perspective(180px) rotateY(-75deg); }
+  52%, 86% { opacity: 1; transform: perspective(180px) rotateY(0deg); }
+  100% { opacity: 0; transform: perspective(180px) rotateY(0deg); }
+}
+@keyframes sxMpEnterScaleDown {
+  0%, 10% { opacity: 0; transform: scale(1.45); }
+  52%, 86% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+@keyframes sxMpEnterSwingIn {
+  0%, 10% { opacity: 0; transform: rotate(-22deg); }
+  36% { opacity: 1; transform: rotate(10deg); }
+  52%, 86% { opacity: 1; transform: rotate(0deg); }
+  100% { opacity: 0; transform: rotate(0deg); }
+}
+@keyframes sxMpEnterBounceIn {
+  0%, 10% { opacity: 0; transform: scale(0.35); }
+  34% { opacity: 1; transform: scale(1.16); }
+  46% { opacity: 1; transform: scale(0.92); }
+  56%, 86% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
+}
 
 /* Loop keyframes */
 @keyframes sxMpLoopFloatSlow {
@@ -3921,6 +4034,33 @@
 @keyframes sxMpLoopPulseGlow {
   0%, 100% { transform: scale(1); filter: brightness(1); box-shadow: 0 0 0 rgba(197, 163, 101, 0); }
   50% { transform: scale(1.12); filter: brightness(1.18); box-shadow: 0 0 10px rgba(197, 163, 101, 0.65); }
+}
+@keyframes sxMpLoopSpinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes sxMpLoopTwinkle {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.28; transform: scale(0.84); }
+}
+@keyframes sxMpLoopHeartbeat {
+  0%, 42%, 100% { transform: scale(1); }
+  14% { transform: scale(1.18); }
+  24% { transform: scale(0.96); }
+  34% { transform: scale(1.12); }
+}
+@keyframes sxMpLoopBreathe {
+  0%, 100% { transform: scale(0.92); }
+  50% { transform: scale(1.14); }
+}
+@keyframes sxMpLoopDriftDown {
+  0% { transform: translateY(-10px) translateX(-3px); opacity: 0; }
+  20%, 75% { opacity: 1; }
+  100% { transform: translateY(11px) translateX(4px); opacity: 0; }
+}
+@keyframes sxMpLoopPendulum {
+  0%, 100% { transform: rotate(-16deg); }
+  50% { transform: rotate(16deg); }
 }
 
 /* Press style keyframes */

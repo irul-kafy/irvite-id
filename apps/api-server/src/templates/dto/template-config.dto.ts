@@ -453,9 +453,50 @@ export const COVER_TRANSITION_IDS = [
   'book-flip',
   'envelope-flip',
   'zoom-out',
+  'double-door',
+  'diagonal-wipe',
 ] as const;
 
 export type CoverTransitionId = (typeof COVER_TRANSITION_IDS)[number];
+
+export const ENTER_EFFECT_IDS = [
+  'none',
+  'fadeIn',
+  'fadeInUp',
+  'fadeInDown',
+  'fadeInLeft',
+  'fadeInRight',
+  'zoomIn',
+  'rollIn',
+  'backInUp',
+  'blurIn',
+  'wipeUp',
+  'wipeRight',
+  'flipInX',
+  'flipInY',
+  'scaleDown',
+  'swingIn',
+  'bounceIn',
+] as const;
+
+export type EnterEffectId = (typeof ENTER_EFFECT_IDS)[number];
+
+export const LOOP_ANIMATION_IDS = [
+  'none',
+  'float-slow',
+  'float-reverse',
+  'fly-across',
+  'sway-gentle',
+  'pulse-glow',
+  'spin-slow',
+  'twinkle',
+  'heartbeat',
+  'breathe',
+  'drift-down',
+  'pendulum',
+] as const;
+
+export type LoopAnimationId = (typeof LOOP_ANIMATION_IDS)[number];
 
 export class TemplateEntranceConfigDto {
   @IsOptional()
@@ -549,8 +590,8 @@ export class AnimatedLayerConfigDto {
   @IsIn(['fade-in', 'zoom-in', 'slide-up', 'none'])
   enterAnimation?: 'fade-in' | 'zoom-in' | 'slide-up' | 'none';
 
-  @IsIn(['none', 'float-slow', 'float-reverse', 'fly-across', 'sway-gentle', 'pulse-glow'])
-  animation: 'none' | 'float-slow' | 'float-reverse' | 'fly-across' | 'sway-gentle' | 'pulse-glow';
+  @IsIn(LOOP_ANIMATION_IDS)
+  animation: LoopAnimationId;
 
   @IsNumber()
   @Min(2)
@@ -604,8 +645,8 @@ export class AnimatedLayerConfigDto {
   enterTrigger?: 'off' | 'open' | 'scroll';
 
   @IsOptional()
-  @IsIn(['none', 'fadeIn', 'fadeInUp', 'fadeInDown', 'fadeInLeft', 'fadeInRight', 'zoomIn', 'rollIn', 'backInUp'])
-  enterEffect?: 'none' | 'fadeIn' | 'fadeInUp' | 'fadeInDown' | 'fadeInLeft' | 'fadeInRight' | 'zoomIn' | 'rollIn' | 'backInUp';
+  @IsIn(ENTER_EFFECT_IDS)
+  enterEffect?: EnterEffectId;
 
   @IsOptional()
   @IsNumber()
@@ -1302,8 +1343,8 @@ export class CanvasElementDto {
   enterTrigger?: 'off' | 'open' | 'scroll';
 
   @IsOptional()
-  @IsIn(['none', 'fadeIn', 'fadeInUp', 'fadeInDown', 'fadeInLeft', 'fadeInRight', 'zoomIn', 'rollIn', 'backInUp'])
-  enterEffect?: 'none' | 'fadeIn' | 'fadeInUp' | 'fadeInDown' | 'fadeInLeft' | 'fadeInRight' | 'zoomIn' | 'rollIn' | 'backInUp';
+  @IsIn(ENTER_EFFECT_IDS)
+  enterEffect?: EnterEffectId;
 
   @IsOptional()
   @IsNumber()
@@ -1324,8 +1365,8 @@ export class CanvasElementDto {
   enterDistancePx?: number;
 
   @IsOptional()
-  @IsIn(['none', 'float-slow', 'float-reverse', 'fly-across', 'sway-gentle', 'pulse-glow'])
-  animation?: 'none' | 'float-slow' | 'float-reverse' | 'fly-across' | 'sway-gentle' | 'pulse-glow';
+  @IsIn(LOOP_ANIMATION_IDS)
+  animation?: LoopAnimationId;
 
   @IsOptional()
   @IsNumber()

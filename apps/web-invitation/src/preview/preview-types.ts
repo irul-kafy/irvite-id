@@ -7,6 +7,7 @@
  */
 
 import type { StudioFontFamilyValue } from 'studio/utils/studio-fonts';
+import type { EnterEffectId, LoopAnimationId } from 'studio/utils/template-studio-model';
 
 export interface ThemeColors {
   primaryColor: string;
@@ -299,11 +300,11 @@ export interface CanvasElement {
   fit?: 'cover' | 'contain';
   shadow?: 'none' | 'glow' | 'drop' | 'float' | 'outline' | 'hard' | 'soft';
   enterTrigger?: 'off' | 'open' | 'scroll';
-  enterEffect?: 'none' | 'fadeIn' | 'fadeInUp' | 'fadeInDown' | 'fadeInLeft' | 'fadeInRight' | 'zoomIn' | 'rollIn' | 'backInUp';
+  enterEffect?: EnterEffectId;
   enterDelaySec?: number;
   enterDurationSec?: number;
   enterDistancePx?: number;
-  animation?: 'none' | 'float-slow' | 'float-reverse' | 'fly-across' | 'sway-gentle' | 'pulse-glow';
+  animation?: LoopAnimationId;
   durationSec?: number;
   // Blocks mode: x, y, width are px in the 390-wide frame and scope is ignored.
   anchorY?: AnchorY;

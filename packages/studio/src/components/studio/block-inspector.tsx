@@ -102,7 +102,7 @@ export function BlockInspector({
   const changeType = (type: BlockBackground['type']) => {
     if (type === bg.type) return;
     const overlay = bg.overlay;
-    if (type === 'none') setBg(overlay ? { type, overlay } : { type });
+    if (type === 'none') setBg({ type: 'none' });
     else if (type === 'color') setBg({ type, color: hexOr(bg.color, theme.backgroundColor), overlay });
     else if (type === 'gradient')
       setBg({ type, gradient: bg.gradient ?? { from: theme.backgroundColor, to: theme.primaryColor, angle: 180 }, overlay });
@@ -126,8 +126,8 @@ export function BlockInspector({
   const overlay = bg.overlay ?? { ...DEFAULT_OVERLAY, direction: 'none' as const };
   const setOverlay = (patch: Partial<BlockOverlay>, mergeKey?: string) =>
     setBg({ ...bg, overlay: { ...overlay, ...patch } }, mergeKey);
-  // A scrim also makes sense over the cover's fallback template photo.
-  const showOverlay = bg.type === 'image' || bg.type === 'video' || (bg.type === 'none' && isCover);
+  // A scrim also makes sense over the legacy revision 1 cover's fallback template photo.
+  const showOverlay = bg.type === 'image' || bg.type === 'video' || (bg.type === 'none' && isCover && config.renderRevision !== 2);
   const selectedImage = images.find((a) => a.order === bg.imageAssetOrder);
 
   // Switching to Atur starts at the block's current height so its content is not clipped.

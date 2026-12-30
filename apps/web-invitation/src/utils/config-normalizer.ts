@@ -110,9 +110,50 @@ export const COVER_TRANSITION_IDS = [
   "book-flip",
   "envelope-flip",
   "zoom-out",
+  "double-door",
+  "diagonal-wipe",
 ] as const;
 
 export type CoverTransitionId = (typeof COVER_TRANSITION_IDS)[number];
+
+export const ENTER_EFFECT_IDS = [
+  "none",
+  "fadeIn",
+  "fadeInUp",
+  "fadeInDown",
+  "fadeInLeft",
+  "fadeInRight",
+  "zoomIn",
+  "rollIn",
+  "backInUp",
+  "blurIn",
+  "wipeUp",
+  "wipeRight",
+  "flipInX",
+  "flipInY",
+  "scaleDown",
+  "swingIn",
+  "bounceIn",
+] as const;
+
+export type EnterEffectId = (typeof ENTER_EFFECT_IDS)[number];
+
+export const LOOP_ANIMATION_IDS = [
+  "none",
+  "float-slow",
+  "float-reverse",
+  "fly-across",
+  "sway-gentle",
+  "pulse-glow",
+  "spin-slow",
+  "twinkle",
+  "heartbeat",
+  "breathe",
+  "drift-down",
+  "pendulum",
+] as const;
+
+export type LoopAnimationId = (typeof LOOP_ANIMATION_IDS)[number];
 
 export interface NormalizedEntranceConfig {
   coverTransition: CoverTransitionId;
@@ -143,7 +184,7 @@ export interface NormalizedAnimatedLayerConfig {
   zIndex: number;
   opacity: number;
   enterAnimation: "fade-in" | "zoom-in" | "slide-up" | "none";
-  animation: "none" | "float-slow" | "float-reverse" | "fly-across" | "sway-gentle" | "pulse-glow";
+  animation: LoopAnimationId;
   durationSec: number;
   parallax: boolean;
   hidden: boolean;
@@ -156,7 +197,7 @@ export interface NormalizedAnimatedLayerConfig {
   positionMode: "free" | "flow" | "sticky";
   locked: boolean;
   enterTrigger: "off" | "open" | "scroll";
-  enterEffect: "none" | "fadeIn" | "fadeInUp" | "fadeInDown" | "fadeInLeft" | "fadeInRight" | "zoomIn" | "rollIn" | "backInUp";
+  enterEffect: EnterEffectId;
   enterDelaySec: number;
   enterDurationSec: number;
   enterDistancePx: number;
@@ -273,11 +314,11 @@ export interface NormalizedCanvasElement {
   fit?: 'cover' | 'contain';
   shadow: 'none' | 'glow' | 'drop' | 'float' | 'outline' | 'hard' | 'soft';
   enterTrigger: 'off' | 'open' | 'scroll';
-  enterEffect: 'none' | 'fadeIn' | 'fadeInUp' | 'fadeInDown' | 'fadeInLeft' | 'fadeInRight' | 'zoomIn' | 'rollIn' | 'backInUp';
+  enterEffect: EnterEffectId;
   enterDelaySec: number;
   enterDurationSec: number;
   enterDistancePx: number;
-  animation: 'none' | 'float-slow' | 'float-reverse' | 'fly-across' | 'sway-gentle' | 'pulse-glow';
+  animation: LoopAnimationId;
   durationSec: number;
   // Blocks mode only (see NormalizedBlockElement for the filled-in form).
   anchorY?: AnchorY;
@@ -841,11 +882,11 @@ function normalizeBlockElement(
     fit: item.fit === "cover" || item.fit === "contain" ? item.fit : undefined,
     shadow: oneOf(item.shadow, ["none", "glow", "drop", "float", "outline", "hard", "soft"] as const, "none"),
     enterTrigger: oneOf(item.enterTrigger, ["off", "open", "scroll"] as const, "open"),
-    enterEffect: oneOf(item.enterEffect, ["none", "fadeIn", "fadeInUp", "fadeInDown", "fadeInLeft", "fadeInRight", "zoomIn", "rollIn", "backInUp"] as const, "fadeIn"),
+    enterEffect: oneOf(item.enterEffect, ENTER_EFFECT_IDS, "fadeIn"),
     enterDelaySec: clampNum(item.enterDelaySec, 0, 5, 0),
     enterDurationSec: clampNum(item.enterDurationSec, 0.2, 3, 0.8),
     enterDistancePx: clampNum(item.enterDistancePx, 0, 120, 24),
-    animation: oneOf(item.animation, ["none", "float-slow", "float-reverse", "fly-across", "sway-gentle", "pulse-glow"] as const, "none"),
+    animation: oneOf(item.animation, LOOP_ANIMATION_IDS, "none"),
     durationSec: clampNum(item.durationSec, 2, 20, 6),
     anchorY: oneOf(item.anchorY, ["top", "center", "bottom"] as const, "top"),
     heightPx: optClamp(item.heightPx, 0, 2400),
@@ -1115,7 +1156,7 @@ export function normalizeConfig(rawConfig: unknown): NormalizedTemplateConfig {
         zIndex: Math.round(clampNum(item.zIndex, 1, 10, 4)),
         opacity: clampNum(item.opacity, 0.1, 1, 1),
         enterAnimation: oneOf(item.enterAnimation, ["fade-in", "zoom-in", "slide-up", "none"], "fade-in"),
-        animation: oneOf(item.animation, ["none", "float-slow", "float-reverse", "fly-across", "sway-gentle", "pulse-glow"], "float-slow"),
+        animation: oneOf(item.animation, LOOP_ANIMATION_IDS, "float-slow"),
         durationSec: clampNum(item.durationSec, 2, 20, 6),
         parallax: Boolean(item.parallax),
         hidden: Boolean(item.hidden),
@@ -1128,7 +1169,7 @@ export function normalizeConfig(rawConfig: unknown): NormalizedTemplateConfig {
         positionMode: oneOf(item.positionMode, ["free", "flow", "sticky"], "free"),
         locked: Boolean(item.locked),
         enterTrigger: oneOf(item.enterTrigger, ["off", "open", "scroll"], "open"),
-        enterEffect: oneOf(item.enterEffect, ["none", "fadeIn", "fadeInUp", "fadeInDown", "fadeInLeft", "fadeInRight", "zoomIn", "rollIn", "backInUp"], "fadeIn"),
+        enterEffect: oneOf(item.enterEffect, ENTER_EFFECT_IDS, "fadeIn"),
         enterDelaySec: clampNum(item.enterDelaySec, 0, 5, 0),
         enterDurationSec: clampNum(item.enterDurationSec, 0.2, 3, 0.8),
         enterDistancePx: clampNum(item.enterDistancePx, 0, 120, 24),
@@ -1172,11 +1213,11 @@ export function normalizeConfig(rawConfig: unknown): NormalizedTemplateConfig {
         frameShape: oneOf(item.frameShape, ["none", "arch", "circle", "square"], "none"),
         shadow: oneOf(item.shadow, ["none", "glow", "drop", "float", "outline", "hard"], "none"),
         enterTrigger: oneOf(item.enterTrigger, ["off", "open", "scroll"], "open"),
-        enterEffect: oneOf(item.enterEffect, ["none", "fadeIn", "fadeInUp", "fadeInDown", "fadeInLeft", "fadeInRight", "zoomIn", "rollIn", "backInUp"], "fadeIn"),
+        enterEffect: oneOf(item.enterEffect, ENTER_EFFECT_IDS, "fadeIn"),
         enterDelaySec: clampNum(item.enterDelaySec, 0, 5, 0),
         enterDurationSec: clampNum(item.enterDurationSec, 0.2, 3, 0.8),
         enterDistancePx: clampNum(item.enterDistancePx, 0, 120, 24),
-        animation: oneOf(item.animation, ["none", "float-slow", "float-reverse", "fly-across", "sway-gentle", "pulse-glow"], "none"),
+        animation: oneOf(item.animation, LOOP_ANIMATION_IDS, "none"),
         durationSec: clampNum(item.durationSec, 2, 20, 6),
       }));
   }
