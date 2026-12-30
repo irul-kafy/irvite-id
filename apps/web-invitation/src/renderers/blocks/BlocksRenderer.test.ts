@@ -507,6 +507,53 @@ describe('BlocksRenderer', () => {
     assert.doesNotMatch(coverTag, /#ffffff/);
   });
 
+  it('cover with background none in revision 2 uses themeBackground, not the dark legacy backdrop', () => {
+    const blocks = blocksOf([{ ...coverBlock, background: { type: 'none' } }, { id: 'g', kind: 'greeting', label: 'G', elements: [] }]);
+    const closed = renderToStaticMarkup(React.createElement(BlocksRenderer, { ...baseProps, renderRevision: 2, blocks, isOpened: false } as any));
+    const coverTag = closed.match(/<div class="gt-cover[^"]*"[^>]*>/)![0];
+    assert.match(coverTag, /#ffffff/);
+    assert.doesNotMatch(coverTag, /#1a1208/);
+  });
+
+  it('revision 2 cover default opener is editable in Studio when onMaterializeDefaultOpener is provided', () => {
+    const blocks = blocksOf([{ ...coverBlock, elements: [] }, { id: 'g', kind: 'greeting', label: 'G', elements: [] }]);
+    const mockHtml = renderToStaticMarkup(
+      React.createElement(BlocksRenderer, {
+        ...baseProps,
+        renderRevision: 2,
+        blocks,
+        isOpened: false,
+        isPreview: true,
+        onSelectLayer: () => undefined,
+      } as any),
+    );
+    assert.match(mockHtml, /gt-cover-default-open--mock/);
+    assert.doesNotMatch(mockHtml, /gt-cover-default-open--editable/);
+
+    const editableHtml = renderToStaticMarkup(
+      React.createElement(BlocksRenderer, {
+        ...baseProps,
+        renderRevision: 2,
+        blocks,
+        isOpened: false,
+        isPreview: true,
+        onSelectLayer: () => undefined,
+        onMaterializeDefaultOpener: () => undefined,
+      } as any),
+    );
+    assert.match(editableHtml, /gt-cover-default-open--editable/);
+    assert.doesNotMatch(editableHtml, /gt-cover-default-open--mock/);
+    assert.match(editableHtml, /Bawaan · klik untuk edit/);
+  });
+
+  it('blocks.css clears the legacy gold gradient on Studio buttons so inline bgColor shows', () => {
+    const css = readFileSync(path.join(__dirname, 'blocks.css'), 'utf8');
+    assert.match(
+      css,
+      /\.gt-blocks-page \.gt-cover__cta:not\(\.gt-cover-default-open__btn\)\s*\{[^}]*background-image:\s*none/,
+    );
+  });
+
   it('cover with background none and a fallback image keeps the image and no dark override', () => {
     const blocks = blocksOf([{ ...coverBlock, background: { type: 'none' } }, { id: 'g', kind: 'greeting', label: 'G', elements: [] }]);
     const closed = renderToStaticMarkup(React.createElement(BlocksRenderer, { ...baseProps, blocks, isOpened: false, fallbackCoverImage: '/templates/bg.jpg' } as any));

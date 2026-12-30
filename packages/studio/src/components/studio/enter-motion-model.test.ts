@@ -45,6 +45,14 @@ test('enter-motion options use Indonesian labels and expected values', () => {
       ['zoomIn', 'Membesar'],
       ['rollIn', 'Berputar masuk'],
       ['backInUp', 'Memantul naik'],
+      ['blurIn', 'Pudar berkabut'],
+      ['wipeUp', 'Tersibak ke atas'],
+      ['wipeRight', 'Tersibak ke kanan'],
+      ['flipInX', 'Balik 3D atas'],
+      ['flipInY', 'Balik 3D samping'],
+      ['scaleDown', 'Kamera mundur'],
+      ['swingIn', 'Ayun masuk'],
+      ['bounceIn', 'Pantul penuh'],
     ],
   );
   assert.deepStrictEqual(ENTER_DELAY_RANGE, { min: 0, max: 5, step: 0.1, def: 0 });
@@ -56,7 +64,19 @@ test('effectUsesDistance returns true only for directional effects', () => {
   for (const eff of ['fadeInUp', 'fadeInDown', 'fadeInLeft', 'fadeInRight', 'rollIn', 'backInUp'] as const) {
     assert.strictEqual(effectUsesDistance(eff), true, `${eff} should use distance`);
   }
-  for (const eff of ['none', 'fadeIn', 'zoomIn'] as const) {
+  for (const eff of [
+    'none',
+    'fadeIn',
+    'zoomIn',
+    'blurIn',
+    'wipeUp',
+    'wipeRight',
+    'flipInX',
+    'flipInY',
+    'scaleDown',
+    'swingIn',
+    'bounceIn',
+  ] as const) {
     assert.strictEqual(effectUsesDistance(eff), false, `${eff} should not use distance`);
   }
 });

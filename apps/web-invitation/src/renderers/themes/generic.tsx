@@ -5,6 +5,7 @@ import type { PublicInvitationResponse } from '../../types/public-invitation';
 import {
   normalizeConfig,
   popupBlockIds,
+  type CoverTransitionId,
   type MusicMode,
   type NormalizedAnimatedLayerConfig,
   type NormalizedBlockElement,
@@ -14,7 +15,8 @@ import {
 } from '../../utils/config-normalizer';
 import { InteractiveLayerBox } from './InteractiveLayerBox';
 import { InteractiveCanvasElementBox } from './InteractiveCanvasElementBox';
-import { FONT_MAP } from '../fonts';
+import { FONT_MAP, collectConfigDynamicFontKeys } from '../fonts';
+import { buildDynamicFontCss, loadGoogleFontsInDocument } from 'studio/utils/studio-fonts';
 import {
   resolveEffectiveMode,
   shouldRenderGuestPersonalization,
@@ -520,7 +522,7 @@ function CoverScreen({
   overlayTone?: 'dark' | 'light';
   overlayOpacity?: number;
   coverStyle?: 'full' | 'arch' | 'card';
-  coverTransition?: 'slide-up' | 'fade-zoom' | 'split-curtain';
+  coverTransition?: CoverTransitionId;
   primaryColor?: string;
   backgroundColor?: string;
   textColor?: string;
@@ -777,6 +779,7 @@ export default function GenericTheme({
   onTransformElement,
   onTransformElements,
   interactionsLive = false,
+  onMaterializeDefaultOpener,
 }: {
   data: Partial<PublicInvitationResponse> & {
     event: PublicInvitationResponse['event'];
@@ -808,6 +811,8 @@ export default function GenericTheme({
   onTransformElements?: (blockId: string, transforms: ElementTransformEntry[]) => void;
   /** Studio "Coba" mode, or a preview without the studio: interactions run, nothing is selectable or draggable. */
   interactionsLive?: boolean;
+  /** Studio edit mode: converts the fallback cover opener into a real editable button element. */
+  onMaterializeDefaultOpener?: () => void;
 }) {
   const { event, guest, invitation, template, media, mediaBySlot, rsvp } = data;
   const effectiveMode = resolveEffectiveMode(mode === 'PERSONALIZED' ? 'PERSONAL' : mode);
@@ -886,6 +891,14 @@ export default function GenericTheme({
 
   const headingFontClass = FONT_MAP[config.typography.headingFont] || '';
   const bodyFontClass = FONT_MAP[config.typography.bodyFont] || '';
+  const dynamicFontKeys = collectConfigDynamicFontKeys(config);
+  const dynamicFontKeySig = dynamicFontKeys.join(',');
+  const dynamicFontCss = dynamicFontKeys.length > 0 ? buildDynamicFontCss(dynamicFontKeys) : '';
+
+  useEffect(() => {
+    if (!dynamicFontKeySig) return;
+    loadGoogleFontsInDocument(dynamicFontKeySig.split(','));
+  }, [dynamicFontKeySig]);
 
   const { primaryColor, secondaryColor, backgroundColor, textColor } = config.theme;
 
@@ -1222,11 +1235,12 @@ export default function GenericTheme({
         );
       }
 
-      case 'button':
+      case 'button': {
+        const buttonFontClass = el.fontFamily !== 'body' && fontClass ? ` ${fontClass}` : '';
         return (
           <button
             type="button"
-            className="gt-cover__cta"
+            className={`gt-cover__cta${buttonFontClass}`}
             style={{
               width: '100%',
               justifyContent: 'center',
@@ -1249,6 +1263,7 @@ export default function GenericTheme({
             {el.text || 'Buka Undangan'}
           </button>
         );
+      }
 
       case 'divider':
         return <Ornament color={el.color || secondaryColor || primaryColor} />;
@@ -1747,6 +1762,9 @@ export default function GenericTheme({
     const bottomNavClass = menu?.el.navDock === 'bottom' ? ' gt-page-nav-bottom' : '';
     return (
       <>
+        {dynamicFontCss && (
+          <style data-irvite-dynamic-fonts={dynamicFontKeySig}>{dynamicFontCss}</style>
+        )}
         <div
           className={`gt-blocks-page ${bodyFontClass} ${themeClass}${bottomNavClass}`}
           style={{
@@ -1792,6 +1810,7 @@ export default function GenericTheme({
             onMultiSelect={cobaMode ? undefined : onMultiSelect}
             onTransformElement={cobaMode ? undefined : onTransformElement}
             onTransformElements={cobaMode ? undefined : onTransformElements}
+            onMaterializeDefaultOpener={cobaMode ? undefined : onMaterializeDefaultOpener}
             renderFreeElement={
               isPreview && !cobaMode ? (boxProps) => <InteractiveBlockElementBox {...boxProps} /> : undefined
             }
@@ -1828,6 +1847,9 @@ export default function GenericTheme({
 
   return (
     <>
+      {dynamicFontCss && (
+        <style data-irvite-dynamic-fonts={dynamicFontKeySig}>{dynamicFontCss}</style>
+      )}
       {/* Cover Screen — hidden after open */}
       {!effectiveIsOpened && (
         <CoverScreen

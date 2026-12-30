@@ -8,20 +8,13 @@ import { isFixedLayerElement } from '../../utils/nav-music';
 import { canRemoveElement, type StudioAction } from '../../utils/studio-reducer';
 import { toolbarPlacement, type FrameRect } from '../../utils/stage-geometry';
 import type { CanvasElement, ThemeColors } from '../../utils/template-studio-model';
+import type { StudioFontMap } from '../../utils/studio-fonts';
+import { FontPicker } from './font-picker';
 
 const TOOLBAR_H = 38;
 const TOOLBAR_GAP = 10;
 /** Top of the rotate knob above its element (`.gt-blk-handle--rotate` in web-invitation). */
 const ROTATE_KNOB_REACH = 27;
-
-const FONT_OPTIONS: ReadonlyArray<{ id: NonNullable<CanvasElement['fontFamily']>; label: string }> = [
-  { id: 'heading', label: 'Huruf judul' },
-  { id: 'body', label: 'Huruf isi' },
-  { id: 'PLAYFAIR_DISPLAY', label: 'Playfair' },
-  { id: 'LORA', label: 'Lora' },
-  { id: 'INTER', label: 'Inter' },
-  { id: 'MONTSERRAT', label: 'Montserrat' },
-];
 
 const ALIGN_NEXT: Record<'left' | 'center' | 'right', 'left' | 'center' | 'right'> = {
   left: 'center',
@@ -60,6 +53,7 @@ interface SelectionToolbarProps {
    */
   measuredHeights?: ReadonlyMap<string, number>;
   theme: ThemeColors;
+  fontMap?: StudioFontMap;
   /** Selected element's (or combined selection's) rect in iframe viewport px; null = not visible. */
   rect: FrameRect | null;
   scale: number;
@@ -81,6 +75,7 @@ export function SelectionToolbar({
   layoutLocked = false,
   measuredHeights,
   theme,
+  fontMap,
   rect,
   scale,
   offset,
@@ -182,6 +177,7 @@ export function SelectionToolbar({
   };
 
   const isText = !isMulti && element.kind === 'text';
+  const isButton = !isMulti && element.kind === 'button';
   const colorField = !isMulti ? colorFieldOfElement(element) : null;
   const colorFallback =
     colorField === 'fillColor'
@@ -219,17 +215,18 @@ export function SelectionToolbar({
         </label>
       )}
 
-      {isText && (
+      {(isText || isButton) && (
         <>
-          <label className="sx-seltb__font" title="Ganti font">
-            <select aria-label="Font" value={element.fontFamily ?? 'body'} onChange={(e) => update({ fontFamily: e.target.value as CanvasElement['fontFamily'] })}>
-              {FONT_OPTIONS.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <FontPicker
+            key={selectionKey}
+            variant="toolbar"
+            label="Ganti font"
+            value={element.fontFamily ?? 'body'}
+            fontMap={fontMap}
+            allowThemeRoles
+            roleLabels={{ heading: 'Huruf judul', body: 'Huruf isi' }}
+            onChange={(val) => update({ fontFamily: val as CanvasElement['fontFamily'] })}
+          />
           <span className="sx-seltb__s" />
         </>
       )}

@@ -988,6 +988,10 @@
   margin-top: 4px;
 }
 
+.sx-add > .sx-upload {
+  margin-top: 12px;
+}
+
 .sx-tiles {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1871,6 +1875,12 @@
   margin-top: 4px;
 }
 
+.sx-assets-panel > .sx-label:not(:first-child) {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--sx-line);
+}
+
 /* Reused Isi / Gaya / Gerak fields inside the new inspector */
 .sx-insp__b--fields .studio-drawer-stack {
   display: flex;
@@ -2082,6 +2092,10 @@
 
 .sx-orn-picker > .sx-label {
   margin-top: 12px;
+}
+
+.sx-orn-picker > .sx-upload {
+  margin-bottom: 8px;
 }
 
 /* Simpan otomatis (Fase C2) */
@@ -3214,4 +3228,1047 @@
   min-height: 30px;
   padding: 4px 8px;
   font-size: 11px;
+}
+
+/* ── Searchable 100-Font Picker ── */
+
+.sx-font-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sx-font-picker__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--sx-line);
+  border-radius: 10px;
+  background: var(--sx-panel, #fff);
+  color: var(--sx-ink);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sx-font-picker__trigger:hover:not(:disabled) {
+  border-color: var(--sx-green, #19382c);
+}
+
+.sx-font-picker__trigger--open {
+  border-color: var(--sx-green, #19382c);
+  box-shadow: 0 0 0 2px rgba(25, 56, 44, 0.12);
+}
+
+.sx-font-picker__trigger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.sx-font-picker__current {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.sx-font-picker__current-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sx-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sx-font-picker__specimen {
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--sx-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sx-font-picker__chev {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  color: var(--sx-muted);
+  transition: transform 0.15s ease;
+}
+
+.sx-font-picker__trigger--open .sx-font-picker__chev {
+  transform: rotate(180deg);
+}
+
+.sx-font-picker__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--sx-line);
+  border-radius: 12px;
+  background: var(--sx-panel, #fff);
+  box-shadow: 0 8px 24px rgba(15, 23, 20, 0.08);
+}
+
+.sx-font-picker__search-row {
+  display: flex;
+}
+
+.sx-font-picker__search {
+  width: 100%;
+  min-height: 38px;
+  font-size: 13px;
+}
+
+.sx-font-picker__cats {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.sx-font-picker__cats::-webkit-scrollbar {
+  display: none;
+}
+
+.sx-font-picker__cat {
+  flex: 0 0 auto;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid var(--sx-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sx-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sx-font-picker__cat.on {
+  border-color: var(--sx-green, #19382c);
+  background: var(--sx-green, #19382c);
+  color: #fff;
+}
+
+.sx-font-picker__list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.sx-font-picker__opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--sx-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.sx-font-picker__opt:hover {
+  background: var(--sx-ivory, #f4f6f4);
+}
+
+.sx-font-picker__opt.on {
+  border-color: var(--sx-green, #19382c);
+  background: rgba(25, 56, 44, 0.08);
+}
+
+.sx-font-picker__opt--role {
+  min-height: 38px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--sx-muted);
+}
+
+.sx-font-picker__opt-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.sx-font-picker__opt-name {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--sx-muted);
+  line-height: 1.2;
+}
+
+.sx-font-picker__opt-sample {
+  font-size: 16px;
+  line-height: 1.35;
+  color: var(--sx-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sx-font-picker__opt-sample--rtl {
+  font-size: 17px;
+  text-align: right;
+}
+
+.sx-font-picker__check {
+  color: var(--sx-green, #19382c);
+  font-weight: 700;
+  font-size: 14px;
+  flex: 0 0 auto;
+}
+
+.sx-font-picker__empty {
+  padding: 16px 8px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--sx-muted);
+}
+
+.sx-font-picker__more {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px dashed var(--sx-line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--sx-green, #19382c);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ── Toolbar Floating 100-Font Picker Popover ── */
+
+.sx-font-picker--toolbar {
+  position: relative;
+  gap: 0;
+}
+
+.sx-font-picker__trigger--toolbar {
+  height: 30px;
+  min-height: 30px;
+  max-width: 148px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  gap: 4px;
+}
+
+.sx-font-picker__trigger--toolbar:hover:not(:disabled) {
+  background: var(--sx-line-2);
+}
+
+.sx-font-picker__trigger--toolbar .sx-font-picker__current-name {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sx-font-picker__trigger--toolbar .sx-font-picker__chev {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+}
+
+.sx-font-picker__panel--popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  width: 276px;
+  z-index: 40;
+  box-shadow: 0 14px 36px rgba(15, 23, 20, 0.16);
+}
+
+/* ── Live Mini Animation Previews (cover, enter, loop, press) ── */
+
+.sx-mp-grid {
+  display: grid;
+  gap: 7px;
+}
+
+.sx-mp-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.sx-mp-grid--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.sx-mp-grid--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.sx-mp-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  padding: 6px;
+  border: 1px solid var(--sx-line);
+  border-radius: 10px;
+  background: var(--sx-panel, #fff);
+  color: var(--sx-ink);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sx-mp-tile:hover:not(:disabled) {
+  border-color: var(--sx-green, #19382c);
+  background: #f6f8f6;
+}
+
+.sx-mp-tile:focus-visible {
+  outline: 2px solid var(--sx-green, #19382c);
+  outline-offset: 2px;
+}
+
+.sx-mp-tile.on {
+  border-color: var(--sx-green, #19382c);
+  background: #edf3ef;
+  box-shadow: 0 0 0 1px var(--sx-green, #19382c);
+}
+
+.sx-mp-tile:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.sx-mp-label {
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.25;
+  word-break: break-word;
+}
+
+.sx-mp-tile.on .sx-mp-label {
+  color: var(--sx-green, #19382c);
+  font-weight: 600;
+}
+
+.sx-mp-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #f4f1ea;
+  border: 1px solid rgba(25, 56, 44, 0.08);
+}
+
+.sx-mp-stage--cover {
+  height: 54px;
+  perspective: 240px;
+}
+
+.sx-mp-stage--enter,
+.sx-mp-stage--loop {
+  height: 40px;
+}
+
+.sx-mp-stage--press {
+  height: 38px;
+}
+
+/* Cover mini invitation card */
+.sx-mp-cover-under {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: #faf7f0;
+}
+
+.sx-mp-cover-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #c5a365;
+}
+
+.sx-mp-cover-line {
+  width: 58%;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(25, 56, 44, 0.24);
+}
+
+.sx-mp-cover-line--short {
+  width: 38%;
+  background: rgba(25, 56, 44, 0.14);
+}
+
+.sx-mp-cover-sheet {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: linear-gradient(145deg, #19382c 0%, #2a5a47 100%);
+  backface-visibility: hidden;
+  will-change: transform, opacity, clip-path, filter;
+}
+
+.sx-mp-cover-emblem {
+  width: 10px;
+  height: 10px;
+  background: #c5a365;
+  transform: rotate(45deg);
+  border-radius: 1px;
+}
+
+.sx-mp-cover-cta {
+  width: 28px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.sx-mp-cover--book-flip {
+  transform-origin: left center;
+}
+
+.sx-mp-cover--envelope-flip {
+  transform-origin: top center;
+}
+
+.sx-mp-cover--double-door {
+  transform-origin: center center;
+}
+
+/* Enter effect chip */
+.sx-mp-chip {
+  width: 34px;
+  height: 22px;
+  border-radius: 5px;
+  background: #19382c;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform, opacity;
+}
+
+.sx-mp-chip-bar {
+  width: 18px;
+  height: 3px;
+  border-radius: 2px;
+  background: #e8d5a8;
+}
+
+.sx-mp-enter--none {
+  background: #c7cfc9;
+}
+
+.sx-mp-enter--none .sx-mp-chip-bar {
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.sx-mp-enter--swingIn {
+  transform-origin: top center;
+}
+
+/* Loop animation orb */
+.sx-mp-orb {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #19382c, #2f6852);
+  border: 1.5px solid #c5a365;
+  will-change: transform, filter, box-shadow;
+}
+
+.sx-mp-loop--pendulum {
+  transform-origin: top center;
+}
+
+.sx-mp-loop--none {
+  background: #c7cfc9;
+  border-color: #aeb8b1;
+}
+
+/* Press pill */
+.sx-mp-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: #19382c;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  will-change: transform, filter, box-shadow;
+}
+
+.sx-mp-press--none,
+.sx-mp-pressfx--none {
+  background: #aeb8b1;
+}
+
+/* Activate live motion on hover, keyboard focus, or active tile (never when disabled) */
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-cover--slide-up {
+  animation: sxMpCoverSlideUp 2.2s ease-in-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-cover--slide-down {
+  animation: sxMpCoverSlideDown 2.2s ease-in-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-cover--fade-zoom {
+  animation: sxMpCoverFadeZoom 2.2s ease-in-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-cover--fade-blur {
+  animation: sxMpCoverFadeBlur 2.2s ease-in-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-cover--split-curtain {
+  animation: sxMpCoverSplitCurtain 2.2s ease-in-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-cover--split-vertical {
+  animation: sxMpCoverSplitVertical 2.2s ease-in-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-cover--iris-out {
+  animation: sxMpCoverIrisOut 2.2s ease-in-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-cover--book-flip {
+  animation: sxMpCoverBookFlip 2.2s ease-in-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-cover--envelope-flip {
+  animation: sxMpCoverEnvelopeFlip 2.2s ease-in-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-cover--zoom-out {
+  animation: sxMpCoverZoomOut 2.2s ease-in-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-cover--double-door {
+  animation: sxMpCoverDoubleDoor 2.2s ease-in-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-cover--diagonal-wipe {
+  animation: sxMpCoverDiagonalWipe 2.2s ease-in-out infinite;
+}
+
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-enter--fadeIn {
+  animation: sxMpEnterFadeIn 1.9s ease-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-enter--fadeInUp {
+  animation: sxMpEnterFadeInUp 1.9s ease-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-enter--fadeInDown {
+  animation: sxMpEnterFadeInDown 1.9s ease-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-enter--fadeInLeft {
+  animation: sxMpEnterFadeInLeft 1.9s ease-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-enter--fadeInRight {
+  animation: sxMpEnterFadeInRight 1.9s ease-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-enter--zoomIn {
+  animation: sxMpEnterZoomIn 1.9s ease-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-enter--rollIn {
+  animation: sxMpEnterRollIn 1.9s ease-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-enter--backInUp {
+  animation: sxMpEnterBackInUp 1.9s ease-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-enter--blurIn {
+  animation: sxMpEnterBlurIn 1.9s ease-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-enter--wipeUp {
+  animation: sxMpEnterWipeUp 1.9s ease-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-enter--wipeRight {
+  animation: sxMpEnterWipeRight 1.9s ease-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-enter--flipInX {
+  animation: sxMpEnterFlipInX 1.9s ease-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-enter--flipInY {
+  animation: sxMpEnterFlipInY 1.9s ease-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-enter--scaleDown {
+  animation: sxMpEnterScaleDown 1.9s ease-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-enter--swingIn {
+  animation: sxMpEnterSwingIn 1.9s ease-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-enter--bounceIn {
+  animation: sxMpEnterBounceIn 1.9s ease-out infinite;
+}
+
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-loop--float-slow {
+  animation: sxMpLoopFloatSlow 2s ease-in-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-loop--float-reverse {
+  animation: sxMpLoopFloatReverse 2s ease-in-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-loop--fly-across {
+  animation: sxMpLoopFlyAcross 2s ease-in-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-loop--sway-gentle {
+  animation: sxMpLoopSwayGentle 2s ease-in-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-loop--pulse-glow {
+  animation: sxMpLoopPulseGlow 2s ease-in-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-loop--spin-slow {
+  animation: sxMpLoopSpinSlow 3s linear infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-loop--twinkle {
+  animation: sxMpLoopTwinkle 2s ease-in-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-loop--heartbeat {
+  animation: sxMpLoopHeartbeat 1.5s ease-in-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-loop--breathe {
+  animation: sxMpLoopBreathe 2.6s ease-in-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-loop--drift-down {
+  animation: sxMpLoopDriftDown 2.2s ease-in-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-loop--pendulum {
+  animation: sxMpLoopPendulum 2s ease-in-out infinite;
+}
+
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-press--shrink {
+  animation: sxMpPressShrink 1.6s ease-in-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-press--brighten {
+  animation: sxMpPressBrighten 1.6s ease-in-out infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-press--shadow {
+  animation: sxMpPressShadow 1.6s ease-in-out infinite;
+}
+
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-pressfx--shake {
+  animation: sxMpPressFxShake 1.8s ease infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-pressfx--pulse {
+  animation: sxMpPressFxPulse 1.8s ease infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-pressfx--spin {
+  animation: sxMpPressFxSpin 1.8s ease infinite;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-pressfx--bounce {
+  animation: sxMpPressFxBounce 1.8s ease infinite;
+}
+
+/* Cover keyframes */
+@keyframes sxMpCoverSlideUp {
+  0%, 22% { transform: translateY(0); opacity: 1; }
+  68%, 88% { transform: translateY(-100%); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+@keyframes sxMpCoverSlideDown {
+  0%, 22% { transform: translateY(0); opacity: 1; }
+  68%, 88% { transform: translateY(100%); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+@keyframes sxMpCoverFadeZoom {
+  0%, 22% { transform: scale(1); opacity: 1; }
+  68%, 88% { transform: scale(1.24); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes sxMpCoverFadeBlur {
+  0%, 22% { filter: blur(0px); transform: scale(1); opacity: 1; }
+  68%, 88% { filter: blur(5px); transform: scale(1.08); opacity: 0; }
+  100% { filter: blur(0px); transform: scale(1); opacity: 1; }
+}
+@keyframes sxMpCoverSplitCurtain {
+  0%, 22% { clip-path: inset(0 0 0 0); opacity: 1; }
+  68%, 88% { clip-path: inset(0 50% 0 50%); opacity: 0; }
+  100% { clip-path: inset(0 0 0 0); opacity: 1; }
+}
+@keyframes sxMpCoverSplitVertical {
+  0%, 22% { clip-path: inset(0 0 0 0); opacity: 1; }
+  68%, 88% { clip-path: inset(50% 0 50% 0); opacity: 0; }
+  100% { clip-path: inset(0 0 0 0); opacity: 1; }
+}
+@keyframes sxMpCoverIrisOut {
+  0%, 22% { clip-path: circle(85% at 50% 50%); opacity: 1; }
+  68%, 88% { clip-path: circle(0% at 50% 50%); opacity: 0; }
+  100% { clip-path: circle(85% at 50% 50%); opacity: 1; }
+}
+@keyframes sxMpCoverBookFlip {
+  0%, 22% { transform: perspective(240px) rotateY(0deg); opacity: 1; }
+  68%, 88% { transform: perspective(240px) rotateY(-105deg); opacity: 0; }
+  100% { transform: perspective(240px) rotateY(0deg); opacity: 1; }
+}
+@keyframes sxMpCoverEnvelopeFlip {
+  0%, 22% { transform: perspective(240px) rotateX(0deg); opacity: 1; }
+  68%, 88% { transform: perspective(240px) rotateX(95deg); opacity: 0; }
+  100% { transform: perspective(240px) rotateX(0deg); opacity: 1; }
+}
+@keyframes sxMpCoverZoomOut {
+  0%, 22% { transform: scale(1); border-radius: 0; opacity: 1; }
+  68%, 88% { transform: scale(0.62); border-radius: 14px; opacity: 0; }
+  100% { transform: scale(1); border-radius: 0; opacity: 1; }
+}
+@keyframes sxMpCoverDoubleDoor {
+  0%, 22% { transform: perspective(240px) rotateY(0deg) scaleX(1); clip-path: inset(0 0 0 0); opacity: 1; }
+  68%, 88% { transform: perspective(240px) rotateY(75deg) scaleX(0.2); clip-path: inset(0 45% 0 45%); opacity: 0; }
+  100% { transform: perspective(240px) rotateY(0deg) scaleX(1); clip-path: inset(0 0 0 0); opacity: 1; }
+}
+@keyframes sxMpCoverDiagonalWipe {
+  0%, 22% { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); opacity: 1; }
+  68%, 88% { clip-path: polygon(100% 100%, 100% 100%, 100% 100%, 100% 100%); opacity: 0; }
+  100% { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); opacity: 1; }
+}
+
+/* Enter keyframes */
+@keyframes sxMpEnterFadeIn {
+  0%, 10% { opacity: 0; transform: none; }
+  52%, 86% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+@keyframes sxMpEnterFadeInUp {
+  0%, 10% { opacity: 0; transform: translateY(14px); }
+  52%, 86% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+@keyframes sxMpEnterFadeInDown {
+  0%, 10% { opacity: 0; transform: translateY(-14px); }
+  52%, 86% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+@keyframes sxMpEnterFadeInLeft {
+  0%, 10% { opacity: 0; transform: translateX(-14px); }
+  52%, 86% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+@keyframes sxMpEnterFadeInRight {
+  0%, 10% { opacity: 0; transform: translateX(14px); }
+  52%, 86% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+@keyframes sxMpEnterZoomIn {
+  0%, 10% { opacity: 0; transform: scale(0.5); }
+  52%, 86% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+@keyframes sxMpEnterRollIn {
+  0%, 10% { opacity: 0; transform: translateX(-14px) rotate(-120deg); }
+  52%, 86% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+@keyframes sxMpEnterBackInUp {
+  0%, 10% { opacity: 0; transform: translateY(14px) scale(0.68); }
+  38% { opacity: 1; transform: translateY(-5px) scale(1.05); }
+  52%, 86% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+@keyframes sxMpEnterBlurIn {
+  0%, 10% { opacity: 0; filter: blur(6px); transform: scale(1.08); }
+  52%, 86% { opacity: 1; filter: blur(0px); transform: none; }
+  100% { opacity: 0; filter: blur(0px); transform: none; }
+}
+@keyframes sxMpEnterWipeUp {
+  0%, 10% { opacity: 0; clip-path: inset(100% 0 0 0); }
+  52%, 86% { opacity: 1; clip-path: inset(0 0 0 0); }
+  100% { opacity: 0; clip-path: inset(0 0 0 0); }
+}
+@keyframes sxMpEnterWipeRight {
+  0%, 10% { opacity: 0; clip-path: inset(0 100% 0 0); }
+  52%, 86% { opacity: 1; clip-path: inset(0 0 0 0); }
+  100% { opacity: 0; clip-path: inset(0 0 0 0); }
+}
+@keyframes sxMpEnterFlipInX {
+  0%, 10% { opacity: 0; transform: perspective(180px) rotateX(75deg); }
+  52%, 86% { opacity: 1; transform: perspective(180px) rotateX(0deg); }
+  100% { opacity: 0; transform: perspective(180px) rotateX(0deg); }
+}
+@keyframes sxMpEnterFlipInY {
+  0%, 10% { opacity: 0; transform: perspective(180px) rotateY(-75deg); }
+  52%, 86% { opacity: 1; transform: perspective(180px) rotateY(0deg); }
+  100% { opacity: 0; transform: perspective(180px) rotateY(0deg); }
+}
+@keyframes sxMpEnterScaleDown {
+  0%, 10% { opacity: 0; transform: scale(1.45); }
+  52%, 86% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+@keyframes sxMpEnterSwingIn {
+  0%, 10% { opacity: 0; transform: rotate(-22deg); }
+  36% { opacity: 1; transform: rotate(10deg); }
+  52%, 86% { opacity: 1; transform: rotate(0deg); }
+  100% { opacity: 0; transform: rotate(0deg); }
+}
+@keyframes sxMpEnterBounceIn {
+  0%, 10% { opacity: 0; transform: scale(0.35); }
+  34% { opacity: 1; transform: scale(1.16); }
+  46% { opacity: 1; transform: scale(0.92); }
+  56%, 86% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
+}
+
+/* Loop keyframes */
+@keyframes sxMpLoopFloatSlow {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes sxMpLoopFloatReverse {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(6px); }
+}
+@keyframes sxMpLoopFlyAcross {
+  0%, 100% { transform: translateX(-11px) translateY(3px); }
+  50% { transform: translateX(11px) translateY(-4px); }
+}
+@keyframes sxMpLoopSwayGentle {
+  0%, 100% { transform: rotate(-9deg); }
+  50% { transform: rotate(9deg); }
+}
+@keyframes sxMpLoopPulseGlow {
+  0%, 100% { transform: scale(1); filter: brightness(1); box-shadow: 0 0 0 rgba(197, 163, 101, 0); }
+  50% { transform: scale(1.12); filter: brightness(1.18); box-shadow: 0 0 10px rgba(197, 163, 101, 0.65); }
+}
+@keyframes sxMpLoopSpinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes sxMpLoopTwinkle {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.28; transform: scale(0.84); }
+}
+@keyframes sxMpLoopHeartbeat {
+  0%, 42%, 100% { transform: scale(1); }
+  14% { transform: scale(1.18); }
+  24% { transform: scale(0.96); }
+  34% { transform: scale(1.12); }
+}
+@keyframes sxMpLoopBreathe {
+  0%, 100% { transform: scale(0.92); }
+  50% { transform: scale(1.14); }
+}
+@keyframes sxMpLoopDriftDown {
+  0% { transform: translateY(-10px) translateX(-3px); opacity: 0; }
+  20%, 75% { opacity: 1; }
+  100% { transform: translateY(11px) translateX(4px); opacity: 0; }
+}
+@keyframes sxMpLoopPendulum {
+  0%, 100% { transform: rotate(-16deg); }
+  50% { transform: rotate(16deg); }
+}
+
+/* Press style keyframes */
+@keyframes sxMpPressShrink {
+  0%, 35%, 65%, 100% { transform: scale(1); }
+  50% { transform: scale(0.84); }
+}
+@keyframes sxMpPressBrighten {
+  0%, 35%, 65%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.32); }
+}
+@keyframes sxMpPressShadow {
+  0%, 35%, 65%, 100% { box-shadow: none; transform: translateY(0); }
+  50% { box-shadow: 0 6px 14px rgba(15, 23, 20, 0.42); transform: translateY(-1px); }
+}
+
+/* Press effect keyframes */
+@keyframes sxMpPressFxShake {
+  0%, 28%, 62%, 100% { transform: translateX(0); }
+  36% { transform: translateX(-5px); }
+  44% { transform: translateX(5px); }
+  52% { transform: translateX(-3px); }
+  58% { transform: translateX(3px); }
+}
+@keyframes sxMpPressFxPulse {
+  0%, 30%, 60%, 100% { transform: scale(1); }
+  45% { transform: scale(1.14); }
+}
+@keyframes sxMpPressFxSpin {
+  0%, 25% { transform: rotate(0deg); }
+  65%, 100% { transform: rotate(360deg); }
+}
+@keyframes sxMpPressFxBounce {
+  0%, 28%, 66%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-8px); }
+  52% { transform: translateY(0); }
+  60% { transform: translateY(-3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-cover-sheet,
+  .sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-chip,
+  .sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-orb,
+  .sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-pill {
+    animation: none;
+  }
+}
+
+/* ── Centered Figma-style Try Mode popup ── */
+
+.sx-stage--try {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  z-index: 80;
+  background: rgba(15, 20, 18, 0.62);
+  backdrop-filter: blur(4px);
+}
+
+.sx-try-backdrop {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow: hidden;
+}
+
+.sx-try-modal {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  background: #1e2321;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.48);
+  overflow: hidden;
+  animation: sxTryModalIn 0.18s ease-out;
+}
+
+.sx-try-modal .sx-frame-slot {
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.sx-try-frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  backface-visibility: hidden;
+  background: #ffffff;
+}
+
+.sx-try-bar {
+  height: 44px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #1e2321;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  color: #f3f5f4;
+  flex-shrink: 0;
+}
+
+.sx-try-bar__group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sx-studio .sx-try-bar__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(243, 245, 244, 0.85);
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.sx-studio .sx-try-bar__btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.sx-studio .sx-try-bar__btn:focus-visible,
+.sx-studio .sx-try-bar__seg button:focus-visible {
+  outline: 2px solid #c5a365;
+  outline-offset: 1px;
+}
+
+.sx-studio .sx-try-bar__close:hover {
+  background: rgba(220, 38, 38, 0.25);
+  color: #fecaca;
+}
+
+.sx-try-bar__seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.sx-studio .sx-try-bar__seg button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  min-width: 28px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(243, 245, 244, 0.72);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.sx-studio .sx-try-bar__seg button:hover {
+  color: #ffffff;
+}
+
+.sx-studio .sx-try-bar__seg button.on {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+@keyframes sxTryModalIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sx-try-modal {
+    animation: none;
+  }
 }

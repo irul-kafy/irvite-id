@@ -24,12 +24,13 @@ import {
   ENTER_DELAY_RANGE,
   ENTER_DISTANCE_RANGE,
   ENTER_DURATION_RANGE,
-  ENTER_EFFECT_OPTIONS,
   ENTER_TRIGGER_OPTIONS,
   enterMotionState,
 } from './studio/enter-motion-model';
+import { EnterEffectPicker, LoopAnimationPicker } from './studio/motion-preview';
 import { TextStyleFields } from './studio/text-style-fields';
-import { FONT_FAMILY_OPTIONS, WidgetStyleFields } from './studio/widget-style-fields';
+import { WidgetStyleFields } from './studio/widget-style-fields';
+import { FontPicker } from './studio/font-picker';
 import { isStyleableWidget } from '../utils/widget-style';
 import { fontSizeRange } from '../utils/text-style';
 import { ChipRow, ColorBox, Field, InspectorTabs, NumberBox, Seg, Slider, Toggle, hexOr } from './studio/inspector-controls';
@@ -463,22 +464,18 @@ export function ElementTabBody({ element, tab, onPatch, images = [], videos = []
             {(element.kind === 'text' || element.kind === 'button') && (
               <>
                 <div className="studio-field">
-                  <label className="studio-label">Font</label>
-                  <select
-                    className="studio-select"
+                  <label className="studio-label" htmlFor={`sx-el-font-${element.id}`}>Font</label>
+                  <FontPicker
+                    id={`sx-el-font-${element.id}`}
+                    label="Font"
                     value={element.fontFamily ?? 'body'}
-                    onChange={(e) =>
+                    allowThemeRoles
+                    onChange={(val) =>
                       onPatch({
-                        fontFamily: e.target.value as CanvasElement['fontFamily'],
+                        fontFamily: val as CanvasElement['fontFamily'],
                       })
                     }
-                  >
-                    {FONT_FAMILY_OPTIONS.map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </div>
 
                 <div className="studio-section-block">
@@ -639,22 +636,12 @@ export function ElementTabBody({ element, tab, onPatch, images = [], videos = []
                 </select>
               </div>
               <div className="studio-field">
-                <label className="studio-label" htmlFor={`enter-effect-${element.id}`}>
-                  Efek
-                </label>
-                <select
-                  id={`enter-effect-${element.id}`}
-                  className="studio-select"
+                <span className="studio-label">Efek</span>
+                <EnterEffectPicker
                   value={enter.effect}
                   disabled={enter.effectDisabled}
-                  onChange={(e) => onPatch({ enterEffect: e.target.value as CanvasElement['enterEffect'] })}
-                >
-                  {ENTER_EFFECT_OPTIONS.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(enterEffect) => onPatch({ enterEffect })}
+                />
               </div>
               <div className="studio-section-block">
                 <div className="studio-section-block__head">
@@ -712,22 +699,11 @@ export function ElementTabBody({ element, tab, onPatch, images = [], videos = []
               <div className="sx-hint">Dijalankan di undangan, bukan di kanvas studio.</div>
             </div>
             <div className="studio-field">
-              <label className="studio-label">Gerak Berulang</label>
-              <select
-                className="studio-select"
+              <span className="studio-label">Gerak Berulang</span>
+              <LoopAnimationPicker
                 value={element.animation ?? 'none'}
-                onChange={(e) =>
-                  onPatch({
-                    animation: e.target.value as CanvasElement['animation'],
-                  })
-                }
-              >
-                <option value="none">Diam</option>
-                <option value="float-slow">Melayang Pelan</option>
-                <option value="float-reverse">Melayang Balik</option>
-                <option value="sway-gentle">Goyang Angin</option>
-                <option value="pulse-glow">Berkilau Halus</option>
-              </select>
+                onChange={(animation) => onPatch({ animation })}
+              />
             </div>
             <div className="studio-section-block">
               <div className="studio-section-block__head">

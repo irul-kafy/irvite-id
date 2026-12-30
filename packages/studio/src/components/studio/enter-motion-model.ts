@@ -21,6 +21,14 @@ export const ENTER_EFFECT_OPTIONS: ReadonlyArray<{ id: EnterEffect; label: strin
   { id: 'zoomIn', label: 'Membesar' },
   { id: 'rollIn', label: 'Berputar masuk' },
   { id: 'backInUp', label: 'Memantul naik' },
+  { id: 'blurIn', label: 'Pudar berkabut' },
+  { id: 'wipeUp', label: 'Tersibak ke atas' },
+  { id: 'wipeRight', label: 'Tersibak ke kanan' },
+  { id: 'flipInX', label: 'Balik 3D atas' },
+  { id: 'flipInY', label: 'Balik 3D samping' },
+  { id: 'scaleDown', label: 'Kamera mundur' },
+  { id: 'swingIn', label: 'Ayun masuk' },
+  { id: 'bounceIn', label: 'Pantul penuh' },
 ];
 
 export const ENTER_DELAY_RANGE = { min: 0, max: 5, step: 0.1, def: 0 } as const;

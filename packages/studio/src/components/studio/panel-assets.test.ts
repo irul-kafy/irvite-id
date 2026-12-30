@@ -136,3 +136,44 @@ test('Aset shows Tampilan di Katalog (2 HP) for admin Studio only, hidden for cl
   const clientStudio = renderCatalog({ forEvent: true, catalogThumbCover: thumbBlob, catalogThumbInner: thumbBlob });
   assert.doesNotMatch(clientStudio, /Tampilan di Katalog/);
 });
+
+test('Aset shows Hiasan upload button with 0/8 count and disables it when 8 ornaments are uploaded', () => {
+  const empty = renderToStaticMarkup(
+    React.createElement(PanelAssets, {
+      images: [],
+      ornaments: [],
+      uploading: false,
+      pickForBackground: false,
+      onUpload: () => {},
+      onUploadOrnament: () => {},
+      onPick: () => {},
+    }),
+  );
+  assert.match(empty, /Hiasan <span class="sx-count">0\/8<\/span>/);
+  const emptyBtn = empty.match(/<label[^>]*>(?:(?!<\/label>).)*Unggah hiasan<\/label>/)?.[0];
+  assert.ok(emptyBtn, 'Unggah hiasan button rendered');
+  assert.match(emptyBtn, /aria-disabled="false"/);
+  assert.match(empty, /PNG transparan, WebP, atau JPG, maksimal 25 MB/);
+
+  const fullOrnaments = Array.from({ length: 8 }, (_, order) => ({
+    slot: 'ornament' as const,
+    order,
+    blob: new Blob(['o'], { type: 'image/png' }),
+  }));
+  const full = renderToStaticMarkup(
+    React.createElement(PanelAssets, {
+      images: [],
+      ornaments: fullOrnaments,
+      uploading: false,
+      pickForBackground: false,
+      onUpload: () => {},
+      onUploadOrnament: () => {},
+      onPick: () => {},
+    }),
+  );
+  assert.match(full, /Hiasan <span class="sx-count">8\/8<\/span>/);
+  const fullBtn = full.match(/<label[^>]*>(?:(?!<\/label>).)*Unggah hiasan<\/label>/)?.[0];
+  assert.ok(fullBtn);
+  assert.match(fullBtn, /aria-disabled="true"/);
+  assert.match(full, /Maksimal 8 hiasan/);
+});

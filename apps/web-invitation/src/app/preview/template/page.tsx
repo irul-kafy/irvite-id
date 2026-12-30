@@ -424,6 +424,10 @@ export default function PreviewTemplatePage() {
         postToStudio({ type: 'PREVIEW_ELEMENTS_TRANSFORM', blockId, transforms });
       };
 
+      const handleMaterializeDefaultOpener = () => {
+        postToStudio({ type: 'PREVIEW_MATERIALIZE_DEFAULT_OPENER' });
+      };
+
       return (
         <div className="preview-host">
           {status === 'waiting' && (
@@ -459,6 +463,7 @@ export default function PreviewTemplatePage() {
               onSelectBlock={handleSelectBlock}
               onTransformElement={handleTransformElement}
               onTransformElements={handleTransformElements}
+              onMaterializeDefaultOpener={handleMaterializeDefaultOpener}
               mode="PERSONAL"
             />
           </div>

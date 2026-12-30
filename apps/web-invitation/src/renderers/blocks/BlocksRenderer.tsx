@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   BLOCK_LIMITS,
+  type CoverTransitionId,
   type NormalizedBlock,
   type NormalizedBlockElement,
 } from '../../utils/config-normalizer';
@@ -34,6 +35,8 @@ export type ElementTransformPatch = {
   /** Photo focal point, percent 0..100. */
   focalX?: number;
   focalY?: number;
+  /** Inline canvas text edit (double-click / double-tap). */
+  text?: string;
 };
 
 export interface SelectLayerOptions {
@@ -199,7 +202,7 @@ export interface BlocksRendererProps {
   layoutLocked?: boolean;
   selectedBlockId: string | null;
   scrollToBlockId: string | null;
-  coverTransition?: 'slide-up' | 'fade-zoom' | 'split-curtain';
+  coverTransition?: CoverTransitionId;
   onSelectBlock?(id: string): void;
   onSelectLayer?(id: string, opts?: SelectLayerOptions): void;
   onMultiSelect?(blockId: string, elementIds: string[]): void;
@@ -225,6 +228,8 @@ export interface BlocksRendererProps {
   onClosePopup?(): void;
   /** Element that opened the popup; focus returns to it on close. */
   popupReturnFocus?: HTMLElement | null;
+  /** Studio edit mode: converts the fallback cover opener into a real editable button element. */
+  onMaterializeDefaultOpener?(): void;
   /** Colours the menu derives from, and the font class of its `navFontFamily` (Fase D3). */
   navTheme?: NavTheme & { fontClass(family: NormalizedBlockElement['navFontFamily']): string };
 }
@@ -652,9 +657,12 @@ export function BlocksRenderer(props: BlocksRendererProps) {
   // Fase E4: a revision 2 cover may have no opener, so guests get a default button instead of being trapped.
   const needsDefaultOpener = renderRevision === 2 && Boolean(cover) && !coverHasOpener(blocks, 2);
 
-  // A cover with no fill and no template image would show the ivory theme color
-  // under light cover text; use the legacy dark backdrop instead (cover only).
-  const coverNeedsDarkBackdrop = (cover?.background?.type ?? 'none') === 'none' && !props.fallbackCoverImage;
+  // Legacy revision 1 covers with no fill and no template image would show the ivory theme color
+  // under light cover text; keep the dark backdrop there, while revision 2 shows clean themeBackground.
+  const coverNeedsDarkBackdrop =
+    renderRevision !== 2 &&
+    (cover?.background?.type ?? 'none') === 'none' &&
+    !props.fallbackCoverImage;
   const coverBackdrop = coverNeedsDarkBackdrop ? LEGACY_COVER_BACKDROP : themeBackground;
 
   // Fase D3: the menu and docked music buttons, drawn beside the page (see FixedLayer).
@@ -701,17 +709,38 @@ export function BlocksRenderer(props: BlocksRendererProps) {
         <BlockView {...props} block={cover} viewport={viewport} eagerBackground hasCover={Boolean(cover)} openCover={openCover} />
       </div>
       {needsDefaultOpener && (
-        <div className={`gt-cover-default-open${editing ? ' gt-cover-default-open--mock' : ''}`}>
-          <button
-            type="button"
-            className="gt-cover__cta gt-cover-default-open__btn"
-            data-default-opener=""
-            aria-label="Buka undangan"
-            {...(editing ? { tabIndex: -1, 'aria-hidden': true } : { onClick: openCover })}
-          >
-            Buka Undangan
-          </button>
-        </div>
+        editing && props.onMaterializeDefaultOpener ? (
+          <div className="gt-cover-default-open gt-cover-default-open--editable">
+            <button
+              type="button"
+              className="gt-cover__cta gt-cover-default-open__btn"
+              data-default-opener=""
+              aria-label="Edit tombol Buka Undangan bawaan"
+              title="Klik untuk mengedit tombol Buka Undangan"
+              onClick={(e) => {
+                e.stopPropagation();
+                props.onMaterializeDefaultOpener?.();
+              }}
+            >
+              Buka Undangan
+            </button>
+            <span className="gt-cover-default-open__hint" aria-hidden="true">
+              Bawaan · klik untuk edit
+            </span>
+          </div>
+        ) : (
+          <div className={`gt-cover-default-open${editing ? ' gt-cover-default-open--mock' : ''}`}>
+            <button
+              type="button"
+              className="gt-cover__cta gt-cover-default-open__btn"
+              data-default-opener=""
+              aria-label="Buka undangan"
+              {...(editing ? { tabIndex: -1, 'aria-hidden': true } : { onClick: openCover })}
+            >
+              Buka Undangan
+            </button>
+          </div>
+        )
       )}
     </div>
   );

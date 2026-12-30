@@ -19,12 +19,312 @@ import {
   Equals,
 } from 'class-validator';
 import { ORNAMENT_LIBRARY_KEY_PATTERN } from '../utils/ornament-library-keys';
+import {
+  STUDIO_FONT_FAMILY_VALUES,
+  type StudioFontFamilyValue,
+} from '../utils/studio-fonts-catalog';
 
 export enum FontEnum {
-  INTER = 'INTER',
+  GREAT_VIBES = 'GREAT_VIBES',
+  ALEX_BRUSH = 'ALEX_BRUSH',
+  ALLURA = 'ALLURA',
+  PINYON_SCRIPT = 'PINYON_SCRIPT',
+  SACRAMENTO = 'SACRAMENTO',
+  DANCING_SCRIPT = 'DANCING_SCRIPT',
+  PARISIENNE = 'PARISIENNE',
+  TANGERINE = 'TANGERINE',
+  ITALIANNO = 'ITALIANNO',
+  PETIT_FORMAL_SCRIPT = 'PETIT_FORMAL_SCRIPT',
+  ROCHESTER = 'ROCHESTER',
+  HERR_VON_MUELLERHOFF = 'HERR_VON_MUELLERHOFF',
+  MARCK_SCRIPT = 'MARCK_SCRIPT',
+  SATISFY = 'SATISFY',
+  PACIFICO = 'PACIFICO',
+  KAUSHAN_SCRIPT = 'KAUSHAN_SCRIPT',
+  COURGETTE = 'COURGETTE',
+  YELLOWTAIL = 'YELLOWTAIL',
+  COOKIE = 'COOKIE',
+  BILBO_SWASH_CAPS = 'BILBO_SWASH_CAPS',
+  RUTHIE = 'RUTHIE',
+  ARIZONIA = 'ARIZONIA',
+  QWIGLEY = 'QWIGLEY',
+  MRS_SAINT_DELAFIELD = 'MRS_SAINT_DELAFIELD',
+  ALLISON = 'ALLISON',
+  BAD_SCRIPT = 'BAD_SCRIPT',
+  BERKSHIRE_SWASH = 'BERKSHIRE_SWASH',
+  BETH_ELLEN = 'BETH_ELLEN',
+  BILBO = 'BILBO',
+  BIRTHSTONE = 'BIRTHSTONE',
+  BIRTHSTONE_BOUNCE = 'BIRTHSTONE_BOUNCE',
+  BONHEUR_ROYALE = 'BONHEUR_ROYALE',
+  CARAMEL = 'CARAMEL',
+  CHARM = 'CHARM',
+  CHERISH = 'CHERISH',
+  CLICKER_SCRIPT = 'CLICKER_SCRIPT',
+  COMFORTER_BRUSH = 'COMFORTER_BRUSH',
+  CORINTHIA = 'CORINTHIA',
+  DAMION = 'DAMION',
+  DAWNING_OF_A_NEW_DAY = 'DAWNING_OF_A_NEW_DAY',
+  DELIUS = 'DELIUS',
+  DEVONSHIRE = 'DEVONSHIRE',
+  DR_SUGIYAMA = 'DR_SUGIYAMA',
+  ENGAGEMENT = 'ENGAGEMENT',
+  EUPHORIA_SCRIPT = 'EUPHORIA_SCRIPT',
+  EXPLORA = 'EXPLORA',
+  FELIPA = 'FELIPA',
+  FLEUR_DE_LEAH = 'FLEUR_DE_LEAH',
+  FONDAMENTO = 'FONDAMENTO',
+  GRAND_HOTEL = 'GRAND_HOTEL',
+  GREY_QO = 'GREY_QO',
+  GWENDOLYN = 'GWENDOLYN',
+  HURRICANE = 'HURRICANE',
+  IMPERIAL_SCRIPT = 'IMPERIAL_SCRIPT',
+  INSPIRATION = 'INSPIRATION',
+  ISLAND_MOMENTS = 'ISLAND_MOMENTS',
+  KRISTI = 'KRISTI',
+  LAVISHLY_YOURS = 'LAVISHLY_YOURS',
+  LEAGUE_SCRIPT = 'LEAGUE_SCRIPT',
+  LOVERS_QUARREL = 'LOVERS_QUARREL',
+  LUXURIOUS_SCRIPT = 'LUXURIOUS_SCRIPT',
+  MEA_CULPA = 'MEA_CULPA',
+  MEDDON = 'MEDDON',
+  MEOW_SCRIPT = 'MEOW_SCRIPT',
+  MONSIEUR_LA_DOULAISE = 'MONSIEUR_LA_DOULAISE',
+  MONTECARLO = 'MONTECARLO',
+  MOON_DANCE = 'MOON_DANCE',
+  MR_DAFOE = 'MR_DAFOE',
+  MR_DE_HAVILAND = 'MR_DE_HAVILAND',
+  NORICAN = 'NORICAN',
   PLAYFAIR_DISPLAY = 'PLAYFAIR_DISPLAY',
   LORA = 'LORA',
+  CORMORANT_GARAMOND = 'CORMORANT_GARAMOND',
+  CINZEL = 'CINZEL',
+  CINZEL_DECORATIVE = 'CINZEL_DECORATIVE',
+  BODONI_MODA = 'BODONI_MODA',
+  INSTRUMENT_SERIF = 'INSTRUMENT_SERIF',
+  LIBRE_BASKERVILLE = 'LIBRE_BASKERVILLE',
+  EB_GARAMOND = 'EB_GARAMOND',
+  MERRIWEATHER = 'MERRIWEATHER',
+  CRIMSON_PRO = 'CRIMSON_PRO',
+  SPECTRAL = 'SPECTRAL',
+  CORMORANT = 'CORMORANT',
+  CARDO = 'CARDO',
+  PRATA = 'PRATA',
+  MARCELLUS = 'MARCELLUS',
+  GILDA_DISPLAY = 'GILDA_DISPLAY',
+  BONA_NOVA = 'BONA_NOVA',
+  FRAUNCES = 'FRAUNCES',
+  NEWSREADER = 'NEWSREADER',
+  DM_SERIF_DISPLAY = 'DM_SERIF_DISPLAY',
+  YESEVA_ONE = 'YESEVA_ONE',
+  ABRIL_FATFACE = 'ABRIL_FATFACE',
+  VIDALOKA = 'VIDALOKA',
+  ALEGREYA = 'ALEGREYA',
+  ALICE = 'ALICE',
+  AMETHYSTA = 'AMETHYSTA',
+  ANDADA_PRO = 'ANDADA_PRO',
+  ARAPEY = 'ARAPEY',
+  ARVO = 'ARVO',
+  BASKERVVILLE = 'BASKERVVILLE',
+  BELGRANO = 'BELGRANO',
+  BENTHAM = 'BENTHAM',
+  BESLEY = 'BESLEY',
+  BITTER = 'BITTER',
+  BREE_SERIF = 'BREE_SERIF',
+  BRYGADA_1918 = 'BRYGADA_1918',
+  BUENARD = 'BUENARD',
+  CAMBO = 'CAMBO',
+  CANTATA_ONE = 'CANTATA_ONE',
+  CASTORO = 'CASTORO',
+  CASTORO_TITLING = 'CASTORO_TITLING',
+  CAUDEX = 'CAUDEX',
+  COPSE = 'COPSE',
+  CORMORANT_INFANT = 'CORMORANT_INFANT',
+  CORMORANT_SC = 'CORMORANT_SC',
+  CORMORANT_UNICASE = 'CORMORANT_UNICASE',
+  CORMORANT_UPRIGHT = 'CORMORANT_UPRIGHT',
+  COUSTARD = 'COUSTARD',
+  CRETE_ROUND = 'CRETE_ROUND',
+  CRIMSON_TEXT = 'CRIMSON_TEXT',
+  DAVID_LIBRE = 'DAVID_LIBRE',
+  DELLA_RESPIRA = 'DELLA_RESPIRA',
+  DM_SERIF_TEXT = 'DM_SERIF_TEXT',
+  DOMINE = 'DOMINE',
+  DONEGAL_ONE = 'DONEGAL_ONE',
+  ESTEBAN = 'ESTEBAN',
+  FAUNA_ONE = 'FAUNA_ONE',
+  FENIX = 'FENIX',
+  FJORD_ONE = 'FJORD_ONE',
+  FRANK_RUHL_LIBRE = 'FRANK_RUHL_LIBRE',
+  GABRIELA = 'GABRIELA',
+  GELASIO = 'GELASIO',
+  GENTIUM_BOOK_PLUS = 'GENTIUM_BOOK_PLUS',
+  GENTIUM_PLUS = 'GENTIUM_PLUS',
+  GLEGOO = 'GLEGOO',
+  GUPTER = 'GUPTER',
+  HALANT = 'HALANT',
+  HEADLAND_ONE = 'HEADLAND_ONE',
+  IBARRA_REAL_NOVA = 'IBARRA_REAL_NOVA',
+  IM_FELL_DOUBLE_PICA = 'IM_FELL_DOUBLE_PICA',
+  IM_FELL_DW_PICA = 'IM_FELL_DW_PICA',
+  IM_FELL_ENGLISH = 'IM_FELL_ENGLISH',
+  INIKA = 'INIKA',
+  INRIA_SERIF = 'INRIA_SERIF',
+  JOAN = 'JOAN',
+  JOSEFIN_SLAB = 'JOSEFIN_SLAB',
+  JUDSON = 'JUDSON',
+  JUNGE = 'JUNGE',
+  KAMERON = 'KAMERON',
+  INTER = 'INTER',
   MONTSERRAT = 'MONTSERRAT',
+  PLUS_JAKARTA_SANS = 'PLUS_JAKARTA_SANS',
+  POPPINS = 'POPPINS',
+  DM_SANS = 'DM_SANS',
+  QUICKSAND = 'QUICKSAND',
+  JOSEFIN_SANS = 'JOSEFIN_SANS',
+  RALEWAY = 'RALEWAY',
+  NUNITO = 'NUNITO',
+  LATO = 'LATO',
+  OPEN_SANS = 'OPEN_SANS',
+  MANROPE = 'MANROPE',
+  OUTFIT = 'OUTFIT',
+  URBANIST = 'URBANIST',
+  JOST = 'JOST',
+  WORK_SANS = 'WORK_SANS',
+  MULISH = 'MULISH',
+  BARLOW = 'BARLOW',
+  FIGTREE = 'FIGTREE',
+  LEXEND = 'LEXEND',
+  TENOR_SANS = 'TENOR_SANS',
+  SYNE = 'SYNE',
+  ABEL = 'ABEL',
+  ACME = 'ACME',
+  ALBERT_SANS = 'ALBERT_SANS',
+  ALDRICH = 'ALDRICH',
+  ALEF = 'ALEF',
+  ALUMNI_SANS = 'ALUMNI_SANS',
+  AMIKO = 'AMIKO',
+  ANTONIO = 'ANTONIO',
+  ARCHIVO = 'ARCHIVO',
+  ARCHIVO_NARROW = 'ARCHIVO_NARROW',
+  ARIMO = 'ARIMO',
+  ARSENAL = 'ARSENAL',
+  ASAP = 'ASAP',
+  ASSISTANT = 'ASSISTANT',
+  ATHITI = 'ATHITI',
+  ATKINSON_HYPERLEGIBLE = 'ATKINSON_HYPERLEGIBLE',
+  BAI_JAMJUREE = 'BAI_JAMJUREE',
+  BARLOW_CONDENSED = 'BARLOW_CONDENSED',
+  BARLOW_SEMI_CONDENSED = 'BARLOW_SEMI_CONDENSED',
+  BE_VIETNAM_PRO = 'BE_VIETNAM_PRO',
+  CABIN = 'CABIN',
+  CAIRO = 'CAIRO',
+  CANTARELL = 'CANTARELL',
+  CATAMARAN = 'CATAMARAN',
+  CHAKRA_PETCH = 'CHAKRA_PETCH',
+  CHIVO = 'CHIVO',
+  COMMISSIONER = 'COMMISSIONER',
+  DARKER_GROTESQUE = 'DARKER_GROTESQUE',
+  DIDACT_GOTHIC = 'DIDACT_GOTHIC',
+  DOSIS = 'DOSIS',
+  ENCODE_SANS = 'ENCODE_SANS',
+  EPILOGUE = 'EPILOGUE',
+  EXO_2 = 'EXO_2',
+  FIRA_SANS = 'FIRA_SANS',
+  GEOLOGICA = 'GEOLOGICA',
+  GOLOS_TEXT = 'GOLOS_TEXT',
+  GOTHIC_A1 = 'GOTHIC_A1',
+  GRUPPO = 'GRUPPO',
+  HANKEN_GROTESK = 'HANKEN_GROTESK',
+  HEEBO = 'HEEBO',
+  HIND = 'HIND',
+  IBM_PLEX_SANS = 'IBM_PLEX_SANS',
+  INSTRUMENT_SANS = 'INSTRUMENT_SANS',
+  KANIT = 'KANIT',
+  KARLA = 'KARLA',
+  KUMBH_SANS = 'KUMBH_SANS',
+  LEAGUE_SPARTAN = 'LEAGUE_SPARTAN',
+  LIBRE_FRANKLIN = 'LIBRE_FRANKLIN',
+  ITALIANA = 'ITALIANA',
+  POIRET_ONE = 'POIRET_ONE',
+  COMFORTAA = 'COMFORTAA',
+  PHILOSOPHER = 'PHILOSOPHER',
+  BELLEFAIR = 'BELLEFAIR',
+  FORUM = 'FORUM',
+  VIAODA_LIBRE = 'VIAODA_LIBRE',
+  EL_MESSIRI = 'EL_MESSIRI',
+  UNNA = 'UNNA',
+  RUFINA = 'RUFINA',
+  ROZHA_ONE = 'ROZHA_ONE',
+  ANTIC_DIDONE = 'ANTIC_DIDONE',
+  ROSARIVO = 'ROSARIVO',
+  ALMENDRA = 'ALMENDRA',
+  ABORETO = 'ABORETO',
+  ALEGREYA_SC = 'ALEGREYA_SC',
+  ALFA_SLAB_ONE = 'ALFA_SLAB_ONE',
+  AUBREY = 'AUBREY',
+  BEBAS_NEUE = 'BEBAS_NEUE',
+  BELLEZA = 'BELLEZA',
+  BIG_SHOULDERS_DISPLAY = 'BIG_SHOULDERS_DISPLAY',
+  CALISTOGA = 'CALISTOGA',
+  CAPRASIMO = 'CAPRASIMO',
+  CHONBURI = 'CHONBURI',
+  CROISSANT_ONE = 'CROISSANT_ONE',
+  ELSIE = 'ELSIE',
+  ELSIE_SWASH_CAPS = 'ELSIE_SWASH_CAPS',
+  EMILYS_CANDY = 'EMILYS_CANDY',
+  FEDERO = 'FEDERO',
+  FLAMENCO = 'FLAMENCO',
+  FREDERICKA_THE_GREAT = 'FREDERICKA_THE_GREAT',
+  GLASS_ANTIQUA = 'GLASS_ANTIQUA',
+  GRAVITAS_ONE = 'GRAVITAS_ONE',
+  IM_FELL_ENGLISH_SC = 'IM_FELL_ENGLISH_SC',
+  JULIUS_SANS_ONE = 'JULIUS_SANS_ONE',
+  KRONA_ONE = 'KRONA_ONE',
+  LIMELIGHT = 'LIMELIGHT',
+  LOBSTER = 'LOBSTER',
+  LOBSTER_TWO = 'LOBSTER_TWO',
+  MACONDO = 'MACONDO',
+  CAVEAT = 'CAVEAT',
+  SHADOWS_INTO_LIGHT = 'SHADOWS_INTO_LIGHT',
+  INDIE_FLOWER = 'INDIE_FLOWER',
+  AMATIC_SC = 'AMATIC_SC',
+  KALAM = 'KALAM',
+  PATRICK_HAND = 'PATRICK_HAND',
+  REENIE_BEANIE = 'REENIE_BEANIE',
+  HOMEMADE_APPLE = 'HOMEMADE_APPLE',
+  LA_BELLE_AURORE = 'LA_BELLE_AURORE',
+  COVERED_BY_YOUR_GRACE = 'COVERED_BY_YOUR_GRACE',
+  ARCHITECTS_DAUGHTER = 'ARCHITECTS_DAUGHTER',
+  ANNIE_USE_YOUR_TELESCOPE = 'ANNIE_USE_YOUR_TELESCOPE',
+  COMING_SOON = 'COMING_SOON',
+  CRAFTY_GIRLS = 'CRAFTY_GIRLS',
+  GLORIA_HALLELUJAH = 'GLORIA_HALLELUJAH',
+  GOCHI_HAND = 'GOCHI_HAND',
+  HANDLEE = 'HANDLEE',
+  JUST_ANOTHER_HAND = 'JUST_ANOTHER_HAND',
+  JUST_ME_AGAIN_DOWN_HERE = 'JUST_ME_AGAIN_DOWN_HERE',
+  LOVED_BY_THE_KING = 'LOVED_BY_THE_KING',
+  MALI = 'MALI',
+  NEUCHA = 'NEUCHA',
+  OVER_THE_RAINBOW = 'OVER_THE_RAINBOW',
+  PERMANENT_MARKER = 'PERMANENT_MARKER',
+  ROCK_SALT = 'ROCK_SALT',
+  AMIRI = 'AMIRI',
+  SCHEHERAZADE_NEW = 'SCHEHERAZADE_NEW',
+  NOTO_NASKH_ARABIC = 'NOTO_NASKH_ARABIC',
+  LATEEF = 'LATEEF',
+  REEM_KUFI = 'REEM_KUFI',
+  AREF_RUQAA = 'AREF_RUQAA',
+  ALMARAI = 'ALMARAI',
+  AMIRI_QURAN = 'AMIRI_QURAN',
+  BALOO_BHAIJAAN_2 = 'BALOO_BHAIJAAN_2',
+  CHANGA = 'CHANGA',
+  GULZAR = 'GULZAR',
+  HARMATTAN = 'HARMATTAN',
+  IBM_PLEX_SANS_ARABIC = 'IBM_PLEX_SANS_ARABIC',
+  KUFAM = 'KUFAM',
+  LEMONADA = 'LEMONADA',
 }
 
 export enum SectionIdEnum {
@@ -142,10 +442,66 @@ export class TemplateLayoutConfigDto {
   navbarStyle?: 'floating-pill' | 'docked' | 'dots' | 'none';
 }
 
+export const COVER_TRANSITION_IDS = [
+  'slide-up',
+  'slide-down',
+  'fade-zoom',
+  'fade-blur',
+  'split-curtain',
+  'split-vertical',
+  'iris-out',
+  'book-flip',
+  'envelope-flip',
+  'zoom-out',
+  'double-door',
+  'diagonal-wipe',
+] as const;
+
+export type CoverTransitionId = (typeof COVER_TRANSITION_IDS)[number];
+
+export const ENTER_EFFECT_IDS = [
+  'none',
+  'fadeIn',
+  'fadeInUp',
+  'fadeInDown',
+  'fadeInLeft',
+  'fadeInRight',
+  'zoomIn',
+  'rollIn',
+  'backInUp',
+  'blurIn',
+  'wipeUp',
+  'wipeRight',
+  'flipInX',
+  'flipInY',
+  'scaleDown',
+  'swingIn',
+  'bounceIn',
+] as const;
+
+export type EnterEffectId = (typeof ENTER_EFFECT_IDS)[number];
+
+export const LOOP_ANIMATION_IDS = [
+  'none',
+  'float-slow',
+  'float-reverse',
+  'fly-across',
+  'sway-gentle',
+  'pulse-glow',
+  'spin-slow',
+  'twinkle',
+  'heartbeat',
+  'breathe',
+  'drift-down',
+  'pendulum',
+] as const;
+
+export type LoopAnimationId = (typeof LOOP_ANIMATION_IDS)[number];
+
 export class TemplateEntranceConfigDto {
   @IsOptional()
-  @IsIn(['slide-up', 'fade-zoom', 'split-curtain'])
-  coverTransition?: 'slide-up' | 'fade-zoom' | 'split-curtain';
+  @IsIn(COVER_TRANSITION_IDS)
+  coverTransition?: CoverTransitionId;
 
   @IsOptional()
   @IsIn(['fade-up', 'scale-in', 'slide-alternate', 'blur-reveal', 'none'])
@@ -234,8 +590,8 @@ export class AnimatedLayerConfigDto {
   @IsIn(['fade-in', 'zoom-in', 'slide-up', 'none'])
   enterAnimation?: 'fade-in' | 'zoom-in' | 'slide-up' | 'none';
 
-  @IsIn(['none', 'float-slow', 'float-reverse', 'fly-across', 'sway-gentle', 'pulse-glow'])
-  animation: 'none' | 'float-slow' | 'float-reverse' | 'fly-across' | 'sway-gentle' | 'pulse-glow';
+  @IsIn(LOOP_ANIMATION_IDS)
+  animation: LoopAnimationId;
 
   @IsNumber()
   @Min(2)
@@ -289,8 +645,8 @@ export class AnimatedLayerConfigDto {
   enterTrigger?: 'off' | 'open' | 'scroll';
 
   @IsOptional()
-  @IsIn(['none', 'fadeIn', 'fadeInUp', 'fadeInDown', 'fadeInLeft', 'fadeInRight', 'zoomIn', 'rollIn', 'backInUp'])
-  enterEffect?: 'none' | 'fadeIn' | 'fadeInUp' | 'fadeInDown' | 'fadeInLeft' | 'fadeInRight' | 'zoomIn' | 'rollIn' | 'backInUp';
+  @IsIn(ENTER_EFFECT_IDS)
+  enterEffect?: EnterEffectId;
 
   @IsOptional()
   @IsNumber()
@@ -470,14 +826,8 @@ export class WidgetStyleDto {
   cornerRadiusPx?: number;
 
   @IsOptional()
-  @IsIn(['heading', 'body', 'INTER', 'PLAYFAIR_DISPLAY', 'LORA', 'MONTSERRAT'])
-  fontFamily?:
-    | 'heading'
-    | 'body'
-    | 'INTER'
-    | 'PLAYFAIR_DISPLAY'
-    | 'LORA'
-    | 'MONTSERRAT';
+  @IsIn(STUDIO_FONT_FAMILY_VALUES)
+  fontFamily?: StudioFontFamilyValue;
 }
 
 export const NAV_ICON_KEYS = [
@@ -776,14 +1126,8 @@ export class CanvasElementDto {
   navBgColor?: string;
 
   @IsOptional()
-  @IsIn(['heading', 'body', 'INTER', 'PLAYFAIR_DISPLAY', 'LORA', 'MONTSERRAT'])
-  navFontFamily?:
-    | 'heading'
-    | 'body'
-    | 'INTER'
-    | 'PLAYFAIR_DISPLAY'
-    | 'LORA'
-    | 'MONTSERRAT';
+  @IsIn(STUDIO_FONT_FAMILY_VALUES)
+  navFontFamily?: StudioFontFamilyValue;
 
   @IsOptional()
   @IsNumber()
@@ -818,8 +1162,8 @@ export class CanvasElementDto {
   buttonAction?: 'open-cover' | 'scroll-rsvp' | 'scroll-map' | 'none';
 
   @IsOptional()
-  @IsIn(['heading', 'body', 'INTER', 'PLAYFAIR_DISPLAY', 'LORA', 'MONTSERRAT'])
-  fontFamily?: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
+  @IsIn(STUDIO_FONT_FAMILY_VALUES)
+  fontFamily?: StudioFontFamilyValue;
 
   @IsOptional()
   @IsNumber()
@@ -999,8 +1343,8 @@ export class CanvasElementDto {
   enterTrigger?: 'off' | 'open' | 'scroll';
 
   @IsOptional()
-  @IsIn(['none', 'fadeIn', 'fadeInUp', 'fadeInDown', 'fadeInLeft', 'fadeInRight', 'zoomIn', 'rollIn', 'backInUp'])
-  enterEffect?: 'none' | 'fadeIn' | 'fadeInUp' | 'fadeInDown' | 'fadeInLeft' | 'fadeInRight' | 'zoomIn' | 'rollIn' | 'backInUp';
+  @IsIn(ENTER_EFFECT_IDS)
+  enterEffect?: EnterEffectId;
 
   @IsOptional()
   @IsNumber()
@@ -1021,8 +1365,8 @@ export class CanvasElementDto {
   enterDistancePx?: number;
 
   @IsOptional()
-  @IsIn(['none', 'float-slow', 'float-reverse', 'fly-across', 'sway-gentle', 'pulse-glow'])
-  animation?: 'none' | 'float-slow' | 'float-reverse' | 'fly-across' | 'sway-gentle' | 'pulse-glow';
+  @IsIn(LOOP_ANIMATION_IDS)
+  animation?: LoopAnimationId;
 
   @IsOptional()
   @IsNumber()

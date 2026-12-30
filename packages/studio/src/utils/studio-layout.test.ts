@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
+import fs from 'node:fs';
+import path from 'node:path';
 import { STUDIO_FRAMES, fitScale, isStudioRoute } from './studio-layout';
 
 test('mobile fit uses stage height minus reserved room over the 844 px frame', () => {
@@ -48,4 +50,22 @@ test('the design page of an event is a studio page', () => {
   assert.strictEqual(isStudioRoute('/events/abc/design/'), true);
   assert.strictEqual(isStudioRoute('/events/abc'), false);
   assert.strictEqual(isStudioRoute('/events/abc/design/x'), false);
+});
+
+test('tryMode fitScale uses full viewport height cleanly for both mobile and desktop', () => {
+  const normalMobile = fitScale({ w: 1280, h: 720 }, 'mobile');
+  const tryMobile = fitScale({ w: 1280, h: 720 }, 'mobile', { tryMode: true });
+  assert.ok(Math.abs(tryMobile - (720 - 92) / 844) < 1e-9, `got ${tryMobile}`);
+  assert.ok(tryMobile > normalMobile, `expected tryMobile (${tryMobile}) > normalMobile (${normalMobile})`);
+
+  const tryDesktop = fitScale({ w: 1280, h: 720 }, 'desktop', { tryMode: true });
+  const expectedDesktop = Math.min((1280 - 56) / 1280, (720 - 92) / 800);
+  assert.ok(Math.abs(tryDesktop - expectedDesktop) < 1e-9, `got ${tryDesktop}`);
+});
+
+test('tryMode CSS keeps .sx-try-frame positioned at top level and never overrides top-bar .sx-try-btn', () => {
+  const css = fs.readFileSync(path.resolve(__dirname, '../components/studio/studio.css'), 'utf8');
+  assert.match(css, /\.sx-stage--try\s*\{[^}]*position:\s*fixed/);
+  assert.match(css, /\.sx-try-frame\s*\{[^}]*position:\s*absolute[^}]*transform-origin:\s*0 0/);
+  assert.doesNotMatch(css, /\.sx-try-btn\s*\{[^}]*width:\s*30px/);
 });

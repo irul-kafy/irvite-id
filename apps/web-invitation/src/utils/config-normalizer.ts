@@ -21,6 +21,7 @@ import { isOrnamentLibraryKey } from "../renderers/blocks/ornament-library";
 import { safeHttpsUrl, normalizeWhatsappPhone } from "../renderers/blocks/interaction-actions";
 import { TEXT_STYLE_LIMITS, fontSizeLimits } from "../renderers/blocks/text-style";
 import { WIDGET_STYLE_LIMITS } from "../renderers/blocks/widget-style";
+import { STUDIO_FONT_FAMILY_VALUES, STUDIO_FONT_KEYS, type StudioFontFamilyValue } from "studio/utils/studio-fonts";
 
 /**
  * An ornament's libraryKey: well-formed keys pass through; a present but malformed one becomes the
@@ -45,12 +46,7 @@ export const BLOCK_LIMITS = {
   desktopColumnMax: 480,
 } as const;
 
-export const ALLOWED_FONTS = [
-  "INTER",
-  "PLAYFAIR_DISPLAY",
-  "LORA",
-  "MONTSERRAT",
-] as const;
+export const ALLOWED_FONTS = STUDIO_FONT_KEYS;
 
 const DEFAULT_CONFIG = {
   version: 1,
@@ -103,8 +99,64 @@ export interface NormalizedLayoutConfig {
   navbarStyle: "floating-pill" | "docked" | "dots" | "none";
 }
 
+export const COVER_TRANSITION_IDS = [
+  "slide-up",
+  "slide-down",
+  "fade-zoom",
+  "fade-blur",
+  "split-curtain",
+  "split-vertical",
+  "iris-out",
+  "book-flip",
+  "envelope-flip",
+  "zoom-out",
+  "double-door",
+  "diagonal-wipe",
+] as const;
+
+export type CoverTransitionId = (typeof COVER_TRANSITION_IDS)[number];
+
+export const ENTER_EFFECT_IDS = [
+  "none",
+  "fadeIn",
+  "fadeInUp",
+  "fadeInDown",
+  "fadeInLeft",
+  "fadeInRight",
+  "zoomIn",
+  "rollIn",
+  "backInUp",
+  "blurIn",
+  "wipeUp",
+  "wipeRight",
+  "flipInX",
+  "flipInY",
+  "scaleDown",
+  "swingIn",
+  "bounceIn",
+] as const;
+
+export type EnterEffectId = (typeof ENTER_EFFECT_IDS)[number];
+
+export const LOOP_ANIMATION_IDS = [
+  "none",
+  "float-slow",
+  "float-reverse",
+  "fly-across",
+  "sway-gentle",
+  "pulse-glow",
+  "spin-slow",
+  "twinkle",
+  "heartbeat",
+  "breathe",
+  "drift-down",
+  "pendulum",
+] as const;
+
+export type LoopAnimationId = (typeof LOOP_ANIMATION_IDS)[number];
+
 export interface NormalizedEntranceConfig {
-  coverTransition: "slide-up" | "fade-zoom" | "split-curtain";
+  coverTransition: CoverTransitionId;
   sectionReveal: "fade-up" | "scale-in" | "slide-alternate" | "blur-reveal" | "none";
   speed: "fast" | "normal" | "elegant";
 }
@@ -132,7 +184,7 @@ export interface NormalizedAnimatedLayerConfig {
   zIndex: number;
   opacity: number;
   enterAnimation: "fade-in" | "zoom-in" | "slide-up" | "none";
-  animation: "none" | "float-slow" | "float-reverse" | "fly-across" | "sway-gentle" | "pulse-glow";
+  animation: LoopAnimationId;
   durationSec: number;
   parallax: boolean;
   hidden: boolean;
@@ -145,7 +197,7 @@ export interface NormalizedAnimatedLayerConfig {
   positionMode: "free" | "flow" | "sticky";
   locked: boolean;
   enterTrigger: "off" | "open" | "scroll";
-  enterEffect: "none" | "fadeIn" | "fadeInUp" | "fadeInDown" | "fadeInLeft" | "fadeInRight" | "zoomIn" | "rollIn" | "backInUp";
+  enterEffect: EnterEffectId;
   enterDelaySec: number;
   enterDurationSec: number;
   enterDistancePx: number;
@@ -176,7 +228,7 @@ export interface NormalizedWidgetStyle {
   borderWidthPx?: number;
   /** 0..80 */
   cornerRadiusPx?: number;
-  fontFamily?: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
+  fontFamily?: StudioFontFamilyValue;
 }
 
 export interface NormalizedCanvasElement {
@@ -214,7 +266,7 @@ export interface NormalizedCanvasElement {
   videoMode?: 'autoplay' | 'tap';
   videoFit?: 'cover' | 'contain';
   buttonAction: 'open-cover' | 'scroll-rsvp' | 'scroll-map' | 'none';
-  fontFamily: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
+  fontFamily: StudioFontFamilyValue;
   fontSizePx: number;
   fontWeight: 'normal' | 'medium' | 'semibold' | 'bold';
   fontStyle: 'normal' | 'italic';
@@ -262,11 +314,11 @@ export interface NormalizedCanvasElement {
   fit?: 'cover' | 'contain';
   shadow: 'none' | 'glow' | 'drop' | 'float' | 'outline' | 'hard' | 'soft';
   enterTrigger: 'off' | 'open' | 'scroll';
-  enterEffect: 'none' | 'fadeIn' | 'fadeInUp' | 'fadeInDown' | 'fadeInLeft' | 'fadeInRight' | 'zoomIn' | 'rollIn' | 'backInUp';
+  enterEffect: EnterEffectId;
   enterDelaySec: number;
   enterDurationSec: number;
   enterDistancePx: number;
-  animation: 'none' | 'float-slow' | 'float-reverse' | 'fly-across' | 'sway-gentle' | 'pulse-glow';
+  animation: LoopAnimationId;
   durationSec: number;
   // Blocks mode only (see NormalizedBlockElement for the filled-in form).
   anchorY?: AnchorY;
@@ -295,7 +347,7 @@ export interface NormalizedCanvasElement {
   navActiveColor?: string;
   /** #RRGGBB or #RRGGBBAA */
   navBgColor?: string;
-  navFontFamily?: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
+  navFontFamily?: StudioFontFamilyValue;
   /** 10..18 */
   navFontSize?: number;
 }
@@ -690,7 +742,7 @@ function widgetStyleField(
     borderColor: hexAlphaOrUndef(raw.borderColor),
     borderWidthPx: optClamp(raw.borderWidthPx, borderWidth.min, borderWidth.max),
     cornerRadiusPx: optClamp(raw.cornerRadiusPx, cornerRadius.min, cornerRadius.max),
-    fontFamily: optOneOf(raw.fontFamily, ["heading", "body", "INTER", "PLAYFAIR_DISPLAY", "LORA", "MONTSERRAT"] as const),
+    fontFamily: optOneOf(raw.fontFamily, STUDIO_FONT_FAMILY_VALUES),
   };
   const kept = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) as NormalizedWidgetStyle;
   return Object.keys(kept).length > 0 ? { widgetStyle: kept } : {};
@@ -742,7 +794,7 @@ function navMusicFields(item: Record<string, unknown>, kind: CanvasElementKind):
       navTextColor: hexOrUndef(item.navTextColor),
       navActiveColor: hexOrUndef(item.navActiveColor),
       navBgColor: hexAlphaOrUndef(item.navBgColor),
-      navFontFamily: optOneOf(item.navFontFamily, ["heading", "body", "INTER", "PLAYFAIR_DISPLAY", "LORA", "MONTSERRAT"] as const),
+      navFontFamily: optOneOf(item.navFontFamily, STUDIO_FONT_FAMILY_VALUES),
       navFontSize: clampNum(item.navFontSize, NAV_LIMITS.fontMin, NAV_LIMITS.fontMax, NAV_LIMITS.fontDefault),
     };
   }
@@ -801,7 +853,7 @@ function normalizeBlockElement(
     buttonAction: oneOf(item.buttonAction, ["open-cover", "scroll-rsvp", "scroll-map", "none"] as const, "none"),
     ...interactionField(item.interaction, kind, revision),
     ...(revision === 2 && item.startHidden === true ? { startHidden: true } : {}),
-    fontFamily: oneOf(item.fontFamily, ["heading", "body", "INTER", "PLAYFAIR_DISPLAY", "LORA", "MONTSERRAT"] as const, "body"),
+    fontFamily: oneOf(item.fontFamily, STUDIO_FONT_FAMILY_VALUES, "body"),
     fontSizePx: clampNum(item.fontSizePx, fontSizeLimits(revision).min, fontSizeLimits(revision).max, 16),
     fontWeight: oneOf(item.fontWeight, ["normal", "medium", "semibold", "bold"] as const, "normal"),
     fontStyle: oneOf(item.fontStyle, ["normal", "italic"] as const, "normal"),
@@ -830,11 +882,11 @@ function normalizeBlockElement(
     fit: item.fit === "cover" || item.fit === "contain" ? item.fit : undefined,
     shadow: oneOf(item.shadow, ["none", "glow", "drop", "float", "outline", "hard", "soft"] as const, "none"),
     enterTrigger: oneOf(item.enterTrigger, ["off", "open", "scroll"] as const, "open"),
-    enterEffect: oneOf(item.enterEffect, ["none", "fadeIn", "fadeInUp", "fadeInDown", "fadeInLeft", "fadeInRight", "zoomIn", "rollIn", "backInUp"] as const, "fadeIn"),
+    enterEffect: oneOf(item.enterEffect, ENTER_EFFECT_IDS, "fadeIn"),
     enterDelaySec: clampNum(item.enterDelaySec, 0, 5, 0),
     enterDurationSec: clampNum(item.enterDurationSec, 0.2, 3, 0.8),
     enterDistancePx: clampNum(item.enterDistancePx, 0, 120, 24),
-    animation: oneOf(item.animation, ["none", "float-slow", "float-reverse", "fly-across", "sway-gentle", "pulse-glow"] as const, "none"),
+    animation: oneOf(item.animation, LOOP_ANIMATION_IDS, "none"),
     durationSec: clampNum(item.durationSec, 2, 20, 6),
     anchorY: oneOf(item.anchorY, ["top", "center", "bottom"] as const, "top"),
     heightPx: optClamp(item.heightPx, 0, 2400),
@@ -1061,7 +1113,7 @@ export function normalizeConfig(rawConfig: unknown): NormalizedTemplateConfig {
 
   if (isRecord(rawConfig.entrance)) {
     config.entrance = {
-      coverTransition: oneOf(rawConfig.entrance.coverTransition, ["slide-up", "fade-zoom", "split-curtain"], "slide-up"),
+      coverTransition: oneOf(rawConfig.entrance.coverTransition, COVER_TRANSITION_IDS, "slide-up"),
       sectionReveal: oneOf(rawConfig.entrance.sectionReveal, ["fade-up", "scale-in", "slide-alternate", "blur-reveal", "none"], "fade-up"),
       speed: oneOf(rawConfig.entrance.speed, ["fast", "normal", "elegant"], "normal"),
     };
@@ -1104,7 +1156,7 @@ export function normalizeConfig(rawConfig: unknown): NormalizedTemplateConfig {
         zIndex: Math.round(clampNum(item.zIndex, 1, 10, 4)),
         opacity: clampNum(item.opacity, 0.1, 1, 1),
         enterAnimation: oneOf(item.enterAnimation, ["fade-in", "zoom-in", "slide-up", "none"], "fade-in"),
-        animation: oneOf(item.animation, ["none", "float-slow", "float-reverse", "fly-across", "sway-gentle", "pulse-glow"], "float-slow"),
+        animation: oneOf(item.animation, LOOP_ANIMATION_IDS, "float-slow"),
         durationSec: clampNum(item.durationSec, 2, 20, 6),
         parallax: Boolean(item.parallax),
         hidden: Boolean(item.hidden),
@@ -1117,7 +1169,7 @@ export function normalizeConfig(rawConfig: unknown): NormalizedTemplateConfig {
         positionMode: oneOf(item.positionMode, ["free", "flow", "sticky"], "free"),
         locked: Boolean(item.locked),
         enterTrigger: oneOf(item.enterTrigger, ["off", "open", "scroll"], "open"),
-        enterEffect: oneOf(item.enterEffect, ["none", "fadeIn", "fadeInUp", "fadeInDown", "fadeInLeft", "fadeInRight", "zoomIn", "rollIn", "backInUp"], "fadeIn"),
+        enterEffect: oneOf(item.enterEffect, ENTER_EFFECT_IDS, "fadeIn"),
         enterDelaySec: clampNum(item.enterDelaySec, 0, 5, 0),
         enterDurationSec: clampNum(item.enterDurationSec, 0.2, 3, 0.8),
         enterDistancePx: clampNum(item.enterDistancePx, 0, 120, 24),
@@ -1150,7 +1202,7 @@ export function normalizeConfig(rawConfig: unknown): NormalizedTemplateConfig {
         widgetKey: typeof item.widgetKey === "string" ? oneOf(item.widgetKey, ["eventDetails", "countdown", "gallery", "rsvpQr", "gift", "wishes"] as const, "eventDetails") : undefined,
         assetOrder: typeof item.assetOrder === "number" ? Math.round(clampNum(item.assetOrder, 0, 7, 0)) : undefined,
         buttonAction: oneOf(item.buttonAction, ["open-cover", "scroll-rsvp", "scroll-map", "none"], "none"),
-        fontFamily: oneOf(item.fontFamily, ["heading", "body", "INTER", "PLAYFAIR_DISPLAY", "LORA", "MONTSERRAT"], "body"),
+        fontFamily: oneOf(item.fontFamily, STUDIO_FONT_FAMILY_VALUES, "body"),
         fontSizePx: clampNum(item.fontSizePx, 10, 72, 16),
         fontWeight: oneOf(item.fontWeight, ["normal", "medium", "semibold", "bold"], "normal"),
         fontStyle: oneOf(item.fontStyle, ["normal", "italic"], "normal"),
@@ -1161,11 +1213,11 @@ export function normalizeConfig(rawConfig: unknown): NormalizedTemplateConfig {
         frameShape: oneOf(item.frameShape, ["none", "arch", "circle", "square"], "none"),
         shadow: oneOf(item.shadow, ["none", "glow", "drop", "float", "outline", "hard"], "none"),
         enterTrigger: oneOf(item.enterTrigger, ["off", "open", "scroll"], "open"),
-        enterEffect: oneOf(item.enterEffect, ["none", "fadeIn", "fadeInUp", "fadeInDown", "fadeInLeft", "fadeInRight", "zoomIn", "rollIn", "backInUp"], "fadeIn"),
+        enterEffect: oneOf(item.enterEffect, ENTER_EFFECT_IDS, "fadeIn"),
         enterDelaySec: clampNum(item.enterDelaySec, 0, 5, 0),
         enterDurationSec: clampNum(item.enterDurationSec, 0.2, 3, 0.8),
         enterDistancePx: clampNum(item.enterDistancePx, 0, 120, 24),
-        animation: oneOf(item.animation, ["none", "float-slow", "float-reverse", "fly-across", "sway-gentle", "pulse-glow"], "none"),
+        animation: oneOf(item.animation, LOOP_ANIMATION_IDS, "none"),
         durationSec: clampNum(item.durationSec, 2, 20, 6),
       }));
   }

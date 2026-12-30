@@ -38,6 +38,12 @@ import {
   isTapMovement,
   shouldDragOnPointerDown,
 } from './touch-rules';
+import {
+  MAX_INLINE_TEXT_LENGTH,
+  canStartInlineTextEdit,
+  isDoubleTap,
+  normalizeInlineTextCommit,
+} from './inline-text-edit';
 /** Frame width in design px (see `BLOCK_LIMITS.refWidth`). */
 const FRAME_WIDTH_PX = BLOCK_LIMITS.refWidth;
 /** Pointer travel (client px) below which a press counts as a click, not a drag. */
@@ -92,7 +98,79 @@ export function InteractiveBlockElementBox({
   const [live, setLive] = useState<LiveRect | null>(null);
   const [cropMode, setCropMode] = useState(false);
   const [liveFocal, setLiveFocal] = useState<FocalOverride | null>(null);
+  const [textEditing, setTextEditing] = useState(false);
+  const [draftText, setDraftText] = useState('');
+  const [editStyle, setEditStyle] = useState<React.CSSProperties | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const draftTextRef = useRef('');
+  const textEditingRef = useRef(false);
+  const lastTapRef = useRef(0);
+
+  const inlineEditable = canStartInlineTextEdit({
+    isPreview,
+    locked: Boolean(element.locked),
+    layoutLocked,
+    selectedCount: selectedIds.length,
+    element,
+  });
+
+  const enterInlineTextEdit = () => {
+    if (!inlineEditable) return;
+    const target = contentRef.current?.firstElementChild as HTMLElement | null;
+    if (target && typeof window !== 'undefined') {
+      const cs = window.getComputedStyle(target);
+      setEditStyle({
+        fontFamily: cs.fontFamily,
+        fontSize: cs.fontSize,
+        fontWeight: cs.fontWeight,
+        fontStyle: cs.fontStyle,
+        lineHeight: cs.lineHeight,
+        letterSpacing: cs.letterSpacing,
+        textAlign: cs.textAlign as React.CSSProperties['textAlign'],
+        color: cs.color,
+        textTransform: cs.textTransform as React.CSSProperties['textTransform'],
+        backgroundColor: element.kind === 'button' ? cs.backgroundColor : 'transparent',
+        borderRadius: element.kind === 'button' ? cs.borderRadius : undefined,
+        padding: element.kind === 'button' ? cs.padding : '0',
+      });
+    } else {
+      setEditStyle(null);
+    }
+    const initial = element.text ?? '';
+    draftTextRef.current = initial;
+    setDraftText(initial);
+    textEditingRef.current = true;
+    setTextEditing(true);
+    window.requestAnimationFrame(() => {
+      const ta = textareaRef.current;
+      if (!ta) return;
+      ta.style.height = 'auto';
+      ta.style.height = `${Math.max(ta.scrollHeight, 24)}px`;
+      ta.focus();
+      ta.select();
+    });
+  };
+
+  const commitInlineTextEdit = (raw: string) => {
+    if (!textEditingRef.current) return;
+    textEditingRef.current = false;
+    setTextEditing(false);
+    setEditStyle(null);
+    const kind = element.kind === 'button' ? 'button' : 'text';
+    const committed = normalizeInlineTextCommit(raw, element.text, kind);
+    if (committed !== null) {
+      onTransformElement?.(block.id, element.id, { text: committed });
+    }
+  };
+
+  useEffect(() => {
+    if (textEditing && (!isSelected || !inlineEditable)) {
+      commitInlineTextEdit(draftTextRef.current);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [textEditing, isSelected, inlineEditable]);
 
   const canEdit = isPreview && element.positionMode === 'free' && !element.locked && !layoutLocked;
   const cropActive = cropMode && canEdit && isSelected && selectedIds.length <= 1;
@@ -251,6 +329,10 @@ export function InteractiveBlockElementBox({
     // Fase C1.4: double-clicking a grouped element while the whole group is selected enters the group.
     if (element.groupId && selectedIds.length > 1) {
       onSelect?.(element.id, { memberOnly: true });
+      return;
+    }
+    if (inlineEditable) {
+      enterInlineTextEdit();
       return;
     }
     const img = rootRef.current?.querySelector('img');
@@ -460,6 +542,14 @@ export function InteractiveBlockElementBox({
       if (!moved) {
         if (keepMultiOnDown) {
           onSelect?.(element.id, { shiftKey: false });
+        } else if (e.pointerType === 'touch' && inlineEditable) {
+          const now = Date.now();
+          if (isDoubleTap(lastTapRef.current, now)) {
+            lastTapRef.current = 0;
+            enterInlineTextEdit();
+          } else {
+            lastTapRef.current = now;
+          }
         }
         return;
       }
@@ -536,7 +626,7 @@ export function InteractiveBlockElementBox({
   return (
     <div
       ref={rootRef}
-      className={`gt-free-el gt-free-el--interactive${isSelected ? ' gt-free-el--selected' : ''}${cropActive ? ' gt-free-el--crop' : ''}${element.groupId && isSelected ? ' gt-free-el--grouped' : ''}${smallHandles ? ' gt-free-el--small-handles' : ''}`}
+      className={`gt-free-el gt-free-el--interactive${isSelected ? ' gt-free-el--selected' : ''}${cropActive ? ' gt-free-el--crop' : ''}${textEditing ? ' gt-free-el--editing' : ''}${element.groupId && isSelected ? ' gt-free-el--grouped' : ''}${smallHandles ? ' gt-free-el--small-handles' : ''}`}
       data-element-id={element.id}
       data-locked={element.locked ? 'true' : undefined}
       data-group-id={element.groupId ?? undefined}
@@ -555,14 +645,19 @@ export function InteractiveBlockElementBox({
         opacity: element.opacity,
         transform: transforms.length ? transforms.join(' ') : undefined,
         willChange: dragging ? 'transform' : undefined,
-        cursor: isPreview ? (cropActive ? 'move' : canEdit ? 'grab' : 'pointer') : undefined,
-        touchAction: isPreview ? elementTouchAction({ canEdit, isSelected }) : undefined,
+        cursor: isPreview ? (textEditing ? 'text' : cropActive ? 'move' : canEdit ? 'grab' : 'pointer') : undefined,
+        touchAction: isPreview ? (textEditing ? 'auto' : elementTouchAction({ canEdit, isSelected })) : undefined,
       }}
-      onPointerDown={(e) => (pointerActionFor(cropActive) === 'pan' ? startPan(e) : startDrag(e, 'move'))}
-      onDoubleClick={isPreview ? onDoubleClick : undefined}
+      onPointerDown={
+        textEditing
+          ? (e) => e.stopPropagation()
+          : (e) => (pointerActionFor(cropActive) === 'pan' ? startPan(e) : startDrag(e, 'move'))
+      }
+      onDoubleClick={isPreview && !textEditing ? onDoubleClick : undefined}
       onClick={isPreview ? (e) => e.stopPropagation() : undefined}
     >
       <div
+        ref={contentRef}
         className="gt-free-el__content"
         // Live box resize (preview only): lets the photo frame follow the dragged height.
         data-live-height={liveHeight !== undefined ? 'true' : undefined}
@@ -573,7 +668,37 @@ export function InteractiveBlockElementBox({
           zoom: textFactor !== undefined ? scale * textFactor : scale,
         }}
       >
-        <FocalOverrideContext.Provider value={liveFocal}>{children}</FocalOverrideContext.Provider>
+        {textEditing ? (
+          <textarea
+            ref={textareaRef}
+            className="gt-inline-text-editor"
+            aria-label={element.kind === 'button' ? 'Edit teks tombol' : 'Edit teks'}
+            value={draftText}
+            maxLength={MAX_INLINE_TEXT_LENGTH}
+            rows={1}
+            style={editStyle ?? undefined}
+            onChange={(e) => {
+              const val = e.target.value;
+              draftTextRef.current = val;
+              setDraftText(val);
+              e.currentTarget.style.height = 'auto';
+              e.currentTarget.style.height = `${Math.max(e.currentTarget.scrollHeight, 24)}px`;
+            }}
+            onBlur={() => commitInlineTextEdit(draftTextRef.current)}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                commitInlineTextEdit(draftTextRef.current);
+              } else if (e.key === 'Enter' && (element.kind === 'button' || e.ctrlKey || e.metaKey)) {
+                e.preventDefault();
+                commitInlineTextEdit(draftTextRef.current);
+              }
+            }}
+          />
+        ) : (
+          <FocalOverrideContext.Provider value={liveFocal}>{children}</FocalOverrideContext.Provider>
+        )}
       </div>
       {showOobBadge && (
         <span className="gt-oob-badge" role="status">
@@ -581,7 +706,7 @@ export function InteractiveBlockElementBox({
         </span>
       )}
       {startHiddenBadge && <StartHiddenBadge />}
-      {isPreview && isSelected && canEdit && !cropActive && selectedIds.length <= 1 && (
+      {isPreview && isSelected && canEdit && !cropActive && !textEditing && selectedIds.length <= 1 && (
         <>
           {handlesFor(resizeModeOf(element.kind)).map((h) => (
             <span

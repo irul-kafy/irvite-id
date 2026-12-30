@@ -18,6 +18,7 @@ import { ColorBox, Field, InspectorTabs, NumberBox, Seg, Slider, Toggle, hexOr }
 import type { StudioImageAsset } from './use-image-assets';
 import type { StudioVideoAsset } from './use-video-assets';
 import { VideoPicker } from './video-fields';
+import { CoverTransitionPicker } from './motion-preview';
 
 export type BlockInspectorTab = 'isi' | 'latar' | 'gerak' | 'atur';
 
@@ -57,12 +58,6 @@ const HEIGHT_MODES: ReadonlyArray<{ id: StudioBlock['height']['mode']; label: st
   { id: 'screen', label: '1 layar' },
   { id: 'fixed', label: 'Atur' },
 ];
-
-const COVER_TRANSITIONS = [
-  { id: 'slide-up', label: 'Geser ke atas' },
-  { id: 'fade-zoom', label: 'Pudar & zoom' },
-  { id: 'split-curtain', label: 'Tirai terbelah' },
-] as const;
 
 type BlockPatch = Partial<Omit<StudioBlock, 'id' | 'kind' | 'elements'>>;
 
@@ -107,7 +102,7 @@ export function BlockInspector({
   const changeType = (type: BlockBackground['type']) => {
     if (type === bg.type) return;
     const overlay = bg.overlay;
-    if (type === 'none') setBg(overlay ? { type, overlay } : { type });
+    if (type === 'none') setBg({ type: 'none' });
     else if (type === 'color') setBg({ type, color: hexOr(bg.color, theme.backgroundColor), overlay });
     else if (type === 'gradient')
       setBg({ type, gradient: bg.gradient ?? { from: theme.backgroundColor, to: theme.primaryColor, angle: 180 }, overlay });
@@ -131,8 +126,8 @@ export function BlockInspector({
   const overlay = bg.overlay ?? { ...DEFAULT_OVERLAY, direction: 'none' as const };
   const setOverlay = (patch: Partial<BlockOverlay>, mergeKey?: string) =>
     setBg({ ...bg, overlay: { ...overlay, ...patch } }, mergeKey);
-  // A scrim also makes sense over the cover's fallback template photo.
-  const showOverlay = bg.type === 'image' || bg.type === 'video' || (bg.type === 'none' && isCover);
+  // A scrim also makes sense over the legacy revision 1 cover's fallback template photo.
+  const showOverlay = bg.type === 'image' || bg.type === 'video' || (bg.type === 'none' && isCover && config.renderRevision !== 2);
   const selectedImage = images.find((a) => a.order === bg.imageAssetOrder);
 
   // Switching to Atur starts at the block's current height so its content is not clipped.
@@ -322,18 +317,19 @@ export function BlockInspector({
           <>
             {isCover && (
               <Field label="Efek buka sampul">
-                <Seg
-                  label="Efek buka sampul"
-                  options={COVER_TRANSITIONS}
+                <CoverTransitionPicker
                   value={config.entrance?.coverTransition ?? 'slide-up'}
                   onChange={(coverTransition) =>
-                    dispatch({ type: 'updateConfig', recipe: (c) => ({ ...c, entrance: { ...c.entrance, coverTransition } }) })
+                    dispatch({
+                      type: 'updateConfig',
+                      recipe: (c) => ({ ...c, entrance: { ...c.entrance, coverTransition } }),
+                    })
                   }
                 />
               </Field>
             )}
             <div className="sx-hint">
-              Gerak per elemen diatur di tab <b>Gerak</b> elemen. <b>Animasi lengkap di Tahap 3.</b>
+              Arahkan kursor atau ketuk pilihan untuk melihat geraknya. Tekan <b>Coba</b> di bar atas untuk menguji di layar penuh.
             </div>
           </>
         )}

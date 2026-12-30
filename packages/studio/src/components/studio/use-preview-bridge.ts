@@ -27,6 +27,8 @@ export interface ElementTransformPatch {
   /** Photo focal point, percent 0..100. */
   focalX?: number;
   focalY?: number;
+  /** Inline canvas text edit (double-click / double-tap). */
+  text?: string;
 }
 
 export interface PreviewBridgeOptions {
@@ -64,6 +66,8 @@ export interface PreviewBridgeOptions {
   onElementRect?: (elementId: string, rect: PreviewElementRect | null, heights?: Record<string, number>) => void;
   /** A studio shortcut pressed while keyboard focus was inside the preview iframe. */
   onPreviewKeyDown?: (ev: ShortcutEvent & { altKey: boolean }) => void;
+  /** Cover fallback opener clicked in edit mode: convert it into a real editable button element. */
+  onMaterializeDefaultOpener?: () => void;
 }
 
 export interface PreviewElementRect {
@@ -108,6 +112,9 @@ export function sanitizeTransformPatch(raw: unknown, revision: 1 | 2 = 2): Eleme
   }
   if (typeof r.anchorY === 'string' && (ANCHORS as readonly string[]).includes(r.anchorY)) {
     out.anchorY = r.anchorY as AnchorY;
+  }
+  if (typeof r.text === 'string') {
+    out.text = r.text.slice(0, 500);
   }
   return Object.keys(out).length > 0 ? out : null;
 }
@@ -441,6 +448,9 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
           break;
         case 'PREVIEW_BLOCK_SELECTED':
           if (isId(data.blockId)) h.onBlockSelected?.(data.blockId);
+          break;
+        case 'PREVIEW_MATERIALIZE_DEFAULT_OPENER':
+          h.onMaterializeDefaultOpener?.();
           break;
         case 'PREVIEW_ELEMENT_TRANSFORM': {
           if (!isId(data.blockId) || !isId(data.elementId)) return;

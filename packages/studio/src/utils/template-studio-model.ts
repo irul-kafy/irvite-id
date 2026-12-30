@@ -4,6 +4,7 @@
  */
 
 import { eventDetailsOptional, validateBlocks, type AnchorY, type StudioBlock } from './studio-blocks';
+import { STUDIO_FONT_KEYS, type StudioFontFamilyValue } from './studio-fonts';
 
 // ── Types ──
 
@@ -40,8 +41,64 @@ export interface TemplateLayoutConfig {
   navbarStyle?: 'floating-pill' | 'docked' | 'dots' | 'none';
 }
 
+export const COVER_TRANSITION_IDS = [
+  'slide-up',
+  'slide-down',
+  'fade-zoom',
+  'fade-blur',
+  'split-curtain',
+  'split-vertical',
+  'iris-out',
+  'book-flip',
+  'envelope-flip',
+  'zoom-out',
+  'double-door',
+  'diagonal-wipe',
+] as const;
+
+export type CoverTransitionId = (typeof COVER_TRANSITION_IDS)[number];
+
+export const ENTER_EFFECT_IDS = [
+  'none',
+  'fadeIn',
+  'fadeInUp',
+  'fadeInDown',
+  'fadeInLeft',
+  'fadeInRight',
+  'zoomIn',
+  'rollIn',
+  'backInUp',
+  'blurIn',
+  'wipeUp',
+  'wipeRight',
+  'flipInX',
+  'flipInY',
+  'scaleDown',
+  'swingIn',
+  'bounceIn',
+] as const;
+
+export type EnterEffectId = (typeof ENTER_EFFECT_IDS)[number];
+
+export const LOOP_ANIMATION_IDS = [
+  'none',
+  'float-slow',
+  'float-reverse',
+  'fly-across',
+  'sway-gentle',
+  'pulse-glow',
+  'spin-slow',
+  'twinkle',
+  'heartbeat',
+  'breathe',
+  'drift-down',
+  'pendulum',
+] as const;
+
+export type LoopAnimationId = (typeof LOOP_ANIMATION_IDS)[number];
+
 export interface TemplateEntranceConfig {
-  coverTransition?: 'slide-up' | 'fade-zoom' | 'split-curtain';
+  coverTransition?: CoverTransitionId;
   sectionReveal?: 'fade-up' | 'scale-in' | 'slide-alternate' | 'blur-reveal' | 'none';
   speed?: 'fast' | 'normal' | 'elegant';
 }
@@ -69,7 +126,7 @@ export interface AnimatedLayerConfig {
   zIndex: number;
   opacity: number;
   enterAnimation?: 'fade-in' | 'zoom-in' | 'slide-up' | 'none';
-  animation: 'none' | 'float-slow' | 'float-reverse' | 'fly-across' | 'sway-gentle' | 'pulse-glow';
+  animation: LoopAnimationId;
   durationSec: number;
   parallax?: boolean;
   hidden?: boolean;
@@ -82,7 +139,7 @@ export interface AnimatedLayerConfig {
   positionMode?: 'free' | 'flow' | 'sticky';
   locked?: boolean;
   enterTrigger?: 'off' | 'open' | 'scroll';
-  enterEffect?: 'none' | 'fadeIn' | 'fadeInUp' | 'fadeInDown' | 'fadeInLeft' | 'fadeInRight' | 'zoomIn' | 'rollIn' | 'backInUp';
+  enterEffect?: EnterEffectId;
   enterDelaySec?: number;
   enterDurationSec?: number;
   enterDistancePx?: number;
@@ -225,7 +282,7 @@ export interface WidgetStyle {
   borderWidthPx?: number;
   /** 0-80 */
   cornerRadiusPx?: number;
-  fontFamily?: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
+  fontFamily?: StudioFontFamilyValue;
 }
 
 export interface CanvasElement {
@@ -270,7 +327,7 @@ export interface CanvasElement {
   navActiveColor?: string;
   /** #RRGGBB or #RRGGBBAA */
   navBgColor?: string;
-  navFontFamily?: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
+  navFontFamily?: StudioFontFamilyValue;
   /** 10..18 */
   navFontSize?: number;
   assetOrder?: number;
@@ -287,7 +344,7 @@ export interface CanvasElement {
   buttonAction?: 'open-cover' | 'scroll-rsvp' | 'scroll-map' | 'none';
   /** Click action + press style (Fase D1). When set it wins over `buttonAction`. */
   interaction?: ElementInteraction;
-  fontFamily?: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
+  fontFamily?: StudioFontFamilyValue;
   fontSizePx?: number;
   fontWeight?: 'normal' | 'medium' | 'semibold' | 'bold';
   fontStyle?: 'normal' | 'italic';
@@ -340,11 +397,11 @@ export interface CanvasElement {
   fit?: 'cover' | 'contain';
   shadow?: 'none' | 'glow' | 'drop' | 'float' | 'outline' | 'hard' | 'soft';
   enterTrigger?: 'off' | 'open' | 'scroll';
-  enterEffect?: 'none' | 'fadeIn' | 'fadeInUp' | 'fadeInDown' | 'fadeInLeft' | 'fadeInRight' | 'zoomIn' | 'rollIn' | 'backInUp';
+  enterEffect?: EnterEffectId;
   enterDelaySec?: number;
   enterDurationSec?: number;
   enterDistancePx?: number;
-  animation?: 'none' | 'float-slow' | 'float-reverse' | 'fly-across' | 'sway-gentle' | 'pulse-glow';
+  animation?: LoopAnimationId;
   durationSec?: number;
   // Blocks mode: x, y, width are px in the 390-wide frame and scope is ignored.
   anchorY?: AnchorY;
@@ -424,7 +481,7 @@ export interface ValidationResult {
 
 const HEX_COLOR_REGEX = /^#[0-9A-Fa-f]{6}$/;
 
-export const ALLOWED_FONTS = ['INTER', 'PLAYFAIR_DISPLAY', 'LORA', 'MONTSERRAT'] as const;
+export const ALLOWED_FONTS = STUDIO_FONT_KEYS;
 
 export const SECTION_IDS = [
   'hero', 'greeting', 'eventDetails', 'countdown',

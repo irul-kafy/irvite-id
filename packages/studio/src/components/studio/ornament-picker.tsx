@@ -8,7 +8,7 @@ import {
   ornamentsInCategory,
   type OrnamentLibraryCategory,
 } from '../../utils/ornament-library';
-import { BlobImage } from './panel-assets';
+import { BlobImage, UploadPhotoButton } from './panel-assets';
 import type { StudioImageAsset } from './use-image-assets';
 
 interface OrnamentPickerProps {
@@ -21,6 +21,9 @@ interface OrnamentPickerProps {
   templateOrnaments: readonly Pick<StudioImageAsset, 'slot' | 'order' | 'blob'>[];
   onPickLibrary: (key: string) => void;
   onPickTemplate: (order: number) => void;
+  onUploadOrnament?: (file: File) => void;
+  uploading?: boolean;
+  ornamentLimitReached?: boolean;
 }
 
 /** Built-in ornament grid by category, plus the template's own uploaded ornaments. */
@@ -31,6 +34,9 @@ export function OrnamentPicker({
   templateOrnaments,
   onPickLibrary,
   onPickTemplate,
+  onUploadOrnament,
+  uploading = false,
+  ornamentLimitReached = false,
 }: OrnamentPickerProps) {
   const [category, setCategory] = useState<OrnamentLibraryCategory>('bunga');
   const items = ornamentsInCategory(category);
@@ -76,6 +82,14 @@ export function OrnamentPicker({
       </div>
 
       <div className="sx-label">Hiasan template</div>
+      {onUploadOrnament && (
+        <UploadPhotoButton
+          onFile={onUploadOrnament}
+          busy={uploading}
+          disabled={ornamentLimitReached}
+          label="Unggah hiasan"
+        />
+      )}
       {templateOrnaments.length > 0 ? (
         <div className="sx-orn-grid">
           {templateOrnaments.map((asset) => (

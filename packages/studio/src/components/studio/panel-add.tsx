@@ -156,6 +156,8 @@ interface PanelAddProps {
   templateOrnaments: readonly Pick<StudioImageAsset, 'slot' | 'order' | 'blob'>[];
   onAddLibraryOrnament: (key: string) => void;
   onAddTemplateOrnament: (order: number) => void;
+  onUploadOrnament?: (file: File) => void;
+  ornamentLimitReached?: boolean;
   /** Upload a photo and place it on the page. */
   onUploadPhoto: (file: File) => void;
   uploading?: boolean;
@@ -193,6 +195,8 @@ export function PanelAdd({
   templateOrnaments,
   onAddLibraryOrnament,
   onAddTemplateOrnament,
+  onUploadOrnament,
+  ornamentLimitReached = false,
   onUploadPhoto,
   uploading,
   photoLimitReached = false,
@@ -322,6 +326,9 @@ export function PanelAdd({
           templateOrnaments={templateOrnaments}
           onPickLibrary={onAddLibraryOrnament}
           onPickTemplate={onAddTemplateOrnament}
+          onUploadOrnament={onUploadOrnament}
+          uploading={uploading}
+          ornamentLimitReached={ornamentLimitReached}
         />
       )}
       <UploadPhotoButton onFile={onUploadPhoto} busy={uploading} disabled={photoLimitReached} />
