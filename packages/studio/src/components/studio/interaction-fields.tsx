@@ -1,14 +1,12 @@
 'use client';
 
 import React from 'react';
-import type { CanvasElement, MusicMode, PressEffect, PressStyle, TemplateConfigV1 } from '../../utils/template-studio-model';
+import type { CanvasElement, MusicMode, TemplateConfigV1 } from '../../utils/template-studio-model';
 import { blockLabel, blockListOrder } from '../../utils/studio-blocks';
 import { isSafeHttpsUrl, isValidWhatsappPhone } from '../../utils/interaction-rules';
 import {
   ACTION_HELP,
-  EFFECT_OPTIONS,
   MUSIC_MODE_OPTIONS,
-  PRESS_OPTIONS,
   TOGGLE_TARGET_MAX,
   actionOptionsFor,
   effectiveInteraction,
@@ -19,6 +17,7 @@ import {
   type InteractionChange,
   type InteractionChoice,
 } from './interaction-model';
+import { PressEffectPicker, PressStylePicker } from './motion-preview';
 
 interface InteractionFieldsProps {
   config: TemplateConfigV1;
@@ -290,41 +289,21 @@ export function InteractionFields({ config, element, onPatch }: InteractionField
       )}
 
       <div className="studio-field">
-        <label className="studio-label" htmlFor={id('press')}>
-          Saat ditekan
-        </label>
-        <select
-          id={id('press')}
-          className="studio-select"
-          disabled={!it}
+        <span className="studio-label">Saat ditekan</span>
+        <PressStylePicker
           value={it?.press ?? 'none'}
-          onChange={(e) => edit({ press: e.target.value as PressStyle })}
-        >
-          {PRESS_OPTIONS.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.label}
-            </option>
-          ))}
-        </select>
+          disabled={!it}
+          onChange={(press) => edit({ press })}
+        />
       </div>
 
       <div className="studio-field">
-        <label className="studio-label" htmlFor={id('effect')}>
-          Efek
-        </label>
-        <select
-          id={id('effect')}
-          className="studio-select"
-          disabled={!it}
+        <span className="studio-label">Efek</span>
+        <PressEffectPicker
           value={it?.pressEffect ?? 'none'}
-          onChange={(e) => edit({ pressEffect: e.target.value as PressEffect })}
-        >
-          {EFFECT_OPTIONS.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.label}
-            </option>
-          ))}
-        </select>
+          disabled={!it}
+          onChange={(pressEffect) => edit({ pressEffect })}
+        />
         {!it && <Help>Pilih aksi dulu untuk mengatur gaya tekan.</Help>}
       </div>
 
