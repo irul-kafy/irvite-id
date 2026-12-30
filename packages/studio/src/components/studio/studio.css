@@ -4128,6 +4128,8 @@
 .sx-stage--try {
   position: fixed;
   inset: 0;
+  width: 100vw;
+  height: 100dvh;
   z-index: 80;
   background: rgba(15, 20, 18, 0.62);
   backdrop-filter: blur(4px);
@@ -4155,6 +4157,20 @@
   animation: sxTryModalIn 0.18s ease-out;
 }
 
+.sx-try-modal .sx-frame-slot {
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.sx-try-frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  backface-visibility: hidden;
+  background: #ffffff;
+}
+
 .sx-try-bar {
   height: 44px;
   padding: 0 10px;
@@ -4174,7 +4190,7 @@
   gap: 6px;
 }
 
-.sx-studio .sx-try-btn {
+.sx-studio .sx-try-bar__btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4188,23 +4204,23 @@
   transition: background-color 0.14s ease, color 0.14s ease;
 }
 
-.sx-studio .sx-try-btn:hover {
+.sx-studio .sx-try-bar__btn:hover {
   background: rgba(255, 255, 255, 0.12);
   color: #ffffff;
 }
 
-.sx-studio .sx-try-btn:focus-visible,
-.sx-studio .sx-try-seg button:focus-visible {
+.sx-studio .sx-try-bar__btn:focus-visible,
+.sx-studio .sx-try-bar__seg button:focus-visible {
   outline: 2px solid #c5a365;
   outline-offset: 1px;
 }
 
-.sx-studio .sx-try-close:hover {
+.sx-studio .sx-try-bar__close:hover {
   background: rgba(220, 38, 38, 0.25);
   color: #fecaca;
 }
 
-.sx-try-seg {
+.sx-try-bar__seg {
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -4213,7 +4229,7 @@
   background: rgba(255, 255, 255, 0.08);
 }
 
-.sx-studio .sx-try-seg button {
+.sx-studio .sx-try-bar__seg button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4230,11 +4246,11 @@
   transition: background-color 0.14s ease, color 0.14s ease;
 }
 
-.sx-studio .sx-try-seg button:hover {
+.sx-studio .sx-try-bar__seg button:hover {
   color: #ffffff;
 }
 
-.sx-studio .sx-try-seg button.on {
+.sx-studio .sx-try-bar__seg button.on {
   background: rgba(255, 255, 255, 0.18);
   color: #ffffff;
   font-weight: 600;

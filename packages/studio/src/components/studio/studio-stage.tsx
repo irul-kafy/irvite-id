@@ -175,7 +175,7 @@ export function StudioStage({
               <div className="sx-try-bar__group">
                 <button
                   type="button"
-                  className="sx-try-btn"
+                  className="sx-try-bar__btn"
                   title="Putar ulang dari sampul"
                   aria-label="Putar ulang dari sampul"
                   onClick={onReplay}
@@ -185,7 +185,7 @@ export function StudioStage({
                     <path d="M3 3v5h5" />
                   </svg>
                 </button>
-                <div className="sx-try-seg" role="group" aria-label="Bagian pratinjau">
+                <div className="sx-try-bar__seg" role="group" aria-label="Bagian pratinjau">
                   <button
                     type="button"
                     className={focus === 'cover' ? 'on' : undefined}
@@ -206,7 +206,7 @@ export function StudioStage({
               </div>
               <div className="sx-try-bar__group">
                 {!isMobile && (
-                  <div className="sx-try-seg" role="group" aria-label="Ukuran layar">
+                  <div className="sx-try-bar__seg" role="group" aria-label="Ukuran layar">
                     <button
                       type="button"
                       className={device === 'mobile' ? 'on' : undefined}
@@ -237,7 +237,7 @@ export function StudioStage({
                 )}
                 <button
                   type="button"
-                  className="sx-try-btn sx-try-close"
+                  className="sx-try-bar__btn sx-try-bar__close"
                   title="Tutup mode coba (Esc)"
                   aria-label="Tutup mode coba"
                   onClick={onExitTryMode}
@@ -251,7 +251,7 @@ export function StudioStage({
           )}
           <div className="sx-frame-slot" style={{ width: Math.round(outerW * scale), height: Math.round(outerH * scale) }}>
             <div
-              className={tryMode || isMobile ? 'sx-frame-bare' : device === 'mobile' ? 'sx-phone' : 'sx-desktop'}
+              className={tryMode ? 'sx-try-frame' : isMobile ? 'sx-frame-bare' : device === 'mobile' ? 'sx-phone' : 'sx-desktop'}
               style={{ width: outerW, height: outerH, transform: `scale(${scale})` }}
             >
               <div className="sx-screen">
