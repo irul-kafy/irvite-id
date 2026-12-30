@@ -6,6 +6,8 @@
  * The shapes MUST remain structurally identical.
  */
 
+import type { StudioFontFamilyValue } from 'studio/utils/studio-fonts';
+
 export interface ThemeColors {
   primaryColor: string;
   secondaryColor: string;
@@ -209,7 +211,7 @@ export interface WidgetStyle {
   borderWidthPx?: number;
   /** 0-80 */
   cornerRadiusPx?: number;
-  fontFamily?: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
+  fontFamily?: StudioFontFamilyValue;
 }
 
 export interface CanvasElement {
@@ -249,7 +251,7 @@ export interface CanvasElement {
   buttonAction?: 'open-cover' | 'scroll-rsvp' | 'scroll-map' | 'none';
   /** Blocks mode, non-widget only: one click action and press style. Wins over `buttonAction`. */
   interaction?: ElementInteraction;
-  fontFamily?: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
+  fontFamily?: StudioFontFamilyValue;
   fontSizePx?: number;
   fontWeight?: 'normal' | 'medium' | 'semibold' | 'bold';
   fontStyle?: 'normal' | 'italic';
@@ -330,7 +332,7 @@ export interface CanvasElement {
   navActiveColor?: string;
   /** #RRGGBB or #RRGGBBAA */
   navBgColor?: string;
-  navFontFamily?: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
+  navFontFamily?: StudioFontFamilyValue;
   /** 10..18 */
   navFontSize?: number;
 }

@@ -21,6 +21,7 @@ import { isOrnamentLibraryKey } from "../renderers/blocks/ornament-library";
 import { safeHttpsUrl, normalizeWhatsappPhone } from "../renderers/blocks/interaction-actions";
 import { TEXT_STYLE_LIMITS, fontSizeLimits } from "../renderers/blocks/text-style";
 import { WIDGET_STYLE_LIMITS } from "../renderers/blocks/widget-style";
+import { STUDIO_FONT_FAMILY_VALUES, STUDIO_FONT_KEYS, type StudioFontFamilyValue } from "studio/utils/studio-fonts";
 
 /**
  * An ornament's libraryKey: well-formed keys pass through; a present but malformed one becomes the
@@ -45,12 +46,7 @@ export const BLOCK_LIMITS = {
   desktopColumnMax: 480,
 } as const;
 
-export const ALLOWED_FONTS = [
-  "INTER",
-  "PLAYFAIR_DISPLAY",
-  "LORA",
-  "MONTSERRAT",
-] as const;
+export const ALLOWED_FONTS = STUDIO_FONT_KEYS;
 
 const DEFAULT_CONFIG = {
   version: 1,
@@ -176,7 +172,7 @@ export interface NormalizedWidgetStyle {
   borderWidthPx?: number;
   /** 0..80 */
   cornerRadiusPx?: number;
-  fontFamily?: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
+  fontFamily?: StudioFontFamilyValue;
 }
 
 export interface NormalizedCanvasElement {
@@ -214,7 +210,7 @@ export interface NormalizedCanvasElement {
   videoMode?: 'autoplay' | 'tap';
   videoFit?: 'cover' | 'contain';
   buttonAction: 'open-cover' | 'scroll-rsvp' | 'scroll-map' | 'none';
-  fontFamily: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
+  fontFamily: StudioFontFamilyValue;
   fontSizePx: number;
   fontWeight: 'normal' | 'medium' | 'semibold' | 'bold';
   fontStyle: 'normal' | 'italic';
@@ -295,7 +291,7 @@ export interface NormalizedCanvasElement {
   navActiveColor?: string;
   /** #RRGGBB or #RRGGBBAA */
   navBgColor?: string;
-  navFontFamily?: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
+  navFontFamily?: StudioFontFamilyValue;
   /** 10..18 */
   navFontSize?: number;
 }
@@ -690,7 +686,7 @@ function widgetStyleField(
     borderColor: hexAlphaOrUndef(raw.borderColor),
     borderWidthPx: optClamp(raw.borderWidthPx, borderWidth.min, borderWidth.max),
     cornerRadiusPx: optClamp(raw.cornerRadiusPx, cornerRadius.min, cornerRadius.max),
-    fontFamily: optOneOf(raw.fontFamily, ["heading", "body", "INTER", "PLAYFAIR_DISPLAY", "LORA", "MONTSERRAT"] as const),
+    fontFamily: optOneOf(raw.fontFamily, STUDIO_FONT_FAMILY_VALUES),
   };
   const kept = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) as NormalizedWidgetStyle;
   return Object.keys(kept).length > 0 ? { widgetStyle: kept } : {};
@@ -742,7 +738,7 @@ function navMusicFields(item: Record<string, unknown>, kind: CanvasElementKind):
       navTextColor: hexOrUndef(item.navTextColor),
       navActiveColor: hexOrUndef(item.navActiveColor),
       navBgColor: hexAlphaOrUndef(item.navBgColor),
-      navFontFamily: optOneOf(item.navFontFamily, ["heading", "body", "INTER", "PLAYFAIR_DISPLAY", "LORA", "MONTSERRAT"] as const),
+      navFontFamily: optOneOf(item.navFontFamily, STUDIO_FONT_FAMILY_VALUES),
       navFontSize: clampNum(item.navFontSize, NAV_LIMITS.fontMin, NAV_LIMITS.fontMax, NAV_LIMITS.fontDefault),
     };
   }
@@ -801,7 +797,7 @@ function normalizeBlockElement(
     buttonAction: oneOf(item.buttonAction, ["open-cover", "scroll-rsvp", "scroll-map", "none"] as const, "none"),
     ...interactionField(item.interaction, kind, revision),
     ...(revision === 2 && item.startHidden === true ? { startHidden: true } : {}),
-    fontFamily: oneOf(item.fontFamily, ["heading", "body", "INTER", "PLAYFAIR_DISPLAY", "LORA", "MONTSERRAT"] as const, "body"),
+    fontFamily: oneOf(item.fontFamily, STUDIO_FONT_FAMILY_VALUES, "body"),
     fontSizePx: clampNum(item.fontSizePx, fontSizeLimits(revision).min, fontSizeLimits(revision).max, 16),
     fontWeight: oneOf(item.fontWeight, ["normal", "medium", "semibold", "bold"] as const, "normal"),
     fontStyle: oneOf(item.fontStyle, ["normal", "italic"] as const, "normal"),
@@ -1150,7 +1146,7 @@ export function normalizeConfig(rawConfig: unknown): NormalizedTemplateConfig {
         widgetKey: typeof item.widgetKey === "string" ? oneOf(item.widgetKey, ["eventDetails", "countdown", "gallery", "rsvpQr", "gift", "wishes"] as const, "eventDetails") : undefined,
         assetOrder: typeof item.assetOrder === "number" ? Math.round(clampNum(item.assetOrder, 0, 7, 0)) : undefined,
         buttonAction: oneOf(item.buttonAction, ["open-cover", "scroll-rsvp", "scroll-map", "none"], "none"),
-        fontFamily: oneOf(item.fontFamily, ["heading", "body", "INTER", "PLAYFAIR_DISPLAY", "LORA", "MONTSERRAT"], "body"),
+        fontFamily: oneOf(item.fontFamily, STUDIO_FONT_FAMILY_VALUES, "body"),
         fontSizePx: clampNum(item.fontSizePx, 10, 72, 16),
         fontWeight: oneOf(item.fontWeight, ["normal", "medium", "semibold", "bold"], "normal"),
         fontStyle: oneOf(item.fontStyle, ["normal", "italic"], "normal"),

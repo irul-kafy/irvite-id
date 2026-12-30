@@ -14,7 +14,8 @@ import {
 } from '../../utils/config-normalizer';
 import { InteractiveLayerBox } from './InteractiveLayerBox';
 import { InteractiveCanvasElementBox } from './InteractiveCanvasElementBox';
-import { FONT_MAP } from '../fonts';
+import { FONT_MAP, collectConfigDynamicFontKeys } from '../fonts';
+import { buildDynamicFontCss, loadGoogleFontsInDocument } from 'studio/utils/studio-fonts';
 import {
   resolveEffectiveMode,
   shouldRenderGuestPersonalization,
@@ -886,6 +887,14 @@ export default function GenericTheme({
 
   const headingFontClass = FONT_MAP[config.typography.headingFont] || '';
   const bodyFontClass = FONT_MAP[config.typography.bodyFont] || '';
+  const dynamicFontKeys = collectConfigDynamicFontKeys(config);
+  const dynamicFontKeySig = dynamicFontKeys.join(',');
+  const dynamicFontCss = dynamicFontKeys.length > 0 ? buildDynamicFontCss(dynamicFontKeys) : '';
+
+  useEffect(() => {
+    if (!dynamicFontKeySig) return;
+    loadGoogleFontsInDocument(dynamicFontKeySig.split(','));
+  }, [dynamicFontKeySig]);
 
   const { primaryColor, secondaryColor, backgroundColor, textColor } = config.theme;
 
@@ -1747,6 +1756,9 @@ export default function GenericTheme({
     const bottomNavClass = menu?.el.navDock === 'bottom' ? ' gt-page-nav-bottom' : '';
     return (
       <>
+        {dynamicFontCss && (
+          <style data-irvite-dynamic-fonts={dynamicFontKeySig}>{dynamicFontCss}</style>
+        )}
         <div
           className={`gt-blocks-page ${bodyFontClass} ${themeClass}${bottomNavClass}`}
           style={{
@@ -1828,6 +1840,9 @@ export default function GenericTheme({
 
   return (
     <>
+      {dynamicFontCss && (
+        <style data-irvite-dynamic-fonts={dynamicFontKeySig}>{dynamicFontCss}</style>
+      )}
       {/* Cover Screen — hidden after open */}
       {!effectiveIsOpened && (
         <CoverScreen
