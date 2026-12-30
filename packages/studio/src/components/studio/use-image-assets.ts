@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { nextFreeImageOrder } from '../../utils/studio-blocks';
+import { nextFreeImageOrder, nextFreeOrnamentOrder } from '../../utils/studio-blocks';
 import { compressImageForUpload } from '../../utils/image-compression';
 import { convertHeicToJpeg, isHeicFile } from '../../utils/heic';
 import { friendlyPackageError, packageAssetTotalError } from '../../utils/package-assets';
@@ -18,6 +18,7 @@ export const IMAGE_UNSUPPORTED_MESSAGE = 'Format foto tidak didukung. Gunakan JP
 export const HEIC_FAILED_MESSAGE = 'Foto HEIC gagal diproses. Ubah ke JPG lalu unggah lagi.';
 export const IMAGE_SOURCE_TOO_BIG_MESSAGE = 'Foto maksimal 25 MB.';
 export const IMAGE_LIMIT_MESSAGE = 'Maksimal 24 foto';
+export const ORNAMENT_LIMIT_MESSAGE = 'Maksimal 8 hiasan';
 /** Raw files above this are not decoded for compression. */
 export const IMAGE_SOURCE_MAX_BYTES = 25 * 1024 * 1024;
 
@@ -89,10 +90,19 @@ export function useImageAssets({ endpoints, initialAssets, persistence, onUnauth
     return [...orders];
   }, [images, initialAssets]);
 
-  /** Validate and store a photo; resolves to its `image` order, or null on failure. */
-  const uploadImage = useCallback(
-    async (file: File): Promise<number | null> => {
+  const usedOrnamentOrders = useMemo(() => {
+    const orders = new Set(ornaments.map((a) => a.order));
+    for (const a of initialAssets ?? []) if (a.slot === 'ornament') orders.add(a.order);
+    return [...orders];
+  }, [ornaments, initialAssets]);
+
+  /** Validate and store a photo or custom ornament; resolves to its order, or null on failure. */
+  const uploadSlot = useCallback(
+    async (slot: 'image' | 'ornament', file: File): Promise<number | null> => {
       if (busyRef.current) return null;
+      const isOrnament = slot === 'ornament';
+      const label = isOrnament ? 'Hiasan' : 'Foto';
+      const failLabel = isOrnament ? 'Upload hiasan gagal.' : 'Upload foto gagal.';
       setErrorMessage(null);
       // Type and 25 MB source limit first; the 5 MB limit is checked after compression.
       const sourceError = imageSourceError(file);
@@ -100,9 +110,11 @@ export function useImageAssets({ endpoints, initialAssets, persistence, onUnauth
         setErrorMessage(sourceError);
         return null;
       }
-      const order = nextFreeImageOrder(usedImageOrders);
+      const order = isOrnament
+        ? nextFreeOrnamentOrder(usedOrnamentOrders)
+        : nextFreeImageOrder(usedImageOrders);
       if (order === null) {
-        setErrorMessage(IMAGE_LIMIT_MESSAGE);
+        setErrorMessage(isOrnament ? ORNAMENT_LIMIT_MESSAGE : IMAGE_LIMIT_MESSAGE);
         return null;
       }
       // Busy from here on: compression is async, so a second pick must not take the same order.
@@ -113,7 +125,7 @@ export function useImageAssets({ endpoints, initialAssets, persistence, onUnauth
         if (isHeicFile(file)) {
           try {
             const jpeg = await convertHeicToJpeg(file);
-            source = new File([jpeg], nameForBlob(file.name || `image_${order}`, 'image/jpeg'), { type: 'image/jpeg' });
+            source = new File([jpeg], nameForBlob(file.name || `${slot}_${order}`, 'image/jpeg'), { type: 'image/jpeg' });
           } catch {
             setErrorMessage(HEIC_FAILED_MESSAGE);
             return null;
@@ -125,22 +137,22 @@ export function useImageAssets({ endpoints, initialAssets, persistence, onUnauth
           setErrorMessage(invalid);
           return null;
         }
-        const name = nameForBlob(source.name || `image_${order}`, blob.type);
+        const name = nameForBlob(source.name || `${slot}_${order}`, blob.type);
 
         const uploadUrl = endpoints.assets;
         if (!uploadUrl) {
-          upsertLocalAsset('image', order, blob, name);
+          upsertLocalAsset(slot, order, blob, name);
           const totalWarning = packageAssetTotalError([
-            ...previewAssets.filter((a) => !(a.slot === 'image' && a.order === order)),
+            ...previewAssets.filter((a) => !(a.slot === slot && a.order === order)),
             { blob },
           ]);
           if (totalWarning) showToast(totalWarning, 'error');
-          else showToast('Foto ditambahkan. Tersimpan ke server saat template disimpan.');
+          else showToast(`${label} ditambahkan. Tersimpan ke server saat template disimpan.`);
           return order;
         }
 
         const staged = await stageAssets(
-          [{ fieldName: 'asset_0', slot: 'image', order, blob, name }],
+          [{ fieldName: 'asset_0', slot, order, blob, name }],
           { endpoints },
         );
         let res: Response;
@@ -153,7 +165,7 @@ export function useImageAssets({ endpoints, initialAssets, persistence, onUnauth
         } else {
           const form = new FormData();
           form.append('asset_0', blob, name);
-          form.append('assets', JSON.stringify([{ fieldName: 'asset_0', slot: 'image', order }]));
+          form.append('assets', JSON.stringify([{ fieldName: 'asset_0', slot, order }]));
           res = await fetch(uploadUrl, {
             method: 'POST',
             body: form,
@@ -168,34 +180,37 @@ export function useImageAssets({ endpoints, initialAssets, persistence, onUnauth
           assets?: Array<{ id: string; slot: string; order: number }>;
         } | null;
         if (!res.ok) {
-          console.error('[studio] image upload failed', data?.message);
-          throw new Error(friendlyPackageError(data?.message, 'Upload foto gagal.'));
+          console.error(`[studio] ${slot} upload failed`, data?.message);
+          throw new Error(friendlyPackageError(data?.message, failLabel));
         }
-        const stored = data?.assets?.find((a) => a.slot === 'image' && a.order === order);
+        const stored = data?.assets?.find((a) => a.slot === slot && a.order === order);
         if (stored) {
-          upsertSavedAsset({ id: stored.id, slot: 'image', order, blob, name });
+          upsertSavedAsset({ id: stored.id, slot, order, blob, name });
         } else {
           // Response without the asset list: keep it dirty so the next save uploads it again.
-          upsertLocalAsset('image', order, blob, name);
+          upsertLocalAsset(slot, order, blob, name);
         }
-        showToast('Foto diunggah.');
+        showToast(`${label} diunggah.`);
         return order;
       } catch (err) {
         if (err instanceof AssetUploadUnauthorizedError) {
           onUnauthorized();
           return null;
         }
-        setErrorMessage(userFacingError(err, 'Upload foto gagal.'));
+        setErrorMessage(userFacingError(err, failLabel));
         return null;
       } finally {
         busyRef.current = false;
         setUploading(false);
       }
     },
-    [endpoints, usedImageOrders, previewAssets, upsertLocalAsset, upsertSavedAsset, setErrorMessage, showToast, onUnauthorized],
+    [endpoints, usedImageOrders, usedOrnamentOrders, previewAssets, upsertLocalAsset, upsertSavedAsset, setErrorMessage, showToast, onUnauthorized],
   );
 
-  return { images, ornaments, uploading, uploadImage };
+  const uploadImage = useCallback((file: File) => uploadSlot('image', file), [uploadSlot]);
+  const uploadOrnament = useCallback((file: File) => uploadSlot('ornament', file), [uploadSlot]);
+
+  return { images, ornaments, uploading, uploadImage, uploadOrnament };
 }
 
 export type ImageAssets = ReturnType<typeof useImageAssets>;

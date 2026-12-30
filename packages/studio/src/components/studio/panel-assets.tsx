@@ -144,6 +144,7 @@ interface PanelAssetsProps {
   /** Asset order shown in the selected photo element (undefined = main photo). */
   replacingOrder?: number;
   onUpload: (file: File) => void;
+  onUploadOrnament?: (file: File) => void;
   onPick: (asset: StudioImageAsset) => void;
   /** Photo tiles drag onto the phone; true while one is being dragged. */
   onDragStateChange?: (dragging: boolean) => void;
@@ -191,6 +192,7 @@ export function PanelAssets({
   pickForReplace = false,
   replacingOrder,
   onUpload,
+  onUploadOrnament,
   onPick,
   onDragStateChange,
   videos = [],
@@ -219,6 +221,7 @@ export function PanelAssets({
 }: PanelAssetsProps) {
   const hasMusic = music !== null;
   const full = images.length >= BLOCK_LIMITS.maxImageAssets;
+  const ornamentsFull = ornaments.length >= BLOCK_LIMITS.maxOrnamentAssets;
   const videosFull = videoLimitReached || videos.length >= BLOCK_LIMITS.maxVideoAssets;
   const videoTile = (video: StudioVideoAsset) => {
     const name = `Video ${video.order + 1}`;
@@ -320,7 +323,18 @@ export function PanelAssets({
         <div className="sx-placeholder">Belum ada video. Unggah video untuk elemen video.</div>
       )}
 
-      <div className="sx-label">Hiasan</div>
+      <div className="sx-label">
+        Hiasan <span className="sx-count">{ornaments.length}/{BLOCK_LIMITS.maxOrnamentAssets}</span>
+      </div>
+      <UploadPhotoButton
+        onFile={(file) => onUploadOrnament?.(file)}
+        busy={uploading}
+        disabled={ornamentsFull || !onUploadOrnament}
+        label="Unggah hiasan"
+      />
+      <div className="sx-upload-note">
+        {ornamentsFull ? 'Maksimal 8 hiasan' : 'PNG transparan, WebP, atau JPG, maksimal 25 MB'}
+      </div>
       {ornaments.length > 0 ? (
         <div className="sx-assets">{ornaments.map(tile)}</div>
       ) : (

@@ -43,6 +43,7 @@ import { PanelAdd, PRESET_DRAG_TYPE } from './panel-add';
 import { createPendingDrop, parseDropPayload } from '../../utils/studio-drop';
 import { canAddKind, seedNavItems, setAutoplayOnOpen, targetBlockFor } from '../../utils/nav-music';
 import { duplicateLimitMessage, planStudioPaste } from './music-toggle-fields';
+import { hasOpenCoverButton } from '../../utils/persiapan-checks';
 import { PanelBlocks } from './panel-blocks';
 import { OriginNote, OriginSummary } from './origin-changes';
 import { SelectionToolbar } from './selection-toolbar';
@@ -506,6 +507,38 @@ export function StudioShell({
     if (isMobile) setMobileSheet(null);
   }, [addTargetBlock, isMobile]);
 
+  /** Converts the cover's automatic fallback opener into a real editable button element. */
+  const handleMaterializeDefaultOpener = useCallback(() => {
+    const config = configRef.current;
+    const cover = (config.blocks ?? []).find((b) => b.kind === 'cover');
+    if (!cover || hasOpenCoverButton(config)) return;
+    const base = createElementPreset('button', config.theme, {
+      yPx: 744,
+      blockHeightPx: designHeightOfBlock(cover),
+    });
+    const element: CanvasElement = {
+      ...base,
+      label: 'Buka Undangan',
+      text: 'Buka Undangan',
+      width: 200,
+      x: 95,
+      y: 744,
+      anchorY: 'bottom',
+      color: '#FFFFFF',
+      bgColor: config.theme.primaryColor || '#19382C',
+      buttonAction: 'none',
+      interaction: { action: 'openInvitation', press: 'shrink' },
+    };
+    dispatch({ type: 'addElement', element, blockId: cover.id });
+    showToast('Tombol Buka Undangan siap diedit — geser, klik 2x ubah teks, atau atur warnanya.');
+  }, [showToast]);
+
+  /** Tambah > Hiasan: upload a custom ornament file and place it immediately. */
+  const handleUploadOrnamentAndPlace = useCallback(async (file: File) => {
+    const order = await imageAssets.uploadOrnament(file);
+    if (order !== null) addPreset('ornament', { assetOrder: order });
+  }, [imageAssets, addPreset]);
+
   const addDropped = (item: PendingDropItem) => {
     if (item.kind === 'photo') addPreset('photo', photoElementFromAsset(item.order, item.size));
     else if (item.kind === 'video') addPreset('video', videoElementFromAsset(item.order, item.size));
@@ -546,6 +579,7 @@ export function StudioShell({
     assets: previewSelection.assets,
     event: previewEvent,
     onBlockSelected: (blockId) => dispatch({ type: 'selectBlock', blockId }),
+    onMaterializeDefaultOpener: handleMaterializeDefaultOpener,
     onElementTransform: (blockId, elementId, patch) =>
       dispatch(previewTransformAction(blockId, elementId, patch)),
     onElementsTransform: (blockId, transforms) =>
@@ -895,6 +929,8 @@ export function StudioShell({
           templateOrnaments={imageAssets.ornaments}
           onAddLibraryOrnament={addLibraryOrnament}
           onAddTemplateOrnament={(order) => addPreset('ornament', { assetOrder: order })}
+          onUploadOrnament={(file) => void handleUploadOrnamentAndPlace(file)}
+          ornamentLimitReached={imageAssets.ornaments.length >= BLOCK_LIMITS.maxOrnamentAssets}
           onUploadPhoto={(file) => void handleUploadPhoto(file)}
           uploading={imageAssets.uploading}
           photoLimitReached={imageAssets.images.length >= BLOCK_LIMITS.maxImageAssets}
@@ -921,6 +957,7 @@ export function StudioShell({
           replacingOrder={selectedElement?.imageAssetOrder}
           backgroundBlockLabel={selectedBlock ? blockLabel(selectedBlock) : undefined}
           onUpload={(file) => void imageAssets.uploadImage(file)}
+          onUploadOrnament={(file) => void imageAssets.uploadOrnament(file)}
           onPick={(asset) => void handlePickAsset(asset)}
           onDragStateChange={setAssetDragging}
           videos={videoAssets.videos}

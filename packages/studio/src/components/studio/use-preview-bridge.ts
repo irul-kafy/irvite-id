@@ -66,6 +66,8 @@ export interface PreviewBridgeOptions {
   onElementRect?: (elementId: string, rect: PreviewElementRect | null, heights?: Record<string, number>) => void;
   /** A studio shortcut pressed while keyboard focus was inside the preview iframe. */
   onPreviewKeyDown?: (ev: ShortcutEvent & { altKey: boolean }) => void;
+  /** Cover fallback opener clicked in edit mode: convert it into a real editable button element. */
+  onMaterializeDefaultOpener?: () => void;
 }
 
 export interface PreviewElementRect {
@@ -446,6 +448,9 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
           break;
         case 'PREVIEW_BLOCK_SELECTED':
           if (isId(data.blockId)) h.onBlockSelected?.(data.blockId);
+          break;
+        case 'PREVIEW_MATERIALIZE_DEFAULT_OPENER':
+          h.onMaterializeDefaultOpener?.();
           break;
         case 'PREVIEW_ELEMENT_TRANSFORM': {
           if (!isId(data.blockId) || !isId(data.elementId)) return;

@@ -779,6 +779,7 @@ export default function GenericTheme({
   onTransformElement,
   onTransformElements,
   interactionsLive = false,
+  onMaterializeDefaultOpener,
 }: {
   data: Partial<PublicInvitationResponse> & {
     event: PublicInvitationResponse['event'];
@@ -810,6 +811,8 @@ export default function GenericTheme({
   onTransformElements?: (blockId: string, transforms: ElementTransformEntry[]) => void;
   /** Studio "Coba" mode, or a preview without the studio: interactions run, nothing is selectable or draggable. */
   interactionsLive?: boolean;
+  /** Studio edit mode: converts the fallback cover opener into a real editable button element. */
+  onMaterializeDefaultOpener?: () => void;
 }) {
   const { event, guest, invitation, template, media, mediaBySlot, rsvp } = data;
   const effectiveMode = resolveEffectiveMode(mode === 'PERSONALIZED' ? 'PERSONAL' : mode);
@@ -1807,6 +1810,7 @@ export default function GenericTheme({
             onMultiSelect={cobaMode ? undefined : onMultiSelect}
             onTransformElement={cobaMode ? undefined : onTransformElement}
             onTransformElements={cobaMode ? undefined : onTransformElements}
+            onMaterializeDefaultOpener={cobaMode ? undefined : onMaterializeDefaultOpener}
             renderFreeElement={
               isPreview && !cobaMode ? (boxProps) => <InteractiveBlockElementBox {...boxProps} /> : undefined
             }

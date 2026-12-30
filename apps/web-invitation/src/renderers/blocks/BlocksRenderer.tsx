@@ -228,6 +228,8 @@ export interface BlocksRendererProps {
   onClosePopup?(): void;
   /** Element that opened the popup; focus returns to it on close. */
   popupReturnFocus?: HTMLElement | null;
+  /** Studio edit mode: converts the fallback cover opener into a real editable button element. */
+  onMaterializeDefaultOpener?(): void;
   /** Colours the menu derives from, and the font class of its `navFontFamily` (Fase D3). */
   navTheme?: NavTheme & { fontClass(family: NormalizedBlockElement['navFontFamily']): string };
 }
@@ -707,17 +709,38 @@ export function BlocksRenderer(props: BlocksRendererProps) {
         <BlockView {...props} block={cover} viewport={viewport} eagerBackground hasCover={Boolean(cover)} openCover={openCover} />
       </div>
       {needsDefaultOpener && (
-        <div className={`gt-cover-default-open${editing ? ' gt-cover-default-open--mock' : ''}`}>
-          <button
-            type="button"
-            className="gt-cover__cta gt-cover-default-open__btn"
-            data-default-opener=""
-            aria-label="Buka undangan"
-            {...(editing ? { tabIndex: -1, 'aria-hidden': true } : { onClick: openCover })}
-          >
-            Buka Undangan
-          </button>
-        </div>
+        editing && props.onMaterializeDefaultOpener ? (
+          <div className="gt-cover-default-open gt-cover-default-open--editable">
+            <button
+              type="button"
+              className="gt-cover__cta gt-cover-default-open__btn"
+              data-default-opener=""
+              aria-label="Edit tombol Buka Undangan bawaan"
+              title="Klik untuk mengedit tombol Buka Undangan"
+              onClick={(e) => {
+                e.stopPropagation();
+                props.onMaterializeDefaultOpener?.();
+              }}
+            >
+              Buka Undangan
+            </button>
+            <span className="gt-cover-default-open__hint" aria-hidden="true">
+              Bawaan · klik untuk edit
+            </span>
+          </div>
+        ) : (
+          <div className={`gt-cover-default-open${editing ? ' gt-cover-default-open--mock' : ''}`}>
+            <button
+              type="button"
+              className="gt-cover__cta gt-cover-default-open__btn"
+              data-default-opener=""
+              aria-label="Buka undangan"
+              {...(editing ? { tabIndex: -1, 'aria-hidden': true } : { onClick: openCover })}
+            >
+              Buka Undangan
+            </button>
+          </div>
+        )
       )}
     </div>
   );

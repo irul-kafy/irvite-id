@@ -77,6 +77,7 @@ export const BLOCK_LIMITS = {
   fixedHeightMin: 120,
   fixedHeightMax: 2400,
   maxImageAssets: 24,
+  maxOrnamentAssets: 8,
   maxVideoAssets: 3,
   desktopColumnMax: 480,
 } as const;
@@ -291,6 +292,15 @@ export function clampBackground(bg: BlockBackground): BlockBackground {
 export function nextFreeImageOrder(orders: readonly number[]): number | null {
   const used = new Set(orders);
   for (let order = 0; order < BLOCK_LIMITS.maxImageAssets; order++) {
+    if (!used.has(order)) return order;
+  }
+  return null;
+}
+
+/** Lowest unused `ornament` asset order (0..7), or null when all are taken. */
+export function nextFreeOrnamentOrder(orders: readonly number[]): number | null {
+  const used = new Set(orders);
+  for (let order = 0; order < BLOCK_LIMITS.maxOrnamentAssets; order++) {
     if (!used.has(order)) return order;
   }
   return null;
