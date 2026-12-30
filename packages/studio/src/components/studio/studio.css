@@ -988,6 +988,10 @@
   margin-top: 4px;
 }
 
+.sx-add > .sx-upload {
+  margin-top: 12px;
+}
+
 .sx-tiles {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -2088,6 +2092,10 @@
 
 .sx-orn-picker > .sx-label {
   margin-top: 12px;
+}
+
+.sx-orn-picker > .sx-upload {
+  margin-bottom: 8px;
 }
 
 /* Simpan otomatis (Fase C2) */
