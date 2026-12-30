@@ -35,6 +35,13 @@ interface StudioStageProps {
   previewOverlay?: React.ReactNode;
   /** Extra layer over the frame (e.g. the selection toolbar), positioned in stage px. */
   renderFrameOverlay?: (geo: { scale: number; offset: number; frame: { w: number; h: number } }) => React.ReactNode;
+  /** Centered Figma-style floating preview popup when true (same live iframe, never reloaded). */
+  tryMode?: boolean;
+  focus?: 'cover' | 'page';
+  onFocusChange?: (focus: 'cover' | 'page') => void;
+  onDeviceChange?: (device: 'mobile' | 'desktop') => void;
+  onReplay?: () => void;
+  onExitTryMode?: () => void;
 }
 
 export function StudioStage({
@@ -54,9 +61,15 @@ export function StudioStage({
   isMobile = false,
   previewOverlay,
   renderFrameOverlay,
+  tryMode = false,
+  focus = 'cover',
+  onFocusChange,
+  onDeviceChange,
+  onReplay,
+  onExitTryMode,
 }: StudioStageProps) {
   const stageRef = useRef<HTMLElement>(null);
-  const fit = useFitScale(stageRef, device, isMobile);
+  const fit = useFitScale(stageRef, device, isMobile, tryMode);
   const [zoom, setZoom] = useState(1);
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
   const pinchStartRef = useRef<{ dist: number; zoom: number } | null>(null);
@@ -67,9 +80,9 @@ export function StudioStage({
       if (pinchRafRef.current) cancelAnimationFrame(pinchRafRef.current);
     };
   }, []);
-  const scale = fit * zoom;
+  const scale = tryMode ? fit : fit * zoom;
   const frame = STUDIO_FRAMES[device];
-  const bezel = isMobile ? 0 : device === 'mobile' ? PHONE_BEZEL_PX : 1;
+  const bezel = tryMode || isMobile ? 0 : device === 'mobile' ? PHONE_BEZEL_PX : 1;
   const outerW = frame.w + bezel * 2;
   const outerH = frame.h + bezel * 2;
   const atFit = Math.abs(zoom - 1) < 1e-6;
@@ -122,8 +135,14 @@ export function StudioStage({
   };
 
   return (
-    <main className={`sx-stage${isMobile ? ' sx-stage--mobile' : ''}`} ref={stageRef}>
-      {!isMobile && (
+    <main
+      className={`sx-stage${isMobile ? ' sx-stage--mobile' : ''}${tryMode ? ' sx-stage--try' : ''}`}
+      ref={stageRef}
+      role={tryMode ? 'dialog' : undefined}
+      aria-modal={tryMode ? true : undefined}
+      aria-label={tryMode ? 'Mode coba undangan' : undefined}
+    >
+      {!isMobile && !tryMode && (
         <div className="sx-stage__info">
           <div className="sx-chip">
             <b>{device === 'mobile' ? 'HP' : 'Desktop'}</b> {frame.w} × {frame.h}
@@ -137,16 +156,102 @@ export function StudioStage({
       )}
 
       <div
-        className="sx-stage__scroll"
-        onPointerDown={onPinchDown}
-        onPointerMove={onPinchMove}
-        onPointerUp={onPinchUp}
-        onPointerCancel={onPinchUp}
+        className={tryMode ? 'sx-try-backdrop' : 'sx-stage__scroll'}
+        onClick={
+          tryMode
+            ? (e) => {
+                if (e.target === e.currentTarget) onExitTryMode?.();
+              }
+            : undefined
+        }
+        onPointerDown={tryMode ? undefined : onPinchDown}
+        onPointerMove={tryMode ? undefined : onPinchMove}
+        onPointerUp={tryMode ? undefined : onPinchUp}
+        onPointerCancel={tryMode ? undefined : onPinchUp}
       >
-        <div className="sx-phone-wrap">
+        <div className={tryMode ? 'sx-try-modal' : 'sx-phone-wrap'}>
+          {tryMode && (
+            <div className="sx-try-bar">
+              <div className="sx-try-bar__group">
+                <button
+                  type="button"
+                  className="sx-try-btn"
+                  title="Putar ulang dari sampul"
+                  aria-label="Putar ulang dari sampul"
+                  onClick={onReplay}
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                    <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                    <path d="M3 3v5h5" />
+                  </svg>
+                </button>
+                <div className="sx-try-seg" role="group" aria-label="Bagian pratinjau">
+                  <button
+                    type="button"
+                    className={focus === 'cover' ? 'on' : undefined}
+                    aria-pressed={focus === 'cover'}
+                    onClick={() => onFocusChange?.('cover')}
+                  >
+                    Sampul
+                  </button>
+                  <button
+                    type="button"
+                    className={focus === 'page' ? 'on' : undefined}
+                    aria-pressed={focus === 'page'}
+                    onClick={() => onFocusChange?.('page')}
+                  >
+                    Isi
+                  </button>
+                </div>
+              </div>
+              <div className="sx-try-bar__group">
+                {!isMobile && (
+                  <div className="sx-try-seg" role="group" aria-label="Ukuran layar">
+                    <button
+                      type="button"
+                      className={device === 'mobile' ? 'on' : undefined}
+                      aria-pressed={device === 'mobile'}
+                      aria-label="Tampilan HP"
+                      title="Tampilan HP"
+                      onClick={() => onDeviceChange?.('mobile')}
+                    >
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                        <rect x="6" y="2" width="12" height="20" rx="2" />
+                        <path d="M11 18h2" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      className={device === 'desktop' ? 'on' : undefined}
+                      aria-pressed={device === 'desktop'}
+                      aria-label="Tampilan laptop"
+                      title="Tampilan laptop"
+                      onClick={() => onDeviceChange?.('desktop')}
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                        <rect x="2" y="4" width="20" height="13" rx="2" />
+                        <path d="M2 20h20" />
+                      </svg>
+                    </button>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  className="sx-try-btn sx-try-close"
+                  title="Tutup mode coba (Esc)"
+                  aria-label="Tutup mode coba"
+                  onClick={onExitTryMode}
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                    <path d="M18 6L6 18M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          )}
           <div className="sx-frame-slot" style={{ width: Math.round(outerW * scale), height: Math.round(outerH * scale) }}>
             <div
-              className={isMobile ? 'sx-frame-bare' : device === 'mobile' ? 'sx-phone' : 'sx-desktop'}
+              className={tryMode || isMobile ? 'sx-frame-bare' : device === 'mobile' ? 'sx-phone' : 'sx-desktop'}
               style={{ width: outerW, height: outerH, transform: `scale(${scale})` }}
             >
               <div className="sx-screen">
@@ -194,9 +299,9 @@ export function StudioStage({
                 {previewOverlay}
               </div>
             </div>
-            {renderFrameOverlay?.({ scale, offset: bezel * scale, frame })}
+            {!tryMode && renderFrameOverlay?.({ scale, offset: bezel * scale, frame })}
           </div>
-          {!isMobile && device === 'mobile' && (
+          {!isMobile && !tryMode && device === 'mobile' && (
             <BlockListRail
               blocks={blocks}
               selectedBlockId={selectedBlockId}
@@ -207,7 +312,7 @@ export function StudioStage({
         </div>
       </div>
 
-      {isMobile ? (
+      {!tryMode && (isMobile ? (
         !atFit && (
           <button
             type="button"
@@ -238,7 +343,7 @@ export function StudioStage({
             ⌘
           </button>
         </div>
-      )}
+      ))}
     </main>
   );
 }

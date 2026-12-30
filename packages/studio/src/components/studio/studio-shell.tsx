@@ -415,8 +415,14 @@ export function StudioShell({
   // (a canvas click moves keyboard focus into the cross-origin iframe).
   const shortcutRef = useRef<(ev: ShortcutEvent & { altKey: boolean }, preventDefault: () => void) => void>(() => {});
   const runShortcut = (ev: ShortcutEvent & { altKey: boolean }, preventDefault: () => void) => {
-    // Coba hides the selection: no shortcut may edit, move or delete an element the user cannot see.
-    if (tryMode) return;
+    // Coba hides the selection: allow only Escape to close the preview popup.
+    if (tryMode) {
+      if (ev.key === 'Escape') {
+        preventDefault();
+        setTryMode(false);
+      }
+      return;
+    }
     if (ev.altKey && ev.key.startsWith('Arrow')) return;
     const clipIntent = shortcutToClipboardIntent(ev);
     if (clipIntent === 'copy') {
@@ -1187,11 +1193,6 @@ export function StudioShell({
               {event ? LEGACY_CONVERTED_EVENT_BANNER : LEGACY_CONVERTED_BANNER}
             </div>
           )}
-          {tryMode && (
-            <div className="sx-banner sx-banner--try" role="status">
-              Mode coba: {isMobile ? 'ketuk' : 'klik'} elemen untuk menjalankan aksinya.
-            </div>
-          )}
           {mobileMultiSelect && isMobile && !tryMode && (
             <div className="sx-banner sx-banner--try" role="status">
               Mode pilih banyak: ketuk beberapa elemen di kanvas.
@@ -1224,6 +1225,15 @@ export function StudioShell({
             onDropAt={handleDropAt}
             isMobile={isMobile}
             previewOverlay={previewOverlay}
+            tryMode={tryMode}
+            focus={focus}
+            onFocusChange={handleFocusChange}
+            onDeviceChange={(d) => dispatch({ type: 'setDevice', device: d })}
+            onReplay={() => {
+              handleFocusChange('cover');
+              setReplayNonce((n) => n + 1);
+            }}
+            onExitTryMode={() => setTryMode(false)}
             renderFrameOverlay={({ scale, offset, frame }) =>
               !isMobile && !tryMode && selectedBlock && selectedElement && !dragKind && !assetDragging && elementRect?.elementId === selectedElement.id ? (
                 <SelectionToolbar

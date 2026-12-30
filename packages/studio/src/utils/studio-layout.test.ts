@@ -49,3 +49,14 @@ test('the design page of an event is a studio page', () => {
   assert.strictEqual(isStudioRoute('/events/abc'), false);
   assert.strictEqual(isStudioRoute('/events/abc/design/x'), false);
 });
+
+test('tryMode fitScale uses full viewport height cleanly for both mobile and desktop', () => {
+  const normalMobile = fitScale({ w: 1280, h: 720 }, 'mobile');
+  const tryMobile = fitScale({ w: 1280, h: 720 }, 'mobile', { tryMode: true });
+  assert.ok(Math.abs(tryMobile - (720 - 92) / 844) < 1e-9, `got ${tryMobile}`);
+  assert.ok(tryMobile > normalMobile, `expected tryMobile (${tryMobile}) > normalMobile (${normalMobile})`);
+
+  const tryDesktop = fitScale({ w: 1280, h: 720 }, 'desktop', { tryMode: true });
+  const expectedDesktop = Math.min((1280 - 56) / 1280, (720 - 92) / 800);
+  assert.ok(Math.abs(tryDesktop - expectedDesktop) < 1e-9, `got ${tryDesktop}`);
+});

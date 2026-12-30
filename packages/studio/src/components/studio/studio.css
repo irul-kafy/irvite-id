@@ -4122,3 +4122,137 @@
     animation: none;
   }
 }
+
+/* ── Centered Figma-style Try Mode popup ── */
+
+.sx-stage--try {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(15, 20, 18, 0.62);
+  backdrop-filter: blur(4px);
+}
+
+.sx-try-backdrop {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow: hidden;
+}
+
+.sx-try-modal {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  background: #1e2321;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.48);
+  overflow: hidden;
+  animation: sxTryModalIn 0.18s ease-out;
+}
+
+.sx-try-bar {
+  height: 44px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #1e2321;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  color: #f3f5f4;
+  flex-shrink: 0;
+}
+
+.sx-try-bar__group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sx-studio .sx-try-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(243, 245, 244, 0.85);
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.sx-studio .sx-try-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.sx-studio .sx-try-btn:focus-visible,
+.sx-studio .sx-try-seg button:focus-visible {
+  outline: 2px solid #c5a365;
+  outline-offset: 1px;
+}
+
+.sx-studio .sx-try-close:hover {
+  background: rgba(220, 38, 38, 0.25);
+  color: #fecaca;
+}
+
+.sx-try-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.sx-studio .sx-try-seg button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  min-width: 28px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(243, 245, 244, 0.72);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.sx-studio .sx-try-seg button:hover {
+  color: #ffffff;
+}
+
+.sx-studio .sx-try-seg button.on {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+@keyframes sxTryModalIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sx-try-modal {
+    animation: none;
+  }
+}
