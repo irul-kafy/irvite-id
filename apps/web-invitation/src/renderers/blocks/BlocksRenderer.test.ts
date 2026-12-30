@@ -546,6 +546,14 @@ describe('BlocksRenderer', () => {
     assert.match(editableHtml, /Bawaan · klik untuk edit/);
   });
 
+  it('blocks.css clears the legacy gold gradient on Studio buttons so inline bgColor shows', () => {
+    const css = readFileSync(path.join(__dirname, 'blocks.css'), 'utf8');
+    assert.match(
+      css,
+      /\.gt-blocks-page \.gt-cover__cta:not\(\.gt-cover-default-open__btn\)\s*\{[^}]*background-image:\s*none/,
+    );
+  });
+
   it('cover with background none and a fallback image keeps the image and no dark override', () => {
     const blocks = blocksOf([{ ...coverBlock, background: { type: 'none' } }, { id: 'g', kind: 'greeting', label: 'G', elements: [] }]);
     const closed = renderToStaticMarkup(React.createElement(BlocksRenderer, { ...baseProps, blocks, isOpened: false, fallbackCoverImage: '/templates/bg.jpg' } as any));
