@@ -1871,6 +1871,12 @@
   margin-top: 4px;
 }
 
+.sx-assets-panel > .sx-label:not(:first-child) {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--sx-line);
+}
+
 /* Reused Isi / Gaya / Gerak fields inside the new inspector */
 .sx-insp__b--fields .studio-drawer-stack {
   display: flex;
