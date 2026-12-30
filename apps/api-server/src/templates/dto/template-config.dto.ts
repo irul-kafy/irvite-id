@@ -442,10 +442,25 @@ export class TemplateLayoutConfigDto {
   navbarStyle?: 'floating-pill' | 'docked' | 'dots' | 'none';
 }
 
+export const COVER_TRANSITION_IDS = [
+  'slide-up',
+  'slide-down',
+  'fade-zoom',
+  'fade-blur',
+  'split-curtain',
+  'split-vertical',
+  'iris-out',
+  'book-flip',
+  'envelope-flip',
+  'zoom-out',
+] as const;
+
+export type CoverTransitionId = (typeof COVER_TRANSITION_IDS)[number];
+
 export class TemplateEntranceConfigDto {
   @IsOptional()
-  @IsIn(['slide-up', 'fade-zoom', 'split-curtain'])
-  coverTransition?: 'slide-up' | 'fade-zoom' | 'split-curtain';
+  @IsIn(COVER_TRANSITION_IDS)
+  coverTransition?: CoverTransitionId;
 
   @IsOptional()
   @IsIn(['fade-up', 'scale-in', 'slide-alternate', 'blur-reveal', 'none'])

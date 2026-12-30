@@ -58,11 +58,18 @@ const HEIGHT_MODES: ReadonlyArray<{ id: StudioBlock['height']['mode']; label: st
   { id: 'fixed', label: 'Atur' },
 ];
 
-const COVER_TRANSITIONS = [
+const COVER_TRANSITIONS: ReadonlyArray<{ id: NonNullable<TemplateConfigV1['entrance']>['coverTransition'] & string; label: string }> = [
   { id: 'slide-up', label: 'Geser ke atas' },
-  { id: 'fade-zoom', label: 'Pudar & zoom' },
+  { id: 'slide-down', label: 'Geser ke bawah' },
+  { id: 'fade-zoom', label: 'Pudar & perbesar' },
+  { id: 'fade-blur', label: 'Pudar berkabut' },
   { id: 'split-curtain', label: 'Tirai terbelah' },
-] as const;
+  { id: 'split-vertical', label: 'Terbelah atas-bawah' },
+  { id: 'iris-out', label: 'Lingkaran mengecil' },
+  { id: 'book-flip', label: 'Buka buku 3D' },
+  { id: 'envelope-flip', label: 'Lipat amplop 3D' },
+  { id: 'zoom-out', label: 'Mengecil & pudar' },
+];
 
 type BlockPatch = Partial<Omit<StudioBlock, 'id' | 'kind' | 'elements'>>;
 
@@ -322,18 +329,31 @@ export function BlockInspector({
           <>
             {isCover && (
               <Field label="Efek buka sampul">
-                <Seg
-                  label="Efek buka sampul"
-                  options={COVER_TRANSITIONS}
-                  value={config.entrance?.coverTransition ?? 'slide-up'}
-                  onChange={(coverTransition) =>
-                    dispatch({ type: 'updateConfig', recipe: (c) => ({ ...c, entrance: { ...c.entrance, coverTransition } }) })
-                  }
-                />
+                <div className="sx-tx-grid" role="group" aria-label="Efek buka sampul">
+                  {COVER_TRANSITIONS.map((opt) => {
+                    const active = (config.entrance?.coverTransition ?? 'slide-up') === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={active}
+                        className={`sx-tx-btn${active ? ' on' : ''}`}
+                        onClick={() =>
+                          dispatch({
+                            type: 'updateConfig',
+                            recipe: (c) => ({ ...c, entrance: { ...c.entrance, coverTransition: opt.id } }),
+                          })
+                        }
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </Field>
             )}
             <div className="sx-hint">
-              Gerak per elemen diatur di tab <b>Gerak</b> elemen. <b>Animasi lengkap di Tahap 3.</b>
+              Tekan tombol <b>Coba</b> di bar atas untuk langsung melihat animasi buka sampul.
             </div>
           </>
         )}

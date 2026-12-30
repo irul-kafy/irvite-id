@@ -3,7 +3,11 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
-import { FontEnum, TemplateConfigDto } from './dto/template-config.dto';
+import {
+  COVER_TRANSITION_IDS,
+  FontEnum,
+  TemplateConfigDto,
+} from './dto/template-config.dto';
 import { STUDIO_FONT_KEYS } from './utils/studio-fonts-catalog';
 
 function readPackageStudioFontKeys(): string[] {
@@ -176,5 +180,21 @@ describe('Studio 300 fonts catalog & DTO parity', () => {
       }),
     );
     expect(validateSync(badEl, { whitelist: true }).length).toBeGreaterThan(0);
+  });
+
+  it('accepts all 10 cover transitions and rejects unknown ones', () => {
+    expect(COVER_TRANSITION_IDS).toHaveLength(10);
+    for (const coverTransition of COVER_TRANSITION_IDS) {
+      const dto = plainToInstance(
+        TemplateConfigDto,
+        baseConfig({ entrance: { coverTransition } }),
+      );
+      expect(validateSync(dto, { whitelist: true })).toEqual([]);
+    }
+    const bad = plainToInstance(
+      TemplateConfigDto,
+      baseConfig({ entrance: { coverTransition: 'teleport-invalid' } }),
+    );
+    expect(validateSync(bad, { whitelist: true }).length).toBeGreaterThan(0);
   });
 });

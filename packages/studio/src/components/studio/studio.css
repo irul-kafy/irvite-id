@@ -3484,3 +3484,38 @@
   z-index: 40;
   box-shadow: 0 14px 36px rgba(15, 23, 20, 0.16);
 }
+
+/* ── Cover Open Transition Picker Grid (10 effects) ── */
+
+.sx-tx-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.sx-tx-btn {
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1px solid var(--sx-line);
+  border-radius: 8px;
+  background: var(--sx-panel, #fff);
+  color: var(--sx-ink);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: center;
+  line-height: 1.25;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.sx-tx-btn:hover {
+  border-color: var(--sx-green, #19382c);
+  background: var(--sx-ivory, #f4f6f4);
+}
+
+.sx-tx-btn.on {
+  border-color: var(--sx-green, #19382c);
+  background: var(--sx-green, #19382c);
+  color: #fff;
+  font-weight: 600;
+}

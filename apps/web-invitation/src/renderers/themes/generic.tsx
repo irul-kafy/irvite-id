@@ -5,6 +5,7 @@ import type { PublicInvitationResponse } from '../../types/public-invitation';
 import {
   normalizeConfig,
   popupBlockIds,
+  type CoverTransitionId,
   type MusicMode,
   type NormalizedAnimatedLayerConfig,
   type NormalizedBlockElement,
@@ -521,7 +522,7 @@ function CoverScreen({
   overlayTone?: 'dark' | 'light';
   overlayOpacity?: number;
   coverStyle?: 'full' | 'arch' | 'card';
-  coverTransition?: 'slide-up' | 'fade-zoom' | 'split-curtain';
+  coverTransition?: CoverTransitionId;
   primaryColor?: string;
   backgroundColor?: string;
   textColor?: string;

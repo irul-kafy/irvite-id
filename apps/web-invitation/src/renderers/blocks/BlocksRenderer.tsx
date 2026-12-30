@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   BLOCK_LIMITS,
+  type CoverTransitionId,
   type NormalizedBlock,
   type NormalizedBlockElement,
 } from '../../utils/config-normalizer';
@@ -201,7 +202,7 @@ export interface BlocksRendererProps {
   layoutLocked?: boolean;
   selectedBlockId: string | null;
   scrollToBlockId: string | null;
-  coverTransition?: 'slide-up' | 'fade-zoom' | 'split-curtain';
+  coverTransition?: CoverTransitionId;
   onSelectBlock?(id: string): void;
   onSelectLayer?(id: string, opts?: SelectLayerOptions): void;
   onMultiSelect?(blockId: string, elementIds: string[]): void;

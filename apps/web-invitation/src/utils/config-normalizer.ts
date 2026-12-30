@@ -99,8 +99,23 @@ export interface NormalizedLayoutConfig {
   navbarStyle: "floating-pill" | "docked" | "dots" | "none";
 }
 
+export const COVER_TRANSITION_IDS = [
+  "slide-up",
+  "slide-down",
+  "fade-zoom",
+  "fade-blur",
+  "split-curtain",
+  "split-vertical",
+  "iris-out",
+  "book-flip",
+  "envelope-flip",
+  "zoom-out",
+] as const;
+
+export type CoverTransitionId = (typeof COVER_TRANSITION_IDS)[number];
+
 export interface NormalizedEntranceConfig {
-  coverTransition: "slide-up" | "fade-zoom" | "split-curtain";
+  coverTransition: CoverTransitionId;
   sectionReveal: "fade-up" | "scale-in" | "slide-alternate" | "blur-reveal" | "none";
   speed: "fast" | "normal" | "elegant";
 }
@@ -1057,7 +1072,7 @@ export function normalizeConfig(rawConfig: unknown): NormalizedTemplateConfig {
 
   if (isRecord(rawConfig.entrance)) {
     config.entrance = {
-      coverTransition: oneOf(rawConfig.entrance.coverTransition, ["slide-up", "fade-zoom", "split-curtain"], "slide-up"),
+      coverTransition: oneOf(rawConfig.entrance.coverTransition, COVER_TRANSITION_IDS, "slide-up"),
       sectionReveal: oneOf(rawConfig.entrance.sectionReveal, ["fade-up", "scale-in", "slide-alternate", "blur-reveal", "none"], "fade-up"),
       speed: oneOf(rawConfig.entrance.speed, ["fast", "normal", "elegant"], "normal"),
     };
