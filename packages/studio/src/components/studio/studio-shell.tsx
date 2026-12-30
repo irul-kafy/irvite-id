@@ -1197,6 +1197,7 @@ export function StudioShell({
                   layoutLocked={layoutLocked}
                   measuredHeights={measuredHeights}
                   theme={snapshot.config.theme}
+                  fontMap={fontMap}
                   rect={elementRect.rect}
                   scale={scale}
                   offset={offset}

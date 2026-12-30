@@ -34,6 +34,8 @@ export type ElementTransformPatch = {
   /** Photo focal point, percent 0..100. */
   focalX?: number;
   focalY?: number;
+  /** Inline canvas text edit (double-click / double-tap). */
+  text?: string;
 };
 
 export interface SelectLayerOptions {

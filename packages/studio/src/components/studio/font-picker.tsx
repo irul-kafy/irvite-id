@@ -23,6 +23,10 @@ export interface FontPickerProps {
   allowInheritTheme?: boolean;
   /** Shows "Ikut Font Judul Tema" ("heading") and "Ikut Font Isi Tema" ("body"). */
   allowThemeRoles?: boolean;
+  /** Optional short labels for heading/body role options (e.g. SelectionToolbar). */
+  roleLabels?: { heading?: string; body?: string };
+  /** 'panel' renders inline in sidebar drawers; 'toolbar' renders compact floating popover. */
+  variant?: 'panel' | 'toolbar';
   /** Optional specimen preview line shown on the closed trigger button (e.g. TypographyControls). */
   specimenText?: string;
   specimenSize?: string;
@@ -39,15 +43,17 @@ function resolveTriggerLabel(
   value: string,
   fontMap: StudioFontMap,
   allowInheritTheme: boolean,
+  headingRoleLabel: string,
+  bodyRoleLabel: string,
 ): { label: string; className: string; family?: string; isRole: boolean } {
   if (value === '' && allowInheritTheme) {
     return { label: INHERIT_LABEL, className: '', isRole: true };
   }
   if (value === 'heading') {
-    return { label: HEADING_ROLE_LABEL, className: '', isRole: true };
+    return { label: headingRoleLabel, className: '', isRole: true };
   }
   if (value === 'body') {
-    return { label: BODY_ROLE_LABEL, className: '', isRole: true };
+    return { label: bodyRoleLabel, className: '', isRole: true };
   }
   const info = fontMap[value];
   const entry = STUDIO_FONT_BY_KEY[value];
@@ -69,13 +75,19 @@ export function FontPicker({
   fontMap = DEFAULT_STUDIO_FONT_MAP,
   allowInheritTheme = false,
   allowThemeRoles = false,
+  roleLabels,
+  variant = 'panel',
   specimenText,
   specimenSize,
 }: FontPickerProps) {
+  const headingRoleLabel = roleLabels?.heading ?? HEADING_ROLE_LABEL;
+  const bodyRoleLabel = roleLabels?.body ?? BODY_ROLE_LABEL;
+  const isToolbar = variant === 'toolbar';
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<StudioFontCategory | 'all'>('all');
   const [visibleCount, setVisibleCount] = useState(INITIAL_ALL_PREVIEW_COUNT);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const filtered = useMemo(() => filterStudioFonts(query, category), [query, category]);
@@ -91,11 +103,11 @@ export function FontPicker({
   const showHeadingRole =
     allowThemeRoles &&
     category === 'all' &&
-    (!qLower || HEADING_ROLE_LABEL.toLowerCase().includes(qLower) || 'judul'.includes(qLower));
+    (!qLower || headingRoleLabel.toLowerCase().includes(qLower) || 'judul'.includes(qLower));
   const showBodyRole =
     allowThemeRoles &&
     category === 'all' &&
-    (!qLower || BODY_ROLE_LABEL.toLowerCase().includes(qLower) || 'isi'.includes(qLower));
+    (!qLower || bodyRoleLabel.toLowerCase().includes(qLower) || 'isi'.includes(qLower));
 
   // Always load the currently selected font so the closed trigger displays its real typeface.
   useEffect(() => {
@@ -117,7 +129,18 @@ export function FontPicker({
     }
   }, [open]);
 
-  const current = resolveTriggerLabel(value, fontMap, allowInheritTheme);
+  // Close floating toolbar popover on outside click.
+  useEffect(() => {
+    if (!open || !isToolbar) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.target instanceof Node && rootRef.current?.contains(e.target)) return;
+      setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => document.removeEventListener('pointerdown', onPointerDown, true);
+  }, [open, isToolbar]);
+
+  const current = resolveTriggerLabel(value, fontMap, allowInheritTheme, headingRoleLabel, bodyRoleLabel);
 
   const selectValue = (nextValue: string) => {
     if (nextValue && STUDIO_FONT_BY_KEY[nextValue]) {
@@ -139,11 +162,15 @@ export function FontPicker({
   const panelId = id ? `${id}-panel` : undefined;
 
   return (
-    <div className="sx-font-picker" data-open={open ? 'true' : 'false'}>
+    <div
+      ref={rootRef}
+      className={`sx-font-picker${isToolbar ? ' sx-font-picker--toolbar' : ''}`}
+      data-open={open ? 'true' : 'false'}
+    >
       <button
         id={id}
         type="button"
-        className={`sx-font-picker__trigger${open ? ' sx-font-picker__trigger--open' : ''}`}
+        className={`sx-font-picker__trigger${isToolbar ? ' sx-font-picker__trigger--toolbar' : ''}${open ? ' sx-font-picker__trigger--open' : ''}`}
         aria-expanded={open}
         aria-controls={panelId}
         aria-label={label ? `${label}: ${current.label}` : undefined}
@@ -192,7 +219,7 @@ export function FontPicker({
       {open && !disabled ? (
         <div
           id={panelId}
-          className="sx-font-picker__panel"
+          className={`sx-font-picker__panel${isToolbar ? ' sx-font-picker__panel--popover' : ''}`}
           role="dialog"
           aria-label={label ? `Pilih ${label}` : 'Pilih font'}
         >
@@ -261,7 +288,7 @@ export function FontPicker({
                 className={`sx-font-picker__opt sx-font-picker__opt--role${value === 'heading' ? ' on' : ''}`}
                 onClick={() => selectValue('heading')}
               >
-                <span>{HEADING_ROLE_LABEL}</span>
+                <span>{headingRoleLabel}</span>
               </button>
             ) : null}
             {showBodyRole ? (
@@ -272,7 +299,7 @@ export function FontPicker({
                 className={`sx-font-picker__opt sx-font-picker__opt--role${value === 'body' ? ' on' : ''}`}
                 onClick={() => selectValue('body')}
               >
-                <span>{BODY_ROLE_LABEL}</span>
+                <span>{bodyRoleLabel}</span>
               </button>
             ) : null}
 

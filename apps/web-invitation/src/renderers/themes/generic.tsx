@@ -1231,11 +1231,12 @@ export default function GenericTheme({
         );
       }
 
-      case 'button':
+      case 'button': {
+        const buttonFontClass = el.fontFamily !== 'body' && fontClass ? ` ${fontClass}` : '';
         return (
           <button
             type="button"
-            className="gt-cover__cta"
+            className={`gt-cover__cta${buttonFontClass}`}
             style={{
               width: '100%',
               justifyContent: 'center',
@@ -1258,6 +1259,7 @@ export default function GenericTheme({
             {el.text || 'Buka Undangan'}
           </button>
         );
+      }
 
       case 'divider':
         return <Ornament color={el.color || secondaryColor || primaryColor} />;

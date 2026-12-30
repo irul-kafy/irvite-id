@@ -32,6 +32,13 @@ test('transform patch clamps focal point to 0..100', () => {
   assert.strictEqual(sanitizeTransformPatch({ focalX: Number.NaN }), null);
 });
 
+test('transform patch keeps inline text edits capped at 500 chars', () => {
+  assert.deepStrictEqual(sanitizeTransformPatch({ text: 'Halo dunia' }), { text: 'Halo dunia' });
+  const longText = 'A'.repeat(600);
+  assert.deepStrictEqual(sanitizeTransformPatch({ text: longText }), { text: 'A'.repeat(500) });
+  assert.strictEqual(sanitizeTransformPatch({ text: 123 }), null);
+});
+
 test('transform patch rejects non-objects', () => {
   for (const raw of [null, undefined, 3, 'x', []]) assert.strictEqual(sanitizeTransformPatch(raw), null);
 });

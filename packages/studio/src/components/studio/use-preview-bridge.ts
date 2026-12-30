@@ -27,6 +27,8 @@ export interface ElementTransformPatch {
   /** Photo focal point, percent 0..100. */
   focalX?: number;
   focalY?: number;
+  /** Inline canvas text edit (double-click / double-tap). */
+  text?: string;
 }
 
 export interface PreviewBridgeOptions {
@@ -108,6 +110,9 @@ export function sanitizeTransformPatch(raw: unknown, revision: 1 | 2 = 2): Eleme
   }
   if (typeof r.anchorY === 'string' && (ANCHORS as readonly string[]).includes(r.anchorY)) {
     out.anchorY = r.anchorY as AnchorY;
+  }
+  if (typeof r.text === 'string') {
+    out.text = r.text.slice(0, 500);
   }
   return Object.keys(out).length > 0 ? out : null;
 }

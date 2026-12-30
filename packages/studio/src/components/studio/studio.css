@@ -3442,3 +3442,45 @@
   font-weight: 600;
   cursor: pointer;
 }
+
+/* ── Toolbar Floating 100-Font Picker Popover ── */
+
+.sx-font-picker--toolbar {
+  position: relative;
+  gap: 0;
+}
+
+.sx-font-picker__trigger--toolbar {
+  height: 30px;
+  min-height: 30px;
+  max-width: 148px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  gap: 4px;
+}
+
+.sx-font-picker__trigger--toolbar:hover:not(:disabled) {
+  background: var(--sx-line-2);
+}
+
+.sx-font-picker__trigger--toolbar .sx-font-picker__current-name {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sx-font-picker__trigger--toolbar .sx-font-picker__chev {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+}
+
+.sx-font-picker__panel--popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  width: 276px;
+  z-index: 40;
+  box-shadow: 0 14px 36px rgba(15, 23, 20, 0.16);
+}
