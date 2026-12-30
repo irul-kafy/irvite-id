@@ -12,11 +12,11 @@ export function shouldShowPreviewWatermark(context: WatermarkContext): boolean {
 }
 
 const WATERMARK_SVG = [
-  '<svg xmlns="http://www.w3.org/2000/svg" width="220" height="150" viewBox="0 0 220 150">',
-  '<g transform="rotate(-24 110 75)">',
-  '<text x="110" y="75" text-anchor="middle" dominant-baseline="middle" ',
-  'font-family="Georgia, serif" font-size="24" font-weight="600" letter-spacing="6" ',
-  'fill="rgba(255,255,255,0.28)" stroke="rgba(18,30,24,0.28)" stroke-width="1.4" paint-order="stroke">IRVITE</text>',
+  '<svg xmlns="http://www.w3.org/2000/svg" width="180" height="130" viewBox="0 0 180 130">',
+  '<g transform="rotate(-24 90 65)">',
+  '<text x="90" y="65" text-anchor="middle" dominant-baseline="middle" ',
+  'font-family="Georgia, serif" font-size="14" font-weight="600" letter-spacing="3.5" ',
+  'fill="rgba(255,255,255,0.22)" stroke="rgba(18,30,24,0.2)" stroke-width="0.9" paint-order="stroke">IRVITE</text>',
   '</g>',
   '</svg>',
 ].join('');
@@ -57,7 +57,7 @@ export function PreviewWatermark({
         overflow: 'hidden',
         backgroundImage: WATERMARK_TILE,
         backgroundRepeat: 'repeat',
-        backgroundSize: '220px 150px',
+        backgroundSize: '180px 130px',
         transform: 'translateZ(0)',
         contain: 'layout style paint',
       }}
