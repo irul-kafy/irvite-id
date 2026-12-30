@@ -91,9 +91,16 @@ export function FontPicker({
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const filtered = useMemo(() => filterStudioFonts(query, category), [query, category]);
-  const isAllUnfiltered = category === 'all' && query.trim() === '';
-  const displayed = isAllUnfiltered ? filtered.slice(0, visibleCount) : filtered;
+  const isUnfiltered = query.trim() === '';
+  const displayed = isUnfiltered ? filtered.slice(0, visibleCount) : filtered;
   const remainingCount = filtered.length - displayed.length;
+  const categoryCounts = useMemo(() => {
+    const map: Record<string, number> = { all: STUDIO_FONTS.length };
+    for (const f of STUDIO_FONTS) {
+      map[f.category] = (map[f.category] ?? 0) + 1;
+    }
+    return map;
+  }, []);
 
   const qLower = query.trim().toLowerCase();
   const showInheritOption =
@@ -152,7 +159,7 @@ export function FontPicker({
   };
 
   const handleListScroll = (e: React.UIEvent<HTMLDivElement>) => {
-    if (!isAllUnfiltered || remainingCount <= 0) return;
+    if (!isUnfiltered || remainingCount <= 0) return;
     const el = e.currentTarget;
     if (el.scrollTop + el.clientHeight >= el.scrollHeight - 48) {
       setVisibleCount((prev) => Math.min(filtered.length, prev + LOAD_MORE_STEP));
@@ -257,7 +264,7 @@ export function FontPicker({
                     setVisibleCount(INITIAL_ALL_PREVIEW_COUNT);
                   }}
                 >
-                  {cat.label}
+                  {cat.label} ({categoryCounts[cat.id] ?? 0})
                 </button>
               );
             })}

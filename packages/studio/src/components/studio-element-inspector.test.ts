@@ -507,10 +507,10 @@ test('slider ranges follow the shared limits', () => {
   assert.deepStrictEqual([radius!.props.min, radius!.props.max], [0, 80]);
 });
 
-test('font picker: Ikut tema plus heading/body and all 100 Google fonts, no merge key', () => {
+test('font picker: Ikut tema plus heading/body and all 300 Google fonts, no merge key', () => {
   const html = renderToStaticMarkup(wsFields(widgetEl('rsvp')) as React.ReactElement);
   assert.match(html, /Ikut tema/);
-  assert.strictEqual(FONT_FAMILY_OPTIONS.length, 102);
+  assert.strictEqual(FONT_FAMILY_OPTIONS.length, 302);
   assert.deepStrictEqual(
     FONT_FAMILY_OPTIONS.slice(0, 2).map((o) => o.id),
     ['heading', 'body'],

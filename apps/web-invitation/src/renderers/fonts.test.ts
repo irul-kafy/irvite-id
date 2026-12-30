@@ -4,8 +4,8 @@ import { STUDIO_FONTS, STUDIO_FONT_KEYS, buildDynamicFontCss, dynamicFontClassNa
 import { ALLOWED_FONTS, normalizeConfig } from '../utils/config-normalizer';
 import { collectConfigDynamicFontKeys } from './font-collector';
 
-test('normalizeConfig accepts all 100 Studio fonts across typography, elements, widgets, and navMenu', () => {
-  assert.strictEqual(ALLOWED_FONTS.length, 100);
+test('normalizeConfig accepts all 300 Studio fonts across typography, elements, widgets, and navMenu', () => {
+  assert.strictEqual(ALLOWED_FONTS.length, 300);
   assert.deepStrictEqual([...ALLOWED_FONTS], [...STUDIO_FONT_KEYS]);
 
   const normalized = normalizeConfig({
@@ -110,7 +110,7 @@ test('normalizeConfig accepts all 100 Studio fonts across typography, elements, 
   for (const key of dynKeys) {
     assert.ok(css.includes(`.${dynamicFontClassName(key)}{font-family:`));
   }
-  assert.strictEqual(STUDIO_FONTS.length, 100);
+  assert.strictEqual(STUDIO_FONTS.length, 300);
 });
 
 test('collectConfigDynamicFontKeys excludes core fonts, heading/body roles, and unknown keys', () => {

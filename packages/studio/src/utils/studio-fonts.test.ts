@@ -18,30 +18,30 @@ import { widgetStyleErrors } from './widget-style';
 import { navMusicErrors } from './nav-music-rules';
 import type { CanvasElement } from './template-studio-model';
 
-test('catalog contains exactly 100 unique curated Google fonts across 6 categories', () => {
-  assert.strictEqual(STUDIO_FONTS.length, 100);
-  assert.strictEqual(STUDIO_FONT_KEYS.length, 100);
-  assert.strictEqual(new Set(STUDIO_FONT_KEYS).size, 100);
+test('catalog contains exactly 300 unique curated Google fonts across 6 categories', () => {
+  assert.strictEqual(STUDIO_FONTS.length, 300);
+  assert.strictEqual(STUDIO_FONT_KEYS.length, 300);
+  assert.strictEqual(new Set(STUDIO_FONT_KEYS).size, 300);
   assert.deepStrictEqual(
     STUDIO_FONTS.map((f) => f.key),
     [...STUDIO_FONT_KEYS],
   );
-  assert.strictEqual(STUDIO_FONT_FAMILY_VALUES.length, 102);
+  assert.strictEqual(STUDIO_FONT_FAMILY_VALUES.length, 302);
 
   const counts = new Map<string, number>();
   for (const f of STUDIO_FONTS) counts.set(f.category, (counts.get(f.category) ?? 0) + 1);
   assert.deepStrictEqual(Object.fromEntries(counts), {
-    kaligrafi: 24,
-    serif: 24,
-    modern: 22,
-    estetik: 14,
-    tulis_tangan: 10,
-    arab: 6,
+    kaligrafi: 70,
+    serif: 80,
+    modern: 70,
+    estetik: 40,
+    tulis_tangan: 25,
+    arab: 15,
   });
   assert.strictEqual(STUDIO_FONT_CATEGORIES.length, 7);
 });
 
-test('4 core fonts are preserved and 96 dynamic fonts build chunked CSS2 URLs', () => {
+test('4 core fonts are preserved and 296 dynamic fonts build chunked CSS2 URLs', () => {
   const core = STUDIO_FONTS.filter((f) => f.isCore).map((f) => f.key);
   assert.deepStrictEqual(core.sort(), ['INTER', 'LORA', 'MONTSERRAT', 'PLAYFAIR_DISPLAY']);
 
@@ -54,7 +54,7 @@ test('4 core fonts are preserved and 96 dynamic fonts build chunked CSS2 URLs', 
   assert.doesNotMatch(urls[0]!, /FAKE_FONT/);
 
   const allUrls = buildGoogleFontsCssUrls(STUDIO_FONT_KEYS, 12);
-  assert.strictEqual(allUrls.length, 8);
+  assert.strictEqual(allUrls.length, 25);
 });
 
 test('dynamic font CSS and fontMap builder respect core overrides', () => {
@@ -74,8 +74,8 @@ test('dynamic font CSS and fontMap builder respect core overrides', () => {
 
 test('filterDynamicFontKeys and filterStudioFonts handle search and category filtering', () => {
   assert.deepStrictEqual(filterDynamicFontKeys(['heading', 'body', 'PLAYFAIR_DISPLAY', 'CINZEL', 'CINZEL', null]), ['CINZEL']);
-  assert.strictEqual(filterStudioFonts('', 'arab').length, 6);
-  assert.strictEqual(filterStudioFonts('', 'kaligrafi').length, 24);
+  assert.strictEqual(filterStudioFonts('', 'arab').length, 15);
+  assert.strictEqual(filterStudioFonts('', 'kaligrafi').length, 70);
   assert.ok(filterStudioFonts('cormorant', 'all').some((f) => f.key === 'CORMORANT_GARAMOND'));
   assert.strictEqual(filterStudioFonts('tidak-ada-font-ini', 'all').length, 0);
 });

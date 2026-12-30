@@ -87,19 +87,52 @@ function baseConfig(overrides: Record<string, unknown> = {}) {
   };
 }
 
-describe('Studio 100 fonts catalog & DTO parity', () => {
-  it('matches packages/studio STUDIO_FONT_KEYS 1-to-1 with 100 unique keys', () => {
+describe('Studio 300 fonts catalog & DTO parity', () => {
+  it('matches packages/studio STUDIO_FONT_KEYS 1-to-1 with 300 unique keys', () => {
     const studioKeys = readPackageStudioFontKeys();
-    expect(STUDIO_FONT_KEYS).toHaveLength(100);
-    expect(new Set(STUDIO_FONT_KEYS).size).toBe(100);
+    expect(STUDIO_FONT_KEYS).toHaveLength(300);
+    expect(new Set(STUDIO_FONT_KEYS).size).toBe(300);
     expect([...STUDIO_FONT_KEYS]).toEqual(studioKeys);
     expect(Object.values(FontEnum)).toEqual([...STUDIO_FONT_KEYS]);
   });
 
-  it('accepts new curated fonts in typography, text, widgetStyle, and navMenu', () => {
+  it('accepts new curated fonts (including the 200-font expansion) in typography, text, widgetStyle, and navMenu', () => {
     const dto = plainToInstance(TemplateConfigDto, baseConfig());
     const errors = validateSync(dto, { whitelist: true });
     expect(errors).toEqual([]);
+
+    const expandedDto = plainToInstance(
+      TemplateConfigDto,
+      baseConfig({
+        typography: {
+          headingFont: 'CORINTHIA',
+          bodyFont: 'ALICE',
+        },
+        blocks: [
+          {
+            id: 'b1',
+            kind: 'cover',
+            label: 'Sampul',
+            height: { mode: 'screen' },
+            elements: [
+              {
+                id: 't1',
+                kind: 'text',
+                label: 'Arab',
+                scope: 'cover',
+                x: 0,
+                y: 0,
+                width: 300,
+                zIndex: 1,
+                opacity: 1,
+                fontFamily: 'IBM_PLEX_SANS_ARABIC',
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(validateSync(expandedDto, { whitelist: true })).toEqual([]);
   });
 
   it('rejects unknown fonts across typography, element, widgetStyle, and navMenu', () => {
