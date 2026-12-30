@@ -5,6 +5,7 @@
  */
 
 import type { CanvasElement, CanvasElementKind, NavIcon, TemplateConfigV1 } from './template-studio-model';
+import { STUDIO_FONT_FAMILY_VALUES } from './studio-fonts';
 
 export const NAV_LIMITS = { maxItems: 8, maxLabel: 24, fontMin: 10, fontMax: 18 } as const;
 export const MUSIC_LIMITS = { maxToggles: 3, sizeMin: 24, sizeMax: 96 } as const;
@@ -16,7 +17,7 @@ export type NavMusicKind = 'musicToggle' | 'navMenu';
 const BLOCK_ID_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
 const SOLID_COLOR = /^#[0-9A-Fa-f]{6}$/;
 const COLOR_WITH_ALPHA = /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/;
-const FONTS: readonly unknown[] = ['heading', 'body', 'INTER', 'PLAYFAIR_DISPLAY', 'LORA', 'MONTSERRAT'];
+const FONTS: readonly unknown[] = STUDIO_FONT_FAMILY_VALUES;
 const MUSIC_DOCKS: readonly unknown[] = ['inline', 'topLeft', 'topRight', 'bottomLeft', 'bottomRight'];
 const MUSIC_SHAPES: readonly unknown[] = ['circle', 'square', 'none'];
 const NAV_DOCKS: readonly unknown[] = ['top', 'bottom'];

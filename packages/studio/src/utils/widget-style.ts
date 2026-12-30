@@ -1,4 +1,5 @@
 import type { CanvasElement, WidgetStyle } from './template-studio-model';
+import { STUDIO_FONT_FAMILY_VALUES } from './studio-fonts';
 
 /** Ranges of the Fase E2 widget style numbers. Same as the API DTO and the invitation normalizer. */
 export const WIDGET_STYLE_LIMITS = {
@@ -8,7 +9,7 @@ export const WIDGET_STYLE_LIMITS = {
 
 const SOLID_COLOR = /^#[0-9A-Fa-f]{6}$/;
 const COLOR_WITH_ALPHA = /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/;
-const WIDGET_FONTS: readonly unknown[] = ['heading', 'body', 'INTER', 'PLAYFAIR_DISPLAY', 'LORA', 'MONTSERRAT'];
+const WIDGET_FONTS: readonly unknown[] = STUDIO_FONT_FAMILY_VALUES;
 
 /** True for a data widget that can carry a widgetStyle (everything but the gallery; legacy rsvpQr counts as rsvp). */
 export function isStyleableWidget(el: Pick<CanvasElement, 'kind' | 'widgetKey'>): boolean {

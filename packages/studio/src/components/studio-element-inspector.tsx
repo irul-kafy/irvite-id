@@ -29,7 +29,8 @@ import {
   enterMotionState,
 } from './studio/enter-motion-model';
 import { TextStyleFields } from './studio/text-style-fields';
-import { FONT_FAMILY_OPTIONS, WidgetStyleFields } from './studio/widget-style-fields';
+import { WidgetStyleFields } from './studio/widget-style-fields';
+import { FontPicker } from './studio/font-picker';
 import { isStyleableWidget } from '../utils/widget-style';
 import { fontSizeRange } from '../utils/text-style';
 import { ChipRow, ColorBox, Field, InspectorTabs, NumberBox, Seg, Slider, Toggle, hexOr } from './studio/inspector-controls';
@@ -463,22 +464,18 @@ export function ElementTabBody({ element, tab, onPatch, images = [], videos = []
             {(element.kind === 'text' || element.kind === 'button') && (
               <>
                 <div className="studio-field">
-                  <label className="studio-label">Font</label>
-                  <select
-                    className="studio-select"
+                  <label className="studio-label" htmlFor={`sx-el-font-${element.id}`}>Font</label>
+                  <FontPicker
+                    id={`sx-el-font-${element.id}`}
+                    label="Font"
                     value={element.fontFamily ?? 'body'}
-                    onChange={(e) =>
+                    allowThemeRoles
+                    onChange={(val) =>
                       onPatch({
-                        fontFamily: e.target.value as CanvasElement['fontFamily'],
+                        fontFamily: val as CanvasElement['fontFamily'],
                       })
                     }
-                  >
-                    {FONT_FAMILY_OPTIONS.map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </div>
 
                 <div className="studio-section-block">

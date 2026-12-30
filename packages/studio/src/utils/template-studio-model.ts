@@ -4,6 +4,7 @@
  */
 
 import { eventDetailsOptional, validateBlocks, type AnchorY, type StudioBlock } from './studio-blocks';
+import { STUDIO_FONT_KEYS, type StudioFontFamilyValue } from './studio-fonts';
 
 // ── Types ──
 
@@ -225,7 +226,7 @@ export interface WidgetStyle {
   borderWidthPx?: number;
   /** 0-80 */
   cornerRadiusPx?: number;
-  fontFamily?: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
+  fontFamily?: StudioFontFamilyValue;
 }
 
 export interface CanvasElement {
@@ -270,7 +271,7 @@ export interface CanvasElement {
   navActiveColor?: string;
   /** #RRGGBB or #RRGGBBAA */
   navBgColor?: string;
-  navFontFamily?: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
+  navFontFamily?: StudioFontFamilyValue;
   /** 10..18 */
   navFontSize?: number;
   assetOrder?: number;
@@ -287,7 +288,7 @@ export interface CanvasElement {
   buttonAction?: 'open-cover' | 'scroll-rsvp' | 'scroll-map' | 'none';
   /** Click action + press style (Fase D1). When set it wins over `buttonAction`. */
   interaction?: ElementInteraction;
-  fontFamily?: 'heading' | 'body' | 'INTER' | 'PLAYFAIR_DISPLAY' | 'LORA' | 'MONTSERRAT';
+  fontFamily?: StudioFontFamilyValue;
   fontSizePx?: number;
   fontWeight?: 'normal' | 'medium' | 'semibold' | 'bold';
   fontStyle?: 'normal' | 'italic';
@@ -424,7 +425,7 @@ export interface ValidationResult {
 
 const HEX_COLOR_REGEX = /^#[0-9A-Fa-f]{6}$/;
 
-export const ALLOWED_FONTS = ['INTER', 'PLAYFAIR_DISPLAY', 'LORA', 'MONTSERRAT'] as const;
+export const ALLOWED_FONTS = STUDIO_FONT_KEYS;
 
 export const SECTION_IDS = [
   'hero', 'greeting', 'eventDetails', 'countdown',

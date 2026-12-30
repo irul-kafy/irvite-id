@@ -7,7 +7,7 @@ import { blockLabel } from '../../utils/studio-blocks';
 import { joinHexAlpha, splitHexAlpha } from '../../utils/text-style';
 import { ColorBox, Field, Seg, Slider, Toggle, hexOr } from './inspector-controls';
 import { NAV_ICON_LABELS, NavIconSvg } from './nav-icons';
-import { FONT_FAMILY_OPTIONS } from './widget-style-fields';
+import { FontPicker } from './font-picker';
 import { BAR_ALPHA_HINT, MIN_BAR_ALPHA_PCT, weakNavContrast } from './nav-contrast';
 
 export { weakNavContrast };
@@ -289,21 +289,16 @@ export function NavMenuFields({ element, config, tab, onPatch }: NavMenuFieldsPr
         <label className="studio-label" htmlFor={`sx-nav-font-${id}`}>
           Font
         </label>
-        <select
+        <FontPicker
           id={`sx-nav-font-${id}`}
-          className="studio-select"
+          label="Font menu"
           value={element.navFontFamily ?? ''}
-          onChange={(e) =>
-            onPatch({ navFontFamily: e.target.value === '' ? undefined : (e.target.value as NavFontFamily) })
+          allowInheritTheme
+          allowThemeRoles
+          onChange={(val) =>
+            onPatch({ navFontFamily: val === '' ? undefined : (val as NavFontFamily) })
           }
-        >
-          <option value="">{FOLLOW_THEME}</option>
-          {FONT_FAMILY_OPTIONS.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.label}
-            </option>
-          ))}
-        </select>
+        />
       </div>
 
       <Slider

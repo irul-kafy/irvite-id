@@ -10,7 +10,7 @@ import { NAV_ICON_LABELS, NAV_ICON_PATHS, NavIconSvg } from './nav-icons';
 import { NavMenuFields, weakNavContrast } from './nav-menu-fields';
 import { navColors, withMinAlpha } from './nav-contrast';
 import { ColorBox, Seg, Slider, Toggle } from './inspector-controls';
-import { FONT_FAMILY_OPTIONS } from './widget-style-fields';
+import { FontPicker } from './font-picker';
 
 const THEME: ThemeColors = {
   primaryColor: '#19382C',
@@ -265,8 +265,13 @@ test('NavMenuFields Gaya renders dock, item layout, font, size 10..18, 3 colours
   const toggles = findByType(strong, Toggle).map((t) => t.props.label);
   assert.deepStrictEqual(toggles, ['Warna teks', 'Warna item aktif', 'Warna latar']);
 
+  const fontPicker = findByType(strong, FontPicker)[0];
+  assert.ok(fontPicker);
+  assert.strictEqual(fontPicker.props.allowInheritTheme, true);
+  assert.strictEqual(fontPicker.props.allowThemeRoles, true);
+
   const htmlStrong = renderToStaticMarkup(strong as React.ReactElement);
-  for (const o of FONT_FAMILY_OPTIONS) assert.match(htmlStrong, new RegExp(`<option value="${o.id}">${o.label}</option>`));
+  assert.match(htmlStrong, /Ikut tema/);
   assert.doesNotMatch(htmlStrong, /Warna teks menu sulit dibaca di atas latarnya\./);
 
   const weakEl = navEl({ navTextColor: '#DDDDDD', navBgColor: '#FFFFFF' });

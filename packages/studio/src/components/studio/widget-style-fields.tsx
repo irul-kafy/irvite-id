@@ -2,6 +2,8 @@ import React from 'react';
 import type { CanvasElement, ThemeColors, WidgetStyle } from '../../utils/template-studio-model';
 import { joinHexAlpha, splitHexAlpha } from '../../utils/text-style';
 import { WIDGET_STYLE_LIMITS, patchWidgetStyle } from '../../utils/widget-style';
+import { STUDIO_FONTS } from '../../utils/studio-fonts';
+import { FontPicker } from './font-picker';
 import { ColorBox, Slider, Toggle, hexOr } from './inspector-controls';
 
 type PatchFn = (patch: Partial<CanvasElement>, mergeKey?: string) => void;
@@ -11,10 +13,7 @@ type FontFamily = NonNullable<CanvasElement['fontFamily']>;
 export const FONT_FAMILY_OPTIONS: ReadonlyArray<{ id: FontFamily; label: string }> = [
   { id: 'heading', label: 'Ikut Font Judul Tema' },
   { id: 'body', label: 'Ikut Font Isi Tema' },
-  { id: 'PLAYFAIR_DISPLAY', label: 'Playfair Display' },
-  { id: 'LORA', label: 'Lora' },
-  { id: 'MONTSERRAT', label: 'Montserrat' },
-  { id: 'INTER', label: 'Inter' },
+  ...STUDIO_FONTS.map((f) => ({ id: f.key as FontFamily, label: f.label })),
 ];
 
 /** Width and radius the slider rests at while the option is unset ("Ikut tema"). */
@@ -131,19 +130,14 @@ export function WidgetStyleFields({ element, theme, onPatch }: WidgetStyleFields
         <label className="studio-label" htmlFor={`ws-font-${id}`}>
           Font
         </label>
-        <select
+        <FontPicker
           id={`ws-font-${id}`}
-          className="studio-select"
+          label="Font widget"
           value={ws?.fontFamily ?? ''}
-          onChange={(e) => edit({ fontFamily: e.target.value === '' ? undefined : (e.target.value as FontFamily) })}
-        >
-          <option value="">{FOLLOW_THEME}</option>
-          {FONT_FAMILY_OPTIONS.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.label}
-            </option>
-          ))}
-        </select>
+          allowInheritTheme
+          allowThemeRoles
+          onChange={(val) => edit({ fontFamily: val === '' ? undefined : (val as FontFamily) })}
+        />
       </div>
 
       {ws !== undefined && (

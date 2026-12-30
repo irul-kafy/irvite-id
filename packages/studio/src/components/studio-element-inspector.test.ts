@@ -6,6 +6,8 @@ import type { CanvasElement } from '../utils/template-studio-model';
 import { BlocksElementAtur, ElementTabBody, PhotoStyleFields } from './studio-element-inspector';
 import { TextStyleFields } from './studio/text-style-fields';
 import { FONT_FAMILY_OPTIONS, WidgetStyleFields } from './studio/widget-style-fields';
+import { FontPicker } from './studio/font-picker';
+import { STUDIO_FONT_KEYS } from '../utils/studio-fonts';
 import { TEXT_SHADOW_DEFAULT } from '../utils/text-style';
 import { ChipRow, ColorBox } from './studio/inspector-controls';
 import { GalleryFields } from './studio/gallery-fields';
@@ -505,28 +507,38 @@ test('slider ranges follow the shared limits', () => {
   assert.deepStrictEqual([radius!.props.min, radius!.props.max], [0, 80]);
 });
 
-test('font select: Ikut tema plus the six text font options, no merge key', () => {
+test('font picker: Ikut tema plus heading/body and all 100 Google fonts, no merge key', () => {
   const html = renderToStaticMarkup(wsFields(widgetEl('rsvp')) as React.ReactElement);
-  assert.match(html, /<option value="" selected="">Ikut tema<\/option>/);
-  for (const o of FONT_FAMILY_OPTIONS) assert.match(html, new RegExp(`<option value="${o.id}">${o.label}</option>`));
+  assert.match(html, /Ikut tema/);
+  assert.strictEqual(FONT_FAMILY_OPTIONS.length, 102);
   assert.deepStrictEqual(
-    FONT_FAMILY_OPTIONS.map((o) => o.id),
-    ['heading', 'body', 'PLAYFAIR_DISPLAY', 'LORA', 'MONTSERRAT', 'INTER'],
+    FONT_FAMILY_OPTIONS.slice(0, 2).map((o) => o.id),
+    ['heading', 'body'],
   );
+  for (const key of STUDIO_FONT_KEYS) {
+    assert.ok(
+      FONT_FAMILY_OPTIONS.some((o) => o.id === key),
+      `Missing font ${key}`,
+    );
+  }
   const calls: WsCall[] = [];
-  const select = findByType(wsFields(widgetEl('rsvp', { widgetStyle: { textColor: '#112233' } }), calls), 'select')[0];
-  (select.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'LORA' } });
-  (select.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: '' } });
+  const picker = findByType(wsFields(widgetEl('rsvp', { widgetStyle: { textColor: '#112233' } }), calls), FontPicker)[0];
+  assert.ok(picker);
+  assert.strictEqual(picker.props.allowInheritTheme, true);
+  assert.strictEqual(picker.props.allowThemeRoles, true);
+  (picker.props.onChange as (val: string) => void)('GREAT_VIBES');
+  (picker.props.onChange as (val: string) => void)('');
   assert.deepStrictEqual(calls, [
-    [{ widgetStyle: { textColor: '#112233', fontFamily: 'LORA' } }, undefined],
+    [{ widgetStyle: { textColor: '#112233', fontFamily: 'GREAT_VIBES' } }, undefined],
     [{ widgetStyle: { textColor: '#112233' } }, undefined],
   ]);
 });
 
 test('turning the last option off removes widgetStyle instead of saving {}', () => {
   const calls: WsCall[] = [];
-  const select = findByType(wsFields(widgetEl('rsvp', { widgetStyle: { fontFamily: 'LORA' } }), calls), 'select')[0];
-  (select.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: '' } });
+  const picker = findByType(wsFields(widgetEl('rsvp', { widgetStyle: { fontFamily: 'LORA' } }), calls), FontPicker)[0];
+  assert.ok(picker);
+  (picker.props.onChange as (val: string) => void)('');
   assert.deepStrictEqual(calls, [[{ widgetStyle: undefined }, undefined]]);
 });
 
