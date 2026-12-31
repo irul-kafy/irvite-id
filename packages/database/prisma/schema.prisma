@@ -186,6 +186,8 @@ model Event {
   familyScannerOpenedAt    DateTime? @map("family_scanner_opened_at")
   familyScannerClosedAt    DateTime? @map("family_scanner_closed_at")
   familyScannerUpdatedById String?   @map("family_scanner_updated_by_id")
+  // Optional meal options per event, e.g. ["Paket Ayam", "Vegetarian"] (Tahap 5.2)
+  mealOptions              Json?     @map("meal_options")
   createdAt                DateTime  @default(now()) @map("created_at")
   updatedAt                DateTime  @updatedAt @map("updated_at")
 
@@ -246,6 +248,7 @@ model Invitation {
   uniqueCode    String           @unique @map("unique_code")
   status        InvitationStatus @default(PENDING)
   rsvpPax       Int?             @map("rsvp_pax")
+  mealChoice    String?          @map("meal_choice") @db.VarChar(80)
   customMessage String?          @map("custom_message")
   firstOpenedAt DateTime?        @map("first_opened_at")
   lastOpenedAt  DateTime?        @map("last_opened_at")

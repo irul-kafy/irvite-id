@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { EVENT_STATUS } from '../events/event-status';
+import { parseStoredMealOptions } from '../client-portal/meal-options';
 import { isPublicInvitationExpired } from './public-invitation-expiry';
 
 @Injectable()
@@ -28,6 +29,7 @@ export class PublicInvitationAccessService {
             status: true,
             eventDate: true,
             activeUntil: true,
+            mealOptions: true,
           },
         },
         guest: {
@@ -64,6 +66,7 @@ export class PublicInvitationAccessService {
       uniqueCode: invitation.uniqueCode,
       eventDate: invitation.event.eventDate,
       maxPax: invitation.guest.maxPax,
+      mealOptions: parseStoredMealOptions(invitation.event.mealOptions),
     };
   }
 }

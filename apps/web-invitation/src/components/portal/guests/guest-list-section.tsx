@@ -22,6 +22,7 @@ interface GuestFormState {
   maxPax: string;
   tableNumber: string;
   customGreeting: string;
+  mealChoice: string;
 }
 
 const EMPTY_FORM: GuestFormState = {
@@ -32,17 +33,20 @@ const EMPTY_FORM: GuestFormState = {
   maxPax: '2',
   tableNumber: '',
   customGreeting: '',
+  mealChoice: '',
 };
 
 export function GuestListSection({
   event,
   guests,
+  mealOptions = [],
   onOpenImport,
   onChanged,
   onSignedOut,
 }: {
   event: PortalEvent;
   guests: PortalGuestItem[];
+  mealOptions?: string[];
   onOpenImport: () => void;
   onChanged: () => Promise<void>;
   onSignedOut: () => void;
@@ -77,13 +81,16 @@ export function GuestListSection({
       return;
     }
     const maxPax = Math.min(20, Math.max(1, Number.parseInt(form.maxPax, 10) || 1));
-    const body = {
+    const body: Record<string, unknown> = {
       name: cleanName,
       phoneNumber: form.phoneNumber.trim() || null,
       category: form.category,
       maxPax,
       tableNumber: form.tableNumber.trim() || null,
       customGreeting: form.customGreeting.trim() || null,
+      ...(form.id && mealOptions.length > 0
+        ? { mealChoice: form.mealChoice || null }
+        : {}),
     };
 
     setBusyId(form.id ?? 'new');
@@ -249,6 +256,22 @@ export function GuestListSection({
                 placeholder="Tanpa mengurangi rasa hormat..."
               />
             </label>
+            {form.id && mealOptions.length > 0 ? (
+              <label className="ca-field">
+                <span>Pilihan menu (opsional)</span>
+                <select
+                  value={form.mealChoice}
+                  onChange={(e) => setForm({ ...form, mealChoice: e.target.value })}
+                >
+                  <option value="">Belum memilih menu</option>
+                  {mealOptions.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
           </div>
           <div className="prt-ha" style={{ marginTop: '1rem' }}>
             <button type="submit" className="prt-btn prt-btn--p" disabled={busyId !== null}>
@@ -361,6 +384,9 @@ export function GuestListSection({
                       <small>
                         {g.tableNumber ? `Meja ${g.tableNumber} · ` : ''}
                         {g.maxPax} orang
+                        {g.invitation?.mealChoice
+                          ? ` · Menu: ${g.invitation.mealChoice}`
+                          : ''}
                       </small>
                     </td>
                     <td>
@@ -403,6 +429,11 @@ export function GuestListSection({
                                   maxPax: String(g.maxPax || 1),
                                   tableNumber: g.tableNumber ?? '',
                                   customGreeting: g.customGreeting ?? '',
+                                  mealChoice:
+                                    g.invitation?.mealChoice &&
+                                    mealOptions.includes(g.invitation.mealChoice)
+                                      ? g.invitation.mealChoice
+                                      : '',
                                 });
                               }}
                             >

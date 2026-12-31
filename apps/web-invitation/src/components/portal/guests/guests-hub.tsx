@@ -31,11 +31,13 @@ export function GuestsHub({
   event,
   guests,
   wishes,
+  mealOptions = [],
   onOpen,
 }: {
   event: PortalEvent;
   guests: PortalGuestItem[];
   wishes: PortalWishItem[];
+  mealOptions?: string[];
   onOpen: (section: GuestSection) => void;
 }) {
   const yesCount = guests.filter((g) => g.invitation?.status === 'RSVP_YES').length;
@@ -165,10 +167,12 @@ export function GuestsHub({
           onClick={() => onOpen('meja')}
         >
           <span className="prt-ht">
-            <small>Meja · opsional</small>
-            <b>Atur nomor meja untuk tamu Anda</b>
+            <small>Meja &amp; menu · opsional</small>
+            <b>Atur meja dan pilihan menu tamu</b>
             <em>
-              {tablesCount} meja
+              {mealOptions.length > 0
+                ? `${tablesCount} meja · ${mealOptions.length} menu`
+                : `${tablesCount} meja`}
               <Chevron />
             </em>
           </span>

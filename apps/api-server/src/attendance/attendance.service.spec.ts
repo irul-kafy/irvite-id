@@ -857,7 +857,7 @@ describe('AttendanceService', () => {
         id: 'e1',
         title: 'Wedding of Romeo & Juliet',
         slug: 'romeo-juliet',
-        eventDate: new Date('2026-12-01'),
+        eventDate: new Date(Date.now() + 86_400_000 * 30),
         status: 'PUBLISHED',
         content: {
           integrations: {
@@ -1014,7 +1014,7 @@ describe('AttendanceService', () => {
       (prisma.event.findUnique as jest.Mock).mockResolvedValue({
         id: 'e1',
         title: 'Wedding Test',
-        eventDate: new Date('2026-12-01'),
+        eventDate: new Date(Date.now() + 86_400_000 * 30),
         status: 'PUBLISHED',
         content: {
           integrations: {
@@ -1077,7 +1077,7 @@ describe('AttendanceService', () => {
       (prisma.event.findUnique as jest.Mock).mockResolvedValue({
         id: 'e1',
         title: 'Wedding Test',
-        eventDate: new Date('2026-12-01'),
+        eventDate: new Date(Date.now() + 86_400_000 * 30),
         status: 'PUBLISHED',
         content: {},
       });
@@ -1097,7 +1097,7 @@ describe('AttendanceService', () => {
       (prisma.event.findUnique as jest.Mock).mockResolvedValue({
         id: 'e1',
         title: 'Wedding Test',
-        eventDate: new Date('2026-12-01'),
+        eventDate: new Date(Date.now() + 86_400_000 * 30),
         status: 'PUBLISHED',
         content: {
           integrations: {
@@ -1131,7 +1131,7 @@ describe('AttendanceService', () => {
       (prisma.event.findUnique as jest.Mock).mockResolvedValue({
         id: 'e1',
         title: 'Wedding Test',
-        eventDate: new Date('2026-12-01'),
+        eventDate: new Date(Date.now() + 86_400_000 * 30),
         status: 'PUBLISHED',
         content: {
           integrations: {
@@ -1217,7 +1217,7 @@ describe('AttendanceService', () => {
         userId: 'admin-1',
         title: 'Wedding Test',
         slug: 'wedding-test',
-        eventDate: new Date('2026-12-01'),
+        eventDate: new Date(Date.now() + 86_400_000 * 30),
         status: 'PUBLISHED',
         staffEvents: [{ userId: 'staff-1' }],
         content: {
@@ -1272,7 +1272,7 @@ describe('AttendanceService', () => {
       (prisma.event.findUnique as jest.Mock).mockResolvedValue({
         id: 'e1',
         status: 'PUBLISHED',
-        eventDate: new Date('2026-12-01'),
+        eventDate: new Date(Date.now() + 86_400_000 * 30),
         userId: 'u1',
       });
       (prisma.invitation.findUnique as jest.Mock).mockResolvedValue({
@@ -1329,7 +1329,7 @@ describe('AttendanceService', () => {
       (prisma.event.findUnique as jest.Mock).mockResolvedValue({
         id: 'e1',
         status: 'PUBLISHED',
-        eventDate: new Date('2026-12-01'),
+        eventDate: new Date(Date.now() + 86_400_000 * 30),
         userId: 'u1',
       });
       (prisma.invitation.findUnique as jest.Mock).mockResolvedValue({
@@ -1396,7 +1396,7 @@ describe('AttendanceService', () => {
       (prisma.event.findUnique as jest.Mock).mockResolvedValue({
         id: 'e1',
         status: 'PUBLISHED',
-        eventDate: new Date('2026-12-01'),
+        eventDate: new Date(Date.now() + 86_400_000 * 30),
         userId: 'u1',
       });
       (prisma.invitation.findUnique as jest.Mock).mockResolvedValue({
@@ -1433,7 +1433,7 @@ describe('AttendanceService', () => {
       (prisma.event.findUnique as jest.Mock).mockResolvedValue({
         id: 'e1',
         status: 'PUBLISHED',
-        eventDate: new Date('2026-12-01'),
+        eventDate: new Date(Date.now() + 86_400_000 * 30),
         userId: 'admin-owner',
         staffEvents: [{ userId: 'u1' }],
       });
@@ -1643,7 +1643,7 @@ describe('AttendanceService', () => {
       (prisma.event.findUnique as jest.Mock).mockResolvedValue({
         id: 'e1',
         status: 'PUBLISHED',
-        eventDate: new Date('2026-12-01'),
+        eventDate: new Date(Date.now() + 86_400_000 * 30),
         userId: 'admin-owner',
         staffEvents: [{ userId: 'u1' }],
       });
@@ -1665,7 +1665,7 @@ describe('AttendanceService', () => {
       (prisma.event.findUnique as jest.Mock).mockResolvedValue({
         id: 'e1',
         status: 'PUBLISHED',
-        eventDate: new Date('2026-12-01'),
+        eventDate: new Date(Date.now() + 86_400_000 * 30),
         userId: 'admin-owner',
         staffEvents: [{ userId: 'u1' }],
       });

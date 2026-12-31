@@ -25,6 +25,11 @@ import {
   GUEST_WRITE_TX_OPTIONS,
   lockEventRow,
 } from '../guests/utils/guest-quota-lock';
+import {
+  normalizeMealOptionsInput,
+  parseStoredMealOptions,
+  validateMealChoice,
+} from './meal-options';
 
 export const MAX_PORTAL_GUESTS_PER_EVENT = 2000;
 export const MAX_PORTAL_PAX_PER_GUEST = 20;
@@ -114,6 +119,7 @@ export class ClientPortalService {
         createdAt: true,
         description: true,
         clientAccountId: true,
+        mealOptions: true,
       },
     });
 
@@ -271,6 +277,7 @@ export class ClientPortalService {
               uniqueCode: true,
               status: true,
               rsvpPax: true,
+              mealChoice: true,
               updatedAt: true,
               attendances: {
                 select: {
@@ -354,6 +361,7 @@ export class ClientPortalService {
               uniqueCode: inv.uniqueCode,
               status: inv.status,
               rsvpPax: inv.rsvpPax,
+              mealChoice: inv.mealChoice ?? null,
               updatedAt: toIsoSafe(inv.updatedAt),
             }
           : null,
@@ -385,6 +393,7 @@ export class ClientPortalService {
         eventDate: toIsoSafe(event.eventDate),
         status: event.status,
         locationDetails: event.locationDetails,
+        mealOptions: parseStoredMealOptions(event.mealOptions),
         ...(resolved.kind === 'key' ? { clientKey: validKey } : {}),
       },
       stats: {
@@ -656,6 +665,7 @@ export class ClientPortalService {
         uniqueCode: invitation.uniqueCode,
         status: invitation.status,
         rsvpPax: invitation.rsvpPax,
+        mealChoice: null,
         updatedAt: invitation.updatedAt.toISOString(),
       },
       isWaSent: false,
@@ -683,6 +693,11 @@ export class ClientPortalService {
 
     const existing = await this.prisma.guest.findFirst({
       where: { id: guestId, eventId },
+      include: {
+        invitation: {
+          select: { id: true },
+        },
+      },
     });
     if (!existing) {
       throw new NotFoundException('Data tamu tidak ditemukan.');
@@ -704,6 +719,27 @@ export class ClientPortalService {
       data.customGreeting = dto.customGreeting?.trim() || null;
     if (dto.tableNumber !== undefined)
       data.tableNumber = dto.tableNumber?.trim() || null;
+    if (dto.mealChoice !== undefined) {
+      const mealOptions = parseStoredMealOptions(event.mealOptions);
+      const validatedMealChoice = validateMealChoice(
+        dto.mealChoice,
+        mealOptions,
+      );
+      if (existing.invitation) {
+        data.invitation = {
+          update: { mealChoice: validatedMealChoice },
+        };
+      } else if (validatedMealChoice !== null) {
+        data.invitation = {
+          create: {
+            eventId,
+            uniqueCode: crypto.randomBytes(16).toString('base64url'),
+            status: InvitationStatus.PENDING,
+            mealChoice: validatedMealChoice,
+          },
+        };
+      }
+    }
 
     let updated: {
       id: string;
@@ -720,6 +756,7 @@ export class ClientPortalService {
         uniqueCode: string;
         status: InvitationStatus;
         rsvpPax: number | null;
+        mealChoice?: string | null;
         updatedAt: Date;
       } | null;
     };
@@ -744,6 +781,7 @@ export class ClientPortalService {
                 uniqueCode: true,
                 status: true,
                 rsvpPax: true,
+                mealChoice: true,
                 updatedAt: true,
               },
             },
@@ -799,6 +837,7 @@ export class ClientPortalService {
             uniqueCode: updated.invitation.uniqueCode,
             status: updated.invitation.status,
             rsvpPax: updated.invitation.rsvpPax,
+            mealChoice: updated.invitation.mealChoice ?? null,
             updatedAt: updated.invitation.updatedAt.toISOString(),
           }
         : null,
@@ -941,5 +980,25 @@ export class ClientPortalService {
       success: true,
       message: 'Ucapan berhasil dihapus',
     };
+  }
+
+  async updateMealOptions(
+    eventId: string,
+    access: PortalAccess | string | undefined,
+    rawOptions: unknown,
+  ) {
+    const { event } = await this.validateAccess(eventId, access);
+    this.assertEventWritable(event);
+
+    const mealOptions = normalizeMealOptionsInput(rawOptions);
+
+    await this.prisma.event.update({
+      where: { id: eventId },
+      data: {
+        mealOptions: mealOptions.length > 0 ? mealOptions : Prisma.JsonNull,
+      },
+    });
+
+    return { mealOptions };
   }
 }

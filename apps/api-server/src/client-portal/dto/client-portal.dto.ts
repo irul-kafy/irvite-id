@@ -1,12 +1,15 @@
 import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
   IsEmail,
   IsInt,
   IsNotEmpty,
   IsOptional,
   IsString,
-  Min,
   Max,
-  IsBoolean,
+  MaxLength,
+  Min,
 } from 'class-validator';
 
 export class CreatePortalGuestDto {
@@ -72,6 +75,19 @@ export class UpdatePortalGuestDto {
   @IsOptional()
   @IsString()
   tableNumber?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  mealChoice?: string | null;
+}
+
+export class UpdateMealOptionsDto {
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  @MaxLength(60, { each: true })
+  mealOptions: string[];
 }
 
 export class SetPortalWaStatusDto {

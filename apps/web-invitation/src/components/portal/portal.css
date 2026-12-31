@@ -3224,6 +3224,112 @@ h2 + .pt-option {
   background: #2b7a55 !important;
 }
 
+/* Menu makanan (Tahap 5.2) */
+.prt-mh2 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin: 1.75rem 0 0.9rem;
+}
+
+.prt-mh2 h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.prt-menu-add {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 0.65rem;
+}
+
+.prt-menu-add input {
+  flex: 1 1 240px;
+  min-height: 44px;
+  padding: 0 0.85rem;
+  border: 1px solid #b9c7be;
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  color: inherit;
+}
+
+.prt-menu-quick {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0.45rem 0 0.65rem;
+  color: var(--pt-muted);
+  font-size: 13px;
+}
+
+.prt-menu-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 0.9rem;
+}
+
+.prt-menu-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  border: 1px solid var(--pt-line);
+  border-radius: 14px;
+  padding: 14px;
+  background: #fff;
+}
+
+.prt-menu-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.prt-menu-card__head b {
+  display: block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.prt-menu-card__head small {
+  color: var(--pt-muted);
+  font-size: 13px;
+}
+
+.prt-menu-card__guests {
+  color: var(--pt-muted);
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+
+.prt-menu-del {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid var(--pt-line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--pt-muted);
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.prt-menu-del:hover:not(:disabled) {
+  border-color: #b7584a;
+  color: #b7584a;
+  background: #fdf3f2;
+}
+
 /* Ucapan */
 .prt-wish {
   padding: 1.1rem 0;
@@ -3346,7 +3452,8 @@ h2 + .pt-option {
     grid-column: span 2;
   }
 
-  .prt-mj {
+  .prt-mj,
+  .prt-menu-grid {
     grid-template-columns: repeat(2, 1fr);
   }
 }
@@ -3378,6 +3485,7 @@ h2 + .pt-option {
 
   .prt-ie,
   .prt-mj,
+  .prt-menu-grid,
   .prt-gl,
   .prt-guest-form__grid {
     grid-template-columns: 1fr;

@@ -11,11 +11,13 @@ import { TablesSection } from './tables-section';
 import { WishesSection } from './wishes-section';
 import {
   filterGuests,
+  formatMealRecapText,
   groupGuestsByTable,
   isNewGuestsApiMissing,
   resolveAttendancePhase,
   resolveGuestbookMode,
   shouldPollAttendance,
+  summarizeMealChoices,
   type PortalGuestItem,
   type PortalWishItem,
 } from './guests-model';
@@ -139,24 +141,78 @@ describe('guests-model pure helpers', () => {
     assert.equal(isNewGuestsApiMissing(404), true);
     assert.equal(isNewGuestsApiMissing(500), false);
   });
+
+  it('summarizes meal choices excluding RSVP_NO, preserves removed options, and formats recap text', () => {
+    const mealGuests: PortalGuestItem[] = [
+      makeGuest({
+        id: 'g-1',
+        name: 'Budi',
+        maxPax: 2,
+        invitation: { id: 'i1', uniqueCode: 'c1', status: 'RSVP_YES', rsvpPax: 3, mealChoice: 'paket ayam', updatedAt: '' },
+      }),
+      makeGuest({
+        id: 'g-2',
+        name: 'Siti',
+        maxPax: 2,
+        invitation: { id: 'i2', uniqueCode: 'c2', status: 'RSVP_YES', rsvpPax: 2, mealChoice: 'Vegetarian', updatedAt: '' },
+      }),
+      makeGuest({
+        id: 'g-3',
+        name: 'Andi',
+        maxPax: 2,
+        invitation: { id: 'i3', uniqueCode: 'c3', status: 'RSVP_NO', rsvpPax: null, mealChoice: 'Paket Ayam', updatedAt: '' },
+      }),
+      makeGuest({
+        id: 'g-4',
+        name: 'Dewi',
+        maxPax: 1,
+        invitation: { id: 'i4', uniqueCode: 'c4', status: 'RSVP_YES', rsvpPax: 2, mealChoice: null, updatedAt: '' },
+      }),
+      makeGuest({
+        id: 'g-5',
+        name: 'Raka',
+        maxPax: 1,
+        invitation: { id: 'i5', uniqueCode: 'c5', status: 'RSVP_YES', rsvpPax: 1, mealChoice: 'Sate Lama', updatedAt: '' },
+      }),
+    ];
+
+    const summary = summarizeMealChoices(mealGuests, ['Paket Ayam', 'Vegetarian']);
+    assert.equal(summary.totalSelectedGuests, 3);
+    assert.equal(summary.totalSelectedPax, 6);
+    assert.equal(summary.unselectedAttendingGuests, 1);
+    assert.equal(summary.unselectedAttendingPax, 2);
+    assert.equal(summary.groups[0].option, 'Paket Ayam');
+    assert.equal(summary.groups[0].paxCount, 3);
+    assert.equal(summary.groups[1].option, 'Vegetarian');
+    assert.equal(summary.groups[1].paxCount, 2);
+    assert.equal(summary.groups[2].option, 'Sate Lama');
+    assert.equal(summary.groups[2].isRemoved, true);
+
+    const recap = formatMealRecapText('Anindya & Rafi', summary);
+    assert.match(recap, /Rekap Menu - Anindya & Rafi/);
+    assert.match(recap, /- Paket Ayam: 3 porsi \(1 undangan\)/);
+    assert.match(recap, /- Sate Lama \(menu lama\): 1 porsi \(1 undangan\)/);
+    assert.match(recap, /Belum memilih \(sudah RSVP hadir\): 2 orang \(1 undangan\)/);
+  });
 });
 
-describe('Guests UI sections (Tahap 1.6)', () => {
-  it('GuestsHub renders exactly 6 cards, omits Hadiah/menu/scanner/demo, and includes Alat lainnya link (Koreksi #2)', () => {
+describe('Guests UI sections (Tahap 1.6 & 5.2)', () => {
+  it('GuestsHub renders exactly 6 cards, omits Hadiah/scanner/demo, includes Meja & menu, and includes Alat lainnya link', () => {
     const html = renderToStaticMarkup(
       createElement(GuestsHub, {
         event: portalEvent({ managePath: '/kelola/ev-1~kunci' }),
         guests: [makeGuest()],
         wishes: [makeWish()],
+        mealOptions: ['Paket Ayam', 'Vegetarian'],
         onOpen: () => {},
       }),
     );
 
-    for (const label of ['Daftar tamu', 'Kehadiran', 'Buku tamu', 'Meja', 'Ucapan', 'Link grup WA', 'Alat lainnya']) {
+    for (const label of ['Daftar tamu', 'Kehadiran', 'Buku tamu', 'Meja &amp; menu', '2 menu', 'Ucapan', 'Link grup WA', 'Alat lainnya']) {
       assert.ok(html.includes(label), `missing ${label}`);
     }
     assert.ok(html.includes('href="/kelola/ev-1~kunci"'), 'missing managePath link');
-    assert.doesNotMatch(html, /Hadiah|Pilihan menu|Buka scanner|Khusus contoh/);
+    assert.doesNotMatch(html, /Hadiah|Buka scanner|Khusus contoh/);
   });
 
   it('GuestListSection handles empty state, long names, pagination for 1000 guests, and readOnly mode', () => {
@@ -220,7 +276,7 @@ describe('Guests UI sections (Tahap 1.6)', () => {
     assert.match(familyHtml, /Buka Scanner QR/);
   });
 
-  it('TablesSection and WishesSection handle empty state and readOnly cleanly without menu makanan', () => {
+  it('TablesSection and WishesSection handle empty state, meal menu counts, and readOnly cleanly', () => {
     const emptyTables = renderToStaticMarkup(
       createElement(TablesSection, {
         event: portalEvent(),
@@ -230,7 +286,49 @@ describe('Guests UI sections (Tahap 1.6)', () => {
       }),
     );
     assert.match(emptyTables, /Belum ada nomor meja/);
-    assert.doesNotMatch(emptyTables, /Pilihan menu/);
+    assert.match(emptyTables, /Pilihan menu/);
+    assert.match(emptyTables, /Belum ada menu\./);
+
+    const withMenus = renderToStaticMarkup(
+      createElement(TablesSection, {
+        event: portalEvent({ readOnly: false }),
+        guests: [
+          makeGuest({
+            id: 'g-1',
+            name: 'Budi',
+            invitation: { id: 'i1', uniqueCode: 'c1', status: 'RSVP_YES', rsvpPax: 3, mealChoice: 'Paket Ayam', updatedAt: '' },
+          }),
+          makeGuest({
+            id: 'g-2',
+            name: 'Citra',
+            invitation: { id: 'i2', uniqueCode: 'c2', status: 'RSVP_YES', rsvpPax: 2, mealChoice: null, updatedAt: '' },
+          }),
+          makeGuest({
+            id: 'g-3',
+            name: 'Dodi',
+            invitation: { id: 'i3', uniqueCode: 'c3', status: 'RSVP_NO', rsvpPax: null, mealChoice: 'Paket Ayam', updatedAt: '' },
+          }),
+        ],
+        mealOptions: ['Paket Ayam', 'Vegetarian'],
+        onChanged: async () => {},
+        onSignedOut: () => {},
+      }),
+    );
+    assert.match(withMenus, /Paket Ayam/);
+    assert.match(withMenus, /3 porsi · 1 undangan/);
+    assert.match(withMenus, /1 undangan yang hadir \(2 orang\) belum memilih menu/);
+    assert.match(withMenus, /Salin rekap/);
+
+    const readOnlyMenus = renderToStaticMarkup(
+      createElement(TablesSection, {
+        event: portalEvent({ readOnly: true }),
+        guests: [],
+        mealOptions: ['Paket Ayam'],
+        onChanged: async () => {},
+        onSignedOut: () => {},
+      }),
+    );
+    assert.doesNotMatch(readOnlyMenus, /Hapus menu|Tambah menu/);
 
     const wishesReadOnly = renderToStaticMarkup(
       createElement(WishesSection, {

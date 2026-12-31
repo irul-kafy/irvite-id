@@ -12,10 +12,16 @@ require.extensions['.css'] = (module) => {
 
 let RsvpForm: typeof import('./rsvp-form').RsvpForm;
 before(async () => { ({ RsvpForm } = await import('./rsvp-form')); });
-function render(response: PublicInvitationResponse['rsvp']['response'], canRespond = true, pax = 1, maxPax = 3) {
+function render(
+  response: PublicInvitationResponse['rsvp']['response'],
+  canRespond = true,
+  pax = 1,
+  maxPax = 3,
+  extra?: Pick<PublicInvitationResponse['rsvp'], 'mealOptions' | 'mealChoice'>,
+) {
   return renderToStaticMarkup(React.createElement(RsvpForm, {
     uniqueCode: 'test-only-not-a-real-invitation', maxPax,
-    initialRsvp: { response, canRespond, pax },
+    initialRsvp: { response, canRespond, pax, ...extra },
   }));
 }
 
@@ -52,5 +58,29 @@ describe('Shared RSVP presentation', () => {
     assert.match(css, /max-width: 360px/);
     assert.match(css, /prefers-reduced-motion: reduce/);
     assert.doesNotMatch(css, /@apply|@tailwind/);
+  });
+  it('hides meal selector when event has no mealOptions or guest declined', () => {
+    assert.doesNotMatch(render('YES', true, 1, 2, { mealOptions: [] }), /id="mealChoice"/);
+    assert.doesNotMatch(render('NO', true, 1, 2, { mealOptions: ['Ayam', 'Vegetarian'] }), /id="mealChoice"/);
+  });
+  it('renders optional meal selector for attending guest when mealOptions exist', () => {
+    const html = render('YES', true, 2, 3, {
+      mealOptions: ['Paket Ayam', 'Vegetarian'],
+      mealChoice: 'Vegetarian',
+    });
+    assert.match(html, /Pilihan Menu \(Opsional\)/);
+    assert.match(html, /id="mealChoice"/);
+    assert.match(html, /<option value="Paket Ayam">Paket Ayam<\/option>/);
+    assert.match(html, /<option value="Vegetarian" selected="">Vegetarian<\/option>/);
+  });
+  it('notes previous meal choice if removed from event mealOptions and shows meal in closed RSVP', () => {
+    const removed = render('YES', true, 1, 2, {
+      mealOptions: ['Paket Ikan'],
+      mealChoice: 'Paket Ayam',
+    });
+    assert.match(removed, /Pilihan sebelumnya: Paket Ayam/);
+
+    const closed = render('YES', false, 2, 3, { mealChoice: 'Paket Ayam' });
+    assert.match(closed, /untuk 2 orang \(Menu: Paket Ayam\)\./);
   });
 });

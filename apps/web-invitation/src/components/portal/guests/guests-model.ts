@@ -6,6 +6,7 @@ export interface PortalGuestInvitation {
   uniqueCode: string;
   status: string;
   rsvpPax: number | null;
+  mealChoice?: string | null;
   updatedAt: string;
 }
 
@@ -52,6 +53,7 @@ export interface PortalGuestsResponse {
     eventDate: string;
     status: string;
     locationDetails: string | null;
+    mealOptions?: string[];
   };
   stats: PortalGuestsStats;
   guests: PortalGuestItem[];
@@ -190,7 +192,7 @@ export function filterGuests(
       return false;
     }
     if (!q) return true;
-    const hay = `${g.name} ${g.phoneNumber ?? ''} ${g.tableNumber ?? ''} ${g.category}`.toLowerCase();
+    const hay = `${g.name} ${g.phoneNumber ?? ''} ${g.tableNumber ?? ''} ${g.category} ${g.invitation?.mealChoice ?? ''}`.toLowerCase();
     return hay.includes(q);
   });
 }
@@ -199,6 +201,105 @@ export interface TableGroup {
   table: string;
   guests: PortalGuestItem[];
   expectedPax: number;
+}
+
+export interface MealChoiceGroup {
+  option: string;
+  guestCount: number;
+  paxCount: number;
+  guests: PortalGuestItem[];
+  isRemoved?: boolean;
+}
+
+export interface MealSummary {
+  groups: MealChoiceGroup[];
+  totalSelectedGuests: number;
+  totalSelectedPax: number;
+  unselectedAttendingGuests: number;
+  unselectedAttendingPax: number;
+}
+
+/** Summarizes guest meal choices by option (excludes RSVP_NO). */
+export function summarizeMealChoices(
+  guests: PortalGuestItem[],
+  mealOptions: string[],
+): MealSummary {
+  const groups: MealChoiceGroup[] = mealOptions.map((option) => ({
+    option,
+    guestCount: 0,
+    paxCount: 0,
+    guests: [],
+  }));
+  const byKey = new Map<string, MealChoiceGroup>();
+  for (const group of groups) {
+    byKey.set(group.option.toLowerCase(), group);
+  }
+
+  let totalSelectedGuests = 0;
+  let totalSelectedPax = 0;
+  let unselectedAttendingGuests = 0;
+  let unselectedAttendingPax = 0;
+
+  for (const guest of guests) {
+    if (guest.invitation?.status === 'RSVP_NO') continue;
+    const pax = guest.invitation?.rsvpPax || guest.maxPax || 1;
+    const rawChoice = (guest.invitation?.mealChoice ?? '').trim();
+
+    if (rawChoice) {
+      const key = rawChoice.toLowerCase();
+      let bucket = byKey.get(key);
+      if (!bucket) {
+        bucket = {
+          option: rawChoice,
+          guestCount: 0,
+          paxCount: 0,
+          guests: [],
+          isRemoved: true,
+        };
+        byKey.set(key, bucket);
+        groups.push(bucket);
+      }
+      bucket.guestCount += 1;
+      bucket.paxCount += pax;
+      bucket.guests.push(guest);
+      totalSelectedGuests += 1;
+      totalSelectedPax += pax;
+    } else if (guest.invitation?.status === 'RSVP_YES') {
+      unselectedAttendingGuests += 1;
+      unselectedAttendingPax += pax;
+    }
+  }
+
+  return {
+    groups,
+    totalSelectedGuests,
+    totalSelectedPax,
+    unselectedAttendingGuests,
+    unselectedAttendingPax,
+  };
+}
+
+/** Formats a clean Indonesian meal recap text suitable for sharing with caterers. */
+export function formatMealRecapText(
+  eventTitle: string,
+  summary: MealSummary,
+): string {
+  const lines = [`Rekap Menu - ${eventTitle}`];
+  for (const group of summary.groups) {
+    const tag = group.isRemoved ? ' (menu lama)' : '';
+    lines.push(
+      `- ${group.option}${tag}: ${group.paxCount} porsi (${group.guestCount} undangan)`,
+    );
+  }
+  lines.push(
+    `Total sudah memilih: ${summary.totalSelectedPax} porsi (${summary.totalSelectedGuests} undangan)`,
+  );
+  if (summary.unselectedAttendingGuests > 0) {
+    lines.push(
+      `Belum memilih (sudah RSVP hadir): ${summary.unselectedAttendingPax} orang (${summary.unselectedAttendingGuests} undangan)`,
+    );
+  }
+  return lines.join('\n');
 }
 
 /** Groups guests with a non-empty tableNumber, sorted naturally. */
