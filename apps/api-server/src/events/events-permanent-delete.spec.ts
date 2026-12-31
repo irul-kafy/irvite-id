@@ -549,7 +549,11 @@ describe('EventsService - Permanent Event Delete & Lifecycle Safety', () => {
       });
       expect(prisma.event.update).toHaveBeenCalledWith({
         where: { id: 'ev-arch' },
-        data: { status: EVENT_STATUS.ARCHIVED },
+        data: {
+          status: EVENT_STATUS.ARCHIVED,
+          familyScannerEnabled: false,
+          familyScannerClosedAt: expect.any(Date),
+        },
       });
     });
 
@@ -569,7 +573,7 @@ describe('EventsService - Permanent Event Delete & Lifecycle Safety', () => {
       expect(prisma.event.update).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: 'ev-rest' },
-          data: { status: EVENT_STATUS.DRAFT },
+          data: { status: EVENT_STATUS.DRAFT, familyScannerEnabled: false },
         }),
       );
     });

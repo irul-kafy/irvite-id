@@ -51,13 +51,23 @@ function escapeHtml(value: string | number | null | undefined): string {
 }
 
 export function generatePostEventHtmlReport(data: PostEventData): string {
-  const { event, metrics, hourlyDistribution, vipAttendees, walkInAttendees, wishes } = data;
-  const eventDateFormatted = new Date(event.eventDate).toLocaleDateString('id-ID', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
+  const {
+    event,
+    metrics,
+    hourlyDistribution,
+    vipAttendees,
+    walkInAttendees,
+    wishes,
+  } = data;
+  const eventDateFormatted = new Date(event.eventDate).toLocaleDateString(
+    'id-ID',
+    {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    },
+  );
 
   return `<!DOCTYPE html>
 <html lang="id">
@@ -145,13 +155,21 @@ export function generatePostEventHtmlReport(data: PostEventData): string {
       </tr>
     </thead>
     <tbody>
-      ${hourlyDistribution.length === 0 ? '<tr><td colspan="3" style="text-align: center; color: #9ca3af;">Belum ada tamu hadir</td></tr>' : hourlyDistribution.map(h => `
+      ${
+        hourlyDistribution.length === 0
+          ? '<tr><td colspan="3" style="text-align: center; color: #9ca3af;">Belum ada tamu hadir</td></tr>'
+          : hourlyDistribution
+              .map(
+                (h) => `
         <tr>
           <td>${escapeHtml(h.hourSlot)}</td>
           <td>${h.count} undangan</td>
           <td><strong>${h.pax} pax</strong></td>
         </tr>
-      `).join('')}
+      `,
+              )
+              .join('')
+      }
     </tbody>
   </table>
 
@@ -167,7 +185,12 @@ export function generatePostEventHtmlReport(data: PostEventData): string {
       </tr>
     </thead>
     <tbody>
-      ${vipAttendees.length === 0 ? '<tr><td colspan="5" style="text-align: center; color: #9ca3af;">Tidak ada tamu VIP yang tercatat</td></tr>' : vipAttendees.map(v => `
+      ${
+        vipAttendees.length === 0
+          ? '<tr><td colspan="5" style="text-align: center; color: #9ca3af;">Tidak ada tamu VIP yang tercatat</td></tr>'
+          : vipAttendees
+              .map(
+                (v) => `
         <tr>
           <td><strong>${escapeHtml(v.name)}</strong></td>
           <td><span class="badge-vip">${escapeHtml(v.category)}</span></td>
@@ -175,11 +198,16 @@ export function generatePostEventHtmlReport(data: PostEventData): string {
           <td>${v.scannedPax} pax</td>
           <td>${new Date(v.scannedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB</td>
         </tr>
-      `).join('')}
+      `,
+              )
+              .join('')
+      }
     </tbody>
   </table>
 
-  ${walkInAttendees.length > 0 ? `
+  ${
+    walkInAttendees.length > 0
+      ? `
     <div class="section-title">Daftar Tamu Dadakan / Walk-In (${walkInAttendees.length})</div>
     <table>
       <thead>
@@ -191,29 +219,43 @@ export function generatePostEventHtmlReport(data: PostEventData): string {
         </tr>
       </thead>
       <tbody>
-        ${walkInAttendees.map(w => `
+        ${walkInAttendees
+          .map(
+            (w) => `
           <tr>
             <td><strong>${escapeHtml(w.name)}</strong> <span class="badge-walkin">WALK-IN</span></td>
             <td>${w.scannedPax} pax</td>
             <td>${new Date(w.scannedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB</td>
             <td>${escapeHtml(w.scannedByName)}</td>
           </tr>
-        `).join('')}
+        `,
+          )
+          .join('')}
       </tbody>
     </table>
-  ` : ''}
+  `
+      : ''
+  }
 
-  ${wishes.length > 0 ? `
+  ${
+    wishes.length > 0
+      ? `
     <div class="section-title page-break">Buku Ucapan & Doa Tamu (${wishes.length})</div>
     <div class="wishes-list">
-      ${wishes.map(w => `
+      ${wishes
+        .map(
+          (w) => `
         <div class="wish-box">
           <div class="wish-author">${escapeHtml(w.name)}</div>
           <div class="wish-text">“${escapeHtml(w.message)}”</div>
         </div>
-      `).join('')}
+      `,
+        )
+        .join('')}
     </div>
-  ` : ''}
+  `
+      : ''
+  }
 
   <div style="margin-top: 32px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 10px; color: #9ca3af; text-align: center;">
     IRVITE Digital Invitation Platform — Laporan ini di-generate secara otomatis dan sah.
@@ -221,4 +263,3 @@ export function generatePostEventHtmlReport(data: PostEventData): string {
 </body>
 </html>`;
 }
-

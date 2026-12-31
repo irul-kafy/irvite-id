@@ -54,7 +54,11 @@ describe('EventsService - Safe Event Archive', () => {
     });
     expect(prisma.event.update).toHaveBeenCalledWith({
       where: { id: 'e1' },
-      data: { status: EVENT_STATUS.ARCHIVED },
+      data: {
+        status: EVENT_STATUS.ARCHIVED,
+        familyScannerEnabled: false,
+        familyScannerClosedAt: expect.any(Date),
+      },
     });
   });
 
@@ -75,7 +79,11 @@ describe('EventsService - Safe Event Archive', () => {
     });
     expect(prisma.event.update).toHaveBeenCalledWith({
       where: { id: 'e1' },
-      data: { status: EVENT_STATUS.ARCHIVED },
+      data: {
+        status: EVENT_STATUS.ARCHIVED,
+        familyScannerEnabled: false,
+        familyScannerClosedAt: expect.any(Date),
+      },
     });
   });
 

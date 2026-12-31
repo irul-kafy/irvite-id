@@ -37,10 +37,7 @@ import {
   summarizeGiftNoteRows,
 } from './gift-notes';
 import { normalizeGuestMessageTemplate } from './message-template';
-import {
-  normalizeGuestKind,
-  summarizeGroupMembers,
-} from './group-guests';
+import { normalizeGuestKind, summarizeGroupMembers } from './group-guests';
 
 export const MAX_PORTAL_GUESTS_PER_EVENT = 2000;
 export const MAX_PORTAL_PAX_PER_GUEST = 20;
@@ -422,7 +419,7 @@ export class ClientPortalService {
       return {
         id: g.id,
         name: g.name,
-        kind: (isGroup ? 'GROUP' : 'PERSONAL') as 'PERSONAL' | 'GROUP',
+        kind: isGroup ? 'GROUP' : 'PERSONAL',
         groupMembers,
         category: g.category || 'REGULAR',
         phoneNumber: g.phoneNumber,
@@ -736,9 +733,7 @@ export class ClientPortalService {
     return {
       id: guest.id,
       name: guest.name,
-      kind: (guest.kind === 'GROUP' ? 'GROUP' : 'PERSONAL') as
-        | 'PERSONAL'
-        | 'GROUP',
+      kind: guest.kind === 'GROUP' ? 'GROUP' : 'PERSONAL',
       groupMembers: [],
       category: guest.category,
       phoneNumber: guest.phoneNumber,
@@ -915,9 +910,7 @@ export class ClientPortalService {
     return {
       id: updated.id,
       name: updated.name,
-      kind: (existing.kind === 'GROUP' ? 'GROUP' : 'PERSONAL') as
-        | 'PERSONAL'
-        | 'GROUP',
+      kind: existing.kind === 'GROUP' ? 'GROUP' : 'PERSONAL',
       category: updated.category,
       phoneNumber: updated.phoneNumber,
       email: updated.email,
