@@ -9,6 +9,55 @@ export const MOBILE_SHEET_HEIGHTS: Record<MobileSheetSnap, string> = {
   full: '86dvh',
 };
 
+export const MOBILE_SHEET_SNAP_PCT: Record<MobileSheetSnap, number> = {
+  peek: 24,
+  half: 52,
+  full: 86,
+};
+
+export const MOBILE_SHEET_MIN_PCT = 14;
+export const MOBILE_SHEET_MAX_PCT = 88;
+export const MOBILE_SHEET_MIN_PX = 112;
+export const MOBILE_SHEET_CLOSE_PCT = 10;
+export const MOBILE_SHEET_CLOSE_PX = 88;
+
+export function clampSheetHeightPct(pct: number, viewportH: number): number {
+  const safeVp = Math.max(320, viewportH);
+  const minPct = Math.max(MOBILE_SHEET_MIN_PCT, (MOBILE_SHEET_MIN_PX / safeVp) * 100);
+  const clamped = Math.min(MOBILE_SHEET_MAX_PCT, Math.max(minPct, pct));
+  return Math.round(clamped * 10) / 10;
+}
+
+export function sheetSnapFromHeightPct(pct: number): MobileSheetSnap {
+  if (pct < 38) return 'peek';
+  if (pct >= 72) return 'full';
+  return 'half';
+}
+
+export function cycleSheetHeightPct(currentPct: number): number {
+  if (currentPct >= 72) return MOBILE_SHEET_SNAP_PCT.peek;
+  if (currentPct >= 38) return MOBILE_SHEET_SNAP_PCT.full;
+  return MOBILE_SHEET_SNAP_PCT.half;
+}
+
+export function resolveDraggedSheetHeight(
+  startHeightPx: number,
+  deltaY: number,
+  viewportH: number,
+  velocityY = 0,
+): { heightPct: number; shouldClose: boolean } {
+  const safeVp = Math.max(320, viewportH);
+  const nextPx = startHeightPx - deltaY;
+  const nextPct = (nextPx / safeVp) * 100;
+  const fastFlickDown = velocityY > 1.1 && deltaY > 90 && nextPct < 24;
+
+  if (nextPx < MOBILE_SHEET_CLOSE_PX || nextPct < MOBILE_SHEET_CLOSE_PCT || fastFlickDown) {
+    return { heightPct: MOBILE_SHEET_SNAP_PCT.peek, shouldClose: true };
+  }
+
+  return { heightPct: clampSheetHeightPct(nextPct, safeVp), shouldClose: false };
+}
+
 const SNAP_ORDER: readonly MobileSheetSnap[] = ['peek', 'half', 'full'];
 const DRAG_STEP_PX = 56;
 

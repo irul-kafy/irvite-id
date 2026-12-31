@@ -1,10 +1,12 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  MOBILE_SHEET_HEIGHTS,
-  nextSheetSnap,
-  snapFromDragDelta,
+  cycleSheetHeightPct,
+  MOBILE_SHEET_MAX_PCT,
+  MOBILE_SHEET_SNAP_PCT,
+  resolveDraggedSheetHeight,
+  sheetSnapFromHeightPct,
   type MobileSheetSnap,
 } from '../../utils/mobile-studio';
 
@@ -32,7 +34,24 @@ export function MobileBottomSheet({
   onClose,
   children,
 }: MobileBottomSheetProps) {
+  const sheetRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const [heightPct, setHeightPct] = useState<number>(() => MOBILE_SHEET_SNAP_PCT[snap]);
+  const [dragHeightPx, setDragHeightPx] = useState<number | null>(null);
+  const draggingRef = useRef(false);
+
+  // Reset to requested snap when closed/reopened or when parent explicitly switches snap.
+  useEffect(() => {
+    if (draggingRef.current) return;
+    if (!open) {
+      setDragHeightPx(null);
+      setHeightPct(MOBILE_SHEET_SNAP_PCT[snap]);
+      return;
+    }
+    setHeightPct((current) =>
+      sheetSnapFromHeightPct(current) === snap ? current : MOBILE_SHEET_SNAP_PCT[snap],
+    );
+  }, [open, snap]);
 
   // Keep focused inputs visible above the mobile virtual keyboard.
   useEffect(() => {
@@ -43,7 +62,10 @@ export function MobileBottomSheet({
       const target = e.target as HTMLElement | null;
       if (!target) return;
       if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') {
-        if (snap === 'peek') onSnapChange('half');
+        if (heightPct < 38) {
+          setHeightPct(MOBILE_SHEET_SNAP_PCT.half);
+          onSnapChange('half');
+        }
         window.setTimeout(() => {
           target.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         }, 120);
@@ -51,42 +73,97 @@ export function MobileBottomSheet({
     };
     body.addEventListener('focusin', onFocusIn);
     return () => body.removeEventListener('focusin', onFocusIn);
-  }, [open, snap, onSnapChange]);
+  }, [open, heightPct, onSnapChange]);
 
   if (!open) return null;
 
-  const handleGripPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    const startY = e.clientY;
+  const handleHeadPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('button, input, select, textarea, a')) return;
+
     const viewportH = window.innerHeight || 844;
-    const onUp = (ev: PointerEvent) => {
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onUp);
-      const next = snapFromDragDelta(snap, ev.clientY - startY, viewportH);
-      if (next === null) onClose();
-      else onSnapChange(next);
+    const startHeightPx =
+      sheetRef.current?.getBoundingClientRect().height || (heightPct / 100) * viewportH;
+    const startY = e.clientY;
+    let lastY = startY;
+    let lastTime = e.timeStamp;
+    let velocityY = 0;
+    let moved = false;
+
+    const headEl = e.currentTarget;
+    try {
+      headEl.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic events without active pointer capture.
+    }
+
+    const onMove = (ev: PointerEvent) => {
+      const deltaY = ev.clientY - startY;
+      if (!moved && Math.abs(deltaY) < 4) return;
+      moved = true;
+      draggingRef.current = true;
+      const dt = Math.max(1, ev.timeStamp - lastTime);
+      velocityY = (ev.clientY - lastY) / dt;
+      lastY = ev.clientY;
+      lastTime = ev.timeStamp;
+
+      const maxPx = (MOBILE_SHEET_MAX_PCT / 100) * viewportH;
+      const livePx = Math.min(maxPx, Math.max(48, startHeightPx - deltaY));
+      setDragHeightPx(livePx);
     };
-    window.addEventListener('pointerup', onUp, { once: true });
-    window.addEventListener('pointercancel', onUp, { once: true });
+
+    const finish = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', finish);
+      window.removeEventListener('pointercancel', finish);
+      try {
+        headEl.releasePointerCapture(ev.pointerId);
+      } catch {
+        // Pointer may already be released.
+      }
+      draggingRef.current = false;
+      setDragHeightPx(null);
+      if (!moved) return;
+
+      const res = resolveDraggedSheetHeight(
+        startHeightPx,
+        ev.clientY - startY,
+        viewportH,
+        velocityY,
+      );
+      if (res.shouldClose) {
+        onClose();
+      } else {
+        setHeightPct(res.heightPct);
+        onSnapChange(sheetSnapFromHeightPct(res.heightPct));
+      }
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', finish, { once: true });
+    window.addEventListener('pointercancel', finish, { once: true });
   };
 
   const toggleHeight = () => {
-    const next = snap === 'full' ? nextSheetSnap(snap, 'down') : nextSheetSnap(snap, 'up');
-    if (next) onSnapChange(next);
+    const nextPct = cycleSheetHeightPct(heightPct);
+    setHeightPct(nextPct);
+    onSnapChange(sheetSnapFromHeightPct(nextPct));
   };
+
+  const activeSnap = sheetSnapFromHeightPct(heightPct);
+  const isFull = heightPct >= 72;
 
   return (
     <section
-      className={`sx-msheet sx-msheet--${snap}`}
-      style={{ height: MOBILE_SHEET_HEIGHTS[snap] }}
+      ref={sheetRef}
+      className={`sx-msheet sx-msheet--${activeSnap}${dragHeightPx !== null ? ' sx-msheet--dragging' : ''}`}
+      style={{ height: dragHeightPx !== null ? `${Math.round(dragHeightPx)}px` : `${heightPct}dvh` }}
       role="dialog"
       aria-label={title}
     >
-      <div className="sx-msheet__head">
-        <div
-          className="sx-msheet__grip-wrap"
-          onPointerDown={handleGripPointerDown}
-          aria-hidden="true"
-        >
+      <div className="sx-msheet__head" onPointerDown={handleHeadPointerDown}>
+        <div className="sx-msheet__grip-wrap" aria-hidden="true">
           <span className="sx-msheet__grip" />
         </div>
         <div className="sx-msheet__bar">
@@ -96,11 +173,11 @@ export function MobileBottomSheet({
               type="button"
               className="sx-msheet__btn"
               onClick={toggleHeight}
-              aria-label={snap === 'full' ? 'Kecilkan panel' : 'Perbesar panel'}
-              title={SNAP_LABELS[snap]}
+              aria-label={isFull ? 'Kecilkan panel' : 'Perbesar panel'}
+              title={SNAP_LABELS[activeSnap]}
             >
               <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-                {snap === 'full' ? <path d="M6 9l6 6 6-6" /> : <path d="M6 15l6-6 6 6" />}
+                {isFull ? <path d="M6 9l6 6 6-6" /> : <path d="M6 15l6-6 6 6" />}
               </svg>
             </button>
             <button

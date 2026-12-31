@@ -1,10 +1,18 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import {
   blockStepTarget,
+  clampSheetHeightPct,
+  cycleSheetHeightPct,
   MOBILE_SHEET_HEIGHTS,
+  MOBILE_SHEET_MAX_PCT,
+  MOBILE_SHEET_SNAP_PCT,
   nextSheetSnap,
+  resolveDraggedSheetHeight,
   resolveMobileBackAction,
+  sheetSnapFromHeightPct,
   shouldFlushOnVisibilityChange,
   snapFromDragDelta,
 } from './mobile-studio';
@@ -95,5 +103,65 @@ describe('mobile-studio pure helpers (Tahap 4c)', () => {
     assert.equal(blockStepTarget(blocks, 'p1', 1), 4);
     assert.equal(blockStepTarget(blocks, 'p2', -1), 2);
     assert.equal(blockStepTarget(blocks, 'p2', 1), null);
+  });
+
+  it('clamps free-height percentages respecting both pct and px minimums', () => {
+    assert.equal(clampSheetHeightPct(50, 844), 50);
+    assert.equal(clampSheetHeightPct(95, 844), MOBILE_SHEET_MAX_PCT);
+    assert.equal(clampSheetHeightPct(5, 844), 14);
+    // On a short 500px screen, 112px is 22.4% (> 14%).
+    assert.equal(clampSheetHeightPct(10, 500), 22.4);
+  });
+
+  it('resolves live dragged sheet height to exact intermediate positions or closes at bottom', () => {
+    // Viewport 800px, start at 400px (50%). Drag up 136px -> 536px (67%).
+    assert.deepEqual(resolveDraggedSheetHeight(400, -136, 800), {
+      heightPct: 67,
+      shouldClose: false,
+    });
+    // Drag down 224px -> 176px (22%).
+    assert.deepEqual(resolveDraggedSheetHeight(400, 224, 800), {
+      heightPct: 22,
+      shouldClose: false,
+    });
+    // Drag down 72px -> 328px (41%).
+    assert.deepEqual(resolveDraggedSheetHeight(400, 72, 800), {
+      heightPct: 41,
+      shouldClose: false,
+    });
+    // Drag way up -> clamped at 88%.
+    assert.deepEqual(resolveDraggedSheetHeight(400, -400, 800), {
+      heightPct: MOBILE_SHEET_MAX_PCT,
+      shouldClose: false,
+    });
+    // Drag past bottom close threshold (< 88px / < 10%).
+    assert.deepEqual(resolveDraggedSheetHeight(400, 340, 800), {
+      heightPct: MOBILE_SHEET_SNAP_PCT.peek,
+      shouldClose: true,
+    });
+    // Fast downward flick near the bottom closes the sheet.
+    assert.deepEqual(resolveDraggedSheetHeight(300, 140, 800, 1.5), {
+      heightPct: MOBILE_SHEET_SNAP_PCT.peek,
+      shouldClose: true,
+    });
+  });
+
+  it('cycles height presets full -> peek -> half -> full and maps percentages to snap labels', () => {
+    assert.equal(cycleSheetHeightPct(52), 86);
+    assert.equal(cycleSheetHeightPct(86), 24);
+    assert.equal(cycleSheetHeightPct(24), 52);
+
+    assert.equal(sheetSnapFromHeightPct(18), 'peek');
+    assert.equal(sheetSnapFromHeightPct(50), 'half');
+    assert.equal(sheetSnapFromHeightPct(78), 'full');
+  });
+
+  it('keeps CSS rules for smooth live sheet dragging without transition lag', () => {
+    const css = readFileSync(
+      path.join(__dirname, '..', 'components', 'studio', 'studio.css'),
+      'utf8',
+    );
+    assert.match(css, /\.sx-msheet--dragging\s*\{[^}]*transition:\s*none/);
+    assert.match(css, /\.sx-msheet__head\s*\{[^}]*touch-action:\s*none/);
   });
 });
