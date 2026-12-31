@@ -45,6 +45,7 @@ describe('ClientPortalService', () => {
       findMany: jest.Mock;
       count: jest.Mock;
       findFirst: jest.Mock;
+      update: jest.Mock;
       delete: jest.Mock;
     };
     giftNote: {
@@ -110,6 +111,7 @@ describe('ClientPortalService', () => {
         findMany: jest.fn().mockResolvedValue([]),
         count: jest.fn().mockResolvedValue(0),
         findFirst: jest.fn(),
+        update: jest.fn(),
         delete: jest.fn(),
       },
       giftNote: {
@@ -1427,6 +1429,101 @@ describe('ClientPortalService', () => {
           amount: 1000,
         }),
       ).rejects.toThrow(ConflictException);
+    });
+  });
+
+  describe('wish visibility & guest WA template (Tahap 5.4)', () => {
+    const owner = { kind: 'client' as const, clientId: 'client-1' };
+    const ownedEvent = {
+      ...mockEvent,
+      clientAccountId: 'client-1',
+      status: 'PUBLISHED',
+      eventDate: new Date(Date.now() + 86_400_000 * 7),
+      activeUntil: new Date(Date.now() + 86_400_000 * 30),
+    };
+    const hiddenTime = new Date('2026-12-31T02:00:00.000Z');
+
+    it('hides and unhides a wish, rejects missing wish or archived event', async () => {
+      prisma.event.findUnique.mockResolvedValue(ownedEvent);
+      prisma.wish.findFirst.mockResolvedValueOnce({ id: 'w-1' });
+      prisma.wish.update.mockResolvedValueOnce({
+        id: 'w-1',
+        hiddenAt: hiddenTime,
+      });
+
+      const hidden = await service.setWishVisibility(
+        ownedEvent.id,
+        'w-1',
+        owner,
+        true,
+      );
+      expect(hidden).toEqual({
+        id: 'w-1',
+        hidden: true,
+        hiddenAt: hiddenTime.toISOString(),
+      });
+
+      prisma.wish.findFirst.mockResolvedValueOnce({ id: 'w-1' });
+      prisma.wish.update.mockResolvedValueOnce({ id: 'w-1', hiddenAt: null });
+      const shown = await service.setWishVisibility(
+        ownedEvent.id,
+        'w-1',
+        owner,
+        false,
+      );
+      expect(shown).toEqual({ id: 'w-1', hidden: false, hiddenAt: null });
+
+      prisma.wish.findFirst.mockResolvedValueOnce(null);
+      await expect(
+        service.setWishVisibility(ownedEvent.id, 'missing', owner, true),
+      ).rejects.toThrow(NotFoundException);
+
+      prisma.event.findUnique.mockResolvedValue({
+        ...ownedEvent,
+        status: 'ARCHIVED',
+      });
+      await expect(
+        service.setWishVisibility(ownedEvent.id, 'w-1', owner, true),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('saves, clears, validates, and guards guest WA message template', async () => {
+      prisma.event.findUnique.mockResolvedValue(ownedEvent);
+      const saved = await service.updateGuestMessageTemplate(
+        ownedEvent.id,
+        owner,
+        '  Halo {nama},\nBuka: {link}  ',
+      );
+      expect(saved).toEqual({
+        guestMessageTemplate: 'Halo {nama},\nBuka: {link}',
+      });
+      expect(prisma.event.update).toHaveBeenCalledWith({
+        where: { id: ownedEvent.id },
+        data: { guestMessageTemplate: 'Halo {nama},\nBuka: {link}' },
+      });
+
+      const cleared = await service.updateGuestMessageTemplate(
+        ownedEvent.id,
+        owner,
+        '   ',
+      );
+      expect(cleared).toEqual({ guestMessageTemplate: null });
+
+      await expect(
+        service.updateGuestMessageTemplate(
+          ownedEvent.id,
+          owner,
+          'x'.repeat(1001),
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        service.updateGuestMessageTemplate(
+          ownedEvent.id,
+          { kind: 'client', clientId: 'other' },
+          'Halo',
+        ),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 });

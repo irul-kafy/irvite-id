@@ -1154,9 +1154,9 @@ export class EventsService {
 
     const [template, wishesCount, wishesList] = await Promise.all([
       resolvePublicTemplate(this.prisma, this.logger, event, options),
-      this.prisma.wish.count({ where: { eventId: event.id } }),
+      this.prisma.wish.count({ where: { eventId: event.id, hiddenAt: null } }),
       this.prisma.wish.findMany({
-        where: { eventId: event.id },
+        where: { eventId: event.id, hiddenAt: null },
         orderBy: { createdAt: 'desc' },
         take: 30,
         select: { id: true, name: true, message: true, createdAt: true },
@@ -1233,9 +1233,9 @@ export class EventsService {
     const safeLimit = Math.min(Math.max(1, limit), 100);
 
     const [total, items] = await Promise.all([
-      this.prisma.wish.count({ where: { eventId: event.id } }),
+      this.prisma.wish.count({ where: { eventId: event.id, hiddenAt: null } }),
       this.prisma.wish.findMany({
-        where: { eventId: event.id },
+        where: { eventId: event.id, hiddenAt: null },
         orderBy: { createdAt: 'desc' },
         take: safeLimit,
         select: { id: true, name: true, message: true, createdAt: true },

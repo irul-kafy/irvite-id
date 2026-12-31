@@ -157,3 +157,15 @@ export class UpdateGiftNoteDto {
   @IsBoolean()
   thanked?: boolean;
 }
+
+export class SetWishVisibilityDto {
+  @IsBoolean()
+  hidden: boolean;
+}
+
+export class UpdateGuestMessageTemplateDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  template?: string | null;
+}

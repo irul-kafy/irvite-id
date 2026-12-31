@@ -35,7 +35,9 @@ import {
   CreateGiftNoteDto,
   CreatePortalGuestDto,
   SetPortalWaStatusDto,
+  SetWishVisibilityDto,
   UpdateGiftNoteDto,
+  UpdateGuestMessageTemplateDto,
   UpdateMealOptionsDto,
   UpdatePortalGuestDto,
 } from '../client-portal/dto/client-portal.dto';
@@ -277,6 +279,56 @@ export class ClientEventGuestsController {
       eventId,
       'CLIENT_GIFT_NOTE_DELETED',
       { giftNoteId },
+    );
+    return result;
+  }
+
+  @ClientRoute()
+  @Throttle({ default: { limit: 60, ttl: seconds(60) } })
+  @Patch(':eventId/message-template')
+  @Header('Cache-Control', 'no-store')
+  async updateGuestMessageTemplate(
+    @CurrentClient() client: ClientSession,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Body() dto: UpdateGuestMessageTemplateDto,
+  ) {
+    const result = await this.clientPortal.updateGuestMessageTemplate(
+      eventId,
+      { kind: 'client', clientId: client.id },
+      dto.template,
+    );
+    await recordClientActivity(
+      this.activityLogs,
+      client,
+      eventId,
+      'CLIENT_WA_TEMPLATE_UPDATED',
+      { customized: Boolean(result.guestMessageTemplate) },
+    );
+    return result;
+  }
+
+  @ClientRoute()
+  @Throttle({ default: { limit: 60, ttl: seconds(60) } })
+  @Patch(':eventId/wishes/:wishId/visibility')
+  @Header('Cache-Control', 'no-store')
+  async setWishVisibility(
+    @CurrentClient() client: ClientSession,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Param('wishId', ParseUUIDPipe) wishId: string,
+    @Body() dto: SetWishVisibilityDto,
+  ) {
+    const result = await this.clientPortal.setWishVisibility(
+      eventId,
+      wishId,
+      { kind: 'client', clientId: client.id },
+      dto.hidden,
+    );
+    await recordClientActivity(
+      this.activityLogs,
+      client,
+      eventId,
+      'CLIENT_WISH_VISIBILITY_UPDATED',
+      { wishId, hidden: result.hidden },
     );
     return result;
   }

@@ -170,7 +170,7 @@ export class ClientEventPortalService {
         where: { eventId, attendances: { some: {} } },
       }),
       this.prisma.guest.count({ where: { eventId, isWalkIn: false } }),
-      this.prisma.wish.count({ where: { eventId } }),
+      this.prisma.wish.count({ where: { eventId, hiddenAt: null } }),
       this.prisma.giftNote
         ? this.prisma.giftNote.count({ where: { eventId } }).catch(() => 0)
         : Promise.resolve(0),
