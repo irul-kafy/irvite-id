@@ -882,13 +882,13 @@ test('isDesignMostlyEmpty warns on empty blocks, cover-only blocks, or no enable
   const legacyEmpty: TemplateConfigV1 = {
     ...emptyCfg,
     layoutMode: 'legacy',
-    sections: [{ key: 'hero', label: 'Hero', enabled: false, order: 0 }],
+    sections: [{ id: 'hero', enabled: false, order: 0, variant: 'default' }],
   };
   assert.strictEqual(isDesignMostlyEmpty(legacyEmpty), true);
 
   const legacyFilled: TemplateConfigV1 = {
     ...legacyEmpty,
-    sections: [{ key: 'hero', label: 'Hero', enabled: true, order: 0 }],
+    sections: [{ id: 'hero', enabled: true, order: 0, variant: 'default' }],
   };
   assert.strictEqual(isDesignMostlyEmpty(legacyFilled), false);
 });
