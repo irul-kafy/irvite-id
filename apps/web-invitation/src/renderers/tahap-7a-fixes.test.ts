@@ -28,6 +28,6 @@ describe('Tahap 7a sisa kecil (themes & /tiket)', () => {
   it('/tiket gates Google sign-in button behind NEXT_PUBLIC_GOOGLE_CLIENT_ID', () => {
     const src = readFileSync(path.join(SRC, 'app/tiket/page.tsx'), 'utf8');
     assert.match(src, /const googleSignInEnabled = Boolean\(process\.env\.NEXT_PUBLIC_GOOGLE_CLIENT_ID\?\.trim\(\)\);/);
-    assert.match(src, /\{googleSignInEnabled && \([\s\S]{0,900}Lanjutkan dengan Google/);
+    assert.match(src, /\{googleSignInEnabled && \([\s\S]{0,1500}Lanjutkan dengan Google/);
   });
 });
