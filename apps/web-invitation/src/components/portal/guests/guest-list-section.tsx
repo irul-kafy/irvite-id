@@ -12,6 +12,7 @@ import {
   GUEST_CATEGORIES,
   guestCategoryLabel,
   rsvpLabel,
+  summarizeGroupMembers,
   type GuestFilter,
   type PortalGuestItem,
 } from './guests-model';
@@ -493,12 +494,19 @@ export function GuestListSection({
             </thead>
             <tbody>
               {visible.map((g) => {
+                const isGroup = g.kind === 'GROUP';
+                const grpSummary = isGroup ? summarizeGroupMembers(g.groupMembers ?? []) : null;
                 const rsvp = rsvpLabel(g.invitation?.status);
                 return (
                   <tr key={g.id}>
                     <td className="prt-guest-name">
                       <b>{g.name}</b>
-                      <small className="prt-num">{g.phoneNumber || 'Tanpa nomor WA'}</small>
+                      {isGroup ? (
+                        <span className="prt-st" style={{ marginLeft: '0.4rem' }}>
+                          Grup WA
+                        </span>
+                      ) : null}
+                      <small className="prt-num">{g.phoneNumber || (isGroup ? 'Link grup' : 'Tanpa nomor WA')}</small>
                     </td>
                     <td>
                       {guestCategoryLabel(g.category)}
@@ -519,13 +527,21 @@ export function GuestListSection({
                       )}
                     </td>
                     <td>
-                      <span
-                        className={`prt-st${
-                          rsvp.tone === 'ok' ? ' prt-st--ok' : rsvp.tone === 'no' ? ' prt-st--no' : ' prt-st--mt'
-                        }`}
-                      >
-                        {rsvp.label}
-                      </span>
+                      {isGroup && grpSummary ? (
+                        <span className="prt-st prt-st--mt">
+                          {grpSummary.totalResponses > 0
+                            ? `${grpSummary.yesCount} hadir (${grpSummary.yesPax} org)`
+                            : 'Belum ada jawaban'}
+                        </span>
+                      ) : (
+                        <span
+                          className={`prt-st${
+                            rsvp.tone === 'ok' ? ' prt-st--ok' : rsvp.tone === 'no' ? ' prt-st--no' : ' prt-st--mt'
+                          }`}
+                        >
+                          {rsvp.label}
+                        </span>
+                      )}
                     </td>
                     <td>
                       <div className="prt-row-actions">

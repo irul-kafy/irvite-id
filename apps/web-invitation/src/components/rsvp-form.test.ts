@@ -17,7 +17,7 @@ function render(
   canRespond = true,
   pax = 1,
   maxPax = 3,
-  extra?: Pick<PublicInvitationResponse['rsvp'], 'mealOptions' | 'mealChoice'>,
+  extra?: Pick<PublicInvitationResponse['rsvp'], 'mealOptions' | 'mealChoice' | 'isGroup' | 'memberName'>,
 ) {
   return renderToStaticMarkup(React.createElement(RsvpForm, {
     uniqueCode: 'test-only-not-a-real-invitation', maxPax,
@@ -82,5 +82,11 @@ describe('Shared RSVP presentation', () => {
 
     const closed = render('YES', false, 2, 3, { mealChoice: 'Paket Ayam' });
     assert.match(closed, /untuk 2 orang \(Menu: Paket Ayam\)\./);
+  });
+  it('renders memberName input for group RSVP links and omits it for personal RSVP', () => {
+    assert.doesNotMatch(render('PENDING'), /id="memberName"/);
+    const groupHtml = render('PENDING', true, 1, 2, { isGroup: true });
+    assert.match(groupHtml, /Nama Lengkap Anda/);
+    assert.match(groupHtml, /id="memberName"/);
   });
 });

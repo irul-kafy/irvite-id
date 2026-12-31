@@ -244,7 +244,12 @@ export function GuestsView() {
           onSignedOut={askToSignIn}
         />
       ) : (
-        <GroupLinkSection event={event} />
+        <GroupLinkSection
+          event={event}
+          guests={guests}
+          onChanged={refresh}
+          onSignedOut={askToSignIn}
+        />
       )}
     </>
   );

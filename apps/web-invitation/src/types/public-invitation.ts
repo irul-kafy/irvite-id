@@ -61,6 +61,8 @@ export interface PublicInvitationResponse {
     mealChoice?: string | null;
     mealOptions?: string[];
     canRespond: boolean;
+    isGroup?: boolean;
+    memberName?: string | null;
   };
   wishes?: PublicWishesData;
 }
