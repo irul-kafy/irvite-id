@@ -58,6 +58,8 @@ export interface PublicInvitationResponse {
   rsvp: {
     response: 'PENDING' | 'YES' | 'NO';
     pax: number | null;
+    mealChoice?: string | null;
+    mealOptions?: string[];
     canRespond: boolean;
   };
   wishes?: PublicWishesData;

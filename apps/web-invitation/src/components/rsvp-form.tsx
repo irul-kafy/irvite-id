@@ -35,10 +35,18 @@ export function RsvpForm({
   variant = 'light',
 }: RsvpFormProps) {
   const [rsvp, setRsvp] = useState(initialRsvp);
+  const mealOptions = Array.isArray(rsvp.mealOptions)
+    ? rsvp.mealOptions.filter((m) => typeof m === 'string' && m.trim().length > 0)
+    : [];
+  const savedMealChoice =
+    rsvp.mealChoice && mealOptions.includes(rsvp.mealChoice)
+      ? rsvp.mealChoice
+      : '';
   const [selectedResponse, setSelectedResponse] = useState<'YES' | 'NO' | null>(
     initialRsvp.response === 'PENDING' ? null : initialRsvp.response
   );
   const [pax, setPax] = useState<number>(initialRsvp.pax || 1);
+  const [mealChoice, setMealChoice] = useState<string>(savedMealChoice);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -69,7 +77,7 @@ export function RsvpForm({
         <h3 className={cx(styles.heading, 'heading')}>RSVP sudah ditutup</h3>
         <p className={cx(styles.description, 'description')}>
           {rsvp.response === 'YES'
-            ? `Anda telah mengkonfirmasi kehadiran untuk ${rsvp.pax} orang.`
+            ? `Anda telah mengkonfirmasi kehadiran untuk ${rsvp.pax} orang${rsvp.mealChoice ? ` (Menu: ${rsvp.mealChoice})` : ''}.`
             : rsvp.response === 'NO'
             ? 'Anda telah mengkonfirmasi tidak dapat hadir.'
             : 'Waktu konfirmasi kehadiran telah berakhir.'}
@@ -85,9 +93,16 @@ export function RsvpForm({
     setIsSubmitting(true);
     setErrorMsg(null);
 
-    const payload = {
+    const payload: {
+      response: 'YES' | 'NO';
+      pax?: number;
+      mealChoice?: string | null;
+    } = {
       response: selectedResponse,
       ...(selectedResponse === 'YES' ? { pax } : {}),
+      ...(selectedResponse === 'YES' && mealOptions.length > 0
+        ? { mealChoice: mealChoice || null }
+        : {}),
     };
 
     try {
@@ -113,6 +128,7 @@ export function RsvpForm({
       setRsvp(data.rsvp);
       setSelectedResponse(data.rsvp.response);
       if (data.rsvp.pax) setPax(data.rsvp.pax);
+      setMealChoice(data.rsvp.mealChoice ?? '');
     } catch (err: unknown) {
       if (err instanceof Error) {
         setErrorMsg(err.message);
@@ -194,9 +210,42 @@ export function RsvpForm({
           </div>
         )}
 
+        {selectedResponse === 'YES' && mealOptions.length > 0 && (
+          <div className={cx(styles.field, 'field')}>
+            <label htmlFor="mealChoice" className={cx(styles.label, 'label')}>
+              Pilihan Menu (Opsional)
+            </label>
+            <select
+              id="mealChoice"
+              value={mealChoice}
+              onChange={(e) => setMealChoice(e.target.value)}
+              disabled={isSubmitting}
+              className={cx(styles.select, 'select')}
+            >
+              <option value="">Belum memilih menu</option>
+              {mealOptions.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+            {rsvp.mealChoice && !mealOptions.includes(rsvp.mealChoice) && (
+              <p className={cx(styles.description, 'description')}>
+                Pilihan sebelumnya: {rsvp.mealChoice}
+              </p>
+            )}
+          </div>
+        )}
+
         <button
           type="submit"
-          disabled={!selectedResponse || isSubmitting || (selectedResponse === rsvp.response && pax === rsvp.pax)}
+          disabled={
+            !selectedResponse ||
+            isSubmitting ||
+            (selectedResponse === rsvp.response &&
+              (selectedResponse !== 'YES' ||
+                (pax === rsvp.pax && mealChoice === savedMealChoice)))
+          }
           className={cx(styles.submit, 'submit')}
         >
           {isSubmitting ? 'Menyimpan...' : 'Simpan RSVP'}

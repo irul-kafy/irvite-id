@@ -31,7 +31,7 @@ const SWITCH_TABS: { key: GuestSection; label: string; icon: React.ReactNode }[]
     label: 'Buku tamu',
     icon: <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.5v2.5M20 14v2.5M14 20h2.5M20 20h-.01" />,
   },
-  { key: 'meja', label: 'Meja', icon: <path d="M3 10h18l-2.5-4h-13zM6 10v9M18 10v9" /> },
+  { key: 'meja', label: 'Meja & menu', icon: <path d="M3 10h18l-2.5-4h-13zM6 10v9M18 10v9" /> },
   { key: 'ucapan', label: 'Ucapan', icon: <path d="M5 5h14v11h-7l-4 4v-4H5z" /> },
   {
     key: 'link',
@@ -113,9 +113,18 @@ export function GuestsView() {
 
   const guests = data?.guests ?? [];
   const wishes = data?.wishes ?? [];
+  const mealOptions = data?.event?.mealOptions ?? [];
 
   if (section === 'hub') {
-    return <GuestsHub event={event} guests={guests} wishes={wishes} onOpen={setSection} />;
+    return (
+      <GuestsHub
+        event={event}
+        guests={guests}
+        wishes={wishes}
+        mealOptions={mealOptions}
+        onOpen={setSection}
+      />
+    );
   }
 
   const isImport = section === 'impor';
@@ -161,6 +170,7 @@ export function GuestsView() {
         <GuestListSection
           event={event}
           guests={guests}
+          mealOptions={mealOptions}
           onOpenImport={() => setSection('impor')}
           onChanged={refresh}
           onSignedOut={askToSignIn}
@@ -185,6 +195,7 @@ export function GuestsView() {
         <TablesSection
           event={event}
           guests={guests}
+          mealOptions={mealOptions}
           onChanged={refresh}
           onSignedOut={askToSignIn}
         />
