@@ -163,5 +163,6 @@ describe('mobile-studio pure helpers (Tahap 4c)', () => {
     );
     assert.match(css, /\.sx-msheet--dragging\s*\{[^}]*transition:\s*none/);
     assert.match(css, /\.sx-msheet__head\s*\{[^}]*touch-action:\s*none/);
+    assert.match(css, /\.sx-msheet\s*\{[^}]*max-height:\s*calc\(100dvh\s*-\s*56px\s*-\s*env\(safe-area-inset-bottom,\s*0px\)\s*-\s*52px\)/);
   });
 });

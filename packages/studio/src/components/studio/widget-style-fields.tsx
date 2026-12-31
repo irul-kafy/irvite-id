@@ -2,7 +2,7 @@ import React from 'react';
 import type { CanvasElement, ThemeColors, WidgetStyle } from '../../utils/template-studio-model';
 import { joinHexAlpha, splitHexAlpha } from '../../utils/text-style';
 import { WIDGET_STYLE_LIMITS, patchWidgetStyle } from '../../utils/widget-style';
-import { STUDIO_FONTS } from '../../utils/studio-fonts';
+import { STUDIO_FONTS, type StudioFontMap } from '../../utils/studio-fonts';
 import { FontPicker } from './font-picker';
 import { ColorBox, Slider, Toggle, hexOr } from './inspector-controls';
 
@@ -24,6 +24,7 @@ const FOLLOW_THEME = 'Ikut tema';
 interface WidgetStyleFieldsProps {
   element: CanvasElement;
   theme: ThemeColors;
+  fontMap?: StudioFontMap;
   onPatch: PatchFn;
 }
 
@@ -32,7 +33,7 @@ interface WidgetStyleFieldsProps {
  * one data widget. An option that is off follows the theme (field absent); turning the last one off removes the
  * whole widgetStyle. Hook-free, like `TextStyleFields`.
  */
-export function WidgetStyleFields({ element, theme, onPatch }: WidgetStyleFieldsProps) {
+export function WidgetStyleFields({ element, theme, fontMap, onPatch }: WidgetStyleFieldsProps) {
   const id = element.id;
   const ws = element.widgetStyle;
   const edit = (patch: Partial<WidgetStyle>, mergeKey?: string) =>
@@ -136,6 +137,7 @@ export function WidgetStyleFields({ element, theme, onPatch }: WidgetStyleFields
           value={ws?.fontFamily ?? ''}
           allowInheritTheme
           allowThemeRoles
+          fontMap={fontMap}
           onChange={(val) => edit({ fontFamily: val === '' ? undefined : (val as FontFamily) })}
         />
       </div>
