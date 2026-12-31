@@ -3031,10 +3031,18 @@
   transition: height 180ms ease;
 }
 
+.sx-msheet--dragging {
+  transition: none !important;
+}
+
 .sx-msheet__head {
   flex-shrink: 0;
   border-bottom: 1px solid var(--sx-line);
   background: #ffffff;
+  touch-action: none;
+  cursor: ns-resize;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .sx-msheet__grip-wrap {
@@ -3046,10 +3054,15 @@
 }
 
 .sx-msheet__grip {
-  width: 40px;
-  height: 4px;
+  width: 44px;
+  height: 5px;
   border-radius: 999px;
-  background: #cbd5d0;
+  background: #b8c6be;
+  transition: background-color 140ms ease;
+}
+
+.sx-msheet--dragging .sx-msheet__grip {
+  background: var(--sx-green);
 }
 
 .sx-msheet__bar {
@@ -3070,6 +3083,8 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
+  touch-action: auto;
+  cursor: default;
 }
 
 .sx-msheet__btn {
