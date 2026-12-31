@@ -35,6 +35,7 @@ export function RsvpForm({
   variant = 'light',
 }: RsvpFormProps) {
   const [rsvp, setRsvp] = useState(initialRsvp);
+  const isGroup = Boolean(rsvp.isGroup);
   const mealOptions = Array.isArray(rsvp.mealOptions)
     ? rsvp.mealOptions.filter((m) => typeof m === 'string' && m.trim().length > 0)
     : [];
@@ -47,6 +48,10 @@ export function RsvpForm({
   );
   const [pax, setPax] = useState<number>(initialRsvp.pax || 1);
   const [mealChoice, setMealChoice] = useState<string>(savedMealChoice);
+  const [memberName, setMemberName] = useState<string>('');
+  const [savedMemberName, setSavedMemberName] = useState<string | null>(
+    initialRsvp.memberName ?? null
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -97,12 +102,14 @@ export function RsvpForm({
       response: 'YES' | 'NO';
       pax?: number;
       mealChoice?: string | null;
+      memberName?: string;
     } = {
       response: selectedResponse,
       ...(selectedResponse === 'YES' ? { pax } : {}),
       ...(selectedResponse === 'YES' && mealOptions.length > 0
         ? { mealChoice: mealChoice || null }
         : {}),
+      ...(isGroup ? { memberName: memberName.trim() } : {}),
     };
 
     try {
@@ -129,6 +136,9 @@ export function RsvpForm({
       setSelectedResponse(data.rsvp.response);
       if (data.rsvp.pax) setPax(data.rsvp.pax);
       setMealChoice(data.rsvp.mealChoice ?? '');
+      if (isGroup && data.rsvp.memberName) {
+        setSavedMemberName(data.rsvp.memberName);
+      }
     } catch (err: unknown) {
       if (err instanceof Error) {
         setErrorMsg(err.message);
@@ -152,11 +162,32 @@ export function RsvpForm({
 
       {rsvp.response !== 'PENDING' && (
         <div className={cx(styles.notice, styles.success, 'notice', 'success')} role="status">
-          Berhasil! RSVP Anda telah disimpan.
+          {isGroup && savedMemberName
+            ? `Terima kasih ${savedMemberName}! Konfirmasi kehadiran Anda telah disimpan.`
+            : 'Berhasil! RSVP Anda telah disimpan.'}
         </div>
       )}
 
       <form onSubmit={handleSubmit} className={cx(styles.form, 'form')} aria-label="Form konfirmasi kehadiran" aria-busy={isSubmitting}>
+        {isGroup && (
+          <div className={cx(styles.field, 'field')}>
+            <label htmlFor="memberName" className={cx(styles.label, 'label')}>
+              Nama Lengkap Anda
+            </label>
+            <input
+              id="memberName"
+              type="text"
+              maxLength={120}
+              value={memberName}
+              onChange={(e) => setMemberName(e.target.value)}
+              placeholder="Tulis nama lengkap Anda"
+              disabled={isSubmitting}
+              required
+              className={cx(styles.select, 'select')}
+            />
+          </div>
+        )}
+
         <div className={cx(styles.choices, 'choices')} role="group" aria-label="Pilihan kehadiran">
           <label className={cx(styles.choice, 'choice')}>
             <input
@@ -242,9 +273,11 @@ export function RsvpForm({
           disabled={
             !selectedResponse ||
             isSubmitting ||
-            (selectedResponse === rsvp.response &&
-              (selectedResponse !== 'YES' ||
-                (pax === rsvp.pax && mealChoice === savedMealChoice)))
+            (isGroup
+              ? !memberName.trim()
+              : selectedResponse === rsvp.response &&
+                (selectedResponse !== 'YES' ||
+                  (pax === rsvp.pax && mealChoice === savedMealChoice)))
           }
           className={cx(styles.submit, 'submit')}
         >

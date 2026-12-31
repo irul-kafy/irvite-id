@@ -10,9 +10,69 @@ export interface PortalGuestInvitation {
   updatedAt: string;
 }
 
+export type GuestKind = 'PERSONAL' | 'GROUP';
+
+export interface PortalGroupMemberItem {
+  id: string;
+  guestId: string;
+  memberName: string;
+  response: 'YES' | 'NO';
+  pax: number | null;
+  mealChoice: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PortalGroupSummary {
+  totalResponses: number;
+  yesCount: number;
+  yesPax: number;
+  noCount: number;
+}
+
+export function summarizeGroupMembers(
+  members: PortalGroupMemberItem[] = [],
+): PortalGroupSummary {
+  let yesCount = 0;
+  let yesPax = 0;
+  let noCount = 0;
+
+  for (const m of members) {
+    if (m.response === 'YES') {
+      yesCount += 1;
+      yesPax += typeof m.pax === 'number' && m.pax > 0 ? m.pax : 1;
+    } else if (m.response === 'NO') {
+      noCount += 1;
+    }
+  }
+
+  return {
+    totalResponses: members.length,
+    yesCount,
+    yesPax,
+    noCount,
+  };
+}
+
+export function splitGroupGuests(guests: PortalGuestItem[]): {
+  personalGuests: PortalGuestItem[];
+  groupGuests: PortalGuestItem[];
+} {
+  const personalGuests: PortalGuestItem[] = [];
+  const groupGuests: PortalGuestItem[] = [];
+  for (const g of guests) {
+    if (g.kind === 'GROUP') groupGuests.push(g);
+    else personalGuests.push(g);
+  }
+  return { personalGuests, groupGuests };
+}
+
 export interface PortalGuestItem {
   id: string;
   name: string;
+  kind?: GuestKind;
+  groupMembers?: PortalGroupMemberItem[];
   category: string;
   phoneNumber: string | null;
   email: string | null;

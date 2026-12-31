@@ -37,6 +37,10 @@ import {
   summarizeGiftNoteRows,
 } from './gift-notes';
 import { normalizeGuestMessageTemplate } from './message-template';
+import {
+  normalizeGuestKind,
+  summarizeGroupMembers,
+} from './group-guests';
 
 export const MAX_PORTAL_GUESTS_PER_EVENT = 2000;
 export const MAX_PORTAL_PAX_PER_GUEST = 20;
@@ -265,60 +269,105 @@ export class ClientPortalService {
     const resolved = normalizePortalAccess(access);
     const { event, validKey } = await this.validateAccess(eventId, resolved);
 
-    const [rawGuests, wishesCount, rawWishes, giftNotesCount, reviewState] =
-      await Promise.all([
-        this.prisma.guest.findMany({
-          where: { eventId },
-          select: {
-            id: true,
-            name: true,
-            category: true,
-            phoneNumber: true,
-            email: true,
-            tableNumber: true,
-            maxPax: true,
-            isWalkIn: true,
-            customGreeting: true,
-            createdAt: true,
-            invitation: {
-              select: {
-                id: true,
-                uniqueCode: true,
-                status: true,
-                rsvpPax: true,
-                mealChoice: true,
-                updatedAt: true,
-                attendances: {
-                  select: {
-                    scannedPax: true,
-                    scannedAt: true,
-                  },
+    const [
+      rawGuests,
+      wishesCount,
+      rawWishes,
+      giftNotesCount,
+      rawGroupMembers,
+      reviewState,
+    ] = await Promise.all([
+      this.prisma.guest.findMany({
+        where: { eventId },
+        select: {
+          id: true,
+          name: true,
+          kind: true,
+          category: true,
+          phoneNumber: true,
+          email: true,
+          tableNumber: true,
+          maxPax: true,
+          isWalkIn: true,
+          customGreeting: true,
+          createdAt: true,
+          invitation: {
+            select: {
+              id: true,
+              uniqueCode: true,
+              status: true,
+              rsvpPax: true,
+              mealChoice: true,
+              updatedAt: true,
+              attendances: {
+                select: {
+                  scannedPax: true,
+                  scannedAt: true,
                 },
               },
             },
           },
-          orderBy: [{ createdAt: 'asc' }, { name: 'asc' }],
-        }),
-        this.prisma.wish.count({ where: { eventId } }),
-        this.prisma.wish.findMany({
-          where: { eventId },
-          orderBy: { createdAt: 'desc' },
-          take: 100,
-          select: {
-            id: true,
-            name: true,
-            message: true,
-            hiddenAt: true,
-            createdAt: true,
-          },
-        }),
-        this.prisma.giftNote
-          ? this.prisma.giftNote.count({ where: { eventId } }).catch(() => 0)
-          : Promise.resolve(0),
-        this.storiesService
-          ? this.storiesService.getEventReviewState(event)
-          : Promise.resolve(null),
-      ]);
+        },
+        orderBy: [{ createdAt: 'asc' }, { name: 'asc' }],
+      }),
+      this.prisma.wish.count({ where: { eventId } }),
+      this.prisma.wish.findMany({
+        where: { eventId },
+        orderBy: { createdAt: 'desc' },
+        take: 100,
+        select: {
+          id: true,
+          name: true,
+          message: true,
+          hiddenAt: true,
+          createdAt: true,
+        },
+      }),
+      this.prisma.giftNote
+        ? this.prisma.giftNote.count({ where: { eventId } }).catch(() => 0)
+        : Promise.resolve(0),
+      this.prisma.guestGroupMember
+        ? this.prisma.guestGroupMember
+            .findMany({
+              where: { eventId },
+              orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+      this.storiesService
+        ? this.storiesService.getEventReviewState(event)
+        : Promise.resolve(null),
+    ]);
+
+    const membersByGuest = new Map<
+      string,
+      Array<{
+        id: string;
+        guestId: string;
+        memberName: string;
+        response: 'YES' | 'NO';
+        pax: number | null;
+        mealChoice: string | null;
+        notes: string | null;
+        createdAt: string;
+        updatedAt: string;
+      }>
+    >();
+    for (const m of Array.isArray(rawGroupMembers) ? rawGroupMembers : []) {
+      const bucket = membersByGuest.get(m.guestId) ?? [];
+      bucket.push({
+        id: m.id,
+        guestId: m.guestId,
+        memberName: m.memberName,
+        response: m.response === 'YES' ? 'YES' : 'NO',
+        pax: m.pax ?? null,
+        mealChoice: m.mealChoice ?? null,
+        notes: m.notes ?? null,
+        createdAt: toIsoSafe(m.createdAt),
+        updatedAt: toIsoSafe(m.updatedAt),
+      });
+      membersByGuest.set(m.guestId, bucket);
+    }
 
     let totalPax = 0;
     let waSentCount = 0;
@@ -346,9 +395,13 @@ export class ClientPortalService {
         waPendingCount++;
       }
 
+      const isGroup = g.kind === 'GROUP';
+      const groupMembers = membersByGuest.get(g.id) ?? [];
       const isWalkIn = Boolean(g.isWalkIn);
       if (!isWalkIn) {
-        if (inv?.status === InvitationStatus.RSVP_YES) {
+        if (isGroup) {
+          rsvpYesPax += summarizeGroupMembers(groupMembers).yesPax;
+        } else if (inv?.status === InvitationStatus.RSVP_YES) {
           rsvpYesCount++;
           rsvpYesPax += inv.rsvpPax || g.maxPax;
         } else if (inv?.status === InvitationStatus.RSVP_NO) {
@@ -366,6 +419,8 @@ export class ClientPortalService {
       return {
         id: g.id,
         name: g.name,
+        kind: (isGroup ? 'GROUP' : 'PERSONAL') as 'PERSONAL' | 'GROUP',
+        groupMembers,
         category: g.category || 'REGULAR',
         phoneNumber: g.phoneNumber,
         email: g.email,
@@ -580,6 +635,7 @@ export class ClientPortalService {
     }
 
     const maxPax = dto.maxPax && dto.maxPax > 0 ? dto.maxPax : 1;
+    const kind = normalizeGuestKind(dto.kind);
     const phoneNumber = await this.resolveAndAssertUniquePortalPhone(
       eventId,
       dto.phoneNumber,
@@ -591,6 +647,7 @@ export class ClientPortalService {
     let guest: {
       id: string;
       name: string;
+      kind?: string;
       category: string;
       phoneNumber: string | null;
       email: string | null;
@@ -605,6 +662,7 @@ export class ClientPortalService {
           data: {
             eventId,
             name: cleanName,
+            kind,
             category,
             maxPax,
             phoneNumber,
@@ -615,6 +673,7 @@ export class ClientPortalService {
           select: {
             id: true,
             name: true,
+            kind: true,
             category: true,
             phoneNumber: true,
             email: true,
@@ -674,6 +733,10 @@ export class ClientPortalService {
     return {
       id: guest.id,
       name: guest.name,
+      kind: (guest.kind === 'GROUP' ? 'GROUP' : 'PERSONAL') as
+        | 'PERSONAL'
+        | 'GROUP',
+      groupMembers: [],
       category: guest.category,
       phoneNumber: guest.phoneNumber,
       email: guest.email,
@@ -1197,5 +1260,29 @@ export class ClientPortalService {
     });
 
     return { guestMessageTemplate };
+  }
+
+  async deleteGroupMember(
+    eventId: string,
+    guestId: string,
+    memberId: string,
+    access: PortalAccess | string | undefined,
+  ) {
+    const { event } = await this.validateAccess(eventId, access);
+    this.assertEventWritable(event);
+
+    const existing = await this.prisma.guestGroupMember.findFirst({
+      where: { id: memberId, guestId, eventId },
+      select: { id: true },
+    });
+    if (!existing) {
+      throw new NotFoundException('Jawaban anggota grup tidak ditemukan.');
+    }
+
+    await this.prisma.guestGroupMember.delete({
+      where: { id: memberId },
+    });
+
+    return { success: true, id: memberId };
   }
 }

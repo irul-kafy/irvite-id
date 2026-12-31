@@ -56,6 +56,11 @@ describe('ClientPortalService', () => {
       update: jest.Mock;
       delete: jest.Mock;
     };
+    guestGroupMember: {
+      findMany: jest.Mock;
+      findFirst: jest.Mock;
+      delete: jest.Mock;
+    };
     $transaction: jest.Mock;
   };
   let mockTx: { $queryRaw: jest.Mock; guest: unknown };
@@ -120,6 +125,11 @@ describe('ClientPortalService', () => {
         count: jest.fn().mockResolvedValue(0),
         create: jest.fn(),
         update: jest.fn(),
+        delete: jest.fn(),
+      },
+      guestGroupMember: {
+        findMany: jest.fn().mockResolvedValue([]),
+        findFirst: jest.fn(),
         delete: jest.fn(),
       },
       $transaction: jest.fn(),
@@ -1524,6 +1534,128 @@ describe('ClientPortalService', () => {
           'Halo',
         ),
       ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('group guests & member RSVP (Tahap 5.5)', () => {
+    const owner = { kind: 'client' as const, clientId: 'client-1' };
+    const ownedEvent = {
+      ...mockEvent,
+      clientAccountId: 'client-1',
+      status: 'PUBLISHED',
+      eventDate: new Date(Date.now() + 86_400_000 * 7),
+      activeUntil: new Date(Date.now() + 86_400_000 * 30),
+    };
+    const now = new Date('2026-12-31T03:00:00.000Z');
+
+    it('creates a GROUP guest and aggregates group member yesPax in getPortalData', async () => {
+      prisma.event.findUnique.mockResolvedValue(ownedEvent);
+      prisma.guest.create.mockResolvedValue({
+        id: 'grp-1',
+        name: 'Grup Kantor',
+        kind: 'GROUP',
+        category: 'REGULAR',
+        phoneNumber: null,
+        email: null,
+        tableNumber: null,
+        maxPax: 2,
+        customGreeting: null,
+        createdAt: now,
+      });
+      prisma.invitation.create.mockResolvedValue({
+        id: 'inv-grp-1',
+        uniqueCode: 'groupcode1234567890123',
+        status: InvitationStatus.PENDING,
+        rsvpPax: null,
+        updatedAt: now,
+      });
+
+      const created = await service.addGuest(ownedEvent.id, owner, {
+        name: 'Grup Kantor',
+        kind: 'GROUP',
+        maxPax: 2,
+      });
+      expect(created.kind).toBe('GROUP');
+      expect(created.groupMembers).toEqual([]);
+
+      prisma.guest.findMany.mockResolvedValue([
+        {
+          id: 'grp-1',
+          name: 'Grup Kantor',
+          kind: 'GROUP',
+          category: 'REGULAR',
+          phoneNumber: null,
+          email: null,
+          tableNumber: null,
+          maxPax: 2,
+          isWalkIn: false,
+          customGreeting: null,
+          createdAt: now,
+          invitation: {
+            id: 'inv-grp-1',
+            uniqueCode: 'groupcode1234567890123',
+            status: InvitationStatus.PENDING,
+            rsvpPax: null,
+            mealChoice: null,
+            updatedAt: now,
+            attendances: [],
+          },
+        },
+      ]);
+      prisma.guestGroupMember.findMany.mockResolvedValue([
+        {
+          id: 'm-1',
+          guestId: 'grp-1',
+          memberName: 'Rina',
+          response: 'YES',
+          pax: 2,
+          mealChoice: 'Paket Ayam',
+          notes: null,
+          createdAt: now,
+          updatedAt: now,
+        },
+        {
+          id: 'm-2',
+          guestId: 'grp-1',
+          memberName: 'Dodi',
+          response: 'NO',
+          pax: null,
+          mealChoice: null,
+          notes: null,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ]);
+
+      const data = await service.getPortalData(ownedEvent.id, owner);
+      expect(data.guests[0].kind).toBe('GROUP');
+      expect(data.guests[0].groupMembers).toHaveLength(2);
+      expect(data.stats.rsvpYesPax).toBe(2);
+    });
+
+    it('deletes a group member entry and rejects missing or archived', async () => {
+      prisma.event.findUnique.mockResolvedValue(ownedEvent);
+      prisma.guestGroupMember.findFirst.mockResolvedValueOnce({ id: 'm-1' });
+      const res = await service.deleteGroupMember(
+        ownedEvent.id,
+        'grp-1',
+        'm-1',
+        owner,
+      );
+      expect(res).toEqual({ success: true, id: 'm-1' });
+
+      prisma.guestGroupMember.findFirst.mockResolvedValueOnce(null);
+      await expect(
+        service.deleteGroupMember(ownedEvent.id, 'grp-1', 'missing', owner),
+      ).rejects.toThrow(NotFoundException);
+
+      prisma.event.findUnique.mockResolvedValue({
+        ...ownedEvent,
+        status: 'ARCHIVED',
+      });
+      await expect(
+        service.deleteGroupMember(ownedEvent.id, 'grp-1', 'm-1', owner),
+      ).rejects.toThrow(ConflictException);
     });
   });
 });

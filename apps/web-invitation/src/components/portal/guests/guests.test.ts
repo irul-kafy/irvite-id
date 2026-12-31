@@ -21,7 +21,9 @@ import {
   resolveAttendancePhase,
   resolveGuestbookMode,
   shouldPollAttendance,
+  splitGroupGuests,
   summarizeGiftNotes,
+  summarizeGroupMembers,
   summarizeMealChoices,
   type PortalGiftNoteItem,
   type PortalGuestItem,
@@ -547,5 +549,65 @@ describe('Guests UI sections (Tahap 1.6 & 5.2 & 5.3)', () => {
     );
     assert.match(liveHtml, /Bagikan ke WA/);
     assert.doesNotMatch(liveHtml, /Link grup baru bisa dibuka tamu setelah undangan aktif/);
+
+    const members = [
+      {
+        id: 'm-1',
+        guestId: 'grp-1',
+        memberName: 'Rina Putri',
+        response: 'YES' as const,
+        pax: 2,
+        mealChoice: 'Paket Ayam',
+        notes: null,
+        createdAt: '2026-12-31T03:00:00.000Z',
+        updatedAt: '2026-12-31T03:00:00.000Z',
+      },
+      {
+        id: 'm-2',
+        guestId: 'grp-1',
+        memberName: 'Dodi Pratama',
+        response: 'NO' as const,
+        pax: null,
+        mealChoice: null,
+        notes: null,
+        createdAt: '2026-12-31T03:00:00.000Z',
+        updatedAt: '2026-12-31T03:00:00.000Z',
+      },
+    ];
+    assert.deepEqual(summarizeGroupMembers(members), {
+      totalResponses: 2,
+      yesCount: 1,
+      yesPax: 2,
+      noCount: 1,
+    });
+    const split = splitGroupGuests([
+      makeGuest({ id: 'p-1', kind: 'PERSONAL' }),
+      makeGuest({ id: 'grp-1', name: 'Alumni SMA 3', kind: 'GROUP', groupMembers: members }),
+    ]);
+    assert.equal(split.personalGuests.length, 1);
+    assert.equal(split.groupGuests.length, 1);
+
+    const groupHtml = renderToStaticMarkup(
+      createElement(GroupLinkSection, {
+        event: portalEvent({ isLive: true, readOnly: false }),
+        guests: split.groupGuests,
+      }),
+    );
+    assert.match(groupHtml, /Link grup dengan RSVP per orang/);
+    assert.match(groupHtml, /Alumni SMA 3/);
+    assert.match(groupHtml, /1 hadir \(2 orang\) · 1 tidak hadir/);
+    assert.match(groupHtml, /Rina Putri/);
+    assert.match(groupHtml, /Hadir · 2 orang/);
+    assert.match(groupHtml, /Menu: Paket Ayam/);
+    assert.match(groupHtml, /Dodi Pratama/);
+    assert.match(groupHtml, /Tidak hadir/);
+
+    const groupReadOnly = renderToStaticMarkup(
+      createElement(GroupLinkSection, {
+        event: portalEvent({ isLive: false, readOnly: true }),
+        guests: split.groupGuests,
+      }),
+    );
+    assert.doesNotMatch(groupReadOnly, /\+ Buat link grup|>Hapus</);
   });
 });
