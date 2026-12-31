@@ -36,6 +36,7 @@ import {
   normalizeGiftNoteUpdate,
   summarizeGiftNoteRows,
 } from './gift-notes';
+import { normalizeGuestMessageTemplate } from './message-template';
 
 export const MAX_PORTAL_GUESTS_PER_EVENT = 2000;
 export const MAX_PORTAL_PAX_PER_GUEST = 20;
@@ -126,6 +127,7 @@ export class ClientPortalService {
         description: true,
         clientAccountId: true,
         mealOptions: true,
+        guestMessageTemplate: true,
       },
     });
 
@@ -302,7 +304,13 @@ export class ClientPortalService {
           where: { eventId },
           orderBy: { createdAt: 'desc' },
           take: 100,
-          select: { id: true, name: true, message: true, createdAt: true },
+          select: {
+            id: true,
+            name: true,
+            message: true,
+            hiddenAt: true,
+            createdAt: true,
+          },
         }),
         this.prisma.giftNote
           ? this.prisma.giftNote.count({ where: { eventId } }).catch(() => 0)
@@ -384,6 +392,7 @@ export class ClientPortalService {
       id: w.id,
       name: w.name,
       message: w.message,
+      hiddenAt: w.hiddenAt ? toIsoSafe(w.hiddenAt) : null,
       createdAt: toIsoSafe(w.createdAt),
     }));
 
@@ -404,6 +413,7 @@ export class ClientPortalService {
         status: event.status,
         locationDetails: event.locationDetails,
         mealOptions: parseStoredMealOptions(event.mealOptions),
+        guestMessageTemplate: event.guestMessageTemplate ?? null,
         ...(resolved.kind === 'key' ? { clientKey: validKey } : {}),
       },
       stats: {
@@ -1139,5 +1149,53 @@ export class ClientPortalService {
     });
 
     return { success: true, id: giftNoteId };
+  }
+
+  async setWishVisibility(
+    eventId: string,
+    wishId: string,
+    access: PortalAccess | string | undefined,
+    hidden: boolean,
+  ) {
+    const { event } = await this.validateAccess(eventId, access);
+    this.assertEventWritable(event);
+
+    const existing = await this.prisma.wish.findFirst({
+      where: { id: wishId, eventId },
+      select: { id: true },
+    });
+    if (!existing) {
+      throw new NotFoundException('Ucapan tidak ditemukan');
+    }
+
+    const updated = await this.prisma.wish.update({
+      where: { id: wishId },
+      data: { hiddenAt: hidden ? new Date() : null },
+      select: { id: true, hiddenAt: true },
+    });
+
+    return {
+      id: updated.id,
+      hidden: Boolean(updated.hiddenAt),
+      hiddenAt: updated.hiddenAt ? toIsoSafe(updated.hiddenAt) : null,
+    };
+  }
+
+  async updateGuestMessageTemplate(
+    eventId: string,
+    access: PortalAccess | string | undefined,
+    rawTemplate: unknown,
+  ) {
+    const { event } = await this.validateAccess(eventId, access);
+    this.assertEventWritable(event);
+
+    const guestMessageTemplate = normalizeGuestMessageTemplate(rawTemplate);
+
+    await this.prisma.event.update({
+      where: { id: eventId },
+      data: { guestMessageTemplate },
+    });
+
+    return { guestMessageTemplate };
   }
 }

@@ -14,6 +14,41 @@ export function normalizeWhatsAppPhone(phone?: string | null): string {
   return digits;
 }
 
+export const DEFAULT_GUEST_WA_TEMPLATE = [
+  'Kepada Yth. Bapak/Ibu/Saudara/i {nama},',
+  '',
+  'Tanpa mengurangi rasa hormat, kami bermaksud mengundang Bapak/Ibu/Saudara/i untuk hadir di acara bahagia kami: {acara}.',
+  '',
+  'Informasi lengkap dan konfirmasi kehadiran (RSVP) dapat diakses melalui tautan undangan berikut:',
+  '{link}',
+  '',
+  'Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir dan memberikan doa restu.',
+  '',
+  'Terima kasih.',
+].join('\n');
+
+export function renderGuestMessageTemplate(
+  template: string,
+  vars: {
+    guestName: string;
+    eventTitle: string;
+    canonicalUrl: string;
+    customGreeting?: string | null;
+  },
+): string {
+  const hasLink = /\{\{?\s*link\s*\}?\}/i.test(template);
+  const rendered = template
+    .replace(/\{\{?\s*nama\s*\}?\}/gi, vars.guestName)
+    .replace(/\{\{?\s*acara\s*\}?\}/gi, vars.eventTitle)
+    .replace(/\{\{?\s*link\s*\}?\}/gi, vars.canonicalUrl)
+    .replace(/\{\{?\s*sapaan\s*\}?\}/gi, vars.customGreeting?.trim() ?? '');
+
+  if (hasLink) {
+    return rendered.trim();
+  }
+  return `${rendered.trim()}\n\n${vars.canonicalUrl}`.trim();
+}
+
 /**
  * Build a WhatsApp share URL using the wa.me pattern.
  * If phoneNumber is provided, targets that phone directly: https://wa.me/<phone>?text=...
@@ -25,10 +60,20 @@ export function buildWhatsAppShareUrl(
   canonicalUrl: string,
   phoneNumber?: string | null,
   customGreeting?: string | null,
+  messageTemplate?: string | null,
 ): string {
+  const cleanTemplate = messageTemplate?.trim() ?? '';
+  const hasGreetingTag = /\{\{?\s*sapaan\s*\}?\}/i.test(cleanTemplate);
   let message: string;
 
-  if (customGreeting && customGreeting.trim()) {
+  if (cleanTemplate && (!customGreeting?.trim() || hasGreetingTag)) {
+    message = renderGuestMessageTemplate(cleanTemplate, {
+      guestName,
+      eventTitle,
+      canonicalUrl,
+      customGreeting,
+    });
+  } else if (customGreeting && customGreeting.trim()) {
     message = [
       `Kepada Yth. Bapak/Ibu/Saudara/i ${guestName},`,
       '',
@@ -40,18 +85,11 @@ export function buildWhatsAppShareUrl(
       'Terima kasih.',
     ].join('\n');
   } else {
-    message = [
-      `Kepada Yth. Bapak/Ibu/Saudara/i ${guestName},`,
-      '',
-      `Tanpa mengurangi rasa hormat, kami bermaksud mengundang Bapak/Ibu/Saudara/i untuk hadir di acara bahagia kami: ${eventTitle}.`,
-      '',
-      'Informasi lengkap dan konfirmasi kehadiran (RSVP) dapat diakses melalui tautan undangan berikut:',
+    message = renderGuestMessageTemplate(DEFAULT_GUEST_WA_TEMPLATE, {
+      guestName,
+      eventTitle,
       canonicalUrl,
-      '',
-      'Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir dan memberikan doa restu.',
-      '',
-      'Terima kasih.',
-    ].join('\n');
+    });
   }
 
   const cleanPhone = normalizeWhatsAppPhone(phoneNumber);

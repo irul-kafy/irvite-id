@@ -532,11 +532,13 @@ export class InvitationsService {
         id: context.eventId,
       }),
       this.prisma.wish
-        ? this.prisma.wish.count({ where: { eventId: context.eventId } })
+        ? this.prisma.wish.count({
+            where: { eventId: context.eventId, hiddenAt: null },
+          })
         : Promise.resolve(0),
       this.prisma.wish
         ? this.prisma.wish.findMany({
-            where: { eventId: context.eventId },
+            where: { eventId: context.eventId, hiddenAt: null },
             orderBy: { createdAt: 'desc' },
             take: 30,
             select: { id: true, name: true, message: true, createdAt: true },
@@ -621,11 +623,13 @@ export class InvitationsService {
 
     const [total, items] = await Promise.all([
       this.prisma.wish
-        ? this.prisma.wish.count({ where: { eventId: context.eventId } })
+        ? this.prisma.wish.count({
+            where: { eventId: context.eventId, hiddenAt: null },
+          })
         : Promise.resolve(0),
       this.prisma.wish
         ? this.prisma.wish.findMany({
-            where: { eventId: context.eventId },
+            where: { eventId: context.eventId, hiddenAt: null },
             orderBy: { createdAt: 'desc' },
             take: safeLimit,
             select: { id: true, name: true, message: true, createdAt: true },

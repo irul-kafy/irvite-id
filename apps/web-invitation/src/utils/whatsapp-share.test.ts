@@ -6,6 +6,7 @@ import {
   generateGuestsCsv,
   generateSpintaxMessage,
   buildAutoSenderWhatsAppUrl,
+  renderGuestMessageTemplate,
 } from './whatsapp-share';
 
 test('WhatsApp Share Utilities', async (t) => {
@@ -116,5 +117,38 @@ test('WhatsApp Share Utilities', async (t) => {
     assert.ok(autoUrl.startsWith('https://web.whatsapp.com/send?phone=6281234567890&text='));
     assert.ok(autoUrl.includes(encodeURIComponent('Salam hangat')));
     assert.ok(autoUrl.includes(encodeURIComponent('https://irvite.id/i/hendra')));
+  });
+
+  await t.test('renderGuestMessageTemplate replaces placeholders and appends link if omitted (Tahap 5.4)', () => {
+    const rendered = renderGuestMessageTemplate('Halo {nama}, yuk hadir di {acara}! Buka: {link}', {
+      guestName: 'Rina',
+      eventTitle: 'Rina & Budi',
+      canonicalUrl: 'https://irvite.id/i/rina',
+    });
+    assert.strictEqual(rendered, 'Halo Rina, yuk hadir di Rina & Budi! Buka: https://irvite.id/i/rina');
+
+    const withoutLink = renderGuestMessageTemplate('Hai {{nama}}, jangan lupa hadir di {{acara}}.', {
+      guestName: 'Andi',
+      eventTitle: 'Rina & Budi',
+      canonicalUrl: 'https://irvite.id/i/andi',
+    });
+    assert.strictEqual(
+      withoutLink,
+      'Hai Andi, jangan lupa hadir di Rina & Budi.\n\nhttps://irvite.id/i/andi',
+    );
+  });
+
+  await t.test('buildWhatsAppShareUrl applies custom event messageTemplate when provided', () => {
+    const url = buildWhatsAppShareUrl(
+      'Dewi',
+      'Pernikahan Rina & Budi',
+      'https://irvite.id/i/dewi',
+      '081234567890',
+      null,
+      'Assalamualaikum {nama}, hadir ya di {acara}: {link}',
+    );
+    assert.ok(
+      url.includes(encodeURIComponent('Assalamualaikum Dewi, hadir ya di Pernikahan Rina & Budi: https://irvite.id/i/dewi')),
+    );
   });
 });

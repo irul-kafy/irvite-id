@@ -459,13 +459,70 @@ describe('Guests UI sections (Tahap 1.6 & 5.2 & 5.3)', () => {
     const wishesReadOnly = renderToStaticMarkup(
       createElement(WishesSection, {
         event: portalEvent({ readOnly: true }),
-        wishes: [makeWish()],
+        wishes: [makeWish(), makeWish({ id: 'w-2', message: 'Disembunyikan', hiddenAt: '2026-12-31T01:00:00.000Z' })],
         onChanged: async () => {},
         onSignedOut: () => {},
       }),
     );
     assert.match(wishesReadOnly, /Semoga selalu rukun/);
-    assert.doesNotMatch(wishesReadOnly, /Hapus/);
+    assert.match(wishesReadOnly, /1 ucapan tampil di undangan · 1 disembunyikan/);
+    assert.match(wishesReadOnly, /Disembunyikan/);
+    assert.doesNotMatch(wishesReadOnly, />Hapus<|>Sembunyikan<|>Tampilkan</);
+
+    const wishesEditable = renderToStaticMarkup(
+      createElement(WishesSection, {
+        event: portalEvent({ readOnly: false }),
+        wishes: [
+          makeWish({ id: 'w-1', hiddenAt: null }),
+          makeWish({ id: 'w-2', message: 'Ucapan tersembunyi', hiddenAt: '2026-12-31T01:00:00.000Z' }),
+        ],
+        onChanged: async () => {},
+        onSignedOut: () => {},
+      }),
+    );
+    assert.match(wishesEditable, />Sembunyikan</);
+    assert.match(wishesEditable, />Tampilkan</);
+    assert.match(wishesEditable, /prt-wish--hidden/);
+  });
+
+  it('GuestsHub excludes hidden wishes from quote preview and count, and GuestListSection shows Ubah pesan WA button only when writable', () => {
+    const hubHtml = renderToStaticMarkup(
+      createElement(GuestsHub, {
+        event: portalEvent(),
+        guests: [makeGuest()],
+        wishes: [
+          makeWish({ id: 'w-hidden', message: 'RAHASIA TERSEMBUNYI', hiddenAt: '2026-12-31T00:00:00.000Z' }),
+          makeWish({ id: 'w-visible', message: 'Ucapan tampil publik', hiddenAt: null }),
+        ],
+        onOpen: () => {},
+      }),
+    );
+    assert.match(hubHtml, /1 ucapan/);
+    assert.match(hubHtml, /Ucapan tampil publik/);
+    assert.doesNotMatch(hubHtml, /RAHASIA TERSEMBUNYI/);
+
+    const listEditable = renderToStaticMarkup(
+      createElement(GuestListSection, {
+        event: portalEvent({ readOnly: false }),
+        guests: [],
+        guestMessageTemplate: 'Halo {nama}',
+        onOpenImport: () => {},
+        onChanged: async () => {},
+        onSignedOut: () => {},
+      }),
+    );
+    assert.match(listEditable, /Ubah pesan WA/);
+
+    const listReadOnly = renderToStaticMarkup(
+      createElement(GuestListSection, {
+        event: portalEvent({ readOnly: true }),
+        guests: [],
+        onOpenImport: () => {},
+        onChanged: async () => {},
+        onSignedOut: () => {},
+      }),
+    );
+    assert.doesNotMatch(listReadOnly, /Ubah pesan WA/);
   });
 
   it('GroupLinkSection uses two-column layout (.prt-gl) with form on left and preview + actions on right', () => {

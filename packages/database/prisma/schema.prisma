@@ -188,6 +188,8 @@ model Event {
   familyScannerUpdatedById String?   @map("family_scanner_updated_by_id")
   // Optional meal options per event, e.g. ["Paket Ayam", "Vegetarian"] (Tahap 5.2)
   mealOptions              Json?     @map("meal_options")
+  // Custom WhatsApp invitation message template with {nama}, {acara}, {link} (Tahap 5.4)
+  guestMessageTemplate     String?   @map("guest_message_template") @db.Text
   createdAt                DateTime  @default(now()) @map("created_at")
   updatedAt                DateTime  @updatedAt @map("updated_at")
 
@@ -334,16 +336,18 @@ model StaffEvent {
 }
 
 model Wish {
-  id        String   @id @default(uuid())
-  eventId   String   @map("event_id")
-  name      String   @db.VarChar(120)
-  message   String   @db.VarChar(500)
-  createdAt DateTime @default(now()) @map("created_at")
+  id        String    @id @default(uuid())
+  eventId   String    @map("event_id")
+  name      String    @db.VarChar(120)
+  message   String    @db.VarChar(500)
+  hiddenAt  DateTime? @map("hidden_at")
+  createdAt DateTime  @default(now()) @map("created_at")
 
   event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
   @@index([eventId])
   @@index([eventId, createdAt])
+  @@index([eventId, hiddenAt, createdAt])
   @@map("wishes")
 }
 

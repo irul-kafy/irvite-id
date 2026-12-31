@@ -78,6 +78,14 @@ describe('client/events guest & wish routes', () => {
       success: true,
       id: '44444444-4444-4444-8444-444444444444',
     }),
+    setWishVisibility: jest.fn().mockResolvedValue({
+      id: WISH,
+      hidden: true,
+      hiddenAt: '2026-12-31T02:00:00.000Z',
+    }),
+    updateGuestMessageTemplate: jest.fn().mockResolvedValue({
+      guestMessageTemplate: 'Halo {nama}',
+    }),
   };
   const guestsImportService = {
     previewFile: jest
@@ -297,6 +305,8 @@ describe('client/events guest & wish routes', () => {
         portalService.createGiftNote,
         portalService.updateGiftNote,
         portalService.deleteGiftNote,
+        portalService.setWishVisibility,
+        portalService.updateGuestMessageTemplate,
         guestsImportService.previewFile,
         guestsImportService.confirmImport,
         guestsImportService.assertEventAccessible,
@@ -348,6 +358,10 @@ describe('client/events guest & wish routes', () => {
             .expect(404);
         } else if (method === 'PATCH' && path.includes('/gift-notes/')) {
           await req.send({ thanked: true }).expect(404);
+        } else if (method === 'PATCH' && path.endsWith('/visibility')) {
+          await req.send({ hidden: true }).expect(404);
+        } else if (method === 'PATCH' && path.endsWith('/message-template')) {
+          await req.send({ template: 'Halo {nama}' }).expect(404);
         } else if (method === 'POST' && path.endsWith('/attendance/sync')) {
           await req.send({ operations: [] }).expect(404);
         } else {
@@ -416,6 +430,14 @@ describe('client/events guest & wish routes', () => {
         portalService.deleteGiftNote.mockReset().mockResolvedValue({
           success: true,
           id: '44444444-4444-4444-8444-444444444444',
+        });
+        portalService.setWishVisibility.mockReset().mockResolvedValue({
+          id: WISH,
+          hidden: true,
+          hiddenAt: '2026-12-31T02:00:00.000Z',
+        });
+        portalService.updateGuestMessageTemplate.mockReset().mockResolvedValue({
+          guestMessageTemplate: 'Halo {nama}',
         });
         guestsImportService.previewFile
           .mockReset()
@@ -739,6 +761,53 @@ describe('client/events guest & wish routes', () => {
 
       await send('post', `/${EVENT}/gift-notes`)
         .send({ senderName: 'Budi', kind: 'CASH', amount: -5000 })
+        .expect(400);
+    });
+  });
+
+  describe('wish visibility and WA message template routes (Tahap 5.4)', () => {
+    it('toggles wish visibility and logs activity', async () => {
+      await send('patch', `/${EVENT}/wishes/${WISH}/visibility`)
+        .send({ hidden: true })
+        .expect(200)
+        .expect('Cache-Control', 'no-store');
+      expect(portalService.setWishVisibility).toHaveBeenCalledWith(
+        EVENT,
+        WISH,
+        { kind: 'client', clientId: 'client-1' },
+        true,
+      );
+      expect(record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'CLIENT_WISH_VISIBILITY_UPDATED',
+          eventId: EVENT,
+        }),
+      );
+
+      await send('patch', `/${EVENT}/wishes/${WISH}/visibility`)
+        .send({ hidden: 'yes' })
+        .expect(400);
+    });
+
+    it('updates guest WA message template and rejects >1000 chars', async () => {
+      await send('patch', `/${EVENT}/message-template`)
+        .send({ template: 'Halo {nama}, yuk hadir di {acara}: {link}' })
+        .expect(200)
+        .expect('Cache-Control', 'no-store');
+      expect(portalService.updateGuestMessageTemplate).toHaveBeenCalledWith(
+        EVENT,
+        { kind: 'client', clientId: 'client-1' },
+        'Halo {nama}, yuk hadir di {acara}: {link}',
+      );
+      expect(record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'CLIENT_WA_TEMPLATE_UPDATED',
+          eventId: EVENT,
+        }),
+      );
+
+      await send('patch', `/${EVENT}/message-template`)
+        .send({ template: 'a'.repeat(1001) })
         .expect(400);
     });
   });
