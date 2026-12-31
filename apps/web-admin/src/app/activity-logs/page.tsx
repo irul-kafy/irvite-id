@@ -140,7 +140,7 @@ export default function ActivityLogsPage() {
         </p>
       </div>
 
-      <div style={{ background: '#fff', border: '1px solid var(--admin-border, rgba(17,24,20,0.1))', borderRadius: '12px', padding: '1rem', marginBottom: '1.5rem' }}>
+      <div style={{ background: 'var(--admin-surface, #fff)', border: '1px solid var(--admin-border, rgba(17,24,20,0.1))', borderRadius: '12px', padding: '1rem', marginBottom: '1.5rem' }}>
         <form onSubmit={handleSearchSubmit} style={{ display: 'flex', gap: '0.5rem', maxWidth: '480px' }}>
           <input
             type="text"
@@ -151,7 +151,9 @@ export default function ActivityLogsPage() {
               flex: 1,
               padding: '0.5rem 0.75rem',
               borderRadius: '6px',
-              border: '1px solid #cbd5e1',
+              background: 'var(--admin-bg, #ffffff)',
+              color: 'var(--text-primary, #111814)',
+              border: '1px solid var(--admin-border, #cbd5e1)',
               fontSize: '0.875rem',
             }}
           />
@@ -160,8 +162,8 @@ export default function ActivityLogsPage() {
             style={{
               padding: '0.5rem 1rem',
               borderRadius: '6px',
-              background: '#111814',
-              color: '#fff',
+              background: '#19382c',
+              color: '#ffffff',
               border: 'none',
               fontWeight: 600,
               fontSize: '0.875rem',
@@ -173,7 +175,7 @@ export default function ActivityLogsPage() {
         </form>
       </div>
 
-      <div style={{ background: '#fff', border: '1px solid var(--admin-border, rgba(17,24,20,0.1))', borderRadius: '12px', overflow: 'hidden' }}>
+      <div style={{ background: 'var(--admin-surface, #fff)', border: '1px solid var(--admin-border, rgba(17,24,20,0.1))', borderRadius: '12px', overflow: 'hidden' }}>
         {loading ? (
           <TableSkeleton rows={5} columns={5} label="Memuat log aktivitas..." />
         ) : error ? (
@@ -193,7 +195,7 @@ export default function ActivityLogsPage() {
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.875rem' }}>
               <thead>
-                <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#64748b', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                <tr style={{ background: 'var(--admin-surface-hover, #f8fafc)', borderBottom: '1px solid var(--admin-border, #e2e8f0)', color: 'var(--text-secondary, #64748b)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                   <th style={{ padding: '0.85rem 1rem' }}>Waktu</th>
                   <th style={{ padding: '0.85rem 1rem' }}>Aksi</th>
                   <th style={{ padding: '0.85rem 1rem' }}>Pelaku</th>
@@ -207,8 +209,8 @@ export default function ActivityLogsPage() {
                   const isExpanded = expandedLogId === log.id;
 
                   return (
-                    <tr key={log.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                      <td style={{ padding: '0.85rem 1rem', whiteSpace: 'nowrap', color: '#64748b', fontSize: '0.8125rem' }}>
+                    <tr key={log.id} style={{ borderBottom: '1px solid var(--admin-border, #f1f5f9)' }}>
+                      <td style={{ padding: '0.85rem 1rem', whiteSpace: 'nowrap', color: 'var(--text-secondary, #64748b)', fontSize: '0.8125rem' }}>
                         {formatLogTimestamp(log.createdAt)}
                       </td>
                       <td style={{ padding: '0.85rem 1rem' }}>
@@ -226,30 +228,30 @@ export default function ActivityLogsPage() {
                         >
                           {badge.label}
                         </span>
-                        <div style={{ fontSize: '0.6875rem', color: '#94a3b8', marginTop: '2px', fontFamily: 'monospace' }}>
+                        <div style={{ fontSize: '0.6875rem', color: 'var(--text-tertiary, #94a3b8)', marginTop: '2px', fontFamily: 'monospace' }}>
                           {log.action}
                         </div>
                       </td>
                       <td style={{ padding: '0.85rem 1rem' }}>
                         {log.actorUser ? (
                           <div>
-                            <div style={{ fontWeight: 600, color: '#111814' }}>{log.actorUser.email}</div>
-                            <span style={{ fontSize: '0.6875rem', padding: '1px 5px', borderRadius: '4px', background: '#f1f5f9', color: '#475569' }}>
+                            <div style={{ fontWeight: 600, color: 'var(--text-primary, #111814)' }}>{log.actorUser.email}</div>
+                            <span style={{ fontSize: '0.6875rem', padding: '1px 5px', borderRadius: '4px', background: 'var(--admin-surface-hover, #f1f5f9)', color: 'var(--text-secondary, #475569)' }}>
                               {log.actorUser.role}
                             </span>
                           </div>
                         ) : (
-                          <span style={{ color: '#64748b', fontSize: '0.8125rem' }}>
+                          <span style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.8125rem' }}>
                             {logActorName(log)}
                           </span>
                         )}
                       </td>
                       <td style={{ padding: '0.85rem 1rem' }}>
-                        <div style={{ fontWeight: 500, color: '#334155' }}>
+                        <div style={{ fontWeight: 500, color: 'var(--text-secondary, #334155)' }}>
                           {log.entityType}: <code>{log.entityId.slice(0, 16)}</code>
                         </div>
                         {log.event && (
-                          <div style={{ fontSize: '0.75rem', color: '#0f766e', marginTop: '2px' }}>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--admin-accent-text, #0f766e)', marginTop: '2px' }}>
                             Acara: {log.event.title}
                           </div>
                         )}
@@ -260,8 +262,9 @@ export default function ActivityLogsPage() {
                           style={{
                             padding: '0.25rem 0.5rem',
                             borderRadius: '4px',
-                            border: '1px solid #cbd5e1',
-                            background: '#fff',
+                            border: '1px solid var(--admin-border, #cbd5e1)',
+                            background: 'var(--admin-surface, #fff)',
+                            color: 'var(--text-primary, #111814)',
                             fontSize: '0.75rem',
                             cursor: 'pointer',
                           }}
@@ -273,8 +276,9 @@ export default function ActivityLogsPage() {
                             style={{
                               marginTop: '0.5rem',
                               padding: '0.5rem',
-                              background: '#f8fafc',
-                              border: '1px solid #e2e8f0',
+                              background: 'var(--admin-surface-hover, #f8fafc)',
+                              color: 'var(--text-primary, #111814)',
+                              border: '1px solid var(--admin-border, #e2e8f0)',
                               borderRadius: '6px',
                               textAlign: 'left',
                               fontSize: '0.6875rem',

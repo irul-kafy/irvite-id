@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { UnauthorizedError } from 'studio/components/studio/use-draft-autosave';
 import { callApi } from 'studio/components/studio/use-studio-persistence';
 import { userFacingError } from 'studio/utils/user-facing-error';
+import { fetchAllTemplates } from '../../../../utils/fetch-all-templates';
 import {
   changeDesign,
   studioTemplates,
@@ -52,11 +53,9 @@ export function EventDesignChange({ eventId, view, onChanged }: EventDesignChang
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    fetch('/api/templates?page=1&limit=100', { cache: 'no-store', signal })
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`GET templates answered ${res.status}`);
-        const body = (await res.json()) as { data?: Parameters<typeof studioTemplates>[0] };
-        if (!signal.aborted) setTemplates(studioTemplates(body.data ?? []));
+    fetchAllTemplates<Parameters<typeof studioTemplates>[0][number]>(signal)
+      .then((rows) => {
+        if (!signal.aborted) setTemplates(studioTemplates(rows));
       })
       .catch((error: unknown) => {
         if (signal.aborted) return;

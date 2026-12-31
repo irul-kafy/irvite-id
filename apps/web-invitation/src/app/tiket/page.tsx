@@ -25,6 +25,7 @@ interface ClientAuthSession {
 
 const CATEGORIES = ['Semua', 'Konser Musik', 'Seminar & Edukasi', 'Workshop', 'Standup Comedy'] as const;
 const CITIES = ['Semua Kota', 'Jakarta', 'Bandung', 'Surabaya', 'Bali', 'Yogyakarta'] as const;
+const googleSignInEnabled = Boolean(process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim());
 
 function IconGoogleColor() {
   return (
@@ -2674,7 +2675,9 @@ export default function ClientTicketingPage() {
                       {authUser?.mode === 'guest' ? 'Anda sedang menggunakan Mode Tamu' : 'Ingin semua E-Ticket tersimpan otomatis di akun Anda?'}
                     </div>
                     <div style={{ fontSize: '0.76rem', color: '#4d6a5b' }}>
-                      Masuk dengan Google (Gmail) atau Email agar semua tiket yang Anda beli langsung muncul otomatis tanpa cari kode.
+                      {googleSignInEnabled
+                        ? 'Masuk dengan Google (Gmail) atau Email agar semua tiket yang Anda beli langsung muncul otomatis tanpa cari kode.'
+                        : 'Masuk dengan Email agar semua tiket yang Anda beli langsung muncul otomatis tanpa cari kode.'}
                     </div>
                   </div>
                   <button
@@ -2699,10 +2702,12 @@ export default function ClientTicketingPage() {
                       gap: '0.45rem',
                     }}
                   >
-                    <span style={{ display: 'inline-flex', transform: 'scale(0.75)' }}>
-                      <IconGoogleColor />
-                    </span>
-                    <span>Masuk dengan Google / Email</span>
+                    {googleSignInEnabled && (
+                      <span style={{ display: 'inline-flex', transform: 'scale(0.75)' }}>
+                        <IconGoogleColor />
+                      </span>
+                    )}
+                    <span>{googleSignInEnabled ? 'Masuk dengan Google / Email' : 'Masuk dengan Email'}</span>
                   </button>
                 </div>
               )}
@@ -4260,7 +4265,9 @@ export default function ClientTicketingPage() {
                       : 'Masuk untuk Melihat Riwayat Transaksi Anda'}
                   </div>
                   <p style={{ margin: '0 auto 1.1rem', maxWidth: '460px', fontSize: '0.85rem', color: '#475569' }}>
-                    Masuk dengan akun Google (Gmail) atau Email untuk menyinkronkan semua transaksi pembelian tiket Anda secara otomatis.
+                    {googleSignInEnabled
+                      ? 'Masuk dengan akun Google (Gmail) atau Email untuk menyinkronkan semua transaksi pembelian tiket Anda secara otomatis.'
+                      : 'Masuk dengan Email untuk menyinkronkan semua transaksi pembelian tiket Anda secara otomatis.'}
                   </p>
                   <div style={{ display: 'flex', justifyContent: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
                     {!authUser && (
@@ -4403,35 +4410,37 @@ export default function ClientTicketingPage() {
                   </p>
 
                   <div style={{ display: 'grid', gap: '0.85rem' }}>
-                    {/* 1. Lanjutkan dengan Google */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAuthError(null);
-                        setAuthStep('google');
-                      }}
-                      style={{
-                        width: '100%',
-                        padding: '0.9rem 1.25rem',
-                        borderRadius: '10px',
-                        border: '1px solid #dce3ea',
-                        background: '#ffffff',
-                        color: '#0f172a',
-                        fontSize: '0.95rem',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        display: 'grid',
-                        gridTemplateColumns: '28px 1fr 28px',
-                        alignItems: 'center',
-                        boxShadow: '0 1px 2px rgba(15, 23, 42, 0.03)',
-                      }}
-                    >
-                      <span style={{ display: 'inline-flex', alignItems: 'center' }}>
-                        <IconGoogleColor />
-                      </span>
-                      <span style={{ textAlign: 'center' }}>Lanjutkan dengan Google</span>
-                      <span />
-                    </button>
+                    {/* 1. Lanjutkan dengan Google (hanya saat aktif) */}
+                    {googleSignInEnabled && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAuthError(null);
+                          setAuthStep('google');
+                        }}
+                        style={{
+                          width: '100%',
+                          padding: '0.9rem 1.25rem',
+                          borderRadius: '10px',
+                          border: '1px solid #dce3ea',
+                          background: '#ffffff',
+                          color: '#0f172a',
+                          fontSize: '0.95rem',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          display: 'grid',
+                          gridTemplateColumns: '28px 1fr 28px',
+                          alignItems: 'center',
+                          boxShadow: '0 1px 2px rgba(15, 23, 42, 0.03)',
+                        }}
+                      >
+                        <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+                          <IconGoogleColor />
+                        </span>
+                        <span style={{ textAlign: 'center' }}>Lanjutkan dengan Google</span>
+                        <span />
+                      </button>
+                    )}
 
                     {/* 2. Lanjutkan dengan Email */}
                     <button

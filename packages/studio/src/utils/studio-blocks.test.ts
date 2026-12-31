@@ -846,3 +846,49 @@ test('D3 validateBlocks: interaction on a menu or toggle is refused, a music act
   assert.ok(validateBlocks(flow(btn({ action: 'music' }))).includes('Mode musik pada elemen "Tombol" belum dipilih'));
   assert.ok(validateBlocks({ ...flow(btn({ action: 'music', musicMode: 'play' })), renderRevision: 1 }).includes('Aksi musik pada elemen "Tombol" hanya untuk template revisi 2'));
 });
+
+test('isDesignMostlyEmpty warns on empty blocks, cover-only blocks, or no enabled legacy sections', async () => {
+  const { isDesignMostlyEmpty } = await import('./studio-blocks');
+  const emptyCfg = base();
+  assert.strictEqual(isDesignMostlyEmpty(emptyCfg), true);
+
+  const coverOnly: TemplateConfigV1 = {
+    ...emptyCfg,
+    blocks: [
+      { ...emptyCfg.blocks![0], elements: [el('c1')] },
+      { ...emptyCfg.blocks![1], elements: [] },
+    ],
+  };
+  assert.strictEqual(isDesignMostlyEmpty(coverOnly), true);
+
+  const withHiddenBody: TemplateConfigV1 = {
+    ...emptyCfg,
+    blocks: [
+      { ...emptyCfg.blocks![0], elements: [el('c1')] },
+      { ...emptyCfg.blocks![1], hidden: true, elements: [el('b1')] },
+    ],
+  };
+  assert.strictEqual(isDesignMostlyEmpty(withHiddenBody), true);
+
+  const withBodyEl: TemplateConfigV1 = {
+    ...emptyCfg,
+    blocks: [
+      emptyCfg.blocks![0],
+      { ...emptyCfg.blocks![1], elements: [el('b1')] },
+    ],
+  };
+  assert.strictEqual(isDesignMostlyEmpty(withBodyEl), false);
+
+  const legacyEmpty: TemplateConfigV1 = {
+    ...emptyCfg,
+    layoutMode: 'legacy',
+    sections: [{ id: 'hero', enabled: false, order: 0, variant: 'default' }],
+  };
+  assert.strictEqual(isDesignMostlyEmpty(legacyEmpty), true);
+
+  const legacyFilled: TemplateConfigV1 = {
+    ...legacyEmpty,
+    sections: [{ id: 'hero', enabled: true, order: 0, variant: 'default' }],
+  };
+  assert.strictEqual(isDesignMostlyEmpty(legacyFilled), false);
+});
