@@ -24,20 +24,22 @@ const LockIcon = () => (
 );
 
 /**
- * 6-card hub matching contoh-desain-portal.html (4-tamu.png).
- * Tahap 1 omits Hadiah card, menu makanan, scanner UI, and demo-only toggles.
+ * 7-card hub matching contoh-desain-portal.html (4-tamu.png).
+ * Tahap 5.2 enabled Meja & menu; Tahap 5.3 adds Hadiah (catatan pribadi).
  */
 export function GuestsHub({
   event,
   guests,
   wishes,
   mealOptions = [],
+  giftNotesCount = 0,
   onOpen,
 }: {
   event: PortalEvent;
   guests: PortalGuestItem[];
   wishes: PortalWishItem[];
   mealOptions?: string[];
+  giftNotesCount?: number;
   onOpen: (section: GuestSection) => void;
 }) {
   const yesCount = guests.filter((g) => g.invitation?.status === 'RSVP_YES').length;
@@ -211,6 +213,26 @@ export function GuestsHub({
             {wishes[0]?.message
               ? `“${wishes[0].message.slice(0, 56)}${wishes[0].message.length > 56 ? '…' : ''}”`
               : '“Semoga selalu rukun dan saling menjaga.”'}
+          </div>
+        </button>
+
+        <button
+          type="button"
+          className="prt-h prt-h--hadiah"
+          onClick={() => onOpen('hadiah')}
+        >
+          <span className="prt-ht">
+            <small>Hadiah</small>
+            <b>Catat kiriman hadiah dari tamu</b>
+            <em>
+              {giftNotesCount} catatan
+              <Chevron />
+            </em>
+          </span>
+          <div className="prt-v prt-v5" aria-hidden="true">
+            <small>Catatan pribadi</small>
+            <b>Transfer, tunai, atau kado</b>
+            <i>{giftNotesCount > 0 ? `${giftNotesCount} dicatat` : 'Dicatat'}</i>
           </div>
         </button>
 
