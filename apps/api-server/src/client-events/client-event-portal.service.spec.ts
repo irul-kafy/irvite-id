@@ -132,7 +132,7 @@ describe('the portal of one invitation', () => {
       .mockResolvedValueOnce(7)
       .mockResolvedValueOnce(2)
       .mockResolvedValueOnce(5);
-    prisma.guest.count.mockResolvedValue(12);
+    prisma.guest.count.mockResolvedValueOnce(12).mockResolvedValueOnce(0);
     prisma.wish.count.mockResolvedValue(3);
     const portal = await get();
     expect(portal.stats).toEqual({
@@ -150,6 +150,36 @@ describe('the portal of one invitation', () => {
       desain: true,
       tamu: true,
       aktivasi: false,
+    });
+  });
+
+  it('includes group member RSVP counts without double-counting unanswered', async () => {
+    const withGroup = {
+      ...prisma,
+      guestGroupMember: {
+        findMany: jest.fn().mockResolvedValue([
+          { response: 'YES' },
+          { response: 'YES' },
+          { response: 'NO' },
+        ]),
+      },
+    };
+    const svc = new ClientEventPortalService(withGroup as never);
+    counts.count
+      .mockResolvedValueOnce(4)
+      .mockResolvedValueOnce(1)
+      .mockResolvedValueOnce(2);
+    prisma.guest.count.mockResolvedValueOnce(10).mockResolvedValueOnce(1);
+    prisma.wish.count.mockResolvedValue(2);
+    const portal = await svc.get('client-1', 'ev-1');
+    expect(portal.stats).toEqual({
+      guests: 10,
+      yes: 6,
+      no: 2,
+      unanswered: 4,
+      wishes: 2,
+      attended: 2,
+      giftNotes: 0,
     });
   });
 

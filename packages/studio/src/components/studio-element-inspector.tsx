@@ -30,6 +30,7 @@ import {
 import { EnterEffectPicker, LoopAnimationPicker } from './studio/motion-preview';
 import { TextStyleFields } from './studio/text-style-fields';
 import { WidgetStyleFields } from './studio/widget-style-fields';
+import type { StudioFontMap } from '../utils/studio-fonts';
 import { FontPicker } from './studio/font-picker';
 import { isStyleableWidget } from '../utils/widget-style';
 import { fontSizeRange } from '../utils/text-style';
@@ -139,6 +140,8 @@ interface ElementTabBodyProps {
   elementStillExists?: () => boolean;
   /** Whole config (blocks studio): enables the Gerak "Interaksi" section. */
   config?: TemplateConfigV1;
+  /** Per-app font map loaded via next/font in the hosting app. */
+  fontMap?: StudioFontMap;
 }
 
 const PHOTO_SHAPES: ReadonlyArray<{ id: NonNullable<CanvasElement['frameShape']>; label: string }> = [
@@ -250,7 +253,7 @@ export function PhotoStyleFields({
 }
 
 /** Isi / Gaya / Gerak fields of the blocks studio element inspector. */
-export function ElementTabBody({ element, tab, onPatch, images = [], videos = [], uploading = false, onUploadImage, onPhotoReplaced, photoNaturalSize = null, elementStillExists, config, layoutLocked = false }: ElementTabBodyProps) {
+export function ElementTabBody({ element, tab, onPatch, images = [], videos = [], uploading = false, onUploadImage, onPhotoReplaced, photoNaturalSize = null, elementStillExists, config, fontMap, layoutLocked = false }: ElementTabBodyProps) {
   // Revision 2 blocks templates edit clicks in the "Interaksi" section; older ones keep the legacy select.
   const interactionsEditable = config?.renderRevision === 2;
   // "Gaya widget" (Fase E2) replaces the generic text colour on data widgets of revision 2 templates.
@@ -459,7 +462,7 @@ export function ElementTabBody({ element, tab, onPatch, images = [], videos = []
               <GalleryFields element={element} part="gaya" onPatch={onPatch} />
             )}
             {widgetStyleEditable && config && (
-              <WidgetStyleFields element={element} theme={config.theme} onPatch={onPatch} />
+              <WidgetStyleFields element={element} theme={config.theme} fontMap={fontMap} onPatch={onPatch} />
             )}
             {(element.kind === 'text' || element.kind === 'button') && (
               <>
@@ -470,6 +473,7 @@ export function ElementTabBody({ element, tab, onPatch, images = [], videos = []
                     label="Font"
                     value={element.fontFamily ?? 'body'}
                     allowThemeRoles
+                    fontMap={fontMap}
                     onChange={(val) =>
                       onPatch({
                         fontFamily: val as CanvasElement['fontFamily'],
@@ -933,6 +937,8 @@ interface BlocksElementInspectorProps {
   layoutLocked?: boolean;
   /** Whole config: the "Interaksi" section needs the block list and render revision. */
   config?: TemplateConfigV1;
+  /** Per-app font map loaded via next/font in the hosting app. */
+  fontMap?: StudioFontMap;
 }
 
 /** Natural size of the asset behind `order`, read once per blob; null while unknown or for Otomatis. */
@@ -963,7 +969,7 @@ function useAssetNaturalSize(images: readonly StudioImageAsset[], order: number 
 }
 
 /** Right inspector of the blocks studio for the selected element. */
-export function BlocksElementInspector({ block, blockLabel, element, tab, onTabChange, dispatch, images, videos, uploading, onUploadImage, onPhotoReplaced, elementExists, layoutLocked = false, config }: BlocksElementInspectorProps) {
+export function BlocksElementInspector({ block, blockLabel, element, tab, onTabChange, dispatch, images, videos, uploading, onUploadImage, onPhotoReplaced, elementExists, layoutLocked = false, config, fontMap }: BlocksElementInspectorProps) {
   const photoNaturalSize = useAssetNaturalSize(images, element.kind === 'photoFrame' ? element.imageAssetOrder : undefined);
   const kindLabel = ELEMENT_KIND_LABELS[element.kind] ?? element.kind;
   const bound = element.kind === 'text' && element.bindingKey && element.bindingKey !== 'none';
@@ -1004,6 +1010,7 @@ export function BlocksElementInspector({ block, blockLabel, element, tab, onTabC
             onPhotoReplaced={onPhotoReplaced}
             photoNaturalSize={photoNaturalSize}
             config={config}
+            fontMap={fontMap}
             layoutLocked={layoutLocked}
             elementStillExists={elementExists ? () => elementExists(block.id, element.id) : undefined}
             onPatch={(patch, mergeKey) =>

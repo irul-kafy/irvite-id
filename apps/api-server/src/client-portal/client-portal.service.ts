@@ -37,10 +37,7 @@ import {
   summarizeGiftNoteRows,
 } from './gift-notes';
 import { normalizeGuestMessageTemplate } from './message-template';
-import {
-  normalizeGuestKind,
-  summarizeGroupMembers,
-} from './group-guests';
+import { normalizeGuestKind, summarizeGroupMembers } from './group-guests';
 
 export const MAX_PORTAL_GUESTS_PER_EVENT = 2000;
 export const MAX_PORTAL_PAX_PER_GUEST = 20;
@@ -400,7 +397,10 @@ export class ClientPortalService {
       const isWalkIn = Boolean(g.isWalkIn);
       if (!isWalkIn) {
         if (isGroup) {
-          rsvpYesPax += summarizeGroupMembers(groupMembers).yesPax;
+          const groupSummary = summarizeGroupMembers(groupMembers);
+          rsvpYesCount += groupSummary.yesCount;
+          rsvpNoCount += groupSummary.noCount;
+          rsvpYesPax += groupSummary.yesPax;
         } else if (inv?.status === InvitationStatus.RSVP_YES) {
           rsvpYesCount++;
           rsvpYesPax += inv.rsvpPax || g.maxPax;
@@ -419,7 +419,7 @@ export class ClientPortalService {
       return {
         id: g.id,
         name: g.name,
-        kind: (isGroup ? 'GROUP' : 'PERSONAL') as 'PERSONAL' | 'GROUP',
+        kind: isGroup ? 'GROUP' : 'PERSONAL',
         groupMembers,
         category: g.category || 'REGULAR',
         phoneNumber: g.phoneNumber,
@@ -733,9 +733,7 @@ export class ClientPortalService {
     return {
       id: guest.id,
       name: guest.name,
-      kind: (guest.kind === 'GROUP' ? 'GROUP' : 'PERSONAL') as
-        | 'PERSONAL'
-        | 'GROUP',
+      kind: guest.kind === 'GROUP' ? 'GROUP' : 'PERSONAL',
       groupMembers: [],
       category: guest.category,
       phoneNumber: guest.phoneNumber,
@@ -777,7 +775,11 @@ export class ClientPortalService {
 
     const existing = await this.prisma.guest.findFirst({
       where: { id: guestId, eventId },
-      include: {
+      select: {
+        id: true,
+        kind: true,
+        category: true,
+        isWalkIn: true,
         invitation: {
           select: { id: true },
         },
@@ -803,7 +805,7 @@ export class ClientPortalService {
       data.customGreeting = dto.customGreeting?.trim() || null;
     if (dto.tableNumber !== undefined)
       data.tableNumber = dto.tableNumber?.trim() || null;
-    if (dto.mealChoice !== undefined) {
+    if (dto.mealChoice !== undefined && existing.kind !== 'GROUP') {
       const mealOptions = parseStoredMealOptions(event.mealOptions);
       const validatedMealChoice = validateMealChoice(
         dto.mealChoice,
@@ -908,6 +910,7 @@ export class ClientPortalService {
     return {
       id: updated.id,
       name: updated.name,
+      kind: existing.kind === 'GROUP' ? 'GROUP' : 'PERSONAL',
       category: updated.category,
       phoneNumber: updated.phoneNumber,
       email: updated.email,
@@ -987,6 +990,14 @@ export class ClientPortalService {
   ) {
     const { event } = await this.validateAccess(eventId, access);
     this.assertEventWritable(event);
+
+    const guest = await this.prisma.guest.findFirst({
+      where: { id: guestId, eventId },
+      select: { id: true },
+    });
+    if (!guest) {
+      throw new NotFoundException('Tamu tidak ditemukan.');
+    }
 
     let invitation = await this.prisma.invitation.findFirst({
       where: { guestId, eventId },

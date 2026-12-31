@@ -310,7 +310,7 @@ export function CreateInvitationForm({
             <>
               <div className="pub-rak-phone pub-bua__phone pub-bua__phone--blank">
                 <span>Kanvas kosong Studio</span>
-                <small>Bebas susun teks, foto, warna, &amp; gerak di laptop.</small>
+                <small>Bebas susun teks, foto, warna, &amp; gerak di HP atau laptop.</small>
               </div>
               <p>Studio IRVITE</p>
             </>

@@ -26,6 +26,7 @@ import {
   CLIENT_DRAFT_NOTE,
   eventScope,
   isActivated,
+  isReadOnly,
 } from './event-access';
 import { notFound, ownerMediaSrc } from './owned-event';
 import {
@@ -632,6 +633,8 @@ export class EventsService {
         id: true,
         title: true,
         status: true,
+        eventDate: true,
+        activeUntil: true,
         familyScannerEnabled: true,
       },
     });
@@ -643,6 +646,16 @@ export class EventsService {
     if (enabled && existingEvent.status === EVENT_STATUS.ARCHIVED) {
       throw new BadRequestException(
         'Scanner keluarga tidak dapat dibuka untuk acara yang sudah diarsipkan.',
+      );
+    }
+    if (enabled && existingEvent.status !== EVENT_STATUS.PUBLISHED) {
+      throw new BadRequestException(
+        'Scanner keluarga hanya dapat dibuka untuk acara yang sudah tayang.',
+      );
+    }
+    if (enabled && isReadOnly(existingEvent)) {
+      throw new BadRequestException(
+        'Scanner keluarga tidak dapat dibuka karena masa aktif acara telah berakhir.',
       );
     }
 
@@ -1440,7 +1453,11 @@ export class EventsService {
 
     await this.prisma.event.update({
       where: { id },
-      data: { status: EVENT_STATUS.ARCHIVED },
+      data: {
+        status: EVENT_STATUS.ARCHIVED,
+        familyScannerEnabled: false,
+        familyScannerClosedAt: new Date(),
+      },
     });
 
     return { success: true, message: 'Event archived successfully' };
@@ -1466,7 +1483,10 @@ export class EventsService {
 
     const restoredEvent = await this.prisma.event.update({
       where: { id },
-      data: { status: EVENT_STATUS.DRAFT },
+      data: {
+        status: EVENT_STATUS.DRAFT,
+        familyScannerEnabled: false,
+      },
       select: this.selectSafeEvent(),
     });
 

@@ -158,28 +158,58 @@ export class ClientEventPortalService {
 
   /** Walk-ins never had an invitation to answer, so they only count as present. */
   private async countAnswers(eventId: string) {
-    const invited = { eventId, guest: { isWalkIn: false } };
-    const [yes, no, attended, guests, wishes, giftNotes] = await Promise.all([
+    const invitedPersonal = {
+      eventId,
+      guest: { isWalkIn: false, kind: { not: 'GROUP' } },
+    };
+    const [
+      personalYes,
+      personalNo,
+      attended,
+      guests,
+      groupGuestsCount,
+      groupMembers,
+      wishes,
+      giftNotes,
+    ] = await Promise.all([
       this.prisma.invitation.count({
-        where: { ...invited, status: InvitationStatus.RSVP_YES },
+        where: { ...invitedPersonal, status: InvitationStatus.RSVP_YES },
       }),
       this.prisma.invitation.count({
-        where: { ...invited, status: InvitationStatus.RSVP_NO },
+        where: { ...invitedPersonal, status: InvitationStatus.RSVP_NO },
       }),
       this.prisma.invitation.count({
         where: { eventId, attendances: { some: {} } },
       }),
       this.prisma.guest.count({ where: { eventId, isWalkIn: false } }),
+      this.prisma.guest.count({
+        where: { eventId, isWalkIn: false, kind: 'GROUP' },
+      }),
+      this.prisma.guestGroupMember
+        ? this.prisma.guestGroupMember
+            .findMany({
+              where: { eventId, guest: { isWalkIn: false, kind: 'GROUP' } },
+              select: { response: true },
+            })
+            .catch(() => [] as Array<{ response: string }>)
+        : Promise.resolve([] as Array<{ response: string }>),
       this.prisma.wish.count({ where: { eventId, hiddenAt: null } }),
       this.prisma.giftNote
         ? this.prisma.giftNote.count({ where: { eventId } }).catch(() => 0)
         : Promise.resolve(0),
     ]);
+    let groupYes = 0;
+    let groupNo = 0;
+    for (const member of groupMembers) {
+      if (member.response === 'YES') groupYes += 1;
+      else if (member.response === 'NO') groupNo += 1;
+    }
+    const personalGuests = Math.max(0, guests - groupGuestsCount);
     return {
       guests,
-      yes,
-      no,
-      unanswered: guests - yes - no,
+      yes: personalYes + groupYes,
+      no: personalNo + groupNo,
+      unanswered: Math.max(0, personalGuests - personalYes - personalNo),
       wishes,
       attended,
       giftNotes,

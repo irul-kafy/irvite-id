@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { generateGroupInvitationShareMessage } from '@/utils/whatsapp-share';
 import { portalEvent, portalOrder } from '../portal-fixture';
 import { GiftsSection } from './gifts-section';
 import { GroupLinkSection } from './group-link-section';
@@ -609,5 +610,97 @@ describe('Guests UI sections (Tahap 1.6 & 5.2 & 5.3)', () => {
       }),
     );
     assert.doesNotMatch(groupReadOnly, /\+ Buat link grup|>Hapus</);
+  });
+
+  it('audit fixes: family scanner badge, group meal summary, group filter, and clean group WA URL', () => {
+    const familyHubHtml = renderToStaticMarkup(
+      createElement(GuestsHub, {
+        event: portalEvent({ isActivated: true, familyScannerEnabled: true, readOnly: false }),
+        guests: [
+          makeGuest({
+            id: 'grp-1',
+            name: 'Grup Kantor',
+            kind: 'GROUP',
+            groupMembers: [
+              {
+                id: 'm-1',
+                guestId: 'grp-1',
+                memberName: 'Rina',
+                response: 'YES',
+                pax: 2,
+                mealChoice: 'Paket Ayam',
+                notes: null,
+                createdAt: '2026-12-30T10:00:00.000Z',
+                updatedAt: '2026-12-30T10:00:00.000Z',
+              },
+              {
+                id: 'm-2',
+                guestId: 'grp-1',
+                memberName: 'Bima',
+                response: 'YES',
+                pax: 1,
+                mealChoice: null,
+                notes: null,
+                createdAt: '2026-12-30T10:05:00.000Z',
+                updatedAt: '2026-12-30T10:05:00.000Z',
+              },
+            ],
+          }),
+        ],
+        wishes: [],
+        onOpen: () => {},
+      }),
+    );
+    assert.match(familyHubHtml, /Scanner keluarga aktif/);
+    assert.doesNotMatch(familyHubHtml, /Belum aktif/);
+    assert.match(familyHubHtml, /2 akan hadir/);
+
+    const groupGuest = makeGuest({
+      id: 'grp-2',
+      name: 'Alumni SMA',
+      kind: 'GROUP',
+      groupMembers: [
+        {
+          id: 'm-1',
+          guestId: 'grp-2',
+          memberName: 'Siti',
+          response: 'YES',
+          pax: 2,
+          mealChoice: 'Daging',
+          notes: null,
+          createdAt: '2026-12-30T10:00:00.000Z',
+          updatedAt: '2026-12-30T10:00:00.000Z',
+        },
+        {
+          id: 'm-2',
+          guestId: 'grp-2',
+          memberName: 'Tono',
+          response: 'YES',
+          pax: 1,
+          mealChoice: null,
+          notes: null,
+          createdAt: '2026-12-30T10:00:00.000Z',
+          updatedAt: '2026-12-30T10:00:00.000Z',
+        },
+      ],
+    });
+    const meals = summarizeMealChoices([groupGuest], ['Ayam', 'Daging']);
+    assert.equal(meals.totalSelectedPax, 2);
+    assert.equal(meals.totalSelectedGuests, 1);
+    assert.equal(meals.unselectedAttendingPax, 1);
+    assert.equal(meals.groups.find((g) => g.option === 'Daging')?.guests[0].name, 'Siti (Alumni SMA)');
+
+    assert.equal(filterGuests([groupGuest], '', 'hadir').length, 1);
+    assert.equal(filterGuests([groupGuest], '', 'menunggu').length, 0);
+    assert.equal(filterGuests([groupGuest], 'siti', 'semua').length, 1);
+
+    const waMsg = generateGroupInvitationShareMessage(
+      'Alumni SMA',
+      'Rina & Bagas',
+      'https://irvite.id/i/abc123',
+      'formal',
+    );
+    assert.ok(waMsg.includes('https://irvite.id/i/abc123'));
+    assert.ok(!waMsg.includes('?to='));
   });
 });

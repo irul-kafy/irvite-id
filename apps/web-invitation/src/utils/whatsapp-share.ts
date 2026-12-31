@@ -358,6 +358,78 @@ export function generatePublicBroadcastMessage(
 }
 
 /**
+ * Builds a broadcast message using a pre-addressed URL (such as /i/<code>
+ * for a group RSVP link) verbatim without appending a redundant ?to= parameter.
+ */
+export function generateGroupInvitationShareMessage(
+  recipientLabel: string | null | undefined,
+  eventTitle: string,
+  invitationUrl: string,
+  tone: PublicBroadcastTone = 'formal',
+): string {
+  const targetUrl = invitationUrl.trim();
+  const displayRecipient =
+    recipientLabel && recipientLabel.trim()
+      ? recipientLabel.trim().slice(0, 60)
+      : 'Bapak/Ibu/Saudara/i & Sahabat Terkasih';
+
+  switch (tone) {
+    case 'casual':
+      return [
+        `Halo teman-teman ${displayRecipient}!`,
+        '',
+        `Dengan penuh kebahagiaan, kami mau berbagi kabar baik dan mengundang ${displayRecipient} ke hari spesial kami: ${eventTitle}.`,
+        '',
+        'Info lengkap lokasi & jadwal acara bisa langsung dibuka di sini ya:',
+        targetUrl,
+        '',
+        'Ditunggu kehadiran & doa restunya ya! Terima kasih banyak.',
+      ].join('\n');
+
+    case 'social':
+      return [
+        `Hai ${displayRecipient}!`,
+        '',
+        `Sebuah babak baru segera dimulai — kami dengan senang hati mengundang ${displayRecipient} untuk ikut merayakan ${eventTitle}.`,
+        '',
+        'Yuk lihat detail lengkap undangan digital kami di link berikut:',
+        targetUrl,
+        '',
+        'Terima kasih atas dukungan, perhatian, dan doa baiknya!',
+      ].join('\n');
+
+    case 'islamic':
+      return [
+        "Assalamu'alaikum Warahmatullahi Wabarakatuh",
+        '',
+        `Kepada Yth. ${displayRecipient},`,
+        `Dengan memohon rahmat dan ridho Allah SWT, kami bermaksud mengundang ${displayRecipient} untuk hadir dan memberikan doa restu pada acara kami: ${eventTitle}.`,
+        '',
+        'Tautan undangan digital resmi dapat diakses melalui link berikut:',
+        targetUrl,
+        '',
+        'Merupakan suatu kehormatan dan kebahagiaan bagi kami atas kehadiran serta doa restunya.',
+        "Wassalamu'alaikum Warahmatullahi Wabarakatuh.",
+      ].join('\n');
+
+    case 'formal':
+    default:
+      return [
+        `Kepada Yth. ${displayRecipient},`,
+        '',
+        `Tanpa mengurangi rasa hormat, kami bermaksud mengundang ${displayRecipient} untuk berbagi sukacita serta doa restu di hari bahagia kami: ${eventTitle}.`,
+        '',
+        'Informasi lengkap jadwal & lokasi acara dapat diakses melalui tautan undangan berikut:',
+        targetUrl,
+        '',
+        'Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila berkenan hadir dan memberikan doa restu.',
+        '',
+        'Terima kasih.',
+      ].join('\n');
+  }
+}
+
+/**
  * Builds a WhatsApp share URL specifically tailored for sharing a public invitation link
  * to a WhatsApp Group, Community, or Social Media audience.
  */

@@ -45,7 +45,11 @@ export function TablesSection({
   const [mealAssignBusy, setMealAssignBusy] = useState(false);
   const [copiedRecap, setCopiedRecap] = useState(false);
 
-  const tables = useMemo(() => groupGuestsByTable(guests), [guests]);
+  const personalGuests = useMemo(
+    () => guests.filter((g) => g.kind !== 'GROUP'),
+    [guests],
+  );
+  const tables = useMemo(() => groupGuestsByTable(personalGuests), [personalGuests]);
   const totalSeatedPax = tables.reduce((s, t) => s + t.expectedPax, 0);
   const mealSummary = useMemo(
     () => summarizeMealChoices(guests, mealOptions),
@@ -188,7 +192,7 @@ export function TablesSection({
         </div>
       )}
 
-      {!event.readOnly && guests.length > 0 ? (
+      {!event.readOnly && personalGuests.length > 0 ? (
         <form className="prt-guest-form" onSubmit={(e) => void assign(e)} style={{ marginTop: '1.5rem' }}>
           <h3>Atur nomor meja tamu</h3>
           <div className="prt-guest-form__grid">
@@ -199,12 +203,12 @@ export function TablesSection({
                 onChange={(e) => {
                   const id = e.target.value;
                   setSelectedGuestId(id);
-                  const found = guests.find((g) => g.id === id);
+                  const found = personalGuests.find((g) => g.id === id);
                   setTableInput(found?.tableNumber ?? '');
                 }}
               >
                 <option value="">Pilih tamu…</option>
-                {guests.map((g) => (
+                {personalGuests.map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.name} {g.tableNumber ? `(Meja ${g.tableNumber})` : ''}
                   </option>
@@ -355,7 +359,7 @@ export function TablesSection({
         </>
       )}
 
-      {!event.readOnly && guests.length > 0 && mealOptions.length > 0 ? (
+      {!event.readOnly && personalGuests.length > 0 && mealOptions.length > 0 ? (
         <form
           className="prt-guest-form"
           onSubmit={(e) => void assignMeal(e)}
@@ -370,13 +374,13 @@ export function TablesSection({
                 onChange={(e) => {
                   const id = e.target.value;
                   setMealGuestId(id);
-                  const found = guests.find((g) => g.id === id);
+                  const found = personalGuests.find((g) => g.id === id);
                   const current = found?.invitation?.mealChoice ?? '';
                   setMealInput(mealOptions.includes(current) ? current : '');
                 }}
               >
                 <option value="">Pilih tamu…</option>
-                {guests.map((g) => (
+                {personalGuests.map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.name}
                     {g.invitation?.mealChoice ? ` (${g.invitation.mealChoice})` : ''}

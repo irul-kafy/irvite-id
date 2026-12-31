@@ -808,7 +808,7 @@ export function StudioShell({
   const inspectorVisible = useMediaQuery(INSPECTOR_MIN_WIDTH_QUERY);
   // Only an explicitly selected block, with its inspector visible on Latar, takes a photo as background.
   const pickForBackground =
-    (inspectorVisible || (isMobile && railTab === 'aset')) &&
+    inspectorVisible &&
     rightTab === 'inspector' &&
     selectedBlock !== null &&
     !selectedElement &&
@@ -1092,6 +1092,7 @@ export function StudioShell({
         onPhotoReplaced={() => persistence.showToast('Foto diganti.')}
         layoutLocked={layoutLocked}
         config={snapshot.config}
+        fontMap={fontMap}
         elementExists={(blockId, elementId) =>
           Boolean(configRef.current.blocks?.find((b) => b.id === blockId)?.elements.some((e) => e.id === elementId))
         }

@@ -550,6 +550,7 @@ describe('ClientPortalService', () => {
 
     it('sets WhatsApp status to SENT and toggles properly', async () => {
       prisma.event.findUnique.mockResolvedValue(mockEvent);
+      prisma.guest.findFirst.mockResolvedValue({ id: 'g-1' });
       prisma.invitation.findFirst.mockResolvedValue({
         id: 'inv-1',
         status: InvitationStatus.PENDING,
@@ -567,6 +568,21 @@ describe('ClientPortalService', () => {
       );
       expect(res.isWaSent).toBe(true);
       expect(res.status).toBe(InvitationStatus.SENT);
+    });
+
+    it('rejects setGuestWaStatus when guestId does not belong to eventId (prevents cross-tenant IDOR)', async () => {
+      prisma.event.findUnique.mockResolvedValue(mockEvent);
+      prisma.guest.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.setGuestWaStatus(
+          mockEvent.id,
+          'guest-from-other-event',
+          storedClientKey,
+          true,
+        ),
+      ).rejects.toThrow(NotFoundException);
+      expect(prisma.invitation.create).not.toHaveBeenCalled();
     });
 
     it('deletes wish successfully via portal key', async () => {
@@ -1630,6 +1646,8 @@ describe('ClientPortalService', () => {
       const data = await service.getPortalData(ownedEvent.id, owner);
       expect(data.guests[0].kind).toBe('GROUP');
       expect(data.guests[0].groupMembers).toHaveLength(2);
+      expect(data.stats.rsvpYesCount).toBe(1);
+      expect(data.stats.rsvpNoCount).toBe(1);
       expect(data.stats.rsvpYesPax).toBe(2);
     });
 

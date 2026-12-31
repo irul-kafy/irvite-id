@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import {
   buildPublicCustomInvitationUrl,
   buildPublicGroupWhatsAppShareUrl,
+  generateGroupInvitationShareMessage,
   generatePublicBroadcastMessage,
   type PublicBroadcastTone,
 } from '@/utils/whatsapp-share';
@@ -264,7 +265,9 @@ export function GroupLinkSection({
             const summary = summarizeGroupMembers(members);
             const code = g.invitation?.uniqueCode;
             const grpUrl = code ? `${origin}/i/${code}` : baseUrl;
-            const waText = generatePublicBroadcastMessage(g.name, event.title, grpUrl, tone);
+            const waText = code
+              ? generateGroupInvitationShareMessage(g.name, event.title, grpUrl, tone)
+              : generatePublicBroadcastMessage(g.name, event.title, grpUrl, tone);
             const grpWaUrl = `https://wa.me/?text=${encodeURIComponent(waText)}`;
             return (
               <article key={g.id} className="prt-group-card">

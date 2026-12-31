@@ -10,6 +10,7 @@ interface PreviewRow {
   phoneNumber?: string | null;
   email?: string | null;
   maxPax?: number;
+  tableNumber?: string | null;
   status: string;
   isDuplicate?: boolean;
   reasons?: string[];
@@ -63,14 +64,21 @@ export function GuestImportSection({
 
   const confirm = async () => {
     if (!preview) return;
-    const rows = preview.rows.map((r) => ({
-      sourceRow: r.sourceRow,
-      name: r.name,
-      category: r.category,
-      phoneNumber: r.phoneNumber ?? undefined,
-      email: r.email ?? undefined,
-      maxPax: r.maxPax,
-    }));
+    const rows = preview.rows
+      .filter((r) => r.status === 'VALID')
+      .map((r) => ({
+        sourceRow: r.sourceRow,
+        name: r.name,
+        category: r.category,
+        phoneNumber: r.phoneNumber ?? undefined,
+        email: r.email ?? undefined,
+        maxPax: r.maxPax,
+        ...(r.tableNumber ? { tableNumber: r.tableNumber } : {}),
+      }));
+    if (rows.length === 0) {
+      setError('Tidak ada baris valid untuk diimpor.');
+      return;
+    }
     setBusy('Menyimpan tamu…');
     setError(null);
     const answer = await sendToPortal<{ importedCount: number; skippedDuplicateCount: number }>(
