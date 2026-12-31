@@ -162,8 +162,8 @@ export default function ActivityLogsPage() {
             style={{
               padding: '0.5rem 1rem',
               borderRadius: '6px',
-              background: 'var(--admin-brand, #111814)',
-              color: 'var(--admin-surface, #fff)',
+              background: '#19382c',
+              color: '#ffffff',
               border: 'none',
               fontWeight: 600,
               fontSize: '0.875rem',

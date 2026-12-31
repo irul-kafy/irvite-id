@@ -75,13 +75,13 @@ async function networkFirst(event) {
   const { request } = event;
   const network = fetch(request).then((response) => {
     const copy = cloneIfCacheable(response);
-    if (copy) {
-      event.waitUntil(saveCopy(request, copy).catch(() => {}));
-    }
-    return response;
+    const save = copy ? saveCopy(request, copy).catch(() => {}) : Promise.resolve();
+    return { response, save };
   });
+  event.waitUntil(network.then(({ save }) => save).catch(() => {}));
+  const responsePromise = network.then(({ response }) => response);
   // Prevent unhandled rejection if the slow-cache fallback resolves first and fetch later fails.
-  network.catch(() => {});
+  responsePromise.catch(() => {});
 
   let timer;
   const slow = new Promise((resolve) => {
@@ -89,7 +89,7 @@ async function networkFirst(event) {
   }).then(() => caches.match(request));
 
   try {
-    return (await Promise.race([network, slow])) || (await network);
+    return (await Promise.race([responsePromise, slow])) || (await responsePromise);
   } catch (error) {
     const saved = await savedCopy(request);
     if (saved) return saved;

@@ -24,5 +24,5 @@ test('admin navigation has loading fallbacks and catalog requests have a deadlin
   const catalog = readFileSync(path.join(__dirname, 'page.tsx'), 'utf8');
   assert.ok(catalog.includes('AbortSignal.timeout(15000)'));
   assert.ok(catalog.includes('controller.abort()'));
-  assert.ok(catalog.includes('if (!res.ok) throw new Error'));
+  assert.ok(catalog.includes('if (!allTemplates) throw new Error'));
 });
