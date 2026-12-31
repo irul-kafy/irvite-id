@@ -3,6 +3,7 @@ import {
   IsArray,
   IsBoolean,
   IsEmail,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -93,4 +94,66 @@ export class UpdateMealOptionsDto {
 export class SetPortalWaStatusDto {
   @IsBoolean()
   isSent: boolean;
+}
+
+export class CreateGiftNoteDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(120)
+  senderName: string;
+
+  @IsIn(['TRANSFER', 'CASH', 'ITEM'])
+  kind: 'TRANSFER' | 'CASH' | 'ITEM';
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(2_000_000_000)
+  amount?: number | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  itemName?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  notes?: string | null;
+
+  @IsOptional()
+  @IsBoolean()
+  thanked?: boolean;
+}
+
+export class UpdateGiftNoteDto {
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(120)
+  senderName?: string;
+
+  @IsOptional()
+  @IsIn(['TRANSFER', 'CASH', 'ITEM'])
+  kind?: 'TRANSFER' | 'CASH' | 'ITEM';
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(2_000_000_000)
+  amount?: number | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  itemName?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  notes?: string | null;
+
+  @IsOptional()
+  @IsBoolean()
+  thanked?: boolean;
 }

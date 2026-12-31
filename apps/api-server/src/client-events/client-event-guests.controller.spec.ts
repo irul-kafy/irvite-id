@@ -41,6 +41,43 @@ describe('client/events guest & wish routes', () => {
     updateMealOptions: jest
       .fn()
       .mockResolvedValue({ mealOptions: ['Paket Ayam', 'Vegetarian'] }),
+    listGiftNotes: jest.fn().mockResolvedValue({
+      items: [],
+      summary: {
+        totalNotes: 0,
+        transferAmount: 0,
+        cashAmount: 0,
+        totalAmount: 0,
+        itemCount: 0,
+        thankedCount: 0,
+      },
+    }),
+    createGiftNote: jest.fn().mockResolvedValue({
+      id: '44444444-4444-4444-8444-444444444444',
+      senderName: 'Budi',
+      kind: 'TRANSFER',
+      amount: 500_000,
+      itemName: null,
+      notes: null,
+      thankedAt: null,
+      createdAt: '2026-12-31T00:00:00.000Z',
+      updatedAt: '2026-12-31T00:00:00.000Z',
+    }),
+    updateGiftNote: jest.fn().mockResolvedValue({
+      id: '44444444-4444-4444-8444-444444444444',
+      senderName: 'Budi',
+      kind: 'TRANSFER',
+      amount: 500_000,
+      itemName: null,
+      notes: 'Terima kasih',
+      thankedAt: '2026-12-31T01:00:00.000Z',
+      createdAt: '2026-12-31T00:00:00.000Z',
+      updatedAt: '2026-12-31T01:00:00.000Z',
+    }),
+    deleteGiftNote: jest.fn().mockResolvedValue({
+      success: true,
+      id: '44444444-4444-4444-8444-444444444444',
+    }),
   };
   const guestsImportService = {
     previewFile: jest
@@ -256,6 +293,10 @@ describe('client/events guest & wish routes', () => {
         portalService.setGuestWaStatus,
         portalService.deleteWish,
         portalService.updateMealOptions,
+        portalService.listGiftNotes,
+        portalService.createGiftNote,
+        portalService.updateGiftNote,
+        portalService.deleteGiftNote,
         guestsImportService.previewFile,
         guestsImportService.confirmImport,
         guestsImportService.assertEventAccessible,
@@ -301,6 +342,12 @@ describe('client/events guest & wish routes', () => {
           await req.send({ code: 'ABCDEFGHIJKLMNOPQRSTUV' }).expect(404);
         } else if (method === 'PATCH' && path.endsWith('/meal-options')) {
           await req.send({ mealOptions: ['Paket Ayam'] }).expect(404);
+        } else if (method === 'POST' && path.endsWith('/gift-notes')) {
+          await req
+            .send({ senderName: 'Budi', kind: 'TRANSFER', amount: 100000 })
+            .expect(404);
+        } else if (method === 'PATCH' && path.includes('/gift-notes/')) {
+          await req.send({ thanked: true }).expect(404);
         } else if (method === 'POST' && path.endsWith('/attendance/sync')) {
           await req.send({ operations: [] }).expect(404);
         } else {
@@ -333,6 +380,43 @@ describe('client/events guest & wish routes', () => {
         portalService.updateMealOptions
           .mockReset()
           .mockResolvedValue({ mealOptions: ['Paket Ayam', 'Vegetarian'] });
+        portalService.listGiftNotes.mockReset().mockResolvedValue({
+          items: [],
+          summary: {
+            totalNotes: 0,
+            transferAmount: 0,
+            cashAmount: 0,
+            totalAmount: 0,
+            itemCount: 0,
+            thankedCount: 0,
+          },
+        });
+        portalService.createGiftNote.mockReset().mockResolvedValue({
+          id: '44444444-4444-4444-8444-444444444444',
+          senderName: 'Budi',
+          kind: 'TRANSFER',
+          amount: 500_000,
+          itemName: null,
+          notes: null,
+          thankedAt: null,
+          createdAt: '2026-12-31T00:00:00.000Z',
+          updatedAt: '2026-12-31T00:00:00.000Z',
+        });
+        portalService.updateGiftNote.mockReset().mockResolvedValue({
+          id: '44444444-4444-4444-8444-444444444444',
+          senderName: 'Budi',
+          kind: 'TRANSFER',
+          amount: 500_000,
+          itemName: null,
+          notes: 'Terima kasih',
+          thankedAt: '2026-12-31T01:00:00.000Z',
+          createdAt: '2026-12-31T00:00:00.000Z',
+          updatedAt: '2026-12-31T01:00:00.000Z',
+        });
+        portalService.deleteGiftNote.mockReset().mockResolvedValue({
+          success: true,
+          id: '44444444-4444-4444-8444-444444444444',
+        });
         guestsImportService.previewFile
           .mockReset()
           .mockResolvedValue({ totalRows: 1, validRows: 1, rows: [] });
@@ -596,6 +680,66 @@ describe('client/events guest & wish routes', () => {
       await send('patch', `/${EVENT}/meal-options`)
         .send({ mealOptions: ['Ayam'] })
         .expect(404);
+    });
+  });
+
+  describe('gift notes routes (Tahap 5.3)', () => {
+    const GIFT_ID = '44444444-4444-4444-8444-444444444444';
+
+    it('lists, creates, updates, and deletes gift notes with activity logging', async () => {
+      await send('get', `/${EVENT}/gift-notes`)
+        .expect(200)
+        .expect('Cache-Control', 'no-store');
+      expect(portalService.listGiftNotes).toHaveBeenCalledWith(EVENT, {
+        kind: 'client',
+        clientId: 'client-1',
+      });
+
+      await send('post', `/${EVENT}/gift-notes`)
+        .send({ senderName: 'Budi', kind: 'TRANSFER', amount: 500_000 })
+        .expect(201)
+        .expect('Cache-Control', 'no-store');
+      expect(record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'CLIENT_GIFT_NOTE_CREATED',
+          eventId: EVENT,
+          metadata: {
+            actorType: 'CLIENT',
+            clientAccountId: 'client-1',
+            clientName: 'Ratna',
+            giftNoteId: GIFT_ID,
+            kind: 'TRANSFER',
+          },
+        }),
+      );
+
+      await send('patch', `/${EVENT}/gift-notes/${GIFT_ID}`)
+        .send({ thanked: true })
+        .expect(200);
+      expect(record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'CLIENT_GIFT_NOTE_UPDATED',
+          eventId: EVENT,
+        }),
+      );
+
+      await send('delete', `/${EVENT}/gift-notes/${GIFT_ID}`).expect(200);
+      expect(record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'CLIENT_GIFT_NOTE_DELETED',
+          eventId: EVENT,
+        }),
+      );
+    });
+
+    it('rejects invalid gift kind or negative amount with 400', async () => {
+      await send('post', `/${EVENT}/gift-notes`)
+        .send({ senderName: 'Budi', kind: 'INVALID' })
+        .expect(400);
+
+      await send('post', `/${EVENT}/gift-notes`)
+        .send({ senderName: 'Budi', kind: 'CASH', amount: -5000 })
+        .expect(400);
     });
   });
 });

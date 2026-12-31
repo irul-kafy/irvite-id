@@ -47,6 +47,14 @@ describe('ClientPortalService', () => {
       findFirst: jest.Mock;
       delete: jest.Mock;
     };
+    giftNote: {
+      findMany: jest.Mock;
+      findFirst: jest.Mock;
+      count: jest.Mock;
+      create: jest.Mock;
+      update: jest.Mock;
+      delete: jest.Mock;
+    };
     $transaction: jest.Mock;
   };
   let mockTx: { $queryRaw: jest.Mock; guest: unknown };
@@ -102,6 +110,14 @@ describe('ClientPortalService', () => {
         findMany: jest.fn().mockResolvedValue([]),
         count: jest.fn().mockResolvedValue(0),
         findFirst: jest.fn(),
+        delete: jest.fn(),
+      },
+      giftNote: {
+        findMany: jest.fn().mockResolvedValue([]),
+        findFirst: jest.fn(),
+        count: jest.fn().mockResolvedValue(0),
+        create: jest.fn(),
+        update: jest.fn(),
         delete: jest.fn(),
       },
       $transaction: jest.fn(),
@@ -1258,6 +1274,159 @@ describe('ClientPortalService', () => {
           mealChoice: 'Menu Tidak Ada',
         }),
       ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('gift notes CRUD (Tahap 5.3)', () => {
+    const owner = { kind: 'client' as const, clientId: 'client-1' };
+    const ownedEvent = {
+      ...mockEvent,
+      clientAccountId: 'client-1',
+      status: 'PUBLISHED',
+      eventDate: new Date(Date.now() + 86_400_000 * 7),
+      activeUntil: new Date(Date.now() + 86_400_000 * 30),
+    };
+    const now = new Date('2026-12-31T01:00:00.000Z');
+
+    it('lists gift notes with summary totals and blocks other clients', async () => {
+      prisma.event.findUnique.mockResolvedValue(ownedEvent);
+      prisma.giftNote.findMany.mockResolvedValue([
+        {
+          id: 'gn-1',
+          senderName: 'Budi',
+          kind: 'TRANSFER',
+          amount: 500_000,
+          itemName: null,
+          notes: 'Selamat',
+          thankedAt: now,
+          createdAt: now,
+          updatedAt: now,
+        },
+        {
+          id: 'gn-2',
+          senderName: 'Citra',
+          kind: 'ITEM',
+          amount: null,
+          itemName: 'Set gelas',
+          notes: null,
+          thankedAt: null,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ]);
+
+      const result = await service.listGiftNotes(ownedEvent.id, owner);
+      expect(result.items).toHaveLength(2);
+      expect(result.summary).toEqual({
+        totalNotes: 2,
+        transferAmount: 500_000,
+        cashAmount: 0,
+        totalAmount: 500_000,
+        itemCount: 1,
+        thankedCount: 1,
+      });
+
+      await expect(
+        service.listGiftNotes(ownedEvent.id, {
+          kind: 'client',
+          clientId: 'other',
+        }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('creates, updates, and deletes gift notes, enforcing ITEM name, limit, and read-only checks', async () => {
+      prisma.event.findUnique.mockResolvedValue(ownedEvent);
+      prisma.giftNote.count.mockResolvedValue(0);
+      prisma.giftNote.create.mockResolvedValue({
+        id: 'gn-1',
+        senderName: 'Budi',
+        kind: 'TRANSFER',
+        amount: 250_000,
+        itemName: null,
+        notes: null,
+        thankedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      const created = await service.createGiftNote(ownedEvent.id, owner, {
+        senderName: '  Budi  ',
+        kind: 'TRANSFER',
+        amount: 250_000,
+      });
+      expect(created.id).toBe('gn-1');
+      expect(created.amount).toBe(250_000);
+
+      await expect(
+        service.createGiftNote(ownedEvent.id, owner, {
+          senderName: 'Citra',
+          kind: 'ITEM',
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      prisma.giftNote.count.mockResolvedValueOnce(2000);
+      await expect(
+        service.createGiftNote(ownedEvent.id, owner, {
+          senderName: 'Limit',
+          kind: 'CASH',
+          amount: 1000,
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      prisma.giftNote.findFirst.mockResolvedValueOnce(null);
+      await expect(
+        service.updateGiftNote(ownedEvent.id, 'missing', owner, {
+          thanked: true,
+        }),
+      ).rejects.toThrow(NotFoundException);
+
+      prisma.giftNote.findFirst.mockResolvedValueOnce({
+        id: 'gn-1',
+        senderName: 'Budi',
+        kind: 'TRANSFER',
+        amount: 250_000,
+        itemName: null,
+        notes: null,
+        thankedAt: null,
+      });
+      prisma.giftNote.update.mockResolvedValueOnce({
+        id: 'gn-1',
+        senderName: 'Budi',
+        kind: 'TRANSFER',
+        amount: 250_000,
+        itemName: null,
+        notes: null,
+        thankedAt: now,
+        createdAt: now,
+        updatedAt: now,
+      });
+      const updated = await service.updateGiftNote(
+        ownedEvent.id,
+        'gn-1',
+        owner,
+        { thanked: true },
+      );
+      expect(updated.thankedAt).toBe(now.toISOString());
+
+      prisma.giftNote.findFirst.mockResolvedValueOnce({ id: 'gn-1' });
+      const deleted = await service.deleteGiftNote(
+        ownedEvent.id,
+        'gn-1',
+        owner,
+      );
+      expect(deleted).toEqual({ success: true, id: 'gn-1' });
+
+      prisma.event.findUnique.mockResolvedValue({
+        ...ownedEvent,
+        status: 'ARCHIVED',
+      });
+      await expect(
+        service.createGiftNote(ownedEvent.id, owner, {
+          senderName: 'Arsip',
+          kind: 'CASH',
+          amount: 1000,
+        }),
+      ).rejects.toThrow(ConflictException);
     });
   });
 });

@@ -30,6 +30,12 @@ import {
   parseStoredMealOptions,
   validateMealChoice,
 } from './meal-options';
+import {
+  MAX_GIFT_NOTES_PER_EVENT,
+  normalizeGiftNoteCreate,
+  normalizeGiftNoteUpdate,
+  summarizeGiftNoteRows,
+} from './gift-notes';
 
 export const MAX_PORTAL_GUESTS_PER_EVENT = 2000;
 export const MAX_PORTAL_PAX_PER_GUEST = 20;
@@ -257,50 +263,54 @@ export class ClientPortalService {
     const resolved = normalizePortalAccess(access);
     const { event, validKey } = await this.validateAccess(eventId, resolved);
 
-    const [rawGuests, wishesCount, rawWishes, reviewState] = await Promise.all([
-      this.prisma.guest.findMany({
-        where: { eventId },
-        select: {
-          id: true,
-          name: true,
-          category: true,
-          phoneNumber: true,
-          email: true,
-          tableNumber: true,
-          maxPax: true,
-          isWalkIn: true,
-          customGreeting: true,
-          createdAt: true,
-          invitation: {
-            select: {
-              id: true,
-              uniqueCode: true,
-              status: true,
-              rsvpPax: true,
-              mealChoice: true,
-              updatedAt: true,
-              attendances: {
-                select: {
-                  scannedPax: true,
-                  scannedAt: true,
+    const [rawGuests, wishesCount, rawWishes, giftNotesCount, reviewState] =
+      await Promise.all([
+        this.prisma.guest.findMany({
+          where: { eventId },
+          select: {
+            id: true,
+            name: true,
+            category: true,
+            phoneNumber: true,
+            email: true,
+            tableNumber: true,
+            maxPax: true,
+            isWalkIn: true,
+            customGreeting: true,
+            createdAt: true,
+            invitation: {
+              select: {
+                id: true,
+                uniqueCode: true,
+                status: true,
+                rsvpPax: true,
+                mealChoice: true,
+                updatedAt: true,
+                attendances: {
+                  select: {
+                    scannedPax: true,
+                    scannedAt: true,
+                  },
                 },
               },
             },
           },
-        },
-        orderBy: [{ createdAt: 'asc' }, { name: 'asc' }],
-      }),
-      this.prisma.wish.count({ where: { eventId } }),
-      this.prisma.wish.findMany({
-        where: { eventId },
-        orderBy: { createdAt: 'desc' },
-        take: 100,
-        select: { id: true, name: true, message: true, createdAt: true },
-      }),
-      this.storiesService
-        ? this.storiesService.getEventReviewState(event)
-        : Promise.resolve(null),
-    ]);
+          orderBy: [{ createdAt: 'asc' }, { name: 'asc' }],
+        }),
+        this.prisma.wish.count({ where: { eventId } }),
+        this.prisma.wish.findMany({
+          where: { eventId },
+          orderBy: { createdAt: 'desc' },
+          take: 100,
+          select: { id: true, name: true, message: true, createdAt: true },
+        }),
+        this.prisma.giftNote
+          ? this.prisma.giftNote.count({ where: { eventId } }).catch(() => 0)
+          : Promise.resolve(0),
+        this.storiesService
+          ? this.storiesService.getEventReviewState(event)
+          : Promise.resolve(null),
+      ]);
 
     let totalPax = 0;
     let waSentCount = 0;
@@ -407,6 +417,7 @@ export class ClientPortalService {
         rsvpPendingCount,
         attendedCount,
         wishesCount,
+        giftNotesCount,
       },
       guests,
       wishes,
@@ -1000,5 +1011,133 @@ export class ClientPortalService {
     });
 
     return { mealOptions };
+  }
+
+  private serializeGiftNote(row: {
+    id: string;
+    senderName: string;
+    kind: string;
+    amount: number | null;
+    itemName: string | null;
+    notes: string | null;
+    thankedAt: Date | null;
+    createdAt: Date;
+    updatedAt: Date;
+  }) {
+    return {
+      id: row.id,
+      senderName: row.senderName,
+      kind: row.kind as 'TRANSFER' | 'CASH' | 'ITEM',
+      amount: row.amount,
+      itemName: row.itemName,
+      notes: row.notes,
+      thankedAt: row.thankedAt ? toIsoSafe(row.thankedAt) : null,
+      createdAt: toIsoSafe(row.createdAt),
+      updatedAt: toIsoSafe(row.updatedAt),
+    };
+  }
+
+  async listGiftNotes(
+    eventId: string,
+    access: PortalAccess | string | undefined,
+  ) {
+    await this.validateAccess(eventId, access);
+    const rows = await this.prisma.giftNote.findMany({
+      where: { eventId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    });
+    const items = rows.map((row) => this.serializeGiftNote(row));
+    return {
+      items,
+      summary: summarizeGiftNoteRows(items),
+    };
+  }
+
+  async createGiftNote(
+    eventId: string,
+    access: PortalAccess | string | undefined,
+    dto: {
+      senderName?: unknown;
+      kind?: unknown;
+      amount?: unknown;
+      itemName?: unknown;
+      notes?: unknown;
+      thanked?: boolean;
+    },
+  ) {
+    const { event } = await this.validateAccess(eventId, access);
+    this.assertEventWritable(event);
+
+    const existingCount = await this.prisma.giftNote.count({
+      where: { eventId },
+    });
+    if (existingCount >= MAX_GIFT_NOTES_PER_EVENT) {
+      throw new BadRequestException(
+        `Maksimal ${MAX_GIFT_NOTES_PER_EVENT} catatan hadiah per acara.`,
+      );
+    }
+
+    const data = normalizeGiftNoteCreate(dto);
+    const created = await this.prisma.giftNote.create({
+      data: {
+        eventId,
+        ...data,
+      },
+    });
+    return this.serializeGiftNote(created);
+  }
+
+  async updateGiftNote(
+    eventId: string,
+    giftNoteId: string,
+    access: PortalAccess | string | undefined,
+    dto: {
+      senderName?: unknown;
+      kind?: unknown;
+      amount?: unknown;
+      itemName?: unknown;
+      notes?: unknown;
+      thanked?: boolean;
+    },
+  ) {
+    const { event } = await this.validateAccess(eventId, access);
+    this.assertEventWritable(event);
+
+    const existing = await this.prisma.giftNote.findFirst({
+      where: { id: giftNoteId, eventId },
+    });
+    if (!existing) {
+      throw new NotFoundException('Catatan hadiah tidak ditemukan.');
+    }
+
+    const data = normalizeGiftNoteUpdate(dto, existing);
+    const updated = await this.prisma.giftNote.update({
+      where: { id: giftNoteId },
+      data,
+    });
+    return this.serializeGiftNote(updated);
+  }
+
+  async deleteGiftNote(
+    eventId: string,
+    giftNoteId: string,
+    access: PortalAccess | string | undefined,
+  ) {
+    const { event } = await this.validateAccess(eventId, access);
+    this.assertEventWritable(event);
+
+    const existing = await this.prisma.giftNote.findFirst({
+      where: { id: giftNoteId, eventId },
+      select: { id: true },
+    });
+    if (!existing) {
+      throw new NotFoundException('Catatan hadiah tidak ditemukan.');
+    }
+
+    await this.prisma.giftNote.delete({
+      where: { id: giftNoteId },
+    });
+
+    return { success: true, id: giftNoteId };
   }
 }
