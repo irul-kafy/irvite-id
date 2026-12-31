@@ -37,9 +37,16 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-async function store(request, response) {
-  if (response.status !== 200) return;
-  const copy = response.clone();
+function cloneIfCacheable(response) {
+  if (!response || response.status !== 200 || response.bodyUsed) return null;
+  try {
+    return response.clone();
+  } catch {
+    return null;
+  }
+}
+
+async function saveCopy(request, copy) {
   const cache = await caches.open(CACHE_NAME);
   await cache.put(request, copy);
 }
@@ -49,7 +56,10 @@ async function cacheFirst(event) {
   const cached = await caches.match(event.request);
   if (cached) return cached;
   const response = await fetch(event.request);
-  event.waitUntil(store(event.request, response).catch(() => {}));
+  const copy = cloneIfCacheable(response);
+  if (copy) {
+    event.waitUntil(saveCopy(event.request, copy).catch(() => {}));
+  }
   return response;
 }
 
@@ -63,8 +73,15 @@ async function savedCopy(request) {
 // The saved copy is only for being offline or on a very slow connection.
 async function networkFirst(event) {
   const { request } = event;
-  const network = fetch(request);
-  event.waitUntil(network.then((response) => store(request, response)).catch(() => {}));
+  const network = fetch(request).then((response) => {
+    const copy = cloneIfCacheable(response);
+    if (copy) {
+      event.waitUntil(saveCopy(request, copy).catch(() => {}));
+    }
+    return response;
+  });
+  // Prevent unhandled rejection if the slow-cache fallback resolves first and fetch later fails.
+  network.catch(() => {});
 
   let timer;
   const slow = new Promise((resolve) => {

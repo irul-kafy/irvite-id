@@ -150,3 +150,22 @@ test('API, selain GET, dan domain lain tidak disentuh', () => {
   assert.equal(sw.request('/events', 'cors', 'POST').response, undefined);
   assert.equal(sw.request('https://lain.example.test/a.png', 'no-cors').response, undefined);
 });
+
+test('response di-clone sinkron sebelum dibaca konsumen dan timeout+reject tidak bocor', async () => {
+  const sw = setup({}, async () => new Response('isi-baru'));
+  const { response, settle } = sw.request(CHUNK, 'no-cors');
+  const res = await response!;
+  assert.equal(await res.text(), 'isi-baru');
+  await settle();
+  assert.equal(sw.store.get(ORIGIN + CHUNK), 'isi-baru');
+
+  let fail!: (err: unknown) => void;
+  const slowFail = setup({ [PAGE]: 'lama' }, () => new Promise((_, reject) => (fail = reject)));
+  const r2 = slowFail.request(PAGE);
+  await tick();
+  slowFail.timers[0]();
+  assert.equal(await (await r2.response!).text(), 'lama');
+  fail(new TypeError('network drop'));
+  await tick();
+  await r2.settle();
+});

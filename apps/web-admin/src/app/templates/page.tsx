@@ -13,6 +13,7 @@ import {
 } from 'studio/utils/catalog-registry';
 import { getCanonicalTemplateDemoUrl, getTrustedInvitationOrigin } from '../../utils/url';
 import { getImportedPreviewSrc } from 'studio/utils/imported-preview-src';
+import { fetchAllTemplates } from '../../utils/fetch-all-templates';
 import './template-studio.css';
 
 export default function TemplateCatalogPage() {
@@ -52,9 +53,9 @@ export default function TemplateCatalogPage() {
 
     const fetchSessionAndDbTemplates = async () => {
       try {
-        const [meRes, res] = await Promise.all([
+        const [meRes, allTemplates] = await Promise.all([
           fetch('/api/auth/me', { cache: 'no-store', signal }),
-          fetch('/api/templates?page=1&limit=100', { cache: 'no-store', signal }),
+          fetchAllTemplates<DbTemplateRecord>(signal).catch(() => null),
         ]);
         if (meRes.status === 401) {
           router.push('/login');
@@ -73,12 +74,9 @@ export default function TemplateCatalogPage() {
           return;
         }
 
-        if (!res.ok) throw new Error('Katalog gagal dimuat. Silakan muat ulang halaman.');
-        if (res.ok) {
-          const data = await res.json();
-          if (isMounted && Array.isArray(data.data)) {
-            setDbTemplates(data.data);
-          }
+        if (!allTemplates) throw new Error('Katalog gagal dimuat. Silakan muat ulang halaman.');
+        if (isMounted) {
+          setDbTemplates(allTemplates);
         }
       } catch (err: unknown) {
         if (isMounted && !controller.signal.aborted) {
