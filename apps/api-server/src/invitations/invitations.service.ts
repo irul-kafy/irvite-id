@@ -31,6 +31,11 @@ import {
   parseStoredMealOptions,
   validateMealChoice,
 } from '../client-portal/meal-options';
+import {
+  MAX_GROUP_MEMBERS_PER_GROUP,
+  sanitizeGroupMemberName,
+  sanitizeGroupMemberNotes,
+} from '../client-portal/group-guests';
 
 @Injectable()
 export class InvitationsService {
@@ -310,6 +315,7 @@ export class InvitationsService {
       openCount?: number;
       guest: {
         name: string;
+        kind?: string;
         customGreeting: string | null;
         maxPax: number;
         tableNumber?: string | null;
@@ -357,6 +363,7 @@ export class InvitationsService {
           guest: {
             select: {
               name: true,
+              kind: true,
               customGreeting: true,
               maxPax: true,
               tableNumber: true,
@@ -410,7 +417,8 @@ export class InvitationsService {
         (err.code === 'P2022' ||
           String(err.message).includes('table_number') ||
           String(err.message).includes('meal_choice') ||
-          String(err.message).includes('meal_options'));
+          String(err.message).includes('meal_options') ||
+          String(err.message).includes('kind'));
 
       if (isMissingCol) {
         invitation = await this.prisma.invitation.findUnique({
@@ -585,19 +593,29 @@ export class InvitationsService {
       template,
       media: mediaDescriptors,
       mediaBySlot,
-      rsvp: {
-        response: mapRsvpStatus(invitation.status),
-        pax:
-          invitation.status === InvitationStatus.RSVP_YES
-            ? invitation.rsvpPax
-            : null,
-        mealChoice:
-          invitation.status === InvitationStatus.RSVP_YES
-            ? (invitation.mealChoice ?? null)
-            : null,
-        mealOptions: parseStoredMealOptions(invitation.event.mealOptions),
-        canRespond,
-      },
+      rsvp:
+        invitation.guest.kind === 'GROUP'
+          ? {
+              response: 'PENDING' as const,
+              pax: null,
+              mealChoice: null,
+              mealOptions: parseStoredMealOptions(invitation.event.mealOptions),
+              canRespond,
+              isGroup: true,
+            }
+          : {
+              response: mapRsvpStatus(invitation.status),
+              pax:
+                invitation.status === InvitationStatus.RSVP_YES
+                  ? invitation.rsvpPax
+                  : null,
+              mealChoice:
+                invitation.status === InvitationStatus.RSVP_YES
+                  ? (invitation.mealChoice ?? null)
+                  : null,
+              mealOptions: parseStoredMealOptions(invitation.event.mealOptions),
+              canRespond,
+            },
       wishes: {
         title: 'Untaian Doa & Ucapan',
         description:
@@ -710,6 +728,7 @@ export class InvitationsService {
     const mealOptions = Array.isArray(context.mealOptions)
       ? context.mealOptions
       : [];
+    const isGroup = context.guestKind === 'GROUP';
     let mealChoiceUpdate: { mealChoice?: string | null } = {};
 
     if (dto.response === 'YES') {
@@ -742,6 +761,75 @@ export class InvitationsService {
         );
       }
       mealChoiceUpdate = { mealChoice: null };
+    }
+
+    if (isGroup) {
+      const memberName = sanitizeGroupMemberName(dto.memberName);
+      const notes = sanitizeGroupMemberNotes(dto.notes);
+      const newPax = dto.response === 'YES' ? (dto.pax ?? 1) : null;
+      const newMealChoice =
+        dto.response === 'YES' ? (mealChoiceUpdate.mealChoice ?? null) : null;
+
+      const existingMember = await this.prisma.guestGroupMember.findFirst({
+        where: { guestId: context.guestId, memberName },
+        select: { id: true },
+      });
+
+      const saved = existingMember
+        ? await this.prisma.guestGroupMember.update({
+            where: { id: existingMember.id },
+            data: {
+              response: dto.response,
+              pax: newPax,
+              mealChoice: newMealChoice,
+              notes,
+            },
+            select: {
+              memberName: true,
+              response: true,
+              pax: true,
+              mealChoice: true,
+            },
+          })
+        : await (async () => {
+            const count = await this.prisma.guestGroupMember.count({
+              where: { guestId: context.guestId },
+            });
+            if (count >= MAX_GROUP_MEMBERS_PER_GROUP) {
+              throw new BadRequestException(
+                'Batas jawaban untuk link grup ini sudah tercapai.',
+              );
+            }
+            return this.prisma.guestGroupMember.create({
+              data: {
+                guestId: context.guestId,
+                eventId: context.eventId,
+                memberName,
+                response: dto.response,
+                pax: newPax,
+                mealChoice: newMealChoice,
+                notes,
+              },
+              select: {
+                memberName: true,
+                response: true,
+                pax: true,
+                mealChoice: true,
+              },
+            });
+          })();
+
+      return {
+        rsvp: {
+          response: (saved.response === 'YES' ? 'YES' : 'NO') as 'YES' | 'NO',
+          pax: saved.response === 'YES' ? saved.pax : null,
+          mealChoice: saved.response === 'YES' ? saved.mealChoice : null,
+          mealOptions,
+          canRespond: true,
+          isGroup: true,
+          memberName: saved.memberName,
+        },
+      };
     }
 
     // 3. Status mapping

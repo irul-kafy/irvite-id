@@ -43,6 +43,10 @@ export class CreatePortalGuestDto {
   @IsOptional()
   @IsString()
   tableNumber?: string | null;
+
+  @IsOptional()
+  @IsIn(['PERSONAL', 'GROUP'])
+  kind?: 'PERSONAL' | 'GROUP';
 }
 
 export class UpdatePortalGuestDto {

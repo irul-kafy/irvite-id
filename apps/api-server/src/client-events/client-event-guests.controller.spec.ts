@@ -86,6 +86,10 @@ describe('client/events guest & wish routes', () => {
     updateGuestMessageTemplate: jest.fn().mockResolvedValue({
       guestMessageTemplate: 'Halo {nama}',
     }),
+    deleteGroupMember: jest.fn().mockResolvedValue({
+      success: true,
+      id: '55555555-5555-4555-8555-555555555555',
+    }),
   };
   const guestsImportService = {
     previewFile: jest
@@ -307,6 +311,7 @@ describe('client/events guest & wish routes', () => {
         portalService.deleteGiftNote,
         portalService.setWishVisibility,
         portalService.updateGuestMessageTemplate,
+        portalService.deleteGroupMember,
         guestsImportService.previewFile,
         guestsImportService.confirmImport,
         guestsImportService.assertEventAccessible,
@@ -438,6 +443,10 @@ describe('client/events guest & wish routes', () => {
         });
         portalService.updateGuestMessageTemplate.mockReset().mockResolvedValue({
           guestMessageTemplate: 'Halo {nama}',
+        });
+        portalService.deleteGroupMember.mockReset().mockResolvedValue({
+          success: true,
+          id: '55555555-5555-4555-8555-555555555555',
         });
         guestsImportService.previewFile
           .mockReset()
@@ -809,6 +818,28 @@ describe('client/events guest & wish routes', () => {
       await send('patch', `/${EVENT}/message-template`)
         .send({ template: 'a'.repeat(1001) })
         .expect(400);
+    });
+  });
+
+  describe('group guest member delete route (Tahap 5.5)', () => {
+    const MEMBER = '55555555-5555-4555-8555-555555555555';
+
+    it('deletes a group member RSVP and logs activity', async () => {
+      await send('delete', `/${EVENT}/guests/${GUEST}/members/${MEMBER}`)
+        .expect(200)
+        .expect('Cache-Control', 'no-store');
+      expect(portalService.deleteGroupMember).toHaveBeenCalledWith(
+        EVENT,
+        GUEST,
+        MEMBER,
+        { kind: 'client', clientId: 'client-1' },
+      );
+      expect(record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'CLIENT_GROUP_MEMBER_DELETED',
+          eventId: EVENT,
+        }),
+      );
     });
   });
 });

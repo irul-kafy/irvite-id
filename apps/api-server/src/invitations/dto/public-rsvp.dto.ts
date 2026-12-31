@@ -20,4 +20,14 @@ export class PublicRsvpDto {
   @IsString()
   @MaxLength(80)
   mealChoice?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  memberName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  notes?: string | null;
 }

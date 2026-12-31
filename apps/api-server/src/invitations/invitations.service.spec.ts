@@ -21,6 +21,12 @@ describe('InvitationsService', () => {
     guest: {
       findFirst: jest.fn(),
     },
+    guestGroupMember: {
+      findFirst: jest.fn(),
+      count: jest.fn().mockResolvedValue(0),
+      create: jest.fn(),
+      update: jest.fn(),
+    },
     invitation: {
       create: jest.fn(),
       findMany: jest.fn(),
@@ -617,6 +623,118 @@ describe('InvitationsService', () => {
           mealChoice: 'Paket Ayam',
         }),
       ).rejects.toThrow('Acara ini belum memiliki pilihan menu makanan.');
+    });
+  });
+
+  describe('Tahap 5.5 group link RSVP per member', () => {
+    const groupContext = {
+      invitationId: 'inv-grp-1',
+      eventId: 'event-1',
+      guestId: 'guest-grp-1',
+      guestKind: 'GROUP' as const,
+      uniqueCode: 'groupcode1234567890123',
+      eventDate: new Date(Date.now() + 86_400_000),
+      maxPax: 3,
+      mealOptions: ['Paket Ayam', 'Vegetarian'],
+    };
+
+    it('marks resolvePublic response as isGroup: true for GROUP guests', async () => {
+      mockPublicAccessService.getEligibleContext.mockResolvedValue(groupContext);
+      mockPrisma.invitation.findUnique.mockResolvedValue({
+        customMessage: null,
+        status: 'PENDING',
+        rsvpPax: null,
+        mealChoice: null,
+        firstOpenedAt: new Date(),
+        openCount: 1,
+        guest: {
+          name: 'Alumni SMA 3',
+          kind: 'GROUP',
+          customGreeting: null,
+          maxPax: 3,
+          tableNumber: null,
+        },
+        event: {
+          title: 'Pernikahan Test',
+          description: null,
+          eventDate: groupContext.eventDate,
+          locationDetails: 'Jakarta',
+          content: null,
+          mealOptions: ['Paket Ayam', 'Vegetarian'],
+          template: null,
+        },
+      });
+      mockPrisma.media.findMany.mockResolvedValue([]);
+
+      const res = await service.resolvePublic('groupcode1234567890123');
+      expect(res.rsvp).toMatchObject({
+        response: 'PENDING',
+        pax: null,
+        isGroup: true,
+      });
+    });
+
+    it('records separate member RSVPs, updates existing member by name, and enforces memberName + cap', async () => {
+      mockPublicAccessService.getEligibleContext.mockResolvedValue(groupContext);
+      mockPrisma.guestGroupMember.findFirst.mockResolvedValueOnce(null);
+      mockPrisma.guestGroupMember.count.mockResolvedValueOnce(0);
+      mockPrisma.guestGroupMember.create.mockResolvedValueOnce({
+        memberName: 'Rina',
+        response: 'YES',
+        pax: 2,
+        mealChoice: 'Paket Ayam',
+      });
+
+      const created = await service.updatePublicRsvp('groupcode1234567890123', {
+        response: 'YES',
+        pax: 2,
+        mealChoice: 'paket ayam',
+        memberName: '  Rina  ',
+      });
+      expect(created.rsvp).toMatchObject({
+        isGroup: true,
+        memberName: 'Rina',
+        response: 'YES',
+        pax: 2,
+        mealChoice: 'Paket Ayam',
+      });
+      expect(mockPrisma.invitation.update).not.toHaveBeenCalled();
+
+      mockPrisma.guestGroupMember.findFirst.mockResolvedValueOnce({ id: 'm-1' });
+      mockPrisma.guestGroupMember.update.mockResolvedValueOnce({
+        memberName: 'Rina',
+        response: 'NO',
+        pax: null,
+        mealChoice: null,
+      });
+      const updated = await service.updatePublicRsvp('groupcode1234567890123', {
+        response: 'NO',
+        memberName: 'Rina',
+      });
+      expect(updated.rsvp).toMatchObject({
+        isGroup: true,
+        memberName: 'Rina',
+        response: 'NO',
+        pax: null,
+      });
+
+      await expect(
+        service.updatePublicRsvp('groupcode1234567890123', {
+          response: 'YES',
+          pax: 1,
+          memberName: '   ',
+        }),
+      ).rejects.toThrow('Nama lengkap wajib diisi');
+
+      mockPrisma.guestGroupMember.findFirst.mockResolvedValueOnce(null);
+      mockPrisma.guestGroupMember.count.mockResolvedValueOnce(500);
+      await expect(
+        service.updatePublicRsvp('groupcode1234567890123', {
+          response: 'YES',
+          pax: 1,
+          memberName: 'Budi',
+        }),
+      ).rejects.toThrow('Batas jawaban');
     });
   });
 });

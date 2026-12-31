@@ -34,6 +34,8 @@ export class PublicInvitationAccessService {
         },
         guest: {
           select: {
+            id: true,
+            kind: true,
             maxPax: true,
           },
         },
@@ -63,6 +65,8 @@ export class PublicInvitationAccessService {
     return {
       invitationId: invitation.id,
       eventId: invitation.eventId,
+      guestId: invitation.guest.id,
+      guestKind: invitation.guest.kind === 'GROUP' ? 'GROUP' : 'PERSONAL',
       uniqueCode: invitation.uniqueCode,
       eventDate: invitation.event.eventDate,
       maxPax: invitation.guest.maxPax,

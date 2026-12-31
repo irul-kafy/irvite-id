@@ -125,6 +125,32 @@ export class ClientEventGuestsController {
 
   @ClientRoute()
   @Throttle({ default: { limit: 60, ttl: seconds(60) } })
+  @Delete(':eventId/guests/:guestId/members/:memberId')
+  @Header('Cache-Control', 'no-store')
+  async deleteGroupMember(
+    @CurrentClient() client: ClientSession,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Param('guestId', ParseUUIDPipe) guestId: string,
+    @Param('memberId', ParseUUIDPipe) memberId: string,
+  ) {
+    const result = await this.clientPortal.deleteGroupMember(
+      eventId,
+      guestId,
+      memberId,
+      { kind: 'client', clientId: client.id },
+    );
+    await recordClientActivity(
+      this.activityLogs,
+      client,
+      eventId,
+      'CLIENT_GROUP_MEMBER_DELETED',
+      { guestId, memberId },
+    );
+    return result;
+  }
+
+  @ClientRoute()
+  @Throttle({ default: { limit: 60, ttl: seconds(60) } })
   @Delete(':eventId/guests/:guestId')
   @Header('Cache-Control', 'no-store')
   async deleteGuest(
