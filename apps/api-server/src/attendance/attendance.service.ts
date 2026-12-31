@@ -300,6 +300,11 @@ export class AttendanceService {
     if (!event) {
       throw new NotFoundException('Event not found');
     }
+    if (event.status !== 'PUBLISHED') {
+      throw new ForbiddenException(
+        'Scanner keluarga hanya dapat digunakan pada acara yang sudah tayang.',
+      );
+    }
     if (isReadOnly(event)) {
       throw new ForbiddenException(
         'Acara ini sudah diarsipkan atau masa aktifnya berakhir.',
@@ -384,6 +389,7 @@ export class AttendanceService {
       remainingPax,
       event: eventBanner,
       guest: {
+        id: invitation.guest.id,
         name: invitation.guest.name,
         maxPax,
         category: invitation.guest.category ?? null,

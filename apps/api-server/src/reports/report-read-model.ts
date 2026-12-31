@@ -127,13 +127,20 @@ export function escapeCsvCell(
 
 export interface RawGuestWithRelations {
   name: string;
+  kind?: string | null;
   category: string;
   phoneNumber?: string | null;
   email?: string | null;
   maxPax: number;
+  groupMembers?: Array<{
+    response: string;
+    pax?: number | null;
+    mealChoice?: string | null;
+  }> | null;
   invitation?: {
     status: string;
     rsvpPax?: number | null;
+    mealChoice?: string | null;
     attendances?: Array<{
       status: string;
       scannedPax: number;
@@ -162,7 +169,28 @@ export function mapToReportRow(
   let rsvpStatus = 'Belum Ada Undangan';
   let rsvpPax: number | null = null;
 
-  if (guest.invitation) {
+  if (guest.kind === 'GROUP') {
+    invitationStatus = guest.invitation?.status ?? 'BELUM_DIBUAT';
+    const members = guest.groupMembers ?? [];
+    let yesCount = 0;
+    let noCount = 0;
+    let yesPax = 0;
+    for (const member of members) {
+      if (member.response === 'YES') {
+        yesCount += 1;
+        yesPax += member.pax && member.pax > 0 ? member.pax : 1;
+      } else if (member.response === 'NO') {
+        noCount += 1;
+      }
+    }
+    if (members.length === 0) {
+      rsvpStatus = 'Belum RSVP';
+      rsvpPax = null;
+    } else {
+      rsvpStatus = `Grup (${yesCount} hadir, ${noCount} tidak)`;
+      rsvpPax = yesPax > 0 ? yesPax : null;
+    }
+  } else if (guest.invitation) {
     invitationStatus = guest.invitation.status;
     if (guest.invitation.status === 'RSVP_YES') {
       rsvpStatus = 'Hadir';

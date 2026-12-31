@@ -41,19 +41,43 @@ export class ReportsService {
 
     if (query.rsvp === 'yes') {
       andConditions.push({
-        invitation: {
-          is: {
-            status: InvitationStatus.RSVP_YES,
+        OR: [
+          {
+            invitation: {
+              is: {
+                status: InvitationStatus.RSVP_YES,
+              },
+            },
           },
-        },
+          {
+            kind: 'GROUP',
+            groupMembers: {
+              some: {
+                response: 'YES',
+              },
+            },
+          },
+        ],
       });
     } else if (query.rsvp === 'no') {
       andConditions.push({
-        invitation: {
-          is: {
-            status: InvitationStatus.RSVP_NO,
+        OR: [
+          {
+            invitation: {
+              is: {
+                status: InvitationStatus.RSVP_NO,
+              },
+            },
           },
-        },
+          {
+            kind: 'GROUP',
+            groupMembers: {
+              some: {
+                response: 'NO',
+              },
+            },
+          },
+        ],
       });
     } else if (query.rsvp === 'pending') {
       andConditions.push({
@@ -131,14 +155,23 @@ export class ReportsService {
       select: {
         id: true,
         name: true,
+        kind: true,
         category: true,
         phoneNumber: true,
         email: true,
         maxPax: true,
+        groupMembers: {
+          select: {
+            response: true,
+            pax: true,
+            mealChoice: true,
+          },
+        },
         invitation: {
           select: {
             status: true,
             rsvpPax: true,
+            mealChoice: true,
             attendances: {
               where: { status: AttendanceStatus.VALID },
               select: {
@@ -262,7 +295,7 @@ export class ReportsService {
         orderBy: { scannedAt: 'asc' },
       }),
       this.prisma.wish.findMany({
-        where: { eventId },
+        where: { eventId, hiddenAt: null },
         orderBy: { createdAt: 'desc' },
       }),
     ]);
@@ -300,7 +333,10 @@ export class ReportsService {
 
     for (const att of attendances) {
       const guestName = att.invitation?.guest?.name || '';
-      const isWalkIn = guestName.toLowerCase().startsWith('walk-in') || att.invitation?.guest?.category === 'WALK_IN';
+      const isWalkIn =
+        Boolean(att.invitation?.guest?.isWalkIn) ||
+        guestName.toLowerCase().startsWith('walk-in') ||
+        att.invitation?.guest?.category === 'WALK_IN';
       if (isWalkIn) {
         walkInCount++;
         walkInAttendees.push({

@@ -15,6 +15,8 @@ describe('Tahap 5.1: Family Scanner (Buku tamu dijaga keluarga)', () => {
       userId: 'admin-owner',
       title: 'Raka & Sinta',
       status: 'PUBLISHED',
+      eventDate: new Date(Date.now() + 86_400_000 * 14),
+      activeUntil: new Date(Date.now() + 86_400_000 * 44),
       familyScannerEnabled: false,
       familyScannerOpenedAt: null,
       familyScannerClosedAt: null,
@@ -104,6 +106,21 @@ describe('Tahap 5.1: Family Scanner (Buku tamu dijaga keluarga)', () => {
       prisma.event.findFirst.mockResolvedValue({
         ...baseEvent,
         status: 'ARCHIVED',
+      });
+      await expect(
+        service.setFamilyScanner('ev-1', true, {
+          id: 'super-1',
+          email: 'super@irvite.id',
+          role: Role.SUPER_ADMIN,
+        }),
+      ).rejects.toThrow();
+    });
+
+    it('rejects opening scanner for a DRAFT event', async () => {
+      const { service, prisma } = makeService();
+      prisma.event.findFirst.mockResolvedValue({
+        ...baseEvent,
+        status: 'DRAFT',
       });
       await expect(
         service.setFamilyScanner('ev-1', true, {
@@ -315,6 +332,13 @@ describe('Tahap 5.1: Family Scanner (Buku tamu dijaga keluarga)', () => {
       ).rejects.toThrow(ForbiddenException);
     });
 
+    it('rejects family scanner on a DRAFT event with 403', async () => {
+      const { service } = makeAttendanceService({ status: 'DRAFT' });
+      await expect(
+        service.resolveForClient('ev-1', 'client-1', 'ABCDEFGHIJKLMNOPQRSTUV'),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
     it('rejects with 403 when event is ARCHIVED even if flag was left true', async () => {
       const { service } = makeAttendanceService({
         status: 'ARCHIVED',
@@ -461,6 +485,29 @@ describe('Tahap 5.1: Family Scanner (Buku tamu dijaga keluarga)', () => {
         0,
       );
       expect(row.scannerEmail).toBe('Keluarga');
+    });
+
+    it('summarizes GROUP guest RSVPs in report row', () => {
+      const row = mapToReportRow(
+        {
+          name: 'Grup Kantor',
+          kind: 'GROUP',
+          category: 'REGULAR',
+          maxPax: 1,
+          groupMembers: [
+            { response: 'YES', pax: 2, mealChoice: 'Ayam' },
+            { response: 'NO', pax: null, mealChoice: null },
+          ],
+          invitation: {
+            status: 'PENDING',
+            rsvpPax: null,
+            attendances: [],
+          },
+        },
+        0,
+      );
+      expect(row.rsvpStatus).toBe('Grup (1 hadir, 1 tidak)');
+      expect(row.rsvpPax).toBe(2);
     });
   });
 });

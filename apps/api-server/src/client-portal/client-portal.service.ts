@@ -400,7 +400,10 @@ export class ClientPortalService {
       const isWalkIn = Boolean(g.isWalkIn);
       if (!isWalkIn) {
         if (isGroup) {
-          rsvpYesPax += summarizeGroupMembers(groupMembers).yesPax;
+          const groupSummary = summarizeGroupMembers(groupMembers);
+          rsvpYesCount += groupSummary.yesCount;
+          rsvpNoCount += groupSummary.noCount;
+          rsvpYesPax += groupSummary.yesPax;
         } else if (inv?.status === InvitationStatus.RSVP_YES) {
           rsvpYesCount++;
           rsvpYesPax += inv.rsvpPax || g.maxPax;
@@ -777,7 +780,11 @@ export class ClientPortalService {
 
     const existing = await this.prisma.guest.findFirst({
       where: { id: guestId, eventId },
-      include: {
+      select: {
+        id: true,
+        kind: true,
+        category: true,
+        isWalkIn: true,
         invitation: {
           select: { id: true },
         },
@@ -803,7 +810,7 @@ export class ClientPortalService {
       data.customGreeting = dto.customGreeting?.trim() || null;
     if (dto.tableNumber !== undefined)
       data.tableNumber = dto.tableNumber?.trim() || null;
-    if (dto.mealChoice !== undefined) {
+    if (dto.mealChoice !== undefined && existing.kind !== 'GROUP') {
       const mealOptions = parseStoredMealOptions(event.mealOptions);
       const validatedMealChoice = validateMealChoice(
         dto.mealChoice,
@@ -908,6 +915,9 @@ export class ClientPortalService {
     return {
       id: updated.id,
       name: updated.name,
+      kind: (existing.kind === 'GROUP' ? 'GROUP' : 'PERSONAL') as
+        | 'PERSONAL'
+        | 'GROUP',
       category: updated.category,
       phoneNumber: updated.phoneNumber,
       email: updated.email,
@@ -987,6 +997,14 @@ export class ClientPortalService {
   ) {
     const { event } = await this.validateAccess(eventId, access);
     this.assertEventWritable(event);
+
+    const guest = await this.prisma.guest.findFirst({
+      where: { id: guestId, eventId },
+      select: { id: true },
+    });
+    if (!guest) {
+      throw new NotFoundException('Tamu tidak ditemukan.');
+    }
 
     let invitation = await this.prisma.invitation.findFirst({
       where: { guestId, eventId },

@@ -36,6 +36,7 @@ export class GuestsService {
     eventId: string,
     currentUserId: string,
     role: Role,
+    options?: { writable?: boolean },
   ) {
     const event = await this.prisma.event.findFirst({
       where: eventScope(eventId, currentUserId, role),
@@ -49,6 +50,11 @@ export class GuestsService {
 
     if (!event) {
       throw new NotFoundException('Event not found');
+    }
+    if (options?.writable && event.status === 'ARCHIVED') {
+      throw new ConflictException(
+        'Acara telah diarsipkan dan tidak dapat menerima perubahan data.',
+      );
     }
     return event;
   }
@@ -132,6 +138,7 @@ export class GuestsService {
       eventId,
       currentUserId,
       role,
+      { writable: true },
     );
 
     const resolvedCategory =
@@ -279,6 +286,7 @@ export class GuestsService {
       eventId,
       currentUserId,
       role,
+      { writable: true },
     );
 
     const data: Prisma.GuestUpdateInput = {};
@@ -422,7 +430,9 @@ export class GuestsService {
     currentUserId: string,
     role: Role,
   ): Promise<{ success: boolean; message: string }> {
-    await this.assertEventAccessible(eventId, currentUserId, role);
+    await this.assertEventAccessible(eventId, currentUserId, role, {
+      writable: true,
+    });
 
     const guest = await this.prisma.guest.findFirst({
       where: { id: guestId, eventId },

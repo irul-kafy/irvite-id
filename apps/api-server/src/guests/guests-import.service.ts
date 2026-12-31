@@ -130,11 +130,14 @@ export class GuestsImportService {
     if (!event) {
       throw new NotFoundException('Event not found');
     }
+    if (options?.writable && event.status === 'ARCHIVED') {
+      throw new ConflictException(
+        'Acara telah diarsipkan dan tidak dapat menerima perubahan data.',
+      );
+    }
     if (options?.writable && role === CLIENT_ACTOR && isReadOnly(event)) {
       throw new ConflictException(
-        event.status === 'ARCHIVED'
-          ? 'Acara telah diarsipkan dan tidak dapat menerima perubahan data.'
-          : 'Masa aktif undangan acara telah berakhir dan tidak dapat diubah.',
+        'Masa aktif undangan acara telah berakhir dan tidak dapat diubah.',
       );
     }
     return event;

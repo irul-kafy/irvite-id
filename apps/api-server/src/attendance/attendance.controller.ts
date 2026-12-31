@@ -151,6 +151,9 @@ export class AttendanceController {
     res.set({
       'Content-Type': 'text/html; charset=utf-8',
       'Content-Disposition': `inline; filename="${result.filename}"`,
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy':
+        "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
     });
     return res.send(result.html);
   }

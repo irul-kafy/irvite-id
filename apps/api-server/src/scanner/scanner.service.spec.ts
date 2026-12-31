@@ -42,7 +42,7 @@ describe('ScannerService', () => {
     );
   });
 
-  it('ADMIN should see all published events', async () => {
+  it('ADMIN should only see their own published events', async () => {
     jest
       .spyOn(prisma.event, 'findMany')
       .mockResolvedValueOnce([{ id: '2' }] as any);
@@ -50,7 +50,7 @@ describe('ScannerService', () => {
     expect(result.data).toHaveLength(1);
     expect(prisma.event.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { status: 'PUBLISHED' },
+        where: { status: 'PUBLISHED', userId: 'admin1' },
       }),
     );
   });

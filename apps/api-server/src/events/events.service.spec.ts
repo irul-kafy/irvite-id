@@ -1097,7 +1097,7 @@ describe('EventsService', () => {
       expect(prisma.event.update).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: 'event-1' },
-          data: { status: 'DRAFT' },
+          data: { status: 'DRAFT', familyScannerEnabled: false },
         }),
       );
     });
