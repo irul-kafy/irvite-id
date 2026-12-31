@@ -665,7 +665,14 @@ export default function InvitationTemplate({
             <span className={s.chapter}>
               {hasStory ? '04 / HARI BAIK KAMI' : '03 / HARI BAIK KAMI'}
             </span>
-            <Mark>AKAD &amp; BARALEK GADANG</Mark>
+            <Mark>
+              {data.events
+                .map((e) => e.title?.trim())
+                .filter(Boolean)
+                .slice(0, 2)
+                .join(' & ')
+                .toUpperCase() || 'AKAD & BARALEK GADANG'}
+            </Mark>
             <h2 className={s.sectionTitle}>Mari merayakan hari bahagia.</h2>
           </div>
 

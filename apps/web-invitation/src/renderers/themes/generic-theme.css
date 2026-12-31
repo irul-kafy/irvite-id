@@ -323,7 +323,7 @@
 .gt-event-details__desc { font-size: 0.9375rem; line-height: 1.8; margin: 0; opacity: 0.8; max-width: 440px; margin-inline: auto; }
 
 /* LOCATION */
-.gt-location { padding: 2rem 0; text-align: center; }
+.gt-location { padding: 2rem 1rem; box-sizing: border-box; text-align: center; }
 .gt-location__card { display: inline-flex; flex-direction: column; align-items: center; gap: 0.875rem; border: 1px solid var(--gt-border); border-radius: 14px; padding: 1.75rem 2.25rem; max-width: 420px; width: 100%; background: rgba(201,168,76,0.03); box-sizing: border-box; box-shadow: var(--gt-shadow-sm); transition: box-shadow 0.2s ease; }
 .gt-location__card:hover { box-shadow: var(--gt-shadow-md); }
 .gt-location__icon { width: 36px; height: 36px; opacity: 0.75; }
@@ -374,7 +374,7 @@
 .gt-qr-placeholder__sub { font-family: var(--gt-font-ui); font-size: 0.8125rem; opacity: 0.6; margin: 0; }
 
 /* DIGITAL GIFT / AMPLOP DIGITAL */
-.gt-gift-wrapper { padding: 2rem 0; text-align: center; }
+.gt-gift-wrapper { padding: 2rem 1rem; box-sizing: border-box; text-align: center; }
 .gt-gift__description { font-size: 0.9375rem; line-height: 1.75; opacity: 0.75; max-width: 380px; margin: 0 auto 1.75rem; }
 .gt-gift__cards { display: flex; flex-direction: column; gap: 1rem; max-width: 420px; margin-inline: auto; }
 .gt-gift__card { position: relative; border-radius: 16px; border: 1px solid var(--gt-border); overflow: hidden; background: #ffffff; box-shadow: var(--gt-shadow-sm); transition: box-shadow 0.2s ease, transform 0.2s ease; }

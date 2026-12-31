@@ -530,6 +530,11 @@ export function RoyalVelvetRenderer({
           <div className={styles.containerShell} style={{ maxWidth: '680px', textAlign: 'center' }}>
             <div className={`${styles.revealItem} ${styles.isShown}`}>
               <BaroqueDividerSvg className={styles.dividerAbove} />
+              {content.openingText && (
+                <p className={styles.sectionSubtitle} style={{ marginBottom: '1rem' }}>
+                  {content.openingText}
+                </p>
+              )}
               <p className={styles.quoteText}>
                 {content.quote}
               </p>
@@ -700,7 +705,9 @@ export function RoyalVelvetRenderer({
                 <article key={idx} className={`${styles.baroqueCard} ${styles.ceremonyCard}`}>
                   <div>
                     <span className={styles.sectionEyebrow}>
-                      {idx === 0 ? 'Sesi Utama' : 'Sesi Resepsi'}
+                      {content.ceremonies.length === 1
+                        ? 'Rangkaian Acara'
+                        : `Acara ${String(idx + 1).padStart(2, '0')}`}
                     </span>
                     <h3 className={styles.ceremonyTitle}>
                       {cer.title}
