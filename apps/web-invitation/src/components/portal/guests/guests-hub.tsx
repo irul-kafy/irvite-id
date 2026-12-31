@@ -6,6 +6,7 @@ import {
   groupGuestsByTable,
   resolveAttendancePhase,
   resolveGuestbookMode,
+  summarizeGroupMembers,
   type GuestSection,
   type PortalGuestItem,
   type PortalWishItem,
@@ -42,7 +43,12 @@ export function GuestsHub({
   giftNotesCount?: number;
   onOpen: (section: GuestSection) => void;
 }) {
-  const yesCount = guests.filter((g) => g.invitation?.status === 'RSVP_YES').length;
+  const yesCount = guests.reduce((sum, g) => {
+    if (g.kind === 'GROUP') {
+      return sum + summarizeGroupMembers(g.groupMembers ?? []).yesCount;
+    }
+    return sum + (g.invitation?.status === 'RSVP_YES' ? 1 : 0);
+  }, 0);
   const attendedCount = guests.filter((g) => g.hasAttended).length;
   const tablesCount = groupGuestsByTable(guests).length;
   const visibleWishes = wishes.filter((w) => !w.hiddenAt);
@@ -145,6 +151,8 @@ export function GuestsHub({
             <em>
               {bookMode === 'staff' ? (
                 'Ditangani petugas'
+              ) : bookMode === 'family' ? (
+                'Scanner keluarga aktif'
               ) : (
                 <>
                   <LockIcon />

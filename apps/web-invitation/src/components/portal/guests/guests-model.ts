@@ -368,17 +368,40 @@ export function filterGuests(
 ): PortalGuestItem[] {
   const q = query.trim().toLowerCase();
   return guests.filter((g) => {
+    const isGroup = g.kind === 'GROUP';
+    const groupSummary = isGroup ? summarizeGroupMembers(g.groupMembers ?? []) : null;
     if (filter === 'belum' && g.isWaSent) return false;
-    if (filter === 'hadir' && g.invitation?.status !== 'RSVP_YES') return false;
-    if (filter === 'tidak' && g.invitation?.status !== 'RSVP_NO') return false;
-    if (
-      filter === 'menunggu' &&
-      (g.invitation?.status === 'RSVP_YES' || g.invitation?.status === 'RSVP_NO')
-    ) {
-      return false;
+    if (filter === 'hadir') {
+      if (isGroup) {
+        if ((groupSummary?.yesCount ?? 0) === 0) return false;
+      } else if (g.invitation?.status !== 'RSVP_YES') {
+        return false;
+      }
+    }
+    if (filter === 'tidak') {
+      if (isGroup) {
+        if ((groupSummary?.noCount ?? 0) === 0 || (groupSummary?.yesCount ?? 0) > 0) {
+          return false;
+        }
+      } else if (g.invitation?.status !== 'RSVP_NO') {
+        return false;
+      }
+    }
+    if (filter === 'menunggu') {
+      if (isGroup) {
+        if ((g.groupMembers ?? []).length > 0) return false;
+      } else if (
+        g.invitation?.status === 'RSVP_YES' ||
+        g.invitation?.status === 'RSVP_NO'
+      ) {
+        return false;
+      }
     }
     if (!q) return true;
-    const hay = `${g.name} ${g.phoneNumber ?? ''} ${g.tableNumber ?? ''} ${g.category} ${g.invitation?.mealChoice ?? ''}`.toLowerCase();
+    const memberText = isGroup
+      ? (g.groupMembers ?? []).map((m) => `${m.memberName} ${m.mealChoice ?? ''}`).join(' ')
+      : '';
+    const hay = `${g.name} ${g.phoneNumber ?? ''} ${g.tableNumber ?? ''} ${g.category} ${g.invitation?.mealChoice ?? ''} ${memberText}`.toLowerCase();
     return hay.includes(q);
   });
 }
@@ -426,11 +449,12 @@ export function summarizeMealChoices(
   let unselectedAttendingGuests = 0;
   let unselectedAttendingPax = 0;
 
-  for (const guest of guests) {
-    if (guest.invitation?.status === 'RSVP_NO') continue;
-    const pax = guest.invitation?.rsvpPax || guest.maxPax || 1;
-    const rawChoice = (guest.invitation?.mealChoice ?? '').trim();
-
+  const recordSelection = (
+    rawChoice: string,
+    pax: number,
+    entry: PortalGuestItem,
+    isAttendingWithoutChoice: boolean,
+  ) => {
     if (rawChoice) {
       const key = rawChoice.toLowerCase();
       let bucket = byKey.get(key);
@@ -447,13 +471,44 @@ export function summarizeMealChoices(
       }
       bucket.guestCount += 1;
       bucket.paxCount += pax;
-      bucket.guests.push(guest);
+      bucket.guests.push(entry);
       totalSelectedGuests += 1;
       totalSelectedPax += pax;
-    } else if (guest.invitation?.status === 'RSVP_YES') {
+    } else if (isAttendingWithoutChoice) {
       unselectedAttendingGuests += 1;
       unselectedAttendingPax += pax;
     }
+  };
+
+  for (const guest of guests) {
+    if (guest.kind === 'GROUP') {
+      for (const member of guest.groupMembers ?? []) {
+        if (member.response !== 'YES') continue;
+        const memberPax = member.pax && member.pax > 0 ? member.pax : 1;
+        const rawChoice = (member.mealChoice ?? '').trim();
+        recordSelection(
+          rawChoice,
+          memberPax,
+          {
+            ...guest,
+            id: `${guest.id}:${member.id}`,
+            name: `${member.memberName} (${guest.name})`,
+          },
+          true,
+        );
+      }
+      continue;
+    }
+
+    if (guest.invitation?.status === 'RSVP_NO') continue;
+    const pax = guest.invitation?.rsvpPax || guest.maxPax || 1;
+    const rawChoice = (guest.invitation?.mealChoice ?? '').trim();
+    recordSelection(
+      rawChoice,
+      pax,
+      guest,
+      guest.invitation?.status === 'RSVP_YES',
+    );
   }
 
   return {

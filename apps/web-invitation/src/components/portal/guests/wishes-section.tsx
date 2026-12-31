@@ -36,9 +36,10 @@ export function WishesSection({
 
   const hiddenCount = wishes.filter((w) => Boolean(w.hiddenAt)).length;
   const visibleCount = wishes.length - hiddenCount;
+  const effectiveFilter: WishFilter = hiddenCount === 0 ? 'semua' : filter;
   const shown = wishes.filter((w) => {
-    if (filter === 'tampil') return !w.hiddenAt;
-    if (filter === 'sembunyi') return Boolean(w.hiddenAt);
+    if (effectiveFilter === 'tampil') return !w.hiddenAt;
+    if (effectiveFilter === 'sembunyi') return Boolean(w.hiddenAt);
     return true;
   });
 
@@ -62,10 +63,14 @@ export function WishesSection({
         ? 'Ucapan disembunyikan dari undangan.'
         : 'Ucapan ditampilkan kembali di undangan.',
     );
+    if (!nextHidden && hiddenCount <= 1 && filter === 'sembunyi') {
+      setFilter('semua');
+    }
     await onChanged();
   };
 
   const remove = async (wishId: string) => {
+    const removedWasHidden = Boolean(wishes.find((w) => w.id === wishId)?.hiddenAt);
     setBusyId(wishId);
     setError(null);
     setNotice(null);
@@ -76,6 +81,9 @@ export function WishesSection({
       if (answer.signedOut) onSignedOut();
       setError(answer.message);
       return;
+    }
+    if (removedWasHidden && hiddenCount <= 1 && filter === 'sembunyi') {
+      setFilter('semua');
     }
     setNotice('Ucapan dihapus.');
     await onChanged();

@@ -77,10 +77,32 @@ export function GuestListSection({
   const safePage = Math.min(page, totalPages);
   const visible = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
-  const yesCount = guests.filter((g) => g.invitation?.status === 'RSVP_YES').length;
-  const noCount = guests.filter((g) => g.invitation?.status === 'RSVP_NO').length;
-  const pendingCount = guests.length - yesCount - noCount;
-  const totalPax = guests.reduce((sum, g) => sum + (g.maxPax || 1), 0);
+  const yesCount = guests.reduce((sum, g) => {
+    if (g.kind === 'GROUP') {
+      return sum + summarizeGroupMembers(g.groupMembers ?? []).yesCount;
+    }
+    return sum + (g.invitation?.status === 'RSVP_YES' ? 1 : 0);
+  }, 0);
+  const noCount = guests.reduce((sum, g) => {
+    if (g.kind === 'GROUP') {
+      return sum + summarizeGroupMembers(g.groupMembers ?? []).noCount;
+    }
+    return sum + (g.invitation?.status === 'RSVP_NO' ? 1 : 0);
+  }, 0);
+  const pendingCount = guests.reduce((sum, g) => {
+    if (g.kind === 'GROUP') {
+      return sum + ((g.groupMembers ?? []).length === 0 ? 1 : 0);
+    }
+    const status = g.invitation?.status;
+    return sum + (status === 'RSVP_YES' || status === 'RSVP_NO' ? 0 : 1);
+  }, 0);
+  const totalPax = guests.reduce((sum, g) => {
+    if (g.kind === 'GROUP') {
+      const gs = summarizeGroupMembers(g.groupMembers ?? []);
+      return sum + (gs.yesPax > 0 ? gs.yesPax : 0);
+    }
+    return sum + (g.maxPax || 1);
+  }, 0);
 
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
 

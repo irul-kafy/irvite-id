@@ -234,7 +234,13 @@ export function FamilyScannerView({
             status: 'NOT_CHECKED_IN' | 'PARTIAL' | 'COMPLETE';
             scannedPax: number;
             remainingPax: number;
-            guest: { name: string; maxPax: number; category: string | null; tableNumber: string | null };
+            guest: {
+              id?: string;
+              name: string;
+              maxPax: number;
+              category: string | null;
+              tableNumber: string | null;
+            };
           }>(`${event.id}/attendance/resolve`, {
             method: 'POST',
             body: { code },
@@ -244,6 +250,7 @@ export function FamilyScannerView({
             const d = answer.data;
             setResolved({
               code,
+              guestId: d.guest.id ?? null,
               name: d.guest.name,
               category: d.guest.category,
               tableNumber: d.guest.tableNumber,
@@ -330,11 +337,30 @@ export function FamilyScannerView({
     setMessage(null);
     try {
       if (navigator.onLine) {
-        const answer = await sendToPortal<{ scannedPax: number; remainingPax: number }>(
+        const answer = await sendToPortal<{
+          result?: string;
+          scannedPax: number;
+          remainingPax: number;
+          message?: string;
+        }>(
           `${event.id}/attendance/check-in`,
           { method: 'POST', body: { code: resolved.code, pax: count } },
         );
         if (answer.ok) {
+          if (answer.data.result === 'ALREADY_CHECKED_IN') {
+            setMessage({
+              tone: 'warn',
+              text:
+                answer.data.message ||
+                `${resolved.name} sudah tercatat hadir penuh sebelumnya.`,
+            });
+            setLastCheckIn(null);
+            setResolved(null);
+            setManualCode('');
+            void onChanged?.();
+            void downloadSnapshot();
+            return;
+          }
           setMessage({ tone: 'ok', text: `${resolved.name} (${count} orang) berhasil dicatat.` });
           setLastCheckIn({ code: resolved.code, guestId: resolved.guestId ?? undefined, name: resolved.name });
           setResolved(null);
@@ -561,7 +587,7 @@ export function FamilyScannerView({
           {message ? (
             <div className={`prt-fs__alert is-${message.tone}`} role={message.tone === 'err' ? 'alert' : 'status'}>
               <span>{message.text}</span>
-              {lastCheckIn && message.tone === 'ok' ? (
+              {lastCheckIn && (message.tone === 'ok' || message.tone === 'warn') ? (
                 <button type="button" className="prt-btn" disabled={busy} onClick={() => void handleUndo()}>
                   Urungkan
                 </button>
