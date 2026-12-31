@@ -141,6 +141,7 @@ export function GuestsView() {
   const guests = data?.guests ?? [];
   const wishes = data?.wishes ?? [];
   const mealOptions = data?.event?.mealOptions ?? [];
+  const guestMessageTemplate = data?.event?.guestMessageTemplate ?? null;
   const giftNotesCount = data?.stats?.giftNotesCount ?? event.stats.giftNotes ?? 0;
 
   if (section === 'hub') {
@@ -200,6 +201,7 @@ export function GuestsView() {
           event={event}
           guests={guests}
           mealOptions={mealOptions}
+          guestMessageTemplate={guestMessageTemplate}
           onOpenImport={() => setSection('impor')}
           onChanged={refresh}
           onSignedOut={askToSignIn}

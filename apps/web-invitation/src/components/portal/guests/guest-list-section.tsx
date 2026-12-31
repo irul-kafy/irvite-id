@@ -1,7 +1,11 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { buildWhatsAppShareUrl } from '@/utils/whatsapp-share';
+import {
+  buildWhatsAppShareUrl,
+  DEFAULT_GUEST_WA_TEMPLATE,
+  renderGuestMessageTemplate,
+} from '@/utils/whatsapp-share';
 import { sendToPortal, type PortalEvent } from '../portal-api';
 import {
   filterGuests,
@@ -40,6 +44,7 @@ export function GuestListSection({
   event,
   guests,
   mealOptions = [],
+  guestMessageTemplate = null,
   onOpenImport,
   onChanged,
   onSignedOut,
@@ -47,6 +52,7 @@ export function GuestListSection({
   event: PortalEvent;
   guests: PortalGuestItem[];
   mealOptions?: string[];
+  guestMessageTemplate?: string | null;
   onOpenImport: () => void;
   onChanged: () => Promise<void>;
   onSignedOut: () => void;
@@ -59,6 +65,11 @@ export function GuestListSection({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [tplOpen, setTplOpen] = useState(false);
+  const [tplDraft, setTplDraft] = useState(
+    guestMessageTemplate || DEFAULT_GUEST_WA_TEMPLATE,
+  );
+  const [tplBusy, setTplBusy] = useState(false);
 
   const filtered = useMemo(() => filterGuests(guests, query, filter), [guests, query, filter]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -137,6 +148,7 @@ export function GuestListSection({
       inviteUrl,
       guest.phoneNumber,
       guest.customGreeting,
+      guestMessageTemplate,
     );
     window.open(url, '_blank', 'noopener,noreferrer');
 
@@ -150,6 +162,40 @@ export function GuestListSection({
     }
   };
 
+  const saveTemplate = async (nextTemplate: string | null) => {
+    setTplBusy(true);
+    setError(null);
+    setNotice(null);
+    const answer = await sendToPortal<{ guestMessageTemplate: string | null }>(
+      `${event.id}/message-template`,
+      { method: 'PATCH', body: { template: nextTemplate } },
+    );
+    setTplBusy(false);
+    if (!answer.ok) {
+      if (answer.signedOut) onSignedOut();
+      setError(answer.message);
+      return;
+    }
+    setTplDraft(answer.data.guestMessageTemplate || DEFAULT_GUEST_WA_TEMPLATE);
+    setNotice(
+      answer.data.guestMessageTemplate
+        ? 'Template pesan WA disimpan.'
+        : 'Template pesan WA dikembalikan ke bawaan.',
+    );
+    await onChanged();
+  };
+
+  const sampleGuestName = guests[0]?.name || 'Budi Santoso';
+  const sampleUrl = `${origin || 'https://irvite.id'}/e/${event.slug}`;
+  const previewMessage = renderGuestMessageTemplate(
+    tplDraft.trim() || DEFAULT_GUEST_WA_TEMPLATE,
+    {
+      guestName: sampleGuestName,
+      eventTitle: event.title,
+      canonicalUrl: sampleUrl,
+    },
+  );
+
   return (
     <>
       <div className="prt-gh">
@@ -160,6 +206,19 @@ export function GuestListSection({
           </p>
         </div>
         <div className="prt-r">
+          {!event.readOnly ? (
+            <button
+              type="button"
+              className="prt-btn"
+              onClick={() => {
+                setError(null);
+                setTplDraft(guestMessageTemplate || DEFAULT_GUEST_WA_TEMPLATE);
+                setTplOpen((open) => !open);
+              }}
+            >
+              Ubah pesan WA
+            </button>
+          ) : null}
           {!event.readOnly ? (
             <button type="button" className="prt-btn" onClick={onOpenImport}>
               Impor
@@ -190,6 +249,69 @@ export function GuestListSection({
         <p className="pt-notice" role="status" style={{ marginTop: '1rem' }}>
           Masa aktif undangan sudah habis. Daftar tamu hanya bisa dilihat dan diekspor.
         </p>
+      ) : null}
+
+      {tplOpen && !event.readOnly ? (
+        <section className="prt-guest-form" aria-label="Ubah template pesan WA">
+          <h3>Ubah pesan WhatsApp</h3>
+          <p className="prt-muted" style={{ margin: '0.25rem 0 0.7rem', fontSize: '13.5px' }}>
+            Gunakan penanda berikut agar terisi otomatis untuk tiap tamu. Kalau <code>{'{link}'}</code> dihapus, tautan tetap ditambahkan di akhir.
+          </p>
+          <div className="prt-wa-tpl-chips">
+            {['{nama}', '{acara}', '{link}'].map((tag) => (
+              <button
+                key={tag}
+                type="button"
+                className="prt-mini-btn"
+                onClick={() =>
+                  setTplDraft((prev) => `${prev}${prev && !prev.endsWith(' ') && !prev.endsWith('\n') ? ' ' : ''}${tag}`)
+                }
+              >
+                + {tag}
+              </button>
+            ))}
+          </div>
+          <label className="ca-field" style={{ marginTop: '0.6rem' }}>
+            <span>Isi pesan undangan</span>
+            <textarea
+              rows={6}
+              maxLength={1000}
+              value={tplDraft}
+              onChange={(e) => setTplDraft(e.target.value)}
+            />
+          </label>
+          <div className="prt-wa-tpl-preview">
+            <small>Pratinjau untuk {sampleGuestName}</small>
+            <pre>{previewMessage}</pre>
+          </div>
+          <div className="prt-ha" style={{ marginTop: '0.9rem' }}>
+            <button
+              type="button"
+              className="prt-btn prt-btn--p"
+              disabled={tplBusy}
+              onClick={() => void saveTemplate(tplDraft)}
+            >
+              {tplBusy ? 'Menyimpan…' : 'Simpan pesan WA'}
+            </button>
+            {guestMessageTemplate ? (
+              <button
+                type="button"
+                className="prt-btn"
+                disabled={tplBusy}
+                onClick={() => void saveTemplate(null)}
+              >
+                Kembalikan bawaan
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="prt-btn"
+              onClick={() => setTplOpen(false)}
+            >
+              Tutup
+            </button>
+          </div>
+        </section>
       ) : null}
 
       {form && !event.readOnly ? (

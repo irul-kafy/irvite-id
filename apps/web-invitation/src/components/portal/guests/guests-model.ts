@@ -29,6 +29,7 @@ export interface PortalWishItem {
   id: string;
   name: string;
   message: string;
+  hiddenAt?: string | null;
   createdAt: string;
 }
 
@@ -55,6 +56,7 @@ export interface PortalGuestsResponse {
     status: string;
     locationDetails: string | null;
     mealOptions?: string[];
+    guestMessageTemplate?: string | null;
   };
   stats: PortalGuestsStats;
   guests: PortalGuestItem[];

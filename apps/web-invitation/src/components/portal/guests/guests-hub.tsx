@@ -45,6 +45,7 @@ export function GuestsHub({
   const yesCount = guests.filter((g) => g.invitation?.status === 'RSVP_YES').length;
   const attendedCount = guests.filter((g) => g.hasAttended).length;
   const tablesCount = groupGuestsByTable(guests).length;
+  const visibleWishes = wishes.filter((w) => !w.hiddenAt);
   const phase = resolveAttendancePhase(event.eventDate);
   const bookMode = resolveGuestbookMode(event);
 
@@ -205,13 +206,13 @@ export function GuestsHub({
             <small>Ucapan</small>
             <b>Baca doa dan ucapan dari tamu</b>
             <em>
-              {wishes.length} ucapan
+              {visibleWishes.length} ucapan
               <Chevron />
             </em>
           </span>
           <div className="prt-v prt-v4 prt-serif" aria-hidden="true">
-            {wishes[0]?.message
-              ? `“${wishes[0].message.slice(0, 56)}${wishes[0].message.length > 56 ? '…' : ''}”`
+            {visibleWishes[0]?.message
+              ? `“${visibleWishes[0].message.slice(0, 56)}${visibleWishes[0].message.length > 56 ? '…' : ''}”`
               : '“Semoga selalu rukun dan saling menjaga.”'}
           </div>
         </button>
