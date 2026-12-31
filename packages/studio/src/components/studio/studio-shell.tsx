@@ -7,7 +7,7 @@ import { createStudioState, pasteResult, previewTransformAction, studioReducer, 
 import { shortcutToAction, shortcutToClipboardIntent, type ShortcutEvent } from '../../utils/studio-shortcuts';
 import { copyElementsToSession, preparePaste, readClipboardFromSession } from '../../utils/studio-clipboard';
 import { buildStudioInitial } from '../../utils/studio-initial';
-import { BLOCK_LIMITS, designHeightOfBlock, eventDetailsOptional, findBlockOfElement, newId, setBlockImageBackground } from '../../utils/studio-blocks';
+import { BLOCK_LIMITS, designHeightOfBlock, eventDetailsOptional, findBlockOfElement, isDesignMostlyEmpty, newId, setBlockImageBackground } from '../../utils/studio-blocks';
 import { INSPECTOR_MIN_WIDTH_QUERY, useMediaQuery } from './use-media-query';
 import { createElementPreset, createLibraryOrnamentElement, type ElementPresetKind } from '../../utils/element-presets';
 import type { FrameRect } from '../../utils/stage-geometry';
@@ -1161,7 +1161,18 @@ export function StudioShell({
         onBack={handleBack}
         isSuperAdmin={isSuperAdmin}
         saving={persistence.saving}
-        onPublish={() => void persistence.handleSave(true)}
+        onPublish={() => {
+          if (
+            isDesignMostlyEmpty(snapshot.config) &&
+            typeof window !== 'undefined' &&
+            !window.confirm(
+              'Desain ini masih kosong (belum ada elemen isi undangan). Tetap tayangkan sekarang?',
+            )
+          ) {
+            return;
+          }
+          void persistence.handleSave(true);
+        }}
         onSaveDraft={() => void persistence.handleSave(false)}
         onDuplicate={() => void persistence.handleDuplicate()}
         onSwitchToImport={onSwitchToImport}

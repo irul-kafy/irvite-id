@@ -747,3 +747,20 @@ export function validateBlocks(config: TemplateConfigV1): string[] {
 export function blockLabel(block: StudioBlock): string {
   return block.label?.trim() || BLOCK_KIND_LABELS[block.kind];
 }
+
+/**
+ * Returns true when a template/event design has no visible body elements yet
+ * so Studio can ask for confirmation before publishing.
+ */
+export function isDesignMostlyEmpty(config: TemplateConfigV1): boolean {
+  if (config.layoutMode === 'blocks') {
+    const visibleBlocks = (config.blocks ?? []).filter((b) => !b.hidden);
+    if (visibleBlocks.length === 0) return true;
+    const totalElements = visibleBlocks.reduce((sum, b) => sum + b.elements.length, 0);
+    if (totalElements === 0) return true;
+    const bodyBlocks = visibleBlocks.filter((b) => b.kind !== 'cover' && b.kind !== 'popup');
+    const bodyElements = bodyBlocks.reduce((sum, b) => sum + b.elements.length, 0);
+    return bodyElements === 0;
+  }
+  return (config.sections ?? []).filter((s) => s.enabled).length === 0;
+}
