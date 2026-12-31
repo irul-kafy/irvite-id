@@ -34,6 +34,7 @@ import { ClientPortalService } from '../client-portal/client-portal.service';
 import {
   CreatePortalGuestDto,
   SetPortalWaStatusDto,
+  UpdateMealOptionsDto,
   UpdatePortalGuestDto,
 } from '../client-portal/dto/client-portal.dto';
 import { CLIENT_ACTOR } from '../events/event-access';
@@ -163,6 +164,30 @@ export class ClientEventGuestsController {
       eventId,
       'CLIENT_GUEST_WA_STATUS',
       { guestId, isSent: dto.isSent },
+    );
+    return result;
+  }
+
+  @ClientRoute()
+  @Throttle({ default: { limit: 60, ttl: seconds(60) } })
+  @Patch(':eventId/meal-options')
+  @Header('Cache-Control', 'no-store')
+  async updateMealOptions(
+    @CurrentClient() client: ClientSession,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Body() dto: UpdateMealOptionsDto,
+  ) {
+    const result = await this.clientPortal.updateMealOptions(
+      eventId,
+      { kind: 'client', clientId: client.id },
+      dto.mealOptions,
+    );
+    await recordClientActivity(
+      this.activityLogs,
+      client,
+      eventId,
+      'CLIENT_MEAL_OPTIONS_UPDATED',
+      { count: result.mealOptions.length },
     );
     return result;
   }

@@ -472,4 +472,151 @@ describe('InvitationsService', () => {
       expect(result.recentlyOpened[0].guestName).toBe('Budi'); // latest lastOpenedAt (11:00 vs 10:30)
     });
   });
+
+  describe('Tahap 5.2 meal options & meal choice in public RSVP', () => {
+    const baseContext = {
+      invitationId: 'inv-1',
+      eventId: 'event-1',
+      uniqueCode: 'test-code-1234',
+      eventDate: new Date(Date.now() + 86_400_000),
+      maxPax: 4,
+      mealOptions: ['Paket Ayam', 'Vegetarian'],
+    };
+
+    it('exposes mealOptions and mealChoice for RSVP_YES in resolvePublic', async () => {
+      mockPublicAccessService.getEligibleContext.mockResolvedValue(baseContext);
+      mockPrisma.invitation.findUnique.mockResolvedValue({
+        customMessage: null,
+        status: 'RSVP_YES',
+        rsvpPax: 2,
+        mealChoice: 'Paket Ayam',
+        firstOpenedAt: new Date(),
+        openCount: 1,
+        guest: {
+          name: 'Budi',
+          customGreeting: null,
+          maxPax: 4,
+          tableNumber: 'A-1',
+        },
+        event: {
+          title: 'Pernikahan Test',
+          description: null,
+          eventDate: baseContext.eventDate,
+          locationDetails: 'Jakarta',
+          content: null,
+          mealOptions: ['Paket Ayam', 'Vegetarian'],
+          template: null,
+        },
+      });
+      mockPrisma.media.findMany.mockResolvedValue([]);
+
+      const res = await service.resolvePublic('test-code-1234');
+      expect(res.rsvp.mealOptions).toEqual(['Paket Ayam', 'Vegetarian']);
+      expect(res.rsvp.mealChoice).toBe('Paket Ayam');
+    });
+
+    it('saves valid canonical mealChoice on YES and clears to null on NO', async () => {
+      mockPublicAccessService.getEligibleContext.mockResolvedValue(baseContext);
+      mockPrisma.invitation.update.mockResolvedValueOnce({
+        status: 'RSVP_YES',
+        rsvpPax: 2,
+        mealChoice: 'Vegetarian',
+      });
+
+      const yesRes = await service.updatePublicRsvp('test-code-1234', {
+        response: 'YES',
+        pax: 2,
+        mealChoice: 'vegetarian',
+      });
+      expect(mockPrisma.invitation.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'inv-1' },
+          data: { status: 'RSVP_YES', rsvpPax: 2, mealChoice: 'Vegetarian' },
+        }),
+      );
+      expect(yesRes.rsvp.mealChoice).toBe('Vegetarian');
+      expect(yesRes.rsvp.mealOptions).toEqual(['Paket Ayam', 'Vegetarian']);
+
+      mockPrisma.invitation.update.mockResolvedValueOnce({
+        status: 'RSVP_NO',
+        rsvpPax: null,
+        mealChoice: null,
+      });
+      const noRes = await service.updatePublicRsvp('test-code-1234', {
+        response: 'NO',
+      });
+      expect(mockPrisma.invitation.update).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: { id: 'inv-1' },
+          data: { status: 'RSVP_NO', rsvpPax: null, mealChoice: null },
+        }),
+      );
+      expect(noRes.rsvp.mealChoice).toBeNull();
+    });
+
+    it('preserves existing mealChoice when omitted on YES and allows clearing with null', async () => {
+      mockPublicAccessService.getEligibleContext.mockResolvedValue(baseContext);
+      mockPrisma.invitation.update.mockResolvedValueOnce({
+        status: 'RSVP_YES',
+        rsvpPax: 3,
+        mealChoice: 'Paket Ayam',
+      });
+
+      await service.updatePublicRsvp('test-code-1234', {
+        response: 'YES',
+        pax: 3,
+      });
+      expect(mockPrisma.invitation.update).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: { status: 'RSVP_YES', rsvpPax: 3 },
+        }),
+      );
+
+      mockPrisma.invitation.update.mockResolvedValueOnce({
+        status: 'RSVP_YES',
+        rsvpPax: 3,
+        mealChoice: null,
+      });
+      await service.updatePublicRsvp('test-code-1234', {
+        response: 'YES',
+        pax: 3,
+        mealChoice: null,
+      });
+      expect(mockPrisma.invitation.update).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: { status: 'RSVP_YES', rsvpPax: 3, mealChoice: null },
+        }),
+      );
+    });
+
+    it('rejects invalid mealChoice, mealChoice on NO, or mealChoice when event has no options', async () => {
+      mockPublicAccessService.getEligibleContext.mockResolvedValue(baseContext);
+      await expect(
+        service.updatePublicRsvp('test-code-1234', {
+          response: 'YES',
+          pax: 1,
+          mealChoice: 'Menu Rahasia',
+        }),
+      ).rejects.toThrow('Pilihan menu tidak tersedia untuk acara ini.');
+
+      await expect(
+        service.updatePublicRsvp('test-code-1234', {
+          response: 'NO',
+          mealChoice: 'Paket Ayam',
+        }),
+      ).rejects.toThrow('Pilihan menu hanya untuk tamu yang hadir.');
+
+      mockPublicAccessService.getEligibleContext.mockResolvedValue({
+        ...baseContext,
+        mealOptions: [],
+      });
+      await expect(
+        service.updatePublicRsvp('test-code-1234', {
+          response: 'YES',
+          pax: 1,
+          mealChoice: 'Paket Ayam',
+        }),
+      ).rejects.toThrow('Acara ini belum memiliki pilihan menu makanan.');
+    });
+  });
 });

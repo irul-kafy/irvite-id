@@ -22,6 +22,7 @@ describe('ClientPortalService', () => {
   let prisma: {
     event: {
       findUnique: jest.Mock;
+      update: jest.Mock;
     };
     order: {
       findUnique: jest.Mock;
@@ -78,6 +79,7 @@ describe('ClientPortalService', () => {
     prisma = {
       event: {
         findUnique: jest.fn(),
+        update: jest.fn().mockResolvedValue({}),
       },
       order: {
         findUnique: jest.fn().mockResolvedValue(null),
@@ -1130,6 +1132,132 @@ describe('ClientPortalService', () => {
           { name: 'Tamu Expired' },
         ),
       ).rejects.toThrow(ConflictException);
+    });
+  });
+
+  describe('meal options & meal choice (Tahap 5.2)', () => {
+    const owner = { kind: 'client' as const, clientId: 'client-1' };
+    const ownedEvent = {
+      ...mockEvent,
+      clientAccountId: 'client-1',
+      status: 'PUBLISHED',
+      eventDate: new Date(Date.now() + 86_400_000 * 7),
+      activeUntil: new Date(Date.now() + 86_400_000 * 30),
+      mealOptions: ['Paket Ayam', 'Vegetarian'],
+    };
+
+    it('returns event mealOptions and guest invitation mealChoice in getPortalData', async () => {
+      prisma.event.findUnique.mockResolvedValue(ownedEvent);
+      prisma.guest.findMany.mockResolvedValue([
+        {
+          id: 'g-1',
+          name: 'Budi',
+          category: 'REGULAR',
+          phoneNumber: null,
+          email: null,
+          tableNumber: 'A-1',
+          maxPax: 2,
+          isWalkIn: false,
+          customGreeting: null,
+          createdAt: new Date('2026-12-01T00:00:00.000Z'),
+          invitation: {
+            id: 'inv-1',
+            uniqueCode: 'code-1',
+            status: 'RSVP_YES',
+            rsvpPax: 2,
+            mealChoice: 'Paket Ayam',
+            updatedAt: new Date('2026-12-02T00:00:00.000Z'),
+            attendances: [],
+          },
+        },
+      ]);
+
+      const data = await service.getPortalData(ownedEvent.id, owner);
+      expect(data.event.mealOptions).toEqual(['Paket Ayam', 'Vegetarian']);
+      expect(data.guests[0].invitation?.mealChoice).toBe('Paket Ayam');
+    });
+
+    it('normalizes and saves mealOptions, clears to JsonNull when empty, and rejects wrong owner or archived event', async () => {
+      prisma.event.findUnique.mockResolvedValue(ownedEvent);
+      const saved = await service.updateMealOptions(ownedEvent.id, owner, [
+        '  Paket   Ayam ',
+        'paket ayam',
+        'Ikan Bakar',
+      ]);
+      expect(saved).toEqual({ mealOptions: ['Paket Ayam', 'Ikan Bakar'] });
+      expect(prisma.event.update).toHaveBeenCalledWith({
+        where: { id: ownedEvent.id },
+        data: { mealOptions: ['Paket Ayam', 'Ikan Bakar'] },
+      });
+
+      const cleared = await service.updateMealOptions(ownedEvent.id, owner, []);
+      expect(cleared).toEqual({ mealOptions: [] });
+      expect(prisma.event.update).toHaveBeenLastCalledWith({
+        where: { id: ownedEvent.id },
+        data: { mealOptions: Prisma.JsonNull },
+      });
+
+      await expect(
+        service.updateMealOptions(
+          ownedEvent.id,
+          { kind: 'client', clientId: 'other' },
+          ['Ayam'],
+        ),
+      ).rejects.toThrow(NotFoundException);
+
+      prisma.event.findUnique.mockResolvedValue({
+        ...ownedEvent,
+        status: 'ARCHIVED',
+      });
+      await expect(
+        service.updateMealOptions(ownedEvent.id, owner, ['Ayam']),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('updates or clears guest mealChoice and rejects unlisted options', async () => {
+      prisma.event.findUnique.mockResolvedValue(ownedEvent);
+      prisma.guest.findFirst.mockResolvedValue({
+        id: 'g-1',
+        eventId: ownedEvent.id,
+        category: 'REGULAR',
+        isWalkIn: false,
+        invitation: { id: 'inv-1' },
+      });
+      prisma.guest.update.mockResolvedValue({
+        id: 'g-1',
+        name: 'Budi',
+        category: 'REGULAR',
+        phoneNumber: null,
+        email: null,
+        tableNumber: null,
+        maxPax: 2,
+        customGreeting: null,
+        createdAt: new Date(),
+        invitation: {
+          id: 'inv-1',
+          uniqueCode: 'code-1',
+          status: 'RSVP_YES',
+          rsvpPax: 2,
+          mealChoice: 'Vegetarian',
+          updatedAt: new Date(),
+        },
+      });
+
+      const updated = await service.updateGuest(ownedEvent.id, 'g-1', owner, {
+        mealChoice: 'vegetarian',
+      });
+      expect(prisma.guest.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { invitation: { update: { mealChoice: 'Vegetarian' } } },
+        }),
+      );
+      expect(updated.invitation?.mealChoice).toBe('Vegetarian');
+
+      await expect(
+        service.updateGuest(ownedEvent.id, 'g-1', owner, {
+          mealChoice: 'Menu Tidak Ada',
+        }),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 });

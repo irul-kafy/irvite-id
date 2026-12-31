@@ -27,6 +27,10 @@ import {
 } from '../events/events.service';
 import { isBotUserAgent } from './crawler-detector';
 import { isOrderQrCheckInEnabled } from '../orders/packages';
+import {
+  parseStoredMealOptions,
+  validateMealChoice,
+} from '../client-portal/meal-options';
 
 @Injectable()
 export class InvitationsService {
@@ -301,6 +305,7 @@ export class InvitationsService {
       customMessage: string | null;
       status: InvitationStatus;
       rsvpPax: number | null;
+      mealChoice?: string | null;
       firstOpenedAt?: Date | null;
       openCount?: number;
       guest: {
@@ -315,6 +320,7 @@ export class InvitationsService {
         eventDate: Date;
         locationDetails: string | null;
         content: unknown;
+        mealOptions?: unknown;
         templateVersionId?: string | null;
         templateVersion?: {
           id: string;
@@ -345,6 +351,7 @@ export class InvitationsService {
           customMessage: true,
           status: true,
           rsvpPax: true,
+          mealChoice: true,
           firstOpenedAt: true,
           openCount: true,
           guest: {
@@ -362,6 +369,7 @@ export class InvitationsService {
               eventDate: true,
               locationDetails: true,
               content: true,
+              mealOptions: true,
               templateVersionId: true,
               templateVersion: {
                 select: {
@@ -399,7 +407,10 @@ export class InvitationsService {
     } catch (err: unknown) {
       const isMissingCol =
         err instanceof Prisma.PrismaClientKnownRequestError &&
-        (err.code === 'P2022' || String(err.message).includes('table_number'));
+        (err.code === 'P2022' ||
+          String(err.message).includes('table_number') ||
+          String(err.message).includes('meal_choice') ||
+          String(err.message).includes('meal_options'));
 
       if (isMissingCol) {
         invitation = await this.prisma.invitation.findUnique({
@@ -578,6 +589,11 @@ export class InvitationsService {
           invitation.status === InvitationStatus.RSVP_YES
             ? invitation.rsvpPax
             : null,
+        mealChoice:
+          invitation.status === InvitationStatus.RSVP_YES
+            ? (invitation.mealChoice ?? null)
+            : null,
+        mealOptions: parseStoredMealOptions(invitation.event.mealOptions),
         canRespond,
       },
       wishes: {
@@ -687,6 +703,11 @@ export class InvitationsService {
     }
 
     // 2. Cross-field Validation
+    const mealOptions = Array.isArray(context.mealOptions)
+      ? context.mealOptions
+      : [];
+    let mealChoiceUpdate: { mealChoice?: string | null } = {};
+
     if (dto.response === 'YES') {
       if (dto.pax === undefined || dto.pax === null) {
         throw new BadRequestException('Pax is required for YES response');
@@ -696,12 +717,27 @@ export class InvitationsService {
           `Pax cannot exceed maximum allowed (${context.maxPax})`,
         );
       }
+      if (dto.mealChoice !== undefined) {
+        mealChoiceUpdate = {
+          mealChoice: validateMealChoice(dto.mealChoice, mealOptions),
+        };
+      }
     } else if (dto.response === 'NO') {
       if (dto.pax !== undefined) {
         throw new BadRequestException(
           'Pax must not be provided for NO response',
         );
       }
+      if (
+        dto.mealChoice !== undefined &&
+        dto.mealChoice !== null &&
+        dto.mealChoice.trim() !== ''
+      ) {
+        throw new BadRequestException(
+          'Pilihan menu hanya untuk tamu yang hadir.',
+        );
+      }
+      mealChoiceUpdate = { mealChoice: null };
     }
 
     // 3. Status mapping
@@ -717,10 +753,12 @@ export class InvitationsService {
       data: {
         status: newStatus,
         rsvpPax: newPax,
+        ...mealChoiceUpdate,
       },
       select: {
         status: true,
         rsvpPax: true,
+        mealChoice: true,
       },
     });
 
@@ -729,6 +767,11 @@ export class InvitationsService {
         response: mapRsvpStatus(updated.status),
         pax:
           updated.status === InvitationStatus.RSVP_YES ? updated.rsvpPax : null,
+        mealChoice:
+          updated.status === InvitationStatus.RSVP_YES
+            ? (updated.mealChoice ?? null)
+            : null,
+        mealOptions,
         canRespond: true, // we just validated this above
       },
     };

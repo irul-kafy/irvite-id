@@ -38,6 +38,9 @@ describe('client/events guest & wish routes', () => {
       .fn()
       .mockResolvedValue({ success: true, guestId: GUEST, isWaSent: true }),
     deleteWish: jest.fn().mockResolvedValue({ success: true }),
+    updateMealOptions: jest
+      .fn()
+      .mockResolvedValue({ mealOptions: ['Paket Ayam', 'Vegetarian'] }),
   };
   const guestsImportService = {
     previewFile: jest
@@ -252,6 +255,7 @@ describe('client/events guest & wish routes', () => {
         portalService.deleteGuest,
         portalService.setGuestWaStatus,
         portalService.deleteWish,
+        portalService.updateMealOptions,
         guestsImportService.previewFile,
         guestsImportService.confirmImport,
         guestsImportService.assertEventAccessible,
@@ -295,6 +299,8 @@ describe('client/events guest & wish routes', () => {
           await req.send({ name: 'Tamu Dadakan', pax: 1 }).expect(404);
         } else if (method === 'POST' && path.endsWith('/attendance/undo')) {
           await req.send({ code: 'ABCDEFGHIJKLMNOPQRSTUV' }).expect(404);
+        } else if (method === 'PATCH' && path.endsWith('/meal-options')) {
+          await req.send({ mealOptions: ['Paket Ayam'] }).expect(404);
         } else if (method === 'POST' && path.endsWith('/attendance/sync')) {
           await req.send({ operations: [] }).expect(404);
         } else {
@@ -324,6 +330,9 @@ describe('client/events guest & wish routes', () => {
         portalService.deleteWish
           .mockReset()
           .mockResolvedValue({ success: true });
+        portalService.updateMealOptions
+          .mockReset()
+          .mockResolvedValue({ mealOptions: ['Paket Ayam', 'Vegetarian'] });
         guestsImportService.previewFile
           .mockReset()
           .mockResolvedValue({ totalRows: 1, validRows: 1, rows: [] });
@@ -540,5 +549,53 @@ describe('client/events guest & wish routes', () => {
       'client-1',
       expect.objectContaining({ operations: [] }),
     );
+  });
+
+  describe('meal options route (Tahap 5.2)', () => {
+    it('updates meal options for the signed-in owner and logs activity', async () => {
+      await send('patch', `/${EVENT}/meal-options`)
+        .send({ mealOptions: ['Paket Ayam', 'Vegetarian'] })
+        .expect(200)
+        .expect('Cache-Control', 'no-store');
+
+      expect(portalService.updateMealOptions).toHaveBeenCalledWith(
+        EVENT,
+        { kind: 'client', clientId: 'client-1' },
+        ['Paket Ayam', 'Vegetarian'],
+      );
+      expect(record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'CLIENT_MEAL_OPTIONS_UPDATED',
+          eventId: EVENT,
+          metadata: {
+            actorType: 'CLIENT',
+            clientAccountId: 'client-1',
+            clientName: 'Ratna',
+            count: 2,
+          },
+        }),
+      );
+    });
+
+    it('rejects non-array or more than 20 meal options with 400', async () => {
+      await send('patch', `/${EVENT}/meal-options`)
+        .send({ mealOptions: 'Paket Ayam' })
+        .expect(400);
+
+      await send('patch', `/${EVENT}/meal-options`)
+        .send({
+          mealOptions: Array.from({ length: 21 }, (_, i) => `Menu ${i}`),
+        })
+        .expect(400);
+    });
+
+    it('propagates 404 when the event belongs to another client', async () => {
+      portalService.updateMealOptions.mockRejectedValueOnce(
+        new NotFoundException('Event tidak ditemukan'),
+      );
+      await send('patch', `/${EVENT}/meal-options`)
+        .send({ mealOptions: ['Ayam'] })
+        .expect(404);
+    });
   });
 });
