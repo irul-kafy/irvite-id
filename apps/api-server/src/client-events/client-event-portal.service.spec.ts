@@ -142,6 +142,7 @@ describe('the portal of one invitation', () => {
       unanswered: 3,
       wishes: 3,
       attended: 5,
+      giftNotes: 0,
     });
     expect(portal.checklist).toEqual({
       mempelai: false,

@@ -159,7 +159,7 @@ export class ClientEventPortalService {
   /** Walk-ins never had an invitation to answer, so they only count as present. */
   private async countAnswers(eventId: string) {
     const invited = { eventId, guest: { isWalkIn: false } };
-    const [yes, no, attended, guests, wishes] = await Promise.all([
+    const [yes, no, attended, guests, wishes, giftNotes] = await Promise.all([
       this.prisma.invitation.count({
         where: { ...invited, status: InvitationStatus.RSVP_YES },
       }),
@@ -171,7 +171,18 @@ export class ClientEventPortalService {
       }),
       this.prisma.guest.count({ where: { eventId, isWalkIn: false } }),
       this.prisma.wish.count({ where: { eventId } }),
+      this.prisma.giftNote
+        ? this.prisma.giftNote.count({ where: { eventId } }).catch(() => 0)
+        : Promise.resolve(0),
     ]);
-    return { guests, yes, no, unanswered: guests - yes - no, wishes, attended };
+    return {
+      guests,
+      yes,
+      no,
+      unanswered: guests - yes - no,
+      wishes,
+      attended,
+      giftNotes,
+    };
   }
 }

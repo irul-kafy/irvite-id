@@ -32,8 +32,10 @@ import {
 import type { ClientSession } from '../client-auth/client-session.guard';
 import { ClientPortalService } from '../client-portal/client-portal.service';
 import {
+  CreateGiftNoteDto,
   CreatePortalGuestDto,
   SetPortalWaStatusDto,
+  UpdateGiftNoteDto,
   UpdateMealOptionsDto,
   UpdatePortalGuestDto,
 } from '../client-portal/dto/client-portal.dto';
@@ -188,6 +190,93 @@ export class ClientEventGuestsController {
       eventId,
       'CLIENT_MEAL_OPTIONS_UPDATED',
       { count: result.mealOptions.length },
+    );
+    return result;
+  }
+
+  @ClientRoute()
+  @Throttle({ default: { limit: 60, ttl: seconds(60) } })
+  @Get(':eventId/gift-notes')
+  @Header('Cache-Control', 'no-store')
+  listGiftNotes(
+    @CurrentClient() client: ClientSession,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+  ) {
+    return this.clientPortal.listGiftNotes(eventId, {
+      kind: 'client',
+      clientId: client.id,
+    });
+  }
+
+  @ClientRoute()
+  @Throttle({ default: { limit: 60, ttl: seconds(60) } })
+  @Post(':eventId/gift-notes')
+  @Header('Cache-Control', 'no-store')
+  async createGiftNote(
+    @CurrentClient() client: ClientSession,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Body() dto: CreateGiftNoteDto,
+  ) {
+    const created = await this.clientPortal.createGiftNote(
+      eventId,
+      { kind: 'client', clientId: client.id },
+      dto,
+    );
+    await recordClientActivity(
+      this.activityLogs,
+      client,
+      eventId,
+      'CLIENT_GIFT_NOTE_CREATED',
+      { giftNoteId: created.id, kind: created.kind },
+    );
+    return created;
+  }
+
+  @ClientRoute()
+  @Throttle({ default: { limit: 60, ttl: seconds(60) } })
+  @Patch(':eventId/gift-notes/:giftNoteId')
+  @Header('Cache-Control', 'no-store')
+  async updateGiftNote(
+    @CurrentClient() client: ClientSession,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Param('giftNoteId', ParseUUIDPipe) giftNoteId: string,
+    @Body() dto: UpdateGiftNoteDto,
+  ) {
+    const updated = await this.clientPortal.updateGiftNote(
+      eventId,
+      giftNoteId,
+      { kind: 'client', clientId: client.id },
+      dto,
+    );
+    await recordClientActivity(
+      this.activityLogs,
+      client,
+      eventId,
+      'CLIENT_GIFT_NOTE_UPDATED',
+      { giftNoteId },
+    );
+    return updated;
+  }
+
+  @ClientRoute()
+  @Throttle({ default: { limit: 60, ttl: seconds(60) } })
+  @Delete(':eventId/gift-notes/:giftNoteId')
+  @Header('Cache-Control', 'no-store')
+  async deleteGiftNote(
+    @CurrentClient() client: ClientSession,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Param('giftNoteId', ParseUUIDPipe) giftNoteId: string,
+  ) {
+    const result = await this.clientPortal.deleteGiftNote(eventId, giftNoteId, {
+      kind: 'client',
+      clientId: client.id,
+    });
+    await recordClientActivity(
+      this.activityLogs,
+      client,
+      eventId,
+      'CLIENT_GIFT_NOTE_DELETED',
+      { giftNoteId },
     );
     return result;
   }

@@ -169,20 +169,23 @@ function Checklist({ event }: { event: PortalEvent }) {
 
 function SummaryTiles({ event }: { event: PortalEvent }) {
   const { stats } = event;
-  if (stats.guests + stats.wishes + stats.attended === 0) return null;
+  const giftCount = stats.giftNotes ?? 0;
+  if (stats.guests + stats.wishes + stats.attended + giftCount === 0) return null;
 
-  const tiles: [React.ReactNode, number, string, string][] = [
+  const tiles: [React.ReactNode, number, string, string, string][] = [
     [
       <path key="i" d="M5 12.5l4.5 4.5L19 7.5" />,
       stats.attended > 0 ? stats.attended : stats.yes,
       stats.attended > 0 ? 'Sudah datang' : 'Akan hadir',
       `dari ${stats.guests} undangan`,
+      `${portalHome(event.id)}/tamu`,
     ],
     [
       <path key="i" d="M5 5h14v11h-7l-4 4v-4H5z" />,
       stats.wishes,
       'Ucapan',
       'dari tamu',
+      `${portalHome(event.id)}/tamu?bagian=ucapan`,
     ],
     [
       <path
@@ -192,14 +195,24 @@ function SummaryTiles({ event }: { event: PortalEvent }) {
       stats.guests,
       'Tamu diundang',
       stats.unanswered > 0 ? `${stats.unanswered} belum menjawab` : `${stats.no} tidak hadir`,
+      `${portalHome(event.id)}/tamu?bagian=daftar`,
+    ],
+    [
+      <path
+        key="i"
+        d="M4 9h16v4H4zM5.5 13h13v7h-13zM12 9v11M12 9c-5 0-5-5-2-5 1.5 0 2 2 2 5ZM12 9c5 0 5-5 2-5-1.5 0-2 2-2 5Z"
+      />,
+      giftCount,
+      'Hadiah',
+      'Catatan pribadi',
+      `${portalHome(event.id)}/tamu?bagian=hadiah`,
     ],
   ];
 
-  // Tahap 1 omits the Hadiah tile (scheduled for Tahap 5).
   return (
     <section className="prt-tiles" aria-label="Ringkasan tamu">
-      {tiles.map(([icon, count, label, note]) => (
-        <Link key={label} href={`${portalHome(event.id)}/tamu`} className="prt-tile">
+      {tiles.map(([icon, count, label, note, href]) => (
+        <Link key={label} href={href} className="prt-tile">
           <svg className="prt-i" viewBox="0 0 24 24" aria-hidden="true">
             {icon}
           </svg>

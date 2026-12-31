@@ -19,7 +19,7 @@ export const portalEvent = (over: Partial<PortalEvent> = {}): PortalEvent => ({
   groups: [],
   media: [],
   unusedMedia: [],
-  stats: { guests: 0, yes: 0, no: 0, unanswered: 0, wishes: 0, attended: 0 },
+  stats: { guests: 0, yes: 0, no: 0, unanswered: 0, wishes: 0, attended: 0, giftNotes: 0 },
   checklist: { mempelai: false, acara: false, desain: true, tamu: false, aktivasi: false },
   activationNeeds: null,
   limits: { guests: 50, media: { PHOTO: 30, VIDEO: 1, AUDIO: 1 } },

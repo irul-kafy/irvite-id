@@ -62,7 +62,15 @@ export interface PortalEvent {
   media: PortalMedia[];
   /** Files the design has no place for. */
   unusedMedia: string[];
-  stats: { guests: number; yes: number; no: number; unanswered: number; wishes: number; attended: number };
+  stats: {
+    guests: number;
+    yes: number;
+    no: number;
+    unanswered: number;
+    wishes: number;
+    attended: number;
+    giftNotes?: number;
+  };
   checklist: { mempelai: boolean; acara: boolean; desain: boolean; tamu: boolean; aktivasi: boolean };
   activationNeeds: { code: 'DESIGN' | 'NAMES' | 'DATE'; message: string } | null;
   limits: { guests: number | null; media: { PHOTO: number; VIDEO: number; AUDIO: number } | null };

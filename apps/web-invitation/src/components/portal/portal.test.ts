@@ -155,14 +155,13 @@ describe('Dasbor', () => {
   });
 
   it('counts the answers of the guests', () => {
-    const pre = dashboard({ stats: { guests: 12, yes: 7, no: 2, unanswered: 3, wishes: 4, attended: 0 } });
+    const pre = dashboard({ stats: { guests: 12, yes: 7, no: 2, unanswered: 3, wishes: 4, attended: 0, giftNotes: 2 } });
     assert.match(pre, /<b>7<\/b><span>Akan hadir<\/span>/);
     assert.match(pre, /<b>4<\/b><span>Ucapan<\/span>/);
     assert.match(pre, /<b>12<\/b><span>Tamu diundang<\/span>/);
-    const live = dashboard({ stats: { guests: 12, yes: 7, no: 2, unanswered: 3, wishes: 4, attended: 1 } });
+    assert.match(pre, /<b>2<\/b><span>Hadiah<\/span>/);
+    const live = dashboard({ stats: { guests: 12, yes: 7, no: 2, unanswered: 3, wishes: 4, attended: 1, giftNotes: 0 } });
     assert.match(live, /<b>1<\/b><span>Sudah datang<\/span>/);
-    // Tahap 1 omits Hadiah tile (Tahap 5).
-    assert.doesNotMatch(pre, /<span>Hadiah<\/span>/);
   });
 
   it('omits the old prt-hero card and starts directly with the activation strip', () => {

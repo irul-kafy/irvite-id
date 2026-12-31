@@ -3,21 +3,27 @@ import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { portalEvent, portalOrder } from '../portal-fixture';
-import { GuestsHub } from './guests-hub';
+import { GiftsSection } from './gifts-section';
+import { GroupLinkSection } from './group-link-section';
 import { GuestListSection } from './guest-list-section';
 import { GuestbookSection } from './guestbook-section';
-import { GroupLinkSection } from './group-link-section';
+import { GuestsHub } from './guests-hub';
 import { TablesSection } from './tables-section';
 import { WishesSection } from './wishes-section';
 import {
+  filterGiftNotes,
   filterGuests,
+  formatGiftRecapText,
   formatMealRecapText,
+  formatRupiah,
   groupGuestsByTable,
   isNewGuestsApiMissing,
   resolveAttendancePhase,
   resolveGuestbookMode,
   shouldPollAttendance,
+  summarizeGiftNotes,
   summarizeMealChoices,
+  type PortalGiftNoteItem,
   type PortalGuestItem,
   type PortalWishItem,
 } from './guests-model';
@@ -196,23 +202,143 @@ describe('guests-model pure helpers', () => {
   });
 });
 
-describe('Guests UI sections (Tahap 1.6 & 5.2)', () => {
-  it('GuestsHub renders exactly 6 cards, omits Hadiah/scanner/demo, includes Meja & menu, and includes Alat lainnya link', () => {
+describe('Guests UI sections (Tahap 1.6 & 5.2 & 5.3)', () => {
+  it('GuestsHub renders 7 cards including Meja & menu and Hadiah, omits scanner/demo, and includes Alat lainnya link', () => {
     const html = renderToStaticMarkup(
       createElement(GuestsHub, {
         event: portalEvent({ managePath: '/kelola/ev-1~kunci' }),
         guests: [makeGuest()],
         wishes: [makeWish()],
         mealOptions: ['Paket Ayam', 'Vegetarian'],
+        giftNotesCount: 3,
         onOpen: () => {},
       }),
     );
 
-    for (const label of ['Daftar tamu', 'Kehadiran', 'Buku tamu', 'Meja &amp; menu', '2 menu', 'Ucapan', 'Link grup WA', 'Alat lainnya']) {
+    for (const label of ['Daftar tamu', 'Kehadiran', 'Buku tamu', 'Meja &amp; menu', '2 menu', 'Ucapan', 'Hadiah', '3 catatan', 'Link grup WA', 'Alat lainnya']) {
       assert.ok(html.includes(label), `missing ${label}`);
     }
     assert.ok(html.includes('href="/kelola/ev-1~kunci"'), 'missing managePath link');
-    assert.doesNotMatch(html, /Hadiah|Buka scanner|Khusus contoh/);
+    assert.doesNotMatch(html, /Buka scanner|Khusus contoh/);
+  });
+
+  it('gift notes helpers compute totals, filter properly, and format recap text', () => {
+    const items: PortalGiftNoteItem[] = [
+      {
+        id: 'gn-1',
+        senderName: 'Budi Santoso',
+        kind: 'TRANSFER',
+        amount: 500_000,
+        itemName: null,
+        notes: 'BCA',
+        thankedAt: '2026-12-31T00:00:00.000Z',
+        createdAt: '2026-12-31T00:00:00.000Z',
+        updatedAt: '2026-12-31T00:00:00.000Z',
+      },
+      {
+        id: 'gn-2',
+        senderName: 'Citra Dewi',
+        kind: 'CASH',
+        amount: 200_000,
+        itemName: null,
+        notes: null,
+        thankedAt: null,
+        createdAt: '2026-12-31T00:00:00.000Z',
+        updatedAt: '2026-12-31T00:00:00.000Z',
+      },
+      {
+        id: 'gn-3',
+        senderName: 'Raka Pratama',
+        kind: 'ITEM',
+        amount: null,
+        itemName: 'Set peralatan makan',
+        notes: null,
+        thankedAt: null,
+        createdAt: '2026-12-31T00:00:00.000Z',
+        updatedAt: '2026-12-31T00:00:00.000Z',
+      },
+    ];
+
+    const summary = summarizeGiftNotes(items);
+    assert.deepEqual(summary, {
+      totalNotes: 3,
+      transferAmount: 500_000,
+      cashAmount: 200_000,
+      totalAmount: 700_000,
+      itemCount: 1,
+      thankedCount: 1,
+    });
+    assert.equal(formatRupiah(700_000), 'Rp 700.000');
+    assert.equal(filterGiftNotes(items, 'peralatan', 'semua').length, 1);
+    assert.equal(filterGiftNotes(items, '', 'belum-terima-kasih').length, 2);
+    assert.equal(filterGiftNotes(items, '', 'ITEM').length, 1);
+
+    const recap = formatGiftRecapText('Rina & Budi', items, summary);
+    assert.match(recap, /Catatan Hadiah - Rina & Budi/);
+    assert.match(recap, /Total uang masuk: Rp 700\.000/);
+    assert.match(recap, /Budi Santoso \(Transfer\): Rp 500\.000 \[Sudah terima kasih\]/);
+    assert.match(recap, /Raka Pratama \(Barang\): Set peralatan makan/);
+  });
+
+  it('GiftsSection renders empty state, populated summary/list, readOnly mode, and Isi Hadiah link', () => {
+    const emptyHtml = renderToStaticMarkup(
+      createElement(GiftsSection, {
+        event: portalEvent(),
+        initialData: {
+          items: [],
+          summary: {
+            totalNotes: 0,
+            transferAmount: 0,
+            cashAmount: 0,
+            totalAmount: 0,
+            itemCount: 0,
+            thankedCount: 0,
+          },
+        },
+        onChanged: async () => {},
+        onSignedOut: () => {},
+      }),
+    );
+    assert.match(emptyHtml, /Belum ada catatan/);
+    assert.match(emptyHtml, /Catatan pribadi Anda\. Tamu tidak melihatnya\./);
+    assert.match(emptyHtml, /href="\/undangan-saya\/ev-1\/data\?bagian=hadiah"/);
+    assert.match(emptyHtml, /\+ Catat hadiah/);
+
+    const populatedHtml = renderToStaticMarkup(
+      createElement(GiftsSection, {
+        event: portalEvent({ readOnly: true }),
+        initialData: {
+          items: [
+            {
+              id: 'gn-1',
+              senderName: 'Budi Santoso',
+              kind: 'TRANSFER',
+              amount: 500_000,
+              itemName: null,
+              notes: 'Transfer Mandiri',
+              thankedAt: null,
+              createdAt: '2026-12-31T00:00:00.000Z',
+              updatedAt: '2026-12-31T00:00:00.000Z',
+            },
+          ],
+          summary: {
+            totalNotes: 1,
+            transferAmount: 500_000,
+            cashAmount: 0,
+            totalAmount: 500_000,
+            itemCount: 0,
+            thankedCount: 0,
+          },
+        },
+        onChanged: async () => {},
+        onSignedOut: () => {},
+      }),
+    );
+    assert.match(populatedHtml, /Total uang masuk/);
+    assert.match(populatedHtml, /Rp 500\.000/);
+    assert.match(populatedHtml, /Budi Santoso/);
+    assert.match(populatedHtml, /Belum terima kasih/);
+    assert.doesNotMatch(populatedHtml, /\+ Catat hadiah|>Ubah<|>Hapus</);
   });
 
   it('GuestListSection handles empty state, long names, pagination for 1000 guests, and readOnly mode', () => {

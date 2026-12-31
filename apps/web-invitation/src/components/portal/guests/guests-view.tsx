@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { sendToPortal } from '../portal-api';
 import { usePortal } from '../portal-context';
 import { AttendanceSection } from './attendance-section';
+import { GiftsSection } from './gifts-section';
 import { GroupLinkSection } from './group-link-section';
 import { GuestImportSection } from './guest-import-section';
 import { GuestListSection } from './guest-list-section';
@@ -34,6 +35,13 @@ const SWITCH_TABS: { key: GuestSection; label: string; icon: React.ReactNode }[]
   { key: 'meja', label: 'Meja & menu', icon: <path d="M3 10h18l-2.5-4h-13zM6 10v9M18 10v9" /> },
   { key: 'ucapan', label: 'Ucapan', icon: <path d="M5 5h14v11h-7l-4 4v-4H5z" /> },
   {
+    key: 'hadiah',
+    label: 'Hadiah',
+    icon: (
+      <path d="M4 9h16v4H4zM5.5 13h13v7h-13zM12 9v11M12 9c-5 0-5-5-2-5 1.5 0 2 2 2 5ZM12 9c5 0 5-5 2-5-1.5 0-2 2-2 5Z" />
+    ),
+  },
+  {
     key: 'link',
     label: 'Link grup WA',
     icon: (
@@ -42,12 +50,31 @@ const SWITCH_TABS: { key: GuestSection; label: string; icon: React.ReactNode }[]
   },
 ];
 
+const INITIAL_SECTIONS = new Set<GuestSection>([
+  'daftar',
+  'hadir',
+  'buku',
+  'meja',
+  'ucapan',
+  'hadiah',
+  'link',
+]);
+
 export function GuestsView() {
   const { event, askToSignIn, reload } = usePortal();
   const [section, setSection] = useState<GuestSection>('hub');
   const [data, setData] = useState<PortalGuestsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<{ status: number; message: string } | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const requested = new URLSearchParams(window.location.search).get('bagian') as GuestSection | null;
+    if (requested && INITIAL_SECTIONS.has(requested)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setSection(requested);
+    }
+  }, []);
 
   const load = useCallback(async () => {
     setError(null);
@@ -114,6 +141,7 @@ export function GuestsView() {
   const guests = data?.guests ?? [];
   const wishes = data?.wishes ?? [];
   const mealOptions = data?.event?.mealOptions ?? [];
+  const giftNotesCount = data?.stats?.giftNotesCount ?? event.stats.giftNotes ?? 0;
 
   if (section === 'hub') {
     return (
@@ -122,6 +150,7 @@ export function GuestsView() {
         guests={guests}
         wishes={wishes}
         mealOptions={mealOptions}
+        giftNotesCount={giftNotesCount}
         onOpen={setSection}
       />
     );
@@ -203,6 +232,12 @@ export function GuestsView() {
         <WishesSection
           event={event}
           wishes={wishes}
+          onChanged={refresh}
+          onSignedOut={askToSignIn}
+        />
+      ) : section === 'hadiah' ? (
+        <GiftsSection
+          event={event}
           onChanged={refresh}
           onSignedOut={askToSignIn}
         />

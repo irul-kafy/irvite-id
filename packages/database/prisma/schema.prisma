@@ -201,6 +201,7 @@ model Event {
   medias      Media[]
   staffEvents    StaffEvent[]
   wishes         Wish[]
+  giftNotes      GiftNote[]
   offlineSyncOps OfflineSyncOp[]
   order          Order?
   activityLogs   ActivityLog[]   @relation("EventActivityLogs")
@@ -344,6 +345,24 @@ model Wish {
   @@index([eventId])
   @@index([eventId, createdAt])
   @@map("wishes")
+}
+
+model GiftNote {
+  id         String    @id @default(uuid())
+  eventId    String    @map("event_id")
+  senderName String    @map("sender_name") @db.VarChar(120)
+  kind       String    @default("TRANSFER") @db.VarChar(20)
+  amount     Int?
+  itemName   String?   @map("item_name") @db.VarChar(160)
+  notes      String?   @db.VarChar(500)
+  thankedAt  DateTime? @map("thanked_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, createdAt])
+  @@map("gift_notes")
 }
 
 model OfflineSyncOp {

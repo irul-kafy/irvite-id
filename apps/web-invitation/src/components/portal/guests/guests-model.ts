@@ -43,6 +43,7 @@ export interface PortalGuestsStats {
   rsvpPendingCount: number;
   attendedCount: number;
   wishesCount: number;
+  giftNotesCount?: number;
 }
 
 export interface PortalGuestsResponse {
@@ -127,8 +128,131 @@ export type GuestSection =
   | 'buku'
   | 'meja'
   | 'ucapan'
+  | 'hadiah'
   | 'link'
   | 'impor';
+
+export type GiftNoteKind = 'TRANSFER' | 'CASH' | 'ITEM';
+export type GiftNoteFilter = 'semua' | GiftNoteKind | 'belum-terima-kasih';
+
+export interface PortalGiftNoteItem {
+  id: string;
+  senderName: string;
+  kind: GiftNoteKind;
+  amount: number | null;
+  itemName: string | null;
+  notes: string | null;
+  thankedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PortalGiftNotesSummary {
+  totalNotes: number;
+  transferAmount: number;
+  cashAmount: number;
+  totalAmount: number;
+  itemCount: number;
+  thankedCount: number;
+}
+
+export interface PortalGiftNotesResponse {
+  items: PortalGiftNoteItem[];
+  summary: PortalGiftNotesSummary;
+}
+
+export const GIFT_NOTE_KINDS: { value: GiftNoteKind; label: string }[] = [
+  { value: 'TRANSFER', label: 'Transfer' },
+  { value: 'CASH', label: 'Tunai' },
+  { value: 'ITEM', label: 'Barang' },
+];
+
+export function giftKindLabel(kind: string): string {
+  return GIFT_NOTE_KINDS.find((k) => k.value === kind)?.label ?? kind;
+}
+
+export function formatRupiah(amount: number): string {
+  const safe = Number.isFinite(amount) ? Math.max(0, Math.round(amount)) : 0;
+  return `Rp ${safe.toLocaleString('id-ID')}`;
+}
+
+export function summarizeGiftNotes(
+  items: PortalGiftNoteItem[],
+): PortalGiftNotesSummary {
+  let transferAmount = 0;
+  let cashAmount = 0;
+  let itemCount = 0;
+  let thankedCount = 0;
+
+  for (const item of items) {
+    if (item.kind === 'TRANSFER' && typeof item.amount === 'number') {
+      transferAmount += item.amount;
+    } else if (item.kind === 'CASH' && typeof item.amount === 'number') {
+      cashAmount += item.amount;
+    } else if (item.kind === 'ITEM') {
+      itemCount += 1;
+    }
+    if (item.thankedAt) {
+      thankedCount += 1;
+    }
+  }
+
+  return {
+    totalNotes: items.length,
+    transferAmount,
+    cashAmount,
+    totalAmount: transferAmount + cashAmount,
+    itemCount,
+    thankedCount,
+  };
+}
+
+export function filterGiftNotes(
+  items: PortalGiftNoteItem[],
+  query: string,
+  filter: GiftNoteFilter,
+): PortalGiftNoteItem[] {
+  const q = query.trim().toLowerCase();
+  return items.filter((item) => {
+    if (filter === 'belum-terima-kasih' && item.thankedAt) return false;
+    if (
+      (filter === 'TRANSFER' || filter === 'CASH' || filter === 'ITEM') &&
+      item.kind !== filter
+    ) {
+      return false;
+    }
+    if (!q) return true;
+    const hay = `${item.senderName} ${item.itemName ?? ''} ${item.notes ?? ''} ${giftKindLabel(item.kind)}`.toLowerCase();
+    return hay.includes(q);
+  });
+}
+
+export function formatGiftRecapText(
+  eventTitle: string,
+  items: PortalGiftNoteItem[],
+  summary: PortalGiftNotesSummary,
+): string {
+  const lines = [
+    `Catatan Hadiah - ${eventTitle}`,
+    `Total uang masuk: ${formatRupiah(summary.totalAmount)} (Transfer ${formatRupiah(summary.transferAmount)}, Tunai ${formatRupiah(summary.cashAmount)})`,
+    `Kado barang: ${summary.itemCount} barang`,
+    `Ucapan terima kasih: ${summary.thankedCount} dari ${summary.totalNotes}`,
+  ];
+  if (items.length > 0) {
+    lines.push('');
+    for (const item of items) {
+      const value =
+        item.kind === 'ITEM'
+          ? item.itemName || 'Barang'
+          : item.amount !== null
+            ? formatRupiah(item.amount)
+            : '-';
+      const thanked = item.thankedAt ? ' [Sudah terima kasih]' : '';
+      lines.push(`- ${item.senderName} (${giftKindLabel(item.kind)}): ${value}${thanked}`);
+    }
+  }
+  return lines.join('\n');
+}
 
 const HOME_ZONE = 'Asia/Jakarta';
 
