@@ -871,8 +871,13 @@
   position: absolute;
   inset: 0 -8px;
   width: calc(100% + 16px);
-  height: 4px;
-  margin: 14px 0;
+  /* The whole bar takes the finger, the line stays thin. */
+  height: 32px;
+  margin: 0;
+  border-radius: 0;
+  background-size: 100% 4px;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 
 .sx-scenebar__hold {
@@ -933,6 +938,10 @@
 .sx-studio .sx-hold__del:hover {
   background: var(--sx-line-2);
   color: var(--sx-ink);
+}
+
+.sx-scenefields > .sx-num {
+  margin: 8px 0;
 }
 
 .sx-scenefields {

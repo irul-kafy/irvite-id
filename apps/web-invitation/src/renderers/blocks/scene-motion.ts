@@ -68,6 +68,9 @@ export interface TiltSource {
 
 /** Follows the phone's tilt or the mouse; sways on its own until one of them speaks. */
 export function createTiltSource(win: Window): TiltSource {
+  // Inside a frame that may not read the sensor (Studio, demo) the browser logs an error for every try.
+  const policy = (win.document as Document & { featurePolicy?: { allowsFeature(name: string): boolean } } | undefined)?.featurePolicy;
+  const sensor = !policy || policy.allowsFeature('accelerometer');
   let latest: Tilt | null = null;
   let base: Tilt | null = null;
   const onOrientation = (e: DeviceOrientationEvent) => {
@@ -83,7 +86,7 @@ export function createTiltSource(win: Window): TiltSource {
       y: clampUnit((e.clientY / win.innerHeight) * 2 - 1),
     };
   };
-  win.addEventListener('deviceorientation', onOrientation, { passive: true });
+  if (sensor) win.addEventListener('deviceorientation', onOrientation, { passive: true });
   win.addEventListener('pointermove', onPointer, { passive: true });
   return {
     read: (nowMs) => latest ?? idleTilt(nowMs),

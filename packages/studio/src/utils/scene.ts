@@ -77,15 +77,21 @@ export function disableScene(block: StudioBlock): StudioBlock {
   return copy;
 }
 
+/** Highest layer number an element may have. */
+const FRONT_Z = 30;
+
 /** Scene settings for an element added while the timeline stands at `at`: it shows up right there. */
 export function sceneForNewElement(el: CanvasElement, block: StudioBlock | undefined, at: number): CanvasElement {
   if (!block?.scene || !canHaveElementScene(el)) return el;
   const point = Math.round(Math.min(100, Math.max(0, at)));
   const from = point > 2 ? { from: point - 2 } : {};
+  // In front of the scenery, which usually fills the screen.
+  const top = block.elements.reduce((max, other) => Math.max(max, other.zIndex + 1), el.zIndex);
+  const placed = { ...el, zIndex: Math.min(FRONT_Z, top) };
   if (DEPTH_KINDS.has(el.kind)) {
-    return { ...el, scene: { at: point, passAt: usablePassAt(point, point + 40, block.scene.holds), ...from } };
+    return { ...placed, scene: { at: point, passAt: usablePassAt(point, point + 40, block.scene.holds), ...from } };
   }
-  return point > 2 ? { ...el, scene: { at: point, ...from } } : el;
+  return point > 2 ? { ...placed, scene: { at: point, ...from } } : placed;
 }
 
 /**

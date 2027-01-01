@@ -309,3 +309,10 @@ test('a longer stop never makes an existing layer unsavable', () => {
   assert.deepEqual(sceneErrors(fixed), []);
   assert.equal(normalizeScenes(fixed), fixed);
 });
+
+test('an element added to a scene lands in front of the scenery', () => {
+  const b = { ...block('a'), scene: SCENE, elements: [el('wall', { zIndex: 18 }), el('card', { zIndex: 29 })] };
+  assert.equal(sceneForNewElement(el('t', { kind: 'text', zIndex: 10 }), b, 0).zIndex, 30);
+  assert.equal(sceneForNewElement(el('p', { zIndex: 10 }), { ...b, elements: [el('top', { zIndex: 30 })] }, 46).zIndex, 30);
+  assert.equal(sceneForNewElement(el('p', { zIndex: 10 }), { ...b, elements: [] }, 46).zIndex, 10);
+});

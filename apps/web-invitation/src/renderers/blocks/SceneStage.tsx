@@ -202,13 +202,14 @@ export function SceneStage({ scene, elements, widthPx, heightPx, scale, lengthPx
       });
       observer.observe(section);
     }
-    window.addEventListener('scroll', onScroll, { passive: true });
+    // Capture: in the demo the page scrolls inside a phone frame, and that event never reaches the window otherwise.
+    window.addEventListener('scroll', onScroll, { passive: true, capture: true });
     document.addEventListener('visibilitychange', onScroll);
     return () => {
       if (frame) cancelAnimationFrame(frame);
       observer?.disconnect();
       tilt?.stop();
-      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('scroll', onScroll, { capture: true });
       document.removeEventListener('visibilitychange', onScroll);
     };
   }, [live, lengthPx, geometry.tilt, stops, paint]);

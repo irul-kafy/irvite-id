@@ -40,6 +40,7 @@ export function BlockSceneFields({ block, config, dispatch, at }: BlockSceneFiel
   };
   const holds = scene?.holds ?? [];
   const withHold = scene ? addHold(holds, at) : null;
+  const newHold = withHold?.find((h) => !holds.includes(h));
   const setScene = (on: boolean) =>
     dispatch({
       type: 'updateConfig',
@@ -101,7 +102,7 @@ export function BlockSceneFields({ block, config, dispatch, at }: BlockSceneFiel
               </div>
             ))}
             <button type="button" className="sx-linkbtn" disabled={!withHold} onClick={() => withHold && patch({ holds: withHold })}>
-              {withHold ? `Tambah berhenti di ${pct(at)}` : 'Tidak ada tempat untuk berhenti lagi'}
+              {newHold ? `Tambah berhenti di ${pct(newHold.from)}` : 'Tidak ada tempat untuk berhenti lagi'}
             </button>
           </Field>
           <div className="sx-hint">Saat berhenti, kamera diam supaya tulisan sempat dibaca atau pintu sempat terbuka.</div>

@@ -149,3 +149,12 @@ test('the timeline goes to an element when it is selected and stays put while it
   assert.equal(followScenePoint(t, stage({ id: 'other' }), null).at, 0);
   assert.equal(followScenePoint(t, null, null).at, 0);
 });
+
+test('the add-stop button names the place the new stop really gets', () => {
+  const at = (point: number) => {
+    const block = stage({ scene: { screens: 5, horizonPct: 50, tilt: 0, holds: [{ from: 46, to: 58 }] } });
+    return renderToStaticMarkup(BlockSceneFields({ block, config: configWith(block), dispatch: () => undefined, at: point }));
+  };
+  assert.match(at(52), /Tambah berhenti di (38|58)%/);
+  assert.match(at(10), /Tambah berhenti di 10%/);
+});

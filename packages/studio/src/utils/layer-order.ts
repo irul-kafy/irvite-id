@@ -114,7 +114,8 @@ export function layerRows(
   const toRow = (el: CanvasElement): LayerRow => {
     const mode = modeOf(el);
     const outOfBounds =
-      mode === 'free' && !isFixedLayerElement(el)
+      // Scenery with depth reaches past the screen on purpose.
+      mode === 'free' && !isFixedLayerElement(el) && !(block.scene && el.scene?.passAt !== undefined)
         ? isOutOfBounds(elementBoxRect(el, heights), BLOCK_LIMITS.refWidth, blockH)
         : false;
     const row: LayerRow = {

@@ -180,6 +180,20 @@ describe('scene motion helpers', () => {
     assert.equal(nearestStop([0, 52, 100], 99), 100);
   });
 
+  it('does not ask for a sensor the surrounding page does not share', () => {
+    const heard: string[] = [];
+    const win = (allowed: boolean) =>
+      ({
+        document: { featurePolicy: { allowsFeature: () => allowed } },
+        addEventListener: (type: string) => heard.push(type),
+        removeEventListener: () => undefined,
+      }) as unknown as Window;
+    createTiltSource(win(false));
+    assert.deepEqual(heard.splice(0), ['pointermove']);
+    createTiltSource(win(true));
+    assert.deepEqual(heard, ['deviceorientation', 'pointermove']);
+  });
+
   it('phone tilt is measured from how the guest holds it, and stays in range', () => {
     const first = orientationTilt(null, 12, 50);
     assert.deepEqual([first.x, first.y], [0, 0]);
@@ -245,12 +259,20 @@ describe('preview protocol and the new enter effect', () => {
   });
 });
 
-it('the page body is not its own scroll box, or the stage would scroll away instead of sticking', () => {
-  for (const file of ['src/app/globals.css', 'src/app/preview/template/preview.css']) {
-  const css = readFileSync(path.join(process.cwd(), file), 'utf8');
-  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selector]) => selector!.split(',').some((s) => s.trim() === 'body'));
-  assert.ok(rules.length > 0);
-  for (const [, , body] of rules) assert.doesNotMatch(body!, /overflow(-[xy])?:\s*(hidden|auto|scroll)/);
-  assert.match(css, /html\s*\{[^}]*overflow-x:\s*hidden/);
+it('nothing around the stage is its own scroll box, or it would scroll away instead of sticking', () => {
+  const rulesOf = (file: string) =>
+    [...readFileSync(path.join(process.cwd(), file), 'utf8').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => ({
+      selectors: selector!.split(',').map((s) => s.trim().split(/\s+/).at(-1)!),
+      body: body!,
+    }));
+  const boxes = (file: string, names: string[]) => rulesOf(file).filter((r) => r.selectors.some((s) => names.includes(s)));
+  for (const [file, names] of [
+    ['src/app/globals.css', ['body']],
+    ['src/app/preview/template/preview.css', ['body', '.preview-host', '.preview-renderer']],
+  ] as const) {
+    const found = boxes(file, [...names]);
+    assert.ok(found.length >= names.length, file);
+    for (const rule of found) assert.doesNotMatch(rule.body, /overflow(-[xy])?:\s*(hidden|auto|scroll)/, rule.selectors.join());
+    assert.ok(boxes(file, ['html']).some((r) => /overflow-x:\s*hidden/.test(r.body)), 'sideways scrolling stays off');
   }
 });
