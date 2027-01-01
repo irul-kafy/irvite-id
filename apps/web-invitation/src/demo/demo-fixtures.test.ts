@@ -6,6 +6,7 @@ import {
   AETHERIA_DEMO_FIXTURE,
   RANAH_CINTA_DEMO_FIXTURE,
   SWARGA_DEWATA_DEMO_FIXTURE,
+  ROYAL_VELVET_DEMO_FIXTURE,
   getDemoFixture,
 } from './index';
 import { adaptSekarKedatonContent } from '../renderers/sekar-kedaton/sekar-kedaton.adapter';
@@ -194,4 +195,30 @@ test('Live Demo Fixtures & Gating Safety', async (t) => {
     assert.match(css, /\.flowers\{[^}]*z-index:3/);
     assert.match(css, /\.coverFrame\{[^}]*z-index:2/);
   });
+});
+
+test('the wedding of every demo is always still to come', (t) => {
+  const themes = ['SEKAR_KEDATON', 'OPALINE_NOCTURNE', 'AETHERIA', 'RANAH_CINTA', 'SWARGA_DEWATA', 'ROYAL_VELVET'];
+  const authored = JSON.stringify(ROYAL_VELVET_DEMO_FIXTURE);
+  t.mock.timers.enable({ apis: ['Date'] });
+  for (const now of ['2027-01-01T05:00:00Z', '2027-12-20T05:00:00Z', '2031-08-09T05:00:00Z']) {
+    t.mock.timers.setTime(Date.parse(now));
+    for (const theme of themes) {
+      const { event } = getDemoFixture(theme)!;
+      const content = event.content as {
+        ceremonies: { startDateTime: string; endDateTime: string }[];
+        story: { year: string }[];
+      };
+      const dates = [event.eventDate, ...content.ceremonies.flatMap((c) => [c.startDateTime, c.endDateTime])];
+      assert.equal(new Set(dates.map((value) => value.slice(0, 10))).size, 1, `${theme}: one day`);
+      for (const value of dates) assert.ok(Date.parse(value) > Date.now(), `${theme} on ${now}: ${value}`);
+      // The last chapter is the wedding itself in the designs that tell it.
+      const years = content.story.map(({ year }) => year);
+      assert.ok(years.every((year) => year <= event.eventDate.slice(0, 4)), `${theme}: ${years}`);
+      if (theme === 'ROYAL_VELVET') assert.equal(years.at(-1), event.eventDate.slice(0, 4));
+    }
+  }
+  const royal = getDemoFixture('ROYAL_VELVET')!.event;
+  assert.match(royal.eventDate, /T08:00:00\+07:00$/, 'the time of day stays as designed');
+  assert.equal(JSON.stringify(ROYAL_VELVET_DEMO_FIXTURE), authored, 'the design itself is not changed');
 });

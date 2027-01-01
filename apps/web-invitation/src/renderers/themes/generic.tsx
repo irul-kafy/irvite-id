@@ -203,25 +203,34 @@ function GalleryPlaceholder() {
 // ── Countdown ──────────────────────────────────────────────────────────────────
 
 function CountdownPlaceholder({ eventDate }: { eventDate: string }) {
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
   const date = new Date(eventDate);
-  const now = new Date();
-  const diffMs = Math.max(0, date.getTime() - now.getTime());
+  const diffMs = Math.max(0, date.getTime() - (now ?? Date.now()));
   const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
   const diffHours = Math.floor((diffMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
   const diffMins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
 
   return (
-    <div className="gt-countdown" aria-label="Countdown">
+    // The browser may hydrate in a later minute than the server rendered: keep the server's numbers
+    // for that first paint, then draw the boxes anew (the key) with the clock of the browser.
+    <div key={now === null ? 'server' : 'live'} className="gt-countdown" aria-label="Countdown">
       <div className="gt-countdown__box">
-        <span className="gt-countdown__value">{diffDays}</span>
+        <span className="gt-countdown__value" suppressHydrationWarning>{diffDays}</span>
         <span className="gt-countdown__label">Hari</span>
       </div>
       <div className="gt-countdown__box">
-        <span className="gt-countdown__value">{diffHours}</span>
+        <span className="gt-countdown__value" suppressHydrationWarning>{diffHours}</span>
         <span className="gt-countdown__label">Jam</span>
       </div>
       <div className="gt-countdown__box">
-        <span className="gt-countdown__value">{diffMins}</span>
+        <span className="gt-countdown__value" suppressHydrationWarning>{diffMins}</span>
         <span className="gt-countdown__label">Menit</span>
       </div>
     </div>

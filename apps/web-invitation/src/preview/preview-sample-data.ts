@@ -8,15 +8,16 @@
  */
 
 import type { PublicInvitationResponse } from '../types/public-invitation';
+import { sampleEventDay } from '../utils/sample-event-day';
 
 /** Stable preview unique code — clearly non-real */
 export const PREVIEW_UNIQUE_CODE = '__PREVIEW__';
 
 /**
- * Build deterministic sample invitation data for the preview renderer.
+ * Build sample invitation data for the preview renderer, with the wedding on `day`.
  * Returns a `PublicInvitationResponse`-shaped object with no real credentials.
  */
-export function buildPreviewData(): PublicInvitationResponse {
+export function buildPreviewData(day: string = sampleEventDay()): PublicInvitationResponse {
   return {
     invitation: {
       customMessage:
@@ -31,7 +32,7 @@ export function buildPreviewData(): PublicInvitationResponse {
       title: 'Reza & Amira',
       description:
         'Merayakan cinta dan awal yang baru, bersama orang-orang tersayang.',
-      eventDate: '2026-10-18T08:00:00.000Z',
+      eventDate: `${day}T08:00:00+07:00`,
       locationDetails:
         'The Grand Ballroom\nHotel Mulia, Jakarta\nJl. Asia Afrika, Jakarta 10270',
     },
@@ -53,6 +54,7 @@ export function buildPreviewData(): PublicInvitationResponse {
  */
 export function sampleContent(
   sample: { partnerOneName?: string; partnerTwoName?: string; locationLabel?: string } = {},
+  day: string = sampleEventDay(),
 ): Record<string, unknown> {
   const one = sample.partnerOneName?.trim();
   const two = sample.partnerTwoName?.trim();
@@ -70,16 +72,16 @@ export function sampleContent(
     ceremonies: [
       {
         title: 'Akad Nikah',
-        startDateTime: '2026-10-18T08:00',
-        endDateTime: '2026-10-18T10:00',
+        startDateTime: `${day}T08:00`,
+        endDateTime: `${day}T10:00`,
         venue: sample.locationLabel?.trim() || venue,
         address,
         mapsUrl: 'https://maps.google.com/?q=Hotel+Mulia+Senayan',
       },
       {
         title: 'Resepsi Pernikahan',
-        startDateTime: '2026-10-18T11:00',
-        endDateTime: '2026-10-18T14:00',
+        startDateTime: `${day}T11:00`,
+        endDateTime: `${day}T14:00`,
         venue,
         address,
       },

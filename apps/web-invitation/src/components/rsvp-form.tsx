@@ -23,6 +23,25 @@ export interface RsvpFormProps {
   variant?: RsvpVariant;
 }
 
+/** What renderers pass on a demo or preview, where no invitation exists. */
+const DEMO_CODES: readonly string[] = ['preview-tamu', 'simulasi-tamu'];
+
+interface RsvpAnswer {
+  response: 'YES' | 'NO';
+  pax?: number;
+  mealChoice?: string | null;
+  memberName?: string;
+}
+
+/** The saved answer of a demo, which stays on the page; null for a real invitation. */
+export function demoRsvpAnswer(
+  uniqueCode: string,
+  rsvp: PublicInvitationResponse['rsvp'],
+  answer: RsvpAnswer,
+): PublicInvitationResponse['rsvp'] | null {
+  return DEMO_CODES.includes(uniqueCode) ? { ...rsvp, pax: null, ...answer } : null;
+}
+
 function cx(...classes: (string | undefined | null | false)[]): string {
   return Array.from(new Set(classes.filter(Boolean))).join(' ');
 }
@@ -98,12 +117,7 @@ export function RsvpForm({
     setIsSubmitting(true);
     setErrorMsg(null);
 
-    const payload: {
-      response: 'YES' | 'NO';
-      pax?: number;
-      mealChoice?: string | null;
-      memberName?: string;
-    } = {
+    const payload: RsvpAnswer = {
       response: selectedResponse,
       ...(selectedResponse === 'YES' ? { pax } : {}),
       ...(selectedResponse === 'YES' && mealOptions.length > 0
@@ -111,6 +125,13 @@ export function RsvpForm({
         : {}),
       ...(isGroup ? { memberName: memberName.trim() } : {}),
     };
+
+    const demoAnswer = demoRsvpAnswer(uniqueCode, rsvp, payload);
+    if (demoAnswer) {
+      setRsvp(demoAnswer);
+      setIsSubmitting(false);
+      return;
+    }
 
     try {
       const res = await fetch(`/api-proxy/invitations/public/${uniqueCode}/rsvp`, {

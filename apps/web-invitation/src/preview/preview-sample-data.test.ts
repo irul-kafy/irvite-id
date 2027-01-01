@@ -31,3 +31,19 @@ test('empty "Data contoh" fields keep the built-in sample', () => {
 test('the shared preview data carries no couple content, so an event never inherits it', () => {
   assert.equal(buildPreviewData().event.content, undefined);
 });
+
+test('the sample wedding is on one day, still to come unless a day is given', () => {
+  const daysOf = (day?: string) => [
+    buildPreviewData(day).event.eventDate,
+    ...(sampleContent({}, day).ceremonies as { startDateTime: string; endDateTime: string }[]).flatMap((c) => [c.startDateTime, c.endDateTime]),
+  ].map((value) => value.slice(0, 10));
+  assert.deepEqual(new Set(daysOf('2031-05-04')), new Set(['2031-05-04']));
+  const [day, ...others] = new Set(daysOf());
+  assert.deepEqual(others, []);
+  assert.ok(Date.parse(day) > Date.now(), day);
+});
+
+test('the sample counts down to the start of its first ceremony', () => {
+  const [first] = sampleContent({}, '2031-05-04').ceremonies as { startDateTime: string }[];
+  assert.equal(Date.parse(buildPreviewData('2031-05-04').event.eventDate), Date.parse(`${first.startDateTime}:00+07:00`));
+});

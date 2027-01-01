@@ -10,6 +10,7 @@ import {
   applyClientCustomizationToFixture,
   buildDraftSubmissionPayload,
   buildWhatsappOrderUrl,
+  receptionAfter,
   getTemplatePhotoSlotsConfig,
   countSupportedUploadedPhotos,
   loadPackageSelectionFromSession,
@@ -619,5 +620,30 @@ test('Client Personalization Studio & Draft Submission Contract', async (t) => {
         (globalThis as { window?: unknown }).window = prevWindow;
       }
     }
+  });
+});
+
+test('a demo without a ceremony date shows the day of its own sample, in the time zone of the event', () => {
+  const event = { title: 'A & B', description: null, eventDate: '2031-05-03T21:30:00.000Z', locationDetails: null };
+  const template = { themeCode: 'GENERIC', config: {} };
+  const without = { event: { ...event, content: {} }, template, media: [] };
+  const undated = { event: { ...event, content: { ceremonies: [{ title: 'Akad' }] } }, template, media: [] };
+
+  const [row] = extractInitialCustomizationState(without).ceremonies;
+  assert.deepEqual([row.startDateTime, row.endDateTime], ['2031-05-04T08:00', '2031-05-04T10:00']);
+  assert.equal(extractInitialCustomizationState(undated).ceremonies[0].startDateTime, '2031-05-04T08:00');
+
+  // The client emptied the date: the preview keeps showing the sample day.
+  const state = extractInitialCustomizationState(without);
+  const cleared = { ...state, ceremonies: [{ ...row, startDateTime: '' }] };
+  const shown = applyClientCustomizationToFixture(without, cleared).event.content as { ceremonies: { startDateTime: string }[] };
+  assert.equal(shown.ceremonies[0].startDateTime, '2031-05-04T08:00');
+});
+
+test('an added reception takes over the first ceremony and makes up no date of its own', () => {
+  const akad = { title: 'Akad', startDateTime: '2031-05-04T09:00', endDateTime: '2031-05-04T10:00', venue: 'Masjid Agung', address: 'Jl. Melati 5', mapsUrl: 'https://maps.app.goo.gl/a' };
+  assert.deepEqual(receptionAfter(akad), { ...akad, title: 'Resepsi Pernikahan', endDateTime: '' });
+  assert.deepEqual(receptionAfter(undefined), {
+    title: 'Resepsi Pernikahan', startDateTime: '', endDateTime: '', venue: 'Lokasi Resepsi', address: '', mapsUrl: '',
   });
 });
