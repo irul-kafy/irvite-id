@@ -60,6 +60,14 @@ describe('Shared RSVP presentation', () => {
     assert.match(css, /prefers-reduced-motion: reduce/);
     assert.doesNotMatch(css, /@apply|@tailwind/);
   });
+  it('writes its messages in dark text on the cards with a light background', () => {
+    const css = readFileSync(path.join(__dirname, 'rsvp-form.module.css'), 'utf8');
+    for (const message of ['success', 'error']) {
+      const rule = new RegExp(`([^}]*)\\.sekarKedaton \\.${message}\\s*\\{\\s*color: (#\\w+)`).exec(css);
+      assert.ok(rule, message);
+      assert.match(rule[1], new RegExp(`\\.light \\.${message}`));
+    }
+  });
   it('hides meal selector when event has no mealOptions or guest declined', () => {
     assert.doesNotMatch(render('YES', true, 1, 2, { mealOptions: [] }), /id="mealChoice"/);
     assert.doesNotMatch(render('NO', true, 1, 2, { mealOptions: ['Ayam', 'Vegetarian'] }), /id="mealChoice"/);
