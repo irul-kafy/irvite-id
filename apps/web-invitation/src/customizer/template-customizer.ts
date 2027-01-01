@@ -1,4 +1,5 @@
 import type { RendererData } from '../renderers/registry';
+import { eventDatePart } from '../renderers/datetime-formatter';
 import type { PublicMediaDescriptor } from '../types/public-invitation';
 import { getPublicWhatsAppNumber } from '../utils/contact';
 import {
@@ -615,6 +616,21 @@ export const PATENTED_DESIGN_RULES: readonly PatentedDesignRule[] = [
   },
 ] as const;
 
+/**
+ * The second ceremony the client adds: the day and place of the first one. Without an end time,
+ * because this is saved with the invitation and only the client knows it.
+ */
+export function receptionAfter(first: CeremonyFormState | undefined): CeremonyFormState {
+  return {
+    title: 'Resepsi Pernikahan',
+    startDateTime: first?.startDateTime || '',
+    endDateTime: '',
+    venue: first?.venue || 'Lokasi Resepsi',
+    address: first?.address || '',
+    mapsUrl: first?.mapsUrl || '',
+  };
+}
+
 export function extractInitialCustomizationState(
   fixture: RendererData,
 ): ClientCustomizationState {
@@ -669,6 +685,8 @@ export function extractInitialCustomizationState(
         ? raw.closing
         : '';
 
+  // The demo's own day, so this never makes up a date (what is not changed here can be saved).
+  const sampleDay = eventDatePart(fixture.event.eventDate, timeZone);
   const rawCeremonies = Array.isArray(raw.ceremonies) ? raw.ceremonies : [];
   const ceremonies: CeremonyFormState[] = rawCeremonies
     .filter((c): c is Record<string, unknown> => Boolean(c && typeof c === 'object'))
@@ -683,7 +701,7 @@ export function extractInitialCustomizationState(
       startDateTime:
         typeof c.startDateTime === 'string'
           ? c.startDateTime.slice(0, 16)
-          : '2026-10-18T08:00',
+          : `${sampleDay}T08:00`,
       endDateTime:
         typeof c.endDateTime === 'string' ? c.endDateTime.slice(0, 16) : '',
       venue: typeof c.venue === 'string' ? c.venue : '',
@@ -694,8 +712,8 @@ export function extractInitialCustomizationState(
   if (ceremonies.length === 0) {
     ceremonies.push({
       title: 'Akad Nikah',
-      startDateTime: '2026-10-18T08:00',
-      endDateTime: '2026-10-18T10:00',
+      startDateTime: `${sampleDay}T08:00`,
+      endDateTime: `${sampleDay}T10:00`,
       venue: 'Lokasi Acara',
       address: 'Jakarta, Indonesia',
       mapsUrl: '',
@@ -861,7 +879,8 @@ export function applyClientCustomizationToFixture(
     })),
     ceremonies: state.ceremonies.map((c, idx) => ({
       title: c.title.trim() || (idx === 0 ? 'Akad Nikah' : 'Resepsi'),
-      startDateTime: c.startDateTime || '2026-10-18T08:00',
+      // Only on screen: an emptied date shows the sample day again.
+      startDateTime: c.startDateTime || `${eventDatePart(baseFixture.event.eventDate, state.timeZone)}T08:00`,
       endDateTime: c.endDateTime || undefined,
       venue: c.venue.trim() || 'Lokasi Acara',
       address: c.address.trim() || c.venue.trim() || 'Indonesia',

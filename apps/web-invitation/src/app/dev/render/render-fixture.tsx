@@ -77,7 +77,8 @@ export function RenderFixture() {
   if (!fixture) return null;
 
   const interactive = Boolean(fixture.interactive);
-  const base = buildPreviewData();
+  // A fixed day: the visual baselines must not change from week to week.
+  const base = buildPreviewData('2026-10-18');
   const assets = Object.entries(fixture.assets ?? {}).map(([order, src]) => ({
     slot: 'image' as const,
     mimeType: 'image/png',

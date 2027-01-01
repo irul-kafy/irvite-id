@@ -11,6 +11,7 @@ import {
   type CustomPhotoSlotKey,
   PATENTED_DESIGN_RULES,
   extractInitialCustomizationState,
+  receptionAfter,
   applyClientCustomizationToFixture,
   buildDraftSubmissionPayload,
   buildWhatsappOrderUrl,
@@ -1401,15 +1402,7 @@ export function TemplateCustomizerStudio({
                     onClick={() =>
                       updateField('ceremonies', [
                         ...state.ceremonies,
-                        {
-                          title: 'Resepsi Pernikahan',
-                          startDateTime:
-                            state.ceremonies[0]?.startDateTime || '2026-10-18T11:00',
-                          endDateTime: '2026-10-18T14:00',
-                          venue: state.ceremonies[0]?.venue || 'Lokasi Resepsi',
-                          address: state.ceremonies[0]?.address || '',
-                          mapsUrl: state.ceremonies[0]?.mapsUrl || '',
-                        },
+                        receptionAfter(state.ceremonies[0]),
                       ])
                     }
                   >

@@ -5,6 +5,7 @@ import { AETHERIA_DEMO_FIXTURE } from './fixtures/aetheria.fixture';
 import { RANAH_CINTA_DEMO_FIXTURE } from './fixtures/ranah-cinta.fixture';
 import { SWARGA_DEWATA_DEMO_FIXTURE } from './fixtures/swarga-dewata.fixture';
 import { ROYAL_VELVET_DEMO_FIXTURE } from './fixtures/royal-velvet.fixture';
+import { sampleEventDay } from '../utils/sample-event-day';
 
 export {
   SEKAR_KEDATON_DEMO_FIXTURE,
@@ -27,8 +28,36 @@ const FIXTURES_BY_THEME_CODE: Record<string, RendererData> = {
   CLASSIC: ROYAL_VELVET_DEMO_FIXTURE,
 };
 
+/** The fixture with its wedding moved to `day`: same times, and the same year in its story. */
+function onSampleDay(fixture: RendererData, day: string): RendererData {
+  const designed = fixture.event.eventDate.slice(0, 10);
+  const move = (value: unknown) =>
+    typeof value === 'string' && value.startsWith(designed) ? day + value.slice(10) : value;
+  const rows = (value: unknown) => (Array.isArray(value) ? (value as Record<string, unknown>[]) : []);
+  const content = fixture.event.content as Record<string, unknown>;
+  return {
+    ...fixture,
+    event: {
+      ...fixture.event,
+      eventDate: day + fixture.event.eventDate.slice(10),
+      content: {
+        ...content,
+        ceremonies: rows(content.ceremonies).map((row) => ({
+          ...row,
+          startDateTime: move(row.startDateTime),
+          endDateTime: move(row.endDateTime),
+        })),
+        story: rows(content.story).map((row) =>
+          row.year === designed.slice(0, 4) ? { ...row, year: day.slice(0, 4) } : row,
+        ),
+      },
+    },
+  };
+}
+
 /**
- * Returns static demo fixture data for a given themeCode.
+ * Returns the demo fixture for a given themeCode, with its wedding on a day still to come.
+ * Server only: see sampleEventDay.
  * Returns undefined if themeCode is not an approved demo theme.
  */
 export function getDemoFixture(
@@ -36,5 +65,6 @@ export function getDemoFixture(
 ): RendererData | undefined {
   if (!themeCode || typeof themeCode !== 'string') return undefined;
   const upper = themeCode.trim().toUpperCase();
-  return FIXTURES_BY_THEME_CODE[upper];
+  const fixture = FIXTURES_BY_THEME_CODE[upper];
+  return fixture && onSampleDay(fixture, sampleEventDay());
 }

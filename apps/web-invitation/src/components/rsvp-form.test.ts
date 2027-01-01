@@ -11,7 +11,8 @@ require.extensions['.css'] = (module) => {
 };
 
 let RsvpForm: typeof import('./rsvp-form').RsvpForm;
-before(async () => { ({ RsvpForm } = await import('./rsvp-form')); });
+let demoRsvpAnswer: typeof import('./rsvp-form').demoRsvpAnswer;
+before(async () => { ({ RsvpForm, demoRsvpAnswer } = await import('./rsvp-form')); });
 function render(
   response: PublicInvitationResponse['rsvp']['response'],
   canRespond = true,
@@ -88,5 +89,13 @@ describe('Shared RSVP presentation', () => {
     const groupHtml = render('PENDING', true, 1, 2, { isGroup: true });
     assert.match(groupHtml, /Nama Lengkap Anda/);
     assert.match(groupHtml, /id="memberName"/);
+  });
+  it('answers on the page itself in a demo, and never for a real invitation', () => {
+    const rsvp = { response: 'PENDING' as const, pax: null, canRespond: true };
+    for (const code of ['preview-tamu', 'simulasi-tamu']) {
+      assert.deepEqual(demoRsvpAnswer(code, rsvp, { response: 'YES', pax: 2 }), { response: 'YES', pax: 2, canRespond: true });
+      assert.deepEqual(demoRsvpAnswer(code, rsvp, { response: 'NO' }), { response: 'NO', pax: null, canRespond: true });
+    }
+    assert.equal(demoRsvpAnswer('aB3dE6fG', rsvp, { response: 'YES', pax: 2 }), null);
   });
 });
