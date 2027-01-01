@@ -529,9 +529,11 @@ export function TemplateCustomizerStudio({
     [],
   );
 
+  const beforeTypingRef = useRef<ClientCustomizationState | null>(null);
   const updateCeremony = useCallback(
     (index: number, patch: Partial<CeremonyFormState>) => {
-      setState((prev) => editCeremony(prev, index, patch));
+      const beforeTyping = beforeTypingRef.current;
+      setState((prev) => editCeremony(prev, index, patch, beforeTyping));
     },
     [],
   );
@@ -1358,6 +1360,12 @@ export function TemplateCustomizerStudio({
                         type="datetime-local"
                         className="irv-studio-input"
                         value={ceremony.startDateTime}
+                        onFocus={() => {
+                          beforeTypingRef.current = state;
+                        }}
+                        onBlur={() => {
+                          beforeTypingRef.current = null;
+                        }}
                         onChange={(e) =>
                           updateCeremony(idx, { startDateTime: e.target.value })
                         }

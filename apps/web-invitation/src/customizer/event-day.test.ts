@@ -82,6 +82,19 @@ describe('the day of the wedding comes from the client', () => {
     assert.deepEqual(times(state), [['2027-06-12T08:00', '2027-06-14T10:00']]);
   });
 
+  it('is counted from the day before typing began, not from a day passed on the way', () => {
+    const type = (from: ClientCustomizationState, ...typed: string[]) =>
+      typed.reduce((s, day) => editCeremony(s, 0, { startDateTime: day }, from), from);
+    const keys = ['', '2027-06-04T08:00', '2027-06-01T08:00', '2027-06-12T08:00', '0002-06-12T08:00', '2027-06-12T08:00'];
+    const festive = demo(row('Pesta adat', '2027-04-04T08:00', '2027-04-06T10:00'), row('Syukuran', '2027-06-01T10:00'));
+    assert.deepEqual(times(type(festive, ...keys)), [
+      ['2027-06-12T08:00', '2027-06-14T10:00'],
+      ['2027-06-01T10:00', ''],
+    ]);
+    const emptied = start(demo(), 0, '');
+    assert.equal(type(emptied, ...keys.slice(1)).ceremonies[1].startDateTime, '2027-06-12T11:00');
+  });
+
   it('asks again when a day is emptied, for the ceremony it belongs to', () => {
     const chosen = start(demo(), 0, '2027-06-12T09:00');
     assert.deepEqual(missingEventDate(start(chosen, 0, '')), { index: 0, message: 'Isi dulu tanggal dan jam Akad.' });

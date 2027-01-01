@@ -17,13 +17,19 @@ function endFrom(end: string, oldDay: string, newDay: string): string {
 
 /**
  * Changes one ceremony. The day of the first one is the day of the wedding: choosing it replaces
- * the sample day of the demo, and the other ceremonies of that day follow.
+ * the sample day of the demo, and the other ceremonies of that day follow. A day typed digit by
+ * digit passes other days on the way, so `beforeTyping` is what the new day is counted from.
  */
 export function editCeremony(
   state: ClientCustomizationState,
   index: number,
   patch: Partial<CeremonyFormState>,
+  beforeTyping?: Pick<ClientCustomizationState, 'ceremonies' | 'eventDay'> | null,
 ): ClientCustomizationState {
+  if (beforeTyping && patch.startDateTime !== undefined) {
+    const { ceremonies, eventDay } = beforeTyping;
+    return editCeremony({ ...state, ceremonies, eventDay }, index, patch);
+  }
   const before = state.ceremonies[index];
   const ceremonies = state.ceremonies.map((c, i) => (i === index ? { ...c, ...patch } : c));
   if (patch.startDateTime === undefined) return { ...state, ceremonies };
