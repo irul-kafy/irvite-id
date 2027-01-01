@@ -40,7 +40,10 @@ describe('the template order form', () => {
 
   it('asks for the day of the wedding before it is ordered or saved as an invitation', () => {
     assert.match(studio, /const askToOrder = \(\) => \{\s*if \(!hasEventDate\(\)\) return;/);
-    assert.match(studio, /if \(savesAsInvitation\([^)]*\) && !hasEventDate\(\)\) return;/);
+    assert.match(
+      studio,
+      /const askToSave = \(\) => \{[^}]*if \(savesAsInvitation\([^)]*\) && !hasEventDate\(\)\) return;\s*requireClientAuth\(\s*'save-draft'/,
+    );
   });
 });
 

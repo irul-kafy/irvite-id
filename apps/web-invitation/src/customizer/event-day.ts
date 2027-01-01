@@ -5,10 +5,13 @@ const DAY_MS = 86_400_000;
 /** The day of a filled-in time; empty while a year is still being typed. */
 const dayOf = (time: string): string => (/^20\d\d-\d\d-\d\dT\d\d:\d\d/.test(time) ? time.slice(0, 10) : '');
 
-/** An end on the old day, or after the midnight that follows it, moves along with the start. */
+/**
+ * An end on the old day, or after the midnight that follows it, moves along with the start. A later
+ * one may already be the client's own, so it moves only when it would come before the new start.
+ */
 function endFrom(end: string, oldDay: string, newDay: string): string {
   const nights = (Date.parse(dayOf(end)) - Date.parse(oldDay)) / DAY_MS;
-  if (nights !== 0 && nights !== 1) return end;
+  if (!(nights >= 0) || (nights > 1 && dayOf(end) >= newDay)) return end;
   return new Date(Date.parse(newDay) + nights * DAY_MS).toISOString().slice(0, 10) + end.slice(10);
 }
 
