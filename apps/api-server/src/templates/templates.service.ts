@@ -837,6 +837,7 @@ export class TemplatesService implements OnModuleInit {
         name: true,
         themeCode: true,
         previewImageUrl: true,
+        config: true,
         assets: {
           where: { slot: { in: ['thumbnail', 'image', 'background'] } },
           select: { id: true, slot: true, order: true },
@@ -845,7 +846,30 @@ export class TemplatesService implements OnModuleInit {
       },
       orderBy: { createdAt: 'desc' },
     });
-    return rows.map(({ assets, ...row }) => {
+    return rows.map(({ assets, config, ...row }) => {
+      const catalogMeta =
+        config &&
+        typeof config === 'object' &&
+        !Array.isArray(config) &&
+        (config as Record<string, unknown>).catalogMeta &&
+        typeof (config as Record<string, unknown>).catalogMeta === 'object' &&
+        !Array.isArray((config as Record<string, unknown>).catalogMeta)
+          ? ((config as Record<string, unknown>).catalogMeta as Record<
+              string,
+              unknown
+            >)
+          : null;
+      const category =
+        typeof catalogMeta?.category === 'string' &&
+        catalogMeta.category.trim().length > 0
+          ? catalogMeta.category.trim().slice(0, 40)
+          : null;
+      const tagline =
+        typeof catalogMeta?.tagline === 'string' &&
+        catalogMeta.tagline.trim().length > 0
+          ? catalogMeta.tagline.trim().slice(0, 140)
+          : null;
+
       const storedCover =
         row.previewImageUrl?.replace(
           /^\/api\/v1(?=\/templates\/assets\/)/,
@@ -886,6 +910,8 @@ export class TemplatesService implements OnModuleInit {
         ...row,
         previewImageUrl: coverUrl,
         innerPreviewImageUrl: innerUrl,
+        category,
+        tagline,
       };
     });
   }
