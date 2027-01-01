@@ -223,6 +223,8 @@
 .gt-enter--swingIn { transform-origin: top center; }
 .gt-enter--swingIn.gt-enter--play { animation-name: gtBlkSwingIn; }
 .gt-enter--bounceIn.gt-enter--play { animation-name: gtBlkBounceIn; }
+.gt-enter--standUp { transform-origin: bottom center; }
+.gt-enter--standUp.gt-enter--play { animation-name: gtBlkStandUp; }
 
 @keyframes gtBlkFadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes gtBlkFadeInUp { from { opacity: 0; transform: translateY(var(--gt-enter-dist, 24px)); } to { opacity: 1; transform: none; } }
@@ -270,6 +272,14 @@
   55% { opacity: 1; transform: scale(1.1); }
   78% { opacity: 1; transform: scale(0.95); }
   100% { opacity: 1; transform: scale(1); }
+}
+
+/* Folded flat behind its bottom edge, then up like a page of a pop-up book. */
+@keyframes gtBlkStandUp {
+  0% { opacity: 0; transform: perspective(900px) rotateX(90deg); }
+  20% { opacity: 1; }
+  70% { transform: perspective(900px) rotateX(-9deg); }
+  100% { opacity: 1; transform: perspective(900px) rotateX(0deg); }
 }
 
 /* ---- Gerak: loop animations (no centering translate, unlike .gt-anim-layer) ---- */

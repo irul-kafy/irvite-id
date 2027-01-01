@@ -66,6 +66,12 @@ type LiveRect = {
   textFactor?: number;
 };
 
+/** How much the camera enlarges the layer this element is on; 1 outside a Panggung 3D. */
+function layerZoomOf(node: HTMLElement | null): number {
+  const k = Number(node?.closest('[data-scene-k]')?.getAttribute('data-scene-k'));
+  return k > 0 ? k : 1;
+}
+
 function designHeightOf(block: FreeElementBoxProps['block']): number {
   if (block.height.mode === 'screen') return BLOCK_LIMITS.refHeight;
   if (block.height.mode === 'fixed') return block.height.px ?? BLOCK_LIMITS.fixedHeightMin;
@@ -258,7 +264,7 @@ export function InteractiveBlockElementBox({
     const naturalW = img?.naturalWidth ?? 0;
     const naturalH = img?.naturalHeight ?? 0;
     const fit = element.fit ?? 'cover';
-    const s = scale > 0 ? scale : 1;
+    const s = (scale > 0 ? scale : 1) * layerZoomOf(rootRef.current);
     // Screen travel -> the element's own (unrotated, unflipped) axes, in design px.
     const rad = ((element.rotation ?? 0) * Math.PI) / 180;
     const cos = Math.cos(rad);
@@ -391,6 +397,11 @@ export function InteractiveBlockElementBox({
     e.preventDefault();
 
     const start = { clientX: e.clientX, clientY: e.clientY };
+    // Panggung 3D: a layer the camera enlarged moves less under the same finger travel.
+    const layerZoom = layerZoomOf(rootRef.current);
+    const dragScale = scale * layerZoom;
+    // Snap lines are drawn for elements at their own size only.
+    const snapOff = Math.abs(layerZoom - 1) > 0.02;
     const resizeMode = resizeModeOf(element.kind);
     const isText = resizeMode === 'text';
     const widthLimits = widthLimitsOf(element.kind);
@@ -445,12 +456,12 @@ export function InteractiveBlockElementBox({
       const dxC = ev.clientX - start.clientX;
       const dyC = ev.clientY - start.clientY;
       if (mode === 'move') {
-        const p = applyMove({ x: base.x, y: base.y }, { dx: dxC, dy: dyC }, scale);
+        const p = applyMove({ x: base.x, y: base.y }, { dx: dxC, dy: dyC }, dragScale);
         const snapped = snapMoveRect(
           { x: p.x, y: p.y, width: base.width, height: base.height, rotation: base.rotation },
           siblings,
           frame,
-          { disabled: ev.altKey },
+          { disabled: ev.altKey || snapOff },
         );
         onGuidesChange?.(snapped.guides);
         if (movingElements.length > 1) {
@@ -470,7 +481,7 @@ export function InteractiveBlockElementBox({
       const handle = visualHandle(mode, Boolean(element.flipX), Boolean(element.flipY));
       const isCorner = handle.length === 2;
       const keepRatio = isText ? true : resizeMode === 'box' ? !ev.shiftKey : false;
-      let next = applyResizeBox(base, handle, { dx: dxC, dy: dyC }, scale, { keepRatio, ...widthLimits });
+      let next = applyResizeBox(base, handle, { dx: dxC, dy: dyC }, dragScale, { keepRatio, ...widthLimits });
       let textFactor: number | undefined;
       if (isText && isCorner) {
         const raw = textScaleFactor(base, next);
@@ -478,12 +489,12 @@ export function InteractiveBlockElementBox({
         textFactor = fontSize / baseFont;
         if (Math.abs(textFactor - raw) > 1e-6) {
           const w = Math.max(1, Math.round(base.width * textFactor));
-          next = applyResizeBox(base, handle, { dx: dxC, dy: dyC }, scale, { keepRatio, minW: w, maxW: w });
+          next = applyResizeBox(base, handle, { dx: dxC, dy: dyC }, dragScale, { keepRatio, minW: w, maxW: w });
         }
         onGuidesChange?.([]);
       } else {
         const snapped = snapResizeRect(base, next, handle, siblings, frame, {
-          disabled: ev.altKey,
+          disabled: ev.altKey || snapOff,
           keepRatio: resizeMode === 'box' && keepRatio,
           ...widthLimits,
         });
@@ -606,6 +617,8 @@ export function InteractiveBlockElementBox({
   const effectiveHeight = liveHeight ?? elementHeightPx(element, measuredHeight);
   const blockHForOob = block.height.mode === 'auto' ? null : designHeightOf(block);
   const showOobBadge =
+    // Depth layers reach past the screen on purpose.
+    element.scene?.passAt === undefined &&
     isPreview &&
     isSelected &&
     isOutOfBounds({ x, y, width, height: effectiveHeight, rotation }, FRAME_WIDTH_PX, blockHForOob);

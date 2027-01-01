@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import type { NormalizedBlockElement } from '../../utils/config-normalizer';
 import { enterStateClass, motionClasses } from './motion';
+import { SceneSeenContext } from './SceneStage';
 
 export interface ElementMotionProps {
   el: NormalizedBlockElement;
@@ -22,6 +23,8 @@ export interface ElementMotionProps {
 export function ElementMotion({ el, revision, isOpened, isCoverBlock, isPreview = false, children }: ElementMotionProps) {
   const m = motionClasses(el, revision);
   const enterRef = useRef<HTMLDivElement>(null);
+  // Inside a live Panggung 3D an element enters when the camera first shows it, whatever its trigger.
+  const sceneSeen = useContext(SceneSeenContext);
   const [inView, setInView] = useState(false);
   const [armed, setArmed] = useState(false);
   useEffect(() => setArmed(true), []);
@@ -59,7 +62,7 @@ export function ElementMotion({ el, revision, isOpened, isCoverBlock, isPreview 
     );
   if (m.enter === null) return <>{loopNode}</>;
 
-  const playing = scroll ? inView : isCoverBlock || isOpened;
+  const playing = sceneSeen !== null ? sceneSeen : scroll ? inView : isCoverBlock || isOpened;
   const enterStyle = {
     animationDelay: m.style.animationDelay,
     '--gt-enter-dur': m.style['--gt-enter-dur'],

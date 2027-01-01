@@ -41,8 +41,8 @@ test('generic-theme.css defines dedicated exit animations for all 12 effects wit
   assert.match(css, /prefers-reduced-motion:\s*reduce/);
 });
 
-test('enter effects (17) and loop animations (12) normalize cleanly and have matching blocks.css keyframes', () => {
-  assert.strictEqual(ENTER_EFFECT_IDS.length, 17);
+test('enter effects (18) and loop animations (12) normalize cleanly and have matching blocks.css keyframes', () => {
+  assert.strictEqual(ENTER_EFFECT_IDS.length, 18);
   assert.strictEqual(LOOP_ANIMATION_IDS.length, 12);
 
   for (const enterEffect of ENTER_EFFECT_IDS) {
