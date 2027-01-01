@@ -845,6 +845,102 @@
   margin: 0 2px;
 }
 
+/* ── Panggung 3D: timeline under the canvas and its fields ── */
+.sx-scenebar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 52px;
+  padding: 0 20px;
+  background: var(--sx-panel);
+  border-top: 1px solid var(--sx-line);
+  font-size: 12px;
+  color: var(--sx-muted);
+}
+
+.sx-scenebar__track {
+  position: relative;
+  flex: 1;
+  height: 32px;
+  /* Marks use percent of this box: the thumb (16px) travels between its half widths. */
+  margin: 0 8px;
+}
+
+.sx-scenebar__track .sx-range {
+  position: absolute;
+  inset: 0 -8px;
+  width: calc(100% + 16px);
+  height: 4px;
+  margin: 14px 0;
+}
+
+.sx-scenebar__hold {
+  position: absolute;
+  top: 8px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--sx-gold-soft);
+  border: 1px solid var(--sx-gold);
+}
+
+.sx-studio .sx-scenebar__mark {
+  position: absolute;
+  top: -2px;
+  width: 24px;
+  height: 14px;
+  margin-left: -12px;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.sx-scenebar__mark::after {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 2px;
+  border: 5px solid transparent;
+  border-top: 8px solid var(--sx-green);
+  border-bottom: 0;
+}
+
+.sx-scenebar__value {
+  min-width: 38px;
+  text-align: right;
+  font-weight: 600;
+  color: var(--sx-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.sx-hold {
+  margin-bottom: 6px;
+}
+
+.sx-hold .sx-num {
+  flex: 1;
+}
+
+.sx-studio .sx-hold__del {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--sx-muted);
+}
+
+.sx-studio .sx-hold__del:hover {
+  background: var(--sx-line-2);
+  color: var(--sx-ink);
+}
+
+.sx-scenefields {
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--sx-line);
+}
+
 /* ── Inspector ── */
 .sx-insp {
   background: var(--sx-panel);
@@ -3838,6 +3934,12 @@
 .sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-enter--bounceIn {
   animation: sxMpEnterBounceIn 1.9s ease-out infinite;
 }
+.sx-mp-enter--standUp {
+  transform-origin: bottom center;
+}
+.sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-enter--standUp {
+  animation: sxMpEnterStandUp 1.9s ease-out infinite;
+}
 
 .sx-mp-tile:not(:disabled):is(:hover, :focus-visible, .on) .sx-mp-loop--float-slow {
   animation: sxMpLoopFloatSlow 2s ease-in-out infinite;
@@ -4017,6 +4119,11 @@
 }
 @keyframes sxMpEnterFlipInX {
   0%, 10% { opacity: 0; transform: perspective(180px) rotateX(75deg); }
+  52%, 86% { opacity: 1; transform: perspective(180px) rotateX(0deg); }
+  100% { opacity: 0; transform: perspective(180px) rotateX(0deg); }
+}
+@keyframes sxMpEnterStandUp {
+  0%, 10% { opacity: 0; transform: perspective(180px) rotateX(-88deg); }
   52%, 86% { opacity: 1; transform: perspective(180px) rotateX(0deg); }
   100% { opacity: 0; transform: perspective(180px) rotateX(0deg); }
 }

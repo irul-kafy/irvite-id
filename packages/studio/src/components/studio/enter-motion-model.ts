@@ -29,6 +29,7 @@ export const ENTER_EFFECT_OPTIONS: ReadonlyArray<{ id: EnterEffect; label: strin
   { id: 'scaleDown', label: 'Kamera mundur' },
   { id: 'swingIn', label: 'Ayun masuk' },
   { id: 'bounceIn', label: 'Pantul penuh' },
+  { id: 'standUp', label: 'Berdiri dari lipatan' },
 ];
 
 export const ENTER_DELAY_RANGE = { min: 0, max: 5, step: 0.1, def: 0 } as const;

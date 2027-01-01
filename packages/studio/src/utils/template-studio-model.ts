@@ -77,6 +77,7 @@ export const ENTER_EFFECT_IDS = [
   'scaleDown',
   'swingIn',
   'bounceIn',
+  'standUp',
 ] as const;
 
 export type EnterEffectId = (typeof ENTER_EFFECT_IDS)[number];

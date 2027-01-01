@@ -177,6 +177,10 @@ test('Fase D1: bridge message carries interactionsLive (true only while Coba is 
   // Off is sent explicitly so the preview leaves Coba mode (it keeps the last value otherwise).
   assert.strictEqual(buildBridgeMessage({ ...base, interactionsLive: false }).payload.interactionsLive, false);
   assert.strictEqual(on.payload.layoutLocked, false);
+  // Panggung 3D: null is sent too, so the canvas leaves the old position.
+  assert.strictEqual(on.payload.scenePoint, null);
+  const scenePoint = { blockId: 'b', at: 46 };
+  assert.deepStrictEqual(buildBridgeMessage({ ...base, interactionsLive: false, scenePoint }).payload.scenePoint, scenePoint);
   assert.strictEqual(on.payload.previewFocus, 'page');
 });
 

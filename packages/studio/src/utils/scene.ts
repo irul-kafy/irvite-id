@@ -90,7 +90,8 @@ export function sceneForNewElement(el: CanvasElement, block: StudioBlock | undef
 
 /**
  * Drops scene settings that do not apply: a block that is no longer one screen tall, a fourth scene, or an
- * element moved, pasted or switched to where there is no scene. Returns the same config when all is well.
+ * element moved, pasted or switched to where there is no scene. Also keeps every layer passable after a stop
+ * changed. Returns the same config when all is well.
  */
 export function normalizeScenes(config: TemplateConfigV1): TemplateConfigV1 {
   const runs = config.layoutMode === 'blocks' && config.renderRevision === 2;
@@ -99,11 +100,19 @@ export function normalizeScenes(config: TemplateConfigV1): TemplateConfigV1 {
   const blocks = (config.blocks ?? []).map((block) => {
     const keep = Boolean(block.scene) && runs && canBeScene(block) && block.height.mode === 'screen' && scenes < SCENE_LIMITS.maxScenes;
     if (keep) scenes += 1;
-    const stale = block.elements.some((el) => 'scene' in el && !(keep && el.scene && canHaveElementScene(el)));
-    if ((keep || !('scene' in block)) && !stale) return block;
+    const fit = (el: CanvasElement): CanvasElement => {
+      if (!keep || !el.scene || !canHaveElementScene(el)) return withoutElementScene(el);
+      const { at, passAt } = el.scene;
+      if (passAt === undefined) return el;
+      // A longer stop can leave the camera no room to fly past a near layer.
+      const usable = usablePassAt(at, passAt, block.scene?.holds);
+      return usable === passAt ? el : { ...el, scene: { ...el.scene, passAt: usable } };
+    };
+    const elements = block.elements.map(fit);
+    const same = elements.every((el, i) => el === block.elements[i]);
+    if ((keep || !('scene' in block)) && same) return block;
     changed = true;
-    if (!keep) return disableScene(block);
-    return { ...block, elements: block.elements.map((el) => (canHaveElementScene(el) && el.scene ? el : withoutElementScene(el))) };
+    return keep ? { ...block, elements } : disableScene(block);
   });
   return changed ? { ...config, blocks } : config;
 }

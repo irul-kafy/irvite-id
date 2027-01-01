@@ -295,3 +295,17 @@ test('a new element appears where the timeline stands', () => {
   assert.equal(sceneForNewElement(el('p'), block('b'), 46).scene, undefined);
   assert.deepEqual(sceneErrors(config([{ ...b, elements: [photo, text] }])), []);
 });
+
+test('a longer stop never makes an existing layer unsavable', () => {
+  const block = {
+    id: 'b', kind: 'content', label: 'Panggung', height: { mode: 'screen' },
+    scene: { screens: 5, horizonPct: 50, tilt: 0, holds: [{ from: 10, to: 60 }] },
+    elements: [el('near', { scene: { at: 10, passAt: 30 } }), el('far', { scene: { at: 0, passAt: 400 } })],
+  } as unknown as StudioBlock;
+  const config = { layoutMode: 'blocks', renderRevision: 2, blocks: [block] } as unknown as TemplateConfigV1;
+  const fixed = normalizeScenes(config);
+  assert.equal(fixed.blocks![0]!.elements[0]!.scene!.passAt, 61);
+  assert.equal(fixed.blocks![0]!.elements[1], block.elements[1]);
+  assert.deepEqual(sceneErrors(fixed), []);
+  assert.equal(normalizeScenes(fixed), fixed);
+});
