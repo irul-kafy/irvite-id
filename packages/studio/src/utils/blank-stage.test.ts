@@ -20,6 +20,7 @@ test('only the empty space around the phone counts as blank', () => {
 test('a press that starts and ends on the empty space is a click outside', () => {
   const press = createBlankPress();
   press.down(AROUND);
+  press.up(AROUND);
   assert.equal(press.click(AROUND), true);
   assert.equal(press.click(AROUND), false, 'one press, one click');
 });
@@ -27,7 +28,14 @@ test('a press that starts and ends on the empty space is a click outside', () =>
 test('a drag from the toolbar that ends outside keeps the selection', () => {
   const press = createBlankPress();
   press.down(TOOLBAR);
+  press.up(AROUND);
   assert.equal(press.click(AROUND), false);
+});
+
+test('a press outside that is let go on the phone or its toolbar keeps the selection', () => {
+  const press = createBlankPress();
   press.down(AROUND);
-  assert.equal(press.click(TOOLBAR), false);
+  press.up(TOOLBAR);
+  // The browser sends this click to what both ends share: the canvas around the phone.
+  assert.equal(press.click(AROUND), false);
 });

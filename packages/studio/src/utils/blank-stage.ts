@@ -6,14 +6,17 @@ export function isBlankStage(target: Element | null): boolean {
 }
 
 /**
- * Click on the empty canvas. The press has to start there too: letting go outside after dragging in the
- * toolbar also ends in a click on the canvas, and must not drop the selection.
+ * Click on the empty canvas. The press has to start and end there: a drag between the phone or its toolbar
+ * and the canvas also ends in a click on the canvas, and must not drop the selection.
  */
 export function createBlankPress() {
   let pressed = false;
   return {
     down(target: Element | null): void {
       pressed = isBlankStage(target);
+    },
+    up(target: Element | null): void {
+      pressed = pressed && isBlankStage(target);
     },
     click(target: Element | null): boolean {
       const hit = pressed && isBlankStage(target);

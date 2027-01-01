@@ -148,6 +148,7 @@ export function StudioStage({
       aria-modal={tryMode ? true : undefined}
       aria-label={tryMode ? 'Mode coba undangan' : undefined}
       onPointerDown={blankClick && ((e) => blankPress.down(e.target as Element))}
+      onPointerUp={blankClick && ((e) => blankPress.up(e.target as Element))}
       onClick={blankClick && ((e) => { if (blankPress.click(e.target as Element)) blankClick(); })}
     >
       {!isMobile && !tryMode && (
