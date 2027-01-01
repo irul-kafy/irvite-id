@@ -18,6 +18,7 @@ import { isObjectNotFoundError } from '../media/stored-asset-file';
 import type { UploadTicketFileDto } from './dto/upload-tickets.dto';
 import type { StagedAssetRef } from './staged-assets';
 import {
+  assertAssetOrder,
   parseTemplateAssetMetadata,
   TEMPLATE_PACKAGE_LIMITS,
   type TemplateAssetSlot,
@@ -354,24 +355,7 @@ export function checkUploadFiles(
     const { slot, order, size } = file;
     const contentType = file.contentType.trim().toLowerCase();
 
-    if (
-      (slot === 'video' || slot === 'videoPoster') &&
-      order > TEMPLATE_PACKAGE_LIMITS.maxVideos - 1
-    ) {
-      throw new BadRequestException(
-        `${slot} order must be between 0 and ${TEMPLATE_PACKAGE_LIMITS.maxVideos - 1}`,
-      );
-    }
-    if (
-      (slot === 'ornament' && order > 7) ||
-      (slot === 'image' && order > 23) ||
-      (!['ornament', 'image', 'video', 'videoPoster'].includes(slot) &&
-        order !== 0)
-    ) {
-      throw new BadRequestException(
-        'Only ornaments (maximum 8) and images (maximum 24) support multiple assets',
-      );
-    }
+    assertAssetOrder(slot, order);
 
     const position = `${slot}:${order}`;
     if (seenPositions.has(position)) {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CLIENT_PACKAGE_LIMITS, entryReadLimit, parsePackageManifest, readTemplatePackage, TEMPLATE_PACKAGE_EXAMPLE } from './template-package';
+import { buildImportPreviewMessage, CLIENT_PACKAGE_LIMITS, countActiveSections, entryReadLimit, parsePackageManifest, readTemplatePackage, TEMPLATE_PACKAGE_EXAMPLE } from './template-package';
 import JSZip from 'jszip';
 
 test('template package manifest parser', async (t) => {
@@ -80,4 +80,35 @@ test('entryReadLimit caps a ZIP entry by the remaining 150 MB total, with the to
   assert.deepEqual(entryReadLimit(30 * MB, 100 * MB, 'a.mp4'), { limit: 30 * MB, message: 'File a.mp4 setelah diekstrak melebihi batas ukuran.' });
   assert.deepEqual(entryReadLimit(30 * MB, 10 * MB, 'a.mp4'), { limit: 10 * MB, message: 'Total aset setelah diekstrak melebihi 150 MB.' });
   assert.equal(entryReadLimit(30 * MB, -5, 'a.mp4').limit, 0);
+});
+
+test('countActiveSections counts the visible blocks of a Studio design, not the old sections list', () => {
+  const sections = TEMPLATE_PACKAGE_EXAMPLE.config.sections;
+  assert.equal(countActiveSections({ ...TEMPLATE_PACKAGE_EXAMPLE.config }), sections.filter((s) => s.enabled).length);
+  const block = (id: string, hidden?: boolean) =>
+    ({ id, kind: 'custom', label: id, height: { mode: 'auto' }, background: { type: 'none' }, elements: [], ...(hidden ? { hidden } : {}) }) as never;
+  assert.equal(
+    countActiveSections({ ...TEMPLATE_PACKAGE_EXAMPLE.config, layoutMode: 'blocks', blocks: [block('a'), block('b'), block('c', true)] }),
+    2,
+  );
+});
+
+test('buildImportPreviewMessage leaves out what makes the preview refuse the whole message', () => {
+  const blob = new Blob(['x'], { type: 'image/png' });
+  const asset = (slot: 'thumbnail' | 'image' | 'ornament', order: number) =>
+    ({ fieldName: 'asset_0', path: 'a.png', slot, order, blob });
+  const config = {
+    ...TEMPLATE_PACKAGE_EXAMPLE.config,
+    layoutMode: 'blocks',
+    blocks: [{ id: 'c', kind: 'cover', label: 'Sampul', height: { mode: 'auto' }, background: { type: 'image', imageAssetOrder: 1 }, elements: [] }],
+  } as never;
+  const message = buildImportPreviewMessage({
+    manifest: { ...TEMPLATE_PACKAGE_EXAMPLE, config },
+    manifestJson: '',
+    sourceName: 'a.zip',
+    assets: [asset('thumbnail', 0), asset('thumbnail', 1), asset('ornament', 0), asset('image', 0), asset('image', 1)],
+  });
+  assert.equal(message.type, 'TEMPLATE_PREVIEW_UPDATE');
+  assert.equal(message.payload.name, TEMPLATE_PACKAGE_EXAMPLE.name);
+  assert.deepEqual(message.payload.assets.map(({ slot, order }) => `${slot}:${order}`), ['ornament:0', 'image:1']);
 });

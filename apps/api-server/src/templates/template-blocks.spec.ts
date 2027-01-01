@@ -574,10 +574,22 @@ describe('template package: image slot', () => {
     ).toThrow(BadRequestException);
   });
 
-  it('still rejects non-zero order for single-slot assets', () => {
+  it('accepts the cover and the inner catalog picture (thumbnail 0 and 1)', () => {
+    const meta = [
+      { fieldName: 'asset_0', slot: 'thumbnail', order: 0 },
+      { fieldName: 'asset_1', slot: 'thumbnail', order: 1 },
+    ];
+    expect(parseTemplateAssetMetadata(JSON.stringify(meta))).toEqual(meta);
+  });
+
+  it.each([
+    ['thumbnail', 2],
+    ['background', 1],
+    ['music', 1],
+  ])('still rejects %s with order %i', (slot, order) => {
     expect(() =>
       parseTemplateAssetMetadata(
-        JSON.stringify([{ fieldName: 'asset_0', slot: 'thumbnail', order: 1 }]),
+        JSON.stringify([{ fieldName: 'asset_0', slot, order }]),
       ),
     ).toThrow(BadRequestException);
   });

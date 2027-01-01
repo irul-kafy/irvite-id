@@ -42,6 +42,17 @@ export function maxAssetOrder(slot: TemplateAssetSlot): number {
     : 0;
 }
 
+/** Refuses a position the slot does not have; the one rule for every upload path. */
+export function assertAssetOrder(slot: TemplateAssetSlot, order: number): void {
+  const max = maxAssetOrder(slot);
+  if (order <= max) return;
+  throw new BadRequestException(
+    slot === 'video' || slot === 'videoPoster'
+      ? `${slot} order must be between 0 and ${max}`
+      : 'Only ornaments (maximum 8), images (maximum 24) and thumbnails (maximum 2) support multiple assets',
+  );
+}
+
 export interface TemplatePackageManifest {
   schemaVersion: 1;
   name: string;
@@ -288,24 +299,7 @@ export function parseTemplateAssetMetadata(
     const fieldName = entry.fieldName;
     const slot = entry.slot as TemplateAssetSlot;
     const order = entry.order as number;
-    if (
-      (slot === 'video' || slot === 'videoPoster') &&
-      order > TEMPLATE_PACKAGE_LIMITS.maxVideos - 1
-    ) {
-      throw new BadRequestException(
-        `${slot} order must be between 0 and ${TEMPLATE_PACKAGE_LIMITS.maxVideos - 1}`,
-      );
-    }
-    if (
-      (slot === 'ornament' && order > 7) ||
-      (slot === 'image' && order > 23) ||
-      (!['ornament', 'image', 'video', 'videoPoster'].includes(slot) &&
-        order !== 0)
-    ) {
-      throw new BadRequestException(
-        'Only ornaments (maximum 8) and images (maximum 24) support multiple assets',
-      );
-    }
+    assertAssetOrder(slot, order);
     const position = `${slot}:${order}`;
     if (seenFields.has(fieldName) || seenPositions.has(position)) {
       throw new BadRequestException('Duplicate asset field or slot order');

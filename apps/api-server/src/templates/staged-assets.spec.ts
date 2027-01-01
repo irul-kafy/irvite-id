@@ -140,6 +140,26 @@ describe('staged-assets (Task 2)', () => {
   });
 
   describe('parseStagedAssetRefs', () => {
+    it('accepts the cover and the inner catalog picture (thumbnail 0 and 1)', () => {
+      const refs = [
+        { fieldName: 'asset_0', slot: 'thumbnail', order: 0, ticket: 't0' },
+        { fieldName: 'asset_1', slot: 'thumbnail', order: 1, ticket: 't1' },
+      ];
+      expect(parseStagedAssetRefs(JSON.stringify(refs))).toEqual(refs);
+    });
+
+    it.each([
+      ['thumbnail', 2],
+      ['background', 1],
+      ['music', 1],
+    ])('rejects %s with order %i', (slot, order) => {
+      expect(() =>
+        parseStagedAssetRefs(
+          JSON.stringify([{ fieldName: 'asset_0', slot, order, ticket: 't' }]),
+        ),
+      ).toThrow(BadRequestException);
+    });
+
     it('accepts valid ticket and sourceAssetId refs and enforces unique fieldName and position', () => {
       const parsed = parseStagedAssetRefs(
         JSON.stringify([
@@ -1065,8 +1085,7 @@ describe('staged-assets (Task 2)', () => {
       );
       expect(harness.prisma.$transaction).toHaveBeenCalledTimes(1);
       const options = harness.prisma.$transaction.mock.calls[0][1] as
-        | { isolationLevel?: unknown }
-        | undefined;
+        { isolationLevel?: unknown } | undefined;
       expect(options?.isolationLevel).toBeUndefined();
       expect(harness.tx.templateAsset.findMany).not.toHaveBeenCalled();
     });

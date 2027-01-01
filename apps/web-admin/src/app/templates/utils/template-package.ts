@@ -1,4 +1,6 @@
 import JSZip from 'jszip';
+import { selectPreviewAssets } from 'studio/utils/preview-assets';
+import type { TemplateConfigV1 } from 'studio/utils/template-studio-model';
 import {
   CLIENT_PACKAGE_LIMITS,
   declaredAssets,
@@ -20,6 +22,30 @@ export {
   type ParsedPackageAsset,
   type ParsedTemplatePackage,
 } from 'studio/utils/template-package-contract';
+
+/** Sections a guest sees: the blocks of a Studio design, or the sections list of an older layout. */
+export function countActiveSections(config: TemplateConfigV1): number {
+  return config.layoutMode === 'blocks' && config.blocks
+    ? config.blocks.filter((block) => !block.hidden).length
+    : config.sections.filter((section) => section.enabled).length;
+}
+
+/**
+ * The message that shows a package in the preview. The preview refuses the whole message when one
+ * asset is outside its rules, so catalog pictures and unused photos stay out, as in the Studio.
+ */
+export function buildImportPreviewMessage(pkg: ParsedTemplatePackage) {
+  const { name, config } = pkg.manifest;
+  return {
+    type: 'TEMPLATE_PREVIEW_UPDATE' as const,
+    version: 1 as const,
+    payload: {
+      name,
+      config,
+      assets: selectPreviewAssets(config, pkg.assets).assets.map(({ slot, order, blob }) => ({ slot, order, blob })),
+    },
+  };
+}
 
 function readBoundedEntry(entry: JSZip.JSZipObject, limit: number, overLimitMessage: string): Promise<Uint8Array<ArrayBuffer>> {
   return new Promise((resolve, reject) => {

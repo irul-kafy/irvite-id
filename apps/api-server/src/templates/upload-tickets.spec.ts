@@ -32,7 +32,11 @@ describe('upload-tickets (Task 1)', () => {
     it('returns identical claims after signing and verifying', () => {
       const ticket = signUploadTicket(baseClaims, TEST_SECRET);
       expect(ticket.split('.')).toHaveLength(2);
-      const verified = verifyUploadTicket(ticket, TEST_SECRET, 1_900_000_000_000);
+      const verified = verifyUploadTicket(
+        ticket,
+        TEST_SECRET,
+        1_900_000_000_000,
+      );
       expect(verified).toEqual(baseClaims);
     });
 
@@ -185,8 +189,7 @@ describe('upload-tickets (Task 1)', () => {
       storage = {
         blobEnabled: true,
         generateKey: jest.fn(
-          (ext: string) =>
-            `media/12345678-1234-4123-8123-123456789abc.${ext}`,
+          (ext: string) => `media/12345678-1234-4123-8123-123456789abc.${ext}`,
         ),
         getStoredSize: jest.fn().mockResolvedValue(0),
         createClientUploadToken: jest
@@ -285,6 +288,40 @@ describe('upload-tickets (Task 1)', () => {
       ).rejects.toThrow(PayloadTooLargeException);
     });
 
+    it('issues tickets for the cover and the inner catalog picture (thumbnail 0 and 1)', async () => {
+      const result = await service.issueUploadTickets({
+        files: [0, 1].map((order) => ({
+          slot: 'thumbnail' as const,
+          order,
+          contentType: 'image/png',
+          size: 1024,
+        })),
+      });
+      if (result.mode !== 'blob') throw new Error('expected blob mode');
+      const claims = result.files.map((file) =>
+        verifyUploadTicket(file.ticket, TEST_SECRET),
+      );
+      expect(claims.map(({ slot, order }) => [slot, order])).toEqual([
+        ['thumbnail', 0],
+        ['thumbnail', 1],
+      ]);
+    });
+
+    it('rejects a third catalog picture', async () => {
+      await expect(
+        service.issueUploadTickets({
+          files: [
+            {
+              slot: 'thumbnail',
+              order: 2,
+              contentType: 'image/png',
+              size: 1024,
+            },
+          ],
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
     it('rejects 4 videos', async () => {
       await expect(
         service.issueUploadTickets({
@@ -304,8 +341,10 @@ describe('upload-tickets (Task 1)', () => {
         { slot: 'video', order: 1, storageKey: 'media/existing-v1.mp4' },
       ]);
       storage.getStoredSize.mockImplementation((key: string) => {
-        if (key === 'media/existing-v0.mp4') return Promise.resolve(100 * 1024 * 1024);
-        if (key === 'media/existing-v1.mp4') return Promise.resolve(40 * 1024 * 1024);
+        if (key === 'media/existing-v0.mp4')
+          return Promise.resolve(100 * 1024 * 1024);
+        if (key === 'media/existing-v1.mp4')
+          return Promise.resolve(40 * 1024 * 1024);
         return Promise.resolve(0);
       });
 
@@ -385,7 +424,9 @@ describe('upload-tickets (Task 1)', () => {
         ],
       });
       await expect(attempt).rejects.toThrow(ServiceUnavailableException);
-      await expect(attempt).rejects.toThrow('Upload is temporarily unavailable');
+      await expect(attempt).rejects.toThrow(
+        'Upload is temporarily unavailable',
+      );
       await attempt.catch((error: Error) => {
         expect(error.message).not.toContain('TEMPLATE_UPLOAD_TICKET_SECRET');
       });
