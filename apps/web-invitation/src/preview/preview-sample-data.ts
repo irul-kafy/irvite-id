@@ -39,10 +39,10 @@ export function buildPreviewData(day: string = sampleEventDay()): PublicInvitati
     template: null, // Config is injected via postMessage; template field unused in preview
     media: [],
     rsvp: {
-      // Preview RSVP is always non-mutating — canRespond is false so no submission path is triggered
+      // Open, as a guest would see it. RsvpForm keeps the answer on the page for PREVIEW_UNIQUE_CODE.
       response: 'PENDING',
       pax: null,
-      canRespond: false,
+      canRespond: true,
     },
   };
 }

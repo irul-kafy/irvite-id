@@ -26,6 +26,7 @@ import {
 import { fitPhotosToBudget } from '../customizer/photo-budget';
 import { packDraftState, restoreDraftState } from '../customizer/client-draft';
 import { saveInvitation, savesAsInvitation } from '../customizer/save-invitation';
+import { editCeremony, keepEventDay, missingEventDate } from '../customizer/event-day';
 import { submitOrder } from '../customizer/submit-order';
 import {
   ACTIVE_PRICE_TIER,
@@ -286,6 +287,8 @@ export function TemplateCustomizerStudio({
   // The saved draft being edited: saving again updates it instead of adding one.
   const draftIdRef = useRef<string | null>(null);
   const [loadingDraft, setLoadingDraft] = useState(false);
+  /** Saving or ordering stopped at this ceremony, because its day is missing. */
+  const [dateAsked, setDateAsked] = useState<{ index: number } | null>(null);
 
   // "Lanjut Edit" on the account page opens the studio with ?draft=<id>
   useEffect(() => {
@@ -408,19 +411,43 @@ export function TemplateCustomizerStudio({
     setShowOrderModal(true);
   };
 
-  const askToOrder = () =>
+  /** True when the client has chosen the day; otherwise the schedule opens at the date to fill in. */
+  const hasEventDate = () => {
+    const missing = missingEventDate(state);
+    if (!missing) return true;
+    setActiveTab('schedule');
+    setDrawerOpen(true);
+    setDateAsked({ index: missing.index });
+    return false;
+  };
+
+  const askToOrder = () => {
+    if (!hasEventDate()) return;
     requireClientAuth(
       'order',
       'Masuk atau daftar gratis untuk memesan. Isian Anda tetap ada.',
       openOrderModal,
     );
+  };
 
-  const askToSave = () =>
+  const askToSave = () => {
+    // A draft stays a draft, so it can wait for the date; an invitation cannot.
+    if (savesAsInvitation(templateSlug, draftIdRef.current) && !hasEventDate()) return;
     requireClientAuth(
       'save-draft',
       'Masuk atau daftar gratis untuk menyimpan undangan. Isian Anda tetap ada.',
       () => void handleSaveClientDraft(),
     );
+  };
+
+  const missingDate = missingEventDate(state);
+  // Runs only when saving or ordering asked for the date, not while the client is typing it.
+  useEffect(() => {
+    if (!dateAsked) return;
+    const field = document.getElementById(`irv-ceremony-start-${dateAsked.index}`);
+    field?.focus({ preventScroll: true });
+    field?.scrollIntoView({ block: 'center' });
+  }, [dateAsked]);
 
   // Check URL query ?customize=1 on client mount
   useEffect(() => {
@@ -504,11 +531,7 @@ export function TemplateCustomizerStudio({
 
   const updateCeremony = useCallback(
     (index: number, patch: Partial<CeremonyFormState>) => {
-      setState((prev) => {
-        const nextCeremonies = [...prev.ceremonies];
-        nextCeremonies[index] = { ...nextCeremonies[index], ...patch };
-        return { ...prev, ceremonies: nextCeremonies };
-      });
+      setState((prev) => editCeremony(prev, index, patch));
     },
     [],
   );
@@ -828,6 +851,7 @@ export function TemplateCustomizerStudio({
   const handleResetAll = () => {
     setState(extractInitialCustomizationState(initialFixture));
     setSubmittedResult(null);
+    setDateAsked(null);
   };
 
   const handleSubmitOrderToAdmin = async (e: React.FormEvent) => {
@@ -1326,15 +1350,34 @@ export function TemplateCustomizerStudio({
                     </div>
 
                     <div className="irv-studio-field">
-                      <label className="irv-studio-label">Waktu Mulai</label>
+                      <label className="irv-studio-label" htmlFor={`irv-ceremony-start-${idx}`}>
+                        Waktu Mulai
+                      </label>
                       <input
+                        id={`irv-ceremony-start-${idx}`}
                         type="datetime-local"
                         className="irv-studio-input"
                         value={ceremony.startDateTime}
                         onChange={(e) =>
                           updateCeremony(idx, { startDateTime: e.target.value })
                         }
+                        aria-invalid={dateAsked && missingDate?.index === idx ? true : undefined}
+                        aria-describedby={missingDate?.index === idx ? `irv-ceremony-start-${idx}-note` : undefined}
                       />
+                      {missingDate?.index === idx && (
+                        <div
+                          id={`irv-ceremony-start-${idx}-note`}
+                          className={`irv-studio-date-note ${dateAsked ? 'is-asked' : ''}`}
+                          role={dateAsked ? 'alert' : undefined}
+                        >
+                          <span>{missingDate.message}</span>
+                          {ceremony.startDateTime && !state.eventDayChosen && (
+                            <button type="button" onClick={() => setState(keepEventDay)}>
+                              Tanggal ini sudah benar
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     <div className="irv-studio-field">

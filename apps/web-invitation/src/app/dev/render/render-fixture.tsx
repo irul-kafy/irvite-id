@@ -99,6 +99,7 @@ export function RenderFixture() {
   }));
   const data: PublicInvitationResponse = {
     ...base,
+    rsvp: { ...base.rsvp, canRespond: false }, // as in the visual baselines
     template: { themeCode: 'GENERIC', config: fixture.config, assets: [...assets, ...posterAssets, ...videoAssets] },
   };
 

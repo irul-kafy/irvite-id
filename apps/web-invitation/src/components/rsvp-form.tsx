@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { PREVIEW_UNIQUE_CODE } from '../preview/preview-sample-data';
 import type { PublicInvitationResponse } from '../types/public-invitation';
 import styles from './rsvp-form.module.css';
 
@@ -24,7 +25,7 @@ export interface RsvpFormProps {
 }
 
 /** What renderers pass on a demo or preview, where no invitation exists. */
-const DEMO_CODES: readonly string[] = ['preview-tamu', 'simulasi-tamu'];
+const DEMO_CODES: readonly string[] = ['preview-tamu', 'simulasi-tamu', PREVIEW_UNIQUE_CODE];
 
 interface RsvpAnswer {
   response: 'YES' | 'NO';

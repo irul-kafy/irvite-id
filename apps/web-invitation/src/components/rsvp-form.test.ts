@@ -5,6 +5,7 @@ import path from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { PublicInvitationResponse } from '../types/public-invitation';
+import { PREVIEW_UNIQUE_CODE } from '../preview/preview-sample-data';
 
 require.extensions['.css'] = (module) => {
   module.exports = { card: 'card', radio: 'radio', choiceText: 'choiceText', submit: 'submit', select: 'select' };
@@ -100,7 +101,7 @@ describe('Shared RSVP presentation', () => {
   });
   it('answers on the page itself in a demo, and never for a real invitation', () => {
     const rsvp = { response: 'PENDING' as const, pax: null, canRespond: true };
-    for (const code of ['preview-tamu', 'simulasi-tamu']) {
+    for (const code of ['preview-tamu', 'simulasi-tamu', PREVIEW_UNIQUE_CODE]) {
       assert.deepEqual(demoRsvpAnswer(code, rsvp, { response: 'YES', pax: 2 }), { response: 'YES', pax: 2, canRespond: true });
       assert.deepEqual(demoRsvpAnswer(code, rsvp, { response: 'NO' }), { response: 'NO', pax: null, canRespond: true });
     }

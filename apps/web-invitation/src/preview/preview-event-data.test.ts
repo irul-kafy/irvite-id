@@ -89,7 +89,8 @@ test('the event replaces the sample couple everywhere', () => {
   assert.doesNotMatch(JSON.stringify(data), /Reza|Amira|Mulia/);
   // The guest stays a sample: a real guest name never enters the studio.
   assert.equal(data.guest.name, sample.guest.name);
-  assert.equal(data.rsvp.canRespond, false);
+  // Open as for a guest; RsvpForm never sends an answer given under the preview code.
+  assert.equal(data.rsvp.canRespond, true);
 });
 
 test('an event without photos shows none', () => {
