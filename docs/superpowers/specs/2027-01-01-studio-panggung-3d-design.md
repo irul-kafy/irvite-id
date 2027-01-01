@@ -29,6 +29,7 @@ Selesai berarti: adegan istana kertas bisa disusun ulang di Studio, disimpan, di
 - Perjalanan dihitung 0 sampai 100%. Digulir balik, kameranya ikut mundur.
 - Lapisan yang sudah terlewati memudar dan tidak bisa diklik.
 - Panggung bergeser halus mengikuti jari, mouse, atau kemiringan HP. Kalau HP tidak memberi izin sensor, panggung mengayun pelan.
+- iPhone butuh izin sensor. Izinnya diminta saat tamu menekan tombol buka undangan, dan hanya kalau desainnya punya panggung dengan gerak miring.
 - Tamu yang mematikan animasi di HP-nya mendapat adegan yang berganti dengan memudar, tanpa gerakan kamera, ayunan, atau pintu berputar.
 - Tanpa JavaScript, yang tampil adalah adegan awal.
 
@@ -79,6 +80,7 @@ Aturan validasi:
 
 - `block.scene` hanya untuk bagian selain sampul dan popup, dengan `height.mode: 'screen'`, paling banyak 3 per desain.
 - `element.scene` hanya untuk elemen bebas di dalam bagian yang punya `scene`. Menu dan tombol musik yang menempel di tepi layar tidak memakainya.
+- Elemen yang mengalir (misalnya widget galeri) tetap tampil di panggung sebagai elemen yang menempel di layar. Panel Persiapan memberi peringatan kalau tingginya melebihi satu layar.
 - Jarak kamera antara `at` dan `passAt` minimal 1, supaya skala tidak meledak.
 - Data yang rusak ditolak API dengan pesan jelas. Halaman tamu menormalkannya dan tidak pernah gagal tampil.
 
