@@ -62,9 +62,7 @@ function validateLegacyCanvasElements(config: TemplateConfigDto): void {
       );
     }
     if (el.scene !== undefined) {
-      throw new BadRequestException(
-        `Canvas element ${el.id} cannot use scene`,
-      );
+      throw new BadRequestException(`Canvas element ${el.id} cannot use scene`);
     }
     if (el.libraryKey !== undefined) {
       throw new BadRequestException(
