@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import {
+  assertAssetOrder,
   TEMPLATE_PACKAGE_LIMITS,
   type TemplateAssetSlot,
 } from './template-package';
@@ -79,24 +80,7 @@ export function parseStagedAssetRefs(raw: string): StagedAssetRef[] {
     const slot = entry.slot as TemplateAssetSlot;
     const order = entry.order as number;
 
-    if (
-      (slot === 'video' || slot === 'videoPoster') &&
-      order > TEMPLATE_PACKAGE_LIMITS.maxVideos - 1
-    ) {
-      throw new BadRequestException(
-        `${slot} order must be between 0 and ${TEMPLATE_PACKAGE_LIMITS.maxVideos - 1}`,
-      );
-    }
-    if (
-      (slot === 'ornament' && order > 7) ||
-      (slot === 'image' && order > 23) ||
-      (!['ornament', 'image', 'video', 'videoPoster'].includes(slot) &&
-        order !== 0)
-    ) {
-      throw new BadRequestException(
-        'Only ornaments (maximum 8) and images (maximum 24) support multiple assets',
-      );
-    }
+    assertAssetOrder(slot, order);
 
     const hasTicket =
       typeof entry.ticket === 'string' && entry.ticket.trim().length > 0;

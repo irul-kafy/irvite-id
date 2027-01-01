@@ -4,8 +4,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getCanonicalInvitationOrigin } from '@/utils/url';
 import {
+  buildImportPreviewMessage,
   buildTemplatePackageFormData,
   ParsedTemplatePackage,
+  countActiveSections,
   readTemplatePackage,
   TEMPLATE_PACKAGE_EXAMPLE,
 } from '../utils/template-package';
@@ -34,16 +36,7 @@ export function TemplatePackageImporter() {
 
   const sendPreview = useCallback(() => {
     if (!pkg || !iframeRef.current?.contentWindow) return;
-    iframeRef.current.contentWindow.postMessage(
-      {
-        type: 'TEMPLATE_PREVIEW_UPDATE',
-        version: 1,
-        payload: { name: pkg.manifest.name, config: pkg.manifest.config,
-          assets: pkg.assets.map(({ slot, order, blob }) => ({ slot, order, blob })),
-        },
-      },
-      invitationOrigin,
-    );
+    iframeRef.current.contentWindow.postMessage(buildImportPreviewMessage(pkg), invitationOrigin);
   }, [invitationOrigin, pkg]);
 
   useEffect(() => {
@@ -139,8 +132,8 @@ export function TemplatePackageImporter() {
             <span className="studio-badge studio-badge--fixed">SUPER_ADMIN · DRAFT FIRST</span>
             <h2 id="package-import-title">Impor paket template</h2>
             <p>JSON untuk konfigurasi tanpa aset, atau ZIP berisi manifest dan aset visual.</p>
-            <p>Paket memakai layout bawaan yang bisa diatur warna, font, urutan bagian, background, ornamen, dan musiknya. Desain HTML/React lama perlu diadaptasi dahulu agar layout dan animasinya tetap sama.</p>
-            <details><summary>Cara menyiapkan ZIP</summary><p>Letakkan <code>manifest.json</code> langsung di dalam ZIP bersama folder <code>assets/</code>. Tambahkan properti <code>assets</code> ke contoh JSON: thumbnail, background, ornaments (maks. 8 path gambar), images (maks. 24 foto), music (path MP3), videos (maks. 3 path MP4/WebM) dan videoPosters (sampul tiap video, urutannya sama). Contoh: <code>{'{"background":"assets/background.png","music":"assets/music.mp3"}'}</code>. Gambar maks. 5 MB, musik maks. 10 MB, video maks. 30 MB; total aset maks. 150 MB. Jangan masukkan HTML, JS, CSS, atau folder project.</p></details>
+            <p>Paket bisa berisi desain Studio lengkap (bagian, elemen, dan animasinya) atau tata letak bawaan. Setelah disimpan, desain bisa diubah lagi di Studio. Desain HTML/React tidak bisa diimpor langsung.</p>
+            <details><summary>Cara menyiapkan ZIP</summary><p>Letakkan <code>manifest.json</code> langsung di dalam ZIP bersama folder <code>assets/</code>. Tambahkan properti <code>assets</code> ke contoh JSON: thumbnail (gambar Sampul), thumbnailInner (gambar Isi), background, ornaments (maks. 8 path gambar), images (maks. 24 foto), music (path MP3), videos (maks. 3 path MP4/WebM) dan videoPosters (sampul tiap video, urutannya sama). Contoh: <code>{'{"background":"assets/background.png","music":"assets/music.mp3"}'}</code>. Gambar maks. 5 MB, musik maks. 10 MB, video maks. 30 MB; total aset maks. 150 MB. Jangan masukkan HTML, JS, CSS, atau folder project.</p></details>
           </div>
           <button type="button" className="studio-btn studio-btn--secondary" onClick={downloadExample}>
             Unduh contoh JSON
@@ -175,7 +168,7 @@ export function TemplatePackageImporter() {
               <div><dt>Renderer</dt><dd>{pkg.manifest.renderer}</dd></div>
               <div><dt>Aset</dt><dd>{pkg.assets.length} file</dd></div>
               <div><dt>Status awal</dt><dd>HIDDEN</dd></div>
-              <div><dt>Section aktif</dt><dd>{pkg.manifest.config.sections.filter((section) => section.enabled).length}</dd></div>
+              <div><dt>Bagian aktif</dt><dd>{countActiveSections(pkg.manifest.config)}</dd></div>
             </dl>
             <div className="package-summary__palette" aria-label="Warna template">
               {Object.values(pkg.manifest.config.theme).map((color) => (
