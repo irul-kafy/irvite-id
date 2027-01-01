@@ -3,9 +3,11 @@
  * Phase 7B-3
  */
 
+html { overflow-x: hidden; }
+body { overflow-x: clip; }
+
 html,
 body {
-  overflow-x: hidden;
   max-width: 100%;
   scrollbar-width: thin;
   scrollbar-color: rgba(25, 56, 44, 0.28) transparent;
@@ -28,13 +30,13 @@ body {
 .preview-host {
   position: relative;
   min-height: 100svh;
-  overflow-x: hidden;
+  overflow-x: clip;
   max-width: 100%;
 }
 
 .preview-renderer {
   min-height: 100svh;
-  overflow-x: hidden;
+  overflow-x: clip;
   max-width: 100%;
 }
 

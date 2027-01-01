@@ -29,6 +29,7 @@ import {
 } from './studio-blocks';
 import { createElementPreset } from './element-presets';
 import { clampMusicWidth } from './nav-music-rules';
+import { normalizeScenes } from './scene';
 
 export const HISTORY_CAP = 100;
 
@@ -270,7 +271,7 @@ function validSelection(state: StudioState, config: TemplateConfigV1): StudioSta
 function commit(state: StudioState, snapshot: EditorSnapshot, extra: Partial<StudioState> = {}): StudioState {
   if (snapshot.config === state.snapshot.config && snapshot.name === state.snapshot.name) return state;
   // Deletes, mode switches and regrouping can leave a one-member group behind: dissolve it.
-  const normalized = normalizeGroups(snapshot.config);
+  const normalized = normalizeScenes(normalizeGroups(snapshot.config));
   if (normalized !== snapshot.config) snapshot = { ...snapshot, config: normalized };
   const past = [...state.past, state.snapshot];
   if (past.length > HISTORY_CAP) past.splice(0, past.length - HISTORY_CAP);
@@ -287,7 +288,7 @@ function commitMergeable(state: StudioState, next: TemplateConfigV1, mergeKey?: 
   if (next === state.snapshot.config) return state;
   const key = mergeKey || null;
   if (key && state.mergeKey === key && state.past.length > 0) {
-    const normalized = normalizeGroups(next);
+    const normalized = normalizeScenes(normalizeGroups(next));
     return validSelection({ ...state, snapshot: { ...state.snapshot, config: normalized } }, normalized);
   }
   return commitConfig(state, next, { mergeKey: key });

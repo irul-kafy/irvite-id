@@ -53,6 +53,7 @@ test('enter-motion options use Indonesian labels and expected values', () => {
       ['scaleDown', 'Kamera mundur'],
       ['swingIn', 'Ayun masuk'],
       ['bounceIn', 'Pantul penuh'],
+      ['standUp', 'Berdiri dari lipatan'],
     ],
   );
   assert.deepStrictEqual(ENTER_DELAY_RANGE, { min: 0, max: 5, step: 0.1, def: 0 });
@@ -76,6 +77,7 @@ test('effectUsesDistance returns true only for directional effects', () => {
     'scaleDown',
     'swingIn',
     'bounceIn',
+    'standUp',
   ] as const) {
     assert.strictEqual(effectUsesDistance(eff), false, `${eff} should not use distance`);
   }

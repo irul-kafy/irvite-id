@@ -21,6 +21,13 @@ import { isOrnamentLibraryKey } from "../renderers/blocks/ornament-library";
 import { safeHttpsUrl, normalizeWhatsappPhone } from "../renderers/blocks/interaction-actions";
 import { TEXT_STYLE_LIMITS, fontSizeLimits } from "../renderers/blocks/text-style";
 import { WIDGET_STYLE_LIMITS } from "../renderers/blocks/widget-style";
+import {
+  SCENE_LIMITS,
+  normalizeBlockScene,
+  normalizeElementScene,
+  type BlockScene,
+  type ElementScene,
+} from "studio/utils/scene-math";
 import { STUDIO_FONT_FAMILY_VALUES, STUDIO_FONT_KEYS, type StudioFontFamilyValue } from "studio/utils/studio-fonts";
 
 /**
@@ -134,6 +141,7 @@ export const ENTER_EFFECT_IDS = [
   "scaleDown",
   "swingIn",
   "bounceIn",
+  "standUp",
 ] as const;
 
 export type EnterEffectId = (typeof ENTER_EFFECT_IDS)[number];
@@ -386,6 +394,8 @@ export type NormalizedBlockElement = Omit<
   interaction?: NormalizedInteraction;
   /** Blocks mode, revision 2 only: hidden on load until toggled. */
   startHidden?: boolean;
+  /** Panggung 3D: depth and timing, only inside a block that has a `scene`. */
+  scene?: ElementScene;
 };
 
 export interface NormalizedBlock {
@@ -395,6 +405,8 @@ export interface NormalizedBlock {
   hidden: boolean;
   height: BlockHeight;
   background?: BlockBackground;
+  /** Panggung 3D (revision 2, one-screen page blocks). */
+  scene?: BlockScene;
   elements: NormalizedBlockElement[];
 }
 
@@ -933,6 +945,7 @@ function normalizeBlocks(raw: unknown[], revision: 1 | 2): NormalizedBlock[] {
   const seenWidgets = new Set<string>();
   let toggleCount = 0;
   let navCount = 0;
+  let sceneCount = 0;
 
   const build = (p: { block: Record<string, unknown>; kind: StudioBlockKind } | null, i: number): NormalizedBlock => {
     const src = p?.block ?? {};
@@ -940,6 +953,12 @@ function normalizeBlocks(raw: unknown[], revision: 1 | 2): NormalizedBlock[] {
     let id = typeof src.id === "string" && src.id ? src.id.slice(0, 64) : `blk_${i}`;
     while (used.has(id)) id = `${id.slice(0, 58)}_${i}`;
     used.add(id);
+    const height = normalizeBlockHeight(src.height, kind);
+    const scene =
+      revision === 2 && kind !== "cover" && kind !== "popup" && height.mode === "screen" && sceneCount < SCENE_LIMITS.maxScenes
+        ? normalizeBlockScene(src.scene)
+        : undefined;
+    if (scene) sceneCount += 1;
     const elements: NormalizedBlockElement[] = [];
     if (Array.isArray(src.elements)) {
       for (let j = 0; j < src.elements.length; j++) {
@@ -955,6 +974,10 @@ function normalizeBlocks(raw: unknown[], revision: 1 | 2): NormalizedBlock[] {
         }
         if (normalized.kind === "musicToggle" && (kind === "popup" || ++toggleCount > MUSIC_TOGGLE_LIMITS.max)) continue;
         if (normalized.kind === "navMenu" && (kind === "popup" || kind === "cover" || ++navCount > 1)) continue;
+        if (scene && normalized.positionMode === "free") {
+          const elementScene = normalizeElementScene(el.scene, scene.holds);
+          if (elementScene) normalized.scene = elementScene;
+        }
         elements.push(normalized);
         total++;
       }
@@ -965,9 +988,10 @@ function normalizeBlocks(raw: unknown[], revision: 1 | 2): NormalizedBlock[] {
       label: typeof src.label === "string" ? src.label.slice(0, 80) : p ? kind : "Sampul",
       // Detail Acara may be hidden on revision 2 only (Fase E3); revision 1 keeps it always visible.
       hidden: kind === "cover" || kind === "popup" || (kind === "eventDetails" && revision !== 2) ? false : Boolean(src.hidden),
-      height: normalizeBlockHeight(src.height, kind),
+      height,
       elements,
     };
+    if (scene) block.scene = scene;
     const background = normalizeBlockBackground(src.background);
     if (background) block.background = background;
     return block;

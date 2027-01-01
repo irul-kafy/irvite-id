@@ -111,6 +111,7 @@ export default function PreviewTemplatePage() {
   const [scrollToSectionId, setScrollToSectionId] = useState<string | null>(null);
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [scrollToBlockId, setScrollToBlockId] = useState<string | null>(null);
+  const [scenePoint, setScenePoint] = useState<{ blockId: string; at: number } | null>(null);
 
   // Ref for source-window & matched parent origin verification — iframe parent is window.parent
   const expectedSourceRef = useRef<WindowProxy | null>(null);
@@ -233,6 +234,9 @@ export default function PreviewTemplatePage() {
       if (msg.payload.scrollToBlockId !== undefined) {
         setScrollToBlockId(msg.payload.scrollToBlockId ?? null);
       }
+      if (msg.payload.scenePoint !== undefined) {
+        setScenePoint(msg.payload.scenePoint);
+      }
 
       setStatus('ready');
     },
@@ -335,7 +339,7 @@ export default function PreviewTemplatePage() {
       window.removeEventListener('pointerup', onPointerUp, true);
       window.removeEventListener('pointercancel', onPointerUp, true);
     };
-  }, [selectedLayerId, selectedLayerIds, status, previewData, previewFocus, replayNonce]);
+  }, [selectedLayerId, selectedLayerIds, status, previewData, previewFocus, replayNonce, scenePoint]);
 
   // Studio shortcuts while focus is inside this iframe (after a canvas click): forward them.
   const hasSelection = selectedLayerIds.length > 0 || Boolean(selectedLayerId);
@@ -460,6 +464,7 @@ export default function PreviewTemplatePage() {
               onTransformLayer={handleTransformLayer}
               selectedBlockId={selectedBlockId}
               scrollToBlockId={scrollToBlockId}
+              scenePoint={scenePoint}
               onSelectBlock={handleSelectBlock}
               onTransformElement={handleTransformElement}
               onTransformElements={handleTransformElements}

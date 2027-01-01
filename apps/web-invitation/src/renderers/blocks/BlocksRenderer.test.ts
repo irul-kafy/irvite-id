@@ -842,6 +842,21 @@ describe('Fase C1 preview canvas: multi-select, layoutLocked, and OOB badge', ()
     assert.match(section, /gt-oob-badge/);
     assert.match(section, /Keluar batas/);
 
+    const depthBlock = {
+      ...twoFreeBlock,
+      height: { mode: 'screen' },
+      scene: { screens: 5, horizonPct: 50, tilt: 0 },
+      elements: twoFreeBlock.elements.map((el) => ({ ...el, scene: { at: 0, passAt: 60 } })),
+    };
+    const depthHtml = render({
+      isPreview: true,
+      previewFocus: 'page',
+      selectedLayerId: 'f2',
+      selectedLayerIds: ['f2'],
+      data: { event: baseEvent, template: { themeCode: 'GENERIC', config: { ...blocksConfig([coverBlock, depthBlock]), renderRevision: 2 }, assets }, media: [] },
+    });
+    assert.doesNotMatch(blockHtml(depthHtml, 'c1b'), /gt-oob-badge/, 'scenery in a 3D stage may be wider than the screen');
+
     const insideHtml = render({
       isPreview: true,
       previewFocus: 'page',

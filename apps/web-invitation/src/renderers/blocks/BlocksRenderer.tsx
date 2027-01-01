@@ -19,6 +19,8 @@ import type { NormalizedInteraction } from '../../utils/config-normalizer';
 import { rotatedBounds, type SnapGuide } from './snap-math';
 import { elementHeightPx, measureElementHeights } from './group-drag';
 import { FixedLayer, type DockedToggle } from './FixedLayer';
+import { SceneDoor, SceneLayer, SceneStage } from './SceneStage';
+import { needsTiltPermission, requestTiltPermission, sceneLengthPx } from './scene-motion';
 import { NAV_BAR_HEIGHT_PX, isFixedLayerElement, resolveNavMenu, type NavTheme } from './nav-model';
 import './blocks.css';
 import './nav-music.css';
@@ -232,6 +234,8 @@ export interface BlocksRendererProps {
   onMaterializeDefaultOpener?(): void;
   /** Colours the menu derives from, and the font class of its `navFontFamily` (Fase D3). */
   navTheme?: NavTheme & { fontClass(family: NormalizedBlockElement['navFontFamily']): string };
+  /** Studio edit mode: where the timeline of a Panggung 3D block stands. */
+  scenePoint?: { blockId: string; at: number } | null;
 }
 
 /**
@@ -306,6 +310,7 @@ function BlockView({
   interactionsLive = false,
   onInteraction,
   hiddenElementIds,
+  scenePoint = null,
 }: BlockViewProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const suppressClickRef = useRef(false);
@@ -346,6 +351,9 @@ function BlockView({
         ? (block.height.px ?? BLOCK_LIMITS.fixedHeightMin)
         : autoDesignHeightPx(block);
   const exact = block.height.mode !== 'auto';
+  const scene = renderRevision === 2 ? block.scene : undefined;
+  const sceneLive = scene !== undefined && (!isPreview || interactionsLive);
+  const sceneLength = scene ? sceneLengthPx(scene.screens, scale) : 0;
 
   const activeSelectedIds =
     selectedLayerIds && selectedLayerIds.length > 0
@@ -400,6 +408,16 @@ function BlockView({
       const picked: string[] = [];
       for (const el of block.elements) {
         if (el.hidden || el.positionMode !== 'free' || isFixedLayerElement(el)) continue;
+        if (scene) {
+          // Layers are moved by the camera: compare with what is really on screen.
+          const node = section.querySelector<HTMLElement>(`[data-element-id="${CSS.escape(el.id)}"]`);
+          if (!node || getComputedStyle(node).visibility === 'hidden') continue;
+          const r = node.getBoundingClientRect();
+          const left = (r.left - bounds.left) / scale;
+          const top = (r.top - bounds.top) / scale;
+          if (left + r.width / scale >= mLeft && left <= mRight && top + r.height / scale >= mTop && top <= mBottom) picked.push(el.id);
+          continue;
+        }
         const h = elementHeightPx(el, measured.get(el.id));
         const aabb = rotatedBounds({ x: el.x, y: el.y, width: el.width, height: h, rotation: el.rotation ?? 0 });
         if (aabb.right >= mLeft && aabb.left <= mRight && aabb.bottom >= mTop && aabb.top <= mBottom) {
@@ -432,7 +450,7 @@ function BlockView({
       </ElementMotion>
     );
     const interaction = wrappedInteraction(el, renderRevision);
-    const content = interaction ? (
+    const inner = interaction ? (
       <InteractiveElement
         interaction={interaction}
         live={!isPreview || interactionsLive}
@@ -456,7 +474,12 @@ function BlockView({
       const props: FreeElementBoxProps = {
         block,
         element: el,
-        box: freeElementBox(el, { scale, blockHeightPx: heightPx, designHeightPx }),
+        // Depth layers hang from the middle of the screen, so they keep fitting together on every phone.
+        box: freeElementBox(el.scene?.passAt !== undefined ? { ...el, anchorY: 'center' } : el, {
+          scale,
+          blockHeightPx: heightPx,
+          designHeightPx,
+        }),
         scale,
         isPreview,
         isSelected,
@@ -471,12 +494,17 @@ function BlockView({
         onMultiDragDelta: handleMultiDragDelta,
         onTransformElement,
         onTransformElements,
-        children: content,
+        children: scene ? <SceneDoor scene={el.scene}>{inner}</SceneDoor> : inner,
       };
+      const freeBox = renderFreeElement ? renderFreeElement(props) : <FreeElementBox {...props} />;
       free.push(
-        <React.Fragment key={el.id}>
-          {renderFreeElement ? renderFreeElement(props) : <FreeElementBox {...props} />}
-        </React.Fragment>,
+        scene ? (
+          <SceneLayer key={el.id} element={el}>
+            {freeBox}
+          </SceneLayer>
+        ) : (
+          <React.Fragment key={el.id}>{freeBox}</React.Fragment>
+        ),
       );
       continue;
     }
@@ -507,7 +535,7 @@ function BlockView({
             : undefined
         }
       >
-        {isWidget ? content : <div style={{ width: `${el.width}px`, zoom: scale }}>{content}</div>}
+        {isWidget ? inner : <div style={{ width: `${el.width}px`, zoom: scale }}>{inner}</div>}
         {startHiddenBadge && <StartHiddenBadge />}
       </div>,
     );
@@ -529,26 +557,8 @@ function BlockView({
   if (block.hidden) classes.push('gt-block--hidden');
   if (isPreview && selectedBlockId === block.id) classes.push('gt-block--selected');
 
-  return (
-    <section
-      ref={sectionRef}
-      data-block-id={block.id}
-      id={`blk-${block.id}`}
-      className={classes.join(' ')}
-      style={exact ? { height: `${heightPx}px` } : { minHeight: collapsed ? 0 : `${heightPx}px` }}
-      onPointerDown={handleSectionPointerDown}
-      onClick={
-        isPreview && onSelectBlock
-          ? () => {
-              if (suppressClickRef.current) {
-                suppressClickRef.current = false;
-                return;
-              }
-              onSelectBlock(block.id);
-            }
-          : undefined
-      }
-    >
+  const content = (
+    <>
       <BlockBackground
         background={block.background}
         resolveImageAsset={resolveImageAsset}
@@ -599,6 +609,46 @@ function BlockView({
           }}
         />
       )}
+    </>
+  );
+
+  return (
+    <section
+      ref={sectionRef}
+      data-block-id={block.id}
+      id={`blk-${block.id}`}
+      className={classes.join(' ')}
+      style={exact ? { height: `${heightPx + (sceneLive ? sceneLength : 0)}px` } : { minHeight: collapsed ? 0 : `${heightPx}px` }}
+      onPointerDown={handleSectionPointerDown}
+      onClick={
+        isPreview && onSelectBlock
+          ? () => {
+              if (suppressClickRef.current) {
+                suppressClickRef.current = false;
+                return;
+              }
+              onSelectBlock(block.id);
+            }
+          : undefined
+      }
+    >
+      {scene ? (
+        <SceneStage
+          scene={scene}
+          elements={block.elements}
+          widthPx={colWidth}
+          heightPx={heightPx}
+          scale={scale}
+          lengthPx={sceneLength}
+          live={sceneLive}
+          editAt={scenePoint?.blockId === block.id ? scenePoint.at : 0}
+          isOpened={isOpened || !hasCover}
+        >
+          {content}
+        </SceneStage>
+      ) : (
+        content
+      )}
     </section>
   );
 }
@@ -625,8 +675,9 @@ export function BlocksRenderer(props: BlocksRendererProps) {
   const [exiting, setExiting] = useState(false);
 
   const openCover = useCallback(() => {
+    if (!isPreview && renderRevision === 2 && needsTiltPermission(blocks)) requestTiltPermission();
     runCoverOpen({ start: onOpenCoverStart, setExiting, opened: onOpenCover });
-  }, [onOpenCover, onOpenCoverStart]);
+  }, [onOpenCover, onOpenCoverStart, isPreview, renderRevision, blocks]);
 
   useEffect(() => {
     if (!scrollToBlockId) return;
