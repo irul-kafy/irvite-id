@@ -4,6 +4,7 @@ import React from 'react';
 import type { EditorSnapshot } from '../utils/template-studio-model';
 import { eventDetailsWarnings, interactionWarnings, openButtonCheck, ornamentCheck, popupWarnings } from '../utils/persiapan-checks';
 import { musicWarnings, navWarnings } from '../utils/nav-music';
+import { sceneWarnings } from '../utils/scene';
 
 interface StudioPersiapanPanelProps {
   snapshot: EditorSnapshot;
@@ -109,6 +110,7 @@ export function StudioPersiapanPanel({
     ...withHelp(popupWarnings(snapshot.config), 'Periksa aksi klik pada elemen di kanvas.'),
     ...withHelp(musicWarnings(snapshot.config, hasMusic), 'Unggah lagu di panel Aset, atau hapus tombol dan aksi musiknya.'),
     ...withHelp(navWarnings(snapshot.config), 'Klik menu di kanvas, lalu perbaiki itemnya di tab Isi.'),
+    ...withHelp(sceneWarnings(snapshot.config), 'Pilih bagian panggungnya, lalu atur elemennya di tab Gerak.'),
   ];
 
   const allChecks = [...foundationChecks, ...visualChecks];

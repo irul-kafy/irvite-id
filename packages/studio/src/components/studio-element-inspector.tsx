@@ -32,6 +32,7 @@ import { TextStyleFields } from './studio/text-style-fields';
 import { WidgetStyleFields } from './studio/widget-style-fields';
 import type { StudioFontMap } from '../utils/studio-fonts';
 import { FontPicker } from './studio/font-picker';
+import { ElementSceneFields } from './studio/scene-fields';
 import { isStyleableWidget } from '../utils/widget-style';
 import { fontSizeRange } from '../utils/text-style';
 import { ChipRow, ColorBox, Field, InspectorTabs, NumberBox, Seg, Slider, Toggle, hexOr } from './studio/inspector-controls';
@@ -935,6 +936,8 @@ interface BlocksElementInspectorProps {
   /** Whether the element still exists in the current config (guards late upload results). */
   elementExists?: (blockId: string, elementId: string) => boolean;
   layoutLocked?: boolean;
+  /** Panggung 3D: where the timeline stands. */
+  sceneAt?: number;
   /** Whole config: the "Interaksi" section needs the block list and render revision. */
   config?: TemplateConfigV1;
   /** Per-app font map loaded via next/font in the hosting app. */
@@ -969,7 +972,7 @@ function useAssetNaturalSize(images: readonly StudioImageAsset[], order: number 
 }
 
 /** Right inspector of the blocks studio for the selected element. */
-export function BlocksElementInspector({ block, blockLabel, element, tab, onTabChange, dispatch, images, videos, uploading, onUploadImage, onPhotoReplaced, elementExists, layoutLocked = false, config, fontMap }: BlocksElementInspectorProps) {
+export function BlocksElementInspector({ block, blockLabel, element, tab, onTabChange, dispatch, images, videos, uploading, onUploadImage, onPhotoReplaced, elementExists, layoutLocked = false, sceneAt = 0, config, fontMap }: BlocksElementInspectorProps) {
   const photoNaturalSize = useAssetNaturalSize(images, element.kind === 'photoFrame' ? element.imageAssetOrder : undefined);
   const kindLabel = ELEMENT_KIND_LABELS[element.kind] ?? element.kind;
   const bound = element.kind === 'text' && element.bindingKey && element.bindingKey !== 'none';
@@ -1000,23 +1003,35 @@ export function BlocksElementInspector({ block, blockLabel, element, tab, onTabC
             eventDetailsOptional={isEventDetailsOptional(config)}
           />
         ) : (
-          <ElementTabBody
-            element={element}
-            tab={tab}
-            images={images}
-            videos={videos}
-            uploading={uploading}
-            onUploadImage={onUploadImage}
-            onPhotoReplaced={onPhotoReplaced}
-            photoNaturalSize={photoNaturalSize}
-            config={config}
-            fontMap={fontMap}
-            layoutLocked={layoutLocked}
-            elementStillExists={elementExists ? () => elementExists(block.id, element.id) : undefined}
-            onPatch={(patch, mergeKey) =>
-              dispatch({ type: 'updateElement', blockId: block.id, elementId: element.id, patch, mergeKey })
-            }
-          />
+          <>
+            {tab === 'gerak' && !isFixedLayerElement(element) && (
+              <ElementSceneFields
+                block={block}
+                element={element}
+                at={sceneAt}
+                onPatch={(patch, mergeKey) =>
+                  dispatch({ type: 'updateElement', blockId: block.id, elementId: element.id, patch, mergeKey })
+                }
+              />
+            )}
+            <ElementTabBody
+              element={element}
+              tab={tab}
+              images={images}
+              videos={videos}
+              uploading={uploading}
+              onUploadImage={onUploadImage}
+              onPhotoReplaced={onPhotoReplaced}
+              photoNaturalSize={photoNaturalSize}
+              config={config}
+              fontMap={fontMap}
+              layoutLocked={layoutLocked}
+              elementStillExists={elementExists ? () => elementExists(block.id, element.id) : undefined}
+              onPatch={(patch, mergeKey) =>
+                dispatch({ type: 'updateElement', blockId: block.id, elementId: element.id, patch, mergeKey })
+              }
+            />
+          </>
         )}
       </div>
     </aside>

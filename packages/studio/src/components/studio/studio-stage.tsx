@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState, type RefObject } from 'react';
+import { createBlankPress } from '../../utils/blank-stage';
 import { clientToFramePoint } from '../../utils/stage-geometry';
 import { STUDIO_FRAMES } from '../../utils/studio-layout';
 import type { StudioBlock } from '../../utils/studio-blocks';
@@ -25,6 +26,8 @@ interface StudioStageProps {
   selectedBlockLabel: string | null;
   onSelectBlock: (blockId: string) => void;
   onAddBlock?: () => void;
+  /** Click on the empty canvas around the phone. */
+  onBlankClick?: () => void;
   /** True while a Tambah tile is dragged: a transparent overlay catches the drop. */
   dropActive?: boolean;
   /** Drop point in the iframe's own viewport (CSS px). */
@@ -56,6 +59,7 @@ export function StudioStage({
   selectedBlockLabel,
   onSelectBlock,
   onAddBlock,
+  onBlankClick,
   dropActive = false,
   onDropAt,
   isMobile = false,
@@ -71,6 +75,8 @@ export function StudioStage({
   const stageRef = useRef<HTMLElement>(null);
   const fit = useFitScale(stageRef, device, isMobile, tryMode);
   const [zoom, setZoom] = useState(1);
+  const [blankPress] = useState(createBlankPress);
+  const blankClick = tryMode ? undefined : onBlankClick;
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
   const pinchStartRef = useRef<{ dist: number; zoom: number } | null>(null);
   const pinchRafRef = useRef(0);
@@ -141,6 +147,9 @@ export function StudioStage({
       role={tryMode ? 'dialog' : undefined}
       aria-modal={tryMode ? true : undefined}
       aria-label={tryMode ? 'Mode coba undangan' : undefined}
+      onPointerDown={blankClick && ((e) => blankPress.down(e.target as Element))}
+      onPointerUp={blankClick && ((e) => blankPress.up(e.target as Element))}
+      onClick={blankClick && ((e) => { if (blankPress.click(e.target as Element)) blankClick(); })}
     >
       {!isMobile && !tryMode && (
         <div className="sx-stage__info">

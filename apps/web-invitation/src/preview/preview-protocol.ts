@@ -38,6 +38,8 @@ export interface PreviewMessagePayload {
   scrollToSectionId?: string | null;
   selectedBlockId?: string | null;
   scrollToBlockId?: string | null;
+  /** Where the timeline of a Panggung 3D block stands (percent of the journey). */
+  scenePoint?: { blockId: string; at: number } | null;
   /** `rev`: the studio's revision of the file; changes when the file is replaced. */
   assets?: Array<{ slot: PreviewAssetSlot; order: number; blob: Blob; rev?: string }>;
   /** Delta mode: reuse the previously sent asset blobs/URLs without re-transferring them. */
@@ -220,6 +222,15 @@ export function parsePreviewMessage(data: unknown): PreviewMessage | null {
   if (selectedBlockId !== undefined) payloadOut.selectedBlockId = selectedBlockId;
   const scrollToBlockId = parseOptionalId(p.scrollToBlockId);
   if (scrollToBlockId !== undefined) payloadOut.scrollToBlockId = scrollToBlockId;
+  if (p.scenePoint === null) {
+    payloadOut.scenePoint = null;
+  } else if (p.scenePoint && typeof p.scenePoint === 'object') {
+    const point = p.scenePoint as Record<string, unknown>;
+    const blockId = parseOptionalId(point.blockId);
+    if (blockId && typeof point.at === 'number' && Number.isFinite(point.at)) {
+      payloadOut.scenePoint = { blockId, at: Math.min(100, Math.max(0, point.at)) };
+    }
+  }
   if (typeof p.assetsUnchanged === 'boolean') {
     payloadOut.assetsUnchanged = p.assetsUnchanged;
   }

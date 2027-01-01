@@ -19,6 +19,7 @@ import type { StudioImageAsset } from './use-image-assets';
 import type { StudioVideoAsset } from './use-video-assets';
 import { VideoPicker } from './video-fields';
 import { CoverTransitionPicker } from './motion-preview';
+import { BlockSceneFields } from './scene-fields';
 
 export type BlockInspectorTab = 'isi' | 'latar' | 'gerak' | 'atur';
 
@@ -59,6 +60,9 @@ const HEIGHT_MODES: ReadonlyArray<{ id: StudioBlock['height']['mode']; label: st
   { id: 'fixed', label: 'Atur' },
 ];
 
+/** A scene is always one screen tall. */
+const SCENE_HEIGHT_MODES = HEIGHT_MODES.map((m) => ({ ...m, disabled: m.id !== 'screen' }));
+
 type BlockPatch = Partial<Omit<StudioBlock, 'id' | 'kind' | 'elements'>>;
 
 const DEFAULT_OVERLAY: BlockOverlay = { direction: 'bottom', color: '#000000', opacity: 0.45, reach: 60 };
@@ -75,6 +79,8 @@ interface BlockInspectorProps {
   /** Upload a photo; resolves to its `image` order (null on failure). */
   onUploadImage: (file: File) => Promise<number | null>;
   onOpenAssets: () => void;
+  /** Panggung 3D: where the timeline stands. */
+  sceneAt?: number;
 }
 
 export function BlockInspector({
@@ -88,6 +94,7 @@ export function BlockInspector({
   uploading,
   onUploadImage,
   onOpenAssets,
+  sceneAt = 0,
 }: BlockInspectorProps) {
   const theme = config.theme;
   const bg: BlockBackground = block.background ?? { type: 'none' };
@@ -328,8 +335,9 @@ export function BlockInspector({
                 />
               </Field>
             )}
+            <BlockSceneFields block={block} config={config} dispatch={dispatch} at={sceneAt} />
             <div className="sx-hint">
-              Arahkan kursor atau ketuk pilihan untuk melihat geraknya. Tekan <b>Coba</b> di bar atas untuk menguji di layar penuh.
+              {isCover && 'Arahkan kursor atau ketuk pilihan untuk melihat geraknya. '}Tekan <b>Coba</b> di bar atas untuk menguji di layar penuh.
             </div>
           </>
         )}
@@ -339,7 +347,7 @@ export function BlockInspector({
             <Field label="Tinggi bagian">
               <Seg
                 label="Tinggi bagian"
-                options={HEIGHT_MODES}
+                options={block.scene ? SCENE_HEIGHT_MODES : HEIGHT_MODES}
                 value={block.height.mode}
                 onChange={(mode) => patchBlock({ height: mode === 'fixed' ? { mode, px: fixedPx } : { mode } })}
               />
@@ -368,7 +376,8 @@ export function BlockInspector({
             )}
             <div className="sx-hint">
               {block.height.mode === 'auto' && 'Tinggi mengikuti isi bagian.'}
-              {block.height.mode === 'screen' && 'Bagian setinggi 1 layar HP tamu.'}
+              {block.height.mode === 'screen' &&
+                (block.scene ? 'Panggung 3D selalu setinggi 1 layar. Matikan dulu di tab Gerak untuk mengubahnya.' : 'Bagian setinggi 1 layar HP tamu.')}
               {block.height.mode === 'fixed' && `Tinggi tetap ${BLOCK_LIMITS.fixedHeightMin}–${BLOCK_LIMITS.fixedHeightMax} px.`}
             </div>
           </>

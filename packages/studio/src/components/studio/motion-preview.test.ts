@@ -166,9 +166,9 @@ test('studio.css defines selectors, keyframes, and reduced-motion override for a
   }
 
   // Ensure every animation name referenced in .sx-mp-* rules has a matching @keyframes definition.
-  // 12 cover + 16 enter + 11 loop + 3 press + 4 pressFx = 46 animated effects.
+  // 12 cover + 17 enter + 11 loop + 3 press + 4 pressFx = 47 animated effects.
   const animRefs = [...css.matchAll(/animation:\s*(sxMp\w+)/g)].map((m) => m[1]);
-  assert.equal(animRefs.length, 46, `Expected 46 sxMp animation references, got ${animRefs.length}`);
+  assert.equal(animRefs.length, 47, `Expected 47 sxMp animation references, got ${animRefs.length}`);
   for (const name of new Set(animRefs)) {
     assert.match(css, new RegExp(`@keyframes\\s+${name}\\s*\\{`), `Missing @keyframes ${name}`);
   }

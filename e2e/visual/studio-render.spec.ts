@@ -7,9 +7,9 @@ import {
   photoShapesAssets,
   resizeRotatedConfig,
 } from '../../apps/web-invitation/src/dev-fixtures/fixtures';
-import { upgradeToRevision2 } from '../../apps/web-admin/src/app/templates/utils/render-revision';
-import { createBlankStudioConfig } from '../../apps/web-admin/src/app/templates/utils/studio-initial';
-import type { TemplateConfigV1 } from '../../apps/web-admin/src/app/templates/utils/template-studio-model';
+import { upgradeToRevision2 } from '../../packages/studio/src/utils/render-revision';
+import { createBlankStudioConfig } from '../../packages/studio/src/utils/studio-initial';
+import type { TemplateConfigV1 } from '../../packages/studio/src/utils/template-studio-model';
 
 interface Injected {
   config: Record<string, unknown>;

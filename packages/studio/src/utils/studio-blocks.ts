@@ -13,6 +13,8 @@ import { interactionErrors } from './interaction-rules';
 import { MUSIC_LIMITS, blockAllowsKind, canAddKind, clampMusicWidth, countKind, isFixedLayerElement, isNavMusicKind, navMusicCountErrors, navMusicErrors } from './nav-music-rules';
 import { textStyleErrors } from './text-style';
 import { widgetStyleErrors } from './widget-style';
+import { sceneErrors } from './scene';
+import type { BlockScene } from './scene-math';
 
 export type AnchorY = 'top' | 'center' | 'bottom';
 
@@ -63,6 +65,8 @@ export interface StudioBlock {
   hidden?: boolean;
   height: BlockHeight;
   background?: BlockBackground;
+  /** Panggung 3D (revision 2, `screen` height, not the cover or a popup). */
+  scene?: BlockScene;
   elements: CanvasElement[];
 }
 
@@ -729,6 +733,7 @@ export function validateBlocks(config: TemplateConfigV1): string[] {
     if (n > 1) errors.push(`Widget ${WIDGET_LABELS[key] ?? key} dipakai lebih dari sekali`);
   }
   errors.push(...navMusicCountErrors(toggleCount, navCount));
+  errors.push(...sceneErrors(config));
   if (badFixed) {
     errors.push(`Tinggi tetap harus ${BLOCK_LIMITS.fixedHeightMin}–${BLOCK_LIMITS.fixedHeightMax} px`);
   }

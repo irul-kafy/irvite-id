@@ -784,6 +784,7 @@ export default function GenericTheme({
   onTransformLayer,
   selectedBlockId = null,
   scrollToBlockId = null,
+  scenePoint = null,
   onSelectBlock,
   onTransformElement,
   onTransformElements,
@@ -815,6 +816,8 @@ export default function GenericTheme({
   onTransformLayer?: (layerId: string, patch: { x?: number; y?: number; width?: number }) => void;
   selectedBlockId?: string | null;
   scrollToBlockId?: string | null;
+  /** Studio edit mode: where the timeline of a Panggung 3D block stands. */
+  scenePoint?: { blockId: string; at: number } | null;
   onSelectBlock?: (blockId: string) => void;
   onTransformElement?: (blockId: string, elementId: string, patch: ElementTransformPatch) => void;
   onTransformElements?: (blockId: string, transforms: ElementTransformEntry[]) => void;
@@ -1813,6 +1816,7 @@ export default function GenericTheme({
             layoutLocked={layoutLocked}
             selectedBlockId={cobaMode ? null : selectedBlockId}
             scrollToBlockId={scrollToBlockId}
+            scenePoint={scenePoint}
             coverTransition={entranceCfg.coverTransition}
             onSelectBlock={cobaMode ? undefined : onSelectBlock}
             onSelectLayer={cobaMode ? undefined : onSelectLayer}

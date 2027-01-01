@@ -7,7 +7,7 @@ import { createStudioState, pasteResult, previewTransformAction, studioReducer, 
 import { shortcutToAction, shortcutToClipboardIntent, type ShortcutEvent } from '../../utils/studio-shortcuts';
 import { copyElementsToSession, preparePaste, readClipboardFromSession } from '../../utils/studio-clipboard';
 import { buildStudioInitial } from '../../utils/studio-initial';
-import { BLOCK_LIMITS, designHeightOfBlock, eventDetailsOptional, findBlockOfElement, isDesignMostlyEmpty, newId, setBlockImageBackground } from '../../utils/studio-blocks';
+import { BLOCK_LIMITS, designHeightOfBlock, eventDetailsOptional, findBlockOfElement, isDesignMostlyEmpty, newId, setBlockImageBackground, type StudioBlock } from '../../utils/studio-blocks';
 import { INSPECTOR_MIN_WIDTH_QUERY, useMediaQuery } from './use-media-query';
 import { createElementPreset, createLibraryOrnamentElement, type ElementPresetKind } from '../../utils/element-presets';
 import type { FrameRect } from '../../utils/stage-geometry';
@@ -47,6 +47,8 @@ import { hasOpenCoverButton } from '../../utils/persiapan-checks';
 import { PanelBlocks } from './panel-blocks';
 import { OriginNote, OriginSummary } from './origin-changes';
 import { SelectionToolbar } from './selection-toolbar';
+import { SceneTimeline, useSceneTimeline } from './scene-timeline';
+import { sceneForNewElement } from '../../utils/scene';
 import { useOriginReset, type StudioOrigin } from './use-origin-reset';
 import type { StudioAssetItem } from './use-studio-assets';
 import { useStudioPersistence, type StudioPersistence, type StudioPersistenceOptions } from './use-studio-persistence';
@@ -334,6 +336,8 @@ export function StudioShell({
     [selectedBlock, selectedElementIds],
   );
   const selectedElement = selectedBlock?.elements.find((e) => e.id === selectedElementId) ?? null;
+  const sceneTimeline = useSceneTimeline(selectedBlock, selectedElement);
+  const scenePoint = selectedBlock?.scene ? { blockId: selectedBlock.id, at: sceneTimeline.at } : null;
   // With nothing selected the inspector shows the cover block.
   const inspectorBlock = selectedBlock ?? blocks.find((b) => b.kind === 'cover') ?? null;
   // Lapisan shows the selected block; with nothing selected only the cover is unambiguous (focus on
@@ -481,6 +485,16 @@ export function StudioShell({
     );
   }, []);
 
+  const scenePointRef = useRef(scenePoint);
+  useEffect(() => {
+    scenePointRef.current = scenePoint;
+  });
+  /** An element added to a Panggung 3D shows up where the timeline stands. */
+  const placeInScene = useCallback((element: CanvasElement, block: StudioBlock): CanvasElement => {
+    const point = scenePointRef.current;
+    return sceneForNewElement(element, block, point?.blockId === block.id ? point.at : 0);
+  }, []);
+
   const addPreset = useCallback((kind: ElementPresetKind, extra?: Partial<CanvasElement>, preferredBlockId?: string | null) => {
     const config = configRef.current;
     if (kind === 'navMenu' || kind === 'musicToggle') {
@@ -500,18 +514,18 @@ export function StudioShell({
     const target = preferredBlockId ? (config.blocks ?? []).find((b) => b.id === preferredBlockId) : addTargetBlock();
     if (!target) return;
     const element = { ...createElementPreset(kind, config.theme), ...withOrnamentOrder(kind, ornamentOrdersRef.current), ...extra };
-    dispatch({ type: 'addElement', element, blockId: target.id });
+    dispatch({ type: 'addElement', element: placeInScene(element, target), blockId: target.id });
     if (isMobile) setMobileSheet(null);
-  }, [addTargetBlock, isMobile, showToast]);
+  }, [addTargetBlock, isMobile, placeInScene, showToast]);
 
   /** Hiasan picker: a built-in library ornament, centred in the target block. */
   const addLibraryOrnament = useCallback((key: string) => {
     const target = addTargetBlock();
     if (!target) return;
-    const element = createLibraryOrnamentElement(key, target);
+    const element = placeInScene(createLibraryOrnamentElement(key, target), target);
     dispatch({ type: 'addElement', element, blockId: target.id });
     if (isMobile) setMobileSheet(null);
-  }, [addTargetBlock, isMobile]);
+  }, [addTargetBlock, isMobile, placeInScene]);
 
   /** Converts the cover's automatic fallback opener into a real editable button element. */
   const handleMaterializeDefaultOpener = useCallback(() => {
@@ -582,6 +596,7 @@ export function StudioShell({
     layoutLocked,
     interactionsLive: tryMode,
     scrollToBlockId,
+    scenePoint,
     assets: previewSelection.assets,
     event: previewEvent,
     onBlockSelected: (blockId) => dispatch({ type: 'selectBlock', blockId }),
@@ -639,7 +654,7 @@ export function StudioShell({
       const at = { yPx, blockHeightPx: designHeightOfBlock(block) };
       const box = extra.width !== undefined && extra.heightPx !== undefined ? { width: extra.width, heightPx: extra.heightPx } : undefined;
       const element = { ...createElementPreset(preset, config.theme, at, box), ...extra };
-      dispatch({ type: 'addElement', element, blockId: block.id });
+      dispatch({ type: 'addElement', element: placeInScene(element, block), blockId: block.id });
     },
     onElementRect: (elementId, rect, heights) => {
       if (!isMobileRef.current) {
@@ -1091,6 +1106,7 @@ export function StudioShell({
         onUploadImage={imageAssets.uploadImage}
         onPhotoReplaced={() => persistence.showToast('Foto diganti.')}
         layoutLocked={layoutLocked}
+        sceneAt={sceneTimeline.at}
         config={snapshot.config}
         fontMap={fontMap}
         elementExists={(blockId, elementId) =>
@@ -1112,6 +1128,7 @@ export function StudioShell({
           setRailTab('aset');
           if (isMobile) openMobileSheet('rail', 'half');
         }}
+        sceneAt={sceneTimeline.at}
       />
     ) : (
       <div className="sx-hint">Ketuk bagian atau elemen di kanvas untuk mengaturnya.</div>
@@ -1233,6 +1250,7 @@ export function StudioShell({
               setRailTab('bagian');
               if (isMobile) openMobileSheet('rail', 'half');
             }}
+            onBlankClick={isMobile || !selectedElementId ? undefined : () => dispatch({ type: 'selectBlock', blockId: selectedBlockId })}
             dropActive={dragKind !== null || assetDragging}
             onDropAt={handleDropAt}
             isMobile={isMobile}
@@ -1271,6 +1289,9 @@ export function StudioShell({
               ) : null
             }
           />
+          {selectedBlock?.scene && !tryMode && !mobilePreviewFullscreen && (
+            <SceneTimeline block={selectedBlock} element={selectedElement} at={sceneTimeline.at} onChange={sceneTimeline.setAt} />
+          )}
         </div>
 
         {!isMobile && (

@@ -46,6 +46,8 @@ export interface PreviewBridgeOptions {
   interactionsLive?: boolean;
   scrollToBlockId: string | null;
   scrollToSectionId?: string | null;
+  /** Panggung 3D: journey position the canvas shows for this block. */
+  scenePoint?: { blockId: string; at: number } | null;
   assets: PreviewBridgeAsset[];
   /** The event whose design is shown; without it the preview shows the sample couple. */
   event?: PreviewEventData;
@@ -275,6 +277,7 @@ export interface BridgeMessageInput {
   interactionsLive: boolean;
   scrollToBlockId: string | null;
   scrollToSectionId: string | null;
+  scenePoint?: { blockId: string; at: number } | null;
   assets: PreviewBridgeAsset[];
   event?: PreviewEventData;
   /** Delta mode: skip re-sending unchanged asset blobs. */
@@ -301,6 +304,7 @@ export function buildBridgeMessage(input: BridgeMessageInput) {
     scrollToSectionId: string | null;
     selectedBlockId: string | null;
     scrollToBlockId: string | null;
+    scenePoint: { blockId: string; at: number } | null;
     assets?: Array<{ slot: PreviewAssetSlot; order: number; blob: Blob; rev: string }>;
     assetsUnchanged?: boolean;
     event?: PreviewEventData;
@@ -317,6 +321,7 @@ export function buildBridgeMessage(input: BridgeMessageInput) {
     scrollToSectionId: input.scrollToSectionId,
     selectedBlockId: input.selectedBlockId,
     scrollToBlockId: input.scrollToBlockId,
+    scenePoint: input.scenePoint ?? null,
   };
   if (input.omitAssets) {
     payload.assetsUnchanged = true;
@@ -356,9 +361,14 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
     interactionsLive = false,
     scrollToBlockId,
     scrollToSectionId = null,
+    scenePoint = null,
     assets,
     event,
   } = opts;
+
+  // Plain values: a new object on every render must not send a new message.
+  const sceneBlockId = scenePoint?.blockId ?? null;
+  const sceneAt = scenePoint?.at ?? 0;
 
   const [status, setStatus] = useState<PreviewStatus>('loading');
   const [handshakeNonce, setHandshakeNonce] = useState(0);
@@ -400,6 +410,7 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
           interactionsLive,
           scrollToBlockId,
           scrollToSectionId,
+          scenePoint: sceneBlockId === null ? null : { blockId: sceneBlockId, at: sceneAt },
           assets,
           event,
           omitAssets,
@@ -425,6 +436,8 @@ export function usePreviewBridge(opts: PreviewBridgeOptions) {
     scrollToSectionId,
     selectedBlockId,
     scrollToBlockId,
+    sceneBlockId,
+    sceneAt,
     assets,
     event,
     handshakeNonce,

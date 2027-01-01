@@ -279,3 +279,12 @@ test('D3 layerRows: a menu or docked music button is never out of bounds and has
     ['nav', 'Menu', false],
   ]);
 });
+
+test('layerRows: scenery with depth may be wider than the screen', () => {
+  const wide = mkEl('sky', { x: -20, y: -40, width: 430, heightPx: 928, scene: { at: 0, passAt: 130 } });
+  const stuck = mkEl('text', { x: 300, y: 40, width: 200, heightPx: 40, scene: { at: 0 } });
+  const scene = { screens: 5, horizonPct: 50, tilt: 0 };
+  const rows = (b: StudioBlock) => Object.fromEntries(layerRows(b).map((r) => [r.id, r.outOfBounds]));
+  assert.deepEqual(rows(mkBlock([wide, stuck], { height: { mode: 'screen' }, scene })), { sky: false, text: true });
+  assert.deepEqual(rows(mkBlock([wide], { height: { mode: 'screen' } })), { sky: true });
+});

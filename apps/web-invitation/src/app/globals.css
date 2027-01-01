@@ -5,9 +5,12 @@
 
 html, body {
   max-width: 100%;
-  overflow-x: hidden;
   -webkit-text-size-adjust: 100%;
 }
+
+/* `clip`, not `hidden`: a hidden body becomes its own scroll box and sticky stages (Panggung 3D) scroll away. */
+html { overflow-x: hidden; }
+body { overflow-x: clip; }
 
 :root {
   --background: #fbfbf9;

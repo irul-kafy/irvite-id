@@ -184,9 +184,9 @@ describe('Studio 300 fonts catalog & DTO parity', () => {
     expect(validateSync(badEl, { whitelist: true }).length).toBeGreaterThan(0);
   });
 
-  it('accepts all 12 cover transitions, 17 enter effects, 12 loop animations and rejects unknown ones', () => {
+  it('accepts all 12 cover transitions, 18 enter effects, 12 loop animations and rejects unknown ones', () => {
     expect(COVER_TRANSITION_IDS).toHaveLength(12);
-    expect(ENTER_EFFECT_IDS).toHaveLength(17);
+    expect(ENTER_EFFECT_IDS).toHaveLength(18);
     expect(LOOP_ANIMATION_IDS).toHaveLength(12);
     for (const coverTransition of COVER_TRANSITION_IDS) {
       const dto = plainToInstance(

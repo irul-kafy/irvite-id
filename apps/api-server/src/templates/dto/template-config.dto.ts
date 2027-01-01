@@ -477,6 +477,7 @@ export const ENTER_EFFECT_IDS = [
   'scaleDown',
   'swingIn',
   'bounceIn',
+  'standUp',
 ] as const;
 
 export type EnterEffectId = (typeof ENTER_EFFECT_IDS)[number];
@@ -867,6 +868,81 @@ export class TemplateMusicDto {
   @IsOptional()
   @IsBoolean()
   autoplayOnOpen?: boolean;
+}
+
+/** A range of the scene journey (percent) in which the camera stands still. */
+export class SceneHoldDto {
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  from: number;
+
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  to: number;
+}
+
+export class BlockSceneDto {
+  /** Scroll length in screens. */
+  @IsInt()
+  @Min(2)
+  @Max(12)
+  screens: number;
+
+  @IsNumber()
+  @Min(20)
+  @Max(80)
+  horizonPct: number;
+
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  tilt: number;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(6)
+  @ValidateNested({ each: true })
+  @Type(() => SceneHoldDto)
+  holds?: SceneHoldDto[];
+}
+
+export class ElementSceneOpenDto extends SceneHoldDto {
+  @IsIn(['left', 'right', 'up'])
+  side: 'left' | 'right' | 'up';
+}
+
+export class ElementSceneDto {
+  /** Percent of the journey at which the element looks as laid out. */
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  at: number;
+
+  /** Where the camera flies past it; absent = stuck to the screen. */
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(1000)
+  passAt?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  from?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  to?: number;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ElementSceneOpenDto)
+  open?: ElementSceneOpenDto;
 }
 
 export class CanvasElementDto {
@@ -1421,6 +1497,12 @@ export class CanvasElementDto {
   @ValidateNested()
   @Type(() => BlockGradientDto)
   gradient?: BlockGradientDto;
+
+  /** Panggung 3D: depth and timing inside a block with a `scene` (rules in validate-scene.ts). */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ElementSceneDto)
+  scene?: ElementSceneDto;
 }
 
 export class BlockHeightDto {
@@ -1548,6 +1630,12 @@ export class StudioBlockDto {
   @ValidateNested()
   @Type(() => BlockBackgroundDto)
   background?: BlockBackgroundDto;
+
+  /** Panggung 3D: the block sticks to the screen and scrolling moves a camera through it. */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => BlockSceneDto)
+  scene?: BlockSceneDto;
 
   @IsArray()
   @ArrayMaxSize(40)
