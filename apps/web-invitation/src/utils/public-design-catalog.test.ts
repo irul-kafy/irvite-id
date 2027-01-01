@@ -105,7 +105,7 @@ test('public design catalog helpers', async (t) => {
 
     assert.strictEqual(filterStudioTemplates(studioList, 'minimalis').length, 1);
     assert.strictEqual(filterStudioTemplates(studioList, 'semua', 'intim').length, 1);
-    assert.strictEqual(filterBuiltInTemplates(templates, 'semua', 'royal').length, 1);
+    assert.strictEqual(filterBuiltInTemplates(templates, 'semua', 'velvet').length, 1);
     assert.strictEqual(filterBuiltInTemplates(templates, 'minimalis').length, 0);
   });
 });
