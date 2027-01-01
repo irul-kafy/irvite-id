@@ -11,7 +11,7 @@ import {
   type ElementScene,
 } from 'studio/utils/scene-math';
 import type { NormalizedBlockElement } from '../../utils/config-normalizer';
-import { createTiltSource, nearestStop, sceneProgress, smoothTowards, type Tilt } from './scene-motion';
+import { createPressHold, createTiltSource, nearestStop, sceneProgress, smoothTowards, type PressHold, type Tilt } from './scene-motion';
 import './scene.css';
 
 /** Sideways travel (design px) of a near layer at full tilt. */
@@ -126,9 +126,13 @@ export function SceneStage({ scene, elements, widthPx, heightPx, scale, lengthPx
       layers.current.delete(entry);
     };
   }, []);
+  const [heldAt, setHeldAt] = useState<number | null>(null);
+  const hold = useRef<PressHold | null>(null);
+  useEffect(() => () => hold.current?.stop(), []);
+  const shownAt = live ? 0 : (heldAt ?? editAt);
   const value = useMemo<StageValue>(
-    () => ({ cam, geometry, at: live ? 0 : editAt, live, register }),
-    [cam, geometry, live, editAt, register],
+    () => ({ cam, geometry, at: shownAt, live, register }),
+    [cam, geometry, live, shownAt, register],
   );
 
   const paint = useCallback(() => {
@@ -215,7 +219,12 @@ export function SceneStage({ scene, elements, widthPx, heightPx, scale, lengthPx
   }, [live, lengthPx, geometry.tilt, stops, paint]);
 
   return (
-    <div ref={stageRef} className={`gt-scene${live ? ' gt-scene--live' : ''}`} style={{ height: `${heightPx}px` }}>
+    <div
+      ref={stageRef}
+      className={`gt-scene${live ? ' gt-scene--live' : ''}`}
+      style={{ height: `${heightPx}px` }}
+      onPointerDownCapture={live ? undefined : () => (hold.current ??= createPressHold(window, setHeldAt)).press(editAt)}
+    >
       <StageContext.Provider value={value}>{children}</StageContext.Provider>
     </div>
   );

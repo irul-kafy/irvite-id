@@ -97,6 +97,38 @@ export function createTiltSource(win: Window): TiltSource {
   };
 }
 
+export interface PressHold {
+  press(at: number): void;
+  stop(): void;
+}
+
+/**
+ * Studio: picking an element moves the timeline to where that element looks as laid out. When the same press
+ * goes on to drag it, the camera would fly off under the pointer, so it waits for the release.
+ */
+export function createPressHold(win: Window, onChange: (at: number | null) => void): PressHold {
+  let held = false;
+  const stop = () => {
+    held = false;
+    win.removeEventListener('pointerup', release);
+    win.removeEventListener('pointercancel', release);
+  };
+  const release = () => {
+    stop();
+    onChange(null);
+  };
+  return {
+    press: (at) => {
+      if (held) return;
+      held = true;
+      win.addEventListener('pointerup', release);
+      win.addEventListener('pointercancel', release);
+      onChange(at);
+    },
+    stop,
+  };
+}
+
 export function needsTiltPermission(blocks: readonly NormalizedBlock[]): boolean {
   return blocks.some((b) => !b.hidden && (b.scene?.tilt ?? 0) > 0);
 }

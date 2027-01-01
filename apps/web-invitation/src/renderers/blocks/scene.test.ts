@@ -14,6 +14,7 @@ import { normalizeConfig, type NormalizedBlock } from '../../utils/config-normal
 import { parsePreviewMessage } from '../../preview/preview-protocol';
 import { ENTER_EFFECT_IDS } from '../../utils/config-normalizer';
 import {
+  createPressHold,
   createTiltSource,
   idleTilt,
   nearestStop,
@@ -234,6 +235,44 @@ describe('scene motion helpers', () => {
     assert.deepEqual(source.read(0), { x: 1, y: 0 });
     source.stop();
     assert.deepEqual(off.sort(), ['deviceorientation', 'pointermove']);
+  });
+});
+
+describe('camera while an element is being dragged in the studio', () => {
+  const fakeWindow = () => {
+    const on = new Map<string, () => void>();
+    return {
+      on,
+      win: {
+        addEventListener: (name: string, fn: () => void) => on.set(name, fn),
+        removeEventListener: (name: string, fn: () => void) => { if (on.get(name) === fn) on.delete(name); },
+      } as unknown as Window,
+    };
+  };
+
+  it('waits from the press until the release, although selecting the element moved the timeline', () => {
+    const { on, win } = fakeWindow();
+    const shown: (number | null)[] = [];
+    const hold = createPressHold(win, (at) => shown.push(at));
+    hold.press(10);
+    assert.deepEqual(shown, [10]);
+    hold.press(45);
+    assert.deepEqual(shown, [10], 'a second finger does not move the camera either');
+    on.get('pointerup')!();
+    assert.deepEqual(shown, [10, null]);
+    assert.equal(on.size, 0);
+  });
+
+  it('lets go when the browser takes over the gesture, and when the stage disappears', () => {
+    const { on, win } = fakeWindow();
+    const shown: (number | null)[] = [];
+    const hold = createPressHold(win, (at) => shown.push(at));
+    hold.press(0);
+    on.get('pointercancel')!();
+    assert.deepEqual(shown, [0, null], 'position 0 is a position, not "nothing held"');
+    hold.press(20);
+    hold.stop();
+    assert.equal(on.size, 0);
   });
 });
 
