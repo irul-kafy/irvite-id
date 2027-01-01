@@ -77,6 +77,11 @@ describe('the day of the wedding comes from the client', () => {
     assert.equal(state.ceremonies[0].endDateTime, '2027-06-12T10:00');
   });
 
+  it('never leaves an end of several days later before the new start', () => {
+    const state = start(demo(row('Pesta adat', '2027-04-04T08:00', '2027-04-06T10:00')), 0, '2027-06-12T08:00');
+    assert.deepEqual(times(state), [['2027-06-12T08:00', '2027-06-14T10:00']]);
+  });
+
   it('asks again when a day is emptied, for the ceremony it belongs to', () => {
     const chosen = start(demo(), 0, '2027-06-12T09:00');
     assert.deepEqual(missingEventDate(start(chosen, 0, '')), { index: 0, message: 'Isi dulu tanggal dan jam Akad.' });
@@ -87,6 +92,9 @@ describe('the day of the wedding comes from the client', () => {
     const defaults = demo();
     const chosen = start(defaults, 0, '2027-06-12T09:00');
     assert.equal(missingEventDate(restoreDraftState(defaults, JSON.parse(JSON.stringify(chosen)))), null);
+    const typing = start(demo(row('Akad', '2027-04-04T08:00'), row('Resepsi', '2027-04-04T11:00')), 0, '');
+    const reopened = start(restoreDraftState(defaults, JSON.parse(JSON.stringify(typing))), 0, '2027-06-12T08:00');
+    assert.equal(reopened.ceremonies[1].startDateTime, '2027-06-12T11:00');
     const old = { ceremonies: [row('Akad', '2026-10-18T08:00')] };
     assert.ok(missingEventDate(restoreDraftState(defaults, old)));
   });
@@ -98,5 +106,10 @@ describe('the day of the wedding comes from the client', () => {
     });
     assert.equal(eventDate, '');
     assert.deepEqual(content.ceremonies, []);
+    const rows = [{ ...row('', ''), venue: 'Masjid Raya' }, { ...row('', '2027-06-12T11:00'), venue: 'Gedung Sate' }];
+    const { content: later } = buildDraftSubmissionPayload({
+      themeCode: 'AETHERIA', clientName: '', clientWhatsapp: '', state: demo(...rows),
+    });
+    assert.deepEqual((later.ceremonies as { title: string }[]).map((c) => c.title), ['Resepsi']);
   });
 });

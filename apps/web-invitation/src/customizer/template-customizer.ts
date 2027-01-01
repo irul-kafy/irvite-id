@@ -1108,7 +1108,7 @@ export function buildDraftSubmissionPayload(params: {
   const p2 = state.partnerTwoName.trim() || 'Mempelai Pria';
 
   const ceremonies = state.ceremonies
-    .filter((c) => c.startDateTime && (c.title.trim() !== '' || c.venue.trim() !== ''))
+    .filter((c) => c.title.trim() !== '' || c.venue.trim() !== '')
     .map((c, idx) => {
       const item: Record<string, unknown> = {
         title: c.title.trim() || (idx === 0 ? 'Akad Nikah' : 'Resepsi'),
@@ -1123,7 +1123,8 @@ export function buildDraftSubmissionPayload(params: {
         item.mapsUrl = c.mapsUrl.trim();
       }
       return item;
-    });
+    })
+    .filter((item) => item.startDateTime);
 
   const giftAccounts = state.giftAccounts
     .filter(

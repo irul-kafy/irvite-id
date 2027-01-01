@@ -144,6 +144,9 @@ export function restoreDraftState(
   );
   if (ceremonies.length > 0) next.ceremonies = ceremonies;
   if (stored.eventDayChosen === true) next.eventDayChosen = true;
+  if (typeof stored.eventDay === 'string' && /^20\d\d-\d\d-\d\d$/.test(stored.eventDay)) {
+    next.eventDay = stored.eventDay;
+  }
 
   if (Array.isArray(stored.giftAccounts)) {
     next.giftAccounts = textRows<ClientCustomizationState['giftAccounts'][number]>(
