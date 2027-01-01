@@ -40,6 +40,16 @@ describe('PreviewWatermark rendering', () => {
     assert.match(html, /Pratinjau simulasi bertanda air IRVITE\./);
   });
 
+  it('keeps the note above the menus of the designs and lets it use the full width', () => {
+    const html = renderToStaticMarkup(createElement(PreviewWatermark, { show: true, note: 'Catatan' }));
+    const style = html.match(/style="([^"]*)">Catatan</)?.[1] ?? '';
+    // The tallest menu (Opaline Nocturne) ends 82px above the bottom edge.
+    const bottom = Number(style.match(/(?:^|;)bottom:calc\((\d+)px/)?.[1]);
+    assert.ok(bottom > 82, style);
+    // `left: 50%` would leave only half of the phone for the text, and it wrapped onto four lines.
+    assert.doesNotMatch(style, /left:50%/);
+  });
+
   it('renders fixed variant for standalone owner preview', () => {
     const html = renderToStaticMarkup(
       createElement(PreviewWatermark, { show: true, variant: 'fixed' }),

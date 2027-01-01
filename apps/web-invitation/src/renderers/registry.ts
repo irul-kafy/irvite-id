@@ -30,6 +30,8 @@ export type RendererProps = {
   uniqueCode?: string;
   canonicalUrl?: string | null;
   isPreview?: boolean;
+  /** Where a preview of a studio design starts. Without it, on the opened page. */
+  previewFocus?: 'cover' | 'page';
   mode?: 'PUBLIC' | 'PERSONAL' | 'PERSONALIZED';
 };
 

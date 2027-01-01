@@ -2203,12 +2203,13 @@ export function TemplateCustomizerStudio({
                 data={liveFixture}
                 uniqueCode=""
                 isPreview={true}
+                previewFocus="cover"
                 mode="PUBLIC"
               />
             </div>
             <PreviewWatermark
               show={shouldShowPreviewWatermark({ kind: 'demo', adminMode })}
-              note="Pratinjau simulasi bertanda air IRVITE. Tanda air hilang otomatis setelah undangan diaktifkan."
+              note="Tanda air IRVITE hilang otomatis setelah undangan diaktifkan."
             />
           </div>
           {viewportDevice === 'mobile' && (
