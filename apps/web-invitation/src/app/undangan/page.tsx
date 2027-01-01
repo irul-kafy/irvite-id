@@ -6,6 +6,7 @@ import {
   fetchLivePublicPricingConfig,
   fetchPublicHeroShowcase,
   fetchPublicTemplateAvailability,
+  fetchPublicTemplatePackages,
   type PublicHeroShowcaseResponse,
 } from '../../api/client';
 import { LandingNavbar } from '../../components/landing-navbar';
@@ -256,10 +257,11 @@ function WaFab() {
 export const dynamic = 'force-dynamic';
 
 export default async function UndanganLandingPage() {
-  const [availability, pricingConfig, heroShowcase] = await Promise.all([
+  const [availability, pricingConfig, heroShowcase, studioTemplates] = await Promise.all([
     fetchPublicTemplateAvailability(),
     fetchLivePublicPricingConfig(),
     fetchPublicHeroShowcase(),
+    fetchPublicTemplatePackages(),
   ]);
   const allTemplates = getCatalogTemplates();
   const templates =
@@ -273,7 +275,7 @@ export default async function UndanganLandingPage() {
       <LandingHashRedirect />
       <main className="landing-main">
         <HeroSection showcase={heroShowcase} />
-        <DesignRow templates={templates} />
+        <DesignRow templates={templates} studioTemplates={studioTemplates} />
         <HowItWorks />
 
         <section className="pub-shell">

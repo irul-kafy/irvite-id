@@ -12,6 +12,8 @@ export interface PublicTemplatePackage {
   themeCode: string;
   previewImageUrl: string | null;
   innerPreviewImageUrl?: string | null;
+  category?: string | null;
+  tagline?: string | null;
 }
 
 export function getInternalApiBaseUrl(): string {
@@ -47,7 +49,13 @@ export async function fetchPublicTemplatePackages(): Promise<PublicTemplatePacka
             (item.previewImageUrl === null || typeof item.previewImageUrl === 'string') &&
             (item.innerPreviewImageUrl === undefined ||
               item.innerPreviewImageUrl === null ||
-              typeof item.innerPreviewImageUrl === 'string'),
+              typeof item.innerPreviewImageUrl === 'string') &&
+            (item.category === undefined ||
+              item.category === null ||
+              typeof item.category === 'string') &&
+            (item.tagline === undefined ||
+              item.tagline === null ||
+              typeof item.tagline === 'string'),
         ),
     );
   } catch {

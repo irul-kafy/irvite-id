@@ -1,12 +1,32 @@
+import type { PublicTemplatePackage } from '../api/client';
 import type { CatalogTemplateItem } from '../catalog/template-catalog.types';
 
-export type DesignStyleFilter = 'semua' | 'adat' | 'fantasi' | 'eropa' | 'studio';
+export type DesignStyleFilter =
+  | 'semua'
+  | 'adat'
+  | 'fantasi'
+  | 'eropa'
+  | 'minimalis'
+  | 'floral'
+  | 'islami'
+  | 'editorial'
+  | 'studio';
 
 export const DESIGN_STYLE_FILTERS: ReadonlyArray<{ id: DesignStyleFilter; label: string }> = [
   { id: 'semua', label: 'Semua' },
   { id: 'adat', label: 'Adat' },
   { id: 'fantasi', label: 'Fantasi' },
   { id: 'eropa', label: 'Eropa' },
+];
+
+const EXTRA_STUDIO_STYLE_FILTERS: ReadonlyArray<{
+  id: Exclude<DesignStyleFilter, 'semua' | 'adat' | 'fantasi' | 'eropa' | 'studio'>;
+  label: string;
+}> = [
+  { id: 'minimalis', label: 'Minimalis' },
+  { id: 'floral', label: 'Floral' },
+  { id: 'islami', label: 'Islami' },
+  { id: 'editorial', label: 'Editorial' },
 ];
 
 export const STUDIO_STYLE_FILTER: { id: DesignStyleFilter; label: string } = {
@@ -20,6 +40,89 @@ export function getDesignStyleFilters(
   return hasStudioTemplates
     ? [...DESIGN_STYLE_FILTERS, STUDIO_STYLE_FILTER]
     : DESIGN_STYLE_FILTERS;
+}
+
+/** Maps a Studio template's free-form catalogMeta.category onto canonical public filters. */
+export function normalizeStudioCategory(raw?: string | null): {
+  id: Exclude<DesignStyleFilter, 'semua'>;
+  label: string;
+} {
+  const cleaned = typeof raw === 'string' ? raw.trim() : '';
+  const low = cleaned.toLowerCase();
+  if (!low) return { id: 'studio', label: 'Studio' };
+  if (
+    low.includes('adat') ||
+    low.includes('jawa') ||
+    low.includes('bali') ||
+    low.includes('minang') ||
+    low.includes('sunda') ||
+    low.includes('tradisional')
+  ) {
+    return { id: 'adat', label: cleaned };
+  }
+  if (low.includes('fantasi') || low.includes('sinematik')) {
+    return { id: 'fantasi', label: cleaned };
+  }
+  if (low.includes('eropa') || low.includes('barok') || low.includes('klasik') || low.includes('royal')) {
+    return { id: 'eropa', label: cleaned };
+  }
+  if (low.includes('minimal') || low.includes('modern')) {
+    return { id: 'minimalis', label: cleaned };
+  }
+  if (low.includes('floral') || low.includes('garden') || low.includes('bunga')) {
+    return { id: 'floral', label: cleaned };
+  }
+  if (low.includes('islam') || low.includes('syar')) {
+    return { id: 'islami', label: cleaned };
+  }
+  if (low.includes('editorial') || low.includes('elegan') || low.includes('mewah')) {
+    return { id: 'editorial', label: cleaned };
+  }
+  return { id: 'studio', label: cleaned };
+}
+
+/** Builds filter chips including extra categories that have at least one published Studio template. */
+export function getDesignCatalogFilters(
+  studioTemplates: readonly PublicTemplatePackage[],
+): ReadonlyArray<{ id: DesignStyleFilter; label: string }> {
+  if (studioTemplates.length === 0) return DESIGN_STYLE_FILTERS;
+  const present = new Set(
+    studioTemplates.map((tpl) => normalizeStudioCategory(tpl.category).id),
+  );
+  const extras = EXTRA_STUDIO_STYLE_FILTERS.filter((item) => present.has(item.id));
+  return [...DESIGN_STYLE_FILTERS, ...extras, STUDIO_STYLE_FILTER];
+}
+
+export function matchesDesignQuery(parts: ReadonlyArray<string | null | undefined>, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return parts.some((part) => (part ?? '').toLowerCase().includes(q));
+}
+
+export function filterBuiltInTemplates(
+  templates: CatalogTemplateItem[],
+  style: DesignStyleFilter,
+  query = '',
+): CatalogTemplateItem[] {
+  if (style === 'studio') return [];
+  return filterDesignsByStyle(templates, style).filter((tpl) => {
+    const meta = getPublicDesignMeta(tpl);
+    return matchesDesignQuery([tpl.displayName, meta.styleLabel, meta.tagline, tpl.category], query);
+  });
+}
+
+export function filterStudioTemplates(
+  studioTemplates: readonly PublicTemplatePackage[],
+  style: DesignStyleFilter,
+  query = '',
+): PublicTemplatePackage[] {
+  return studioTemplates.filter((tpl) => {
+    const cat = normalizeStudioCategory(tpl.category);
+    if (style !== 'semua' && style !== 'studio' && cat.id !== style) {
+      return false;
+    }
+    return matchesDesignQuery([tpl.name, cat.label, tpl.tagline, 'studio'], query);
+  });
 }
 
 export interface PublicDesignMeta {

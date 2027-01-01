@@ -30,7 +30,7 @@ export function mergeAvailableDesigns(
   const studio: DesignChoice[] = studioPackages.map((pkg) => ({
     themeCode: pkg.themeCode,
     displayName: pkg.name,
-    category: 'Template Studio',
+    category: pkg.category?.trim() ? `${pkg.category.trim()} · Studio` : 'Template Studio',
     thumbnailPath: pkg.previewImageUrl ? resolvePublicShowcaseImageUrl(pkg.previewImageUrl) : '',
     demoPath: `/templates/custom/${encodeURIComponent(pkg.id)}`,
     templateId: pkg.id,
