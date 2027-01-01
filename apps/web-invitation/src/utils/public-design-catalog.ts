@@ -19,7 +19,7 @@ export const DESIGN_STYLE_FILTERS: ReadonlyArray<{ id: DesignStyleFilter; label:
   { id: 'eropa', label: 'Eropa' },
 ];
 
-const EXTRA_STUDIO_STYLE_FILTERS: ReadonlyArray<{
+export const EXTRA_STUDIO_STYLE_FILTERS: ReadonlyArray<{
   id: Exclude<DesignStyleFilter, 'semua' | 'adat' | 'fantasi' | 'eropa' | 'studio'>;
   label: string;
 }> = [

@@ -2,6 +2,10 @@
 
 import React, { useEffect, useState } from 'react';
 import { getCatalogTemplates } from '@/catalog';
+import {
+  EXTRA_STUDIO_STYLE_FILTERS,
+  normalizeStudioCategory,
+} from '@/utils/public-design-catalog';
 import { sendToPortal } from './portal-api';
 import { usePortal } from './portal-context';
 import { useDesigns, type DesignChoice } from './template-picker';
@@ -20,7 +24,9 @@ const BASE_STYLES = [
 ] as const;
 
 function styleOf(design: DesignChoice): string {
-  if (design.isStudio) return 'studio';
+  if (design.isStudio) {
+    return normalizeStudioCategory(design.category).id;
+  }
   const c = design.category.toLowerCase();
   if (c.includes('adat') || c.includes('jawa') || c.includes('minang') || c.includes('bali') || c.includes('sunda')) {
     return 'adat';
@@ -61,8 +67,13 @@ export function ChangeDesign({ onDone }: ChangeDesignProps) {
   const currentTemplateId = event.template?.id ?? '';
   const list = Array.isArray(designs) ? designs : null;
   const hasStudioDesigns = Boolean(list?.some((d) => d.isStudio));
+  const presentExtras = hasStudioDesigns
+    ? EXTRA_STUDIO_STYLE_FILTERS.filter((extra) =>
+        list?.some((d) => d.isStudio && normalizeStudioCategory(d.category).id === extra.id),
+      ).map((extra) => [extra.id, extra.label] as const)
+    : [];
   const styles = hasStudioDesigns
-    ? [...BASE_STYLES, ['studio', 'Studio'] as const]
+    ? [...BASE_STYLES, ...presentExtras, ['studio', 'Studio'] as const]
     : BASE_STYLES;
 
   const isTryingStudio = Boolean(tryTemplateId && tryTemplateId !== currentTemplateId);
@@ -178,7 +189,9 @@ export function ChangeDesign({ onDone }: ChangeDesignProps) {
 
   const filtered = list
     ? list.filter((d) => {
-        const matchesStyle = style === 'semua' || styleOf(d) === style;
+        const matchesStyle =
+          style === 'semua' ||
+          (style === 'studio' ? d.isStudio : styleOf(d) === style);
         const q = search.trim().toLowerCase();
         const matchesQuery = !q || `${d.displayName} ${d.category}`.toLowerCase().includes(q);
         return matchesStyle && matchesQuery;

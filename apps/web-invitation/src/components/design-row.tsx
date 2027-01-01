@@ -22,6 +22,32 @@ type RowEntry =
   | { kind: 'built-in'; item: CatalogTemplateItem }
   | { kind: 'studio'; item: PublicTemplatePackage };
 
+function StudioRakPhone({ src, name }: { src: string; name: string }) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const showImage = Boolean(src && failedSrc !== src);
+
+  if (!showImage) {
+    return (
+      <div className="pub-rak-phone pub-rak-phone--empty">
+        <span>Template Studio</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="pub-rak-phone">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt={`Pratinjau ${name}`}
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailedSrc(src)}
+      />
+    </div>
+  );
+}
+
 export function DesignRow({
   templates,
   studioTemplates = [],
@@ -119,19 +145,7 @@ export function DesignRow({
             const cat = normalizeStudioCategory(tpl.category);
             return (
               <article key={`studio-${tpl.id}`} className="pub-rak-card">
-                <div className={`pub-rak-phone${coverSrc ? '' : ' pub-rak-phone--empty'}`}>
-                  {coverSrc ? (
-                    /* eslint-disable-next-line @next/next/no-img-element */
-                    <img
-                      src={coverSrc}
-                      alt={`Pratinjau ${tpl.name}`}
-                      loading="lazy"
-                      decoding="async"
-                    />
-                  ) : (
-                    <span>Template Studio</span>
-                  )}
-                </div>
+                <StudioRakPhone src={coverSrc} name={tpl.name} />
                 <h3>{tpl.name}</h3>
                 <p>{tpl.category?.trim() ? `${cat.label} · Studio` : 'Template Studio'}</p>
                 <div className="pub-rak-actions">

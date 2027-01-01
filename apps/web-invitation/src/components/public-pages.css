@@ -139,17 +139,6 @@
   margin: 0 !important;
 }
 
-.pub-rak-phone--empty {
-  display: grid;
-  place-items: center;
-  padding: 16px;
-  text-align: center;
-  color: #5c6861;
-  font-size: 13px;
-  font-weight: 600;
-  background: linear-gradient(160deg, #f3f0e8, #e6ebe7);
-}
-
 .pub-btn {
   display: inline-flex;
   align-items: center;
@@ -699,6 +688,17 @@
   height: 100%;
   object-fit: cover;
   display: block;
+}
+
+.pub-rak-phone--empty {
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  text-align: center;
+  color: #5c6861;
+  font-size: 13px;
+  font-weight: 600;
+  background: linear-gradient(160deg, #f3f0e8, #e6ebe7);
 }
 
 .pub-rak-card h3 {
