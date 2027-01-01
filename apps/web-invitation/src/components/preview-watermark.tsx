@@ -81,11 +81,14 @@ export function PreviewWatermark({
         <div
           style={{
             position: 'absolute',
-            left: '50%',
-            bottom: 14,
-            transform: 'translateX(-50%)',
-            maxWidth: 'calc(100% - 24px)',
-            padding: '6px 14px',
+            left: 12,
+            right: 12,
+            margin: '0 auto',
+            width: 'fit-content',
+            maxWidth: 260,
+            // Above the menus of the designs, which end up to 82px from the bottom edge.
+            bottom: 'calc(88px + env(safe-area-inset-bottom, 0px))',
+            padding: '6px 16px',
             borderRadius: 999,
             background: 'rgba(15, 31, 24, 0.78)',
             border: '1px solid rgba(235, 213, 167, 0.32)',
