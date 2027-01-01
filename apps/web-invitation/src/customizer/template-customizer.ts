@@ -564,6 +564,10 @@ export interface ClientCustomizationState {
   closingText: string;
   stories: StoryFormState[];
   ceremonies: CeremonyFormState[];
+  /** The client chose the day; until then it is the sample day of the demo. See event-day.ts. */
+  eventDayChosen?: boolean;
+  /** The last complete day of the first ceremony, kept while its date is being typed. */
+  eventDay?: string;
   giftAccounts: GiftAccountFormState[];
   heroPhoto: CustomPhotoItem | null;
   bridePhoto?: CustomPhotoItem | null;
@@ -1104,11 +1108,11 @@ export function buildDraftSubmissionPayload(params: {
   const p2 = state.partnerTwoName.trim() || 'Mempelai Pria';
 
   const ceremonies = state.ceremonies
-    .filter((c) => c.title.trim() !== '' || c.venue.trim() !== '')
+    .filter((c) => c.startDateTime && (c.title.trim() !== '' || c.venue.trim() !== ''))
     .map((c, idx) => {
       const item: Record<string, unknown> = {
         title: c.title.trim() || (idx === 0 ? 'Akad Nikah' : 'Resepsi'),
-        startDateTime: c.startDateTime || '2026-10-18T08:00',
+        startDateTime: c.startDateTime,
         venue: c.venue.trim() || 'Lokasi Acara',
         address: c.address.trim() || c.venue.trim() || 'Indonesia',
       };
@@ -1254,7 +1258,7 @@ export function buildDraftSubmissionPayload(params: {
       : firstCeremony?.startDateTime &&
       !isNaN(Date.parse(firstCeremony.startDateTime))
       ? `${firstCeremony.startDateTime.slice(0, 16)}:00${tzOffset}`
-      : new Date(Date.now() + 90 * 86400000).toISOString();
+      : ''; // Never a made-up day: the studio asks for it first (see event-day.ts).
 
   const locationDetails =
     [firstCeremony?.venue?.trim(), firstCeremony?.address?.trim()]

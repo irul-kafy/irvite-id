@@ -52,7 +52,6 @@ export function buildPackageDemoFixture(
     media: [],
     guest: sample.guest,
     invitation: sample.invitation,
-    // Open, as a guest would see it. RsvpForm keeps the answer on the page in a demo.
-    rsvp: { ...sample.rsvp, canRespond: true },
+    rsvp: sample.rsvp,
   };
 }

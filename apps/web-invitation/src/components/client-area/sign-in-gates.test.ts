@@ -34,8 +34,13 @@ describe('the template order form', () => {
   it('opens the order window only through the sign-in check', () => {
     assert.equal(studio.match(/setShowOrderModal\(true\)/g)?.length, 1);
     assert.equal(studio.match(/onClick=\{askToOrder\}/g)?.length, 2);
-    assert.match(studio, /const askToOrder = \(\) =>\s+requireClientAuth\(\s*'order'/);
-    assert.match(studio, /const askToSave = \(\) =>\s+requireClientAuth\(\s*'save-draft'/);
+    assert.match(studio, /const askToOrder = \(\) => \{[^}]*requireClientAuth\(\s*'order'/);
+    assert.match(studio, /const askToSave = \(\) => \{[^}]*requireClientAuth\(\s*'save-draft'/);
+  });
+
+  it('asks for the day of the wedding before it is ordered or saved as an invitation', () => {
+    assert.match(studio, /const askToOrder = \(\) => \{\s*if \(!hasEventDate\(\)\) return;/);
+    assert.match(studio, /if \(savesAsInvitation\([^)]*\) && !hasEventDate\(\)\) return;/);
   });
 });
 

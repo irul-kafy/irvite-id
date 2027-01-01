@@ -143,6 +143,7 @@ export function restoreDraftState(
     ['title', 'startDateTime', 'endDateTime', 'venue', 'address', 'mapsUrl'],
   );
   if (ceremonies.length > 0) next.ceremonies = ceremonies;
+  if (stored.eventDayChosen === true) next.eventDayChosen = true;
 
   if (Array.isArray(stored.giftAccounts)) {
     next.giftAccounts = textRows<ClientCustomizationState['giftAccounts'][number]>(

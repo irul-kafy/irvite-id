@@ -623,6 +623,44 @@
   box-shadow: 0 0 0 3px rgba(25, 56, 44, 0.12);
 }
 
+.irv-studio-date-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: #5f5233;
+}
+
+.irv-studio-date-note button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #19382c;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.irv-studio-date-note button:focus-visible {
+  outline: 2px solid #19382c;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.irv-studio-date-note.is-asked {
+  color: #b91c1c;
+  font-weight: 600;
+}
+
+.irv-studio-input[aria-invalid='true'] {
+  border-color: #b91c1c;
+}
+
 .irv-studio-textarea {
   resize: vertical;
   min-height: 70px;
