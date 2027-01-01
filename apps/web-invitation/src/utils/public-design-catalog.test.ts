@@ -4,9 +4,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { getCatalogTemplates } from '../catalog';
 import {
+  filterBuiltInTemplates,
   filterDesignsByStyle,
+  filterStudioTemplates,
   formatRupiah,
+  getDesignCatalogFilters,
   getPublicDesignMeta,
+  normalizeStudioCategory,
 } from './public-design-catalog';
 import {
   normalizePublicShowcasePhones,
@@ -66,5 +70,42 @@ test('public design catalog helpers', async (t) => {
       right: '',
       rotate: true,
     });
+  });
+
+  await t.test('Studio category normalization, dynamic chips, and search filtering work', () => {
+    assert.strictEqual(normalizeStudioCategory('Minimalis').id, 'minimalis');
+    assert.strictEqual(normalizeStudioCategory('Islami').id, 'islami');
+    assert.strictEqual(normalizeStudioCategory('Adat Jawa').id, 'adat');
+    assert.strictEqual(normalizeStudioCategory('').id, 'studio');
+
+    const studioList = [
+      {
+        id: 's1',
+        name: 'Putih Tenang',
+        themeCode: 'PUTIH_TENANG',
+        previewImageUrl: null,
+        category: 'Minimalis',
+        tagline: 'Tipografi bersih untuk acara intim',
+      },
+      {
+        id: 's2',
+        name: 'Zamrud Doa',
+        themeCode: 'ZAMRUD_DOA',
+        previewImageUrl: null,
+        category: 'Islami',
+        tagline: 'Nuansa hijau lembut dengan ornamen Islami',
+      },
+    ];
+
+    const chipIds = getDesignCatalogFilters(studioList).map((c) => c.id);
+    assert.ok(chipIds.includes('minimalis'));
+    assert.ok(chipIds.includes('islami'));
+    assert.ok(!chipIds.includes('floral'));
+    assert.ok(chipIds.includes('studio'));
+
+    assert.strictEqual(filterStudioTemplates(studioList, 'minimalis').length, 1);
+    assert.strictEqual(filterStudioTemplates(studioList, 'semua', 'intim').length, 1);
+    assert.strictEqual(filterBuiltInTemplates(templates, 'semua', 'velvet').length, 1);
+    assert.strictEqual(filterBuiltInTemplates(templates, 'minimalis').length, 0);
   });
 });

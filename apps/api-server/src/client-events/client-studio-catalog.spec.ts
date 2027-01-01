@@ -458,6 +458,8 @@ describe('client choosing admin-created Studio templates', () => {
           themeCode: 'custom-manual',
           previewImageUrl: '/templates/assets/thumb-0/file',
           innerPreviewImageUrl: '/templates/assets/thumb-1/file',
+          category: null,
+          tagline: null,
         },
       ]);
     });
@@ -493,6 +495,8 @@ describe('client choosing admin-created Studio templates', () => {
           themeCode: 'custom-auto',
           previewImageUrl: '/templates/assets/bg-0/file',
           innerPreviewImageUrl: '/templates/assets/img-0/file',
+          category: null,
+          tagline: null,
         },
         {
           id: STUDIO_ID_2,
@@ -500,6 +504,8 @@ describe('client choosing admin-created Studio templates', () => {
           themeCode: 'custom-legacy',
           previewImageUrl: '/templates/assets/leg-0/file',
           innerPreviewImageUrl: '/templates/assets/leg-1/file',
+          category: null,
+          tagline: null,
         },
       ]);
     });
@@ -538,6 +544,8 @@ describe('client choosing admin-created Studio templates', () => {
           themeCode: 'custom-senja',
           previewImageUrl: '/templates/assets/a-cover/file',
           innerPreviewImageUrl: '/templates/assets/a-img2/file',
+          category: null,
+          tagline: null,
         },
         {
           id: STUDIO_ID_2,
@@ -545,6 +553,8 @@ describe('client choosing admin-created Studio templates', () => {
           themeCode: 'custom-polos',
           previewImageUrl: '/templates/assets/only-one/file',
           innerPreviewImageUrl: null,
+          category: null,
+          tagline: null,
         },
       ]);
     });

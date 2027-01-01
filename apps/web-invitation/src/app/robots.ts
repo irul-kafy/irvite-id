@@ -15,6 +15,7 @@ export default function robots(): MetadataRoute.Robots {
           '/harga',
           '/templates',
           '/templates/*/demo',
+          '/templates/custom/',
         ],
         disallow: [
           '/i/',
@@ -37,6 +38,7 @@ export default function robots(): MetadataRoute.Robots {
           '/harga',
           '/templates',
           '/templates/*/demo',
+          '/templates/custom/',
         ],
         disallow: [
           '/i/',

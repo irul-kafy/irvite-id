@@ -1,11 +1,16 @@
 import type { MetadataRoute } from 'next';
+import {
+  fetchPublicTemplatePackages,
+  type PublicTemplatePackage,
+} from '../api/client';
 import { getPublicInvitationBaseUrl } from '../utils/url';
 import { APPROVED_CATALOG_TEMPLATES } from '../catalog/template-catalog.registry';
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = getPublicInvitationBaseUrl();
-  const now = new Date();
-
+export function buildSitemapEntries(
+  baseUrl: string,
+  studioPackages: readonly PublicTemplatePackage[] = [],
+  now: Date = new Date(),
+): MetadataRoute.Sitemap {
   const staticRoutes: MetadataRoute.Sitemap = [
     {
       url: baseUrl,
@@ -40,5 +45,18 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.8,
   }));
 
-  return [...staticRoutes, ...demoRoutes];
+  const studioRoutes: MetadataRoute.Sitemap = studioPackages.map((pkg) => ({
+    url: `${baseUrl}/templates/custom/${encodeURIComponent(pkg.id)}`,
+    lastModified: now,
+    changeFrequency: 'monthly',
+    priority: 0.75,
+  }));
+
+  return [...staticRoutes, ...demoRoutes, ...studioRoutes];
+}
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const baseUrl = getPublicInvitationBaseUrl();
+  const studioPackages = await fetchPublicTemplatePackages().catch(() => []);
+  return buildSitemapEntries(baseUrl, studioPackages);
 }

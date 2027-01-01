@@ -598,5 +598,60 @@ describe('TemplatesService', () => {
       expect(result).toBeDefined();
       expect(result.themeCode).toBe('VELVET_LETTER');
     });
+
+    it('getPublicPackages exposes catalogMeta category and tagline without leaking raw config', async () => {
+      mockPrismaService.template.findMany.mockResolvedValue([
+        {
+          id: 'tpl-studio-1',
+          name: 'Serene Minimal',
+          themeCode: 'SERENE_MINIMAL',
+          previewImageUrl: null,
+          config: {
+            catalogMeta: {
+              category: 'Minimalis',
+              tagline: 'Desain putih bersih dengan tipografi serif elegan',
+            },
+            secretInternalField: 'do-not-leak',
+          },
+          assets: [
+            { id: 'thumb-0', slot: 'thumbnail', order: 0 },
+            { id: 'thumb-1', slot: 'thumbnail', order: 1 },
+          ],
+        },
+        {
+          id: 'tpl-studio-2',
+          name: 'Tanpa Meta',
+          themeCode: 'TANPA_META',
+          previewImageUrl: null,
+          config: null,
+          assets: [],
+        },
+      ]);
+
+      const result = await service.getPublicPackages();
+
+      expect(result).toEqual([
+        {
+          id: 'tpl-studio-1',
+          name: 'Serene Minimal',
+          themeCode: 'SERENE_MINIMAL',
+          previewImageUrl: '/templates/assets/thumb-0/file',
+          innerPreviewImageUrl: '/templates/assets/thumb-1/file',
+          category: 'Minimalis',
+          tagline: 'Desain putih bersih dengan tipografi serif elegan',
+        },
+        {
+          id: 'tpl-studio-2',
+          name: 'Tanpa Meta',
+          themeCode: 'TANPA_META',
+          previewImageUrl: null,
+          innerPreviewImageUrl: null,
+          category: null,
+          tagline: null,
+        },
+      ]);
+      expect(JSON.stringify(result)).not.toContain('secretInternalField');
+      expect(JSON.stringify(result)).not.toContain('do-not-leak');
+    });
   });
 });

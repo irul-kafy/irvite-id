@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { getCatalogTemplates } from '../../catalog';
+import { DesignRow } from '../../components/design-row';
 import { DesignCatalogView } from './design-catalog-view';
 import { resolvePortalPreviewSrc } from '../../components/portal/preview-bridge';
 
@@ -61,6 +62,40 @@ describe('DesignCatalogView with admin-created Studio templates', () => {
     assert.equal((htmlWithImages.match(/pub-dual-phone/g) ?? []).length, 2);
     assert.ok(htmlWithImages.includes(`src="/api-proxy/templates/assets/${coverId}/file"`));
     assert.ok(htmlWithImages.includes(`src="/api-proxy/templates/assets/${innerId}/file"`));
+  });
+
+  it('renders search box, custom Studio category & tagline, load-more button past 12 cards, and Beranda DesignRow', () => {
+    const manyStudio = Array.from({ length: 14 }, (_, idx) => ({
+      id: `00000000-0000-4000-8000-${String(idx + 1).padStart(12, '0')}`,
+      name: `Template Karya ${idx + 1}`,
+      themeCode: `KARYA_${idx + 1}`,
+      previewImageUrl: null,
+      innerPreviewImageUrl: null,
+      category: idx === 0 ? 'Minimalis' : 'Islami',
+      tagline: idx === 0 ? 'Nuansa putih tenang elegan' : null,
+    }));
+
+    const catalogHtml = renderToStaticMarkup(
+      createElement(DesignCatalogView, {
+        templates: [],
+        studioTemplates: manyStudio,
+      }),
+    );
+    assert.match(catalogHtml, /Cari nama atau gaya design/);
+    assert.match(catalogHtml, /Menampilkan 12 dari 14 design/);
+    assert.match(catalogHtml, /Muat lebih banyak \(sisa 2 design\)/);
+    assert.match(catalogHtml, />Minimalis</);
+    assert.match(catalogHtml, />Islami</);
+    assert.match(catalogHtml, /Nuansa putih tenang elegan/);
+
+    const rowHtml = renderToStaticMarkup(
+      createElement(DesignRow, {
+        templates,
+        studioTemplates: manyStudio.slice(0, 2),
+      }),
+    );
+    assert.match(rowHtml, /Lihat semua design/);
+    assert.match(rowHtml, />Studio</);
   });
 });
 

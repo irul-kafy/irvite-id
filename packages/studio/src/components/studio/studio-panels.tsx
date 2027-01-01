@@ -161,10 +161,12 @@ export function DataPanel({ config, dispatch, hasThumbnail, onThumbnailUpload, o
         </label>
         <select id="tpl-category" className="studio-select" value={catalogMeta.category || 'Editorial'} onChange={(e) => setCatalog({ category: e.target.value })}>
           <option value="Adat">Adat &amp; Tradisional</option>
-          <option value="Fantasi">Fantasi &amp; Sinematik</option>
+          <option value="Islami">Islami &amp; Syar&apos;i</option>
           <option value="Floral">Floral &amp; Garden</option>
           <option value="Minimalis">Minimalis Modern</option>
           <option value="Editorial">Editorial Mewah</option>
+          <option value="Fantasi">Fantasi &amp; Sinematik</option>
+          <option value="Eropa">Klasik Eropa</option>
         </select>
       </div>
 

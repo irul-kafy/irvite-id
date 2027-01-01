@@ -35,6 +35,7 @@ function formatWishDate(dateStr?: string): string {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
+      timeZone: 'Asia/Jakarta',
     });
   } catch {
     return dateStr;

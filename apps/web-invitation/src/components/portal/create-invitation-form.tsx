@@ -25,6 +25,7 @@ export function CreateInvitationForm({
   const [authReady, setAuthReady] = useState(false);
   const [startMode, setStartMode] = useState<InvitationStartMode>('catalog');
   const [selectedTemplateId, setSelectedTemplateId] = useState(initialTemplateId ?? '');
+  const [designQuery, setDesignQuery] = useState('');
   const [form, setForm] = useState({
     partnerOneName: '',
     partnerTwoName: '',
@@ -75,6 +76,14 @@ export function CreateInvitationForm({
   }, [initialDesignSlug, returnPath, router]);
 
   const designList = Array.isArray(designs) ? designs : [];
+  const showDesignSearch = designList.length > 8;
+  const filteredDesignList = showDesignSearch
+    ? designList.filter((d) => {
+        const q = designQuery.trim().toLowerCase();
+        if (!q) return true;
+        return `${d.displayName} ${d.category}`.toLowerCase().includes(q);
+      })
+    : designList;
   const activeTemplateId =
     selectedTemplateId &&
     (designs === null ||
@@ -248,38 +257,65 @@ export function CreateInvitationForm({
                   Design belum bisa dimuat. Periksa internet Anda, lalu muat ulang halaman ini.
                 </p>
               ) : (
-                <div className="pub-pil" role="radiogroup" aria-label="Pilih design">
-                  {designs.map((design) => {
-                    const key = design.templateId ? `studio:${design.templateId}` : design.themeCode;
-                    const selected = design.templateId
-                      ? activeTemplateId === design.templateId ||
-                        (!activeTemplateId && !form.themeCode && designList[0]?.templateId === design.templateId)
-                      : !activeTemplateId && form.themeCode === design.themeCode;
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        className={selected ? 'is-selected' : undefined}
-                        onClick={() => pickDesign(design)}
-                      >
-                        {design.thumbnailPath ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={design.thumbnailPath} alt="" />
-                        ) : (
-                          <span className="pub-pil__empty" aria-hidden="true">
-                            Studio
-                          </span>
-                        )}
-                        <span>{design.displayName.replace(' Nocturne', '')}</span>
-                        {design.isStudio ? (
-                          <small className="pub-pil__tag">Bisa diedit di Studio</small>
-                        ) : null}
-                      </button>
-                    );
-                  })}
-                </div>
+                <>
+                  {showDesignSearch ? (
+                    <div className="pub-search" style={{ marginBottom: '12px' }}>
+                      <input
+                        type="search"
+                        value={designQuery}
+                        onChange={(e) => setDesignQuery(e.target.value)}
+                        placeholder="Cari nama atau gaya design…"
+                        aria-label="Cari nama atau gaya design"
+                      />
+                      {designQuery ? (
+                        <button
+                          type="button"
+                          className="pub-search__clear"
+                          aria-label="Hapus pencarian design"
+                          onClick={() => setDesignQuery('')}
+                        >
+                          ×
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {filteredDesignList.length === 0 ? (
+                    <p className="pub-empty">Tidak ada design yang cocok dengan pencarian Anda.</p>
+                  ) : (
+                    <div className="pub-pil" role="radiogroup" aria-label="Pilih design">
+                      {filteredDesignList.map((design) => {
+                        const key = design.templateId ? `studio:${design.templateId}` : design.themeCode;
+                        const selected = design.templateId
+                          ? activeTemplateId === design.templateId ||
+                            (!activeTemplateId && !form.themeCode && designList[0]?.templateId === design.templateId)
+                          : !activeTemplateId && form.themeCode === design.themeCode;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            role="radio"
+                            aria-checked={selected}
+                            className={selected ? 'is-selected' : undefined}
+                            onClick={() => pickDesign(design)}
+                          >
+                            {design.thumbnailPath ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={design.thumbnailPath} alt="" />
+                            ) : (
+                              <span className="pub-pil__empty" aria-hidden="true">
+                                Studio
+                              </span>
+                            )}
+                            <span>{design.displayName.replace(' Nocturne', '')}</span>
+                            {design.isStudio ? (
+                              <small className="pub-pil__tag">Bisa diedit di Studio</small>
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </>
               )}
             </fieldset>
           ) : null}

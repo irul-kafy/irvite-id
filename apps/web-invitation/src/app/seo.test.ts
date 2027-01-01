@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import robots from './robots';
-import sitemap from './sitemap';
+import sitemap, { buildSitemapEntries } from './sitemap';
 import { buildInvitationMetadata } from '../utils/invitation-metadata';
 import { getPublicInvitationBaseUrl, getCanonicalInvitationUrl, getCanonicalEventUrl } from '../utils/url';
 import { APPROVED_CATALOG_TEMPLATES } from '../catalog/template-catalog.registry';
@@ -65,12 +65,12 @@ test('SEO & Guest Privacy Contract', async (t) => {
     }
   });
 
-  await t.test('sitemap.xml includes root, catalog, and all public template demos', () => {
+  await t.test('sitemap.xml includes root, catalog, and all public template demos', async () => {
     // @ts-expect-error Mock process.env
     process.env.NODE_ENV = 'production';
     process.env.PUBLIC_INVITATION_URL = 'https://irvite.id';
 
-    const sitemapEntries = sitemap();
+    const sitemapEntries = await sitemap();
     const urls = sitemapEntries.map((e) => e.url);
 
     assert.ok(urls.includes('https://irvite.id'), 'Sitemap must contain root URL');
@@ -86,6 +86,19 @@ test('SEO & Guest Privacy Contract', async (t) => {
         `Sitemap must contain demo URL for ${tpl.slug}`
       );
     }
+
+    const withStudio = buildSitemapEntries('https://irvite.id', [
+      {
+        id: 'studio-abc-123',
+        name: 'Minimalis Emas',
+        themeCode: 'MINIMALIS_EMAS',
+        previewImageUrl: null,
+      },
+    ]);
+    assert.ok(
+      withStudio.some((entry) => entry.url === 'https://irvite.id/templates/custom/studio-abc-123'),
+      'Sitemap must contain published Studio template demo URLs',
+    );
   });
 
   await t.test('buildInvitationMetadata explicitly marks invitations as noindex for Google search', () => {
