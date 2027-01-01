@@ -4,6 +4,7 @@
  */
 
 import { eventDetailsOptional, validateBlocks, type AnchorY, type StudioBlock } from './studio-blocks';
+import type { ElementScene } from './scene-math';
 import { STUDIO_FONT_KEYS, type StudioFontFamilyValue } from './studio-fonts';
 
 // ── Types ──
@@ -413,6 +414,8 @@ export interface CanvasElement {
   shapeKind?: 'rect' | 'circle' | 'arch';
   fillColor?: string;
   gradient?: { from: string; to: string; angle: number };
+  /** Panggung 3D: depth and timing inside a block that has a `scene` (free elements only). */
+  scene?: ElementScene;
 }
 
 export interface TemplateConfigV1 {
