@@ -244,3 +244,13 @@ describe('preview protocol and the new enter effect', () => {
     assert.match(css, /@keyframes gtBlkStandUp/);
   });
 });
+
+it('the page body is not its own scroll box, or the stage would scroll away instead of sticking', () => {
+  for (const file of ['src/app/globals.css', 'src/app/preview/template/preview.css']) {
+  const css = readFileSync(path.join(process.cwd(), file), 'utf8');
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selector]) => selector!.split(',').some((s) => s.trim() === 'body'));
+  assert.ok(rules.length > 0);
+  for (const [, , body] of rules) assert.doesNotMatch(body!, /overflow(-[xy])?:\s*(hidden|auto|scroll)/);
+  assert.match(css, /html\s*\{[^}]*overflow-x:\s*hidden/);
+  }
+});
