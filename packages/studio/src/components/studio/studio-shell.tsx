@@ -1250,6 +1250,7 @@ export function StudioShell({
               setRailTab('bagian');
               if (isMobile) openMobileSheet('rail', 'half');
             }}
+            onBlankClick={isMobile || !selectedElementId ? undefined : () => dispatch({ type: 'selectBlock', blockId: selectedBlockId })}
             dropActive={dragKind !== null || assetDragging}
             onDropAt={handleDropAt}
             isMobile={isMobile}
