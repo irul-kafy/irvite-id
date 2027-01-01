@@ -8,6 +8,7 @@ import {
   SectionIdEnum,
 } from '../dto/template-config.dto';
 import { isKnownOrnamentLibraryKey } from './ornament-library-keys';
+import { validateScenes } from './validate-scene';
 
 /** Interaction id references (blockId, popupBlockId, targetIds): same cap as element/block ids (64). */
 const INTERACTION_ID_REF = /^[a-zA-Z0-9_-]{1,64}$/;
@@ -58,6 +59,11 @@ function validateLegacyCanvasElements(config: TemplateConfigDto): void {
     if (el.widgetStyle !== undefined) {
       throw new BadRequestException(
         `Canvas element ${el.id} cannot use widgetStyle`,
+      );
+    }
+    if (el.scene !== undefined) {
+      throw new BadRequestException(
+        `Canvas element ${el.id} cannot use scene`,
       );
     }
     if (el.libraryKey !== undefined) {
@@ -489,6 +495,7 @@ function validateBlocks(config: TemplateConfigDto): void {
   if (navMenuCount > BLOCK_LIMITS.maxNavMenus) {
     throw new BadRequestException('Only one navMenu is allowed');
   }
+  validateScenes(config);
 }
 
 export function validateTemplateConfig(config: TemplateConfigDto): void {
