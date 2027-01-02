@@ -3,6 +3,7 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { RenderTheme, type RendererData } from '../renderers/registry';
+import { PageFrameContext } from '../renderers/blocks/page-frame';
 import {
   type ClientCustomizationState,
   type CeremonyFormState,
@@ -175,6 +176,7 @@ export function TemplateCustomizerStudio({
   const [activeTab, setActiveTab] = useState<StudioTab>('couple');
   const [viewportDevice, setViewportDevice] = useState<ViewportDevice>('desktop');
   const [deviceZoom, setDeviceZoom] = useState<number>(85);
+  const [pageFrame, setPageFrame] = useState<HTMLDivElement | null>(null);
 
   // Order & Admin Submission Modal State (2-Step Flow inside the same modal)
   const [showOrderModal, setShowOrderModal] = useState(false);
@@ -2197,15 +2199,17 @@ export function TemplateCustomizerStudio({
             </div>
           )}
           <div className={`irv-studio-device-frame is-device-${viewportDevice}`}>
-            <div className="irv-studio-device-scroller">
-              <RenderTheme
-                themeCode={themeCode}
-                data={liveFixture}
-                uniqueCode=""
-                isPreview={true}
-                previewFocus="cover"
-                mode="PUBLIC"
-              />
+            <div ref={setPageFrame} className="irv-studio-device-scroller">
+              <PageFrameContext.Provider value={pageFrame}>
+                <RenderTheme
+                  themeCode={themeCode}
+                  data={liveFixture}
+                  uniqueCode=""
+                  isPreview={true}
+                  previewFocus="cover"
+                  mode="PUBLIC"
+                />
+              </PageFrameContext.Provider>
             </div>
             <PreviewWatermark
               show={shouldShowPreviewWatermark({ kind: 'demo', adminMode })}

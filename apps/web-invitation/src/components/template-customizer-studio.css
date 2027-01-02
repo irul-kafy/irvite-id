@@ -243,6 +243,8 @@
   background-size: 22px 22px;
   overflow-y: auto;
   padding-bottom: 40px;
+  /* Top of the screen inside the frame: a menu that scrolls to a section leaves the frame where it is. */
+  scroll-padding-top: calc(var(--irv-studio-bar-h) + 56px);
 }
 
 .irv-studio-canvas-hud {
