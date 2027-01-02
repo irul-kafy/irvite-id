@@ -11,6 +11,7 @@ import {
   type ElementScene,
 } from 'studio/utils/scene-math';
 import type { NormalizedBlockElement } from '../../utils/config-normalizer';
+import { PageFrameContext, placeInFrame } from './page-frame';
 import { createPressHold, createTiltSource, nearestStop, sceneProgress, smoothTowards, type PressHold, type Tilt } from './scene-motion';
 import './scene.css';
 
@@ -108,6 +109,7 @@ export interface SceneStageProps {
 }
 
 export function SceneStage({ scene, elements, widthPx, heightPx, scale, lengthPx, live, editAt, isOpened, children }: SceneStageProps) {
+  const pageFrame = useContext(PageFrameContext);
   const stageRef = useRef<HTMLDivElement>(null);
   const layers = useRef(new Set<LayerEntry>());
   const seenLayers = useRef(new WeakSet<HTMLElement>());
@@ -166,7 +168,7 @@ export function SceneStage({ scene, elements, widthPx, heightPx, scale, lengthPx
       frame = 0;
       const dt = last ? Math.min(100, now - last) : 0;
       last = now;
-      const scrolled = sceneProgress(section.getBoundingClientRect().top, lengthPx);
+      const scrolled = sceneProgress(placeInFrame(section.getBoundingClientRect(), pageFrame).top, lengthPx);
       const goal = reduced ? nearestStop(stops, scrolled) : scrolled;
       const before = position.current;
       position.current = started && !reduced ? smoothTowards(before, goal, dt) : goal;
@@ -216,7 +218,7 @@ export function SceneStage({ scene, elements, widthPx, heightPx, scale, lengthPx
       window.removeEventListener('scroll', onScroll, { capture: true });
       document.removeEventListener('visibilitychange', onScroll);
     };
-  }, [live, lengthPx, geometry.tilt, stops, paint]);
+  }, [live, lengthPx, geometry.tilt, stops, paint, pageFrame]);
 
   return (
     <div

@@ -1,13 +1,15 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import { prefersReducedMotion } from './interaction-handlers';
 import { NavIconSvg } from './nav-icons';
 import { activeBlockAt, navColors, type BlockBand, type NavTheme, type ResolvedNavMenu } from './nav-model';
+import { frameSize, PageFrameContext, pageEnd, placeInFrame } from './page-frame';
 
 /** Id of the section under the reading line; null when `live` is off. Recomputed on scroll, at most once a frame. */
 function useActiveBlock(order: readonly string[], lastId: string | null, live: boolean): string | null {
   const [active, setActive] = useState<string | null>(null);
+  const pageFrame = useContext(PageFrameContext);
   const key = order.join(' ');
   useEffect(() => {
     if (!live) return;
@@ -19,26 +21,24 @@ function useActiveBlock(order: readonly string[], lastId: string | null, live: b
       for (const id of ids) {
         const node = document.getElementById(`blk-${id}`);
         if (!node) continue;
-        const rect = node.getBoundingClientRect();
-        bands.push({ id, top: rect.top, bottom: rect.bottom });
+        bands.push({ id, ...placeInFrame(node.getBoundingClientRect(), pageFrame) });
       }
-      const root = document.documentElement;
-      const scrollable = root.scrollHeight - window.innerHeight > 2;
-      const atBottom = scrollable && root.scrollHeight - (window.scrollY + window.innerHeight) <= 2;
-      setActive(activeBlockAt(bands, window.innerHeight, { atBottom, lastId }));
+      const height = frameSize(pageFrame, window)?.height;
+      if (height) setActive(activeBlockAt(bands, height, { atBottom: pageEnd(pageFrame, window), lastId }));
     };
     const schedule = () => {
       if (frame === 0) frame = window.requestAnimationFrame(measure);
     };
     measure();
-    window.addEventListener('scroll', schedule, { passive: true });
+    const scroller = pageFrame ?? window;
+    scroller.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule);
     return () => {
-      window.removeEventListener('scroll', schedule);
+      scroller.removeEventListener('scroll', schedule);
       window.removeEventListener('resize', schedule);
       if (frame !== 0) window.cancelAnimationFrame(frame);
     };
-  }, [key, lastId, live]);
+  }, [key, lastId, live, pageFrame]);
   return live ? active : null;
 }
 

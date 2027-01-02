@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   BLOCK_LIMITS,
   type CoverTransitionId,
@@ -12,6 +12,7 @@ import { autoDesignHeightPx, blockHeightPx, columnWidth, freeElementBox, layoutS
 import { BlockBackground, type ResolvedVideoAsset } from './BlockBackground';
 import { ElementMotion } from './ElementMotion';
 import { InteractiveElement } from './InteractiveElement';
+import { frameSize, PageFrameContext } from './page-frame';
 import { PopupSheet } from './PopupSheet';
 import { interactionLabel, runCoverOpen } from './interaction-handlers';
 import { coverHasOpener } from './cover-opener';
@@ -159,24 +160,34 @@ export function FreeElementBox({ element, box, scale, isPreview, isSelected, run
 type ViewportSize = { width: number; height: number };
 
 const DEFAULT_VIEWPORT: ViewportSize = { width: BLOCK_LIMITS.refWidth, height: BLOCK_LIMITS.refHeight };
-let viewportSnapshot: ViewportSize = DEFAULT_VIEWPORT;
+/** Last size per screen: React needs the same object back until the size really changes. */
+const viewportSnapshots = new WeakMap<object, ViewportSize>();
 
-function readViewport(): ViewportSize {
-  const { innerWidth: width, innerHeight: height } = window;
-  if (viewportSnapshot.width !== width || viewportSnapshot.height !== height) {
-    viewportSnapshot = { width, height };
-  }
-  return viewportSnapshot;
+function readViewport(frame: HTMLElement | null): ViewportSize {
+  const key = frame ?? window;
+  const last = viewportSnapshots.get(key);
+  const size = frameSize(frame, window);
+  if (!size || (last && last.width === size.width && last.height === size.height)) return last ?? DEFAULT_VIEWPORT;
+  viewportSnapshots.set(key, size);
+  return size;
 }
 
-function subscribeViewport(onChange: () => void): () => void {
-  window.addEventListener('resize', onChange);
-  return () => window.removeEventListener('resize', onChange);
-}
-
-/** Window size; 390×844 on the server and at hydration so markup is deterministic. */
+/** Size of the screen the page is shown on; 390×844 on the server and at hydration so markup is deterministic. */
 export function useViewportSize(): ViewportSize {
-  return useSyncExternalStore(subscribeViewport, readViewport, () => DEFAULT_VIEWPORT);
+  const frame = useContext(PageFrameContext);
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      window.addEventListener('resize', onChange);
+      const observer = frame && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onChange) : null;
+      if (frame) observer?.observe(frame);
+      return () => {
+        window.removeEventListener('resize', onChange);
+        observer?.disconnect();
+      };
+    },
+    [frame],
+  );
+  return useSyncExternalStore(subscribe, () => readViewport(frame), () => DEFAULT_VIEWPORT);
 }
 
 export interface BlocksRendererProps {
